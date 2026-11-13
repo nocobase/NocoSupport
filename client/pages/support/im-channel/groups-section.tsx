@@ -3,7 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { RecordLink } from '#components/record-link';
@@ -184,6 +184,48 @@ export function ImGroupsSection({
       id: 'contact',
       header: t('imChannel.fields.contact'),
       cell: ({ row }) => row.original.contact?.name ?? '—',
+    },
+    {
+      // What the group has brought: the tickets not yet done, then how many in all, quieter. Each opens All tickets
+      // narrowed to the group, the first to what is not done; a click opens the list, not the group's binding as the
+      // rest of the row does.
+      id: 'tickets',
+      header: t('imChannel.fields.tickets'),
+      cell: ({ row }) => {
+        if (!row.original.tickets) return '—';
+        const list = `/tickets/everything?imGroup=${encodeURIComponent(row.original.id)}`;
+        const stop = (event: { stopPropagation: () => void }) =>
+          event.stopPropagation();
+        return (
+          <span className='whitespace-nowrap'>
+            {row.original.openTickets ? (
+              <>
+                <Link
+                  to={`${list}&status=unfinished`}
+                  className='hover:text-primary'
+                  onClick={stop}
+                >
+                  {t('imChannel.ticketsOpen', {
+                    count: row.original.openTickets,
+                  })}
+                </Link>
+                <span className='text-muted-foreground'> · </span>
+              </>
+            ) : null}
+            <Link
+              to={list}
+              className={
+                row.original.openTickets
+                  ? 'text-muted-foreground hover:text-primary'
+                  : 'hover:text-primary'
+              }
+              onClick={stop}
+            >
+              {t('imChannel.ticketsTotal', { count: row.original.tickets })}
+            </Link>
+          </span>
+        );
+      },
     },
     {
       id: 'messages',

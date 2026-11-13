@@ -69,6 +69,12 @@ const GroupView = z
     failed: z.number().int().meta({
       description: 'Messages that could not be handled.',
     }),
+    tickets: z.number().int().meta({
+      description: 'Tickets opened from the group, in any status.',
+    }),
+    openTickets: z.number().int().meta({
+      description: 'Of those, the ones not yet done.',
+    }),
     createdAt: z.string(),
   })
   .meta({ ref: 'SupportImGroup' });
@@ -234,7 +240,7 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
       : `Requires \`${settings}\` \`${action}\`.`;
 
   const groupView = async (row: Row) => {
-    const [company, contact, counts] = await Promise.all([
+    const [company, contact, counts, tickets] = await Promise.all([
       row.companyId
         ? root()
             .query.selectFrom('companies')
@@ -256,7 +262,18 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
         .where('chatId', '=', str(row.chatId))
         .where('state', 'in', ['waiting', 'failed'])
         .execute(),
+      // The tickets its threads opened, each once however many threads it has.
+      root()
+        .query.selectFrom('supportImThreads')
+        .innerJoin('tickets', 'tickets.id', 'supportImThreads.ticketId')
+        .select(['tickets.id', 'tickets.status'])
+        .where('supportImThreads.provider', '=', provider())
+        .where('supportImThreads.chatId', '=', str(row.chatId))
+        .execute(),
     ]);
+    const ticketStatus = new Map(
+      tickets.map((ticket) => [str(ticket.id), str(ticket.status)]),
+    );
     const named = (value: Row | undefined) =>
       value ? { id: str(value.id), name: str(value.name) } : null;
     const logos = company ? await companyLogos(root(), [company]) : null;
@@ -271,6 +288,10 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
       contact: named(contact),
       waiting: counts.filter(({ state }) => state === 'waiting').length,
       failed: counts.filter(({ state }) => state === 'failed').length,
+      tickets: ticketStatus.size,
+      openTickets: [...ticketStatus.values()].filter(
+        (status) => status !== 'done',
+      ).length,
       createdAt: iso(row.createdAt) ?? '',
     };
   };

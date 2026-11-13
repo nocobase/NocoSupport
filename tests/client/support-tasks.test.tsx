@@ -1227,7 +1227,9 @@ describe('tasks list', () => {
       }),
     );
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: enUS.tasks.fields.dueAt }),
+      await screen.findByRole('menuitem', {
+        name: new RegExp(`^${enUS.tasks.fields.dueAt}`, 'u'),
+      }),
     );
     await userEvent.click(
       await screen.findByRole('menuitemradio', {
@@ -1257,7 +1259,9 @@ describe('tasks list', () => {
       screen.queryByRole('menuitem', { name: enUS.tasks.fields.status }),
     ).toBeNull();
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: enUS.tasks.fields.dueAt }),
+      await screen.findByRole('menuitem', {
+        name: new RegExp(`^${enUS.tasks.fields.dueAt}`, 'u'),
+      }),
     );
     for (const name of [
       enUS.tasks.due.overdue,
@@ -1321,7 +1325,9 @@ describe('tasks list', () => {
 
     await userEvent.click(filters);
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: enUS.tasks.fields.dueAt }),
+      await screen.findByRole('menuitem', {
+        name: new RegExp(`^${enUS.tasks.fields.dueAt}`, 'u'),
+      }),
     );
     await userEvent.click(
       await screen.findByRole('menuitemradio', {

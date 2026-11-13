@@ -11,6 +11,9 @@ export interface ImGroup {
   readonly contact: { readonly id: string; readonly name: string } | null;
   readonly waiting: number;
   readonly failed: number;
+  /** Tickets opened from the group, in any status, and of those the ones not yet done. */
+  readonly tickets: number;
+  readonly openTickets: number;
   readonly createdAt: string;
 }
 

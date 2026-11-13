@@ -295,3 +295,33 @@ it('filters a channel’s groups by words, company and messages, and says when n
   // Unbound and failed together: nothing, with Clear beside the list.
   expect(await screen.findByText('No results')).toBeTruthy();
 });
+
+it('counts each group’s tickets, the ones not yet done first', async () => {
+  await setup(
+    reader,
+    {
+      feishu: [
+        { ...feishuGroup, tickets: 5, openTickets: 2 },
+        {
+          ...feishuGroup,
+          id: 'group-5',
+          chatId: 'oc_5',
+          name: '空群',
+          tickets: 0,
+          openTickets: 0,
+        },
+      ],
+    },
+    '/channel-groups/feishu',
+  );
+  const busy = (await screen.findByText('客户群')).closest('tr')!;
+  // Each opens All tickets narrowed to the group: what is not done, then every status.
+  expect(
+    within(busy).getByRole('link', { name: '2 open' }).getAttribute('href'),
+  ).toMatch(/\/tickets\/everything\?imGroup=group-1&status=unfinished$/u);
+  expect(
+    within(busy).getByRole('link', { name: '5 in all' }).getAttribute('href'),
+  ).toMatch(/\/tickets\/everything\?imGroup=group-1$/u);
+  const quiet = screen.getByText('空群').closest('tr')!;
+  expect(within(quiet).queryByText(/in all/u)).toBeNull();
+});

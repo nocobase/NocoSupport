@@ -200,12 +200,15 @@ const zhCN: AppResource = {
       company: '公司',
       contact: '默认联系人',
       messages: '待处理消息',
+      tickets: '工单',
       actions: '操作',
     },
     groupsElsewhere:
       '在“服务 > 渠道 > {{entry}}”里管理：绑定公司、移除、重试处理失败的消息。',
     openGroups: '去管理',
     waiting: '{{count}} 条等待绑定',
+    ticketsOpen: '{{count}} 未结束',
+    ticketsTotal: '共 {{count}}',
     failed: '{{count}} 条处理失败',
     bind: '绑定',
     rebind: '修改绑定',
@@ -1937,8 +1940,8 @@ const zhCN: AppResource = {
     no: '否',
     copied: '已复制',
     // Beside a company's or a contact's name on its page.
-    openTicketCount_one: '{{count}} 未完成',
-    openTicketCount_other: '{{count}} 未完成',
+    openTicketCount_one: '{{count}} 未结束',
+    openTicketCount_other: '{{count}} 未结束',
     copyFailed: '无法复制，请选中文字后手动复制。',
     noCreatePermission: '请联系管理员开通新建权限。',
     filters: { clear: '清除筛选' },
@@ -2004,8 +2007,8 @@ const zhCN: AppResource = {
       },
     },
     card: {
-      openTickets: '未完成工单',
-      noOpenTickets: '没有未完成的工单',
+      openTickets: '未结束工单',
+      noOpenTickets: '没有未结束的工单',
       breached_one: '超时 {{count}}',
       breached_other: '超时 {{count}}',
       atRisk_one: '快超时 {{count}}',
@@ -2016,7 +2019,7 @@ const zhCN: AppResource = {
       noTickets: '暂无工单',
       columns: {
         company: '名称',
-        tickets: '未完成工单',
+        tickets: '未结束工单',
         service: '服务',
         owner: '负责人',
         activity: '工单最近更新',
@@ -2540,7 +2543,7 @@ const zhCN: AppResource = {
     title: '工单',
     description: '客户提交和你录入的所有工单。',
     views: {
-      all: '未完成',
+      all: '未结束',
       mine: '我的工单',
       unassigned: '未分配',
       awaitingReply: '待回复',
@@ -2551,6 +2554,8 @@ const zhCN: AppResource = {
     search: { label: '搜索工单', placeholder: '搜索编号或标题…' },
     filters: {
       allStatuses: '全部状态',
+      unfinished: '未结束',
+      wholeChannel: '全部',
       searchOwner: '搜索人员',
       searchCompany: '搜索公司',
       createdPresets: {
@@ -2950,7 +2955,7 @@ const zhCN: AppResource = {
     },
     empty: {
       title: '还没有工单',
-      noOpen: '没有未完成的工单',
+      noOpen: '没有未结束的工单',
       description: '客户在客户工单中心提交、或你录入的工单会出现在这里。',
       noResults: '没有符合条件的工单',
       companyTitle: '这家公司还没有工单',
@@ -3474,7 +3479,7 @@ const zhCN: AppResource = {
   myTickets: {
     title: '我的工单',
     description: '你负责和参与的工单，以及分给你的任务。',
-    scopes: { unfinished: '未完成', done: '已完成', all: '全部' },
+    scopes: { unfinished: '未结束', done: '已结束', all: '全部' },
     role: {
       owner: '负责人',
       participant: '参与人',

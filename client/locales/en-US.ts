@@ -212,12 +212,15 @@ const enUS = {
       company: 'Company',
       contact: 'Default contact',
       messages: 'Messages to deal with',
+      tickets: 'Tickets',
       actions: 'Actions',
     },
     groupsElsewhere:
       'Managed under Service > Channels > {{entry}}: bind each to a company, remove one, or retry what failed.',
     openGroups: 'Manage',
     waiting: '{{count}} waiting for a binding',
+    ticketsOpen: '{{count}} open',
+    ticketsTotal: '{{count}} in all',
     failed: '{{count}} failed',
     bind: 'Bind',
     rebind: 'Change binding',
@@ -2747,6 +2750,8 @@ const enUS = {
     },
     filters: {
       allStatuses: 'All statuses',
+      unfinished: 'Not done',
+      wholeChannel: 'All',
       searchOwner: 'Search people',
       searchCompany: 'Search companies',
       createdPresets: {

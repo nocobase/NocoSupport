@@ -276,6 +276,24 @@ export const TicketParams = z.object({ ticketId: Id });
 
 const DateOrInstant = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
+/** A support mailbox tickets go through, under Email in the ticket list's filter. */
+export const MailboxOption = z
+  .object({
+    id: z.string(),
+    address: z.string(),
+    displayName: z.string(),
+  })
+  .meta({ ref: 'TicketMailboxOption' });
+
+/** A chat group tickets came from, under its channel in the ticket list's filter. */
+export const ImGroupOption = z
+  .object({
+    id: z.string(),
+    provider: z.string(),
+    name: z.string().nullable(),
+  })
+  .meta({ ref: 'TicketImGroupOption' });
+
 export const ListTicketsQuery = z.object({
   view: z
     .enum(['all', 'mine', 'unassigned', 'awaitingReply', 'warning', 'breached'])
@@ -291,6 +309,13 @@ export const ListTicketsQuery = z.object({
   serviceId: Id.optional(),
   tagId: Id.optional(),
   source: TicketSource.optional(),
+  mailboxId: Id.optional().meta({
+    description: 'Tickets whose mail goes through one support mailbox.',
+  }),
+  imGroupId: Id.optional().meta({
+    description:
+      'Tickets opened from one chat group, as a group channel lists it; none for a group not known.',
+  }),
   createdFrom: DateOrInstant.optional().meta({
     description:
       'Inclusive. A calendar date is read in `timezone` (the server zone without it).',

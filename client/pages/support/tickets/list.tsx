@@ -86,6 +86,9 @@ const ATTENTION_SORT: ColumnSort = { id: 'attention', desc: true };
 const RECENT_SORT: ColumnSort = { id: 'updatedAt', desc: true };
 const queueSortOf = (sort: ColumnSort): string =>
   `${sort.id}:${sort.desc ? 'desc' : 'asc'}`;
+/** How a chat group, or a support mailbox, is told from a channel among the channel filter's values. */
+const GROUP_VALUE = 'group:';
+const MAILBOX_VALUE = 'mailbox:';
 /** The list's filters as the URL holds them: what "Clear filters" removes. */
 const FILTERS = [
   'status',
@@ -96,6 +99,8 @@ const FILTERS = [
   'serviceId',
   'tagId',
   'source',
+  'imGroup',
+  'mailbox',
   'created',
 ] as const;
 /** The filters as the list request carries them: what makes a result "filtered". */
@@ -110,6 +115,8 @@ const REQUEST_FILTERS = [
   'serviceId',
   'tagId',
   'source',
+  'imGroupId',
+  'mailboxId',
   'createdFrom',
 ] as const;
 /** The views of tickets nobody owns, where an owner or the viewer's role on one would contradict them (design I-1). */
@@ -221,6 +228,9 @@ export function TicketList({
   const shownStatus = TICKET_STATUSES.find(({ slug }) => slug === statusParam);
   const substatusId = shownStatus ? `substatus-${shownStatus.key}` : undefined;
   const everyStatus = statusParam === 'all';
+  // On All tickets, which shows every status, what is not yet done, as a group's table links it.
+  const onlyUnfinished =
+    view === 'everything' && !ownOnly && statusParam === 'unfinished';
   const onlyDone = ownOnly && !ownView && statusParam === 'done';
   const ownScope: OwnScope | undefined =
     !ownOnly || ownView || shownStatus
@@ -231,7 +241,8 @@ export function TicketList({
           ? 'all'
           : 'unfinished';
   const requestStatus =
-    !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
+    onlyUnfinished ||
+    (!substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view))
       ? 'unfinished'
       : undefined;
   const roleParam = read('role');
@@ -247,6 +258,10 @@ export function TicketList({
   const companyId = read('companyId');
   const serviceId = read('serviceId');
   const tagId = read('tagId');
+  // One chat group's tickets, as a group channel's table links them.
+  const imGroupId = read('imGroup');
+  // One support mailbox's tickets, Email narrowed further.
+  const mailboxId = imGroupId ? undefined : read('mailbox');
   const sourceParam = read('source');
   const source = isOneOfValues(TICKET_SOURCES, sourceParam)
     ? sourceParam
@@ -302,6 +317,8 @@ export function TicketList({
     ...(serviceId ? { serviceId } : {}),
     ...(tagId ? { tagId } : {}),
     ...(source ? { source } : {}),
+    ...(imGroupId ? { imGroupId } : {}),
+    ...(mailboxId ? { mailboxId } : {}),
     ...(created ? { ...createdRange(created), timezone: TIMEZONE } : {}),
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
@@ -310,7 +327,16 @@ export function TicketList({
   remote.set('page', '1');
   remote.set('pageSize', String(PAGE_SIZE));
   // Read under a ticket's page too, which lists these rows beside the ticket: opened by a link, it has them as well.
-  const request = useListData<ListBody<TicketSummary>>(`tickets?${remote}`, {
+  const request = useListData<
+    ListBody<TicketSummary> & {
+      readonly meta: {
+        readonly imGroup?: {
+          readonly name: string | null;
+          readonly provider: string | null;
+        };
+      };
+    }
+  >(`tickets?${remote}`, {
     keepPreviousData: true,
   });
   const { reload, revision } = request;
@@ -357,6 +383,15 @@ export function TicketList({
   const [companyQuery, setCompanyQuery] = useState('');
   const ownerSearch = useDebounced(ownerQuery.trim());
   const companySearch = useDebounced(companyQuery.trim());
+  // The support mailboxes, under Email in the filter once there is more than one.
+  const mailboxOptions = useListData<{
+    data: { id: string; address: string; displayName: string }[];
+  }>('ticketOptions/mailboxes');
+  // The chat groups tickets came from, under their channel in the filter: read whether or not a ticket is open beside
+  // the queue, as the other filters' values are.
+  const imGroupOptions = useListData<{
+    data: { id: string; provider: string; name: string | null }[];
+  }>('ticketOptions/imGroups');
   const ownerOptions = useListData<{ data: Named[] }>(
     ownerSearch
       ? `supportAssignees?${new URLSearchParams({ q: ownerSearch })}`
@@ -509,9 +544,19 @@ export function TicketList({
         ownOnly
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
+        // On All tickets, the statuses not yet done together, before each status on its own.
+        ...(view === 'everything' && !ownOnly
+          ? [{ value: 'unfinished', label: t('tickets.filters.unfinished') }]
+          : []),
         ...statusOptions,
       ],
-      value: shownStatus?.slug ?? (everyStatus && !ownOnly ? 'all' : null),
+      value:
+        shownStatus?.slug ??
+        (onlyUnfinished
+          ? 'unfinished'
+          : everyStatus && !ownOnly
+            ? 'all'
+            : null),
       onChange: (value) => changeParams({ status: value }),
     },
     {
@@ -612,14 +657,73 @@ export function TicketList({
     {
       key: 'source',
       label: t('tickets.fields.source'),
-      options: TICKET_SOURCES.map((value) => ({
-        value,
-        label: t(`tickets.source.${value}`),
-        // Each channel in its own colours, as on the tickets themselves, so the eye finds it by its mark.
-        icon: <TicketChannelIcon source={value} colored />,
-      })),
-      value: source ?? null,
-      onChange: (value) => changeParams({ source: value }),
+      options: TICKET_SOURCES.map((value) => {
+        // A group channel's chat groups a level further in, after the channel as a whole.
+        const mailboxes = mailboxOptions.data?.data ?? [];
+        const groups =
+          value === 'email'
+            ? mailboxes.length > 1
+              ? mailboxes.map((mailbox) => ({
+                  value: `${MAILBOX_VALUE}${mailbox.id}`,
+                  label: mailbox.displayName || mailbox.address,
+                }))
+              : []
+            : (imGroupOptions.data?.data ?? [])
+                .filter((group) => group.provider === value)
+                .map((group) => ({
+                  value: `${GROUP_VALUE}${group.id}`,
+                  label: group.name ?? t('imChannel.unnamed'),
+                }));
+        return {
+          value,
+          label: t(`tickets.source.${value}`),
+          // Each channel in its own colours, as on the tickets themselves, so the eye finds it by its mark.
+          icon: <TicketChannelIcon source={value} colored />,
+          ...(groups.length
+            ? {
+                allLabel: t('tickets.filters.wholeChannel'),
+                children: groups,
+              }
+            : {}),
+        };
+      }),
+      // A chat group is the channel narrowed further: `imGroup` in the address, as a group's table links it.
+      value: imGroupId
+        ? `${GROUP_VALUE}${imGroupId}`
+        : mailboxId
+          ? `${MAILBOX_VALUE}${mailboxId}`
+          : (source ?? null),
+      valueLabel: imGroupId
+        ? (request.data?.meta.imGroup?.name ?? t('tickets.filters.unknown'))
+        : mailboxId
+          ? (() => {
+              const mailbox = mailboxOptions.data?.data.find(
+                (item) => item.id === mailboxId,
+              );
+              return mailbox
+                ? mailbox.displayName || mailbox.address
+                : t('tickets.filters.unknown');
+            })()
+          : undefined,
+      onChange: (value) => {
+        if (value?.startsWith(GROUP_VALUE)) {
+          const id = value.slice(GROUP_VALUE.length);
+          const group = imGroupOptions.data?.data.find(
+            (item) => item.id === id,
+          );
+          changeParams({
+            source: group?.provider ?? null,
+            imGroup: id,
+            mailbox: null,
+          });
+        } else if (value?.startsWith(MAILBOX_VALUE))
+          changeParams({
+            source: 'email',
+            mailbox: value.slice(MAILBOX_VALUE.length),
+            imGroup: null,
+          });
+        else changeParams({ source: value, imGroup: null, mailbox: null });
+      },
     },
     {
       key: 'created',

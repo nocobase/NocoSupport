@@ -1304,6 +1304,16 @@ test('a reply from someone not on its ticket can join that ticket, making them a
     (await waitingIds(`q=${encodeURIComponent(colleague.email)}`)).sort(),
   ).toEqual([waiting(joining).id, waiting(apart).id].sort());
   expect(await waitingIds('q=nothing-like-this')).toEqual([]);
+  // The ticket list narrows to the mailbox its mail goes through, which the filter offers to anyone viewing tickets.
+  const throughMailbox = async (mailboxId: string) =>
+    (
+      await send(w.admin, 'GET', `/tickets?mailboxId=${mailboxId}`)
+    ).body.data.map((row: { id: string }) => row.id);
+  expect(await throughMailbox(w.mailbox.id)).toContain(ticketId);
+  expect(await throughMailbox(randomUUID())).toEqual([]);
+  expect(
+    (await send(w.admin, 'GET', '/ticketOptions/mailboxes')).body.data,
+  ).toContainEqual(expect.objectContaining({ id: w.mailbox.id }));
   // It names the ticket it replies to and waits.
   expect(waiting(joining)).toMatchObject({
     state: 'pending',

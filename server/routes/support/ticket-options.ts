@@ -22,6 +22,8 @@ import {
   CompanyOptionsQuery,
   ContactOption,
   ContactOptionsQuery,
+  ImGroupOption,
+  MailboxOption,
   ServiceFilterOption,
   TicketOptions,
 } from './ticket-schemas.js';
@@ -119,6 +121,84 @@ export function ticketOptionRoutes(
           })),
           substatuses,
         },
+      });
+    },
+  );
+
+  routes.get(
+    '/ticketOptions/mailboxes',
+    authenticate,
+    authorization,
+    allowed,
+    describeRoute({
+      tags,
+      summary: 'List the support mailboxes, for filters',
+      operationId: 'listTicketMailboxOptions',
+      description: `${description} The support mailboxes by name, enabled or not, as tickets may have gone through either: under Email in the ticket list's filter.`,
+      responses: {
+        '200': dataResponse(MailboxOption.array()),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const rows = await query()
+        .selectFrom('supportMailboxes')
+        .select(['id', 'address', 'displayName'])
+        .orderBy('displayName', 'asc')
+        .orderBy('address', 'asc')
+        .execute();
+      return c.json({
+        data: rows.map((row) => ({
+          id: str(row.id),
+          address: str(row.address),
+          displayName: str(row.displayName),
+        })),
+      });
+    },
+  );
+
+  routes.get(
+    '/ticketOptions/imGroups',
+    authenticate,
+    authorization,
+    allowed,
+    describeRoute({
+      tags,
+      summary: 'List the chat groups tickets came from, for filters',
+      operationId: 'listTicketImGroupOptions',
+      description: `${description} The groups of the group channels that opened at least one ticket, by channel and name: under its channel in the ticket list's filter.`,
+      responses: {
+        '200': dataResponse(ImGroupOption.array()),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      const [groups, threads] = await Promise.all([
+        query()
+          .selectFrom('supportImGroups')
+          .select(['id', 'provider', 'chatId', 'name'])
+          .orderBy('provider', 'asc')
+          .orderBy('name', 'asc')
+          .execute(),
+        query()
+          .selectFrom('supportImThreads')
+          .select(['provider', 'chatId'])
+          .distinct()
+          .execute(),
+      ]);
+      const opened = new Set(
+        threads.map((row) => `${str(row.provider)}\n${str(row.chatId)}`),
+      );
+      return c.json({
+        data: groups
+          .filter((row) =>
+            opened.has(`${str(row.provider)}\n${str(row.chatId)}`),
+          )
+          .map((row) => ({
+            id: str(row.id),
+            provider: str(row.provider),
+            name: row.name ? str(row.name) : null,
+          })),
       });
     },
   );

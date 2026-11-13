@@ -155,8 +155,9 @@ describe('companies list', () => {
     // The toggle opens a menu of what the list filters by, led by the list's keyword box, which takes the caret.
     await userEvent.click(toggle);
     expect(
+      // Named with the value it is set to.
       await screen.findByRole('menuitem', {
-        name: enUS.companies.fields.type,
+        name: new RegExp(`^${enUS.companies.fields.type}`, 'u'),
       }),
     ).toBeInTheDocument();
     const keyword = screen.getByRole('textbox', {

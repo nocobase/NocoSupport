@@ -295,7 +295,22 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       description:
         'Requires `support.tickets` `view`. `view=mine` lists tickets the caller owns or takes part in; `sort=attention` orders unfinished tickets breached, at risk, awaiting a first reply, awaiting a next reply, other open, paused, then done.',
       responses: {
-        '200': listResponse(TicketSummary, ListMeta),
+        '200': listResponse(
+          TicketSummary,
+          ListMeta.extend({
+            imGroup: z
+              .object({
+                id: z.string(),
+                name: z.string().nullable(),
+                provider: z.string().nullable(),
+              })
+              .optional()
+              .meta({
+                description:
+                  'With `imGroupId`: the group the list is narrowed to, for the filter to name.',
+              }),
+          }),
+        ),
         ...apiErrorResponses,
       },
     }),
@@ -384,6 +399,45 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             .sort((a, b) => b - a)
             .slice(0, NUMBER_MATCHES)
         : [];
+      // The tickets a chat group's threads opened, each once: worked out here, as filters have no list of values. Its name
+      // goes back with the rows, for the filter's chip.
+      let groupName: string | null = null;
+      let groupProvider: string | null = null;
+      const groupTickets = query.imGroupId
+        ? await (async () => {
+            const connection = database.connection();
+            const group = await connection.query
+              .selectFrom('supportImGroups')
+              .select(['provider', 'chatId', 'name'])
+              .where('id', '=', query.imGroupId!)
+              .executeTakeFirst();
+            if (!group) return [];
+            groupName = group.name ? str(group.name) : null;
+            groupProvider = str(group.provider);
+            const threads = await connection.query
+              .selectFrom('supportImThreads')
+              .select('ticketId')
+              .where('provider', '=', str(group.provider))
+              .where('chatId', '=', str(group.chatId))
+              .execute();
+            return [...new Set(threads.map((row) => str(row.ticketId)))];
+          })()
+        : undefined;
+      // The tickets whose mail goes through one support mailbox, each once.
+      const mailboxTickets = query.mailboxId
+        ? [
+            ...new Set(
+              (
+                await database
+                  .connection()
+                  .query.selectFrom('supportMailThreads')
+                  .select('ticketId')
+                  .where('mailboxId', '=', query.mailboxId)
+                  .execute()
+              ).map((row) => str(row.ticketId)),
+            ),
+          ]
+        : undefined;
       const createdFrom = query.createdFrom
         ? query.createdFrom.length === 10
           ? startOfLocalDay(query.createdFrom, query.timezone)
@@ -430,6 +484,17 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             f
               .relation('tagLinks')
               .some((link) => link.string('tagId').eq(query.tagId!))),
+        groupTickets &&
+          ((f) =>
+            groupTickets.length
+              ? f.or(groupTickets.map((id) => f.string('id').eq(id)))
+              : // A group with no ticket, or none known: nothing, as no ticket's id is empty.
+                f.string('id').empty()),
+        mailboxTickets &&
+          ((f) =>
+            mailboxTickets.length
+              ? f.or(mailboxTickets.map((id) => f.string('id').eq(id)))
+              : f.string('id').empty()),
         createdFrom && ((f) => f.date('createdAt').notBefore(createdFrom)),
         createdBefore && ((f) => f.date('createdAt').before(createdBefore)),
         createdUntil && ((f) => f.date('createdAt').notAfter(createdUntil)),
@@ -532,7 +597,20 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       );
       return c.json({
         data: await ticketSummaries(database.connection(), rows, now),
-        meta: { page: query.page, pageSize: query.pageSize, total },
+        meta: {
+          page: query.page,
+          pageSize: query.pageSize,
+          total,
+          ...(query.imGroupId
+            ? {
+                imGroup: {
+                  id: query.imGroupId,
+                  name: groupName,
+                  provider: groupProvider,
+                },
+              }
+            : {}),
+        },
       });
     },
   );

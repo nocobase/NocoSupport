@@ -254,6 +254,15 @@ const api = vi.fn((call: ApiCall) => {
     return { data: options };
   if (call.method === 'GET' && call.path === 'ticketOptions/services')
     return { data: [] };
+  if (call.method === 'GET' && call.path === 'ticketOptions/mailboxes')
+    return {
+      data: [
+        { id: 'm1', address: 'help@acme.test', displayName: 'Help' },
+        { id: 'm2', address: 'sales@acme.test', displayName: '' },
+      ],
+    };
+  if (call.method === 'GET' && call.path === 'ticketOptions/imGroups')
+    return { data: [{ id: 'g1', provider: 'feishu', name: '客户群' }] };
   if (call.method === 'GET' && call.path === 'ticketOptions/companies')
     return { data: [{ id: 'c-1', name: 'Acme Robotics', status: 'active' }] };
   if (call.method === 'GET' && call.path === 'ticketOptions/contacts')
@@ -580,6 +589,126 @@ describe('tickets list', () => {
     );
   });
 
+  it('narrows a channel to one of its chat groups, from the menu or a group’s table, and lets it go', async () => {
+    listAnswer = (call) =>
+      call.query?.imGroupId === 'g1'
+        ? {
+            ...page([summary]),
+            meta: {
+              ...page([summary]).meta,
+              imGroup: { id: 'g1', name: '客户群', provider: 'feishu' },
+            },
+          }
+        : page([summary]);
+    // From a group's table: the channel's chip names the group.
+    await render('/tickets/everything?imGroup=g1');
+    expect(await screen.findByTitle('客户群')).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tickets',
+        query: expect.objectContaining({ imGroupId: 'g1' }),
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace(
+          '{{name}}',
+          enUS.tickets.fields.source,
+        ),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('imGroup'),
+    );
+
+    // From the menu: Channel › Feishu, then the group, after the channel as a whole.
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.source }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.source.feishu }),
+    );
+    expect(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tickets.filters.wholeChannel,
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: '客户群' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'source=feishu&imGroup=g1',
+      ),
+    );
+  });
+
+  it('says in the menu which filters the count on its button is', async () => {
+    await render('/tickets/everything?priority=urgent');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
+      }),
+    );
+    // The applied value beside its filter, and nothing beside the others.
+    expect(
+      await screen.findByRole('menuitem', {
+        name: new RegExp(
+          `^${enUS.tickets.fields.priority}\\s*${enUS.services.priority.urgent}$`,
+          'u',
+        ),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: enUS.tickets.fields.source }),
+    ).toBeInTheDocument();
+  });
+
+  it('narrows Email to one support mailbox when there are several', async () => {
+    await render('/tickets/everything');
+    await screen.findByRole('button', { name: enUS.listToolbar.filters });
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.fields.source }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.source.email }),
+    );
+    // A mailbox without a name goes by its address.
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'sales@acme.test' }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tickets',
+          query: expect.objectContaining({ mailboxId: 'm2' }),
+        }),
+      ),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      'source=email&mailbox=m2',
+    );
+  });
+
+  it('narrows All tickets to what is not done, as a group’s table links it', async () => {
+    await render('/tickets/everything?status=unfinished');
+    expect(
+      await screen.findByTitle(enUS.tickets.filters.unfinished),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'tickets',
+        query: expect.objectContaining({ status: 'unfinished' }),
+      }),
+    );
+  });
+
   it('marks an applied filter as its option is marked in the menu', async () => {
     await render('/tickets/everything?status=waiting');
     const value = await screen.findByTitle(
@@ -696,12 +825,17 @@ describe('tickets list', () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: enUS.tickets.fields.source }),
     );
-    for (const source of ['manual', 'portal', 'email'] as const) {
+    for (const source of ['manual', 'portal'] as const) {
       const option = await screen.findByRole('menuitemradio', {
         name: enUS.tickets.source[source],
       });
       expect(option.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     }
+    // Email, with several mailboxes, opens a level further, and wears its icon as well.
+    const email = await screen.findByRole('menuitem', {
+      name: enUS.tickets.source.email,
+    });
+    expect(email.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('marks each status in the filter menu with its icon, and not the choice of all', async () => {

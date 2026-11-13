@@ -27,18 +27,40 @@ import {
 } from '#components/ui/dropdown-menu';
 import { cn } from 'cn';
 
+/** One value a list filters by. */
+export interface FilterOption {
+  readonly value: string;
+  readonly label: string;
+  /** A muted second line under the label in the menu (a mailbox's address); the applied chip shows the label alone. */
+  readonly description?: string;
+  /** Marks the option where a mark of its own tells it apart faster than its name. */
+  readonly icon?: ReactNode;
+  /**
+   * Narrower values under this one, a level further in the menu (a channel's chat groups): the option itself is then
+   * that level's first item, named `allLabel`, and a narrower value's chip wears this option's mark.
+   */
+  readonly children?: readonly FilterOption[];
+  readonly allLabel?: string;
+}
+
+/** The option a value is, at either level, with the mark its chip wears. */
+function findOption(
+  options: readonly FilterOption[],
+  value: string | null,
+): FilterOption | undefined {
+  for (const option of options) {
+    if (option.value === value) return option;
+    const child = option.children?.find((item) => item.value === value);
+    if (child) return { ...child, icon: child.icon ?? option.icon };
+  }
+  return undefined;
+}
+
 /** One thing a list filters by, such as a company's type. */
 export interface FilterDimension {
   readonly key: string;
   readonly label: string;
-  readonly options: readonly {
-    readonly value: string;
-    readonly label: string;
-    /** A muted second line under the label in the menu (a mailbox's address); the applied chip shows the label alone. */
-    readonly description?: string;
-    /** Marks the option where a mark of its own tells it apart faster than its name. */
-    readonly icon?: ReactNode;
-  }[];
+  readonly options: readonly FilterOption[];
   /** The value applied, or null. */
   readonly value: string | null;
   /** The applied value's label when it is not among `options` (a person beyond the first page). */
@@ -188,7 +210,21 @@ export function FilterMenu({
         <DropdownMenuGroup>
           {dimensions.map((dimension) => (
             <DropdownMenuSub key={dimension.key}>
-              <DropdownMenuSubTrigger>{dimension.label}</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger
+                // The arrow keeps close to the value, which takes the free space before it.
+                className={
+                  dimension.value ? '[&>svg:last-child]:ml-1' : undefined
+                }
+              >
+                {dimension.label}
+                {/* What it is set to, quieter, before the arrow: which of the counted filters this is. */}
+                {dimension.value ? (
+                  <span className='ml-auto max-w-32 truncate pl-3 text-xs text-muted-foreground'>
+                    {findOption(dimension.options, dimension.value)?.label ??
+                      dimension.valueLabel}
+                  </span>
+                ) : null}
+              </DropdownMenuSubTrigger>
               {/* As wide as its longest value (a company's full name), up to a limit past which a value wraps. */}
               <DropdownMenuSubContent className='max-h-72 w-max max-w-80 min-w-44 overflow-y-auto'>
                 {dimension.search ? (
@@ -219,24 +255,62 @@ export function FilterMenu({
                     )
                   }
                 >
-                  {dimension.options.map((option) => (
-                    <DropdownMenuRadioItem
-                      key={option.value}
-                      value={option.value}
-                    >
-                      {option.icon}
-                      {option.description ? (
-                        <span className='flex min-w-0 flex-col'>
-                          <span>{option.label}</span>
-                          <span className='text-xs break-all text-muted-foreground'>
-                            {option.description}
+                  {dimension.options.map((option) =>
+                    option.children?.length ? (
+                      // A level further: the option itself first, then its narrower values.
+                      <DropdownMenuSub key={option.value}>
+                        <DropdownMenuSubTrigger>
+                          {option.icon}
+                          {option.label}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className='max-h-72 w-max max-w-80 min-w-44 overflow-y-auto'>
+                          <DropdownMenuRadioGroup
+                            value={dimension.value ?? ''}
+                            onValueChange={(value: string) =>
+                              dimension.onChange(
+                                value && value !== dimension.value
+                                  ? value
+                                  : null,
+                              )
+                            }
+                          >
+                            {[
+                              {
+                                ...option,
+                                label: option.allLabel ?? option.label,
+                              },
+                              ...option.children,
+                            ].map((item) => (
+                              <DropdownMenuRadioItem
+                                key={item.value}
+                                value={item.value}
+                              >
+                                {item.icon}
+                                {item.label}
+                              </DropdownMenuRadioItem>
+                            ))}
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    ) : (
+                      <DropdownMenuRadioItem
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.icon}
+                        {option.description ? (
+                          <span className='flex min-w-0 flex-col'>
+                            <span>{option.label}</span>
+                            <span className='text-xs break-all text-muted-foreground'>
+                              {option.description}
+                            </span>
                           </span>
-                        </span>
-                      ) : (
-                        option.label
-                      )}
-                    </DropdownMenuRadioItem>
-                  ))}
+                        ) : (
+                          option.label
+                        )}
+                      </DropdownMenuRadioItem>
+                    ),
+                  )}
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
@@ -306,9 +380,7 @@ export function AppliedFilters({
       {dimensions
         .filter((dimension) => dimension.value)
         .map((dimension) => {
-          const applied = dimension.options.find(
-            (option) => option.value === dimension.value,
-          );
+          const applied = findOption(dimension.options, dimension.value);
           return (
             <FilterChip
               key={dimension.key}

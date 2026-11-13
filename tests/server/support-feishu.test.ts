@@ -525,7 +525,32 @@ test('what is not about a ticket is not stored, and a message from before the bi
     company: { id: w.company.id },
     contact: { id: w.contact.id },
   });
-  expect((await w.groupOf()).waiting).toBe(0);
+  // Nothing waits now, and the group counts the ticket it opened, not yet done.
+  expect(await w.groupOf()).toMatchObject({
+    waiting: 0,
+    tickets: 1,
+    openTickets: 1,
+  });
+  // The ticket list narrows to the group, naming it for the filter; a group not known narrows to nothing.
+  const groupId = String((await w.groupOf()).id);
+  const ofGroup = await send(w.lead, 'GET', `/tickets?imGroupId=${groupId}`);
+  expect(ofGroup.body.data.map((row: Body) => row.id)).toEqual([done.ticketId]);
+  expect(ofGroup.body.meta.imGroup).toEqual({
+    id: groupId,
+    name: expect.stringContaining('群'),
+    provider: 'feishu',
+  });
+  expect(
+    (await send(w.lead, 'GET', '/tickets?imGroupId=no-such-group')).body.data,
+  ).toEqual([]);
+  // The ticket filter offers the group under its channel, as it opened a ticket.
+  expect(
+    (await send(w.lead, 'GET', '/ticketOptions/imGroups')).body.data,
+  ).toContainEqual({
+    id: groupId,
+    provider: 'feishu',
+    name: expect.stringContaining('群'),
+  });
   // The ticket lists the confirmation it was sent, beside its replies, for its timeline to show.
   const thread = await send(
     w.lead,
