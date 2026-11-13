@@ -2984,6 +2984,32 @@ describe('ticket page', () => {
     ).toBeEnabled();
   });
 
+  it('takes only notes on a ticket whose channel is turned off, saying why', async () => {
+    const user = userEvent.setup();
+    detailAnswer = () => ({
+      data: { ...detail, source: 'portal', replyChannelOff: 'portal' },
+    });
+    await render('/tickets/all/t-1');
+    const composer = await screen.findByRole('region', {
+      name: enUS.tickets.composer.label,
+    });
+    const reply = await within(composer).findByRole('tab', {
+      name: enUS.tickets.composer.modes.reply,
+    });
+    await waitFor(() => expect(reply).toBeDisabled());
+    await user.hover(reply.parentElement!);
+    expect(
+      await screen.findByText(
+        /This ticket’s channel, Customer portal, is turned off/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(composer).getByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    ).toBeEnabled();
+  });
+
   it('replies and waits for the customer in one request', async () => {
     // A ticket with an email thread: its mail is read again once the reply is in, for how that went.
     detailAnswer = () => ({ data: { ...detail, hasMailThread: true } });

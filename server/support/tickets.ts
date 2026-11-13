@@ -11,6 +11,7 @@ import {
 } from './agent-runs.js';
 import { noticeSafely } from './inbox.js';
 import { serviceExpiringDays } from './settings.js';
+import { replyChannelOff } from './reply-channel.js';
 import { autoAssign } from './assignment.js';
 import {
   attachFiles,
@@ -1081,6 +1082,7 @@ export async function ticketDetail(
   return {
     portalVisible: portalAudience !== null,
     hasMailThread: mailLinked,
+    replyChannelOff: await replyChannelOff(connection, row),
     mergedIntoId: text(row.mergedIntoId),
     externalId: text(row.externalId),
     portalAudience,

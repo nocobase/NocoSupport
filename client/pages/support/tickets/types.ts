@@ -11,18 +11,19 @@ import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 // lifecycle version: every write moves it on, so the page always continues from the version the last answer carried.
 
 export const TICKET_STATES = ['open', 'paused', 'done'] as const;
+// In the channels page's order, entered by hand last: the order the filters and pickers list them in.
 export const TICKET_SOURCES = [
-  'manual',
   'portal',
   'email',
-  'api',
-  'feishu',
   'slack',
   'whatsapp',
   'discord',
   'teams',
+  'feishu',
   'wechat',
   'form',
+  'api',
+  'manual',
 ] as const;
 export const TICKET_VIEWS = [
   'mine',
@@ -214,6 +215,17 @@ export interface TicketDetail extends Omit<
   readonly externalId?: string | null;
   /** An associated email thread carries public replies, regardless of the ticket's original source. */
   readonly hasMailThread: boolean;
+  /** The ticket's channel when it is turned off and no mail thread answers instead: it takes no reply. */
+  readonly replyChannelOff?:
+    | 'feishu'
+    | 'slack'
+    | 'whatsapp'
+    | 'discord'
+    | 'teams'
+    | 'wechat'
+    | 'portal'
+    | 'api'
+    | null;
   /** The customer portal shows this ticket (portal design §2.3): replies reach the customer there. */
   readonly portalVisible?: boolean;
   /** Who reads it in the portal: the contact, or their whole company when it shares tickets. */

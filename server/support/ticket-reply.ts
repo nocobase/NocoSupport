@@ -7,6 +7,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { imThreadClosed, queueImReply } from './im-outbox.js';
 import { recordEndedNextResponse } from './next-responses.js';
+import { replyChannelOff } from './reply-channel.js';
 import { slaOnReply } from './sla.js';
 import { slaPolicyOfRow, slaRecordOf, slaValues } from './ticket-rows.js';
 import {
@@ -181,6 +182,17 @@ export async function writeTicketEntry(
       domain: 'support',
       reason: 'MAILBOX_DISABLED',
       message: 'The ticket’s support mailbox is turned off: it takes no reply.',
+    });
+  const channelOff =
+    entry.type === 'reply' && !entry.inChannel
+      ? await replyChannelOff(connection, row)
+      : null;
+  if (channelOff)
+    throw new ApiError({
+      status: 'FAILED_PRECONDITION',
+      domain: 'support',
+      reason: 'CHANNEL_OFF',
+      message: `The ticket’s channel (${channelOff}) is turned off: a reply has no way to reach the customer.`,
     });
   const chatGone =
     entry.type === 'reply' && !entry.inChannel

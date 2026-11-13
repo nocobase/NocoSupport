@@ -438,6 +438,22 @@ export const TicketDetail = TicketSummary.extend({
     description:
       'Whether an email thread is associated with this ticket, independently of its original source.',
   }),
+  replyChannelOff: z
+    .enum([
+      'feishu',
+      'slack',
+      'whatsapp',
+      'discord',
+      'teams',
+      'wechat',
+      'portal',
+      'api',
+    ])
+    .nullable()
+    .meta({
+      description:
+        'The ticket’s channel when it is turned off and no mail thread answers instead: a reply is refused (`CHANNEL_OFF`).',
+    }),
   portalVisible: z.boolean().meta({
     description:
       'Whether the customer portal shows this ticket and its replies: a portal ticket someone there may see.',

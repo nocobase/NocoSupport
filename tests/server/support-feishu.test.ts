@@ -913,6 +913,57 @@ test('a topic closed in Feishu takes no reply until the customer writes there ag
   ).toBe(201);
 });
 
+test('with Feishu turned off its tickets take no reply, saying so, and notes still', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  const detail = async () =>
+    (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect((await detail()).replyChannelOff).toBeNull();
+
+  const off = await send(w.lead, 'PUT', '/supportFeishu', {
+    appId: 'cli_test',
+    domain: 'feishu',
+    enabled: false,
+  });
+  expect(off.status).toBe(200);
+  expect((await detail()).replyChannelOff).toBe('feishu');
+  const refused = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '还在吗',
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('CHANNEL_OFF');
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'note',
+        content: '飞书停用了',
+      })
+    ).status,
+  ).toBe(201);
+
+  // On again, replies go again.
+  await send(w.lead, 'PUT', '/supportFeishu', {
+    appId: 'cli_test',
+    domain: 'feishu',
+    enabled: true,
+  });
+  expect((await detail()).replyChannelOff).toBeNull();
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: '收到',
+      })
+    ).status,
+  ).toBe(201);
+});
+
 test('in an external group our own colleagues are not the customer', async ({
   app,
   testApp,

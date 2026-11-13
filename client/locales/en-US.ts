@@ -3031,6 +3031,10 @@ const enUS = {
         'The {{channel}} group this ticket came from was removed, so a reply cannot reach the customer. Record it in a note; once the bot is back in the group and it is bound again, new messages open new tickets.',
       mailboxDisabled:
         'The support mailbox “{{name}}” is turned off, so a reply cannot reach the customer. Write a note, or turn the mailbox on again in its settings.',
+      channelOff:
+        'This ticket’s channel, {{channel}}, is turned off, so a reply cannot reach the customer. Write a note, or turn the channel on again in its settings.',
+      apiRevoked:
+        'Every API key of this company has been revoked, so a reply cannot reach the customer. Write a note, or create a new key in the API settings.',
       label: 'Write a reply or note',
       close: 'Close',
       heading: {

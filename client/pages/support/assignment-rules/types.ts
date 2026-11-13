@@ -9,18 +9,19 @@ export const ASSIGNMENT_STRATEGIES = [
   'leastLoad',
 ] as const;
 export type AssignmentStrategy = (typeof ASSIGNMENT_STRATEGIES)[number];
+// In the channels page's order, entered by hand last: the order the filters and pickers list them in.
 export const TICKET_SOURCES = [
-  'manual',
   'portal',
   'email',
-  'api',
-  'feishu',
   'slack',
   'whatsapp',
   'discord',
   'teams',
+  'feishu',
   'wechat',
   'form',
+  'api',
+  'manual',
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 export const RULE_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;

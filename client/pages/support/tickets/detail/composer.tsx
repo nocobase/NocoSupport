@@ -205,9 +205,18 @@ export function Composer({
           channel: t(`imChannel.replyMark.channels.${ticket.source}`),
         })
       : null;
+  // The ticket's channel turned off, with no mail thread to answer instead: a reply could not reach the customer.
+  const channelOff = ticket.replyChannelOff
+    ? ticket.replyChannelOff === 'api'
+      ? t('tickets.composer.apiRevoked')
+      : t('tickets.composer.channelOff', {
+          channel: t(`tickets.source.${ticket.replyChannelOff}`),
+        })
+    : null;
   // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
   const canReply =
     !mailboxOff &&
+    !channelOff &&
     (ticket.portalVisible ||
       ticket.hasMailThread ||
       ticket.source === 'api' ||
@@ -514,6 +523,14 @@ export function Composer({
               : 'tickets.composer.topicClosed',
             { channel: t(`imChannel.replyMark.channels.${ticket.source}`) },
           ),
+        );
+      } else if (reasonOf(error) === 'CHANNEL_OFF') {
+        // Turned off since the page read it: nothing was written and the text stays, for a note.
+        setFieldError(
+          channelOff ??
+            t('tickets.composer.channelOff', {
+              channel: t(`tickets.source.${ticket.source}`),
+            }),
         );
       } else if (reasonOf(error) === 'MAILBOX_DISABLED') {
         // Turned off since the page read it: nothing was written and the text stays, for a note.
@@ -981,7 +998,9 @@ export function Composer({
                     ? t('tickets.composer.mailboxDisabled', {
                         name: replyMailbox?.name ?? '',
                       })
-                    : (chatGone ?? t('tickets.composer.replyUnavailable'))}
+                    : (channelOff ??
+                      chatGone ??
+                      t('tickets.composer.replyUnavailable'))}
                 </TooltipContent>
               </Tooltip>
             ) : (
