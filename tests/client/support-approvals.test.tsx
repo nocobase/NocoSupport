@@ -774,6 +774,15 @@ describe('new approval from a ticket', () => {
     expect(
       await within(dialog).findByText(enUS.approvals.approverHint.ruleInForm),
     ).toBeInTheDocument();
+    // The picker offers only whom the setting names: submitting refuses anyone else.
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'approvalApprovers',
+          query: expect.objectContaining({ itemId: 'i-refund' }),
+        }),
+      ),
+    );
     return dialog;
   }
 

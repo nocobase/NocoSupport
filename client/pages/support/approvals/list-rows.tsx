@@ -102,7 +102,12 @@ export function ApprovalRow({
       <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
         <time
           dateTime={at}
-          title={format.fullDateTime(at)}
+          // Which time it is, said on hover: when it was submitted, or a draft's last save.
+          title={`${
+            approval.submittedAt
+              ? t('approvals.fields.submittedAt')
+              : t('approvals.fields.updatedAt')
+          } ${format.fullDateTime(at)}`}
           className='shrink-0 whitespace-nowrap'
         >
           <span className='sr-only'>

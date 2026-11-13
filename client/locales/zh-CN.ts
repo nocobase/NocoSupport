@@ -3576,7 +3576,7 @@ const zhCN: AppResource = {
     },
     approverHint: {
       rule: '按审批设置指定',
-      ruleInForm: '按审批设置自动指定，提交时以最新设置为准',
+      ruleInForm: '按审批设置自动指定',
       manual: '手动指定',
       atSubmit: '提交时按审批设置选定：{{name}}',
       rematch: '提交时会按最新的审批设置重新确定审批人。',

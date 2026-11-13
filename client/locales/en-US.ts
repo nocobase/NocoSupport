@@ -3828,7 +3828,7 @@ const enUS = {
     },
     approverHint: {
       rule: 'Set by the approvers setting',
-      ruleInForm: 'Set by the approvers setting, which is read again on submit',
+      ruleInForm: 'Set by the approvers setting',
       manual: 'Picked by hand',
       atSubmit: 'Set by the approvers setting at submission: {{name}}',
       rematch:

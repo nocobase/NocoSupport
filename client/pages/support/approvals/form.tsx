@@ -1229,8 +1229,12 @@ function ApprovalForm({
             id={fieldId('approver')}
             name='approver'
             path='approvalApprovers'
+            // Whoever the item's setting names, one or several: submitting refuses anyone else
+            // (`APPROVER_NOT_CONFIGURED`). With no setting, anyone who may decide approvals.
             query={
-              offered && values.itemId ? { itemId: values.itemId } : undefined
+              choices?.approvers.length && values.itemId
+                ? { itemId: values.itemId }
+                : undefined
             }
             mark={personMark}
             value={shownApprover}
