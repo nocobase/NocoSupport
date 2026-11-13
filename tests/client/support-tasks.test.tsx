@@ -1936,6 +1936,11 @@ describe('task page', () => {
       name: enUS.tickets.tasks.markDone.replace('{{title}}', summary.title),
     });
     expect(mark).not.toBeChecked();
+    // Under the pointer it says what a press does.
+    await userEvent.hover(mark);
+    expect(
+      await screen.findByText(enUS.tickets.tasks.completeHint),
+    ).toBeInTheDocument();
     await userEvent.click(mark);
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(

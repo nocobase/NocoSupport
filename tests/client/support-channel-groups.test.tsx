@@ -337,3 +337,17 @@ it('shows a group’s default contact with its avatar, opening the contact over 
   );
   expect(contact.querySelector('[data-slot="avatar"]')).not.toBeNull();
 });
+
+it('lists a channel’s groups a page at a time', async () => {
+  const many = Array.from({ length: 25 }, (_, index) => ({
+    ...feishuGroup,
+    id: `group-${index + 1}`,
+    chatId: `oc_${index + 1}`,
+    name: `群 ${String(index + 1).padStart(2, '0')}`,
+  }));
+  await setup(reader, { feishu: many }, '/channel-groups/feishu');
+  expect(await screen.findByText('群 01')).toBeInTheDocument();
+  // Twenty on the first page; the rest on the next.
+  expect(screen.getByText('群 20')).toBeInTheDocument();
+  expect(screen.queryByText('群 21')).not.toBeInTheDocument();
+});

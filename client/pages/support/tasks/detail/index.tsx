@@ -541,18 +541,32 @@ function TaskPageContent({
       {/* Ticked here as in the lists: done, or back to do, with Undo in the toast. An issue elsewhere says when it is
           done, and whoever cannot handle the task sees the mark alone. */}
       {task.can.handle && !task.external ? (
-        <Checkbox
-          className={cn(TASK_CHECKBOX, 'size-5')}
-          checked={task.status === 'done'}
-          disabled={toggling !== null}
-          aria-label={t(
-            task.status === 'done'
-              ? 'tickets.tasks.markNotDone'
-              : 'tickets.tasks.markDone',
-            { title: task.title },
-          )}
-          onCheckedChange={() => toggle(task)}
-        />
+        // Says what a press does, as the lists' marks do.
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Checkbox
+                className={cn(TASK_CHECKBOX, 'size-5')}
+                checked={task.status === 'done'}
+                disabled={toggling !== null}
+                aria-label={t(
+                  task.status === 'done'
+                    ? 'tickets.tasks.markNotDone'
+                    : 'tickets.tasks.markDone',
+                  { title: task.title },
+                )}
+                onCheckedChange={() => toggle(task)}
+              />
+            }
+          />
+          <TooltipContent align='start'>
+            {t(
+              task.status === 'done'
+                ? 'tickets.tasks.reopenHint'
+                : 'tickets.tasks.completeHint',
+            )}
+          </TooltipContent>
+        </Tooltip>
       ) : (
         <TaskMark
           done={task.status === 'done'}

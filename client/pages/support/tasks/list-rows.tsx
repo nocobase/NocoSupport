@@ -140,8 +140,9 @@ export function TaskRow({
       )}
     >
       <div className='flex min-w-0 items-center gap-3 md:flex-1'>
-        {/* An issue on GitHub says when it is done: its mark is grey, and says so on hover. */}
-        <Tooltip disabled={!task.external}>
+        {/* Says what a press does, as on a ticket's Tasks card; an issue on GitHub says when it is done: its mark is grey,
+            and says so on hover. Nothing to say to someone who cannot press it. */}
+        <Tooltip disabled={!task.external && !onToggle}>
           <TooltipTrigger
             render={
               <Checkbox
@@ -164,7 +165,13 @@ export function TaskRow({
           <TooltipContent align='start' className='max-w-72'>
             {task.external ? (
               <ExternalStatusText external={task.external} />
-            ) : null}
+            ) : (
+              t(
+                done
+                  ? 'tickets.tasks.reopenHint'
+                  : 'tickets.tasks.completeHint',
+              )
+            )}
           </TooltipContent>
         </Tooltip>
         <span className='shrink-0 text-muted-foreground tabular-nums'>

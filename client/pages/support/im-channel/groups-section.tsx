@@ -344,7 +344,10 @@ export function ImGroupsSection({
         <DataTable
           columns={columns}
           data={[...(rows ?? request.data?.data ?? [])]}
-          pagination={false}
+          // A page at a time, the groups read in one go and paged here, as the filters work on them all.
+          pageSize={20}
+          pageSizeOptions={[20, 50, 100]}
+          showSelectedCount={false}
           // On its page it is the page's list, ruled as the mail list is; in a settings card it keeps its frame.
           variant={bare ? 'ruled' : 'framed'}
           listState={filtered && rows?.length === 0 ? 'no-results' : undefined}
