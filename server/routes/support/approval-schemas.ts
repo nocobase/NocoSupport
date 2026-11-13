@@ -64,6 +64,10 @@ export const ApprovalSummary = z
           description:
             "The ticket's owner now, which is the approval's owner: never set on the approval itself.",
         }),
+        company: Named.extend({
+          shortName: z.string().nullable(),
+          logo: CompanyLogo.nullable(),
+        }).nullable(),
       })
       .nullable(),
     amount: AmountText.nullable(),

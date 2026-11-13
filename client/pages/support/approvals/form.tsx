@@ -1,7 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { StampIcon } from 'lucide-react';
 import {
   type FormEvent,
   type ReactElement,
@@ -260,7 +259,7 @@ export function ApprovalInlineForm({
     <div
       role='group'
       aria-label={t('approvals.new')}
-      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8 [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background [&_input[data-slot=input]]:bg-background'
+      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8 [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background [&_[data-slot=select-trigger]]:bg-background [&_input[data-slot=input]]:bg-background'
     >
       <ApprovalForm
         mode={{
@@ -864,7 +863,7 @@ function ApprovalForm({
         className={
           compact
             ? // In rows as the tasks list's inline form: what is not a field, or its buttons, takes a row of its own.
-              'flex-row flex-wrap items-start gap-2 pl-7 [&>:not([data-slot=field]):not([data-actions])]:basis-full'
+              'flex-row flex-wrap items-start gap-2 [&>:not([data-slot=field]):not([data-actions])]:basis-full'
             : FIELD_GRID
         }
       >
@@ -965,11 +964,11 @@ function ApprovalForm({
           />
           {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
         </Field>
-        {/* A row of its own, as the ticket's above it. */}
+        {/* A row of its own, as the ticket's above it; inline, a box of its own beside the approver, where it is seen. */}
         <Field
           data-wide
           data-invalid={errors.item ? true : undefined}
-          className={compact ? 'order-1 -ml-7 basis-full' : undefined}
+          className={compact ? 'order-4 w-full sm:w-48' : undefined}
         >
           <FieldLabel
             htmlFor={fieldId('item')}
@@ -986,20 +985,9 @@ function ApprovalForm({
           >
             <SelectTrigger
               id={fieldId('item')}
-              // The inline form's first line, as a new task's title is: its mark, then the item, with no box.
-              className={
-                compact
-                  ? 'h-7 w-auto max-w-full gap-3 border-0 bg-transparent px-0 font-medium shadow-none hover:bg-transparent focus-visible:ring-0 dark:bg-transparent'
-                  : 'w-full'
-              }
+              className='w-full'
               aria-invalid={errors.item ? true : undefined}
             >
-              {compact ? (
-                <StampIcon
-                  aria-hidden='true'
-                  className='size-4 shrink-0 text-primary'
-                />
-              ) : null}
               <SelectValue>
                 {(value: string | null) =>
                   !items ? (
@@ -1044,7 +1032,7 @@ function ApprovalForm({
         </Field>
         <Field
           data-invalid={errors.description ? true : undefined}
-          className={compact ? 'order-2 basis-full' : undefined}
+          className={compact ? 'order-1 basis-full' : undefined}
         >
           {/* Named by its placeholder in the inline form, for screen readers still by its label. */}
           <div className={compact ? 'sr-only' : 'contents'}>

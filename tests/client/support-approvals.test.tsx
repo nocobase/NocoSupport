@@ -356,7 +356,7 @@ describe('approvals list', () => {
     );
   });
 
-  it('puts 新建审批 only in the empty state of an empty 我申请的', async () => {
+  it('puts 新建审批 only in the empty state of an empty 我创建的', async () => {
     listAnswer = () => page([]);
     await render('/approvals/mine');
     expect(

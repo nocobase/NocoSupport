@@ -12,6 +12,7 @@ import {
 import { cn } from 'cn';
 
 import { ApprovalStatusMark } from '../badges.js';
+import { CompanyLogo } from '../companies/company-logo.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { CHIP } from '../tasks/list-rows.js';
@@ -21,7 +22,7 @@ import { useApprovalFormat } from './format.js';
 import type { ApprovalSummary } from './types.js';
 
 // An approval on the approvals list, drawn as a task is on the tasks list: one ruled line whose item's link is stretched
-// over it: how it stands as a mark before its number, and its item, on the left; when, its ticket, its owner and its
+// over it: how it stands as a mark before its number, its item and its company, on the left; when, its ticket, its owner and its
 // approver on the right.
 
 /** A person on a row, as their avatar, named on hover with what they are to the approval. */
@@ -95,6 +96,19 @@ export function ApprovalRow({
         >
           {format.itemName(approval.item)}
         </Link>
+        {/* Whose request it is: the ticket's company after the item, as a ticket's queue names it. */}
+        {ticket?.company ? (
+          <span className='flex min-w-0 shrink items-center gap-1.5 text-sm text-muted-foreground'>
+            <CompanyLogo
+              company={ticket.company}
+              size='sm'
+              className='size-4 [&_svg]:size-3'
+            />
+            <span className='truncate'>
+              {ticket.company.shortName || ticket.company.name}
+            </span>
+          </span>
+        ) : null}
       </div>
       <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
         {/* Which time it is, said on hover: when it was submitted, or a draft's last save. Above the link that fills the

@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { inboxKeys } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { InboxIcon, StampIcon } from 'lucide-react';
+import { CheckIcon, InboxIcon, StampIcon, XIcon } from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -401,9 +401,11 @@ export function ApprovalsFeedDetail({
     actions = (
       <div className='flex flex-wrap items-center gap-2'>
         <Button onClick={() => setDialog('approve')}>
+          <CheckIcon data-icon='inline-start' />
           {t('approvals.actions.approve')}
         </Button>
         <Button variant='outline' onClick={() => setDialog('reject')}>
+          <XIcon data-icon='inline-start' />
           {t('approvals.actions.reject')}
         </Button>
       </div>

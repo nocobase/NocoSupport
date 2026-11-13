@@ -64,6 +64,9 @@ export interface ApprovalSummary {
     readonly title: string;
     /** The approval's owner: its ticket's now, never set on the approval. */
     readonly owner: Named | null;
+    /** The ticket's company, named after the item on a row. */
+    readonly company?:
+      (Named & Partial<Pick<CompanySummary, 'shortName' | 'logo'>>) | null;
   } | null;
   /** Two decimals as text (`"1000.00"`), no currency in phase one. */
   readonly amount: string | null;

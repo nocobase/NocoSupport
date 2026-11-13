@@ -3528,7 +3528,7 @@ const zhCN: AppResource = {
     views: {
       label: '审批视图',
       approver: '我审批的',
-      mine: '我申请的',
+      mine: '我创建的',
       all: '全部',
     },
     new: '新建审批',

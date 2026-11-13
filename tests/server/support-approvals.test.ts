@@ -630,6 +630,11 @@ test('save and submit in one request; a refusal saves nothing, and submission re
   // The views: what the caller decides, what they applied for, everything.
   const decides = (await send(boss, 'GET', '/approvals?view=approver')).body;
   expect(decides.data.map((row: Body) => row.id)).toEqual([draft.id]);
+  // A row names whose request it is: its ticket's company.
+  expect(decides.data[0].ticket.company).toMatchObject({
+    name: expect.stringMatching(/^审批客户/u),
+    logo: null,
+  });
   expect(
     (
       await send(

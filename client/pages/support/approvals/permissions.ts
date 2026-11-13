@@ -5,7 +5,7 @@ import { APPROVAL_VIEWS, type ApprovalView } from './types.js';
 const RESOURCE = { type: 'composite', id: 'support.approvals' } as const;
 
 /**
- * The approvals actions the viewer holds, and the list views they open (design §2.4): Assigned to me with `decide`, Requested by me
+ * The approvals actions the viewer holds, and the list views they open (design §2.4): Assigned to me with `decide`, Created by me
  * with `create`, All with `view`. `pending` while the grants load.
  */
 export function useApprovalPermissions(): {

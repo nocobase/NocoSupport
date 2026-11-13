@@ -121,7 +121,7 @@ const VIEW_ICONS: Record<ApprovalView, LucideIcon> = {
 const FILTERS = ['status', 'itemId'] as const;
 
 /**
- * Route `/approvals/:view`: Assigned to me, Requested by me or All as a tab, with a Filters menu and server paging (design §3.2). The
+ * Route `/approvals/:view`: Assigned to me, Created by me or All as a tab, with a Filters menu and server paging (design §3.2). The
  * approval page and the create dialog open over it through its Outlet.
  */
 export default function ApprovalListPage(): ReactElement {
@@ -333,7 +333,7 @@ function ApprovalList({
   const deciding =
     rows === undefined || (probeNeeded && anyAssigned === undefined);
   const unfilteredEmpty = total === 0 && !rowsFiltered;
-  // L7: on Requested by me and All an empty list carries New approval in its empty state; Assigned to me is a queue and keeps it at
+  // L7: on Created by me and All an empty list carries New approval in its empty state; Assigned to me is a queue and keeps it at
   // the list's head (design §12).
   const actionInEmptyState = !queue && unfilteredEmpty;
   // Only the pager reads it, as the tasks list's does: nothing is memoised from what it returns.

@@ -3777,7 +3777,7 @@ const enUS = {
     views: {
       label: 'Approval views',
       approver: 'Assigned to me',
-      mine: 'Requested by me',
+      mine: 'Created by me',
       all: 'All',
     },
     new: 'New approval',

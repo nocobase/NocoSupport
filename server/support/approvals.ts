@@ -23,7 +23,7 @@ import {
   type ApprovalState,
   isApplicantState,
 } from '../lifecycles/approvals.js';
-import { companyLogos, filesOf } from './files.js';
+import { companyLogos, type CompanyLogoView, filesOf } from './files.js';
 import { presetParameters } from './presets.js';
 import { APPROVALS_RESOURCE } from './resources.js';
 import { toDate } from './ticket-rows.js';
@@ -319,6 +319,13 @@ export interface ApprovalSummaryView {
     number: number;
     title: string;
     owner: Named | null;
+    /** Whose request it is, as a list row names it: the ticket's company, with its short name and logo. */
+    company: {
+      id: string;
+      name: string;
+      shortName: string | null;
+      logo: CompanyLogoView | null;
+    } | null;
   } | null;
   amount: string | null;
   applicant: Named | null;
@@ -344,7 +351,7 @@ export async function approvalSummaries(
     byIds(
       connection,
       'tickets',
-      ['id', 'number', 'title', 'ownerId'],
+      ['id', 'number', 'title', 'ownerId', 'companyId'],
       rows.map((row) => row.ticketId),
     ),
     userNames(
@@ -352,13 +359,23 @@ export async function approvalSummaries(
       rows.flatMap((row) => [row.applicantId, row.approverId]),
     ),
   ]);
-  const owners = await userNames(
-    connection,
-    [...tickets.values()].map((ticket) => ticket.ownerId),
-  );
+  const [owners, companies] = await Promise.all([
+    userNames(
+      connection,
+      [...tickets.values()].map((ticket) => ticket.ownerId),
+    ),
+    byIds(
+      connection,
+      'companies',
+      ['id', 'name', 'shortName', 'logoFileId'],
+      [...tickets.values()].map((ticket) => ticket.companyId),
+    ),
+  ]);
+  const logos = await companyLogos(connection, [...companies.values()]);
   return rows.map((row) => {
     const item = items.get(str(row.itemId));
     const ticket = tickets.get(str(row.ticketId));
+    const company = ticket ? companies.get(str(ticket.companyId)) : undefined;
     return {
       id: str(row.id),
       number: Number(row.number),
@@ -373,6 +390,14 @@ export async function approvalSummaries(
             title: str(ticket.title),
             owner: ticket.ownerId
               ? (owners.get(str(ticket.ownerId)) ?? null)
+              : null,
+            company: company
+              ? {
+                  id: str(company.id),
+                  name: str(company.name),
+                  shortName: text(company.shortName),
+                  logo: logos.get(str(company.id)) ?? null,
+                }
               : null,
           }
         : null,

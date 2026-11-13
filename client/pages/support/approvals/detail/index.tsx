@@ -3,10 +3,12 @@ import { inboxKeys } from '@nocobase/app-plugin-notification-in-app/client/inbox
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CheckIcon,
   LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import {
   type ReactElement,
@@ -578,11 +580,13 @@ function ApprovalPageContent({
         <>
           {allowed('approve') ? (
             <Button onClick={() => setDialog('approve')}>
+              <CheckIcon data-icon='inline-start' />
               {t('approvals.actions.approve')}
             </Button>
           ) : null}
           {allowed('reject') ? (
             <Button variant='outline' onClick={() => setDialog('reject')}>
+              <XIcon data-icon='inline-start' />
               {t('approvals.actions.reject')}
             </Button>
           ) : null}
