@@ -20,7 +20,7 @@ import type { FilterBuilder, FilterNode } from '@nocobase/repository-input';
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { nameWidth } from '../../support/values.js';
+import { nameWidth, REQUEST_TEXT_WIDTH } from '../../support/values.js';
 
 export const SUPPORT_DOMAIN = 'support';
 
@@ -333,6 +333,19 @@ export const NameWithin = (max: number, column = 64) =>
       (name) => nameWidth(name) <= max,
       `At most ${max} Chinese characters or ${max * 2} letters.`,
     );
+
+/**
+ * What someone asks in a new ticket, held by width as a name is (`REQUEST_TEXT_WIDTH`): as long in every language.
+ * Markdown counts with the words, links and images included.
+ */
+export const RequestText = z
+  .string()
+  .trim()
+  .max(REQUEST_TEXT_WIDTH * 4)
+  .refine(
+    (text) => nameWidth(text) <= REQUEST_TEXT_WIDTH,
+    `At most ${REQUEST_TEXT_WIDTH} Chinese characters or ${REQUEST_TEXT_WIDTH * 2} letters.`,
+  );
 
 export const Version = z
   .number()

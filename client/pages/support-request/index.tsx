@@ -22,9 +22,32 @@ import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../support/errors.js';
+import { NameCounter } from '../support/name-input.js';
+import {
+  nameLimit,
+  nameMaxLength,
+  nameWidth,
+  RECORD_NAME_MAX,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../support/name-width.js';
 import { RequiredMark } from '../support/required-mark.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * How much each field may say, by width as a name is held (`name-width.ts`), and its column; as the server takes them
+ * (`server/routes/support/web-form.ts`). The address is held by its length alone.
+ */
+const WIDTHS: Readonly<
+  Partial<
+    Record<keyof Values, { readonly max: number; readonly column: number }>
+  >
+> = {
+  name: { max: RECORD_NAME_MAX, column: 120 },
+  company: { max: RECORD_NAME_MAX, column: 255 },
+  title: { max: TICKET_TITLE_MAX, column: 255 },
+  description: { max: REQUEST_TEXT_MAX, column: REQUEST_TEXT_MAX * 4 },
+};
 const EMPTY = { name: '', email: '', company: '', title: '', description: '' };
 type Values = typeof EMPTY;
 
@@ -146,6 +169,11 @@ function RequestForm({
       'description',
     ] as const)
       if (!values[name].trim()) next[name] = t('supportRequest.required');
+      else if (
+        WIDTHS[name] &&
+        nameWidth(values[name].trim()) > WIDTHS[name].max
+      )
+        next[name] = t('support.nameTooLong', nameLimit(WIDTHS[name].max));
     if (values.email.trim() && !EMAIL.test(values.email.trim()))
       next.email = t('supportRequest.invalidEmail');
     if (Object.keys(next).length) {
@@ -183,6 +211,19 @@ function RequestForm({
     }
   }
 
+  // A field's label, and on its right how much it says against the most it may.
+  const labelRow = (name: keyof Values, label: string, required: boolean) => (
+    <div className='flex items-center justify-between gap-3'>
+      <FieldLabel htmlFor={`request-${name}`}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </FieldLabel>
+      {WIDTHS[name] ? (
+        <NameCounter max={WIDTHS[name].max} value={values[name]} />
+      ) : null}
+    </div>
+  );
+
   const field = (
     name: keyof Values,
     label: string,
@@ -191,14 +232,15 @@ function RequestForm({
     maxLength = 255,
   ) => (
     <Field data-invalid={Boolean(errors[name])}>
-      <FieldLabel htmlFor={`request-${name}`}>
-        {label}
-        {required ? <RequiredMark /> : null}
-      </FieldLabel>
+      {labelRow(name, label, required)}
       <Input
         id={`request-${name}`}
         type={type}
-        maxLength={maxLength}
+        maxLength={
+          WIDTHS[name]
+            ? nameMaxLength(WIDTHS[name].max, WIDTHS[name].column)
+            : maxLength
+        }
         value={values[name]}
         aria-invalid={errors[name] ? true : undefined}
         onChange={(event) => set(name, event.target.value)}
@@ -220,21 +262,18 @@ function RequestForm({
       <form noValidate onSubmit={(event) => void submit(event)}>
         <FieldGroup>
           <div className='grid gap-5 sm:grid-cols-2'>
-            {field('name', t('supportRequest.name'), true, 'text', 120)}
+            {field('name', t('supportRequest.name'), true)}
             {field('email', t('supportRequest.email'), true, 'email', 320)}
           </div>
           {field('company', t('supportRequest.company'), true)}
           {field('title', t('supportRequest.subject'), true)}
           <Field data-invalid={Boolean(errors.description)}>
-            <FieldLabel htmlFor='request-description'>
-              {t('supportRequest.message')}
-              <RequiredMark />
-            </FieldLabel>
+            {labelRow('description', t('supportRequest.message'), true)}
             <Textarea
               id='request-description'
               rows={6}
               className='min-h-32'
-              maxLength={10_000}
+              maxLength={nameMaxLength(REQUEST_TEXT_MAX, REQUEST_TEXT_MAX * 4)}
               value={values.description}
               aria-invalid={errors.description ? true : undefined}
               onChange={(event) => set('description', event.target.value)}

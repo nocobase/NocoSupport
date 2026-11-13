@@ -16,6 +16,11 @@ export function nameWidth(name: string): number {
   return width;
 }
 
+/** A new ticket's subject, from the portal, the web form or a colleague (`TICKET_TITLE_WIDTH` on the server). */
+export const TICKET_TITLE_MAX = 80;
+/** What is asked in a new ticket, held as a name is (`REQUEST_TEXT_WIDTH` on the server); Markdown counts with it. */
+export const REQUEST_TEXT_MAX = 3000;
+
 /** A tag reads at a glance on a ticket row: ten Chinese characters or twenty letters. */
 export const TAG_NAME_MAX = 10;
 /** A company's full name and a contact's name head their pages. */

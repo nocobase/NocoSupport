@@ -11,9 +11,17 @@ import {
   TICKET_IMPACTS,
   TICKET_SOURCES,
   TICKET_STATES,
+  TICKET_TITLE_WIDTH,
 } from '../../support/values.js';
 import { CompanyLogo } from './schemas.js';
-import { NameWithin, Page, PageSize, Search, Version } from './shared.js';
+import {
+  NameWithin,
+  Page,
+  PageSize,
+  RequestText,
+  Search,
+  Version,
+} from './shared.js';
 
 // Request and response schemas of the tickets feature's endpoints.
 
@@ -484,8 +492,8 @@ export const TicketDetail = TicketSummary.extend({
 }).meta({ ref: 'SupportTicketDetail' });
 
 export const CreateTicketInput = z.strictObject({
-  title: Name(255),
-  description: LongText.nullable().optional(),
+  title: NameWithin(TICKET_TITLE_WIDTH, 255),
+  description: RequestText.nullable().optional(),
   fileIds: FileIds,
   companyId: Id,
   contactId: Id,

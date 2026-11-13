@@ -199,7 +199,11 @@ test('a request only waits: no ticket, no mail, and the answer does not reveal w
     asking('not-an-address'),
     asking('a@example.test', { title: '' }),
     asking('a@example.test', { company: ' ' }),
-    asking('a@example.test', { description: 'x'.repeat(10_001) }),
+    // Held by width: 3000 Chinese characters, 6000 letters.
+    asking('a@example.test', { description: 'x'.repeat(6001) }),
+    asking('a@example.test', { description: '字'.repeat(3001) }),
+    asking('a@example.test', { title: '字'.repeat(81) }),
+    asking('a@example.test', { company: '字'.repeat(51) }),
     asking('a@example.test', { extra: 'field' }),
   ])
     expect((await submit(request as Request, bad)).status).toBe(400);

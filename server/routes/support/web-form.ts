@@ -27,9 +27,12 @@ import {
   WEB_FORM_SETTINGS,
 } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
+import { RECORD_NAME_MAX, TICKET_TITLE_WIDTH } from '../../support/values.js';
 import {
   Page,
+  NameWithin,
   PageSize,
+  RequestText,
   requireSettings,
   str,
   SUPPORT_DOMAIN,
@@ -60,12 +63,12 @@ const MOST_WAITING = 2000;
 const Id = z.string().min(1).max(36);
 const Params = z.object({ id: Id });
 const SubmitInput = z.strictObject({
-  name: z.string().trim().min(1).max(120),
+  name: NameWithin(RECORD_NAME_MAX, 120),
   email: z.email().max(320),
   // Asked of everyone: support serves companies, and the request is matched to one before it becomes a ticket.
-  company: z.string().trim().min(1).max(255),
-  title: z.string().trim().min(1).max(255),
-  description: z.string().trim().min(1).max(10_000),
+  company: NameWithin(RECORD_NAME_MAX, 255),
+  title: NameWithin(TICKET_TITLE_WIDTH, 255),
+  description: RequestText.pipe(z.string().min(1)),
   website: z.string().max(255).optional().meta({
     description: 'Left empty by people. Filled in, the request is dropped.',
   }),

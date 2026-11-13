@@ -47,6 +47,14 @@ import {
 import { PriorityMark, TagBadge } from '../badges.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
+import { NameCounter } from '../name-input.js';
+import {
+  nameLimit,
+  nameMaxLength,
+  nameWidth,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../name-width.js';
 import { RequiredMark } from '../required-mark.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import {
@@ -211,14 +219,21 @@ function NewTicketForm({
         contact: named
           .nullable()
           .refine((value) => value !== null, t('tickets.form.contactRequired')),
+        // Held by width, as the portal's and the web form's are: the same in every language.
         title: z
           .string()
           .trim()
           .min(1, t('tickets.form.titleRequired'))
-          .max(255, t('tickets.form.tooLong', { max: 255 })),
+          .refine(
+            (value) => nameWidth(value) <= TICKET_TITLE_MAX,
+            t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX)),
+          ),
         description: z
           .string()
-          .max(30000, t('tickets.form.tooLong', { max: 30000 })),
+          .refine(
+            (value) => nameWidth(value.trim()) <= REQUEST_TEXT_MAX,
+            t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
+          ),
         priority: z.enum(PRIORITIES),
         tagIds: z.array(z.string()),
         owner: named.nullable(),
@@ -568,13 +583,17 @@ function NewTicketForm({
           name='title'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid} data-wide>
-              <FieldLabel htmlFor={`${FORM_ID}-title`}>
-                {t('tickets.fields.title')}
-                <RequiredMark />
-              </FieldLabel>
+              <div className='flex items-center justify-between gap-3'>
+                <FieldLabel htmlFor={`${FORM_ID}-title`}>
+                  {t('tickets.fields.title')}
+                  <RequiredMark />
+                </FieldLabel>
+                <NameCounter max={TICKET_TITLE_MAX} value={field.value} />
+              </div>
               <Input
                 {...field}
                 id={`${FORM_ID}-title`}
+                maxLength={nameMaxLength(TICKET_TITLE_MAX, 255)}
                 autoComplete='off'
                 aria-required='true'
                 aria-invalid={fieldState.invalid}
@@ -588,9 +607,12 @@ function NewTicketForm({
           name='description'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${FORM_ID}-description`}>
-                {t('tickets.fields.description')}
-              </FieldLabel>
+              <div className='flex items-center justify-between gap-3'>
+                <FieldLabel htmlFor={`${FORM_ID}-description`}>
+                  {t('tickets.fields.description')}
+                </FieldLabel>
+                <NameCounter max={REQUEST_TEXT_MAX} value={field.value} />
+              </div>
               <DescriptionEditor
                 ref={field.ref}
                 id={`${FORM_ID}-description`}

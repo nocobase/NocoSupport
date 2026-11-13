@@ -561,14 +561,16 @@ describe('new portal ticket', () => {
     expect(
       within(dialog).getByText(enUS.portal.new.descriptionRequired),
     ).toBeInTheDocument();
-    const title = within(dialog).getByLabelText(/Title/u);
+    const title = within(dialog).getByLabelText(/Subject/u);
     expect(title).toHaveFocus();
     await userEvent.type(title, 'Export fails');
     expect(
       within(dialog).queryByText(enUS.portal.new.titleRequired),
     ).not.toBeInTheDocument();
+    // How much the subject says against the most it may: 80 Chinese characters, 160 letters.
+    expect(within(dialog).getByText('12 / 160')).toBeInTheDocument();
     await userEvent.type(
-      within(dialog).getByLabelText(/What happened/u),
+      within(dialog).getByLabelText(/How can we help/u),
       'It says permission denied.',
     );
     await userEvent.click(
@@ -588,9 +590,9 @@ describe('new portal ticket, impact', () => {
     createAnswer = () => ({ data: ticket });
     await render('/portal/tickets/mine/new');
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/What happened/u),
+      within(dialog).getByLabelText(/How can we help/u),
       'It fails.',
     );
     if (choose) {
@@ -636,9 +638,9 @@ describe('new portal ticket, refused fields', () => {
     await render('/portal/tickets/mine/new');
 
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/What happened/u),
+      within(dialog).getByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -651,7 +653,7 @@ describe('new portal ticket, refused fields', () => {
     expect(
       within(dialog).queryByText(enUS.portal.new.titleRequired),
     ).not.toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/Title/u)).toHaveValue('Export');
+    expect(within(dialog).getByLabelText(/Subject/u)).toHaveValue('Export');
   });
 
   it('tells the customer whom to contact when the provider has no service set up', async () => {
@@ -659,9 +661,9 @@ describe('new portal ticket, refused fields', () => {
     await render('/portal/tickets/mine/new');
 
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/What happened/u),
+      within(dialog).getByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -1437,9 +1439,9 @@ describe('an unknown result (5xx) on a portal write', () => {
     };
     await render('/portal/tickets/mine/new');
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/What happened/u),
+      within(dialog).getByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -1482,9 +1484,9 @@ describe('an unknown result (5xx) on a portal write', () => {
     };
     await render('/portal/tickets/mine/new');
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText(/Title/u), 'Export');
+    await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/What happened/u),
+      within(dialog).getByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(

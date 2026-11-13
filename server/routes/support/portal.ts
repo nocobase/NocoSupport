@@ -26,6 +26,7 @@ import {
   localDate,
   serviceTermStatus,
   TICKET_IMPACTS,
+  TICKET_TITLE_WIDTH,
 } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
 import { portalContactOf } from '../../support/portal.js';
@@ -43,7 +44,15 @@ import {
   customerContacts,
   userNames,
 } from '../../support/tickets.js';
-import { ListMeta, Page, PageSize, Search, SUPPORT_DOMAIN } from './shared.js';
+import {
+  ListMeta,
+  NameWithin,
+  Page,
+  PageSize,
+  RequestText,
+  Search,
+  SUPPORT_DOMAIN,
+} from './shared.js';
 import { lifecycleApiError } from './ticket-access.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
 import { decodeCursor, encodeCursor } from './tickets.js';
@@ -318,8 +327,8 @@ const PortalFileIds = z
       'Ids of the caller’s own unattached uploads (`POST /api/supportFiles/uploadOne`) to send with it.',
   });
 const CreateTicketInput = z.strictObject({
-  title: z.string().trim().min(1).max(255),
-  description: z.string().trim().min(1).max(30000),
+  title: NameWithin(TICKET_TITLE_WIDTH, 255),
+  description: RequestText.pipe(z.string().min(1)),
   fileIds: PortalFileIds,
   impact: z.enum(TICKET_IMPACTS).optional().meta({
     description:

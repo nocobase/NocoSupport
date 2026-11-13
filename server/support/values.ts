@@ -195,6 +195,14 @@ export function nameWidth(name: string): number {
   return width;
 }
 
+/**
+ * What someone asks in a new ticket from the portal or the web form, held by width as a name is: 3000 Chinese
+ * characters, twice as many letters, so it is as long in every language.
+ */
+export const REQUEST_TEXT_WIDTH = 3000;
+/** A new ticket's subject, from the portal, the web form or a colleague: 80 Chinese characters, 160 letters. */
+export const TICKET_TITLE_WIDTH = 80;
+
 /** A tag reads at a glance on a ticket row: ten Chinese characters or twenty letters. */
 export const TAG_NAME_MAX = 10;
 /** A company's full name and a contact's name head their pages. */

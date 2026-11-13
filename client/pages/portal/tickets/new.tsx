@@ -1,8 +1,22 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { DescriptionEditor } from '../../support/attachments/description-editor.js';
+import { NameCounter } from '../../support/name-input.js';
+import {
+  nameLimit,
+  nameMaxLength,
+  nameWidth,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../../support/name-width.js';
 import {
   useLocation,
   useNavigate,
@@ -72,8 +86,6 @@ import type {
 } from '../types.js';
 
 const FORM_ID = 'portal-new-form';
-const TITLE_MAX = 255;
-const DESCRIPTION_MAX = 30000;
 
 /** The form's value when the customer does not say how far it reaches: nothing is sent. */
 const IMPACT_NONE = 'none';
@@ -255,14 +267,14 @@ function NewTicketForm({
   const titleError = (value: string): string | undefined =>
     !value.trim()
       ? t('portal.new.titleRequired')
-      : value.length > TITLE_MAX
-        ? t('portal.new.tooLong', { max: TITLE_MAX })
+      : nameWidth(value) > TICKET_TITLE_MAX
+        ? t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX))
         : undefined;
   const descriptionError = (value: string): string | undefined =>
     !value.trim()
       ? t('portal.new.descriptionRequired')
-      : value.length > DESCRIPTION_MAX
-        ? t('portal.new.tooLong', { max: DESCRIPTION_MAX })
+      : nameWidth(value) > REQUEST_TEXT_MAX
+        ? t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX))
         : undefined;
 
   /** `again` repeats a create whose result is unknown, exactly as it was sent (same operation key). */
@@ -425,13 +437,17 @@ function NewTicketForm({
           </Alert>
         ) : null}
         <Field data-invalid={errors.title ? true : undefined}>
-          <FieldLabel htmlFor={`${FORM_ID}-title`}>
-            {t('portal.new.fieldTitle')}
-            <RequiredMark />
-          </FieldLabel>
+          <LabelWithCounter>
+            <FieldLabel htmlFor={`${FORM_ID}-title`}>
+              {t('portal.new.fieldTitle')}
+              <RequiredMark />
+            </FieldLabel>
+            <NameCounter max={TICKET_TITLE_MAX} value={title} />
+          </LabelWithCounter>
           <Input
             id={`${FORM_ID}-title`}
             value={title}
+            maxLength={nameMaxLength(TICKET_TITLE_MAX, 255)}
             autoComplete='off'
             aria-required='true'
             aria-invalid={errors.title ? true : undefined}
@@ -448,10 +464,13 @@ function NewTicketForm({
           {errors.title ? <FieldError>{errors.title}</FieldError> : null}
         </Field>
         <Field data-invalid={errors.description ? true : undefined}>
-          <FieldLabel htmlFor={`${FORM_ID}-description`}>
-            {t('portal.new.fieldDescription')}
-            <RequiredMark />
-          </FieldLabel>
+          <LabelWithCounter>
+            <FieldLabel htmlFor={`${FORM_ID}-description`}>
+              {t('portal.new.fieldDescription')}
+              <RequiredMark />
+            </FieldLabel>
+            <NameCounter max={REQUEST_TEXT_MAX} value={description} />
+          </LabelWithCounter>
           <DescriptionEditor
             id={`${FORM_ID}-description`}
             label={t('portal.new.fieldDescription')}
@@ -467,7 +486,6 @@ function NewTicketForm({
                 }));
             }}
           />
-          <FieldDescription>{t('portal.new.descriptionHint')}</FieldDescription>
           <AttachFilesField pending={pending} hideButton hideDone />
           {sendBlockedReason(pending, t) ? (
             <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
@@ -505,5 +523,16 @@ function NewTicketForm({
         </Field>
       </FieldGroup>
     </form>
+  );
+}
+
+/** A field's label with how much it says on the right, above the field. */
+function LabelWithCounter({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex items-center justify-between gap-3'>{children}</div>
   );
 }
