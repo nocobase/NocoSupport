@@ -24,6 +24,7 @@ import { normalizePhone } from '../../support/values.js';
 import {
   Contact as ContactSchema,
   ContactDetail,
+  ContactListItem,
   ContactParams,
   ContactSummary,
   CreateContactInput,
@@ -32,6 +33,8 @@ import {
   UpdateContactInput,
   UpdatedContact,
 } from './schemas.js';
+import { ticketStatsOf } from './company-overview.js';
+import { ticketPolicy } from './ticket-access.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
   resetPortalPassword,
@@ -272,9 +275,9 @@ export function contactRoutes(
       summary: 'List contacts',
       operationId: 'listContacts',
       description:
-        'Requires `support.contacts` `view`. `q` matches the name, email or phone.',
+        'Requires `support.contacts` `view`. `q` matches the name, email or phone. Each contact carries the open tickets it raised (`ticketStats`, counting only the tickets the caller may view; null without `support.tickets` `view`).',
       responses: {
-        '200': listResponse(ContactSummary, ListMeta),
+        '200': listResponse(ContactListItem, ListMeta),
         ...apiErrorResponses,
       },
     }),
@@ -330,7 +333,8 @@ export function contactRoutes(
         }),
         contacts.count(where),
       ]);
-      const [companies, signIns] = await Promise.all([
+      const ticketView = await ticketPolicy(c.get('authz'), 'view');
+      const [companies, signIns, stats] = await Promise.all([
         findByIds(
           database.repository('companies').withPolicy(policyOf(c, 'companies')),
           rows.map((row) => row.companyId),
@@ -339,13 +343,22 @@ export function contactRoutes(
           database,
           rows.filter((row) => row.portalAccess).map((row) => row.userId),
         ),
+        // The open tickets each contact raised, as the company list counts a company's.
+        ticketStatsOf(
+          database,
+          ticketView,
+          rows.map((row) => str(row.id)),
+          new Date(),
+          'contactId',
+        ),
       ]);
       // The company column shows each company's logo beside its name.
       const logos = await logosOf(database, companies);
       return c.json({
-        data: rows.map((row) =>
-          contactSummaryView(row, companies, logos, signIns),
-        ),
+        data: rows.map((row) => ({
+          ...contactSummaryView(row, companies, logos, signIns),
+          ticketStats: stats?.get(str(row.id)) ?? null,
+        })),
         meta: { page, pageSize, total },
       });
     },

@@ -26,7 +26,7 @@ export function QuickCreateRow({
       <Button
         variant='ghost'
         // Pulled left by its padding so the plus stays on the rows' left edge.
-        className='-ml-2 font-normal text-muted-foreground hover:bg-tint'
+        className='-ml-2 font-medium text-muted-foreground hover:bg-tint'
         onClick={onOpen}
       >
         <PlusIcon data-icon='inline-start' />

@@ -67,7 +67,9 @@ export function SectionHeader({
         ) : null}
       </div>
       {description ? (
-        <p className='text-sm leading-6 text-muted-foreground'>{description}</p>
+        <p className='max-w-4xl text-sm leading-6 text-muted-foreground'>
+          {description}
+        </p>
       ) : null}
     </div>
   );

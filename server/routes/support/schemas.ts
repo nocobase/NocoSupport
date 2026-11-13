@@ -409,6 +409,14 @@ export const ContactSummary = z
   })
   .meta({ ref: 'SupportContactSummary' });
 
+/** A contact as the contacts list shows it, with the open tickets it raised. */
+export const ContactListItem = ContactSummary.extend({
+  ticketStats: CompanyTicketStats.nullable().meta({
+    description:
+      'The open tickets the contact raised, counting only those the caller may view; null when the caller may not view tickets.',
+  }),
+}).meta({ ref: 'SupportContactListItem' });
+
 export const Contact = ContactSummary.extend({
   gender: Gender,
   ownerId: z.string(),

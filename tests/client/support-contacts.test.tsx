@@ -197,6 +197,52 @@ describe('contacts list, as the address book', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows the open tickets each contact raised, and nothing for one with none', async () => {
+    listAnswer = () => ({
+      data: [
+        {
+          ...summary,
+          ticketStats: {
+            openTickets: 3,
+            breachedTickets: 1,
+            atRiskTickets: 0,
+            urgentTickets: 0,
+            lastTicketActivityAt: '2026-10-01T08:00:00.000Z',
+          },
+        },
+        {
+          ...summary,
+          id: 'p-2',
+          name: 'Han Mei',
+          ticketStats: {
+            openTickets: 0,
+            breachedTickets: 0,
+            atRiskTickets: 0,
+            urgentTickets: 0,
+            lastTicketActivityAt: null,
+          },
+        },
+      ],
+      meta: { page: 1, pageSize: 20, total: 2 },
+    });
+    await render('/contacts');
+
+    const busy = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
+      'li',
+    )!;
+    expect(within(busy).getByText('3')).toBeInTheDocument();
+    expect(
+      within(busy).getByText(enUS.companies.card.openTickets),
+    ).toBeInTheDocument();
+    const quiet = screen.getByRole('link', { name: 'Han Mei' }).closest('li')!;
+    expect(
+      within(quiet).queryByText(enUS.companies.card.openTickets),
+    ).not.toBeInTheDocument();
+    expect(
+      within(quiet).queryByText(enUS.companies.card.noOpenTickets),
+    ).not.toBeInTheDocument();
+  });
+
   it('filters through a menu, as the company list does, and shows the applied filters as chips', async () => {
     await render('/contacts');
     await screen.findByRole('link', { name: 'Li Lei' });

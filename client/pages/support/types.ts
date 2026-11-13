@@ -139,6 +139,8 @@ export interface ContactSummary {
   /** Whether the contact can sign in to the customer portal now, and when its latest open session began. */
   readonly portal: ContactPortalSummary;
   readonly updatedAt: string;
+  /** The open tickets the contact raised, on the contact list; null when the viewer may not view tickets. */
+  readonly ticketStats?: CompanyTicketStats | null;
 }
 
 export interface ContactPortalSummary {

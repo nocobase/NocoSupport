@@ -147,7 +147,7 @@ export function FromIntegrationMenu({
         render={
           <Button
             variant='ghost'
-            className='font-normal text-muted-foreground hover:bg-tint aria-expanded:bg-tint'
+            className='font-medium text-muted-foreground hover:bg-tint aria-expanded:bg-tint'
           />
         }
       >

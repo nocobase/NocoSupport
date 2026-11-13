@@ -39,10 +39,13 @@ const both =
         .map((condition) => condition(f)),
     );
 
-const companyIn =
-  (ids: readonly string[]): Condition =>
+/** Who tickets are counted for: their company, or the contact who raised them. */
+type TicketKey = 'companyId' | 'contactId';
+
+const keyIn =
+  (key: TicketKey, ids: readonly string[]): Condition =>
   (f) =>
-    f.or(ids.map((id) => f.string('companyId').eq(id)));
+    f.or(ids.map((id) => f.string(key).eq(id)));
 
 /** The ticket states the list counts at `now`, by the same rules as the ticket list's views. */
 function ticketConditions(now: Date) {
@@ -61,11 +64,14 @@ function ticketConditions(now: Date) {
   return { open, breached, atRisk };
 }
 
-/** The `n` of each company in a grouped answer, summed over any further grouping. */
-function countsOf(groups: readonly Row[]): Map<string, number> {
+/** The `n` of each company (or contact, by `key`) in a grouped answer, summed over any further grouping. */
+function countsOf(
+  groups: readonly Row[],
+  key: TicketKey = 'companyId',
+): Map<string, number> {
   const counts = new Map<string, number>();
   for (const group of groups) {
-    const id = str(group.companyId);
+    const id = str(group[key]);
     counts.set(id, (counts.get(id) ?? 0) + Number(group.n ?? 0));
   }
   return counts;
@@ -77,9 +83,7 @@ type Reader = ScopedRepository<Partial<RepositoryRecord>>;
 function countBy(
   tickets: Reader,
   filter: Condition,
-  by: readonly ['companyId'] | readonly ['companyId', 'priority'] = [
-    'companyId',
-  ],
+  by: readonly [TicketKey] | readonly [TicketKey, 'priority'] = ['companyId'],
 ): Promise<readonly Row[]> {
   return tickets.groupBy({
     by,
@@ -90,43 +94,46 @@ function countBy(
 
 /**
  * The open-ticket counts of the given companies, and when their tickets last changed: four grouped queries for the
- * whole page. Null when the caller may not view tickets (`policy` undefined).
+ * whole page. By `key` `contactId`, the same of the given contacts, counting the tickets each raised. Null when the
+ * caller may not view tickets (`policy` undefined).
  */
 export async function ticketStatsOf(
   database: DatabaseManager,
   policy: RepositoryPolicy | undefined,
-  companyIds: readonly string[],
+  ids: readonly string[],
   now: Date,
+  key: TicketKey = 'companyId',
 ): Promise<Map<string, TicketStats> | null> {
   if (!policy) return null;
   const stats = new Map<string, TicketStats>();
-  if (!companyIds.length) return stats;
+  if (!ids.length) return stats;
   const tickets: Reader = database.repository('tickets').withPolicy(policy);
   const { open, breached, atRisk } = ticketConditions(now);
-  const scope = companyIn(companyIds);
+  const scope = keyIn(key, ids);
   const [byPriority, breachedGroups, atRiskGroups, activity] =
     await Promise.all([
-      countBy(tickets, both(scope, open), ['companyId', 'priority']),
-      countBy(tickets, both(scope, open, breached)),
-      countBy(tickets, both(scope, open, atRisk)),
+      countBy(tickets, both(scope, open), [key, 'priority']),
+      countBy(tickets, both(scope, open, breached), [key]),
+      countBy(tickets, both(scope, open, atRisk), [key]),
       tickets.groupBy({
-        by: ['companyId'],
+        by: [key],
         aggregate: (a) => ({ at: a.max('updatedAt') }),
         filter: scope,
       }),
     ]);
-  const openCounts = countsOf(byPriority);
+  const openCounts = countsOf(byPriority, key);
   const urgentCounts = countsOf(
     byPriority.filter((group) => group.priority === 'urgent'),
+    key,
   );
-  const breachedCounts = countsOf(breachedGroups);
-  const atRiskCounts = countsOf(atRiskGroups);
+  const breachedCounts = countsOf(breachedGroups, key);
+  const atRiskCounts = countsOf(atRiskGroups, key);
   const lastActivity = new Map(
     activity
       .filter((group) => group.at)
-      .map((group) => [str(group.companyId), iso(group.at)]),
+      .map((group) => [str(group[key]), iso(group.at)]),
   );
-  for (const id of companyIds)
+  for (const id of ids)
     stats.set(id, {
       openTickets: openCounts.get(id) ?? 0,
       breachedTickets: breachedCounts.get(id) ?? 0,
@@ -452,7 +459,7 @@ export async function serviceSummariesOf(
       .repository('companyServices')
       .withPolicy(result.policies.companyServices)
       .findMany({
-        filter: companyIn(companyIds),
+        filter: keyIn('companyId', companyIds),
         select: (s) =>
           s.fields('companyId', 'serviceId', 'startDate', 'endDate'),
       }),

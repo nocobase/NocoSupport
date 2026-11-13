@@ -16,6 +16,7 @@ import { cn } from 'cn';
 
 import { ContactFlagBadge, ContactPortalBadge } from '../badges.js';
 import { CompanyLogo } from '../companies/company-logo.js';
+import { TicketBlock } from '../companies/list-card.js';
 import { ContactReach } from '../contact-reach.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
@@ -23,14 +24,16 @@ import { RowTitles, SortTitle } from '../list-rows.js';
 import type { ContactSummary } from '../types.js';
 import { RelativeTime } from '../relative-time.js';
 
-// A contact on the contact list, laid out as the company list's rows are: the contact, their company, how to reach
-// them and when they last changed. The whole row opens the contact through its name's link, stretched over the row;
+// A contact on the contact list, laid out as the company list's rows are: the contact, the open tickets they raised,
+// their company, how to reach them and when they last changed. The whole row opens the contact through its name's link, stretched over the row;
 // the company, the phone, the email and the menu sit above that link, so they keep their own clicks.
 
 // The columns' widths, shared by the rows and the titles over them: the contact takes what is left.
-const COMPANY_COLUMN = 'md:w-64';
-const PHONE_COLUMN = 'md:w-40';
-const EMAIL_COLUMN = 'md:w-80';
+const TICKETS_COLUMN = 'md:w-40';
+const COMPANY_COLUMN = 'md:w-48';
+const PHONE_COLUMN = 'md:w-36';
+// Left out on screens narrower than xl, where the contact's name would have no room; it shows on the contact's page.
+const EMAIL_COLUMN = 'md:w-64 md:max-xl:hidden';
 const UPDATED_COLUMN = 'md:w-24';
 
 /** One contact's row. `onDelete` adds its menu, for who may delete. */
@@ -80,6 +83,12 @@ export function ContactListRow({
             </span>
           ) : null}
         </div>
+      </div>
+      {/* The open tickets, as on the company list; none open leaves the cell empty, so the few that have some stand out. */}
+      <div className={cn(TICKETS_COLUMN, 'min-w-0 md:shrink-0')}>
+        {contact.ticketStats?.openTickets ? (
+          <TicketBlock stats={contact.ticketStats} />
+        ) : null}
       </div>
       <div className={cn(COMPANY_COLUMN, 'min-w-0 md:shrink-0')}>
         {contact.company ? (
@@ -209,6 +218,9 @@ export function ContactRowTitles({
   return (
     <RowTitles>
       <span className='min-w-0 md:flex-1'>{t('contacts.fields.name')}</span>
+      <span className={cn(TICKETS_COLUMN, 'md:shrink-0')}>
+        {t('companies.card.columns.tickets')}
+      </span>
       <span className={cn(COMPANY_COLUMN, 'md:shrink-0')}>
         {t('contacts.fields.company')}
       </span>
@@ -249,6 +261,7 @@ export function ContactRowsSkeleton({
               <Skeleton className='h-3 w-20' />
             </div>
           </div>
+          <Skeleton className={cn(TICKETS_COLUMN, 'h-3')} />
           <Skeleton className={cn(COMPANY_COLUMN, 'h-3')} />
           <Skeleton className={cn(PHONE_COLUMN, 'h-3')} />
           <Skeleton className={cn(EMAIL_COLUMN, 'h-3')} />

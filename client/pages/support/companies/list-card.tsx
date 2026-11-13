@@ -21,7 +21,8 @@ import { RelativeTime } from '../relative-time.js';
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
 // button.
 
-function TicketBlock({
+/** Open tickets, the count large and its breached, at-risk and urgent tags after it; the contact list shows the same. */
+export function TicketBlock({
   stats,
 }: {
   readonly stats: CompanyTicketStats;

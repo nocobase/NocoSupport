@@ -100,7 +100,7 @@ export function QuickCreateTask({
         <Button
           variant='ghost'
           // Drawn as From an integration is; pulled left by its padding so the plus stays on the rows' left edge.
-          className='-ml-2 font-normal text-muted-foreground hover:bg-tint aria-expanded:bg-tint'
+          className='-ml-2 font-medium text-muted-foreground hover:bg-tint aria-expanded:bg-tint'
           onClick={() => setOpen({ mode: 'write' })}
         >
           <PlusIcon data-icon='inline-start' />

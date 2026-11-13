@@ -157,6 +157,22 @@ test('each company carries its open-ticket counts and its service, and orders by
     expect.any(String),
   );
 
+  // The contact list counts the tickets each contact raised, as the company list counts a company's.
+  const contacts = await send(lead, 'GET', `/contacts?companyId=${mixed.id}`);
+  expect(contacts.status).toBe(200);
+  expect(contacts.body.data).toEqual([
+    expect.objectContaining({
+      id: mixed.contactId,
+      ticketStats: expect.objectContaining({
+        openTickets: 3,
+        breachedTickets: 1,
+        atRiskTickets: 1,
+        urgentTickets: 1,
+        lastTicketActivityAt: expect.any(String),
+      }),
+    }),
+  ]);
+
   // Ordered by attention: breached first, then at risk, then the most open, then the rest by their update.
   const quiet = await company('排序测试-无工单');
   const busy = await company('排序测试-工单多');
@@ -341,6 +357,18 @@ test('without ticket view the list has no ticket counts and orders by update', a
           },
         ],
       },
+      {
+        resource: { type: 'composite', id: 'support.contacts' },
+        actions: [
+          {
+            action: 'view',
+            policy: {
+              type: 'composite',
+              scopes: { contacts: 'allRecords', companies: 'allRecords' },
+            },
+          },
+        ],
+      },
     ],
   });
   const reader = await person(testApp, admin, 'listreader', [
@@ -399,4 +427,14 @@ test('without ticket view the list has no ticket counts and orders by update', a
   ]);
   for (const row of listed.body.data)
     expect(row).toMatchObject({ ticketStats: null, service: null });
+  // Nor on the contacts.
+  const contacts = await send(
+    reader,
+    'GET',
+    `/contacts?companyId=${older.body.data.id}`,
+  );
+  expect(contacts.status).toBe(200);
+  expect(contacts.body.data).toEqual([
+    expect.objectContaining({ id: contact.body.data.id, ticketStats: null }),
+  ]);
 });
