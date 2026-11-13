@@ -312,11 +312,12 @@ describe('approvals list', () => {
         name: enUS.approvals.fields.status,
       }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', {
-        name: enUS.approvals.status.rejected,
-      }),
-    );
+    const rejected = await screen.findByRole('menuitemradio', {
+      name: enUS.approvals.status.rejected,
+    });
+    // Each status with the mark its rows show, which adds nothing to the option's name.
+    expect(rejected.querySelector('svg')).not.toBeNull();
+    await userEvent.click(rejected);
     await waitFor(() =>
       expect(api).toHaveBeenLastCalledWith(
         expect.objectContaining({

@@ -70,6 +70,7 @@ import { ROW_STACK } from '../list-row-styles.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { isOneOfValues } from '../tickets/types.js';
+import { ApprovalStatusMark } from '../badges.js';
 import type { ListBody } from '../types.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { APPROVAL_SORTABLE } from './columns.js';
@@ -81,6 +82,7 @@ import {
   APPROVAL_STATES,
   APPROVAL_VIEWS,
   type ApprovalItem,
+  type ApprovalState,
   type ApprovalsOutletContext,
   type ApprovalSummary,
   type ApprovalView,
@@ -445,20 +447,32 @@ function ApprovalList({
   }));
   // The filters, a menu in the header (the keyword in its search box at the top). On Assigned to me no value is Pending, its default, and All
   // statuses is `status=all`; drafts never reach it. Elsewhere no value is every status.
+  // The rows' mark, left out of the option's name, which its label already says.
+  const statusIcon = (state: ApprovalState) => (
+    <span aria-hidden='true' className='flex'>
+      <ApprovalStatusMark status={state} />
+    </span>
+  );
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
       label: t('approvals.fields.status'),
+      // Each status with the mark the rows show it by, as the tickets' filters mark their values; All statuses has none.
       options: queue
         ? [
-            { value: 'approved', label: t('approvals.status.approved') },
-            { value: 'rejected', label: t('approvals.status.rejected') },
-            { value: 'withdrawn', label: t('approvals.status.withdrawn') },
+            ...(['approved', 'rejected', 'withdrawn'] as const).map(
+              (state) => ({
+                value: state,
+                label: t(`approvals.status.${state}`),
+                icon: statusIcon(state),
+              }),
+            ),
             { value: 'all', label: t('approvals.status.all') },
           ]
         : APPROVAL_STATES.map((state) => ({
             value: state,
             label: t(`approvals.status.${state}`),
+            icon: statusIcon(state),
           })),
       value: queue
         ? (status ?? null)
