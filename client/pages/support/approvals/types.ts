@@ -216,7 +216,8 @@ export interface ApprovalPageOutletContext {
 /** An edit in an approval's history: its item or approver as they read before and after, or its description. */
 export interface ApprovalActivity {
   readonly id: string;
-  readonly action: 'itemChanged' | 'approverChanged' | 'descriptionChanged';
+  readonly action:
+    'ticketChanged' | 'itemChanged' | 'approverChanged' | 'descriptionChanged';
   readonly actor: { readonly id: string; readonly name: string | null };
   /** An item `{ id, key, name }` or a person `{ id, name }`; null for a description. */
   readonly from: unknown;

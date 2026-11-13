@@ -238,6 +238,19 @@ export function History({
   // What the applicant changed before submitting, each item or person as it read then.
   const editSentence = (activity: ApprovalActivity): string => {
     const actor = activity.actor.name ?? t('approvals.detail.someone');
+    if (activity.action === 'ticketChanged') {
+      const ticket = (value: unknown) => {
+        const named = value as { number?: number } | null;
+        return named?.number === undefined
+          ? t('approvals.detail.someone')
+          : format.ticketNumber(named.number);
+      };
+      return t('approvals.history.ticketChanged', {
+        actor,
+        from: ticket(activity.from),
+        to: ticket(activity.to),
+      });
+    }
     if (activity.action === 'itemChanged')
       return t('approvals.history.itemChanged', {
         actor,

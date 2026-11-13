@@ -5,6 +5,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import ChangeTicketPage from '../../client/pages/support/approvals/change-ticket.js';
 import ApprovalPage from '../../client/pages/support/approvals/detail/index.js';
 import EditApprovalPage from '../../client/pages/support/approvals/edit.js';
 import ApprovalsPage from '../../client/pages/support/approvals/index.js';
@@ -175,6 +176,7 @@ function Pages() {
           <Route path='new' element={<NewApprovalPage />} />
           <Route path=':approvalId' element={<ApprovalPage />}>
             <Route path='edit' element={<EditApprovalPage />} />
+            <Route path='change-ticket' element={<ChangeTicketPage />} />
           </Route>
         </Route>
       </Route>
@@ -738,6 +740,45 @@ describe('approval page', () => {
     expect(
       screen.getByText('Li Lei changed the description'),
     ).toBeInTheDocument();
+  });
+
+  it('moves a draft to another ticket from a dialog opened on its Linked ticket card', async () => {
+    // Started on the wrong ticket.
+    const misplaced = {
+      ...draft,
+      ticket: { ...draft.ticket, id: 't-0', number: 1000, title: 'Wrong one' },
+    };
+    detailAnswer = () => ({ data: misplaced });
+    patchAnswer = () => ({ data: { ...draft, version: 2 } });
+    await render('/approvals/mine/a-1');
+    // As a task's tickets are linked: a dialog of its own, the ticket picked by number or title, then Save.
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.approvals.detail.changeTicketShort,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.approvals.detail.changeTicket,
+    });
+    await userEvent.type(
+      within(dialog).getByRole('combobox', { name: /Ticket/u }),
+      'Export',
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Export fails/u }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.save }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'approvals/a-1',
+          json: { version: 1, ticketId: 't-1' },
+        }),
+      ),
+    );
   });
 
   it('changes the approver of a draft in place in the side column', async () => {

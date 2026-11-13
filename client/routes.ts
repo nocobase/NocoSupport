@@ -260,6 +260,15 @@ function approvalPageRoutes(owner: string, nested = false): PageRoute {
         componentLoader: () => import('./pages/support/approvals/edit.js'),
         children: [],
       },
+      {
+        // A draft moved to another ticket, as a task's tickets are linked: a dialog of its own.
+        name: `${owner}-approval-change-ticket`,
+        path: 'change-ticket',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/approvals/change-ticket.js'),
+        children: [],
+      },
       ...(nested
         ? []
         : [

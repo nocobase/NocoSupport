@@ -109,11 +109,16 @@ export const ApprovalComment = z
 export const ApprovalActivity = z
   .object({
     id: z.string(),
-    action: z.enum(['itemChanged', 'approverChanged', 'descriptionChanged']),
+    action: z.enum([
+      'ticketChanged',
+      'itemChanged',
+      'approverChanged',
+      'descriptionChanged',
+    ]),
     actor: NamedOrNull,
     from: z.unknown().meta({
       description:
-        'An item `{ id, key, name }` or a person `{ id, name }` as it read before; null for a description.',
+        'A ticket `{ id, number, title }`, an item `{ id, key, name }` or a person `{ id, name }` as it read before; null for a description.',
     }),
     to: z.unknown().meta({ description: 'As `from`, after.' }),
     at: Instant,
@@ -234,6 +239,10 @@ export const CreateApprovalInput = z.strictObject({
 export const UpdateApprovalInput = z
   .strictObject({
     version: z.number().int().min(0),
+    ticketId: Id.optional().meta({
+      description:
+        "A draft's only, to a ticket the caller may handle: one withdrawn stays on the ticket its history is written on.",
+    }),
     itemId: Id.optional(),
     amount: Amount.nullable().optional(),
     description: RequestText.nullable().optional(),

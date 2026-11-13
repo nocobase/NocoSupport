@@ -26,7 +26,7 @@ import {
 import { companyLogos, type CompanyLogoView, filesOf } from './files.js';
 import { presetParameters } from './presets.js';
 import { APPROVALS_RESOURCE } from './resources.js';
-import { toDate } from './ticket-rows.js';
+import { sortableId, toDate } from './ticket-rows.js';
 import {
   activeUsers,
   allocateNumber,
@@ -644,7 +644,7 @@ export async function addApprovalComment(
 
 /** What an approval edit changed: its item or approver as they read then, or that its description changed. */
 export type ApprovalActivityAction =
-  'itemChanged' | 'approverChanged' | 'descriptionChanged';
+  'ticketChanged' | 'itemChanged' | 'approverChanged' | 'descriptionChanged';
 
 /**
  * Writes what the applicant changed on an approval, through the Repository so the pages showing it are told
@@ -662,7 +662,8 @@ export async function recordApprovalActivity(
 ): Promise<void> {
   await connection.repository('approvalActivities').createOne({
     values: {
-      id: randomUUID(),
+      // Ordered as written: one edit's several changes share a moment.
+      id: sortableId(),
       approvalId: input.approvalId,
       actorId: input.actorId,
       action: input.action,

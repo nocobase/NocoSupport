@@ -1052,3 +1052,58 @@ test('the seed that fixes the items in code undoes what an administrator changed
     .where('id', '=', 'approval-item-added')
     .execute();
 });
+
+test('a draft moves to another ticket the applicant handles, and says so in its history; one withdrawn stays', async ({
+  testApp,
+}) => {
+  const { agent, other, ticket, refund } = await world(testApp);
+  const second = (
+    await send(agent, 'POST', '/tickets', {
+      title: '另一张工单',
+      companyId: ticket.company.id,
+      contactId: ticket.contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const draft = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+      description: '挂错了工单',
+      approverId: other.user.id,
+    })
+  ).body.data;
+  const moved = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
+    version: draft.version,
+    ticketId: second.id,
+  });
+  expect(moved.status).toBe(200);
+  expect(moved.body.data.ticket.id).toBe(second.id);
+  expect(moved.body.data.activities).toEqual([
+    expect.objectContaining({
+      action: 'ticketChanged',
+      from: { id: ticket.id, number: ticket.number, title: ticket.title },
+      to: { id: second.id, number: second.number, title: second.title },
+    }),
+  ]);
+
+  // Submitted and withdrawn, its history is on the second ticket: it stays there.
+  const submitted = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
+    version: moved.body.data.version,
+    submit: true,
+  });
+  expect(submitted.body.data.status).toBe('pending');
+  const withdrawn = await fire(agent, draft.id, 'withdraw');
+  expect(withdrawn.body.data.state).toBe('withdrawn');
+  const current = (await send(agent, 'GET', `/approvals/${draft.id}`)).body
+    .data;
+  const locked = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
+    version: current.version,
+    ticketId: ticket.id,
+  });
+  expect(locked.status).toBe(400);
+  expect(locked.body.error.fieldViolations[0]).toMatchObject({
+    field: 'ticketId',
+    reason: 'TICKET_LOCKED',
+  });
+});

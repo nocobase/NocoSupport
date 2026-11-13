@@ -590,6 +590,7 @@ function approvalPage(owner: string, nested = false): string[] {
   return [
     `${owner}-approval`,
     `${owner}-approval-edit`,
+    `${owner}-approval-change-ticket`,
     ...(nested ? [] : ticketPage(`${owner}-approval`, true)),
   ];
 }

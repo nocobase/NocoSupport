@@ -746,7 +746,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`ITEM_INVALID`, `ITEM_DISABLED`, `APPROVER_INVALID`, `APPROVER_IS_APPLICANT`, with `submit` also `DESCRIPTION_REQUIRED`, `APPROVER_REQUIRED`).',
+          'A field is invalid (`TICKET_INVALID`, `TICKET_LOCKED` for one withdrawn, `ITEM_INVALID`, `ITEM_DISABLED`, `APPROVER_INVALID`, `APPROVER_IS_APPLICANT`, with `submit` also `DESCRIPTION_REQUIRED`, `APPROVER_REQUIRED`).',
         ),
         '403': apiErrorResponse(
           403,
@@ -769,6 +769,17 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const me = userIdOf(c);
       const authz = c.get('authz');
+      // Moved to another ticket: one the caller may handle, as a new approval's.
+      if (input.ticketId !== undefined) {
+        if (!(await reachesTicket(database, authz, 'view', input.ticketId)))
+          throw fieldError(
+            'ticketId',
+            'TICKET_INVALID',
+            'The ticket does not exist.',
+          );
+        if (!(await reachesTicket(database, authz, 'handle', input.ticketId)))
+          throw handleDenied();
+      }
       const stale = async () => {
         const row = await database
           .repository('approvals')
@@ -790,6 +801,19 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           )
             return 'stale' as const;
           const values: Record<string, unknown> = {};
+          if (
+            input.ticketId !== undefined &&
+            input.ticketId !== str(row.ticketId)
+          ) {
+            // A withdrawn approval's submission and withdrawal are on its ticket's timeline: it stays there.
+            if (row.status !== 'draft')
+              throw fieldError(
+                'ticketId',
+                'TICKET_LOCKED',
+                'Only a draft can move to another ticket.',
+              );
+            values.ticketId = input.ticketId;
+          }
           if (input.itemId !== undefined && input.itemId !== str(row.itemId)) {
             await checkItem(connection, input.itemId, str(row.itemId));
             values.itemId = input.itemId;
@@ -1059,7 +1083,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
 }
 
 /**
- * What an edit changed, in the approval's history (`approvalActivities`): another item, an approver picked or handed
+ * What an edit changed, in the approval's history (`approvalActivities`): another ticket, another item, an approver picked or handed
  * back to the setting, a new description. Items and people are kept as they read then. An approver the setting moved
  * with the item is not an edit of its own: the item's change says it.
  */
@@ -1074,6 +1098,26 @@ async function recordEdits(
   },
 ): Promise<void> {
   const approvalId = str(row.id);
+  if (values.ticketId !== undefined) {
+    const tickets = await connection.query
+      .selectFrom('tickets')
+      .select(['id', 'number', 'title'])
+      .where('id', 'in', [str(row.ticketId), str(values.ticketId)])
+      .execute();
+    const named = (id: string) => {
+      const ticket = tickets.find((entry) => str(entry.id) === id);
+      return ticket
+        ? { id, number: Number(ticket.number), title: str(ticket.title) }
+        : null;
+    };
+    await recordApprovalActivity(connection, {
+      approvalId,
+      actorId,
+      action: 'ticketChanged',
+      from: named(str(row.ticketId)),
+      to: named(str(values.ticketId)),
+    });
+  }
   if (values.itemId !== undefined) {
     const items = await connection.query
       .selectFrom('approvalItems')

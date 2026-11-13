@@ -3,6 +3,7 @@ import { inboxKeys } from '@nocobase/app-plugin-notification-in-app/client/inbox
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeftRightIcon,
   CheckIcon,
   LinkIcon,
   MoreHorizontalIcon,
@@ -533,7 +534,30 @@ function ApprovalPageContent({
         </PropertyRow>
       </PropertyCard>
       {approval.ticket ? (
-        <SideCard title={t('approvals.fields.ticket')} framed={false}>
+        <SideCard
+          title={t('approvals.fields.ticket')}
+          framed={false}
+          // A draft moves to another ticket, in a dialog as a task's tickets are linked; one withdrawn stays where its
+          // history is.
+          actions={
+            approval.status === 'draft' && approval.can.edit ? (
+              <Button
+                variant='ghost'
+                size='xs'
+                className='text-muted-foreground'
+                nativeButton={false}
+                render={
+                  <Link
+                    to={{ pathname: 'change-ticket', search: location.search }}
+                  />
+                }
+              >
+                <ArrowLeftRightIcon data-icon='inline-start' />
+                {t('approvals.detail.changeTicketShort')}
+              </Button>
+            ) : undefined
+          }
+        >
           <LinkedTicket ticket={approval.ticket} nested={nested} />
         </SideCard>
       ) : null}
@@ -780,7 +804,7 @@ function ApprovalPageContent({
               <AlertDialogHeader>
                 <AlertDialogTitle>
                   {t('approvals.delete.title', {
-                    number: format.number(approval.number),
+                    number: `${format.number(approval.number)} ${format.itemName(approval.item)}`,
                   })}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
