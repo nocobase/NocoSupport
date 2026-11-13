@@ -83,8 +83,9 @@ export function SetupGuide({
       defaultOpen={defaultOpen}
       className={
         standalone
-          ? // Tinted, so a page's first card reads as where to start.
-            'mb-6 rounded-xl border border-primary/30 bg-primary/5'
+          ? // Tinted, so a page's first card reads as where to start. Drawn up by the room under the line of the
+            // page's description just above, so it sits as far below those words as the next card sits below it.
+            '-mt-1 mb-6 rounded-xl border border-primary/30 bg-primary/5'
           : 'rounded-lg border bg-muted/30'
       }
     >
