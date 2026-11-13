@@ -15,7 +15,10 @@ import {
   SYSTEM_ACTOR,
 } from '@nocobase/lifecycle';
 
-import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
+import {
+  APPROVAL_LIFECYCLE,
+  SubmitRefused,
+} from '../../lifecycles/approvals.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { FEISHU_APP_ID } from '../../providers/support-feishu/service.js';
 import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
@@ -525,7 +528,31 @@ export async function importDemo(
     });
   await context.progress(88);
 
-  for (const approval of content.approvals)
+  // The administrator becomes a supervisor before the approvals, which go to them as to one: an approval submitted to
+  // someone the approvers setting does not name is refused. Late, still: their browser reads its permissions again the
+  // moment their roles change, and every page they have open waits for the answer; made at the start, that wait lasted
+  // the whole import.
+  if (admin) await makeAdministratorSupervisor(context, admin.userId);
+  for (const approval of content.approvals) await importApproval(approval);
+  async function importApproval(
+    approval: (typeof content.approvals)[number],
+  ): Promise<void> {
+    try {
+      await importApprovalIn(approval);
+    } catch (error: unknown) {
+      // The installation's own approvers setting may not offer whom the story sends it to: left out, said so.
+      if (!(error instanceof SubmitRefused)) throw error;
+      context.warn(
+        'A demo approval was left out: the approvers setting refused it.',
+        {
+          approval: approval.key,
+        },
+      );
+    }
+  }
+  async function importApprovalIn(
+    approval: (typeof content.approvals)[number],
+  ): Promise<void> {
     await database.transaction(async (connection) => {
       const item = await connection.query
         .selectFrom('approvalItems')
@@ -576,11 +603,9 @@ export async function importDemo(
         transaction: connection,
       });
     });
+  }
   await importArticles(context, staff.get('supervisor')!.userId);
   await importSources(context, staff.get('supervisor')!.userId);
-  // Last: the administrator's browser reads its permissions again the moment their roles change, and every page they
-  // have open waits for the answer. Made at the start, that wait lasted the whole import.
-  if (admin) await makeAdministratorSupervisor(context, admin.userId);
   await context.progress(98);
 
   // Not the administrator: the status lists the demo's accounts, whose passwords it knows.

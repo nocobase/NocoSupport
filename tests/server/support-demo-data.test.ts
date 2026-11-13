@@ -352,6 +352,15 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(new Set(approvals.map((a) => a.status))).toEqual(
     new Set(['draft', 'pending', 'approved', 'rejected', 'withdrawn']),
   );
+  // The administrator has approvals of their own on each view: one to decide, one decided, and their own requests.
+  const views = async (view: string) =>
+    (await send(admin, 'GET', `/approvals?view=${view}`)).body.data.map(
+      (row: { status: string }) => row.status,
+    );
+  expect(await views('approver')).toContain('pending');
+  expect(await views('mine')).toEqual(
+    expect.arrayContaining(['draft', 'pending', 'approved', 'rejected']),
+  );
   const tasks = await query().selectFrom('tasks').select('status').execute();
   expect(new Set(tasks.map((t) => t.status))).toEqual(
     new Set(['todo', 'done']),
