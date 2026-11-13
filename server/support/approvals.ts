@@ -489,8 +489,21 @@ export async function approvalDetail(
     content: str(comment.content),
     at: toDate(comment.createdAt)?.toISOString() ?? '',
   }));
+  // Whom each submission went to, as the ticket's timeline wrote it then: withdrawn, a draft's approver may change before
+  // it is submitted again, so a later submission names someone else.
+  const submittedTo = ticket
+    ? await submissionApprovers(connection, str(ticket.id), str(row.id))
+    : [];
+  const submitters = await userNames(
+    connection,
+    submittedTo.map((entry) => entry.id),
+  );
+  let submission = 0;
+  const activities = await approvalActivities(connection, str(row.id));
   const approver = summary.approver;
   const history = extras.transitions.map((entry) => {
+    const submitted =
+      entry.transition === 'submit' ? submittedTo[submission++] : undefined;
     const comment =
       typeof entry.input.comment === 'string' && entry.input.comment.trim()
         ? entry.input.comment.trim()
@@ -502,8 +515,16 @@ export async function approvalDetail(
       at: entry.at,
       actor: actors.get(entry.actorId) ?? { id: entry.actorId, name: null },
       comment,
-      // The approver never changes after submission, so the submission names today's.
-      approver: entry.transition === 'submit' ? approver : null,
+      // The one it went to then; without its timeline entry, today's.
+      approver:
+        entry.transition !== 'submit'
+          ? null
+          : submitted
+            ? (submitters.get(submitted.id) ?? {
+                id: submitted.id,
+                name: submitted.name,
+              })
+            : approver,
     };
   });
   return {
@@ -542,6 +563,7 @@ export async function approvalDetail(
     can: extras.can,
     history,
     comments,
+    activities,
     files:
       (await filesOf(connection, 'approval', [str(row.id)])).get(str(row.id)) ??
       [],
@@ -549,6 +571,41 @@ export async function approvalDetail(
 }
 
 export type ApprovalDetailView = Awaited<ReturnType<typeof approvalDetail>>;
+
+/**
+ * The approver of each of an approval's submissions, oldest first, from the `approvalSubmitted` entries its lifecycle
+ * wrote on the ticket (`recordOnTicket`), which name whom it went to at that moment.
+ */
+async function submissionApprovers(
+  connection: DatabaseConnection,
+  ticketId: string,
+  approvalId: string,
+): Promise<{ id: string; name: string | null }[]> {
+  const rows = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['changes'])
+    .where('ticketId', '=', ticketId)
+    .where('action', '=', 'approvalSubmitted')
+    .orderBy('at', 'asc')
+    .orderBy('id', 'asc')
+    .execute();
+  const result: { id: string; name: string | null }[] = [];
+  for (const row of rows) {
+    const raw: unknown =
+      typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes;
+    if (!Array.isArray(raw)) continue;
+    const field = (name: string): unknown =>
+      (raw as { field?: unknown; to?: unknown }[]).find(
+        (change) => change.field === name,
+      )?.to;
+    if (field('approvalId') !== approvalId) continue;
+    const id = field('approverId');
+    if (typeof id !== 'string' || !id) continue;
+    const name = field('approverName');
+    result.push({ id, name: typeof name === 'string' ? name : null });
+  }
+  return result;
+}
 
 /** The longest comment, as a task's comment. */
 export const APPROVAL_COMMENT_MAX = 30_000;
@@ -583,4 +640,83 @@ export async function addApprovalComment(
     .where('id', '=', input.approvalId)
     .execute();
   return { id };
+}
+
+/** What an approval edit changed: its item or approver as they read then, or that its description changed. */
+export type ApprovalActivityAction =
+  'itemChanged' | 'approverChanged' | 'descriptionChanged';
+
+/**
+ * Writes what the applicant changed on an approval, through the Repository so the pages showing it are told
+ * (`support:approvals`). `from` and `to` name the item or the person as they were, so the history keeps reading so.
+ */
+export async function recordApprovalActivity(
+  connection: DatabaseConnection,
+  input: {
+    readonly approvalId: string;
+    readonly actorId: string;
+    readonly action: ApprovalActivityAction;
+    readonly from?: unknown;
+    readonly to?: unknown;
+  },
+): Promise<void> {
+  await connection.repository('approvalActivities').createOne({
+    values: {
+      id: randomUUID(),
+      approvalId: input.approvalId,
+      actorId: input.actorId,
+      action: input.action,
+      changes:
+        input.from === undefined && input.to === undefined
+          ? null
+          : { from: input.from ?? null, to: input.to ?? null },
+      createdAt: new Date(),
+    },
+  });
+}
+
+/** An approval's edits, oldest first, with whoever made them. */
+async function approvalActivities(
+  connection: DatabaseConnection,
+  approvalId: string,
+): Promise<
+  {
+    id: string;
+    action: ApprovalActivityAction;
+    actor: { id: string; name: string | null };
+    from: unknown;
+    to: unknown;
+    at: string;
+  }[]
+> {
+  const rows = await connection.query
+    .selectFrom('approvalActivities')
+    .selectAll()
+    .where('approvalId', '=', approvalId)
+    .orderBy('createdAt', 'asc')
+    .orderBy('id', 'asc')
+    .execute();
+  const actors = await userNames(
+    connection,
+    rows.map((row) => row.actorId),
+  );
+  return rows.map((row) => {
+    const raw: unknown =
+      typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes;
+    const changes =
+      raw && typeof raw === 'object'
+        ? (raw as { from?: unknown; to?: unknown })
+        : {};
+    return {
+      id: str(row.id),
+      action: str(row.action) as ApprovalActivityAction,
+      actor: actors.get(str(row.actorId)) ?? {
+        id: str(row.actorId),
+        name: null,
+      },
+      from: changes.from ?? null,
+      to: changes.to ?? null,
+      at: toDate(row.createdAt)?.toISOString() ?? '',
+    };
+  });
 }

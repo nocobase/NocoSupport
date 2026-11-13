@@ -705,6 +705,41 @@ describe('approval page', () => {
     );
   });
 
+  it('shows what was changed before submitting in the history, as it read then', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...draft,
+        activities: [
+          {
+            id: 'e-1',
+            action: 'approverChanged',
+            actor: { id: 'u-me', name: 'Li Lei' },
+            from: wang,
+            to: { id: 'u-zhao', name: 'Zhao Min' },
+            at: '2026-11-13T10:00:00.000Z',
+          },
+          {
+            id: 'e-2',
+            action: 'descriptionChanged',
+            actor: { id: 'u-me', name: 'Li Lei' },
+            from: null,
+            to: null,
+            at: '2026-11-13T10:01:00.000Z',
+          },
+        ],
+      },
+    });
+    await render('/approvals/mine/a-1');
+    expect(
+      await screen.findByText(
+        'Li Lei changed the approver: Wang Fang → Zhao Min',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Li Lei changed the description'),
+    ).toBeInTheDocument();
+  });
+
   it('changes the approver of a draft in place in the side column', async () => {
     const open = {
       ...draft,

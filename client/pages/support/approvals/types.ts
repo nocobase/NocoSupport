@@ -140,6 +140,8 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
   readonly history: readonly ApprovalHistoryEntry[];
   /** What its people said while it was decided, oldest first; shown in its history in time order. */
   readonly comments?: readonly ApprovalComment[];
+  /** What its applicant changed before submitting, oldest first; shown in its history in time order. */
+  readonly activities?: readonly ApprovalActivity[];
 }
 
 /** `POST /approvals/:approvalId/comments`: a comment, as Markdown. */
@@ -209,4 +211,15 @@ export interface ApprovalPageOutletContext {
   readonly nested: true;
   /** The view the approval page covers, for a copy that opens the new approval in its place. */
   readonly view: ApprovalsOutletContext | undefined;
+}
+
+/** An edit in an approval's history: its item or approver as they read before and after, or its description. */
+export interface ApprovalActivity {
+  readonly id: string;
+  readonly action: 'itemChanged' | 'approverChanged' | 'descriptionChanged';
+  readonly actor: { readonly id: string; readonly name: string | null };
+  /** An item `{ id, key, name }` or a person `{ id, name }`; null for a description. */
+  readonly from: unknown;
+  readonly to: unknown;
+  readonly at: string;
 }

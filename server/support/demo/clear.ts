@@ -335,6 +335,14 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         .where('id', 'in', [...tracked.supportStudioApps])
         .where('login', '=', DEMO_STUDIO_LOGIN)
         .execute();
+    // An approval's comments and edits go with it.
+    await deleteWhere(connection, 'approvalComments', 'approvalId', approvals);
+    await deleteWhere(
+      connection,
+      'approvalActivities',
+      'approvalId',
+      approvals,
+    );
     await deleteWhere(connection, 'approvals', 'id', approvals);
     for (const table of [
       'ticketEntries',

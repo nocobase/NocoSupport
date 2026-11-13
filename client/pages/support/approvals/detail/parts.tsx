@@ -10,7 +10,9 @@ import { ApprovalStatusMark } from '../../badges.js';
 import { useApprovalFormat } from '../format.js';
 import {
   soleApprover,
+  type ApprovalActivity,
   type ApprovalDetail,
+  type ApprovalItemRef,
   isApplicantState,
 } from '../types.js';
 
@@ -212,33 +214,7 @@ export function History({
   ): ReactNode => {
     const key = `${entry.transition}-${entry.at}`;
     const line = (
-      <li key={key} data-activity=''>
-        <div className='flex items-start gap-2 text-xs text-muted-foreground'>
-          <span
-            className='relative w-6 shrink-0 self-stretch'
-            aria-hidden='true'
-          >
-            <span
-              data-activity-rail=''
-              className='absolute inset-x-0 top-[0.5lh] bottom-[calc(100%-0.5lh)] mx-auto w-px bg-muted-foreground/30'
-            />
-            <span className='relative flex h-[1lh] items-center justify-center'>
-              {/* The background hides the line just around the dot. */}
-              <span className='rounded-full bg-background p-1'>
-                <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
-              </span>
-            </span>
-          </span>
-          <p className='min-w-0 flex-1 break-words'>
-            {sentence(entry)}
-            <RelativeTime
-              at={entry.at}
-              full={format.fullDateTime(entry.at)}
-              className='ml-2.5 whitespace-nowrap'
-            />
-          </p>
-        </div>
-      </li>
+      <ActivityLine key={key} text={sentence(entry)} at={entry.at} />
     );
     // The latest decision's comment is the result's, shown above: not said twice.
     const shownAsResult =
@@ -259,13 +235,36 @@ export function History({
       </li>,
     ];
   };
-  // Transitions and comments in the order they happened; a comment made at the same moment follows.
+  // What the applicant changed before submitting, each item or person as it read then.
+  const editSentence = (activity: ApprovalActivity): string => {
+    const actor = activity.actor.name ?? t('approvals.detail.someone');
+    if (activity.action === 'itemChanged')
+      return t('approvals.history.itemChanged', {
+        actor,
+        from: format.itemName(activity.from as ApprovalItemRef | null),
+        to: format.itemName(activity.to as ApprovalItemRef | null),
+      });
+    if (activity.action === 'approverChanged') {
+      const from = (activity.from as Named | null)?.name;
+      const to = (activity.to as Named | null)?.name;
+      if (!to) return t('approvals.history.approverCleared', { actor });
+      if (!from) return t('approvals.history.approverSet', { actor, to });
+      return t('approvals.history.approverChanged', { actor, from, to });
+    }
+    return t('approvals.history.descriptionChanged', { actor });
+  };
+  // Transitions, edits and comments in the order they happened; a comment made at the same moment follows.
   const timeline = [
     ...approval.history.map((entry, index) => ({
       kind: 'event' as const,
       at: entry.at,
       entry,
       index,
+    })),
+    ...(approval.activities ?? []).map((activity) => ({
+      kind: 'edit' as const,
+      at: activity.at,
+      activity,
     })),
     ...(approval.comments ?? []).map((comment) => ({
       kind: 'comment' as const,
@@ -279,7 +278,13 @@ export function History({
           line, its time running on after the words. A decision's comment follows as the approver's words. */}
       <ol className='flex flex-col gap-3 [&>[data-activity]+[data-activity]]:-mt-1.5 [&>[data-activity]+[data-activity]_[data-activity-rail]]:-top-1.5 [&>[data-activity]:has(+[data-activity])_[data-activity-rail]]:bottom-0'>
         {timeline.map((item) =>
-          item.kind === 'comment' ? (
+          item.kind === 'edit' ? (
+            <ActivityLine
+              key={`edit-${item.activity.id}`}
+              text={editSentence(item.activity)}
+              at={item.at}
+            />
+          ) : item.kind === 'comment' ? (
             <li key={`comment-${item.comment.id}`}>
               <CommentArticle
                 author={item.comment.author}
@@ -322,6 +327,43 @@ function WithPerson({
       </span>
       {after}
     </>
+  );
+}
+
+/** One thing that happened, as a task's activity reads: a muted line, its dot on the rail joining it to the next. */
+function ActivityLine({
+  text,
+  at,
+}: {
+  readonly text: string;
+  readonly at: string;
+}): ReactElement {
+  const format = useApprovalFormat();
+  return (
+    <li data-activity=''>
+      <div className='flex items-start gap-2 text-xs text-muted-foreground'>
+        <span className='relative w-6 shrink-0 self-stretch' aria-hidden='true'>
+          <span
+            data-activity-rail=''
+            className='absolute inset-x-0 top-[0.5lh] bottom-[calc(100%-0.5lh)] mx-auto w-px bg-muted-foreground/30'
+          />
+          <span className='relative flex h-[1lh] items-center justify-center'>
+            {/* The background hides the line just around the dot. */}
+            <span className='rounded-full bg-background p-1'>
+              <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
+            </span>
+          </span>
+        </span>
+        <p className='min-w-0 flex-1 break-words'>
+          {text}
+          <RelativeTime
+            at={at}
+            full={format.fullDateTime(at)}
+            className='ml-2.5 whitespace-nowrap'
+          />
+        </p>
+      </div>
+    </li>
   );
 }
 

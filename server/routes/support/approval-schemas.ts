@@ -106,6 +106,20 @@ export const ApprovalComment = z
   })
   .meta({ ref: 'SupportApprovalComment' });
 
+export const ApprovalActivity = z
+  .object({
+    id: z.string(),
+    action: z.enum(['itemChanged', 'approverChanged', 'descriptionChanged']),
+    actor: NamedOrNull,
+    from: z.unknown().meta({
+      description:
+        'An item `{ id, key, name }` or a person `{ id, name }` as it read before; null for a description.',
+    }),
+    to: z.unknown().meta({ description: 'As `from`, after.' }),
+    at: Instant,
+  })
+  .meta({ ref: 'SupportApprovalActivity' });
+
 export const CreateApprovalCommentInput = z.object({
   content: z
     .string()
@@ -161,6 +175,10 @@ export const ApprovalDetail = ApprovalSummary.extend({
   }),
   history: ApprovalHistoryEntry.array().meta({ description: 'Oldest first.' }),
   comments: ApprovalComment.array().meta({ description: 'Oldest first.' }),
+  activities: ApprovalActivity.array().meta({
+    description:
+      'What its applicant changed before submitting, oldest first: the item and the approver as they read then.',
+  }),
   files: SupportFile.array().meta({
     description:
       'Editable by the applicant while a draft; fixed from submission.',

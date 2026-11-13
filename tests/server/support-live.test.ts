@@ -127,6 +127,7 @@ test('every write to tickets, their rows, approvals, their comments, mail and fo
     'supportFormRequests',
     'approvals',
     'approvalComments',
+    'approvalActivities',
   ]) {
     const created = await connection.explainRepositoryEvents({
       collection,

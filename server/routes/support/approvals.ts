@@ -37,6 +37,7 @@ import {
   updateApprovalIf,
   type ApprovalDetailView,
   addApprovalComment,
+  recordApprovalActivity,
 } from '../../support/approvals.js';
 import {
   activeUsers,
@@ -828,6 +829,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             }))
           )
             return 'stale' as const;
+          await recordEdits(connection, me, row, values, input);
           if (input.fileIds !== undefined) {
             // The whole set: kept ones stay, new uploads are attached, the rest go back to the uploader.
             const held = new Set(
@@ -926,10 +928,11 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           !(APPLICANT_STATES as readonly string[]).includes(str(row.status))
         )
           throw notDraft();
-        await connection.query
-          .deleteFrom('approvalComments')
-          .where('approvalId', '=', approvalId)
-          .execute();
+        for (const table of ['approvalComments', 'approvalActivities'])
+          await connection.query
+            .deleteFrom(table)
+            .where('approvalId', '=', approvalId)
+            .execute();
         const result = await connection.repository('approvals').deleteMany({
           filter: (f) =>
             f.and([
@@ -1053,4 +1056,80 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
   );
 
   return routes;
+}
+
+/**
+ * What an edit changed, in the approval's history (`approvalActivities`): another item, an approver picked or handed
+ * back to the setting, a new description. Items and people are kept as they read then. An approver the setting moved
+ * with the item is not an edit of its own: the item's change says it.
+ */
+async function recordEdits(
+  connection: DatabaseConnection,
+  actorId: string,
+  row: Record<string, unknown>,
+  values: Record<string, unknown>,
+  input: {
+    readonly description?: string | null;
+    readonly approverId?: string | null;
+  },
+): Promise<void> {
+  const approvalId = str(row.id);
+  if (values.itemId !== undefined) {
+    const items = await connection.query
+      .selectFrom('approvalItems')
+      .select(['id', 'key', 'name'])
+      .where('id', 'in', [str(row.itemId), str(values.itemId)])
+      .execute();
+    const named = (id: string) => {
+      const item = items.find((entry) => str(entry.id) === id);
+      return item
+        ? {
+            id,
+            key: str(item.key),
+            name: typeof item.name === 'string' ? item.name : null,
+          }
+        : null;
+    };
+    await recordApprovalActivity(connection, {
+      approvalId,
+      actorId,
+      action: 'itemChanged',
+      from: named(str(row.itemId)),
+      to: named(str(values.itemId)),
+    });
+  }
+  if (input.approverId !== undefined) {
+    const before = row.approverId ? str(row.approverId) : null;
+    const after =
+      values.approverId === undefined
+        ? before
+        : values.approverId
+          ? str(values.approverId)
+          : null;
+    if (before !== after) {
+      const names = await userNames(
+        connection,
+        [before, after].filter(Boolean),
+      );
+      const person = (id: string | null) =>
+        id ? (names.get(id) ?? { id, name: null }) : null;
+      await recordApprovalActivity(connection, {
+        approvalId,
+        actorId,
+        action: 'approverChanged',
+        from: person(before),
+        to: person(after),
+      });
+    }
+  }
+  if (
+    input.description !== undefined &&
+    (input.description ?? null) !==
+      (typeof row.description === 'string' ? row.description : null)
+  )
+    await recordApprovalActivity(connection, {
+      approvalId,
+      actorId,
+      action: 'descriptionChanged',
+    });
 }

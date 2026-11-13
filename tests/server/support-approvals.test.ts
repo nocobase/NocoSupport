@@ -489,13 +489,37 @@ test('save and submit in one request; a refusal saves nothing, and submission re
     agent,
     'PATCH',
     `/approvals/${direct.body.data.id}`,
-    { version: withdrawn.version, description: '改过再提交', submit: true },
+    {
+      version: withdrawn.version,
+      description: '改过再提交',
+      approverId: lead.user.id,
+      submit: true,
+    },
   );
   expect(changed.status).toBe(200);
   expect(changed.body.data).toMatchObject({
     status: 'pending',
     description: '改过再提交',
+    approver: { id: lead.user.id },
   });
+  // Each submission is named with whom it went to then, not with today's approver.
+  expect(
+    changed.body.data.history
+      .filter((entry: Body) => entry.transition === 'submit')
+      .map((entry: Body) => entry.approver.id),
+  ).toEqual([other.user.id, lead.user.id]);
+  // The edits before it are in its history: the approver as they read then, and the description.
+  expect(
+    changed.body.data.activities.map((entry: Body) => [
+      entry.action,
+      entry.from?.id ?? null,
+      entry.to?.id ?? null,
+      entry.actor.id,
+    ]),
+  ).toEqual([
+    ['approverChanged', other.user.id, lead.user.id, agent.user.id],
+    ['descriptionChanged', null, null, agent.user.id],
+  ]);
   expect(
     (await fire(agent, direct.body.data.id, 'withdraw')).body.data.state,
   ).toBe('withdrawn');

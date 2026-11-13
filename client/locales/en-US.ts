@@ -3955,6 +3955,11 @@ const enUS = {
       approve: '{{actor}} approved it',
       reject: '{{actor}} rejected it',
       withdraw: '{{actor}} withdrew it',
+      itemChanged: '{{actor}} changed the item: {{from}} → {{to}}',
+      approverChanged: '{{actor}} changed the approver: {{from}} → {{to}}',
+      approverSet: '{{actor}} set the approver to {{to}}',
+      approverCleared: '{{actor}} cleared the approver',
+      descriptionChanged: '{{actor}} changed the description',
       comment: 'Comment: {{comment}}',
     },
     card: {

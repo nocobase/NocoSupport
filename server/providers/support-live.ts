@@ -39,8 +39,8 @@ const TICKET_ROWS = new Set([
 ]);
 // A task's own rows: a note on it moves it on lists that show the latest change.
 const TASK_ROWS = new Set(['taskEntries']);
-// An approval's own rows: a comment on it shows on its page.
-const APPROVAL_ROWS = new Set(['approvalComments']);
+// An approval's own rows: a comment on it, or an edit, shows on its page.
+const APPROVAL_ROWS = new Set(['approvalComments', 'approvalActivities']);
 const INTAKE: Readonly<Record<string, IntakeChanged['kind']>> = {
   supportMailMessages: 'mail',
   supportFormRequests: 'forms',

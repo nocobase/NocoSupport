@@ -3701,6 +3701,11 @@ const zhCN: AppResource = {
       approve: '{{actor}} 通过了审批',
       reject: '{{actor}} 拒绝了审批',
       withdraw: '{{actor}} 撤回了审批',
+      itemChanged: '{{actor}} 修改了审批事项：{{from}} → {{to}}',
+      approverChanged: '{{actor}} 修改了审批人：{{from}} → {{to}}',
+      approverSet: '{{actor}} 将审批人设为 {{to}}',
+      approverCleared: '{{actor}} 清除了审批人',
+      descriptionChanged: '{{actor}} 修改了说明',
       comment: '意见：{{comment}}',
     },
     card: {
