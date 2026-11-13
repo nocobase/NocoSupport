@@ -24,8 +24,9 @@ export function ChannelSettingsLink({
   });
   if (!access.can) return null;
   return (
+    // A quiet tool beside the list's others, as the task list's sort is: no ground or frame of its own.
     <Button
-      variant='outline'
+      variant='ghost'
       render={<Link to={{ pathname: 'settings', search: location.search }} />}
       nativeButton={false}
     >

@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { type ReactElement, useState } from 'react';
+import { CircleCheckIcon, BanIcon, InboxIcon } from 'lucide-react';
+import { type ReactElement, useCallback, useState } from 'react';
 import {
   Link,
   Outlet,
@@ -14,8 +15,10 @@ import { AppliedFiltersBar, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Spinner } from '#components/ui/spinner';
+import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useUrlSearch } from '#hooks/use-url-search';
+import { cn } from 'cn';
 
 import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { LoadError } from '../load-error.js';
@@ -23,10 +26,24 @@ import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { FormRequest, FormRequestState } from './types.js';
 import { useIntakeChanged } from '../live.js';
-import { useRefreshFormRequestsCount } from './pending-count.js';
+import {
+  useFormRequestsBadge,
+  useRefreshFormRequestsCount,
+} from './pending-count.js';
 import { RelativeTime } from '../relative-time.js';
 
 const VIEWS: readonly FormRequestState[] = ['pending', 'converted', 'ignored'];
+// Each view's mark beside its name, as the mail page marks its views.
+const VIEW_ICONS = {
+  pending: InboxIcon,
+  converted: CircleCheckIcon,
+  ignored: BanIcon,
+} as const;
+const VIEW_COLORS = {
+  pending: 'text-primary',
+  converted: 'text-(--status-success)',
+  ignored: 'text-muted-foreground',
+} as const;
 
 /**
  * Route `/form-requests`: what the web form brought in, waiting for a person; or, as the mail list's views are, what
@@ -60,8 +77,31 @@ export default function FormRequestsPage(): ReactElement {
     `formRequests?${query}`,
     { keepPreviousData: true },
   );
+  // How many each view holds, beside its name: waiting requests as the sidebar counts them, the others read for their
+  // total.
+  const waitingCount = useFormRequestsBadge().formRequests;
+  const convertedCount = useListData<{ meta: { total: number } }>(
+    'formRequests?view=converted&page=1&pageSize=1',
+  );
+  const ignoredCount = useListData<{ meta: { total: number } }>(
+    'formRequests?view=ignored&page=1&pageSize=1',
+  );
+  const viewCounts: Record<FormRequestState, number | undefined> = {
+    pending: waitingCount,
+    converted: convertedCount.data?.meta.total,
+    ignored: ignoredCount.data?.meta.total,
+  };
+  const { reload: readList } = request;
+  const { reload: readConverted } = convertedCount;
+  const { reload: readIgnored } = ignoredCount;
+  // The list with the views' counts beside it.
+  const readAgain = useCallback(() => {
+    readList();
+    readConverted();
+    readIgnored();
+  }, [readList, readConverted, readIgnored]);
   // A request coming in, or dealt with elsewhere, shows at once, so the page has no refresh button.
-  useIntakeChanged('forms', request.reload);
+  useIntakeChanged('forms', readAgain);
   // A request made a ticket or set aside here changes the sidebar's count too.
   const refreshCount = useRefreshFormRequestsCount();
   const filterKeyword = {
@@ -200,43 +240,52 @@ export default function FormRequestsPage(): ReactElement {
   return (
     <>
       <PageContainer>
-        <PageHeader
-          title={t('formRequests.title')}
-          description={t('formRequests.description')}
-          // Beside the page's name: the filters, then which requests, as on the mail list.
-          actions={
-            <>
-              {request.loading && request.data ? (
-                <Spinner className='text-muted-foreground' />
-              ) : null}
-              <FilterMenu
-                dimensions={[]}
-                keyword={filterKeyword}
-                onClear={() => clearSearch()}
-              />
-              <nav
-                aria-label={t('formRequests.view')}
-                className='flex h-8 items-center gap-0.5 rounded-lg border bg-background p-0.5'
-              >
-                {VIEWS.map((tab) => (
-                  <Link
-                    key={tab}
-                    className='flex h-full items-center rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground'
-                    aria-current={view === tab ? 'page' : undefined}
-                    replace
-                    to={{ search: viewSearch(tab) }}
-                    onClick={() =>
-                      setPagination((p) => ({ ...p, pageIndex: 0 }))
-                    }
-                  >
-                    {t(`formRequests.views.${tab}`)}
-                  </Link>
-                ))}
-              </nav>
-              <ChannelSettingsLink settings='support.webForm' />
-            </>
-          }
-        />
+        {/* As the mail page's: the views right after the title, each with its mark and how many it holds, the tools at
+            the far end, wrapping as they must on a narrow screen; no description under it. Links, in the address, so a
+            request opened from one returns to it. */}
+        <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
+          <PageHeader title={t('formRequests.title')} />
+          <nav
+            aria-label={t('formRequests.view')}
+            className='flex flex-wrap gap-1'
+          >
+            {VIEWS.map((tab) => {
+              const Icon = VIEW_ICONS[tab];
+              return (
+                <Link
+                  key={tab}
+                  aria-current={view === tab ? 'page' : undefined}
+                  className={tabLinkClassName('default', 'gap-2')}
+                  replace
+                  to={{ search: viewSearch(tab) }}
+                  onClick={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
+                >
+                  <Icon
+                    aria-hidden='true'
+                    className={cn('size-4 shrink-0', VIEW_COLORS[tab])}
+                  />
+                  {t(`formRequests.views.${tab}`)}
+                  {viewCounts[tab] !== undefined ? (
+                    <span className='font-normal text-muted-foreground tabular-nums'>
+                      {viewCounts[tab]}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className='ml-auto flex flex-wrap items-center gap-1'>
+            {request.loading && request.data ? (
+              <Spinner className='text-muted-foreground' />
+            ) : null}
+            <FilterMenu
+              dimensions={[]}
+              keyword={filterKeyword}
+              onClear={() => clearSearch()}
+            />
+            <ChannelSettingsLink settings='support.webForm' />
+          </div>
+        </div>
         <div className='flex flex-col gap-4'>
           {/* The words applied, at the top of the list. */}
           <AppliedFiltersBar dimensions={[]} keyword={filterKeyword} />
@@ -272,7 +321,7 @@ export default function FormRequestsPage(): ReactElement {
         context={{
           reload: () => {
             setPagination((current) => ({ ...current, pageIndex: 0 }));
-            request.reload();
+            readAgain();
             refreshCount();
           },
         }}

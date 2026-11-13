@@ -23,7 +23,8 @@ export function RowTitles({
     <div
       ref={ref}
       data-stuck={stuck || undefined}
-      className='sticky top-0 z-[5] hidden items-center gap-5 border-b px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
+      // Ruled above and below: the titles parted from the page's heading as from the rows.
+      className='sticky top-0 z-[5] hidden items-center gap-5 border-y px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8'
     >
       {children}
     </div>

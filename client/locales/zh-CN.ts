@@ -156,8 +156,6 @@ const zhCN: AppResource = {
     demoHint:
       '这是演示数据的连接，不会访问飞书：演示群里的回复只记为已发出，不会真的发送。填入自己应用的 App ID 和 App Secret 并保存，就会换成真实连接。',
     groups: '群',
-    groupsHint:
-      '把机器人拉进群，群就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   channelSettings: {
@@ -526,8 +524,6 @@ const zhCN: AppResource = {
     secretsNotConfigured: '应用没有配置主密钥，无法保存 Token。',
     bot: '机器人：{{name}}（{{team}}）',
     groups: '频道',
-    groupsHint:
-      '把机器人邀请进频道并 @它，频道就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   discord: {
@@ -559,8 +555,6 @@ const zhCN: AppResource = {
     inviteHint:
       '打开这个链接把机器人加入服务器，它需要的权限已经带上。机器人可以加入多个服务器，包括客户的服务器。',
     groups: '频道',
-    groupsHint:
-      '在频道里 @机器人，频道就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   teams: {
@@ -599,8 +593,6 @@ const zhCN: AppResource = {
       '把这个应用包上传到 Teams，再把应用添加到团队。团队所有者会同意它读取频道消息，这样在工单回复串里说话就不用 @。共享频道不适用这项授权，那里的人每次都要 @ 机器人。',
     download: '下载应用包',
     groups: '频道',
-    groupsHint:
-      '在频道里 @机器人，频道就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
     bind: '绑定',
   },
   codeBlock: { wrap: '自动换行', noWrap: '取消换行' },
@@ -1120,8 +1112,6 @@ const zhCN: AppResource = {
   },
   formRequests: {
     title: '网页表单',
-    description:
-      '来自已有联系人邮箱的请求会自动建成工单；其他人没有验证过身份，请求留在这里，确认后再新建工单或忽略。',
     view: '查看',
     views: {
       pending: '待处理',
@@ -1330,8 +1320,6 @@ const zhCN: AppResource = {
     mailboxes: '客服邮箱',
     description: '接收客户来信，并使用统一的客服邮箱回复。',
     pending: '邮件',
-    pendingHint:
-      '来自已有联系人的邮件会自动建成工单；陌生发件人和无法自动处理的邮件留在这里，确认后再新建工单或忽略。',
     displayName: '发件人显示名',
     address: '邮箱地址',
     status: '状态',

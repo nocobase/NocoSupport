@@ -5,10 +5,11 @@ import { RouteDrawer } from '#components/route-drawer';
 /**
  * A settings page's container in a drawer (`inDrawer`): the drawer's body already keeps the page's side padding, so
  * the page keeps only its own above and below. From lg up the body leaves scrolling to the page (`asPage`), so the
- * page scrolls itself, across the body's whole width, its scrollbar at the drawer's edge.
+ * page scrolls itself, across the body's whole width, its scrollbar at the drawer's edge. The page's heading sits on the
+ * line of the drawer's Open in full and Close, in its top right corner, its own actions just before them, a button's gap away: one row.
  */
 export const SETTINGS_IN_DRAWER =
-  'px-0 sm:px-0 md:px-0 lg:-mx-8 lg:h-full lg:w-auto lg:overflow-y-auto lg:px-8';
+  'px-0 pt-3 sm:px-0 sm:pt-3 md:px-0 md:pt-3 lg:-mx-8 lg:h-full lg:w-auto lg:overflow-y-auto lg:px-8 [&>header]:pr-13';
 
 /**
  * A channel's settings in a drawer over its page under Service > Channels (mail, a channel's groups, form requests):

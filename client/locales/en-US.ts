@@ -168,8 +168,6 @@ const enUS = {
     demoHint:
       'This is the demo data’s connection, which never reaches Feishu: a reply in a demo group is only recorded as sent. Save the App ID and App Secret of an app of your own to make it a real connection.',
     groups: 'Groups',
-    groupsHint:
-      'Groups the bot is in appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   channelSettings: {
@@ -556,8 +554,6 @@ const enUS = {
       'The application has no master keys to keep the tokens with.',
     bot: 'Bot: {{name}} ({{team}})',
     groups: 'Channels',
-    groupsHint:
-      'Channels where the bot is mentioned appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   discord: {
@@ -591,8 +587,6 @@ const enUS = {
     inviteHint:
       'Open this to add the bot to a server, with the permissions it needs. The bot can be in any number of servers, your customers’ included.',
     groups: 'Channels',
-    groupsHint:
-      'Channels where the bot is mentioned appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   teams: {
@@ -634,8 +628,6 @@ const enUS = {
       'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time.',
     download: 'Download the app package',
     groups: 'Channels',
-    groupsHint:
-      'Channels where the bot is mentioned appear here; tickets start once one is bound to a company.',
     bind: 'Bind',
   },
   codeBlock: { wrap: 'Wrap lines', noWrap: 'Don’t wrap lines' },
@@ -1181,8 +1173,6 @@ const enUS = {
   },
   formRequests: {
     title: 'Web form',
-    description:
-      'A request from a known contact’s address becomes a ticket by itself; anyone else has not proved who they are, so theirs waits here to be made a ticket or set aside.',
     view: 'View',
     views: {
       pending: 'Waiting',
@@ -1403,8 +1393,6 @@ const enUS = {
     description:
       'Receive customer email and reply from your shared support address.',
     pending: 'Mail',
-    pendingHint:
-      'Mail from a known contact becomes a ticket by itself; mail from unfamiliar senders, or that could not be handled, waits here to be made a ticket or set aside.',
     displayName: 'Sender display name',
     address: 'Email address',
     status: 'Status',

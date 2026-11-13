@@ -10,7 +10,6 @@ import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { ChannelSettingsLink } from '../channel-settings-link.js';
-import { ChannelTile } from '../channels/channel-tile.js';
 import { useRefreshGroupChannels } from './channels.js';
 import { useGroupFilters } from './filters.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
@@ -58,11 +57,9 @@ export function ChannelGroupsPage({
   return (
     <>
       <PageContainer>
+        {/* As the mail page's: the title and the list's tools on one line, no description under it. */}
         <PageHeader
-          compact
-          media={<ChannelTile source={provider} />}
           title={t(`navigation.${provider}Groups`)}
-          description={t(`${provider}.groupsHint`)}
           actions={
             <>
               {groups.loading && groups.data ? (

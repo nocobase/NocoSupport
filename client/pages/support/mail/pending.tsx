@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import { MailIcon } from 'lucide-react';
-import { type ReactElement, useEffect, useState } from 'react';
+import { BanIcon, CircleCheckIcon, InboxIcon, MailIcon } from 'lucide-react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
@@ -20,6 +20,7 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
+import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
@@ -27,7 +28,10 @@ import { cn } from 'cn';
 import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { LoadError } from '../load-error.js';
 import { useIntakeChanged } from '../live.js';
-import { useRefreshPendingMailCount } from './pending-count.js';
+import {
+  usePendingMailBadge,
+  useRefreshPendingMailCount,
+} from './pending-count.js';
 import {
   PendingMailRow,
   PendingMailRowsHeader,
@@ -54,6 +58,19 @@ const REASON_OPTIONS: Record<'pending' | 'ignored' | 'processed', string[]> = {
 };
 
 const PAGE_SIZES = [20, 50, 100] as const;
+
+// Each view's mark beside its name, as the task list marks its views: what waits in the primary colour, what was handled
+// in the success colour a done task has, what was set aside muted.
+const VIEW_ICONS = {
+  pending: InboxIcon,
+  processed: CircleCheckIcon,
+  ignored: BanIcon,
+} as const;
+const VIEW_COLORS = {
+  pending: 'text-primary',
+  processed: 'text-(--status-success)',
+  ignored: 'text-muted-foreground',
+} as const;
 const REFRESH_MS = 60_000;
 
 /**
@@ -115,6 +132,22 @@ export default function PendingMailPage(): ReactElement {
     `pendingMail?${query}`,
     { keepPreviousData: true },
   );
+  // How many each view holds, beside its name: waiting mail as the sidebar counts it, the others read for their total.
+  const waitingCount = usePendingMailBadge().pendingMail;
+  const processedCount = useListData<{ meta: { total: number } }>(
+    'pendingMail?view=processed&page=1&pageSize=1',
+  );
+  const ignoredCount = useListData<{ meta: { total: number } }>(
+    'pendingMail?view=ignored&page=1&pageSize=1',
+  );
+  const viewCounts: Record<
+    'pending' | 'processed' | 'ignored',
+    number | undefined
+  > = {
+    pending: waitingCount,
+    processed: processedCount.data?.meta.total,
+    ignored: ignoredCount.data?.meta.total,
+  };
   const mailboxes = useListData<{
     data: { id: string; address: string; displayName: string }[];
   }>('pendingMail/mailboxes');
@@ -127,13 +160,21 @@ export default function PendingMailPage(): ReactElement {
         : mailReason(value);
   const rows = request.data?.data;
   const total = request.data?.meta.total ?? 0;
+  const { reload: readList } = request;
+  const { reload: readProcessed } = processedCount;
+  const { reload: readIgnored } = ignoredCount;
+  // The list with the views' counts beside it.
+  const readAgain = useCallback(() => {
+    readList();
+    readProcessed();
+    readIgnored();
+  }, [readList, readProcessed, readIgnored]);
   const reload = () => {
-    request.reload();
+    readAgain();
     refreshCount();
   };
   // No refresh button: mail is checked every minute, so the list reads again at that pace, and at once when the page
   // is looked at again.
-  const { reload: readAgain } = request;
   useEffect(() => {
     const again = () => {
       if (document.visibilityState === 'visible') readAgain();
@@ -291,12 +332,44 @@ export default function PendingMailPage(): ReactElement {
   return (
     <>
       <PageContainer>
-        <PageHeader
-          title={t('mail.pending')}
-          description={t('mail.pendingHint')}
-          // Beside the page's name: the filters, then which mail.
-          actions={
-            <>
+        <div className='flex flex-col gap-1'>
+          {/* As the task list's views: the views right after the title, each with its mark and how many it holds, the
+              list's tools at the far end, wrapping as they must on a narrow screen. Links, in the address, so a mail
+              opened from one returns to it. */}
+          <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
+            <PageHeader title={t('mail.pending')} />
+            <nav
+              aria-label={t('mail.pendingView')}
+              className='flex flex-wrap gap-1'
+            >
+              {(['pending', 'processed', 'ignored'] as const).map((tab) => {
+                const Icon = VIEW_ICONS[tab];
+                return (
+                  <Link
+                    key={tab}
+                    aria-current={view === tab ? 'page' : undefined}
+                    className={tabLinkClassName('default', 'gap-2')}
+                    replace
+                    to={{ search: viewSearch(tab) }}
+                    onClick={() =>
+                      setPagination((p) => ({ ...p, pageIndex: 0 }))
+                    }
+                  >
+                    <Icon
+                      aria-hidden='true'
+                      className={cn('size-4 shrink-0', VIEW_COLORS[tab])}
+                    />
+                    {t(`mail.${tab}Tab`)}
+                    {viewCounts[tab] !== undefined ? (
+                      <span className='font-normal text-muted-foreground tabular-nums'>
+                        {viewCounts[tab]}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className='ml-auto flex flex-wrap items-center gap-1'>
               {request.loading && rows !== undefined ? (
                 <Spinner className='text-muted-foreground' />
               ) : null}
@@ -305,32 +378,10 @@ export default function PendingMailPage(): ReactElement {
                 keyword={filterKeyword}
                 onClear={clearFilters}
               />
-              {/* The lists as the page's views, right of the filters: a framed switch on the page's own ground, so it
-                  stands out from the header's tint, the current view in the accent the sidebar marks its current
-                  page with. Links, in the address, so a mail opened from one returns to it. */}
-              <nav
-                aria-label={t('mail.pendingView')}
-                className='flex h-8 items-center gap-0.5 rounded-lg border bg-background p-0.5'
-              >
-                {(['pending', 'processed', 'ignored'] as const).map((tab) => (
-                  <Link
-                    key={tab}
-                    className='flex h-full items-center rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground'
-                    aria-current={view === tab ? 'page' : undefined}
-                    replace
-                    to={{ search: viewSearch(tab) }}
-                    onClick={() =>
-                      setPagination((p) => ({ ...p, pageIndex: 0 }))
-                    }
-                  >
-                    {t(`mail.${tab}Tab`)}
-                  </Link>
-                ))}
-              </nav>
               <ChannelSettingsLink settings='support.mailboxes' />
-            </>
-          }
-        />
+            </div>
+          </div>
+        </div>
         <div className='flex flex-col gap-4'>
           {/* The filters applied, at the top of the list. */}
           <AppliedFiltersBar

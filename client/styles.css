@@ -598,6 +598,13 @@ label:has(> .sr-only:focus-visible),
 [data-table-variant='ruled'] [data-slot='table-header'] {
   background: transparent;
 }
+/* Ruled above too, as the ruled lists' title row is: parted from the page's
+   heading as from the rows. */
+[data-table-variant='ruled']
+  [data-slot='table-header']
+  [data-slot='table-row'] {
+  border-top-width: 1px;
+}
 [data-table-variant='ruled'] [data-slot='table-head'] {
   height: auto;
   padding-block: calc(var(--spacing) * 3) calc(var(--spacing) * 2);

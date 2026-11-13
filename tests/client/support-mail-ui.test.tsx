@@ -893,6 +893,36 @@ it('lists the tickets a conflicting mail names, and adds it to the one chosen', 
   );
   expect(await screen.findByText('Added to ticket #7')).toBeInTheDocument();
 });
+it('shows each view of mail beside the title with how many it holds', async () => {
+  await renderSupport(<Pages />, {
+    route: '/pending-mail',
+    grants,
+    api: (call) => {
+      if (call.path === 'pendingMail' && call.query?.view === 'processed')
+        return { data: [], meta: { total: 5 } };
+      if (call.path === 'pendingMail' && call.query?.view === 'ignored')
+        return { data: [], meta: { total: 2 } };
+      return answers(call);
+    },
+  });
+  const views = await screen.findByRole('navigation', {
+    name: enUS.mail.pendingView,
+  });
+  await waitFor(() =>
+    expect(
+      within(views)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      `${enUS.mail.pendingTab}1`,
+      `${enUS.mail.processedTab}5`,
+      `${enUS.mail.ignoredTab}2`,
+    ]),
+  );
+  expect(
+    within(views).getByRole('link', { name: new RegExp(enUS.mail.pendingTab) }),
+  ).toHaveAttribute('aria-current', 'page');
+});
 it('lists processed mail with the ticket it went into: the row opens the mail, the ticket opens from its own link', async () => {
   const processed = {
     ...pending,
