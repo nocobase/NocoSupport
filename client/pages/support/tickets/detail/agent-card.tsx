@@ -272,7 +272,10 @@ export function TicketAgentCard({
   return (
     <section
       aria-label={t('ticketAgent.title')}
-      className='flex flex-col gap-3 border-b pb-4'
+      // An unframed card of the side column, as the property cards are: the rule under it runs the column's full width
+      // (styles.css), not stopping at the column's padding.
+      data-framed='false'
+      className='flex flex-col gap-3'
     >
       {/* Headed in its place whenever summaries are on, saying so when the ticket is too short for one. */}
       {hasSummary || summaryState === 'none' ? (
