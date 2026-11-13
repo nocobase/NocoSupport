@@ -1135,7 +1135,8 @@ const enUS = {
       'Email is how someone who filled in the form hears back, so the form needs an enabled support mailbox.',
     chooseMailbox: 'Choose a mailbox',
     noMailbox:
-      'There is no enabled mailbox yet. Set one up under Support mailboxes first.',
+      'There is no enabled mailbox yet. Set one up under {{link}} first.',
+    noMailboxLink: 'Support mailboxes',
     mailboxRequired: 'Choose a mailbox before opening the form',
     acknowledge: 'Acknowledgement',
     ackHint:

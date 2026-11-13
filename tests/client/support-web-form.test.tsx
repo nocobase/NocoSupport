@@ -136,7 +136,8 @@ it('will not open the form without a mailbox, and sends the version it read', as
   await user.click(
     await screen.findByRole('switch', { name: enUS.webForm.enabled }),
   );
-  await user.click(screen.getByRole('button', { name: 'Save' }));
+  // The form card's own Save, the first of the page's two.
+  await user.click(screen.getAllByRole('button', { name: 'Save' })[0]!);
   expect(
     await screen.findByText('Choose a mailbox before opening the form'),
   ).toBeTruthy();
@@ -153,7 +154,7 @@ it('will not open the form without a mailbox, and sends the version it read', as
       screen.getByRole('combobox', { name: enUS.webForm.mailbox }),
     ).findByText('Help <help@acme.test>'),
   ).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await user.click(screen.getAllByRole('button', { name: 'Save' })[0]!);
   await waitFor(() =>
     expect(
       api.mock.calls.some(([call]) => (call as ApiCall).method === 'PUT'),
@@ -179,6 +180,12 @@ it('says what to do when there is no mailbox yet', async () => {
   expect(
     await screen.findByText(/There is no enabled mailbox yet/),
   ).toBeTruthy();
+  // The words link to where a mailbox is added.
+  expect(
+    screen
+      .getByRole('link', { name: 'Support mailboxes' })
+      .getAttribute('href'),
+  ).toMatch(/\/settings\/support-mailboxes$/);
 });
 
 const summary = {

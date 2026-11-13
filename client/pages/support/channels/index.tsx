@@ -532,14 +532,15 @@ export default function ChannelsPage(): ReactElement {
       <ul className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
         <PortalChannel canRead={portal.can} />
         {mail.can ? <MailChannel /> : null}
+        {/* The web form after mail, which it answers through. */}
+        {form.can ? <FormChannel /> : null}
         {slack.can ? <ImChannel source='slack' /> : null}
         {whatsapp.can ? <ImChannel source='whatsapp' /> : null}
         {discord.can ? <ImChannel source='discord' /> : null}
         {teams.can ? <ImChannel source='teams' /> : null}
-        {/* Feishu and WeChat together, right before the web form. */}
+        {/* Feishu and WeChat together. */}
         {feishu.can ? <ImChannel source='feishu' /> : null}
         {wechat.can ? <ImChannel source='wechat' /> : null}
-        {form.can ? <FormChannel /> : null}
         {api.can ? <ApiChannel /> : null}
       </ul>
       {/* Shared by the portal and the customer API, so below the channels rather than in either card. */}

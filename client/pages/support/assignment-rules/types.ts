@@ -13,13 +13,13 @@ export type AssignmentStrategy = (typeof ASSIGNMENT_STRATEGIES)[number];
 export const TICKET_SOURCES = [
   'portal',
   'email',
+  'form',
   'slack',
   'whatsapp',
   'discord',
   'teams',
   'feishu',
   'wechat',
-  'form',
   'api',
   'manual',
 ] as const;

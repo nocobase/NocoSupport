@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
-import { useHref } from 'react-router';
+import { Link, useHref } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -54,6 +54,26 @@ interface Mailbox {
 const mailboxLabel = ({ displayName, address }: Mailbox) =>
   `${displayName} <${address}>`;
 
+/** Where the link goes in the translated words, which are split there. */
+const LINK_MARK = '\u0000';
+
+/** That no mailbox is enabled, its words linking to where one is added. */
+function NoMailbox(): ReactElement {
+  const { t } = useTranslation();
+  const [before, after = ''] = t('webForm.noMailbox', {
+    link: LINK_MARK,
+  }).split(LINK_MARK);
+  return (
+    <>
+      {before}
+      <Link to='/settings/support-mailboxes' className='text-primary'>
+        {t('webForm.noMailboxLink')}
+      </Link>
+      {after}
+    </>
+  );
+}
+
 /** Route `/settings/web-form`: whether the public form is open, and which mailbox answers from it. */
 export default function WebFormPage({
   inDrawer = false,
@@ -88,8 +108,8 @@ export default function WebFormPage({
           }}
         />
       ) : setting.data && mailboxes.data ? (
+        // Not remade when it is saved: one card's Save leaves what is being written in the other as it is.
         <Form
-          key={setting.data.data.version}
           setting={setting.data.data}
           mailboxes={mailboxes.data.data}
           editable={can.can}
@@ -124,29 +144,44 @@ function Form({
   );
   // Every language's text, as shipped until someone changes one.
   const [acks, setAcks] = useState(setting.values.acks ?? {});
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  // Each card saves what it shows, and says beside its Save why it did not.
+  const [errors, setErrors] = useState<Partial<Record<Card, string>>>({});
+  const [busy, setBusy] = useState<Card | null>(null);
 
-  async function save(): Promise<void> {
-    if (enabled && !mailboxId) {
-      setError(t('webForm.mailboxRequired'));
+  async function save(card: Card): Promise<void> {
+    const saved = setting.values;
+    const values =
+      card === 'form'
+        ? {
+            enabled,
+            mailboxId,
+            acknowledge: saved.acknowledge ?? false,
+            acks: saved.acks ?? {},
+          }
+        : {
+            enabled: saved.enabled,
+            mailboxId: saved.mailboxId,
+            acknowledge,
+            acks,
+          };
+    const failed = (message: string | undefined) =>
+      setErrors((current) => ({ ...current, [card]: message }));
+    if (card === 'form' && enabled && !mailboxId) {
+      failed(t('webForm.mailboxRequired'));
       return;
     }
-    setError(undefined);
-    setBusy(true);
+    failed(undefined);
+    setBusy(card);
     try {
       await api.request({
         path: 'supportSettings/webForm',
         method: 'PUT',
-        json: {
-          version: setting.version,
-          values: { enabled, mailboxId, acknowledge, acks },
-        },
+        json: { version: setting.version, values },
       });
       toaster.show({ type: 'success', title: t('webForm.saved') });
       onSaved();
     } catch (failure: unknown) {
-      setError(
+      failed(
         reasonOf(failure) === 'WEB_FORM_MAILBOX_REQUIRED'
           ? t('webForm.mailboxRequired')
           : statusOf(failure) === 409
@@ -156,21 +191,37 @@ function Form({
               : t('supportEdit.saveFailed'),
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
+  // Its Save, and beside it why it did not save.
+  const saveRow = (card: Card) =>
+    editable || errors[card] ? (
+      <div className='flex flex-wrap items-center gap-3'>
+        {editable ? (
+          <Button type='submit' disabled={busy !== null}>
+            {busy === card ? <Spinner data-icon='inline-start' /> : null}
+            {t('webForm.save')}
+          </Button>
+        ) : null}
+        {errors[card] ? (
+          <FieldError className='w-auto' errors={[{ message: errors[card] }]} />
+        ) : null}
+      </div>
+    ) : null;
+  const submit =
+    (card: Card) =>
+    (event: { preventDefault: () => void }): void => {
+      event.preventDefault();
+      void save(card);
+    };
+
   return (
-    // Across the page in cards, as every channel's settings are: the form itself, then its acknowledgement; one Save
-    // for both, under them.
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <section className={settingsCard}>
+    // Across the page in cards, as every channel's settings are: the form itself, then its acknowledgement, each saved
+    // on its own.
+    <>
+      <form noValidate className={settingsCard} onSubmit={submit('form')}>
         <h2 className='text-base font-medium'>{t('webForm.formCard')}</h2>
         <FieldGroup className={twoColumnFields}>
           <Field>
@@ -199,9 +250,7 @@ function Form({
               </SelectContent>
             </Select>
             <FieldDescription>
-              {mailboxes.length
-                ? t('webForm.mailboxHint')
-                : t('webForm.noMailbox')}
+              {mailboxes.length ? t('webForm.mailboxHint') : <NoMailbox />}
             </FieldDescription>
           </Field>
           <Field>
@@ -224,8 +273,9 @@ function Form({
             </FieldLabel>
           </Field>
         </FieldGroup>
-      </section>
-      <section className={settingsCard}>
+        {saveRow('form')}
+      </form>
+      <form noValidate className={settingsCard} onSubmit={submit('ack')}>
         <div className='flex flex-col gap-1.5'>
           <h2 className='text-base font-medium'>{t('webForm.acknowledge')}</h2>
           <p className='text-sm text-muted-foreground'>
@@ -252,14 +302,11 @@ function Form({
             onChange={setAcks}
           />
         </FieldGroup>
-      </section>
-      {error ? <FieldError errors={[{ message: error }]} /> : null}
-      {editable ? (
-        <Button type='submit' disabled={busy}>
-          {busy ? <Spinner data-icon='inline-start' /> : null}
-          {t('webForm.save')}
-        </Button>
-      ) : null}
-    </form>
+        {saveRow('ack')}
+      </form>
+    </>
   );
 }
+
+/** The page's cards, each saved on its own. */
+type Card = 'form' | 'ack';

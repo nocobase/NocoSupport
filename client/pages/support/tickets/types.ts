@@ -15,13 +15,13 @@ export const TICKET_STATES = ['open', 'paused', 'done'] as const;
 export const TICKET_SOURCES = [
   'portal',
   'email',
+  'form',
   'slack',
   'whatsapp',
   'discord',
   'teams',
   'feishu',
   'wechat',
-  'form',
   'api',
   'manual',
 ] as const;

@@ -1074,9 +1074,10 @@ const zhCN: AppResource = {
     enabled: '开放表单',
     mailbox: '回复用的邮箱',
     mailboxHint:
-      '填表的人只能通过邮件收到回复，所以表单需要一个已启用的支持邮箱。',
+      '填表的人只能通过邮件收到回复，所以表单需要一个已启用的客服邮箱。',
     chooseMailbox: '选择邮箱',
-    noMailbox: '还没有已启用的邮箱，请先在支持邮箱里配置一个。',
+    noMailbox: '还没有已启用的客服邮箱，请先在{{link}}里添加一个。',
+    noMailboxLink: '客服邮箱',
     mailboxRequired: '开放表单前请先选择邮箱',
     acknowledge: '确认邮件',
     ackHint:
