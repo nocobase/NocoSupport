@@ -1,33 +1,85 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { AppliedFiltersBar, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
+import { useUrlSearch } from '#hooks/use-url-search';
 
 import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
-import type { FormRequest } from './types.js';
+import type { FormRequest, FormRequestState } from './types.js';
 import { useIntakeChanged } from '../live.js';
 
-/** Route `/form-requests`: what the web form brought in, waiting for a person. */
+const VIEWS: readonly FormRequestState[] = ['pending', 'converted', 'ignored'];
+
+/**
+ * Route `/form-requests`: what the web form brought in, waiting for a person; or, as the mail list's views are, what
+ * became a ticket and what was ignored. Words of the subject or of who wrote it are searched from the Filters menu.
+ */
 export default function FormRequestsPage(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const format = useTicketFormat();
+  // In the address, so a request opened from a view returns to it.
+  const [params] = useSearchParams();
+  const requested = params.get('view');
+  const view = VIEWS.find((v) => v === requested) ?? 'pending';
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+  // Words typed in the Filters menu's box, in the address as `q`.
+  const { search, inputProps, clear: clearSearch } = useUrlSearch();
+  // New words start from the first page: noticed while rendering, so the old page is never asked for.
+  const [pagedFor, setPagedFor] = useState(search);
+  if (pagedFor !== search) {
+    setPagedFor(search);
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  }
+  const query = new URLSearchParams({
+    view,
+    page: String(pagination.pageIndex + 1),
+    pageSize: String(pagination.pageSize),
+    ...(search ? { q: search } : {}),
+  });
   const request = useListData<{ data: FormRequest[]; meta: { total: number } }>(
-    `formRequests?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
+    `formRequests?${query}`,
+    { keepPreviousData: true },
   );
-  // A request coming in, or dealt with elsewhere, shows at once.
+  // A request coming in, or dealt with elsewhere, shows at once, so the page has no refresh button.
   useIntakeChanged('forms', request.reload);
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clearSearch(),
+    placeholder: t('listToolbar.searchIn.formRequests'),
+  };
+  // A view's address: the words hold across views.
+  const viewSearch = (tab: FormRequestState) => {
+    const result = new URLSearchParams(params);
+    if (tab === 'pending') result.delete('view');
+    else result.set('view', tab);
+    return result.toString();
+  };
+  // When a person decided, and who, under it.
+  const decided = (row: FormRequest) =>
+    row.decidedAt ? (
+      <span className='flex flex-col'>
+        <span>{format.dateTime(row.decidedAt)}</span>
+        {row.decidedBy?.name ? (
+          <span className='text-xs text-muted-foreground'>
+            {row.decidedBy.name}
+          </span>
+        ) : null}
+      </span>
+    ) : (
+      '—'
+    );
   const columns: ColumnDef<FormRequest>[] = [
     {
       id: 'title',
@@ -46,16 +98,48 @@ export default function FormRequestsPage(): ReactElement {
       header: t('formRequests.from'),
       cell: ({ row }) => `${row.original.name} <${row.original.email}>`,
     },
-    {
-      id: 'company',
-      header: t('formRequests.company'),
-      cell: ({ row }) => row.original.company ?? '—',
-    },
+    view === 'converted'
+      ? {
+          id: 'ticket',
+          header: t('formRequests.ticket'),
+          cell: ({ row }) =>
+            row.original.ticket ? (
+              <Link
+                className='hover:text-primary'
+                to={`/tickets/all/${encodeURIComponent(row.original.ticket.id)}`}
+              >
+                <span className='text-muted-foreground tabular-nums'>
+                  #{row.original.ticket.number}
+                </span>{' '}
+                {row.original.ticket.title}
+              </Link>
+            ) : (
+              '—'
+            ),
+        }
+      : {
+          id: 'company',
+          header: t('formRequests.company'),
+          cell: ({ row }) => row.original.company ?? '—',
+        },
     {
       id: 'createdAt',
       header: t('formRequests.received'),
       cell: ({ row }) => format.dateTime(row.original.createdAt),
     },
+    ...(view === 'pending'
+      ? []
+      : [
+          {
+            id: 'decidedAt',
+            header: t(
+              view === 'converted'
+                ? 'formRequests.convertedAt'
+                : 'formRequests.ignoredAt',
+            ),
+            cell: ({ row }) => decided(row.original),
+          } satisfies ColumnDef<FormRequest>,
+        ]),
   ];
   return (
     <>
@@ -63,12 +147,36 @@ export default function FormRequestsPage(): ReactElement {
         <PageHeader
           title={t('formRequests.title')}
           description={t('formRequests.description')}
+          // Beside the page's name: the filters, then which requests, as on the mail list.
           actions={
             <>
-              <Button variant='outline' onClick={request.reload}>
-                <RefreshCwIcon data-icon='inline-start' />
-                {t('formRequests.refresh')}
-              </Button>
+              {request.loading && request.data ? (
+                <Spinner className='text-muted-foreground' />
+              ) : null}
+              <FilterMenu
+                dimensions={[]}
+                keyword={filterKeyword}
+                onClear={() => clearSearch()}
+              />
+              <nav
+                aria-label={t('formRequests.view')}
+                className='flex h-8 items-center gap-0.5 rounded-lg border bg-background p-0.5'
+              >
+                {VIEWS.map((tab) => (
+                  <Link
+                    key={tab}
+                    className='flex h-full items-center rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground'
+                    aria-current={view === tab ? 'page' : undefined}
+                    replace
+                    to={{ search: viewSearch(tab) }}
+                    onClick={() =>
+                      setPagination((p) => ({ ...p, pageIndex: 0 }))
+                    }
+                  >
+                    {t(`formRequests.views.${tab}`)}
+                  </Link>
+                ))}
+              </nav>
               <ChannelSettingsLink
                 to='/settings/web-form'
                 settings='support.webForm'
@@ -76,24 +184,33 @@ export default function FormRequestsPage(): ReactElement {
             </>
           }
         />
-        {request.error ? (
-          <LoadError error={request.error} onRetry={request.reload} />
-        ) : request.loading ? (
-          <TableSkeleton />
-        ) : (
-          <DataTable
-            columns={columns}
-            data={request.data?.data ?? []}
-            manualPagination
-            rowCount={request.data?.meta.total ?? 0}
-            paginationState={pagination}
-            onPaginationChange={setPagination}
-            pageSizeOptions={[20, 50, 100]}
-            emptyMessage={t('formRequests.empty')}
-            // The page's own list, ruled as the mail list and a channel's groups are.
-            variant='ruled'
-          />
-        )}
+        <div className='flex flex-col gap-4'>
+          {/* The words applied, at the top of the list. */}
+          <AppliedFiltersBar dimensions={[]} keyword={filterKeyword} />
+          {request.error ? (
+            <LoadError error={request.error} onRetry={request.reload} />
+          ) : !request.data ? (
+            <TableSkeleton />
+          ) : (
+            <DataTable
+              columns={columns}
+              data={request.data.data}
+              manualPagination
+              rowCount={request.data.meta.total}
+              paginationState={pagination}
+              onPaginationChange={setPagination}
+              pageSizeOptions={[20, 50, 100]}
+              listState={
+                search && request.data.data.length === 0
+                  ? 'no-results'
+                  : undefined
+              }
+              onClearFilters={() => clearSearch()}
+              // The page's own list, ruled as the mail list and a channel's groups are.
+              variant='ruled'
+            />
+          )}
+        </div>
       </PageContainer>
       <Outlet
         context={{

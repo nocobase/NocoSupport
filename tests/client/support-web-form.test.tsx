@@ -188,6 +188,10 @@ const summary = {
   company: 'Acme',
   title: 'The printer is down',
   createdAt: '2026-11-06T10:00:00.000Z',
+  state: 'pending',
+  decidedAt: null,
+  decidedBy: null,
+  ticket: null,
 };
 const detail = {
   ...summary,
@@ -298,6 +302,27 @@ it('sets a request aside only after asking', async () => {
   await waitFor(() =>
     expect(posted(api, 'formRequests/r1/ignore')).toEqual({}),
   );
+});
+
+it('says how a decided request went, with its ticket, and offers nothing to decide', async () => {
+  await queue(decider, {
+    ...detail,
+    state: 'converted',
+    ticketId: 't1',
+    decidedAt: '2026-11-06T11:00:00.000Z',
+    decidedBy: { id: 'u1', name: 'Alex Agent' },
+    ticket: { id: 't1', number: 42, title: 'The printer is down' },
+  });
+  expect(
+    await screen.findByText(/Made a ticket on .* · Alex Agent/),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: '#42 The printer is down' })
+      .getAttribute('href'),
+  ).toMatch(/\/tickets\/all\/t1$/);
+  expect(screen.queryByRole('button', { name: 'Create ticket' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Set aside' })).toBeNull();
 });
 
 it('shows someone who may only read no way to decide', async () => {

@@ -34,6 +34,8 @@ import {
   str,
   SUPPORT_DOMAIN,
   userIdOf,
+  userNames,
+  type Condition,
   type SupportEnv,
 } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
@@ -83,11 +85,22 @@ const RequestSummary = z
     company: z.string().nullable(),
     title: z.string(),
     createdAt: z.unknown(),
+    state: z.enum(['pending', 'converted', 'ignored']),
+    decidedAt: z.unknown().meta({
+      description:
+        'When a person made it a ticket or ignored it; null while it waits.',
+    }),
+    decidedBy: Named.nullable().meta({
+      description: 'Who made it a ticket or ignored it.',
+    }),
+    ticket: z
+      .object({ id: z.string(), number: z.number(), title: z.string() })
+      .nullable()
+      .meta({ description: 'The ticket it became.' }),
   })
   .meta({ ref: 'SupportFormRequestSummary' });
 const RequestDetail = RequestSummary.extend({
   description: z.string(),
-  state: z.string(),
   ticketId: z.string().nullable(),
   match: z.object({ contact: Named, company: Named }).nullable().meta({
     description:
@@ -110,14 +123,10 @@ const notFound = () =>
     message: 'This request has already been dealt with.',
   });
 
-const summary = (row: Row) => ({
-  id: str(row.id),
-  name: str(row.name),
-  email: str(row.email),
-  company: row.company ? str(row.company) : null,
-  title: str(row.title),
-  createdAt: row.createdAt,
-});
+const STATES = ['pending', 'converted', 'ignored'] as const;
+type RequestState = (typeof STATES)[number];
+const stateOf = (value: unknown): RequestState =>
+  STATES.find((state) => state === value) ?? 'pending';
 
 export const supportWebFormRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -127,6 +136,46 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken).required();
     const authz = app.container.resolve(authorizationToken).middleware();
     const root = (): DatabaseConnection => database.connection();
+    // Requests as listed: with who decided them, and the ticket one became, by its number and title.
+    const summaries = async (rows: readonly Row[]) => {
+      const ticketIds = [
+        ...new Set(rows.map((r) => str(r.ticketId)).filter(Boolean)),
+      ];
+      const tickets = new Map(
+        (ticketIds.length
+          ? await root()
+              .query.selectFrom('tickets')
+              .select(['id', 'number', 'title'])
+              .where('id', 'in', ticketIds)
+              .execute()
+          : []
+        ).map((t) => [
+          str(t.id),
+          { id: str(t.id), number: Number(t.number), title: str(t.title) },
+        ]),
+      );
+      const people = await userNames(
+        database,
+        rows.map((r) => r.decidedById).filter(Boolean),
+      );
+      return rows.map((row) => ({
+        id: str(row.id),
+        name: str(row.name),
+        email: str(row.email),
+        company: row.company ? str(row.company) : null,
+        title: str(row.title),
+        createdAt: row.createdAt,
+        state: stateOf(row.state),
+        decidedAt: row.decidedAt ?? null,
+        decidedBy: row.decidedById
+          ? (people.get(str(row.decidedById)) ?? {
+              id: str(row.decidedById),
+              name: '',
+            })
+          : null,
+        ticket: row.ticketId ? (tickets.get(str(row.ticketId)) ?? null) : null,
+      }));
+    };
     for (const path of [
       '/formRequests',
       '/formRequests/*',
@@ -334,26 +383,56 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'List what the web form brought in',
         operationId: 'listSupportFormRequests',
-        description: `What waits for a decision, newest first. Requires \`${FORM_REQUESTS_SETTINGS}\` \`read\`.`,
+        description: `What waits for a decision, newest first; or what became a ticket, or was ignored, the latest decided first. Requires \`${FORM_REQUESTS_SETTINGS}\` \`read\`.`,
         responses: {
           '200': listResponse(RequestSummary),
           ...apiErrorResponses,
         },
       }),
-      apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+      apiValidator(
+        'query',
+        z.object({
+          page: Page,
+          pageSize: PageSize,
+          // What waits for a person, what became a ticket, or what was ignored.
+          view: z.enum(STATES).default('pending'),
+          // Words of the subject, or of the name, address or company the person typed.
+          q: z.string().trim().max(200).optional(),
+        }),
+      ),
       async (c) => {
-        const { page, pageSize } = c.req.valid('query');
+        const { page, pageSize, view, q } = c.req.valid('query');
         const repository = root().repository('supportFormRequests');
-        const filter = { state: 'pending' };
+        const filter: Condition = (f) =>
+          f.and([
+            f.string('state').eq(view),
+            ...(q
+              ? [
+                  f.or(
+                    (['title', 'name', 'email', 'company'] as const).map(
+                      (field) =>
+                        f.string(field).includes(q, { mode: 'insensitive' }),
+                    ),
+                  ),
+                ]
+              : []),
+          ]);
         const total = await repository.count({ filter });
         const rows = await repository.findMany({
           filter,
-          sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          sort: (s) =>
+            view === 'pending'
+              ? [s.field('createdAt').desc(), s.field('id').desc()]
+              : [
+                  s.field('decidedAt').desc(),
+                  s.field('createdAt').desc(),
+                  s.field('id').desc(),
+                ],
           limit: pageSize,
           offset: (page - 1) * pageSize,
         });
         return c.json({
-          data: rows.map(summary),
+          data: await summaries(rows),
           meta: { total, page, pageSize },
         });
       },
@@ -396,11 +475,11 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
               .where('status', '=', 'active')
               .executeTakeFirst()
           : undefined;
+        const [described] = await summaries([row]);
         return c.json({
           data: {
-            ...summary(row),
+            ...described,
             description: str(row.description),
-            state: str(row.state),
             ticketId: row.ticketId ? str(row.ticketId) : null,
             match:
               contact && company

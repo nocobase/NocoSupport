@@ -438,6 +438,35 @@ test('a new contact can be made for an unknown address, or the request set aside
   expect(w.sent.length).toBe(sent);
   expect((await pending(w.admin)).map((row) => row.id)).not.toContain(spam.id);
 
+  // Decided requests are listed in their own views, the latest decided first, with who decided and the ticket made.
+  const list = async (query: string) =>
+    (await send(w.admin, 'GET', `/formRequests?${query}`)).body.data as Record<
+      string,
+      any
+    >[];
+  const ignoredList = await list('view=ignored');
+  expect(ignoredList[0]).toMatchObject({
+    id: spam.id,
+    state: 'ignored',
+    decidedBy: { id: w.admin.user.id },
+    ticket: null,
+  });
+  expect(ignoredList[0].decidedAt).toBeTruthy();
+  const converted = await list('view=converted');
+  expect(converted.length).toBeGreaterThan(0);
+  expect(converted[0]).toMatchObject({
+    state: 'converted',
+    ticket: { title: expect.any(String), number: expect.any(Number) },
+  });
+  // Words of the subject, name, address or company, in any case.
+  expect(
+    (await list('view=ignored&q=SPAM@EXAMPLE')).map((row) => row.id),
+  ).toEqual([spam.id]);
+  expect(await list('view=ignored&q=nothing-like-this')).toEqual([]);
+  expect((await send(w.admin, 'GET', '/formRequests?view=other')).status).toBe(
+    400,
+  );
+
   // Someone who may only read cannot decide.
   await submit(request as Request, asking('third@example.test'));
   const third = (await pending(w.admin)).find(

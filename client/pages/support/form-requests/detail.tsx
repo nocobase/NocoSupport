@@ -2,7 +2,7 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useRef, useState } from 'react';
-import { useOutletContext, useParams } from 'react-router';
+import { Link, useOutletContext, useParams } from 'react-router';
 
 import { RouteDrawer } from '#components/route-drawer';
 import {
@@ -34,6 +34,7 @@ import { LoadError } from '../load-error.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { FormSkeleton } from '../skeletons.js';
+import { useTicketFormat } from '../tickets/format.js';
 import type { Named } from '../types.js';
 import type { FormRequestDetail } from './types.js';
 
@@ -87,6 +88,9 @@ function Body({
     action: 'ignore',
   });
   const submission = useSubmission();
+  const format = useTicketFormat();
+  // A request already decided only says how it went: its ticket, or that it was ignored, when and by whom.
+  const open = item.state === 'pending';
   const [company, setCompany] = useState<Named | null>(
     item.match?.company ?? null,
   );
@@ -177,7 +181,31 @@ function Body({
           })}
         </p>
       ) : null}
-      {canConvert.can ? (
+      {!open ? (
+        <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground'>
+          <span>
+            {t(
+              item.state === 'converted'
+                ? 'formRequests.outcomeConverted'
+                : 'formRequests.outcomeIgnored',
+              { time: item.decidedAt ? format.dateTime(item.decidedAt) : '' },
+            )}
+            {item.decidedBy?.name ? ` · ${item.decidedBy.name}` : ''}
+          </span>
+          {item.ticket ? (
+            <Link
+              className='text-foreground hover:text-primary'
+              to={`/tickets/all/${encodeURIComponent(item.ticket.id)}`}
+            >
+              <span className='text-muted-foreground tabular-nums'>
+                #{item.ticket.number}
+              </span>{' '}
+              {item.ticket.title}
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+      {open && canConvert.can ? (
         <form
           className='flex flex-col gap-4'
           onSubmit={(event) => {
@@ -263,7 +291,7 @@ function Body({
         </form>
       ) : null}
       {error ? <FieldError errors={[{ message: error }]} /> : null}
-      {canIgnore.can ? (
+      {open && canIgnore.can ? (
         <div className='flex justify-end'>
           <Button
             variant='outline'
