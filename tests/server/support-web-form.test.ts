@@ -299,6 +299,8 @@ test('a known contact’s request becomes their ticket by itself, answered by em
     source: 'form',
     hasMailThread: true,
     contact: { id: w.contact.id },
+    // What the form said, as the person wrote it, shown over the description.
+    form: { name: body.name, email: body.email, company: body.company },
   });
   // The acknowledgement is the first mail anyone gets: the form's, not the mailbox's.
   expect(w.sent.length).toBe(sentBefore + 1);

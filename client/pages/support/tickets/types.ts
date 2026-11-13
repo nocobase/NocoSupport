@@ -215,6 +215,12 @@ export interface TicketDetail extends Omit<
   readonly externalId?: string | null;
   /** An associated email thread carries public replies, regardless of the ticket's original source. */
   readonly hasMailThread: boolean;
+  /** For a ticket made from the web form: what the person filled in, as they wrote it. */
+  readonly form?: {
+    readonly name: string;
+    readonly email: string;
+    readonly company: string | null;
+  } | null;
   /** The ticket's channel when it is turned off and no mail thread answers instead: it takes no reply. */
   readonly replyChannelOff?:
     | 'feishu'
@@ -258,6 +264,8 @@ export interface Entry {
   readonly viaAgent?: boolean;
   /** Sent with the entry; entries are append-only, so are their files (attachments design §3.3). */
   readonly files?: readonly AttachedFile[];
+  /** A customer message's channel (`email`, a chat channel, `portal`, `api`); null when not known. */
+  readonly channel?: string | null;
   /** A reply translated before it was sent: what the colleague wrote, in the team's language. */
   readonly original?: {
     readonly content: string;

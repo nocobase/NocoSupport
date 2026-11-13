@@ -1581,6 +1581,51 @@ describe('ticket page', () => {
     expect(within(message).getByRole('banner')).toHaveTextContent(/^Li Lei/u);
   });
 
+  it('says how each customer message came, and what the web form said over its words', async () => {
+    detailAnswer = () => ({
+      data: {
+        ...detail,
+        source: 'form',
+        form: { name: 'Peipei', email: 'pei@acme.test', company: 'ABC Inc' },
+      },
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        {
+          id: 'e-mail',
+          ticketId: 't-1',
+          at: '2026-10-29T09:00:00.000Z',
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: null,
+          actor: null,
+          content: 'Quite urgent, please.',
+          action: null,
+          changes: null,
+          customerVisible: true,
+          channel: 'email',
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+
+    const opening = (await screen.findByText(/The console is/u)).closest(
+      'article',
+    )!;
+    // The form's own words: who filled it in, as they wrote it.
+    expect(within(opening).getByText('pei@acme.test')).toBeInTheDocument();
+    expect(within(opening).getByText('ABC Inc')).toBeInTheDocument();
+    // Each says the way it came.
+    expect(
+      within(opening).getByText(enUS.tickets.source.form),
+    ).toBeInTheDocument();
+    const mail = screen.getByText('Quite urgent, please.').closest('article')!;
+    expect(
+      within(mail).getByText(enUS.tickets.source.email),
+    ).toBeInTheDocument();
+  });
+
   const createdBy = (actorType: 'customer' | 'person') => ({
     id: 'e-created',
     ticketId: 't-1',
@@ -2180,8 +2225,8 @@ describe('ticket page', () => {
     expect(portal).toBeTruthy();
     expect(channel.previousElementSibling).toHaveClass('tabular-nums');
     expect(screen.queryByText(enUS.tickets.fields.source)).toBeNull();
-    // Only its icon stands there: its name comes on hover.
-    expect(screen.queryByText(enUS.tickets.source.portal)).toBeNull();
+    // Only its icon stands there: its name comes on hover. (The opening message says its channel in words, below.)
+    expect((await header()).queryByText(enUS.tickets.source.portal)).toBeNull();
     await userEvent.hover(channel);
     expect(await screen.findByText(named('portal'))).toBeInTheDocument();
     await userEvent.unhover(channel);

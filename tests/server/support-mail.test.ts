@@ -1896,6 +1896,10 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
   const entries = (await send(w.admin, 'GET', `/tickets/${ticketId}/entries`))
     .body.data;
   const attachment = entries.find((e: any) => e.id === link!.entryId).files[0];
+  // The message that came by mail says so: its channel, for a timeline whose messages came more than one way.
+  expect(entries.find((e: any) => e.id === link!.entryId).channel).toBe(
+    'email',
+  );
   const download = await w.admin.fetch(
     `http://localhost${attachment.contentUrl}`,
   );

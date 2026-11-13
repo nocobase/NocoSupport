@@ -3004,6 +3004,7 @@ const enUS = {
       description: 'Description',
       customerMessage: 'Customer message',
       recordedBy: 'Entered by {{name}}',
+      form: { name: 'Name', email: 'Email', company: 'Company given' },
       reply: 'Reply',
       replyManual: 'Logged reply',
       note: 'Internal note',

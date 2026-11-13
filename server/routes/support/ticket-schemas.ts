@@ -471,6 +471,17 @@ export const TicketDetail = TicketSummary.extend({
     description:
       'Whether an email thread is associated with this ticket, independently of its original source.',
   }),
+  form: z
+    .object({
+      name: z.string(),
+      email: z.string(),
+      company: z.string().nullable(),
+    })
+    .nullable()
+    .meta({
+      description:
+        'For a ticket made from the web form: the name, address and company the person filled in, as they wrote them.',
+    }),
   replyChannelOff: z
     .enum([
       'feishu',
@@ -604,6 +615,10 @@ export const Entry = z
     files: SupportFile.array().meta({
       description:
         'Sent with the entry. Editing a note changes its text, never its files.',
+    }),
+    channel: z.string().nullable().meta({
+      description:
+        'A customer message’s channel: `email`, a chat channel such as `feishu`, `portal` or `api`; null when it is not known, as for a message a colleague recorded.',
     }),
     original: z
       .object({ content: z.string(), language: z.string() })

@@ -1079,7 +1079,23 @@ export async function ticketDetail(
   const createdById = text(row.createdById);
   const status = str(row.status) as TicketState;
   const portalAudience = await portalAudienceOf(connection, row);
+  // What the web form said, for a ticket made from it: shown over its description, as a mail's envelope is.
+  const formRequest =
+    row.source === 'form'
+      ? await connection.query
+          .selectFrom('supportFormRequests')
+          .select(['name', 'email', 'company'])
+          .where('ticketId', '=', str(row.id))
+          .executeTakeFirst()
+      : undefined;
   return {
+    form: formRequest
+      ? {
+          name: str(formRequest.name),
+          email: str(formRequest.email),
+          company: text(formRequest.company),
+        }
+      : null,
     portalVisible: portalAudience !== null,
     hasMailThread: mailLinked,
     replyChannelOff: await replyChannelOff(connection, row),
@@ -1204,6 +1220,67 @@ export interface EntryView {
   /** Whether it is a change a person accepted from an agent. */
   viaAgent: boolean;
   files: FileView[];
+  /** A customer message's channel: by mail, a group or chat, the portal or the API; null when unknown. */
+  channel: string | null;
+}
+
+/** The chat channels whose messages are matched to entries in `supportImMessages`. */
+const ENTRY_CHAT_PROVIDERS: ReadonlySet<string> = new Set([
+  'feishu',
+  'slack',
+  'whatsapp',
+  'discord',
+  'teams',
+  'wechat',
+]);
+
+/**
+ * Where each customer message came from: mail and chat messages are matched to the entries they became; the rest came
+ * through the ticket's own channel when that is the portal or the API. A form ticket's words are its description, not
+ * an entry (`form` on the ticket says what the form said).
+ */
+async function customerMessageChannels(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+): Promise<Map<string, string>> {
+  const channels = new Map<string, string>();
+  const messages = rows.filter((row) => row.type === 'customerMessage');
+  if (!messages.length) return channels;
+  const entryIds = messages.map((row) => str(row.id));
+  const ticketIds = [...new Set(messages.map((row) => str(row.ticketId)))];
+  const [mail, chats, tickets] = await Promise.all([
+    connection.query
+      .selectFrom('supportMailMessages')
+      .select('entryId')
+      .where('entryId', 'in', entryIds)
+      .execute(),
+    connection.query
+      .selectFrom('supportImMessages')
+      .select(['entryId', 'provider'])
+      .where('entryId', 'in', entryIds)
+      .execute(),
+    connection.query
+      .selectFrom('tickets')
+      .select(['id', 'source'])
+      .where('id', 'in', ticketIds)
+      .execute(),
+  ]);
+  for (const row of mail) channels.set(str(row.entryId), 'email');
+  for (const row of chats)
+    if (ENTRY_CHAT_PROVIDERS.has(str(row.provider)))
+      channels.set(str(row.entryId), str(row.provider));
+  const sources = new Map(tickets.map((row) => [str(row.id), str(row.source)]));
+  for (const row of messages) {
+    const id = str(row.id);
+    const source = sources.get(str(row.ticketId));
+    if (
+      !channels.has(id) &&
+      row.actorType === 'customer' &&
+      (source === 'portal' || source === 'api')
+    )
+      channels.set(id, source);
+  }
+  return channels;
 }
 
 export interface EntryRefs {
@@ -1278,6 +1355,7 @@ export async function entryViews(
     return { row, changes };
   });
   const customers = await customerContacts(connection, customerIds);
+  const channels = await customerMessageChannels(connection, rows);
   const [users, tags, substatuses, services, files] = await Promise.all([
     userNames(connection, ids.users),
     byIds(connection, 'tags', ['id', 'name', 'color'], ids.tags),
@@ -1311,6 +1389,7 @@ export async function entryViews(
       editedAt: iso(row.editedAt),
       viaAgent: Boolean(row.agentRunId),
       files: files.get(str(row.id)) ?? [],
+      channel: channels.get(str(row.id)) ?? null,
       original:
         typeof row.originalContent === 'string' && row.originalContent
           ? {

@@ -46,7 +46,14 @@ import { RelativeTime } from '../../relative-time.js';
 import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
-import type { Entry, EntryRefs, TicketDetail } from '../types.js';
+import {
+  type Entry,
+  type EntryRefs,
+  isOneOfValues,
+  TICKET_SOURCES,
+  type TicketDetail,
+} from '../types.js';
+import { TicketChannelIcon } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
 import { OriginalBlock, TranslationBlock } from './translation.js';
 import {
@@ -223,6 +230,9 @@ export function Timeline({
     ? null
     : (shown.find((entry) => entry.type === 'customerMessage') ??
       shown.find(isCreated));
+  // How the ticket's opening words came, shown as its description: the way the ticket came, when it came from a customer.
+  const openingChannel =
+    opensWithDescription && ticket.source !== 'manual' ? ticket.source : null;
   const entryItem = (entry: Entry) => (
     <li
       key={entry.id}
@@ -275,6 +285,17 @@ export function Timeline({
               meta={[]}
               at={ticket.createdAt}
               format={format}
+              channel={
+                openingChannel ? (
+                  <CustomerChannelMark channel={openingChannel} />
+                ) : undefined
+              }
+              // What the web form said, over its words, as a mail's envelope is.
+              byline={
+                ticket.form ? (
+                  <FormEnvelopeLine form={ticket.form} />
+                ) : undefined
+              }
               speaker={{
                 side: 'customer',
                 id: ticket.contact?.id ?? ticket.id,
@@ -479,6 +500,12 @@ function EntryItem({
           name: customer ? name : contactName,
         }}
         files={entry.files}
+        channel={
+          // Every customer's message says how it came, whichever ways the ticket's came.
+          entry.channel ? (
+            <CustomerChannelMark channel={entry.channel} />
+          ) : undefined
+        }
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
           translation ||
@@ -778,6 +805,7 @@ const BUBBLES = {
 } as const;
 
 export function MessageCard({
+  channel,
   icon,
   label,
   meta,
@@ -826,6 +854,8 @@ export function MessageCard({
   readonly body?: ReactNode;
   /** After its time: as how a reply's mail went. */
   readonly status?: ReactNode;
+  /** Where a customer's message came from, after its time. */
+  readonly channel?: ReactNode;
   /** Under its name, before its text: as whom a customer's mail came from and was copied to. */
   readonly byline?: ReactNode;
   /** Under it, after its files: as what went wrong with a reply's mail. */
@@ -873,6 +903,7 @@ export function MessageCard({
             !speaker && 'ml-auto',
           )}
         />
+        {channel}
         {status}
         {agentMark ? (
           <span className='text-xs text-muted-foreground'>
@@ -947,5 +978,50 @@ export function MessageCard({
       </div>
       {card}
     </div>
+  );
+}
+
+/** How a customer's message came: its channel's mark and name, as the tickets' channel filter shows them. */
+function CustomerChannelMark({
+  channel,
+}: {
+  readonly channel: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!isOneOfValues(TICKET_SOURCES, channel)) return null;
+  return (
+    <span className='inline-flex items-center gap-1 text-xs text-muted-foreground'>
+      <TicketChannelIcon source={channel} colored className='size-3.5' />
+      {t(`tickets.source.${channel}`)}
+    </span>
+  );
+}
+
+/**
+ * What the web form said, over its opening message, as a mail's envelope is: the name, address and company the person
+ * filled in, as they wrote them, whatever the ticket's contact has become since.
+ */
+function FormEnvelopeLine({
+  form,
+}: {
+  readonly form: NonNullable<TicketDetail['form']>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const rows: readonly (readonly [string, string])[] = [
+    [t('tickets.timeline.form.name'), form.name],
+    [t('tickets.timeline.form.email'), form.email],
+    ...(form.company
+      ? [[t('tickets.timeline.form.company'), form.company] as const]
+      : []),
+  ];
+  return (
+    <dl className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs leading-5 text-muted-foreground'>
+      {rows.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt>{label}</dt>
+          <dd className='min-w-0 text-foreground/80 wrap-anywhere'>{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }
