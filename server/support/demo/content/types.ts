@@ -370,4 +370,9 @@ export interface DemoContent {
   readonly mails: readonly DemoMail[];
   readonly feishu: DemoChannel;
   readonly imGroups: readonly DemoImGroup[];
+  /**
+   * A customer's words on a ticket they cannot write on themselves (one entered by hand, with no portal account): a
+   * colleague's note of what they said, `{{text}}` standing for it, as colleagues no longer write as the customer.
+   */
+  readonly relayedCustomer: string;
 }

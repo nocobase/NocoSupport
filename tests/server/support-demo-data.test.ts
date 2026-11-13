@@ -556,6 +556,25 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ['ack', 'sent', null],
     ['reply', 'failed', 'UNREACHABLE'],
   ]);
+  // Colleagues no longer write as the customer: what a customer says on a ticket entered by hand is a colleague's note.
+  expect(
+    await query()
+      .selectFrom('ticketEntries')
+      .select('id')
+      .where('type', '=', 'customerMessage')
+      .where('actorType', '=', 'person')
+      .execute(),
+  ).toEqual([]);
+  expect(
+    (
+      await query()
+        .selectFrom('ticketEntries')
+        .select('content')
+        .where('type', '=', 'note')
+        .where('content', 'like', '客户来电：%')
+        .execute()
+    ).length,
+  ).toBeGreaterThan(0);
   // Another member of the group signs what they write.
   expect(
     await query()

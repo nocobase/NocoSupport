@@ -1608,16 +1608,20 @@ async function runStep(
     case 'customer': {
       const customer = step.kind === 'customer';
       const own = customer && (who.portalUser || who.viaMail);
+      // What the customer says where they cannot write themselves (a ticket entered by hand, by phone) is the note of
+      // the colleague who took it, as colleagues no longer write as the customer; one that came by mail, in a group or
+      // on the portal is the contact's own, under their portal account if they have one.
+      const relayed = customer && !own;
       const entry = await appendEntry(connection, {
         ticketId,
         at,
-        type: customer ? 'customerMessage' : 'reply',
-        // A manual ticket's customer message is recorded by the colleague who took it, as the entries route does; one
-        // that came by mail is the contact's, under their portal account if they have one.
+        type: relayed ? 'note' : customer ? 'customerMessage' : 'reply',
         actorType: own ? 'customer' : 'person',
         actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
-        content: step.text,
-        customerVisible: true,
+        content: relayed
+          ? context.content.relayedCustomer.replace('{{text}}', step.text)
+          : step.text,
+        customerVisible: !relayed,
       });
       let row = await ticketRow(connection, ticketId);
       if (customer && row.status === 'paused') {

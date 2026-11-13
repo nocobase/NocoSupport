@@ -5480,6 +5480,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     },
   ],
   feishu: { botName: 'NocoBase 技术支持' },
+  relayedCustomer: '客户来电：{{text}}',
   imGroups: [
     {
       key: 'zhongjianSupport',
