@@ -15,7 +15,13 @@ import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
-import { nameLimit, nameWidth, TICKET_TITLE_MAX } from '../name-width.js';
+import { NameCounter } from '../name-input.js';
+import {
+  nameLimit,
+  nameWidth,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../name-width.js';
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
 import { sendBlockedReason } from '../attachments/drop.js';
@@ -222,6 +228,11 @@ function QuickCreateForm({
       titleRef.current?.focus();
       return;
     }
+    // The description is held as a ticket's is; a link to follow has none.
+    if (!following && nameWidth(description) > REQUEST_TEXT_MAX) {
+      showError(t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)));
+      return;
+    }
     if (opening && !isContainer(platform, repo)) {
       showError(copy.repoInvalid);
       document.getElementById(`${FORM_ID}-repo`)?.focus();
@@ -399,6 +410,10 @@ function QuickCreateForm({
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={onTitleKeyDown}
         />
+        {/* How much of the title's limit is used, once past it, as the full form shows it beside the label. */}
+        {following ? null : (
+          <NameCounter max={TICKET_TITLE_MAX} value={title} />
+        )}
       </div>
       {/* On the group's tint, every field keeps the white a field has on the page. */}
       <div className='flex min-w-0 flex-col gap-2 pl-7 [&_[data-slot=combobox-chips]]:bg-background [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background'>
@@ -419,6 +434,11 @@ function QuickCreateForm({
               onChange={setDescription}
               onSubmit={() => void create()}
               onEscape={escape}
+            />
+            <NameCounter
+              max={REQUEST_TEXT_MAX}
+              value={description}
+              className='self-end'
             />
             {noFiles ? null : (
               <>

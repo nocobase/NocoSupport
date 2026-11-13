@@ -365,8 +365,7 @@ export function TagBadge({
 }): ReactElement {
   return (
     // A tag icon in its colour and the name, no fill: beside the status badges a tag reads as a label, not one more
-    // status. Wide enough for a whole name at the limit (ten Chinese characters or twenty letters, capitals among
-    // them); an older, longer one is cut off.
+    // status. Wide enough for a whole name at the limit, twenty characters; past that it is cut off.
     // In a menu it is an option like any other, at their size.
     <span className='inline-flex max-w-[22em] min-w-0 items-center gap-1 text-xs in-data-[slot=combobox-item]:text-sm'>
       <TagMark color={tag.color} />

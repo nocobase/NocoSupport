@@ -2066,6 +2066,7 @@ const enUS = {
 
   // Shared by the companies, contacts and service catalog pages.
   support: {
+    moreFields: 'More fields',
     loadMore_one: 'Load more ({{count}} left)',
     loadMore_other: 'Load more ({{count}} left)',
     unknownOutcome: {
@@ -2122,9 +2123,8 @@ const enUS = {
     },
     ownerInvalid: 'This user does not exist or has been disabled.',
     tooLong: 'Use at most {{max}} characters',
-    // Counted the same in every language, so a limit reads the same number everywhere: two letters count as one.
-    nameTooLong: 'Use at most {{max}} characters, two letters counting as one',
-    nameCount: '{{count}} of {{max}}, counting two letters as one',
+    nameTooLong: 'Use at most {{max}} characters',
+    nameCount: '{{count}} of {{max}} characters',
     nameCounter: '{{count}} / {{max}}',
     picker: {
       empty: 'No matches',
@@ -2302,6 +2302,10 @@ const enUS = {
       title: 'New company',
       success: 'Created company "{{name}}"',
     },
+    quickCreate: {
+      placeholder: "Company's full name, then Enter to create",
+      shortNamePlaceholder: 'Short name',
+    },
     form: {
       linkedinInvalid:
         'Enter a LinkedIn company page address, such as linkedin.com/company/acme',
@@ -2418,6 +2422,9 @@ const enUS = {
       action: 'New contact',
       title: 'New contact',
       success: 'Created contact "{{name}}"',
+    },
+    quickCreate: {
+      placeholder: 'Contact name, then Enter to create',
     },
     form: {
       // The new-contact dialog spells out what the detail page's short label means.

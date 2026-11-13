@@ -42,6 +42,7 @@ import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RegionPicker } from '../region-picker.js';
 import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
+import type { CompanyDraft } from './quick-create.js';
 import { RequiredMark } from '../required-mark.js';
 import type {
   Company,
@@ -235,14 +236,17 @@ function NewCompanyForm({
   const me: Named | null = session?.user
     ? { id: session.user.id, name: session.user.name }
     : null;
+  // Opened by More fields on the list's New row: it starts from what was written there.
+  const draft = (location.state as { readonly draft?: CompanyDraft } | null)
+    ?.draft;
   const form = useForm({
     shouldFocusError: false,
     resolver: zodResolver(schema),
     defaultValues: {
-      name: '',
-      shortName: '',
-      type: NONE,
-      industry: NONE,
+      name: draft?.name ?? '',
+      shortName: draft?.shortName ?? '',
+      type: draft?.type ?? NONE,
+      industry: draft?.industry ?? NONE,
       employees: NONE,
       country: NONE,
       state: NONE,
@@ -254,7 +258,7 @@ function NewCompanyForm({
       // An amount starts in the reader's own currency.
       currency: locale.startsWith('zh') ? 'CNY' : 'USD',
       description: '',
-      owner: me,
+      owner: draft ? draft.owner : me,
     },
   });
 

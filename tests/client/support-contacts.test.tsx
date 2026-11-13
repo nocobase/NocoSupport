@@ -201,7 +201,7 @@ describe('contacts list, as the address book', () => {
     await render('/contacts');
     await screen.findByRole('link', { name: 'Li Lei' });
 
-    // No text search: the Filters menu alone sits in the header, before the create button.
+    // No text search: the Filters menu alone sits in the header; New contact heads the list under it.
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     const filters = screen.getByRole('button', {
       name: enUS.listToolbar.filters,
@@ -211,6 +211,33 @@ describe('contacts list, as the address book', () => {
     });
     expect(filters.compareDocumentPosition(create)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      screen.getByRole('navigation', { name: enUS.navigation.customers })
+        .parentElement,
+    ).not.toContainElement(create);
+
+    // Opened, the row asks for the name, the company, the email, the phone and the job title; without a company Enter
+    // creates nothing.
+    await userEvent.click(create);
+    const group = await screen.findByRole('group', {
+      name: enUS.contacts.create.title,
+    });
+    for (const field of [
+      enUS.contacts.fields.email,
+      enUS.contacts.fields.phone,
+      enUS.contacts.fields.jobTitle,
+    ])
+      expect(within(group).getByPlaceholderText(field)).toBeInTheDocument();
+    await userEvent.type(
+      within(group).getByRole('textbox', { name: enUS.contacts.fields.name }),
+      'Han Meimei{Enter}',
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', path: 'contacts' }),
+    );
+    await userEvent.click(
+      within(group).getByRole('button', { name: enUS.actions.cancel }),
     );
 
     await userEvent.click(filters);

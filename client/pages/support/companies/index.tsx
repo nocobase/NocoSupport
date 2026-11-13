@@ -12,7 +12,14 @@ import {
   ShieldCheckIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
@@ -40,6 +47,7 @@ import {
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
+import { announceDataChange } from '#hooks/use-data-changes';
 import { useListLocation } from '#hooks/use-list-location';
 import {
   readTableUrlState,
@@ -51,6 +59,7 @@ import { cn } from 'cn';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { CustomersHeader } from '../customers-header.js';
+import { QuickCreateCompany } from './quick-create.js';
 import { LoadError } from '../load-error.js';
 import type {
   CompanyListItem,
@@ -184,7 +193,12 @@ export default function CompaniesPage(): ReactElement {
     rowCount:
       !request.loading && !request.error ? request.data?.meta.total : undefined,
   });
-  const { reload } = request;
+  const { reload: readAgain } = request;
+  // Whatever re-reads the list after a create or a delete also tells the Customers tabs, whose counts read again.
+  const reload = useCallback(() => {
+    readAgain();
+    announceDataChange({ scopes: ['companies'] });
+  }, [readAgain]);
   // A covered list reads again only once it shows (useListLocation); until then it is not loading anything.
   const loading = request.loading && active;
   const error = tableState.error ?? request.error;
@@ -313,6 +327,12 @@ export default function CompaniesPage(): ReactElement {
     </Button>
   );
 
+  // New company, the row under the column titles, as New task heads the tasks; an empty list carries the action in its
+  // empty state instead (L7).
+  const quickCreate = canCreate ? (
+    <QuickCreateCompany onChanged={reload} />
+  ) : null;
+
   // Check in the order "failed → first load → empty → data or no results" (table.md §7).
   let content: ReactElement;
   if (error) {
@@ -348,11 +368,14 @@ export default function CompaniesPage(): ReactElement {
   } else {
     content =
       rows.length === 0 ? (
-        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
-          <span>{t('companies.empty.noResults')}</span>
-          <Button variant='link' size='sm' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
+        <div className='flex flex-col gap-4'>
+          {quickCreate}
+          <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+            <span>{t('companies.empty.noResults')}</span>
+            <Button variant='link' size='sm' onClick={clearFilters}>
+              {t('support.filters.clear')}
+            </Button>
+          </div>
         </div>
       ) : (
         <div className='flex flex-col gap-4'>
@@ -370,6 +393,7 @@ export default function CompaniesPage(): ReactElement {
               withActions={rows.some((company) => actionsOf(company))}
               withTickets={rows.some((company) => company.ticketStats)}
             />
+            {quickCreate}
             <ul
               aria-label={t('companies.title')}
               className={cn(
@@ -478,7 +502,7 @@ export default function CompaniesPage(): ReactElement {
   };
   return (
     <PageContainer>
-      {/* Customers, its companies tab: create, then the filter toggle at the far end. */}
+      {/* Customers, its companies tab, the filter toggle at the far end. */}
       <CustomersHeader
         current='companies'
         actions={
@@ -486,21 +510,12 @@ export default function CompaniesPage(): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {/* The filters, then the primary action on the right. */}
+            {/* The filters; New company is the row at the list's head, as New task is. */}
             <FilterMenu
               dimensions={filterDimensions}
               keyword={filterKeyword}
               onClear={clearFilters}
             />
-            {
-              // Decided from loaded data: none while loading, none while the empty state carries it (L7).
-              canCreate &&
-              rows !== undefined &&
-              !error &&
-              ((total ?? 0) > 0 || rowsFiltered)
-                ? createButton
-                : null
-            }
           </>
         }
       />

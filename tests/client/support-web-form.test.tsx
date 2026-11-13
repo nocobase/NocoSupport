@@ -82,7 +82,7 @@ it('asks for what it needs, sends it, and says where the answer will go', async 
   await user.type(screen.getByLabelText(/Subject/), 'Printer');
   await user.type(screen.getByLabelText(/How can we help/), 'It jams');
   // Within its limit what is asked shows no counter: one shows only past it.
-  expect(screen.queryByText(/ \/ 3000$/u)).toBeNull();
+  expect(screen.queryByText(/ \/ 6000$/u)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText('Enter a valid email address')).toBeTruthy();
   expect(sentBody(api)).toBeUndefined();

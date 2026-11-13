@@ -215,16 +215,16 @@ test('a task is created from a ticket, and handled by its owner and creator only
     metadata: { ticketIds: ['no-such-ticket'] },
   });
 
-  // Held as a ticket's subject and description are, by width: 80 Chinese characters, 3000 in what it says.
+  // Held as a ticket's subject and description are: 160 characters, 6000 in what it says.
   expect(
-    (await send(agent, 'POST', '/tasks', { ...input, title: '长'.repeat(81) }))
+    (await send(agent, 'POST', '/tasks', { ...input, title: '长'.repeat(161) }))
       .status,
   ).toBe(400);
   expect(
     (
       await send(agent, 'POST', '/tasks', {
         ...input,
-        description: '长'.repeat(3001),
+        description: '长'.repeat(6001),
       })
     ).status,
   ).toBe(400);

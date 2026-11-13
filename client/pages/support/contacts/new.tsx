@@ -5,7 +5,7 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useOutletContext } from 'react-router';
+import { useLocation, useOutletContext } from 'react-router';
 import { RefreshCwIcon } from 'lucide-react';
 import { z } from 'zod';
 
@@ -43,6 +43,7 @@ import { FIELD_GRID } from '#components/form-grid';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
+import type { ContactDraft } from './quick-create.js';
 import { RequiredMark } from '../required-mark.js';
 import type {
   Contact,
@@ -151,6 +152,11 @@ function NewContactForm({
   const { close } = useRouteOverlay();
   const { session } = useAuthentication();
   const { reload, fixedCompany } = useOutletContext<ContactsOutletContext>();
+  // Opened by More fields on the list's New row: it starts from what was written there.
+  const location = useLocation();
+  const draft = (location.state as { readonly draft?: ContactDraft } | null)
+    ?.draft;
+  const company = fixedCompany ?? draft?.company ?? null;
   const outcome = usePendingOutcome<NewInput>(
     `${session?.user.id}:support:${FORM_ID}`,
   );
@@ -225,15 +231,15 @@ function NewContactForm({
     shouldFocusError: false,
     resolver: zodResolver(schema),
     defaultValues: {
-      name: '',
-      company: fixedCompany ?? null,
-      phone: '',
-      email: '',
-      jobTitle: '',
+      name: draft?.name ?? '',
+      company,
+      phone: draft?.phone ?? '',
+      email: draft?.email ?? '',
+      jobTitle: draft?.jobTitle ?? '',
       gender: 'unknown' as (typeof GENDERS)[number],
       primary: false,
       // The company's owner, as the server would choose; another can be picked.
-      owner: fixedCompany?.owner ?? null,
+      owner: fixedCompany ? (fixedCompany.owner ?? null) : ownerOf(company),
       portalAccess: false,
       // Generated up front so it can be read or changed before Create.
       portalPassword: generatePortalPassword(),

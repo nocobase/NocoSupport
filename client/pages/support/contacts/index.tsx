@@ -34,6 +34,7 @@ import {
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
+import { announceDataChange } from '#hooks/use-data-changes';
 import { useListLocation } from '#hooks/use-list-location';
 import {
   readTableUrlState,
@@ -44,6 +45,7 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { CustomersHeader } from '../customers-header.js';
+import { QuickCreateContact } from './quick-create.js';
 import { LoadError } from '../load-error.js';
 import { companyMark } from '../option-marks.js';
 import { ROW_STACK } from '../list-row-styles.js';
@@ -167,7 +169,12 @@ export default function ContactsPage(): ReactElement {
     rowCount:
       !request.loading && !request.error ? request.data?.meta.total : undefined,
   });
-  const { reload } = request;
+  const { reload: readAgain } = request;
+  // Whatever re-reads the list after a create or a delete also tells the Customers tabs, whose counts read again.
+  const reload = useCallback(() => {
+    readAgain();
+    announceDataChange({ scopes: ['contacts'] });
+  }, [readAgain]);
   // A covered list reads again only once it shows (useListLocation); until then it is not loading anything.
   const loading = request.loading && active;
   const error = tableState.error ?? request.error;
@@ -288,6 +295,11 @@ export default function ContactsPage(): ReactElement {
       {t('contacts.create.action')}
     </Button>
   );
+  // New contact, the row under the column titles, as New task heads the tasks; an empty list carries the action in its
+  // empty state instead (L7).
+  const quickCreate = canCreate ? (
+    <QuickCreateContact onChanged={reload} />
+  ) : null;
 
   let content: ReactElement;
   if (error) {
@@ -322,11 +334,14 @@ export default function ContactsPage(): ReactElement {
   } else {
     content =
       rows.length === 0 ? (
-        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
-          <span>{t('contacts.empty.noResults')}</span>
-          <Button variant='link' size='sm' onClick={clearFilters}>
-            {t('support.filters.clear')}
-          </Button>
+        <div className='flex flex-col gap-4'>
+          {quickCreate}
+          <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+            <span>{t('contacts.empty.noResults')}</span>
+            <Button variant='link' size='sm' onClick={clearFilters}>
+              {t('support.filters.clear')}
+            </Button>
+          </div>
         </div>
       ) : (
         <div className='flex flex-col gap-4'>
@@ -346,6 +361,7 @@ export default function ContactsPage(): ReactElement {
               }
               withActions={deletePermission.can}
             />
+            {quickCreate}
             <ul
               aria-label={t('contacts.title')}
               className={cn(
@@ -390,18 +406,12 @@ export default function ContactsPage(): ReactElement {
             {loading && rows !== undefined ? (
               <Spinner className='text-muted-foreground' />
             ) : null}
-            {/* The filters, then the primary action on the right. */}
+            {/* The filters; New contact is the row at the list's head, as New task is. */}
             <FilterMenu
               dimensions={filterDimensions}
               keyword={filterKeyword}
               onClear={clearFilters}
             />
-            {canCreate &&
-            rows !== undefined &&
-            !error &&
-            ((total ?? 0) > 0 || rowsFiltered)
-              ? createButton
-              : null}
           </>
         }
       />

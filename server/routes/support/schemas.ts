@@ -114,13 +114,13 @@ const Revenue = z.union([
 ]);
 const LinkedIn = z.string().trim().max(2048);
 const RecordName = NameWithin(RECORD_NAME_MAX, 255);
-/** A company's introduction, held by width as a name is: as long in every language, and may be empty. */
+/** A company's introduction, counted as a name is, and may be empty. */
 const CompanyIntro = z
   .string()
   .max(COMPANY_INTRO_MAX * 4)
   .refine(
     (text) => nameWidth(text) <= COMPANY_INTRO_MAX,
-    `At most ${COMPANY_INTRO_MAX} Chinese characters or ${COMPANY_INTRO_MAX * 2} letters.`,
+    `At most ${COMPANY_INTRO_MAX} characters.`,
   );
 const ShortName = NameWithin(SHORT_NAME_MAX);
 

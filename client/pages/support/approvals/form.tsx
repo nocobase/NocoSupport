@@ -80,7 +80,7 @@ import {
   soleApprover,
   isApplicantState,
 } from './types.js';
-import { NameLabel } from '../name-input.js';
+import { NameCounter, NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, REQUEST_TEXT_MAX } from '../name-width.js';
 
 const FORM_ID = 'approval-form';
@@ -1109,6 +1109,13 @@ function ApprovalForm({
             invalid={Boolean(errors.description)}
             onChange={(next) => set('description', next)}
           />
+          {/* The inline form hides the label and its counter: how much of the limit is used shows under the editor
+              instead, once past it (read out by the label's own). */}
+          {compact ? (
+            <div aria-hidden='true' className='flex justify-end'>
+              <NameCounter max={REQUEST_TEXT_MAX} value={values.description} />
+            </div>
+          ) : null}
           {/* No field of its own for files: the editor adds them. Under it, what the text does not show: a copy's files
               from the approval it copies, and one taken out of the text (or saved before files went in the text),
               still the approval's until removed. */}

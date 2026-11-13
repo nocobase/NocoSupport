@@ -15,7 +15,7 @@ import { nameLimit, nameMaxLength, nameWidth } from './name-width.js';
 
 /**
  * How much of a name's limit is used, as "24 / 20", shown only once past the limit, in red: within it there is nothing
- * to say. Counted in Chinese characters in every language (`nameLimit`). `id` lets the input point at it with
+ * to say. Counted in characters, the same in every language (`nameLimit`). `id` lets the input point at it with
  * `aria-describedby`.
  */
 export function NameCounter({
@@ -67,7 +67,7 @@ export function NameLabel({
 }
 
 /**
- * A name's input, for every name held to a width (`name-width.ts`), its counter on its label's line (`NameLabel`).
+ * A name's input, for every name held to a count (`name-width.ts`), its counter on its label's line (`NameLabel`).
  * Takes an input's props; `column` is the name's column length when it is not 64. One with no label to hold the
  * counter (`counterInside`) shows it at its end.
  */

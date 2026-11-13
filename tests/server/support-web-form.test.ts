@@ -219,11 +219,11 @@ test('an unknown address waits for a person, a known contact’s request becomes
     asking('not-an-address'),
     asking('a@example.test', { title: '' }),
     asking('a@example.test', { company: ' ' }),
-    // Held by width: 3000 Chinese characters, 6000 letters.
+    // Held by characters, in any language: 6000 in what is asked, 160 in its subject, 100 in a name.
     asking('a@example.test', { description: 'x'.repeat(6001) }),
-    asking('a@example.test', { description: '字'.repeat(3001) }),
-    asking('a@example.test', { title: '字'.repeat(81) }),
-    asking('a@example.test', { company: '字'.repeat(51) }),
+    asking('a@example.test', { description: '字'.repeat(6001) }),
+    asking('a@example.test', { title: '字'.repeat(161) }),
+    asking('a@example.test', { company: '字'.repeat(101) }),
     asking('a@example.test', { extra: 'field' }),
   ])
     expect((await submit(request as Request, bad)).status).toBe(400);

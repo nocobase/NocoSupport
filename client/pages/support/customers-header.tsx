@@ -53,11 +53,12 @@ export function CustomersHeader({
   // How many each list holds, whatever the current one is filtered by.
   const companyCount = useListData<{ meta: { total: number } }>(
     'companies?page=1&pageSize=1',
-    { active: companies.can },
+    // A list's create or delete announces itself: the count reads again.
+    { active: companies.can, scopes: ['companies'] },
   );
   const contactCount = useListData<{ meta: { total: number } }>(
     'contacts?page=1&pageSize=1',
-    { active: contacts.can },
+    { active: contacts.can, scopes: ['contacts'] },
   );
   const read: Record<CustomerList, number | undefined> = {
     companies: companyCount.data?.meta.total,

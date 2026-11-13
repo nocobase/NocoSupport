@@ -236,8 +236,8 @@ test('a short name is optional, searchable, and shown on ticket rows', async ({
     logo: null,
   });
 
-  // At most ten characters' width, a letter counting a half; null clears it.
-  for (const shortName of ['远山医疗器械科技有限公', 'x'.repeat(21)])
+  // At most twenty characters, in any language; null clears it.
+  for (const shortName of ['远'.repeat(21), 'x'.repeat(21)])
     expect(
       (
         await send(agent, 'PATCH', `/companies/${company.id}`, {
@@ -254,7 +254,7 @@ test('a short name is optional, searchable, and shown on ticket rows', async ({
   expect(cleared.body!.data).toMatchObject({ shortName: null });
 });
 
-test('names are held to a width, a Chinese character counting one and a letter a half', async ({
+test('names are held to a count of characters, the same in every language', async ({
   testApp,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
@@ -262,12 +262,12 @@ test('names are held to a width, a Chinese character counting one and a letter a
   const company = (name: string) =>
     send(agent, 'POST', '/companies', { name, ownerId: agent.user.id });
 
-  expect((await company('字'.repeat(51))).status).toBe(400);
+  expect((await company('字'.repeat(101))).status).toBe(400);
   expect((await company('x'.repeat(101))).status).toBe(400);
-  expect((await company('字'.repeat(50))).status).toBe(201);
+  expect((await company('字'.repeat(100))).status).toBe(201);
   const wide = await company('x'.repeat(100));
   expect(wide.status).toBe(201);
-  // A letter with a combining mark is one character seen, so a half.
+  // A letter with a combining mark is one character seen.
   expect((await company('e\u0301'.repeat(100))).status).toBe(201);
 
   const contact = (name: string) =>
@@ -275,7 +275,7 @@ test('names are held to a width, a Chinese character counting one and a letter a
       name,
       companyId: wide.body!.data.id,
     });
-  expect((await contact('字'.repeat(51))).status).toBe(400);
+  expect((await contact('字'.repeat(101))).status).toBe(400);
   expect((await contact('x'.repeat(100))).status).toBe(201);
 });
 

@@ -131,10 +131,14 @@ describe('companies list', () => {
         },
       }),
     );
-    // Rows loaded: on the right of the header, the filters, then the create button.
+    // Rows loaded: New company heads the list, under the header with its filters, as New task heads the tasks.
     const create = screen.getByRole('button', {
       name: enUS.companies.create.action,
     });
+    expect(
+      screen.getByRole('navigation', { name: enUS.navigation.customers })
+        .parentElement,
+    ).not.toContainElement(create);
     // The type and status filters both count.
     const toggle = screen.getByRole('button', {
       name: enUS.listToolbar.filtersApplied.replace('{{count}}', '2'),
@@ -331,6 +335,141 @@ describe('companies list', () => {
         }),
       ),
     );
+  });
+
+  it('creates a company from the New row at the list head, and opens it again for the next', async () => {
+    createAnswer = (call) => ({
+      data: {
+        ...company,
+        id: 'c-2',
+        name: (call.json as { name: string }).name,
+      },
+    });
+    await render();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.companies.create.action }),
+    );
+    const group = await screen.findByRole('group', {
+      name: enUS.companies.create.title,
+    });
+    // The name on the first line, then the short name, the type, the industry and the owner, as their placeholders.
+    expect(
+      within(group).getByPlaceholderText(
+        enUS.companies.quickCreate.shortNamePlaceholder,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      within(group).getByRole('textbox', { name: enUS.companies.fields.name }),
+      'Globex{Enter}',
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'companies',
+          json: {
+            name: 'Globex',
+            shortName: null,
+            type: null,
+            industry: null,
+            ownerId: agent.id,
+          },
+        }),
+      ),
+    );
+    // Ready for the next one: the row stays open with an empty name.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: enUS.companies.fields.name }),
+      ).toHaveValue(''),
+    );
+  });
+
+  it('opens the full create dialog from the New row with what was written there', async () => {
+    await render();
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.companies.create.action }),
+    );
+    const group = await screen.findByRole('group', {
+      name: enUS.companies.create.title,
+    });
+    await userEvent.type(
+      within(group).getByRole('textbox', { name: enUS.companies.fields.name }),
+      'Globex',
+    );
+    await userEvent.type(
+      within(group).getByPlaceholderText(
+        enUS.companies.quickCreate.shortNamePlaceholder,
+      ),
+      'GX',
+    );
+    await userEvent.click(
+      within(group).getByRole('button', { name: enUS.support.moreFields }),
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.companies.create.title,
+    });
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: new RegExp(`^${enUS.companies.fields.name}`),
+      }),
+    ).toHaveValue('Globex');
+    expect(
+      within(dialog).getByRole('textbox', {
+        name: new RegExp(`^${enUS.companies.fields.shortName}`),
+      }),
+    ).toHaveValue('GX');
+    // The row closed behind it.
+    expect(
+      screen.queryByRole('group', { name: enUS.companies.create.title }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('counts a short name past its limit at the end of its field in the New row, and sends nothing', async () => {
+    await render();
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.companies.create.action }),
+    );
+    const group = await screen.findByRole('group', {
+      name: enUS.companies.create.title,
+    });
+    await userEvent.type(
+      within(group).getByRole('textbox', { name: enUS.companies.fields.name }),
+      'Globex',
+    );
+    const short = within(group).getByPlaceholderText(
+      enUS.companies.quickCreate.shortNamePlaceholder,
+    );
+    // 21 characters: one past the short name's 20.
+    await userEvent.click(short);
+    await userEvent.paste('环'.repeat(21));
+    expect(within(group).getByText('21 / 20')).toBeInTheDocument();
+    await userEvent.type(
+      within(group).getByRole('textbox', { name: enUS.companies.fields.name }),
+      '{Enter}',
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'companies', method: 'POST' }),
+    );
+  });
+
+  it('closes the New row on Escape while only a name is written', async () => {
+    await render();
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.companies.create.action }),
+    );
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: enUS.companies.fields.name }),
+      'Glo{Escape}',
+    );
+    expect(
+      screen.queryByRole('group', { name: enUS.companies.create.title }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS.companies.create.action }),
+    ).toBeInTheDocument();
   });
 
   it('shows the empty state with its action, and none in the header', async () => {

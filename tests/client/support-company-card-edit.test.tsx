@@ -88,7 +88,7 @@ it('opens the name and the location with their values, and leaving them unchange
   });
   expect((box as HTMLTextAreaElement).value).toBe('Acme Robotics');
   // Within its limit, the name shows no counter: one shows only past it.
-  expect(within(card).queryByText(/ \/ 50$/u)).not.toBeInTheDocument();
+  expect(within(card).queryByText(/ \/ 100$/u)).not.toBeInTheDocument();
   await userEvent.click(document.body);
   expect(patches).toEqual([]);
   await userEvent.click(

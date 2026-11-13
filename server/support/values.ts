@@ -178,45 +178,41 @@ export const ENTRY_TYPES = [
 ] as const;
 export const ACTOR_TYPES = ['person', 'agent', 'system', 'customer'] as const;
 /**
- * Names are limited by their width on screen rather than their character count, so a limit reads the same in every
- * language: a character that shows full width (Chinese, Japanese, Korean, full-width signs, emoji) counts one, any other
- * (Latin, Cyrillic, Arabic, Thai and other scripts, digits, half-width signs) a half. A character is what one sees, so a
- * letter with combining marks counts once. The client counts the same way (client/pages/support/name-width.ts).
+ * Names are limited by their character count, the same in every language, as most multilingual products count: a
+ * Chinese character and a letter each count one, so a count is always a whole number. A character is what one sees, so
+ * a letter with combining marks or an emoji counts once. Each limit is sized for English, so Chinese may run twice as
+ * wide on screen, and the narrow places cut a name off. The limits were halved Chinese counts before (a letter counted
+ * a half), so every name held then still fits. The client counts the same
+ * (client/pages/support/name-width.ts).
  */
-const WIDE =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Extended_Pictographic}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]/u;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-/** A name's width in characters: one for each full-width character, a half for any other. */
+/** A name's length in characters as one sees them. (Named for when names were held to a width on screen.) */
 export function nameWidth(name: string): number {
-  let width = 0;
-  for (const { segment } of graphemes.segment(name))
-    width += WIDE.test(segment) ? 1 : 0.5;
-  return width;
+  let count = 0;
+  for (const _ of graphemes.segment(name)) count += 1;
+  return count;
 }
 
-/**
- * What someone asks in a new ticket from the portal or the web form, held by width as a name is: 3000 Chinese
- * characters, twice as many letters, so it is as long in every language.
- */
-export const REQUEST_TEXT_WIDTH = 3000;
-/** A new ticket's subject, from the portal, the web form or a colleague: 80 Chinese characters, 160 letters. */
-export const TICKET_TITLE_WIDTH = 80;
+/** What someone asks in a new ticket from the portal or the web form, counted as a name is. */
+export const REQUEST_TEXT_WIDTH = 6000;
+/** A new ticket's subject, from the portal, the web form or a colleague. */
+export const TICKET_TITLE_WIDTH = 160;
 
-/** A tag reads at a glance on a ticket row: ten Chinese characters or twenty letters. */
-export const TAG_NAME_MAX = 10;
+/** A tag reads at a glance on a ticket row. */
+export const TAG_NAME_MAX = 20;
 /** A company's full name and a contact's name head their pages. */
-export const RECORD_NAME_MAX = 50;
+export const RECORD_NAME_MAX = 100;
 /** A company's short name stands in for it in lists, as short as a tag. */
-export const SHORT_NAME_MAX = 10;
-/** A company's introduction: a thousand Chinese characters, two thousand letters. */
-export const COMPANY_INTRO_MAX = 1000;
+export const SHORT_NAME_MAX = 20;
+/** A company's introduction. */
+export const COMPANY_INTRO_MAX = 2000;
 /** A sub-status shows beside its status on a ticket row, as short as a tag. */
-export const SUBSTATUS_NAME_MAX = 10;
+export const SUBSTATUS_NAME_MAX = 20;
 /** A service's name, in pickers and card titles. */
-export const SERVICE_NAME_MAX = 20;
+export const SERVICE_NAME_MAX = 40;
 /** An assignment rule's name, in the rules list. */
-export const RULE_NAME_MAX = 30;
+export const RULE_NAME_MAX = 60;
 
 export const TAG_COLORS = [
   'gray',

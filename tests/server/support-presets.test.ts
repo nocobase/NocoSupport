@@ -233,8 +233,8 @@ test('auto-assignment: the first matching rule chooses among eligible colleagues
     ).body.error.reason,
   ).toBe('ASSIGNEES_INVALID');
 
-  // A rule's name is at most thirty characters' width, a letter counting a half.
-  for (const name of ['字'.repeat(31), 'x'.repeat(61)])
+  // A rule's name is at most sixty characters, in any language.
+  for (const name of ['字'.repeat(61), 'x'.repeat(61)])
     expect(
       (
         await rule(lead, {

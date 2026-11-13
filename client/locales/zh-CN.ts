@@ -1912,6 +1912,7 @@ const zhCN: AppResource = {
   },
 
   support: {
+    moreFields: '更多字段',
     loadMore_one: '加载更多（还有 {{count}} 条）',
     loadMore_other: '加载更多（还有 {{count}} 条）',
     unknownOutcome: {
@@ -1962,7 +1963,7 @@ const zhCN: AppResource = {
     },
     ownerInvalid: '这个用户不存在或已停用',
     tooLong: '最多 {{max}} 个字',
-    nameTooLong: '最多 {{max}} 个汉字，英文字母算半个字',
+    nameTooLong: '最多 {{max}} 个字',
     nameCount: '已输入 {{count}} 个字，最多 {{max}} 个',
     nameCounter: '{{count}} / {{max}}',
     picker: {
@@ -2133,6 +2134,10 @@ const zhCN: AppResource = {
       title: '新建公司',
       success: '已创建公司“{{name}}”',
     },
+    quickCreate: {
+      placeholder: '输入公司全称，按回车创建',
+      shortNamePlaceholder: '公司简称',
+    },
     form: {
       linkedinInvalid:
         '请填写 LinkedIn 公司主页地址，例如 linkedin.com/company/acme',
@@ -2245,6 +2250,9 @@ const zhCN: AppResource = {
       action: '新建联系人',
       title: '新建联系人',
       success: '已创建联系人“{{name}}”',
+    },
+    quickCreate: {
+      placeholder: '输入联系人姓名，按回车创建',
     },
     form: {
       primary: '主联系人',

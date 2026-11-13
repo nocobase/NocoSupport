@@ -319,9 +319,8 @@ export const Order = z.enum(['asc', 'desc']).default('desc');
 export const Search = z.string().trim().max(255).optional();
 
 /**
- * A name held to a width on screen (`nameWidth`): at most `max` full-width characters, or twice as many half-width ones.
- * Its raw length is capped too, loosely enough for letters with combining marks, within the name's column (64
- * characters unless given).
+ * A name held to `max` characters as one sees them (`nameWidth`), in every language. Its raw length is capped too,
+ * loosely enough for letters with combining marks and emoji, within the name's column (64 characters unless given).
  */
 export const NameWithin = (max: number, column = 64) =>
   z
@@ -329,14 +328,11 @@ export const NameWithin = (max: number, column = 64) =>
     .trim()
     .min(1)
     .max(Math.min(max * 4, column))
-    .refine(
-      (name) => nameWidth(name) <= max,
-      `At most ${max} Chinese characters or ${max * 2} letters.`,
-    );
+    .refine((name) => nameWidth(name) <= max, `At most ${max} characters.`);
 
 /**
- * What someone asks in a new ticket, held by width as a name is (`REQUEST_TEXT_WIDTH`): as long in every language.
- * Markdown counts with the words, links and images included.
+ * What someone asks in a new ticket, counted as a name is (`REQUEST_TEXT_WIDTH`). Markdown counts with the words, links
+ * and images included.
  */
 export const RequestText = z
   .string()
@@ -344,7 +340,7 @@ export const RequestText = z
   .max(REQUEST_TEXT_WIDTH * 4)
   .refine(
     (text) => nameWidth(text) <= REQUEST_TEXT_WIDTH,
-    `At most ${REQUEST_TEXT_WIDTH} Chinese characters or ${REQUEST_TEXT_WIDTH * 2} letters.`,
+    `At most ${REQUEST_TEXT_WIDTH} characters.`,
   );
 
 export const Version = z

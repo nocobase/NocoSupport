@@ -234,7 +234,7 @@ describe('tags', () => {
     );
   });
 
-  it('says a name past ten characters is too long, a letter counting a half, sending nothing', async () => {
+  it('says a name past twenty characters is too long, sending nothing', async () => {
     await render('/settings/tags');
 
     await userEvent.click(
@@ -242,13 +242,13 @@ describe('tags', () => {
     );
     const input = screen.getByRole('textbox', { name: enUS.tags.fields.name });
     await userEvent.clear(input);
-    // Twenty-one letters: ten and a half characters' width, past the limit, so the counter shows, two letters as one.
+    // Twenty-one letters: one past the limit, so the counter shows.
     await userEvent.type(input, 'Twentyonelettersabcde');
-    expect(screen.getByText('11 / 10')).toBeInTheDocument();
+    expect(screen.getByText('21 / 20')).toBeInTheDocument();
     await userEvent.type(input, '{Enter}');
     expect(
       await screen.findByText(
-        enUS.support.nameTooLong.replace('{{max}}', '10'),
+        enUS.support.nameTooLong.replace('{{max}}', '20'),
       ),
     ).toBeInTheDocument();
     expect(api).not.toHaveBeenCalledWith(
@@ -398,7 +398,7 @@ describe('tags', () => {
     expect(name).toHaveFocus();
     await userEvent.type(name, 'Outage');
     // Within its limit the name shows no counter: one shows only past it.
-    expect(within(dialog).queryByText(/ \/ 10$/u)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/ \/ 20$/u)).not.toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByRole('textbox', {
         name: enUS.tags.customColor.code,

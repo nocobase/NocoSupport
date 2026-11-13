@@ -275,12 +275,12 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
     (await send(agent, 'POST', '/approvals', { ...input, itemId: 'missing' }))
       .body.error.reason,
   ).toBe('ITEM_INVALID');
-  // What it is for is held as a ticket's description is, by width: 3000 Chinese characters.
+  // What it is for is held as a ticket's description is: 6000 characters.
   expect(
     (
       await send(agent, 'POST', '/approvals', {
         ...input,
-        description: '长'.repeat(3001),
+        description: '长'.repeat(6001),
       })
     ).status,
   ).toBe(400);

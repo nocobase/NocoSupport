@@ -1,0 +1,105 @@
+import { Maximize2Icon, PlusIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+
+import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
+import { useTranslation } from '@nocobase/i18n/client';
+
+/**
+ * A list's New row, as New task heads the task list: under the column titles, a quiet plus and the action's name, which
+ * opens the form in its place (`QuickCreateFrame`).
+ */
+export function QuickCreateRow({
+  label,
+  onOpen,
+}: {
+  readonly label: string;
+  readonly onOpen: () => void;
+}): ReactElement {
+  return (
+    <div className='-mx-6 flex h-12 shrink-0 items-center border-b px-6 md:-mx-8 md:px-8'>
+      <Button
+        variant='ghost'
+        // Pulled left by its padding so the plus stays on the rows' left edge.
+        className='-ml-2 font-normal text-muted-foreground hover:bg-tint'
+        onClick={onOpen}
+      >
+        <PlusIcon data-icon='inline-start' />
+        {label}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The New row opened, laid out as a new task's: the record's mark and its name on the first line, with no box; the
+ * fields under it in one row on the tint, each keeping a field's white; More fields, Cancel and Create at that row's end.
+ */
+export function QuickCreateFrame({
+  label,
+  mark,
+  title,
+  fields,
+  saving,
+  onMore,
+  onCancel,
+  onCreate,
+}: {
+  readonly label: string;
+  readonly mark: ReactNode;
+  /** The name's bare input, and its counter after it. */
+  readonly title: ReactNode;
+  readonly fields: ReactNode;
+  readonly saving: boolean;
+  /** Opens the full create dialog with what is written here, for the particulars this row leaves out. */
+  readonly onMore?: () => void;
+  readonly onCancel: () => void;
+  readonly onCreate: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      role='group'
+      aria-label={label}
+      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8'
+    >
+      <div className='flex min-h-7 items-center gap-3'>
+        {mark}
+        {title}
+      </div>
+      <div className='flex min-w-0 flex-wrap items-start gap-2 pl-7 [&_[data-slot=input-group]]:bg-background [&_[data-slot=input]]:bg-background [&_[data-slot=select-trigger]]:bg-background'>
+        {fields}
+        <div className='ml-auto flex shrink-0 items-center gap-2 self-start'>
+          {onMore ? (
+            <Button
+              type='button'
+              variant='ghost'
+              className='text-muted-foreground'
+              disabled={saving}
+              onClick={onMore}
+            >
+              <Maximize2Icon data-icon='inline-start' />
+              {t('support.moreFields')}
+            </Button>
+          ) : null}
+          <Button
+            type='button'
+            variant='ghost'
+            disabled={saving}
+            onClick={onCancel}
+          >
+            {t('actions.cancel')}
+          </Button>
+          <Button type='button' disabled={saving} onClick={onCreate}>
+            {saving ? <Spinner data-icon='inline-start' /> : null}
+            {t('actions.create')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The bare name input of an opened New row, as a new task's title is: the group is its frame. */
+export const QUICK_CREATE_TITLE =
+  'min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground';

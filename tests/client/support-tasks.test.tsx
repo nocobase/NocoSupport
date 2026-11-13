@@ -942,6 +942,23 @@ describe('tasks list', () => {
     ).toBeInTheDocument();
   });
 
+  it('counts a title past its limit in the in-place form, as the full form does, and sends nothing', async () => {
+    await render('/tasks/mine', handler);
+    await screen.findByRole('list', { name: enUS.tasks.title });
+    await userEvent.click(screen.getByRole('button', { name: enUS.tasks.new }));
+    const title = screen.getByRole('textbox', {
+      name: enUS.tasks.fields.title,
+    });
+    // 161 characters: one past the title's 160.
+    await userEvent.click(title);
+    await userEvent.paste('题'.repeat(161));
+    expect(screen.getByText('161 / 160')).toBeInTheDocument();
+    await userEvent.type(title, '{Enter}');
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'tasks', method: 'POST' }),
+    );
+  });
+
   it('leaves the in-place form on Cancel', async () => {
     await render('/tasks/mine');
     await screen.findByRole('list', { name: enUS.tasks.title });
