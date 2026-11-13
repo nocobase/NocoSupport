@@ -403,13 +403,14 @@ export function overviewGroupNavigation(
 }
 
 /** What came in through a channel and waits for a person, in the order the Channels group lists it. */
+// Mail and the web form first, both answered by mail; then each group channel.
 const INTAKE_ROUTES = [
   'pendingMail',
+  'formRequests',
   'feishuGroups',
   'slackGroups',
   'discordGroups',
   'teamsGroups',
-  'formRequests',
 ] as const;
 
 /**
