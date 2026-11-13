@@ -199,8 +199,12 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .execute();
         return opened;
       });
-      // The acknowledgement goes out once the ticket is really there.
-      if (ticketId) await mail().submitTicket(ticketId);
+      // The acknowledgement goes out after, as a claimed mail's does: a provider can take seconds to accept it, while the
+      // ticket is already made. What is not sent stays queued, and every mailbox poll sends it again.
+      if (ticketId)
+        void mail()
+          .submitTicket(ticketId)
+          .catch(() => undefined);
     };
     // Requests as listed: with who decided them, and the ticket one became, by its number and title.
     const summaries = async (rows: readonly Row[]) => {
@@ -639,8 +643,11 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
             return { id, ticketId };
           },
         });
-        // The acknowledgement goes out once the ticket is really there.
-        await mail().submitTicket(result.data.ticketId);
+        // The acknowledgement goes out after the answer, as a claimed mail's does: a provider can take seconds to accept
+        // it, while the ticket is already made. What is not sent stays queued, and every mailbox poll sends it again.
+        void mail()
+          .submitTicket(result.data.ticketId)
+          .catch(() => undefined);
         return c.json({ data: result.data });
       },
     );
