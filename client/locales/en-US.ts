@@ -3984,6 +3984,8 @@ const enUS = {
       empty: 'No approvals yet.',
       failed: 'Could not load the approvals.',
       approverLine: 'Approver {{name}}',
+      copyLink: 'Copy approval link',
+      applicantLine: 'Applicant {{name}}',
     },
     lifecycle: {
       created: 'Created',

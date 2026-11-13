@@ -3728,6 +3728,8 @@ const zhCN: AppResource = {
       empty: '还没有审批。',
       failed: '没能加载审批。',
       approverLine: '审批人 {{name}}',
+      copyLink: '复制审批链接',
+      applicantLine: '创建人 {{name}}',
     },
     lifecycle: {
       created: '新建',

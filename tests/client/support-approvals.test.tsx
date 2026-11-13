@@ -138,6 +138,8 @@ let createAnswer: (call: ApiCall) => unknown;
 let patchAnswer: (call: ApiCall) => unknown;
 let previewAnswer: () => unknown;
 let commentAnswer: (call: ApiCall) => unknown;
+/** The ticket's Approvals card's rows. */
+let cardRows: unknown[];
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'approvals')
     return listAnswer(call);
@@ -160,15 +162,7 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'approvalApprovers')
     return { data: [wang, { id: 'u-li', name: 'Li Lei' }] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/approvals')
-    return {
-      data: [
-        {
-          ...row,
-          canOpen: true,
-          description: 'Refund the **doubled** March fee.',
-        },
-      ],
-    };
+    return { data: cardRows };
   return apiError(404, 'NOT_HANDLED');
 });
 
@@ -260,6 +254,14 @@ beforeEach(() => {
   createAnswer = () => apiError(500);
   patchAnswer = () => apiError(500);
   previewAnswer = () => ({ data: { approvers: [wang] } });
+  cardRows = [
+    {
+      ...row,
+      canOpen: true,
+      description: 'Refund the **doubled** March fee.',
+      decisionComment: null,
+    },
+  ];
 });
 
 describe('approvals list', () => {
@@ -1210,9 +1212,60 @@ describe('ticket page 审批 card', () => {
     ).toBeVisible();
     // No amount: approvals no longer ask for one.
     expect(screen.queryByText(/Amount/u)).toBeNull();
+    // While it waits, its foot names whom it waits on.
+    expect(screen.getByText('Waiting for Wang Fang')).toBeVisible();
     expect(
       screen.getByRole('button', { name: enUS.approvals.new }),
     ).toHaveAttribute('href', '/card/new-approval');
+  });
+});
+
+describe('ticket page 审批 card: a decided approval', () => {
+  it('previews its result at the foot: its approver named as such, the status in words, and their comment under them', async () => {
+    cardRows = [
+      {
+        ...row,
+        status: 'rejected',
+        decidedAt: '2026-10-30T08:00:00.000Z',
+        canOpen: true,
+        description: 'Refund the doubled March fee.',
+        decisionComment: 'Charge it per incident until renewal.',
+      },
+    ];
+    const user = userEvent.setup();
+    await render('/card');
+    const link = await screen.findByRole('link', { name: 'Refund' });
+    await user.hover(link.closest('li')!);
+    const comment = await screen.findByText(
+      'Charge it per incident until renewal.',
+    );
+    const foot = comment.parentElement!;
+    expect(within(foot).getByText('Approver Wang Fang')).toBeVisible();
+    expect(
+      within(foot).getByText(enUS.approvals.status.rejected),
+    ).toBeVisible();
+    expect(screen.queryByText(/Waiting for/u)).toBeNull();
+  });
+
+  it('copies its link from the row’s more menu, in the view the viewer has it in: Created by me, as its applicant', async () => {
+    const user = userEvent.setup();
+    await render('/card');
+    const link = await screen.findByRole('link', { name: 'Refund' });
+    await user.click(
+      within(link.closest('li')!).getByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.approvals.card.copyLink,
+      }),
+    );
+    await waitFor(async () =>
+      expect(await navigator.clipboard.readText()).toMatch(
+        /\/approvals\/mine\/a-1$/u,
+      ),
+    );
   });
 });
 

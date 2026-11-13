@@ -157,6 +157,8 @@ export interface TicketApprovalRow extends ApprovalSummary {
   readonly canOpen: boolean;
   /** Markdown, for the row's preview; null when there is none or the viewer may not open it. */
   readonly description?: string | null;
+  /** The approver's comment on deciding, for the preview; null when there is none or the viewer may not open it. */
+  readonly decisionComment?: string | null;
 }
 
 export interface ApprovalTicketOption {

@@ -1,11 +1,20 @@
+import { copyText, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { PlusIcon } from 'lucide-react';
+import { CopyIcon, MoreHorizontalIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect } from 'react';
-import { Link, useLocation, useResolvedPath } from 'react-router';
+import { Link, useHref, useLocation, useResolvedPath } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import {
   HoverCard,
   HoverCardContent,
@@ -29,9 +38,16 @@ import { SideCard } from '../tasks/side-card.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { type ApprovalFormat, useApprovalFormat } from './format.js';
 import { useApprovalPermissions } from './permissions.js';
-import type { TicketApprovalRow } from './types.js';
+import type { ApprovalState, TicketApprovalRow } from './types.js';
 
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
+
+/** A result's word in its status's colour, as the mark shows it. */
+const RESULT_TONE: Partial<Record<ApprovalState, string>> = {
+  approved: 'text-(--status-success)',
+  rejected: 'text-destructive',
+  withdrawn: 'text-muted-foreground',
+};
 
 /** What hovering an approval's row shows, before anyone opens it: as the row reads, with room for more of it. */
 function ApprovalPreview({
@@ -46,8 +62,14 @@ function ApprovalPreview({
   const words = approval.description
     ? descriptionWords(approval.description)
     : '';
-  // When it was asked for; a draft, not yet asked, when it was last written.
-  const at = approval.submittedAt ?? approval.updatedAt;
+  const decided = approval.status !== 'draft' && approval.status !== 'pending';
+  // Who it stands with: its applicant once withdrawn, else its approver.
+  const person =
+    approval.status === 'withdrawn' ? approval.applicant : approval.approver;
+  // Its latest step: when it was decided or withdrawn, when it was asked for, or a draft's last save.
+  const at = decided
+    ? (approval.decidedAt ?? approval.updatedAt)
+    : (approval.submittedAt ?? approval.updatedAt);
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex items-start gap-2'>
@@ -71,27 +93,62 @@ function ApprovalPreview({
           {words}
         </p>
       ) : null}
-      <div className='-mx-4 -mb-2 flex items-center gap-3 border-t px-4 pt-2 text-xs text-muted-foreground'>
-        {approval.approver ? (
-          <span className='flex min-w-0 items-center gap-1.5'>
-            <InitialAvatar
-              id={approval.approver.id}
-              name={approval.approver.name}
-              size='sm'
-              className='data-[size=sm]:size-5'
-            />
-            <span className='truncate'>
-              {t('approvals.card.approverLine', {
-                name: approval.approver.name,
-              })}
+      {/* Its foot says where it stands: whom it waits on, or who decided or withdrew it in the status's colour, with
+          the approver's comment under their name as a reply; the mark above has already said which. */}
+      <div className='-mx-4 -mb-2 flex flex-col gap-1 border-t px-4 pt-2'>
+        <div className='flex items-center gap-3 text-xs text-muted-foreground'>
+          {person ? (
+            <span className='flex min-w-0 items-center gap-1.5'>
+              <InitialAvatar
+                id={person.id}
+                name={person.name}
+                size='sm'
+                className='data-[size=sm]:size-5'
+              />
+              {decided ? (
+                <>
+                  {/* Named for the part they took: its approver, or its applicant who withdrew it. */}
+                  <span className='truncate'>
+                    {t(
+                      approval.status === 'withdrawn'
+                        ? 'approvals.card.applicantLine'
+                        : 'approvals.card.approverLine',
+                      { name: person.name },
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      'shrink-0 font-medium',
+                      RESULT_TONE[approval.status],
+                    )}
+                  >
+                    {t(`approvals.status.${approval.status}`)}
+                  </span>
+                </>
+              ) : (
+                <span className='truncate'>
+                  {t(
+                    approval.status === 'pending'
+                      ? 'approvals.detail.waiting'
+                      : 'approvals.card.approverLine',
+                    { name: person.name },
+                  )}
+                </span>
+              )}
             </span>
-          </span>
+          ) : null}
+          <RelativeTime
+            at={at}
+            full={new Date(at).toLocaleString(locale)}
+            className='relative z-10 ml-auto shrink-0'
+          />
+        </div>
+        {decided && approval.decisionComment ? (
+          // Under the name, past its avatar, as a comment's text sits under its writer.
+          <p className='line-clamp-3 pl-6.5 text-sm leading-relaxed break-words whitespace-pre-wrap'>
+            {approval.decisionComment}
+          </p>
         ) : null}
-        <RelativeTime
-          at={at}
-          full={new Date(at).toLocaleString(locale)}
-          className='relative z-10 ml-auto shrink-0'
-        />
       </div>
     </div>
   );
@@ -122,8 +179,34 @@ export function TicketApprovalsCard({
 }): ReactElement | null {
   const { t } = useTranslation();
   const location = useLocation();
+  const toaster = useToaster();
+  const { session } = useAuthentication();
+  const approvalsHref = useHref('/approvals');
   const format = useApprovalFormat();
   const { any, canCreate, pending } = useApprovalPermissions();
+
+  // Its own page's address, in the view the viewer has it in: Assigned to me or Created by me before All.
+  function copyLink(approval: TicketApprovalRow): void {
+    const me = session?.user.id;
+    const view =
+      approval.approver?.id === me
+        ? 'approver'
+        : approval.applicant?.id === me
+          ? 'mine'
+          : 'all';
+    void copyText(
+      new URL(
+        `${approvalsHref}/${view}/${encodeURIComponent(approval.id)}`,
+        window.location.origin,
+      ).href,
+    ).then((copied) =>
+      toaster.show(
+        copied
+          ? { type: 'success', title: t('approvals.toast.linkCopied') }
+          : { type: 'error', title: t('support.copyFailed') },
+      ),
+    );
+  }
   const request = useBatchedList<TicketApprovalRow>(
     `tickets/${encodeURIComponent(ticketId)}/approvals`,
     { active: any },
@@ -278,6 +361,35 @@ export function TicketApprovalsCard({
                         className='data-[size=sm]:size-5'
                       />
                     </span>
+                  ) : null}
+                  {/* As a task's row: its actions behind the dots, here its link, to who may open it. */}
+                  {approval.canOpen ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant='ghost'
+                            size='icon-xs'
+                            // The dots, not the button around them, end where the actions above do.
+                            className='relative z-10 -mr-1 text-muted-foreground'
+                            aria-label={t('support.actions.moreActions')}
+                          />
+                        }
+                      >
+                        <MoreHorizontalIcon />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align='end'
+                        className='w-auto min-w-32'
+                      >
+                        <DropdownMenuGroup>
+                          <DropdownMenuItem onClick={() => copyLink(approval)}>
+                            <CopyIcon />
+                            {t('approvals.card.copyLink')}
+                          </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   ) : null}
                 </HoverCardTrigger>
                 <HoverCardContent

@@ -425,11 +425,16 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
   // The ticket lists its approvals and counts them.
   const listed = await send(agent, 'GET', `/tickets/${ticket.id}/approvals`);
   expect(
-    listed.body.data.map((row: Body) => [row.id, row.canOpen, row.description]),
+    listed.body.data.map((row: Body) => [
+      row.id,
+      row.canOpen,
+      row.description,
+      row.decisionComment,
+    ]),
   ).toEqual([
-    // Its description too, for the row's preview, to who may open it.
-    [next.id, true, '客户要求退款'],
-    [draft.id, true, '客户要求退款'],
+    // Its description and its approver's comment too, for the row's preview, to who may open it.
+    [next.id, true, '客户要求退款', null],
+    [draft.id, true, '客户要求退款', '超出授权'],
   ]);
   expect(
     (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data.approvalCount,

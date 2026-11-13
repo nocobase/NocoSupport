@@ -1037,9 +1037,12 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             viewable.has(summary.id) ||
             str(row.applicantId) === me ||
             str(row.approverId) === me;
-          // What it asks, for the row's preview: only to who may open it.
+          // What it asks and what its approver said, for the row's preview: only to who may open it.
           const description = canOpen ? text(row.description) || null : null;
-          return { ...summary, canOpen, description };
+          const decisionComment = canOpen
+            ? text(row.decisionComment) || null
+            : null;
+          return { ...summary, canOpen, description, decisionComment };
         }),
         meta: { total },
       });
