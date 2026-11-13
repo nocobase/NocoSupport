@@ -217,8 +217,8 @@ const enUS = {
       'Managed under Service > Channels > {{entry}}: bind each to a company, remove one, or retry what failed.',
     openGroups: 'Manage',
     waiting: '{{count}} waiting for a binding',
-    ticketsOpen: '{{count}} open',
-    ticketsTotal: '{{count}} in all',
+    ticketsOpen: 'Open {{count}}',
+    ticketsTotal: 'Total {{count}}',
     failed: '{{count}} failed',
     bind: 'Bind',
     rebind: 'Change binding',
@@ -2738,7 +2738,6 @@ const enUS = {
     },
     filters: {
       allStatuses: 'All statuses',
-      unfinished: 'Not done',
       wholeChannel: 'All',
       searchOwner: 'Search people',
       searchCompany: 'Search companies',

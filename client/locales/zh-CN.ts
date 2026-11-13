@@ -205,7 +205,7 @@ const zhCN: AppResource = {
       '在“服务 > 渠道 > {{entry}}”里管理：绑定公司、移除、重试处理失败的消息。',
     openGroups: '去管理',
     waiting: '{{count}} 条等待绑定',
-    ticketsOpen: '{{count}} 未结束',
+    ticketsOpen: '未结束 {{count}}',
     ticketsTotal: '共 {{count}}',
     failed: '{{count}} 条处理失败',
     bind: '绑定',
@@ -2542,7 +2542,6 @@ const zhCN: AppResource = {
     search: { label: '搜索工单', placeholder: '搜索编号或标题…' },
     filters: {
       allStatuses: '全部状态',
-      unfinished: '未结束',
       wholeChannel: '全部',
       searchOwner: '搜索人员',
       searchCompany: '搜索公司',

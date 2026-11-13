@@ -696,19 +696,6 @@ describe('tickets list', () => {
     );
   });
 
-  it('narrows All tickets to what is not done, as a group’s table links it', async () => {
-    await render('/tickets/everything?status=unfinished');
-    expect(
-      await screen.findByTitle(enUS.tickets.filters.unfinished),
-    ).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'tickets',
-        query: expect.objectContaining({ status: 'unfinished' }),
-      }),
-    );
-  });
-
   it('marks an applied filter as its option is marked in the menu', async () => {
     await render('/tickets/everything?status=waiting');
     const value = await screen.findByTitle(

@@ -315,13 +315,25 @@ it('counts each group’s tickets, the ones not yet done first', async () => {
     '/channel-groups/feishu',
   );
   const busy = (await screen.findByText('客户群')).closest('tr')!;
-  // Each opens All tickets narrowed to the group: what is not done, then every status.
-  expect(
-    within(busy).getByRole('link', { name: '2 open' }).getAttribute('href'),
-  ).toMatch(/\/tickets\/everything\?imGroup=group-1&status=unfinished$/u);
-  expect(
-    within(busy).getByRole('link', { name: '5 in all' }).getAttribute('href'),
-  ).toMatch(/\/tickets\/everything\?imGroup=group-1$/u);
+  // The counts are one link, to All tickets narrowed to the group.
+  const counts = within(busy).getByRole('link', { name: /Open 2/u });
+  expect(counts.textContent).toContain('Open 2 / Total 5');
+  expect(counts.getAttribute('href')).toMatch(
+    /\/tickets\/everything\?imGroup=group-1$/u,
+  );
   const quiet = screen.getByText('空群').closest('tr')!;
-  expect(within(quiet).queryByText(/in all/u)).toBeNull();
+  expect(within(quiet).queryByText(/Total/u)).toBeNull();
+});
+
+it('shows a group’s default contact with its avatar, opening the contact over the page', async () => {
+  await setup(
+    reader,
+    { feishu: [{ ...feishuGroup, contact: { id: 'contact-1', name: 'Fay' } }] },
+    '/channel-groups/feishu',
+  );
+  const contact = await screen.findByRole('link', { name: /Fay/u });
+  expect(contact.getAttribute('href')).toMatch(
+    /\/channel-groups\/feishu\/contacts\/contact-1$/u,
+  );
+  expect(contact.querySelector('[data-slot="avatar"]')).not.toBeNull();
 });

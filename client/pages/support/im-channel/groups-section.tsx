@@ -29,6 +29,7 @@ import {
 import { useListData } from '#hooks/use-list-data';
 
 import { CompanyLogo } from '../companies/company-logo.js';
+import { InitialAvatar } from '../initial-avatar.js';
 import { LoadError } from '../load-error.js';
 import { settingsCard } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -183,47 +184,57 @@ export function ImGroupsSection({
     {
       id: 'contact',
       header: t('imChannel.fields.contact'),
-      cell: ({ row }) => row.original.contact?.name ?? '—',
+      // Its avatar and name, opening the contact in a drawer over the page, as the company does.
+      cell: ({ row }) =>
+        row.original.contact ? (
+          <RecordLink
+            to={`contacts/${encodeURIComponent(row.original.contact.id)}`}
+            className='inline-flex items-center gap-2 font-normal'
+            onClick={(event) => event.stopPropagation()}
+          >
+            <InitialAvatar
+              id={row.original.contact.id}
+              name={row.original.contact.name}
+              size='sm'
+              className='data-[size=sm]:size-5'
+            />
+            {row.original.contact.name}
+          </RecordLink>
+        ) : (
+          '—'
+        ),
     },
     {
-      // What the group has brought: the tickets not yet done, then how many in all, quieter. Each opens All tickets
-      // narrowed to the group, the first to what is not done; a click opens the list, not the group's binding as the
-      // rest of the row does.
+      // What the group has brought: the tickets not yet done, then how many in all, quieter. The whole of it opens All
+      // tickets narrowed to the group, where what is not done comes first; a click opens the list, not the group's
+      // binding as the rest of the row does.
       id: 'tickets',
       header: t('imChannel.fields.tickets'),
       cell: ({ row }) => {
         if (!row.original.tickets) return '—';
-        const list = `/tickets/everything?imGroup=${encodeURIComponent(row.original.id)}`;
-        const stop = (event: { stopPropagation: () => void }) =>
-          event.stopPropagation();
         return (
-          <span className='whitespace-nowrap'>
-            {row.original.openTickets ? (
-              <>
-                <Link
-                  to={`${list}&status=unfinished`}
-                  className='hover:text-primary'
-                  onClick={stop}
-                >
-                  {t('imChannel.ticketsOpen', {
-                    count: row.original.openTickets,
-                  })}
-                </Link>
-                <span className='text-muted-foreground'> · </span>
-              </>
-            ) : null}
-            <Link
-              to={list}
+          <Link
+            to={`/tickets/everything?imGroup=${encodeURIComponent(row.original.id)}`}
+            // One link: under the pointer the whole of it turns, its quieter part with it.
+            className='group/tickets whitespace-nowrap hover:text-primary'
+            onClick={(event) => event.stopPropagation()}
+          >
+            {row.original.openTickets
+              ? t('imChannel.ticketsOpen', {
+                  count: row.original.openTickets,
+                })
+              : null}
+            <span
               className={
                 row.original.openTickets
-                  ? 'text-muted-foreground hover:text-primary'
-                  : 'hover:text-primary'
+                  ? 'text-muted-foreground group-hover/tickets:text-primary'
+                  : undefined
               }
-              onClick={stop}
             >
+              {row.original.openTickets ? ' / ' : ''}
               {t('imChannel.ticketsTotal', { count: row.original.tickets })}
-            </Link>
-          </span>
+            </span>
+          </Link>
         );
       },
     },

@@ -228,9 +228,6 @@ export function TicketList({
   const shownStatus = TICKET_STATUSES.find(({ slug }) => slug === statusParam);
   const substatusId = shownStatus ? `substatus-${shownStatus.key}` : undefined;
   const everyStatus = statusParam === 'all';
-  // On All tickets, which shows every status, what is not yet done, as a group's table links it.
-  const onlyUnfinished =
-    view === 'everything' && !ownOnly && statusParam === 'unfinished';
   const onlyDone = ownOnly && !ownView && statusParam === 'done';
   const ownScope: OwnScope | undefined =
     !ownOnly || ownView || shownStatus
@@ -241,8 +238,7 @@ export function TicketList({
           ? 'all'
           : 'unfinished';
   const requestStatus =
-    onlyUnfinished ||
-    (!substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view))
+    !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
       ? 'unfinished'
       : undefined;
   const roleParam = read('role');
@@ -544,19 +540,9 @@ export function TicketList({
         ownOnly
           ? []
           : [{ value: 'all', label: t('tickets.filters.allStatuses') }]),
-        // On All tickets, the statuses not yet done together, before each status on its own.
-        ...(view === 'everything' && !ownOnly
-          ? [{ value: 'unfinished', label: t('tickets.filters.unfinished') }]
-          : []),
         ...statusOptions,
       ],
-      value:
-        shownStatus?.slug ??
-        (onlyUnfinished
-          ? 'unfinished'
-          : everyStatus && !ownOnly
-            ? 'all'
-            : null),
+      value: shownStatus?.slug ?? (everyStatus && !ownOnly ? 'all' : null),
       onChange: (value) => changeParams({ status: value }),
     },
     {

@@ -68,7 +68,10 @@ import {
   TeamsGroupsMark,
 } from './pages/support/channel-groups/marks.js';
 
-/** One group channel's groups under Service > Channels: the page, a group's binding and a company drawer over it. */
+/**
+ * One group channel's groups under Service > Channels: the page, a group's binding, and its company's and default
+ * contact's drawers over it.
+ */
 function channelGroupsRoute(
   provider: 'feishu' | 'slack' | 'discord' | 'teams',
   icon: NonNullable<AppClientRouteDefinition['navigation']>['icon'],
@@ -117,6 +120,15 @@ function channelGroupsRoute(
         componentLoader: () =>
           import('./pages/support/contacts/company-drawer.js'),
         children: companyTabRoutes(`${name}Company`),
+      },
+      // A group's default contact in a drawer over the page, as its company opens.
+      {
+        name: `${name}Contact`,
+        path: 'contacts/:contactId',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/contacts/contact-drawer.js'),
+        children: contactTabRoutes(`${name}Contact`),
       },
     ],
   };
@@ -1153,6 +1165,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
               import('./pages/support/contacts/company-drawer.js'),
             children: companyTabRoutes('supportWhatsappCompany'),
           },
+          // A group's default contact in a drawer over the page, as its company opens.
+          {
+            name: 'supportWhatsappContact',
+            path: 'contacts/:contactId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/contact-drawer.js'),
+            children: contactTabRoutes('supportWhatsappContact'),
+          },
         ],
       },
       {
@@ -1209,6 +1230,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () =>
               import('./pages/support/contacts/company-drawer.js'),
             children: companyTabRoutes('supportWechatCompany'),
+          },
+          // A group's default contact in a drawer over the page, as its company opens.
+          {
+            name: 'supportWechatContact',
+            path: 'contacts/:contactId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/contacts/contact-drawer.js'),
+            children: contactTabRoutes('supportWechatContact'),
           },
         ],
       },
