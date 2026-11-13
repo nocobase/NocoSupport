@@ -52,6 +52,8 @@ export interface ApprovalSummary {
     readonly id: string;
     readonly number: number;
     readonly title: string;
+    /** The approval's owner: its ticket's now, never set on the approval. */
+    readonly owner: Named | null;
   } | null;
   /** Two decimals as text (`"1000.00"`), no currency in phase one. */
   readonly amount: string | null;
@@ -96,6 +98,7 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
     readonly number: number;
     readonly title: string;
     readonly status: TicketState;
+    readonly owner: Named | null;
     readonly company: Named | null;
     readonly canOpen: boolean;
   } | null;
@@ -161,6 +164,8 @@ export interface ApprovalsOutletContext {
     readonly id: string;
     readonly number: number;
     readonly title: string;
+    /** A new approval's owner, shown as it is: the ticket's. */
+    readonly owner?: Named | null;
   };
   /** Set by a ticket page: the approval a dialog just created, to focus in the Approvals card. */
   readonly focusApproval?: (approvalId: string) => void;

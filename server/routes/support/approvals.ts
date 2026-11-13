@@ -30,11 +30,17 @@ import {
   approvalSummaries,
   approverOptions,
   createApproval,
+  decidesApprovals,
   submitApproval,
   updateApprovalIf,
   type ApprovalDetailView,
 } from '../../support/approvals.js';
-import { activeUsers, byIds, substatusesById } from '../../support/tickets.js';
+import {
+  activeUsers,
+  byIds,
+  substatusesById,
+  userNames,
+} from '../../support/tickets.js';
 import { attachFiles, copyFiles, detachFiles } from '../../support/files.js';
 import {
   ANY_APPROVAL_ACTION,
@@ -231,7 +237,7 @@ async function checkItem(
     );
 }
 
-/** An approver the applicant chooses: an enabled colleague other than themselves. */
+/** An approver the applicant chooses: an enabled colleague other than themselves, who may decide approvals. */
 async function checkApprover(
   connection: DatabaseConnection,
   approverId: string,
@@ -243,11 +249,14 @@ async function checkApprover(
       'APPROVER_IS_APPLICANT',
       'Nobody approves their own request.',
     );
-  if (!(await activeUsers(connection, [approverId])).has(approverId))
+  if (
+    !(await activeUsers(connection, [approverId])).has(approverId) ||
+    !(await decidesApprovals(connection, approverId))
+  )
     throw fieldError(
       'approverId',
       'APPROVER_INVALID',
-      'The approver does not exist, is disabled or is not a colleague.',
+      'The approver does not exist, is disabled, is not a colleague or may not decide approvals.',
     );
 }
 
@@ -401,7 +410,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       tags,
       summary: 'List the people who can be approvers',
       operationId: 'listApprovalApprovers',
-      description: `Requires \`support.approvals\` \`create\` or the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`. Enabled people by name, never customer (portal) accounts, matching \`q\` by name or email, at most \`limit\` (50 by default). The caller is left out unless \`includeSelf=true\` (the approvers setting); nobody approves their own request. \`itemId\` keeps to the people that item's approvers setting offers, when it offers any.`,
+      description: `Requires \`support.approvals\` \`create\` or the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`. Enabled people who may decide approvals (\`support.approvals\` \`decide\`), by name, never customer (portal) accounts, matching \`q\` by name or email, at most \`limit\` (50 by default). The caller is left out unless \`includeSelf=true\` (the approvers setting); nobody approves their own request. \`itemId\` keeps to the people that item's approvers setting offers, when it offers any.`,
       responses: {
         '200': dataResponse(Assignee.array()),
         ...apiErrorResponses,
@@ -436,9 +445,18 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           eb.or([eb('name', 'like', pattern), eb('email', 'like', pattern)]),
         );
       }
-      const rows = await query.orderBy('name', 'asc').limit(limit).execute();
+      // Only whoever may decide approvals: read in name order until the page is full.
+      const rows = await query.orderBy('name', 'asc').execute();
+      const deciders: typeof rows = [];
+      for (const row of rows) {
+        if (deciders.length >= limit) break;
+        if (await decidesApprovals(root(), str(row.id))) deciders.push(row);
+      }
       return c.json({
-        data: rows.map((row) => ({ id: str(row.id), name: str(row.name) })),
+        data: deciders.map((row) => ({
+          id: str(row.id),
+          name: str(row.name),
+        })),
       });
     },
   );
@@ -495,6 +513,10 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           rows.map((row) => row.substatusId),
         ),
       ]);
+      const owners = await userNames(
+        root(),
+        rows.map((row) => row.ownerId),
+      );
       return c.json({
         data: rows.map((row) => {
           const company = companies.get(str(row.companyId));
@@ -503,6 +525,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             number: Number(row.number),
             title: str(row.title),
             substatus: substatuses.get(str(row.substatusId)) ?? null,
+            owner: row.ownerId ? (owners.get(str(row.ownerId)) ?? null) : null,
             company: company
               ? { id: str(company.id), name: str(company.name) }
               : null,

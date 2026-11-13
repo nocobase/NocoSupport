@@ -490,6 +490,10 @@ function ApprovalPageContent({
             <PropertyRow label={t('approvals.fields.approver')}>
               <ApproverValue approval={approval} />
             </PropertyRow>
+            {/* The ticket's owner now: the approval has no owner of its own. */}
+            <PropertyRow label={t('approvals.fields.owner')}>
+              {approval.ticket?.owner?.name ?? <EmptyValue />}
+            </PropertyRow>
             <PropertyRow label={t('approvals.fields.submittedAt')}>
               {approval.submittedAt ? (
                 <time

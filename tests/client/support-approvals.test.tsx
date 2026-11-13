@@ -155,6 +155,8 @@ const api = vi.fn((call: ApiCall) => {
     return { data: items };
   if (call.method === 'GET' && call.path === 'approvalTicketOptions')
     return { data: [row.ticket] };
+  if (call.method === 'GET' && call.path === 'approvalApprovers')
+    return { data: [wang, { id: 'u-li', name: 'Li Lei' }] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/approvals')
     return { data: [{ ...row, canOpen: true }] };
   return apiError(404, 'NOT_HANDLED');
@@ -181,7 +183,12 @@ function Pages() {
           <Outlet
             context={{
               reload: () => undefined,
-              fromTicket: { id: 't-1', number: 1009, title: 'Export fails' },
+              fromTicket: {
+                id: 't-1',
+                number: 1009,
+                title: 'Export fails',
+                owner: agent,
+              },
               focusApproval: () => undefined,
             }}
           />
@@ -690,6 +697,10 @@ describe('new approval from a ticket', () => {
     expect(ticket).toHaveValue('Export fails');
     expect(ticket).toBeDisabled();
     expect(within(dialog).getByText('#1009')).toBeInTheDocument();
+    // Its owner is the approval's: shown, and fixed with it.
+    const owner = within(dialog).getByRole('combobox', { name: /Owner/u });
+    expect(owner).toHaveValue(agent.name);
+    expect(owner).toBeDisabled();
     await userEvent.click(
       within(dialog).getByRole('combobox', { name: /Item/u }),
     );
@@ -703,7 +714,7 @@ describe('new approval from a ticket', () => {
     );
     // The item's one configured approver fills the field once the item settles.
     expect(
-      await within(dialog).findByText(enUS.approvals.approverHint.rule),
+      await within(dialog).findByText(enUS.approvals.approverHint.ruleInForm),
     ).toBeInTheDocument();
     return dialog;
   }
@@ -731,6 +742,29 @@ describe('new approval from a ticket', () => {
         }),
       ),
     );
+  });
+
+  it('leaves the approver to pick when the setting names several', async () => {
+    previewAnswer = () => ({
+      data: { approvers: [wang, { id: 'u-li', name: 'Li Lei' }] },
+    });
+    await render('/tickets/t-1/new-approval');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(dialog).getByRole('combobox', { name: /Item/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Refund' }),
+    );
+    // None of them is chosen for the applicant: the field stays empty, and says how many there are to pick from.
+    expect(
+      await within(dialog).findByText(
+        enUS.approvals.approverHint.choose_other.replace('{{count}}', '2'),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('combobox', { name: /Approver/u }),
+    ).toHaveValue('');
   });
 
   it('submits with 提交审批, and asks for a description first when it is empty', async () => {

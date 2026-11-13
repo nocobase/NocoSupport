@@ -3787,6 +3787,7 @@ const enUS = {
       description: 'Description',
       applicant: 'Applicant',
       approver: 'Approver',
+      owner: 'Owner',
       status: 'Status',
       submittedAt: 'Submitted',
       decidedAt: 'Decided',
@@ -3826,6 +3827,7 @@ const enUS = {
     },
     approverHint: {
       rule: 'Set by the approvers setting',
+      ruleInForm: 'Set by the approvers setting, which is read again on submit',
       manual: 'Picked by hand',
       atSubmit: 'Set by the approvers setting at submission: {{name}}',
       rematch:
@@ -3913,6 +3915,9 @@ const enUS = {
       ticketPlaceholder: 'Search by ticket number or title…',
       itemPlaceholder: 'Pick an item',
       approverPlaceholder: 'Search by name…',
+      noOwner: 'The ticket has no owner yet',
+      ownerFromTicket: 'Shown once a ticket is chosen',
+      ownerLocked: 'An approval’s owner is its ticket’s owner',
       itemsLoading: 'Loading items…',
       itemsFailed: 'Could not load the approval items.',
       itemDisabledSuffix: '{{name}} (disabled)',

@@ -301,6 +301,15 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
       })
     ).body.error.reason,
   ).toBe('APPROVER_INVALID');
+  // Nor a colleague who may not decide approvals.
+  expect(
+    (
+      await send(agent, 'POST', '/approvals', {
+        ...input,
+        approverId: nobody.user.id,
+      })
+    ).body.error.reason,
+  ).toBe('APPROVER_INVALID');
 
   // The setting's preview never names the caller.
   expect(
@@ -320,7 +329,13 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
     status: 'draft',
     amount: '120.50',
     item: { id: refund.id, key: 'refund', name: null },
-    ticket: { id: ticket.id, number: ticket.number, canOpen: true },
+    // Its owner is the ticket's.
+    ticket: {
+      id: ticket.id,
+      number: ticket.number,
+      canOpen: true,
+      owner: { id: agent.user.id },
+    },
     applicant: { id: agent.user.id },
     approver: { id: lead.user.id },
     approverSource: 'rule',
@@ -783,6 +798,8 @@ test('approval items are fixed and approvers are workflow parameters; agents rea
   expect(forAgent).toContain(lead.user.id);
   expect(forAgent).not.toContain(agent.user.id);
   expect(forAgent).not.toContain(customerId);
+  // Only whoever may decide approvals: a colleague without that permission is no candidate.
+  expect(forAgent).not.toContain(nobody.user.id);
   expect(await candidates(admin, '&includeSelf=true')).toContain(admin.user.id);
   expect((await send(nobody, 'GET', '/approvalApprovers')).status).toBe(403);
   const assignees = (

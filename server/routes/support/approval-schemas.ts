@@ -55,7 +55,15 @@ export const ApprovalSummary = z
     status: ApprovalState,
     item: ApprovalItemRef.nullable(),
     ticket: z
-      .object({ id: z.string(), number: z.number().int(), title: z.string() })
+      .object({
+        id: z.string(),
+        number: z.number().int(),
+        title: z.string(),
+        owner: Named.nullable().meta({
+          description:
+            "The ticket's owner now, which is the approval's owner: never set on the approval itself.",
+        }),
+      })
       .nullable(),
     amount: AmountText.nullable(),
     applicant: Named.nullable(),
@@ -91,6 +99,7 @@ export const ApprovalDetail = ApprovalSummary.extend({
       number: z.number().int(),
       title: z.string(),
       status: z.enum(TICKET_STATES),
+      owner: Named.nullable(),
       company: Named.nullable(),
       canOpen: z
         .boolean()
@@ -267,6 +276,7 @@ export const ApprovalTicketOption = z
     number: z.number().int(),
     title: z.string(),
     substatus: SubstatusRef.nullable(),
+    owner: Named.nullable(),
     company: Named.nullable(),
   })
   .meta({ ref: 'SupportApprovalTicketOption' });

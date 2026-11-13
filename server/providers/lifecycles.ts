@@ -30,7 +30,7 @@ import {
   type ApprovalLifecycleServices,
 } from '../lifecycles/approvals.js';
 import { emitTicketWebhooks } from '../support/webhook-events.js';
-import { configuredApprovers } from '../support/approvals.js';
+import { configuredApprovers, decidesApprovals } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
 import { activeUsers, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
@@ -261,8 +261,10 @@ export function approvalLifecycleServices(
             }
           : undefined;
       },
+      // An enabled colleague who may decide approvals.
       eligibleApprover: async (userId) =>
-        (await activeUsers(connection, [userId])).has(userId),
+        (await activeUsers(connection, [userId])).has(userId) &&
+        (await decidesApprovals(connection, userId)),
       personName: async (userId) =>
         (await userNames(connection, [userId])).get(userId)?.name ?? null,
       configuredApprovers: (input) => configuredApprovers(connection, input),

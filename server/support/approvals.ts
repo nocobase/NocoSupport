@@ -23,6 +23,7 @@ import {
 } from '../lifecycles/approvals.js';
 import { filesOf } from './files.js';
 import { presetParameters } from './presets.js';
+import { APPROVALS_RESOURCE } from './resources.js';
 import { toDate } from './ticket-rows.js';
 import {
   activeUsers,
@@ -69,9 +70,73 @@ async function itemKeyOf(
   return row ? str(row.key) : null;
 }
 
+/** The permission set that may do everything (`server/config/authorization.ts`). */
+const ROOT_PERMISSION_SET = 'root';
+
+/** A stored JSON column may come back encoded once more than it was written. */
+function decodeJson(value: unknown): unknown {
+  let current = value;
+  while (typeof current === 'string') current = JSON.parse(current) as unknown;
+  return current;
+}
+
+/**
+ * Whether a person may decide approvals (`support.approvals` `decide`): a permission set assigned to them, or to every
+ * signed-in person, grants it, or they hold the unrestricted one. Read from the stored permission sets through
+ * `connection`, so it answers inside the transaction that asks (the authorization service would wait for another
+ * connection).
+ */
+export async function decidesApprovals(
+  connection: DatabaseConnection,
+  userId: string,
+): Promise<boolean> {
+  const assigned = await connection.query
+    .selectFrom('authorizationPermissionSetAssignments')
+    .select('permissionSetKey')
+    .where((eb) =>
+      eb.or([
+        eb.and([eb('subjectType', '=', 'user'), eb('subjectId', '=', userId)]),
+        eb.and([
+          eb('subjectType', '=', 'authenticated'),
+          eb('subjectId', '=', '*'),
+        ]),
+      ]),
+    )
+    .execute();
+  const keys = assigned.map((row) => str(row.permissionSetKey));
+  if (keys.includes(ROOT_PERMISSION_SET)) return true;
+  if (!keys.length) return false;
+  const sets = await connection.query
+    .selectFrom('authorizationPermissionSets')
+    .select('grants')
+    .where('key', 'in', keys)
+    .execute();
+  return sets.some((set) => {
+    const grants = decodeJson(set.grants);
+    return (
+      Array.isArray(grants) &&
+      grants.some((grant) => {
+        const { resource, actions } = grant as {
+          resource?: { type?: unknown; id?: unknown };
+          actions?: readonly { action?: unknown }[];
+        };
+        return (
+          resource?.type === 'composite' &&
+          resource.id === APPROVALS_RESOURCE &&
+          Array.isArray(actions) &&
+          (actions as readonly { action?: unknown }[]).some(
+            (entry) => entry.action === 'decide',
+          )
+        );
+      })
+    );
+  });
+}
+
 /**
  * Whom the item's approvers setting names: the people it names and everyone holding a role it names, without the
- * applicant and anyone who can no longer decide (a disabled or customer account). Empty when nothing is set.
+ * applicant and anyone who cannot decide (a disabled or customer account, or one without the permission to decide
+ * approvals). Empty when nothing is set.
  * Until the setting is saved, it is the definition's default, the supervisor role.
  */
 export async function configuredApprovers(
@@ -108,7 +173,8 @@ export async function configuredApprovers(
       },
       eligible: async (userId) =>
         userId !== input.applicantId &&
-        (await activeUsers(connection, [userId])).has(userId),
+        (await activeUsers(connection, [userId])).has(userId) &&
+        (await decidesApprovals(connection, userId)),
     },
   );
   return [...people];
@@ -238,7 +304,13 @@ export interface ApprovalSummaryView {
   number: number;
   status: ApprovalState;
   item: ApprovalItemView | null;
-  ticket: { id: string; number: number; title: string } | null;
+  /** With its owner now: an approval's owner is its ticket's, shown and never set on the approval. */
+  ticket: {
+    id: string;
+    number: number;
+    title: string;
+    owner: Named | null;
+  } | null;
   amount: string | null;
   applicant: Named | null;
   approver: Named | null;
@@ -263,7 +335,7 @@ export async function approvalSummaries(
     byIds(
       connection,
       'tickets',
-      ['id', 'number', 'title'],
+      ['id', 'number', 'title', 'ownerId'],
       rows.map((row) => row.ticketId),
     ),
     userNames(
@@ -271,6 +343,10 @@ export async function approvalSummaries(
       rows.flatMap((row) => [row.applicantId, row.approverId]),
     ),
   ]);
+  const owners = await userNames(
+    connection,
+    [...tickets.values()].map((ticket) => ticket.ownerId),
+  );
   return rows.map((row) => {
     const item = items.get(str(row.itemId));
     const ticket = tickets.get(str(row.ticketId));
@@ -286,6 +362,9 @@ export async function approvalSummaries(
             id: str(ticket.id),
             number: Number(ticket.number),
             title: str(ticket.title),
+            owner: ticket.ownerId
+              ? (owners.get(str(ticket.ownerId)) ?? null)
+              : null,
           }
         : null,
       amount: amountText(row.amount),
@@ -373,6 +452,7 @@ export async function approvalDetail(
           number: Number(ticket.number),
           title: str(ticket.title),
           status: str(ticket.status) as TicketState,
+          owner: summary.ticket?.owner ?? null,
           company: company
             ? { id: str(company.id), name: str(company.name) }
             : null,

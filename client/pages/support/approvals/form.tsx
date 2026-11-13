@@ -30,6 +30,11 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';
@@ -88,6 +93,7 @@ export type ApprovalFormMode =
         readonly id: string;
         readonly number: number;
         readonly title: string;
+        readonly owner?: Named | null;
       };
       /** What an agent made of the customer's request, for the person to check before submitting. */
       readonly prefill?: {
@@ -125,11 +131,16 @@ interface ApproverChoice {
 }
 
 /** A ticket as the picker shows it: its number before its title. */
-type TicketChoice = Named & { readonly number?: number };
+type TicketChoice = Named & {
+  readonly number?: number;
+  /** Its owner, the approval's owner: shown, never chosen. */
+  readonly owner?: Named | null;
+};
 
 /** `GET /approvalTicketOptions`. */
 type TicketOptionRow = Parameters<typeof ticketOption>[0] & {
   readonly number: number;
+  readonly owner: Named | null;
 };
 
 interface Values {
@@ -805,12 +816,7 @@ function ApprovalForm({
       </span>
     );
   else if (followsRules && suggestedPerson)
-    hint = (
-      <span className='flex flex-col gap-1'>
-        <span>{t('approvals.approverHint.rule')}</span>
-        <span>{t('approvals.approverHint.rematch')}</span>
-      </span>
-    );
+    hint = <span>{t('approvals.approverHint.ruleInForm')}</span>;
   else if (offered)
     hint = (
       <span>
@@ -928,6 +934,7 @@ function ApprovalForm({
             toOption={(row: TicketOptionRow) => ({
               ...ticketOption(row, { number: format.ticketNumber }),
               number: row.number,
+              owner: row.owner,
             })}
           />
           {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
@@ -1084,6 +1091,34 @@ function ApprovalForm({
           ) : null}
           {approverError ? <FieldError>{approverError}</FieldError> : null}
         </Field>
+        {/* The approval's owner is its ticket's: shown beside the approver, never chosen here. */}
+        <Field>
+          <FieldLabel htmlFor={`${FORM_ID}-owner`}>
+            {t('approvals.fields.owner')}
+          </FieldLabel>
+          {/* Locked, so the pointer is told why: a disabled field takes no hover of its own. */}
+          <Tooltip>
+            <TooltipTrigger render={<div />}>
+              <RemotePicker
+                id={`${FORM_ID}-owner`}
+                name='owner'
+                path='approvalApprovers'
+                value={values.ticket?.owner ?? null}
+                onChange={() => undefined}
+                disabled
+                mark={personMark}
+                placeholder={
+                  values.ticket
+                    ? t('approvals.form.noOwner')
+                    : t('approvals.form.ownerFromTicket')
+                }
+              />
+            </TooltipTrigger>
+            <TooltipContent className='max-w-64'>
+              {t('approvals.form.ownerLocked')}
+            </TooltipContent>
+          </Tooltip>
+        </Field>
       </FieldGroup>
     </form>
   );
@@ -1093,8 +1128,14 @@ function ticketChoice(ticket: {
   readonly id: string;
   readonly number: number;
   readonly title: string;
+  readonly owner?: Named | null;
 }): TicketChoice {
-  return { id: ticket.id, name: ticket.title, number: ticket.number };
+  return {
+    id: ticket.id,
+    name: ticket.title,
+    number: ticket.number,
+    owner: ticket.owner ?? null,
+  };
 }
 
 function initialValues(mode: ApprovalFormMode): Values {
