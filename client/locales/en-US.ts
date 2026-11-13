@@ -1125,7 +1125,8 @@ const enUS = {
   webForm: {
     title: 'Web form',
     description:
-      'A public page where anyone can send you a request without an account. Each one waits for someone at support to make it a ticket; replies then go by email.',
+      'A public page where anyone can send a request without an account; support makes it a ticket, then replies by email.',
+    formCard: 'Form settings',
     enabled: 'Open the form',
     mailbox: 'Mailbox that answers',
     mailboxHint:

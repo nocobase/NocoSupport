@@ -1067,7 +1067,8 @@ const zhCN: AppResource = {
   webForm: {
     title: '网页表单',
     description:
-      '一个公开页面，任何人不用账号就能向你们提交请求。每条请求都由客服确认后才建工单，之后通过邮件回复。',
+      '公开页面，任何人无需账号即可提交请求；客服确认后才建工单，之后通过邮件回复。',
+    formCard: '表单设置',
     enabled: '开放表单',
     mailbox: '回复用的邮箱',
     mailboxHint:

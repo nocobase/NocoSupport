@@ -31,6 +31,7 @@ import { SecretField } from '../api-clients/secret-field.js';
 import { AckEditor } from '../ack-editor.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 
 interface Setting {
@@ -154,95 +155,105 @@ function Form({
   }
 
   return (
+    // Across the page in cards, as every channel's settings are: the form itself, then its acknowledgement; one Save
+    // for both, under them.
     <form
       noValidate
-      className='flex max-w-4xl flex-col gap-6'
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor='web-form-mailbox'>
-            {t('webForm.mailbox')}
-          </FieldLabel>
-          <Select
-            value={mailboxId ?? ''}
-            disabled={!editable || !mailboxes.length}
-            items={Object.fromEntries(
-              mailboxes.map((mailbox) => [mailbox.id, mailboxLabel(mailbox)]),
-            )}
-            onValueChange={(value) => setMailboxId(value)}
-          >
-            <SelectTrigger id='web-form-mailbox' className='w-full'>
-              <SelectValue placeholder={t('webForm.chooseMailbox')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {mailboxes.map((mailbox) => (
-                  <SelectItem key={mailbox.id} value={mailbox.id}>
-                    {mailboxLabel(mailbox)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <FieldDescription>
-            {mailboxes.length
-              ? t('webForm.mailboxHint')
-              : t('webForm.noMailbox')}
-          </FieldDescription>
-        </Field>
-        <Field orientation='horizontal'>
-          <Switch
-            id='web-form-enabled'
+      <section className={settingsCard}>
+        <h2 className='text-base font-medium'>{t('webForm.formCard')}</h2>
+        <FieldGroup className={twoColumnFields}>
+          <Field>
+            <FieldLabel htmlFor='web-form-mailbox'>
+              {t('webForm.mailbox')}
+            </FieldLabel>
+            <Select
+              value={mailboxId ?? ''}
+              disabled={!editable || !mailboxes.length}
+              items={Object.fromEntries(
+                mailboxes.map((mailbox) => [mailbox.id, mailboxLabel(mailbox)]),
+              )}
+              onValueChange={(value) => setMailboxId(value)}
+            >
+              <SelectTrigger id='web-form-mailbox' className='w-full'>
+                <SelectValue placeholder={t('webForm.chooseMailbox')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {mailboxes.map((mailbox) => (
+                    <SelectItem key={mailbox.id} value={mailbox.id}>
+                      {mailboxLabel(mailbox)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FieldDescription>
+              {mailboxes.length
+                ? t('webForm.mailboxHint')
+                : t('webForm.noMailbox')}
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>{t('webForm.address')}</FieldLabel>
+            <SecretField
+              value={`${window.location.origin}${href}`}
+              label={t('webForm.address')}
+            />
+            <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
+          </Field>
+          <Field orientation='horizontal'>
+            <Switch
+              id='web-form-enabled'
+              disabled={!editable}
+              checked={enabled}
+              onCheckedChange={setEnabled}
+            />
+            <FieldLabel htmlFor='web-form-enabled'>
+              {t('webForm.enabled')}
+            </FieldLabel>
+          </Field>
+        </FieldGroup>
+      </section>
+      <section className={settingsCard}>
+        <div className='flex flex-col gap-1.5'>
+          <h2 className='text-base font-medium'>{t('webForm.acknowledge')}</h2>
+          <p className='text-sm text-muted-foreground'>
+            {t('webForm.ackHint')}
+          </p>
+        </div>
+        <FieldGroup>
+          <Field orientation='horizontal'>
+            <Switch
+              id='web-form-ack'
+              disabled={!editable}
+              checked={acknowledge}
+              onCheckedChange={setAcknowledge}
+            />
+            <FieldLabel htmlFor='web-form-ack'>
+              {t('webForm.sendAck')}
+            </FieldLabel>
+          </Field>
+          <AckEditor
+            kind='webForm'
+            label={t('webForm.ackContent')}
+            texts={acks}
             disabled={!editable}
-            checked={enabled}
-            onCheckedChange={setEnabled}
+            onChange={setAcks}
           />
-          <FieldLabel htmlFor='web-form-enabled'>
-            {t('webForm.enabled')}
-          </FieldLabel>
-        </Field>
-        <Field>
-          <FieldLabel>{t('webForm.acknowledge')}</FieldLabel>
-          <FieldDescription>{t('webForm.ackHint')}</FieldDescription>
-        </Field>
-        <Field orientation='horizontal'>
-          <Switch
-            id='web-form-ack'
-            disabled={!editable}
-            checked={acknowledge}
-            onCheckedChange={setAcknowledge}
-          />
-          <FieldLabel htmlFor='web-form-ack'>{t('webForm.sendAck')}</FieldLabel>
-        </Field>
-        <AckEditor
-          kind='webForm'
-          label={t('webForm.ackContent')}
-          texts={acks}
-          disabled={!editable}
-          onChange={setAcks}
-        />
-        {error ? <FieldError errors={[{ message: error }]} /> : null}
-        {editable ? (
-          <div>
-            <Button type='submit' disabled={busy}>
-              {busy ? <Spinner data-icon='inline-start' /> : null}
-              {t('webForm.save')}
-            </Button>
-          </div>
-        ) : null}
-      </FieldGroup>
-      <Field>
-        <FieldLabel>{t('webForm.address')}</FieldLabel>
-        <SecretField
-          value={`${window.location.origin}${href}`}
-          label={t('webForm.address')}
-        />
-        <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
-      </Field>
+        </FieldGroup>
+      </section>
+      {error ? <FieldError errors={[{ message: error }]} /> : null}
+      {editable ? (
+        <Button type='submit' disabled={busy}>
+          {busy ? <Spinner data-icon='inline-start' /> : null}
+          {t('webForm.save')}
+        </Button>
+      ) : null}
     </form>
   );
 }
