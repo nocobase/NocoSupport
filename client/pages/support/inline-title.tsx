@@ -146,14 +146,15 @@ export function InlineTitlePencil({
 }): ReactElement {
   return (
     // As tall as the heading's line and centred in it, whatever the heading's size and leading: a fixed offset lines
-    // up at one size only.
-    <span className='ml-1.5 inline-flex h-[1lh] items-center align-top'>
+    // up at one size only. Of no width, the pencil hung after it: hidden until the pointer comes, it must never push
+    // itself onto a line of its own under a title that fills its last line, leaving that line looking empty.
+    <span className='relative inline-block h-[1lh] w-0 align-top'>
       <button
         type='button'
         aria-hidden='true'
         tabIndex={-1}
         title={label}
-        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground [header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        className='absolute top-1/2 left-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground [header:hover_&]:opacity-100 [&_svg]:size-3.5'
         onClick={onEdit}
       >
         <PencilIcon />

@@ -14,6 +14,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Select,
@@ -54,7 +55,12 @@ const mailboxLabel = ({ displayName, address }: Mailbox) =>
   `${displayName} <${address}>`;
 
 /** Route `/settings/web-form`: whether the public form is open, and which mailbox answers from it. */
-export default function WebFormPage(): ReactElement {
+export default function WebFormPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over a page under Service > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.webForm' },
@@ -66,7 +72,7 @@ export default function WebFormPage(): ReactElement {
   );
   const failure = setting.error ?? mailboxes.error;
   return (
-    <PageContainer>
+    <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
       <PageHeader
         compact
         media={<ChannelTile source='form' />}

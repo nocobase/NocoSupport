@@ -73,6 +73,7 @@ function channelGroupsRoute(
   provider: 'feishu' | 'slack' | 'discord' | 'teams',
   icon: NonNullable<AppClientRouteDefinition['navigation']>['icon'],
   componentLoader: () => Promise<{ default: () => ReactElement }>,
+  settingsLoader: () => Promise<{ default: () => ReactElement }>,
 ): AppClientRouteDefinition {
   const name = `${provider}Groups`;
   return {
@@ -97,6 +98,16 @@ function channelGroupsRoute(
         breadcrumb: { title: 'imChannel.bind' },
         componentLoader: () =>
           import('./pages/support/channel-groups/binding.js'),
+      },
+      // The channel's settings in a drawer over the page, as its settings page shows them.
+      {
+        name: `${name}Settings`,
+        path: 'settings',
+        authz: {
+          resource: { type: 'settings', id: `support.${provider}` },
+          action: 'read',
+        },
+        componentLoader: settingsLoader,
       },
       // A group's company in a drawer over the page, showing what its page shows.
       {
@@ -1318,6 +1329,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () =>
           import('./pages/support/form-requests/detail.js'),
       },
+      // The web form's settings in a drawer over the requests, as its settings page shows them.
+      {
+        name: 'formRequestsSettings',
+        path: 'settings',
+        authz: {
+          resource: { type: 'settings', id: 'support.webForm' },
+          action: 'read',
+        },
+        componentLoader: () =>
+          import('./pages/support/web-form/settings-drawer.js'),
+      },
     ],
   },
   {
@@ -1338,6 +1360,54 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         authz: 'skip',
         componentLoader: () => import('./pages/support/mail/pending-detail.js'),
       },
+      // The support mailboxes in a drawer over pending mail, as their settings page shows them, adding and editing a
+      // mailbox over it as there.
+      {
+        name: 'pendingMailSettings',
+        path: 'settings',
+        authz: {
+          resource: { type: 'settings', id: 'support.mailboxes' },
+          action: 'read',
+        },
+        componentLoader: () =>
+          import('./pages/support/mail/settings-drawer.js'),
+        children: [
+          {
+            name: 'pendingMailSettingsMailboxNew',
+            path: 'new',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'mail.addMailbox' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-editor.js'),
+          },
+          {
+            name: 'pendingMailSettingsMailboxEdit',
+            path: ':mailboxId/edit',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'mail.editMailbox' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-editor.js'),
+            children: [
+              {
+                name: 'pendingMailSettingsMailboxServerEdit',
+                path: 'server/:serverId',
+                authz: {
+                  resource: { type: 'settings', id: 'support.mailboxes' },
+                  action: 'connect',
+                },
+                componentLoader: () =>
+                  import('./pages/support/mail/mail-server-dialog.js'),
+              },
+            ],
+          },
+        ],
+      },
     ],
   },
   // Each group channel's groups (Feishu groups, Slack, Discord and Teams channels), one entry per channel under
@@ -1348,21 +1418,25 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     'feishu',
     FeishuGroupsMark,
     () => import('./pages/support/channel-groups/feishu.js'),
+    () => import('./pages/support/feishu/settings-drawer.js'),
   ),
   channelGroupsRoute(
     'slack',
     SlackGroupsMark,
     () => import('./pages/support/channel-groups/slack.js'),
+    () => import('./pages/support/slack/settings-drawer.js'),
   ),
   channelGroupsRoute(
     'discord',
     DiscordGroupsMark,
     () => import('./pages/support/channel-groups/discord.js'),
+    () => import('./pages/support/discord/settings-drawer.js'),
   ),
   channelGroupsRoute(
     'teams',
     TeamsGroupsMark,
     () => import('./pages/support/channel-groups/teams.js'),
+    () => import('./pages/support/teams/settings-drawer.js'),
   ),
   {
     // One entry for the systems whose items tasks follow (.agents/rules/shell.md), as Channels is for where tickets come from:

@@ -11,8 +11,6 @@ import { useListData } from '#hooks/use-list-data';
 
 import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { ChannelTile } from '../channels/channel-tile.js';
-import { SetupGuide } from '../setup-guide.js';
-import type { SetupGroup } from '../setup-guide.js';
 import { useRefreshGroupChannels } from './channels.js';
 import { useGroupFilters } from './filters.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
@@ -36,11 +34,8 @@ const KIND_CHANNELS: ReadonlySet<ImGroupProvider> = new Set([
  */
 export function ChannelGroupsPage({
   provider,
-  guide,
 }: {
   readonly provider: ImGroupProvider;
-  /** How a group of this channel is set up, shown above its groups. */
-  readonly guide?: SetupGroup;
 }): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
@@ -78,22 +73,10 @@ export function ChannelGroupsPage({
                 keyword={filters.keyword}
                 onClear={filters.clear}
               />
-              <ChannelSettingsLink
-                to={`/settings/${provider}`}
-                settings={`support.${provider}`}
-              />
+              <ChannelSettingsLink settings={`support.${provider}`} />
             </>
           }
         />
-        {guide && groups.data ? (
-          // How a customer's group is set up, before the groups: open until there is one.
-          <SetupGuide
-            standalone
-            defaultOpen={!groups.data.data.length}
-            title={guide.title}
-            steps={guide.steps}
-          />
-        ) : null}
         {/* The filters applied, at the top of the list. */}
         <AppliedFiltersBar
           dimensions={filters.dimensions}
@@ -105,6 +88,12 @@ export function ChannelGroupsPage({
           editable={can.can}
           base={base}
           showKind={showKind}
+          // Feishu's are groups; Slack's, Discord's and Teams' are channels.
+          nameLabel={t(
+            provider === 'feishu'
+              ? 'imChannel.fields.groupName'
+              : 'imChannel.fields.channelName',
+          )}
           rows={filters.rows}
           filtered={filters.filtered}
           onClearFilters={filters.clear}

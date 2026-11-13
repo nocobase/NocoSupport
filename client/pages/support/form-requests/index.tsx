@@ -177,10 +177,7 @@ export default function FormRequestsPage(): ReactElement {
                   </Link>
                 ))}
               </nav>
-              <ChannelSettingsLink
-                to='/settings/web-form'
-                settings='support.webForm'
-              />
+              <ChannelSettingsLink settings='support.webForm' />
             </>
           }
         />

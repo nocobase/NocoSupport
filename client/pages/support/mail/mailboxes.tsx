@@ -25,11 +25,17 @@ import { Spinner } from '#components/ui/spinner';
 import { StatusBadge } from '#components/status-badge';
 import { useListData } from '#hooks/use-list-data';
 import { ChannelTile } from '../channels/channel-tile.js';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { Mailbox } from './types.js';
-export default function MailboxesPage() {
+export default function MailboxesPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over pending mail (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}) {
   const { t } = useTranslation();
   const location = useLocation();
   const mailReason = useMailReason();
@@ -171,7 +177,7 @@ export default function MailboxesPage() {
   ];
   return (
     <>
-      <PageContainer>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
         <PageHeader
           compact
           media={<ChannelTile source='email' />}

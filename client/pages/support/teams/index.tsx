@@ -7,6 +7,7 @@ import { type ReactElement, useState } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Field,
@@ -40,7 +41,12 @@ const FORM_ID = 'teams-app-form';
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Route `/settings/teams`: the bot this deployment connects, and which channel is which company. */
-export default function TeamsPage(): ReactElement {
+export default function TeamsPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over a page under Service > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.teams' },
@@ -49,7 +55,7 @@ export default function TeamsPage(): ReactElement {
   const app = useListData<{ data: TeamsApp }>('supportTeams');
   return (
     <>
-      <PageContainer>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
         <PageHeader
           compact
           media={<ChannelTile source='teams' />}

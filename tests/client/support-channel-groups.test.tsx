@@ -117,21 +117,21 @@ it('lists one channel’s groups under its own name, with what waits; reading is
   ).toBe(false);
 });
 
-it('shows how a Feishu group is set up, open until there is one, and links to the settings for who may read them', async () => {
+it('links to the settings, in a drawer over the page, for who may read them, with no setup guide of its own', async () => {
   await setup(
     { ...reader, 'settings:support.feishu': ['read'] },
     { feishu: [] },
     '/channel-groups/feishu',
   );
-  const guide = await screen.findByRole('button', {
-    name: /Connect a customer’s group/,
-  });
-  expect(guide.getAttribute('aria-expanded')).toBe('true');
   expect(
     (await screen.findByRole('button', { name: 'Settings' }))
       .closest('a')
       ?.getAttribute('href'),
-  ).toContain('/settings/feishu');
+  ).toContain('/channel-groups/feishu/settings');
+  // How a customer's group is set up is told in the channel's settings, not over its groups.
+  expect(
+    screen.queryByRole('button', { name: /Connect a customer’s group/ }),
+  ).toBeNull();
 });
 
 it('offers no settings link to someone who may not read them', async () => {

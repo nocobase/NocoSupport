@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Select,
@@ -42,7 +43,12 @@ import type { FeishuApp } from './types.js';
 const FORM_ID = 'feishu-app-form';
 
 /** Route `/settings/feishu`: the app this deployment connects, and which group is which company. */
-export default function FeishuPage(): ReactElement {
+export default function FeishuPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over a page under Service > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.feishu' },
@@ -51,7 +57,7 @@ export default function FeishuPage(): ReactElement {
   const app = useListData<{ data: FeishuApp }>('supportFeishu');
   return (
     <>
-      <PageContainer>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
         <PageHeader
           compact
           media={<ChannelTile source='feishu' />}

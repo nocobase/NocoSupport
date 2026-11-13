@@ -327,10 +327,7 @@ export default function PendingMailPage(): ReactElement {
                   </Link>
                 ))}
               </nav>
-              <ChannelSettingsLink
-                to='/settings/support-mailboxes'
-                settings='support.mailboxes'
-              />
+              <ChannelSettingsLink settings='support.mailboxes' />
             </>
           }
         />

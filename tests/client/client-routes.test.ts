@@ -279,8 +279,19 @@ describe('app client routes', () => {
       // The catalog and the tags head System settings (their navigation order), before the template's pages.
       { name: 'formRequests', authorizedAs: 'settings:support.formRequests' },
       ...skipped(['formRequestDetail']),
+      // A Channels page's settings open in a drawer over it, under the settings' own item.
+      {
+        name: 'formRequestsSettings',
+        authorizedAs: 'settings:support.webForm',
+      },
       { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
       ...skipped(['pendingMailDetail']),
+      ...[
+        'pendingMailSettings',
+        'pendingMailSettingsMailboxNew',
+        'pendingMailSettingsMailboxEdit',
+        'pendingMailSettingsMailboxServerEdit',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
       // Service → Channels: each group channel's groups, under their own item rather than each channel's, with a
       // group's company in a drawer over the page, as a company opens elsewhere.
       ...['feishu', 'slack', 'discord', 'teams'].flatMap((channel) => [
@@ -288,6 +299,10 @@ describe('app client routes', () => {
           name,
           authorizedAs: 'settings:support.imGroups',
         })),
+        {
+          name: `${channel}GroupsSettings`,
+          authorizedAs: `settings:support.${channel}`,
+        },
         ...[
           `${channel}GroupsCompany`,
           ...companyTabs(`${channel}GroupsCompany`),

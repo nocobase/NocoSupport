@@ -131,7 +131,7 @@ const zhCN: AppResource = {
   feishu: {
     title: '飞书 / Lark',
     description:
-      '客户在话题群里发新话题就能提交工单（普通群里要 @机器人），在话题里继续沟通，客服在工单里回复。',
+      '客户在话题群里发新话题就能提交工单（对话群里要 @机器人），在话题里继续沟通，客服在工单里回复。',
     connection: '连接',
     appId: 'App ID',
     appSecret: 'App Secret',
@@ -194,6 +194,8 @@ const zhCN: AppResource = {
     filters: { waiting: '有待处理消息', failed: '有发送失败的消息' },
     fields: {
       name: '名称',
+      groupName: '群名称',
+      channelName: '频道名称',
       kind: '类型',
       company: '公司',
       contact: '默认联系人',
@@ -1687,7 +1689,7 @@ const zhCN: AppResource = {
     },
     feishu: {
       description:
-        '在绑定公司的飞书或 Lark 话题群里发新话题就能提交工单，普通群里要 @机器人。',
+        '在绑定公司的飞书或 Lark 话题群里发新话题就能提交工单，对话群里要 @机器人。',
       summary_one: '{{count}} 个群已绑定公司。',
       summary_other: '{{count}} 个群已绑定公司。',
     },

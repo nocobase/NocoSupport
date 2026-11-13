@@ -48,6 +48,7 @@ export function ImGroupsSection({
   title,
   hint,
   showKind = true,
+  nameLabel,
   bare = false,
   rows,
   filtered = false,
@@ -61,6 +62,8 @@ export function ImGroupsSection({
   readonly hint?: string;
   /** Whether internal and external mean anything here. */
   readonly showKind?: boolean;
+  /** The first column's title, when "Name" says too little: a group's name, or a channel's. */
+  readonly nameLabel?: string;
   /** The table alone, without the card and its heading: the page's own content. */
   readonly bare?: boolean;
   /** The groups to show, when a page filters them; every group otherwise. */
@@ -133,7 +136,7 @@ export function ImGroupsSection({
   const columns: ColumnDef<ImGroup>[] = [
     {
       id: 'name',
-      header: t('imChannel.fields.name'),
+      header: nameLabel ?? t('imChannel.fields.name'),
       cell: ({ row }) => (
         <span className='font-medium'>{nameOf(row.original)}</span>
       ),

@@ -141,7 +141,7 @@ const enUS = {
   feishu: {
     title: 'Lark / Feishu',
     description:
-      'Customers open a ticket with a new topic in a topic group, or by mentioning the bot in an ordinary group, and carry on in its thread; support replies from the ticket.',
+      'Customers open a ticket with a new topic in a topic group, or by mentioning the bot in a chat group, and carry on in its thread; support replies from the ticket.',
     connection: 'Connection',
     appId: 'App ID',
     appSecret: 'App Secret',
@@ -206,6 +206,8 @@ const enUS = {
     filters: { waiting: 'Has waiting messages', failed: 'Has failed messages' },
     fields: {
       name: 'Name',
+      groupName: 'Group name',
+      channelName: 'Channel name',
       kind: 'Type',
       company: 'Company',
       contact: 'Default contact',
@@ -1823,7 +1825,7 @@ const enUS = {
     },
     feishu: {
       description:
-        'Start a topic in a Lark or Feishu topic group bound to a company to open a ticket, or mention the bot in an ordinary group.',
+        'Start a topic in a Lark or Feishu topic group bound to a company to open a ticket, or mention the bot in a chat group.',
       summary_one: '{{count}} group bound to a company.',
       summary_other: '{{count}} groups bound to a company.',
     },

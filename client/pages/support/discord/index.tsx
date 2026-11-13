@@ -6,6 +6,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Field,
@@ -36,7 +37,12 @@ const FORM_ID = 'discord-app-form';
 const ROLE_ID = /^\d{17,20}$/;
 
 /** Route `/settings/discord`: the bot this deployment connects, and which channel is which company. */
-export default function DiscordPage(): ReactElement {
+export default function DiscordPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over a page under Service > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.discord' },
@@ -45,7 +51,7 @@ export default function DiscordPage(): ReactElement {
   const app = useListData<{ data: DiscordApp }>('supportDiscord');
   return (
     <>
-      <PageContainer>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
         <PageHeader
           compact
           media={<ChannelTile source='discord' />}

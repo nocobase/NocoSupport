@@ -6,6 +6,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { ChannelTile } from '../channels/channel-tile.js';
 import {
   Field,
@@ -33,7 +34,12 @@ import type { SlackApp } from './types.js';
 const FORM_ID = 'slack-app-form';
 
 /** Route `/settings/slack`: the app this deployment connects, and which channel is which company. */
-export default function SlackPage(): ReactElement {
+export default function SlackPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over a page under Service > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.slack' },
@@ -42,7 +48,7 @@ export default function SlackPage(): ReactElement {
   const app = useListData<{ data: SlackApp }>('supportSlack');
   return (
     <>
-      <PageContainer>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
         <PageHeader
           compact
           media={<ChannelTile source='slack' />}
