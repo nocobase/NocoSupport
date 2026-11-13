@@ -281,6 +281,8 @@ export function ImGroupsSection({
           columns={columns}
           data={request.data?.data ?? []}
           pagination={false}
+          // On its page it is the page's list, ruled as the mail list is; in a settings card it keeps its frame.
+          variant={bare ? 'ruled' : 'framed'}
           // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.
           onRowClick={editable ? (row) => openBinding(row.original) : undefined}
         />

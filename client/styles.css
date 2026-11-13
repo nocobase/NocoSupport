@@ -591,6 +591,49 @@ label:has(> .sr-only:focus-visible),
   color: var(--primary);
 }
 
+/* A ruled table (DataTable variant='ruled') reads as the ruled-row lists:
+   titles small and muted on the page's ground over their rule, every row
+   ruled beneath, the last too, tinted under the pointer, and the first and
+   last columns in from the page's edges by the page's own padding. */
+[data-table-variant='ruled'] [data-slot='table-header'] {
+  background: transparent;
+}
+[data-table-variant='ruled'] [data-slot='table-head'] {
+  height: auto;
+  padding-block: calc(var(--spacing) * 3) calc(var(--spacing) * 2);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 500;
+}
+[data-table-variant='ruled'] [data-slot='table-body'] [data-slot='table-row'] {
+  border-bottom-width: 1px;
+}
+[data-table-variant='ruled']
+  [data-slot='table-row'][class~='hover:bg-muted/50']:hover:not(
+    [data-state='selected']
+  ) {
+  background: var(--tint);
+}
+[data-table-variant='ruled']
+  :is([data-slot='table-head'], [data-slot='table-cell']):first-child {
+  padding-left: calc(var(--spacing) * 6);
+}
+[data-table-variant='ruled']
+  :is([data-slot='table-head'], [data-slot='table-cell']):last-child {
+  padding-right: calc(var(--spacing) * 6);
+}
+@media (width >= 48rem) {
+  [data-table-variant='ruled']
+    :is([data-slot='table-head'], [data-slot='table-cell']):first-child {
+    padding-left: calc(var(--spacing) * 8);
+  }
+  [data-table-variant='ruled']
+    :is([data-slot='table-head'], [data-slot='table-cell']):last-child {
+    padding-right: calc(var(--spacing) * 8);
+  }
+}
+
 /* A card's frame in the general border, as every other line: the card
    primitive and the plugins' copies draw their ring at a tenth of the
    foreground. Matched by that class, so a card given another ring colour

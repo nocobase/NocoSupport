@@ -83,6 +83,12 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly emptyAction?: ReactNode;
   readonly className?: string;
   /**
+   * `ruled` draws the table as the ruled-row lists are (`list-row-styles.ts`), for a table that is a page's own list:
+   * no frame, small muted titles over a rule, and rules between rows reaching the page's edges, with the content in
+   * line with the page's heading. `framed` (the default) is the bordered table, as inside a card.
+   */
+  readonly variant?: 'framed' | 'ruled';
+  /**
    * The list's search box. It leads the toolbar row and takes its remaining width, on phones as on desktop
    * (mobile.md M4.1).
    */
@@ -252,6 +258,7 @@ export function DataTable<TData, TValue = unknown>({
   columns,
   data,
   className,
+  variant = 'framed',
   toolbar,
   emptyMessage,
   pagination = true,
@@ -530,7 +537,16 @@ export function DataTable<TData, TValue = unknown>({
           ) : null}
         </div>
       ) : (
-        <div className='relative overflow-hidden rounded-lg border'>
+        <div
+          // The ruled table's look is in styles.css, beside the shared table rules it overrides, which are unlayered.
+          data-table-variant={variant}
+          className={
+            variant === 'ruled'
+              ? // Drawn up toward what is above it, as the ruled lists' title row is (`RowTitles`).
+                'relative -mx-6 md:-mx-8 md:-mt-4'
+              : 'relative overflow-hidden rounded-lg border'
+          }
+        >
           {/* A retry after a refresh failure is announced by its own toolbar button. */}
           <RefreshIndicator
             pending={Boolean(loading && showRows && state !== 'refresh-failed')}
@@ -568,7 +584,10 @@ export function DataTable<TData, TValue = unknown>({
               ))}
             </TableHeader>
             {/* Rows on white, whatever the page behind: a list reads as one surface (application change). */}
-            <TableBody ref={bodyRef} className='bg-card'>
+            <TableBody
+              ref={bodyRef}
+              className={variant === 'ruled' ? undefined : 'bg-card'}
+            >
               {showFeedback ? (
                 <TableRow>
                   <TableCell
