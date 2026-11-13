@@ -1886,9 +1886,9 @@ const enUS = {
         'The ticket, task and approval workflows, and every run of them.',
       attachments: 'What files may be attached, and every file that has been.',
       channels:
-        'Where tickets come in: mailboxes, chat apps, the web form and the API.',
+        'How customers send tickets: email, chat apps, the web form, the API and more.',
       integrations:
-        'Other systems tasks open or follow items in, such as GitHub issues.',
+        'Connect GitHub, Linear, Jira and more, to open or follow their issues from tasks.',
       helpCenter:
         'Open the Public knowledge space as a help center anyone can read, and its address.',
       agent:

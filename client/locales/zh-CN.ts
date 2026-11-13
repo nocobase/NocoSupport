@@ -1742,8 +1742,9 @@ const zhCN: AppResource = {
       assignmentRules: '按公司、服务、来源或标签决定新工单分给谁。',
       workflows: '工单、任务和审批的工作流，以及每次运行记录。',
       attachments: '允许上传哪些文件，以及已上传的所有文件。',
-      channels: '工单从哪里进来：邮箱、聊天应用、网页表单和 API。',
-      integrations: '任务新建或跟随事项的外部系统，例如 GitHub issue。',
+      channels: '客户提交工单的方式：邮件、聊天应用、网页表单、API 等。',
+      integrations:
+        '连接 GitHub、Linear、Jira 等工具，在任务里新建或跟进其中的事项。',
       helpCenter: '把公开知识空间开放为任何人可读的帮助中心，以及它的地址。',
       agent: '哪些 Agent 处理工单、使用哪个模型、可以做什么。',
       models: 'Agent 调用的 AI 模型服务及其密钥。',
