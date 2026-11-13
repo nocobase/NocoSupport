@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { tabLinkClassName } from '#components/tab-link';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 
 /**
@@ -37,20 +37,30 @@ export function WorkflowManagementLayout({
       {!detail && (
         <>
           <PageHeader title={title} description={description} />
-          <Tabs
-            value={tab}
-            onValueChange={(value) => onTabChange(value as WorkflowTab)}
+          {/* Application change: the tabs as the application's list and record pages draw their views (`tab-link.ts`),
+              ghost buttons over a rule, rather than the registry's line tabs. */}
+          <nav
+            aria-label={title}
+            className='flex flex-wrap gap-1 border-b pb-2'
           >
-            <TabsList variant='line'>
-              {labels.presets ? (
-                <TabsTrigger value='presets'>{labels.presets}</TabsTrigger>
-              ) : null}
-              <TabsTrigger value='definitions'>
-                {labels.definitions}
-              </TabsTrigger>
-              <TabsTrigger value='executions'>{labels.executions}</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            {(
+              [
+                ...(labels.presets ? (['presets'] as const) : []),
+                'definitions',
+                'executions',
+              ] as const
+            ).map((item) => (
+              <button
+                key={item}
+                type='button'
+                aria-current={item === tab ? 'page' : undefined}
+                className={tabLinkClassName()}
+                onClick={() => onTabChange(item)}
+              >
+                {labels[item]}
+              </button>
+            ))}
+          </nav>
         </>
       )}
       {children}
