@@ -198,6 +198,7 @@ test('a request only waits: no ticket, no mail, and the answer does not reveal w
   for (const bad of [
     asking('not-an-address'),
     asking('a@example.test', { title: '' }),
+    asking('a@example.test', { company: ' ' }),
     asking('a@example.test', { description: 'x'.repeat(10_001) }),
     asking('a@example.test', { extra: 'field' }),
   ])

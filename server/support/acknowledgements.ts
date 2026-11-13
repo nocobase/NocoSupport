@@ -48,7 +48,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: '感谢您联系我们。我们已收到您的邮件，并为此创建了工单 #{{number}}。',
       webForm:
-        '感谢您联系我们。我们已收到您通过网页表单提交的请求，并为此创建了工单 #{{number}}。',
+        '感谢您联系我们。我们已收到您提交的请求，并为此创建了工单 #{{number}}。',
     },
     next: '我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会加到同一个工单里。',
     automatic: '这是一封自动确认邮件。',
@@ -59,7 +59,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Thank you for contacting us. We have received your message and opened ticket #{{number}} for it.',
       webForm:
-        'Thank you for contacting us. We have received the request you sent through our web form and opened ticket #{{number}} for it.',
+        'Thank you for contacting us. We have received your request and opened ticket #{{number}} for it.',
     },
     next: 'We will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.',
     automatic: 'This is an automatic confirmation.',
@@ -70,7 +70,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: '感謝您與我們聯絡。我們已收到您的郵件，並為此建立了工單 #{{number}}。',
       webForm:
-        '感謝您與我們聯絡。我們已收到您透過網頁表單提交的請求，並為此建立了工單 #{{number}}。',
+        '感謝您與我們聯絡。我們已收到您提交的請求，並為此建立了工單 #{{number}}。',
     },
     next: '我們會盡快處理，並透過郵件回覆您。如需補充說明或附件，直接回覆這封郵件即可，內容會加到同一個工單中。',
     automatic: '這是一封自動確認郵件。',
@@ -81,7 +81,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'お問い合わせいただきありがとうございます。メールを受け付け、チケット #{{number}} を作成しました。',
       webForm:
-        'お問い合わせいただきありがとうございます。Web フォームからのご依頼を受け付け、チケット #{{number}} を作成しました。',
+        'お問い合わせいただきありがとうございます。ご依頼を受け付け、チケット #{{number}} を作成しました。',
     },
     next: '内容を確認のうえ、メールでご返信いたします。補足やファイルを追加される場合は、このメールにご返信ください。同じチケットに追加されます。',
     automatic: 'このメールは自動送信による受付確認です。',
@@ -92,7 +92,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Gracias por ponerse en contacto con nosotros. Hemos recibido su mensaje y hemos abierto la incidencia #{{number}}.',
       webForm:
-        'Gracias por ponerse en contacto con nosotros. Hemos recibido la solicitud que envió a través de nuestro formulario web y hemos abierto la incidencia #{{number}}.',
+        'Gracias por ponerse en contacto con nosotros. Hemos recibido su solicitud y hemos abierto la incidencia #{{number}}.',
     },
     next: 'La revisaremos y le responderemos por correo electrónico. Para añadir detalles o archivos adjuntos, responda a este correo y se añadirán a la misma incidencia.',
     automatic: 'Esta es una confirmación automática.',
@@ -103,7 +103,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Obrigado por entrar em contato. Recebemos sua mensagem e abrimos o chamado #{{number}}.',
       webForm:
-        'Obrigado por entrar em contato. Recebemos a solicitação que você enviou pelo nosso formulário web e abrimos o chamado #{{number}}.',
+        'Obrigado por entrar em contato. Recebemos sua solicitação e abrimos o chamado #{{number}}.',
     },
     next: 'Vamos analisá-la e responder por e-mail. Para incluir detalhes ou anexos, responda a este e-mail e eles serão adicionados ao mesmo chamado.',
     automatic: 'Esta é uma confirmação automática.',
@@ -114,7 +114,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Merci de nous avoir contactés. Nous avons bien reçu votre message et ouvert le ticket #{{number}}.',
       webForm:
-        'Merci de nous avoir contactés. Nous avons bien reçu la demande envoyée depuis notre formulaire web et ouvert le ticket #{{number}}.',
+        'Merci de nous avoir contactés. Nous avons bien reçu votre demande et ouvert le ticket #{{number}}.',
     },
     next: 'Nous allons l’examiner et vous répondre par e-mail. Pour ajouter des précisions ou des pièces jointes, répondez à cet e-mail : elles seront ajoutées au même ticket.',
     automatic: 'Ceci est une confirmation automatique.',
@@ -125,7 +125,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'vielen Dank für Ihre Nachricht. Wir haben sie erhalten und das Ticket #{{number}} dafür angelegt.',
       webForm:
-        'vielen Dank für Ihre Anfrage über unser Webformular. Wir haben sie erhalten und das Ticket #{{number}} dafür angelegt.',
+        'vielen Dank für Ihre Anfrage. Wir haben sie erhalten und das Ticket #{{number}} dafür angelegt.',
     },
     next: 'Wir kümmern uns darum und antworten Ihnen per E-Mail. Für weitere Angaben oder Anhänge antworten Sie einfach auf diese E-Mail; sie werden demselben Ticket hinzugefügt.',
     automatic: 'Dies ist eine automatische Bestätigung.',
@@ -136,7 +136,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Cảm ơn bạn đã liên hệ với chúng tôi. Chúng tôi đã nhận được thư của bạn và tạo phiếu hỗ trợ #{{number}}.',
       webForm:
-        'Cảm ơn bạn đã liên hệ với chúng tôi. Chúng tôi đã nhận được yêu cầu bạn gửi qua biểu mẫu web và tạo phiếu hỗ trợ #{{number}}.',
+        'Cảm ơn bạn đã liên hệ với chúng tôi. Chúng tôi đã nhận được yêu cầu của bạn và tạo phiếu hỗ trợ #{{number}}.',
     },
     next: 'Chúng tôi sẽ xem xét và trả lời bạn qua email. Để bổ sung thông tin hoặc tệp đính kèm, hãy trả lời email này; nội dung sẽ được thêm vào cùng phiếu hỗ trợ.',
     automatic: 'Đây là email xác nhận tự động.',
@@ -147,7 +147,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Terima kasih telah menghubungi kami. Kami telah menerima pesan Anda dan membuat tiket #{{number}}.',
       webForm:
-        'Terima kasih telah menghubungi kami. Kami telah menerima permintaan yang Anda kirim melalui formulir web kami dan membuat tiket #{{number}}.',
+        'Terima kasih telah menghubungi kami. Kami telah menerima permintaan Anda dan membuat tiket #{{number}}.',
     },
     next: 'Kami akan menindaklanjutinya dan membalas melalui email. Untuk menambahkan detail atau lampiran, balas email ini dan semuanya akan ditambahkan ke tiket yang sama.',
     automatic: 'Ini adalah konfirmasi otomatis.',
@@ -158,7 +158,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: '문의해 주셔서 감사합니다. 보내 주신 메일을 받았으며 티켓 #{{number}}을(를) 생성했습니다.',
       webForm:
-        '문의해 주셔서 감사합니다. 웹 양식으로 보내 주신 요청을 받았으며 티켓 #{{number}}을(를) 생성했습니다.',
+        '문의해 주셔서 감사합니다. 보내 주신 요청을 받았으며 티켓 #{{number}}을(를) 생성했습니다.',
     },
     next: '내용을 확인한 후 이메일로 답변드리겠습니다. 추가 내용이나 첨부 파일이 있으면 이 메일에 회신해 주세요. 같은 티켓에 추가됩니다.',
     automatic: '이 메일은 자동으로 발송된 접수 확인입니다.',
@@ -169,7 +169,7 @@ const PARTS: Record<AckLanguage, Parts> = {
     received: {
       mail: 'Спасибо, что обратились к нам. Мы получили ваше сообщение и создали заявку #{{number}}.',
       webForm:
-        'Спасибо, что обратились к нам. Мы получили запрос, отправленный через веб-форму, и создали заявку #{{number}}.',
+        'Спасибо, что обратились к нам. Мы получили ваш запрос и создали заявку #{{number}}.',
     },
     next: 'Мы рассмотрим её и ответим вам по электронной почте. Чтобы добавить подробности или вложения, ответьте на это письмо — они будут добавлены в ту же заявку.',
     automatic: 'Это автоматическое подтверждение.',

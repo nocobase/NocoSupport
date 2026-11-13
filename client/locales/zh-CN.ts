@@ -1086,12 +1086,16 @@ const zhCN: AppResource = {
     ackContent: '邮件内容',
     address: '表单地址',
     addressHint: '可以从官网或帮助页面链接到这里。表单不支持上传附件。',
+    embed: '嵌入到网页',
+    embedFrameTitle: '联系客服',
+    embedHint:
+      '粘贴到你网站页面的 HTML 里，表单就会显示在那个位置；高度 900px 可按页面调整。嵌入后不显示 NocoSupport 标志，语言跟随访客的浏览器。',
     save: '保存',
     saved: '已保存',
     changed: '别人刚刚保存过，请刷新页面后再试。',
   },
   supportRequest: {
-    title: '联系支持',
+    title: '联系客服',
     description: '告诉我们你需要什么帮助。我们确认后会通过邮件回复你。',
     name: '姓名',
     email: '邮箱',

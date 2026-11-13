@@ -49,17 +49,36 @@ it('says so when the form is closed', async () => {
   expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
 });
 
+it('shows its logo at its own address, and none inside another site’s page', async () => {
+  await publicPage(true);
+  await screen.findByRole('button', { name: 'Send' });
+  expect(screen.getByRole('img', { name: enUS.app.title })).toBeTruthy();
+  cleanup();
+
+  // In a frame: another site's page is above it.
+  const top = Object.getOwnPropertyDescriptor(window, 'top');
+  Object.defineProperty(window, 'top', { configurable: true, value: {} });
+  try {
+    await publicPage(true);
+    await screen.findByRole('button', { name: 'Send' });
+    expect(screen.queryByRole('img', { name: enUS.app.title })).toBeNull();
+  } finally {
+    if (top) Object.defineProperty(window, 'top', top);
+  }
+});
+
 it('asks for what it needs, sends it, and says where the answer will go', async () => {
   const user = userEvent.setup();
   const api = await publicPage(true, (call) =>
     call.method === 'POST' ? { data: { received: true } } : undefined,
   );
   await user.click(await screen.findByRole('button', { name: 'Send' }));
-  expect(await screen.findAllByText('Fill this in')).toHaveLength(4);
+  expect(await screen.findAllByText('Fill this in')).toHaveLength(5);
   expect(sentBody(api)).toBeUndefined();
 
   await user.type(screen.getByLabelText(/Your name/), 'Sam');
   await user.type(screen.getByLabelText(/^Email/), 'sam');
+  await user.type(screen.getByLabelText(/^Company/), 'Acme');
   await user.type(screen.getByLabelText(/Subject/), 'Printer');
   await user.type(screen.getByLabelText(/How can we help/), 'It jams');
   await user.click(screen.getByRole('button', { name: 'Send' }));
@@ -70,10 +89,11 @@ it('asks for what it needs, sends it, and says where the answer will go', async 
   await user.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText('Thanks, we have your request')).toBeTruthy();
   expect(screen.getByText(/sam@acme\.test/)).toBeTruthy();
-  // No company given, and the field people never see left out.
+  // The field people never see left out.
   expect(sentBody(api)).toEqual({
     name: 'Sam',
     email: 'sam@acme.test',
+    company: 'Acme',
     title: 'Printer',
     description: 'It jams',
   });
@@ -86,6 +106,7 @@ it('keeps what was written when too much has come in', async () => {
   );
   await user.type(await screen.findByLabelText(/Your name/), 'Sam');
   await user.type(screen.getByLabelText(/^Email/), 'sam@acme.test');
+  await user.type(screen.getByLabelText(/^Company/), 'Acme');
   await user.type(screen.getByLabelText(/Subject/), 'Printer');
   await user.type(screen.getByLabelText(/How can we help/), 'It jams');
   await user.click(screen.getByRole('button', { name: 'Send' }));
@@ -168,11 +189,22 @@ it('will not open the form without a mailbox, and sends the version it read', as
     values: {
       enabled: true,
       mailboxId: 'm1',
-      // Never written yet: off, with the texts as shipped, which the server answers.
-      acknowledge: false,
+      // Never written yet: on, with the texts as shipped, which the server answers.
+      acknowledge: true,
       acks: {},
     },
   });
+});
+
+it('gives the embed code for the form’s address, folded until asked for', async () => {
+  const user = userEvent.setup();
+  await settings({ enabled: false, mailboxId: null }, []);
+  await user.click(
+    await screen.findByRole('button', { name: enUS.webForm.embed }),
+  );
+  expect(screen.getByLabelText(enUS.webForm.embed).textContent).toMatch(
+    /^<iframe src="http:\/\/[^"]+\/support-request" title="Contact support" /,
+  );
 });
 
 it('says what to do when there is no mailbox yet', async () => {

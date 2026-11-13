@@ -1146,6 +1146,10 @@ const enUS = {
     address: 'Address of the form',
     addressHint:
       'Link to this from your website or a help page. It takes no attachments.',
+    embed: 'Embed in a web page',
+    embedFrameTitle: 'Contact support',
+    embedHint:
+      'Paste this into the HTML of a page on your website to show the form there; change the 900px height to fit. Embedded, it shows without the NocoSupport logo, and follows the visitor’s browser language.',
     save: 'Save',
     saved: 'Saved',
     changed: 'Someone else saved this just now. Reload the page and try again.',

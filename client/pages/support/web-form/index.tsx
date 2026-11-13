@@ -1,12 +1,18 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronRightIcon, CopyIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Link, useHref } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 import {
   Field,
   FieldDescription,
@@ -53,6 +59,60 @@ interface Mailbox {
 
 const mailboxLabel = ({ displayName, address }: Mailbox) =>
   `${displayName} <${address}>`;
+
+/** The frame that shows the form inside another page, tall enough for it with no scroll bar of its own. */
+const embedCode = (address: string, title: string): string =>
+  `<iframe src="${address}" title="${title.replaceAll('"', '&quot;')}" style="width: 100%; height: 900px; border: 0"></iframe>`;
+
+/**
+ * How to show the form inside a page of one's own site, folded away until asked for: the code, wrapped so it reads
+ * whole, with its copy button and what to know about it.
+ */
+function EmbedCode({ code }: { readonly code: string }): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  return (
+    <Collapsible className='flex flex-col gap-2'>
+      <CollapsibleTrigger className='group/embed flex w-fit items-center gap-1 text-sm font-medium hover:text-primary'>
+        <ChevronRightIcon className='size-4 transition-transform group-data-[panel-open]/embed:rotate-90' />
+        {t('webForm.embed')}
+      </CollapsibleTrigger>
+      <CollapsibleContent className='flex flex-col gap-2'>
+        <div className='flex items-center gap-3 rounded-lg border bg-muted/40 py-2 pr-2 pl-3'>
+          <code
+            aria-label={t('webForm.embed')}
+            className='min-w-0 flex-1 font-mono text-xs break-all whitespace-pre-wrap'
+          >
+            {code}
+          </code>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => {
+              void copyText(code).then((success) => {
+                toaster.show({
+                  type: success ? 'success' : 'error',
+                  title: t(
+                    success
+                      ? 'apiClients.secret.copied'
+                      : 'apiClients.secret.copyFailed',
+                  ),
+                });
+              });
+            }}
+          >
+            <CopyIcon data-icon='inline-start' />
+            {t('apiClients.secret.copy')}
+          </Button>
+        </div>
+        <p className='text-sm text-muted-foreground'>
+          {t('webForm.embedHint')}
+        </p>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
 
 /** Where the link goes in the translated words, which are split there. */
 const LINK_MARK = '\u0000';
@@ -140,7 +200,7 @@ function Form({
   const [enabled, setEnabled] = useState(setting.values.enabled);
   const [mailboxId, setMailboxId] = useState(setting.values.mailboxId);
   const [acknowledge, setAcknowledge] = useState(
-    setting.values.acknowledge ?? false,
+    setting.values.acknowledge ?? true,
   );
   // Every language's text, as shipped until someone changes one.
   const [acks, setAcks] = useState(setting.values.acks ?? {});
@@ -155,7 +215,7 @@ function Form({
         ? {
             enabled,
             mailboxId,
-            acknowledge: saved.acknowledge ?? false,
+            acknowledge: saved.acknowledge ?? true,
             acks: saved.acks ?? {},
           }
         : {
@@ -224,6 +284,18 @@ function Form({
       <form noValidate className={settingsCard} onSubmit={submit('form')}>
         <h2 className='text-base font-medium'>{t('webForm.formCard')}</h2>
         <FieldGroup className={twoColumnFields}>
+          {/* Whether it is open first: the rest is what it needs and where it is. */}
+          <Field orientation='horizontal'>
+            <Switch
+              id='web-form-enabled'
+              disabled={!editable}
+              checked={enabled}
+              onCheckedChange={setEnabled}
+            />
+            <FieldLabel htmlFor='web-form-enabled'>
+              {t('webForm.enabled')}
+            </FieldLabel>
+          </Field>
           <Field>
             <FieldLabel htmlFor='web-form-mailbox'>
               {t('webForm.mailbox')}
@@ -261,17 +333,12 @@ function Form({
             />
             <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
           </Field>
-          <Field orientation='horizontal'>
-            <Switch
-              id='web-form-enabled'
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor='web-form-enabled'>
-              {t('webForm.enabled')}
-            </FieldLabel>
-          </Field>
+          <EmbedCode
+            code={embedCode(
+              `${window.location.origin}${href}`,
+              t('webForm.embedFrameTitle'),
+            )}
+          />
         </FieldGroup>
         {saveRow('form')}
       </form>

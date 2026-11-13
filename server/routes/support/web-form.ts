@@ -62,7 +62,8 @@ const Params = z.object({ id: Id });
 const SubmitInput = z.strictObject({
   name: z.string().trim().min(1).max(120),
   email: z.email().max(320),
-  company: z.string().trim().max(255).optional(),
+  // Asked of everyone: support serves companies, and the request is matched to one before it becomes a ticket.
+  company: z.string().trim().min(1).max(255),
   title: z.string().trim().min(1).max(255),
   description: z.string().trim().min(1).max(10_000),
   website: z.string().max(255).optional().meta({

@@ -120,8 +120,9 @@ export const WebFormSettings = z.strictObject({
   /**
    * Whether a ticket made from the form sends whoever filled it in an acknowledgement with its number, from the form's
    * mailbox: the form's own, apart from the mailbox's for mail, which answers people who wrote rather than filled in.
+   * On until someone turns it off: whoever filled in the form otherwise hears nothing until a reply.
    */
-  acknowledge: z.boolean().default(false),
+  acknowledge: z.boolean().default(true),
   /** The one text kept before they were kept per language; read only until the form is saved again. */
   ack: z.string().max(10000).default(''),
   /** Its texts by language, `{{number}}` the ticket's number; one left out is as shipped. */
@@ -227,7 +228,7 @@ export const SETTINGS = {
     defaults: {
       enabled: false,
       mailboxId: null,
-      acknowledge: false,
+      acknowledge: true,
       ack: '',
       acks: {},
     } satisfies WebFormSettings,
