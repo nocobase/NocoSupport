@@ -38,6 +38,8 @@ export const DEMO_COLLECTIONS = [
   'supportMailThreads',
   'supportMailFollowers',
   'supportMailDeliveries',
+  // What the web form brought in: the requests behind its tickets and those waiting or set aside.
+  'supportFormRequests',
   'tasks',
   // The demo's GitHub connection, made only when there was none; removal leaves it if a real token replaced the demo's.
   'supportGithubApps',

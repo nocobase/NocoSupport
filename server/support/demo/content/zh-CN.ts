@@ -4326,6 +4326,215 @@ const content: DemoContent = {
         { at: 195.2, kind: 'pause', substatus: 'waitingCustomer' },
       ],
     },
+    // From the web form: answered by mail from the demo mailbox, as the form's tickets are.
+    {
+      key: 'formInvoiceExport',
+      company: 'huaxin',
+      contact: 'dengyuting',
+      title: '计费对账表导出 PDF 时金额列被截断',
+      description:
+        '月底对账导出 PDF，金额超过百万的行最后两位显示不全，页面上看是完整的。用的是专业版，打印模板是我们自己做的。',
+      priority: 'normal',
+      source: 'form',
+      form: { name: '邓婷', company: '华信通信' },
+      tags: ['modeling'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 260,
+      steps: [
+        {
+          at: 2,
+          kind: 'reply',
+          text: '邓工您好，是打印模板里金额列的宽度固定了。把该列宽度改成“自适应”，或把字号调小一号即可，修改步骤附在下面。',
+        },
+        {
+          at: 6,
+          kind: 'customer',
+          viaMail: true,
+          text: '改成自适应以后可以了，但表头和下面的数字没对齐。',
+        },
+        {
+          at: 7,
+          kind: 'reply',
+          text: '表头单元格也设成右对齐就能对齐，和数字列一致。',
+        },
+        {
+          at: 20,
+          kind: 'customer',
+          viaMail: true,
+          text: '对齐了，这个月的对账单已经导出发出去了，谢谢。',
+        },
+        { at: 20.5, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'formUpgradeQuote',
+      company: 'lvyuan',
+      contact: 'tanxiaoyu',
+      title: '咨询专业版升级到企业版的费用和需要多久',
+      description:
+        '我们准备在三个光伏电站推广，想了解从专业版升级到企业版的费用，升级要停机多久，数据会不会受影响。',
+      priority: 'low',
+      source: 'form',
+      // Typed in a hurry: the company as the site calls itself.
+      form: { name: '谭宇（现场）', company: '绿源光伏' },
+      tags: ['license'],
+      owner: 'supervisor',
+      createdBy: 'supervisor',
+      createdHoursAgo: 420,
+      // Waited for a colleague, who made it a ticket by hand.
+      claimedBy: 'supervisor',
+      steps: [
+        {
+          at: 3,
+          kind: 'reply',
+          text: '谭工您好，升级只需更换授权并重启服务，十分钟左右，数据不受影响。费用和部署方式我们的同事今天会单独发报价给您。',
+        },
+        {
+          at: 8,
+          kind: 'customer',
+          viaMail: true,
+          text: '三个电站的数据在同一个数据库里，升级要每个电站分别做吗？',
+        },
+        {
+          at: 9,
+          kind: 'reply',
+          text: '同一个部署只需升级一次，三个电站一起生效。',
+        },
+        {
+          at: 24,
+          kind: 'customer',
+          viaMail: true,
+          text: '报价收到了，我们内部走流程，下个月统一升级。',
+        },
+        { at: 25, kind: 'complete' },
+      ],
+    },
+    {
+      key: 'formLoginLocked',
+      company: 'renhe',
+      contact: 'chengkai',
+      title: '管理员账号密码输错几次后被锁，怎么解锁',
+      description:
+        '同事帮忙登录时输错了几次密码，现在管理员账号提示已锁定，其他管理员也不在，能怎么处理？',
+      priority: 'high',
+      source: 'form',
+      form: { name: '程凯', company: '仁和健康' },
+      tags: ['auth'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 600,
+      steps: [
+        {
+          at: 0.5,
+          kind: 'reply',
+          text: '程工您好，锁定 30 分钟后会自动解除；着急的话可以在服务器上执行解锁命令，命令和说明附在下面。',
+        },
+        {
+          at: 1,
+          kind: 'customer',
+          viaMail: true,
+          text: '用命令解开了，已经登录进去。能不能别让一个账号被别人试密码锁住？',
+        },
+        {
+          at: 1.5,
+          kind: 'reply',
+          text: '可以在安全设置里调高锁定前允许的错误次数，或给其他同事单独开管理员账号，避免共用。',
+        },
+        {
+          at: 3,
+          kind: 'customer',
+          viaMail: true,
+          text: '已经给同事单独开了账号，谢谢。',
+        },
+        { at: 3.5, kind: 'complete' },
+      ],
+    },
+    // Still open, as the history's two email tickets are: one waiting on the team, one waiting for the customer.
+    {
+      key: 'formDeviceImport',
+      company: 'kangrui',
+      contact: 'sunli',
+      title: '设备台账批量导入后，部分设备的使用科室是空的',
+      description:
+        '用 Excel 导入了 1200 多台设备，导入提示全部成功，但有 80 多台设备的“使用科室”是空的。Excel 里这些行的科室都填了，名称和系统里的科室一样。',
+      priority: 'high',
+      source: 'form',
+      form: { name: '孙立伟', company: '康瑞医疗器械' },
+      tags: ['datasource'],
+      owner: 'agentA',
+      createdBy: 'agentA',
+      createdHoursAgo: 230,
+      steps: [
+        {
+          at: 3,
+          kind: 'reply',
+          text: '孙工您好，已收到。请把导入用的 Excel 和几台科室为空的设备编号回复给我们，我们对一下科室名称的匹配。',
+        },
+        {
+          at: 20,
+          kind: 'customer',
+          viaMail: true,
+          text: 'Excel 已附上，科室为空的设备编号是 KR-EQ-0412、KR-EQ-0587、KR-EQ-0903，都在“检验科”下面。',
+        },
+        {
+          at: 24,
+          kind: 'note',
+          text: '“检验科”在系统里有两条：一条已停用，一条在用。导入按名称匹配时取到了停用的那条，关联被过滤掉。需要确认导入的匹配规则能否只取在用的记录。',
+        },
+        {
+          at: 26,
+          kind: 'reply',
+          text: '原因是系统里有两个“检验科”，其中一个已停用，导入按名称匹配到了停用的那个。我们在确认导入能否只匹配在用的科室，有结论后告诉您；这期间可以先把停用的那条改个名字再重新导入这 80 多行。',
+        },
+        { at: 30, kind: 'participants', add: ['supervisor'] },
+        {
+          at: 220,
+          kind: 'customer',
+          viaMail: true,
+          text: '改名后重新导入，科室都有了。但其他几个基础表也有停用的重名记录，导入能不能直接只匹配在用的？我们下个月还要导两批。',
+        },
+      ],
+    },
+    {
+      key: 'formShiftExport',
+      company: 'xinghe',
+      contact: 'yangfan',
+      title: '门店排班表导出 Excel 后，日期列变成了一串数字',
+      description:
+        '排班表在页面上日期显示正常，导出 Excel 打开后日期列变成 46000 左右的数字。各门店店长都是用这份 Excel 发给店员的。',
+      priority: 'normal',
+      source: 'form',
+      form: { name: '杨帆', company: '星禾' },
+      tags: ['modeling'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 180,
+      steps: [
+        {
+          at: 2,
+          kind: 'reply',
+          text: '杨经理您好，这串数字是 Excel 的日期序号，说明导出的是日期值，只是单元格没有日期格式。请问排班日期在数据表里是“日期”字段还是文本字段？',
+        },
+        {
+          at: 9,
+          kind: 'customer',
+          viaMail: true,
+          text: '是日期字段。用 WPS 打开是正常的，用 Excel 打开才是数字。',
+        },
+        {
+          at: 11,
+          kind: 'note',
+          text: '导出时日期列没有写单元格格式，WPS 会按值猜成日期，Excel 不会。导出设置里可以给字段指定格式。',
+        },
+        {
+          at: 12,
+          kind: 'reply',
+          text: '在导出设置里给“排班日期”指定格式 yyyy-mm-dd 后再导出，用 Excel 打开就会显示成日期。您试一下，有问题回复这封邮件即可。',
+        },
+        { at: 12.2, kind: 'pause', substatus: 'waitingCustomer' },
+      ],
+    },
   ],
   tasks: [
     {
@@ -5481,6 +5690,37 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
   ],
   feishu: { botName: 'NocoBase 技术支持' },
   relayedCustomer: '客户来电：{{text}}',
+  formRequests: [
+    {
+      name: '刘洁',
+      email: 'liujie@chuyun.example',
+      company: '楚云物流',
+      title: '想了解 NocoBase 能不能对接我们现有的 WMS',
+      description:
+        '我们是第三方物流公司，现在用自己开发的 WMS。想用 NocoBase 做客户自助查询，能不能直接读我们的 MySQL？需要什么版本？',
+      hoursAgo: 5,
+      state: 'pending',
+    },
+    {
+      name: 'Kevin Wong',
+      email: 'kevin@harbourline.example',
+      company: 'Harbourline Logistics',
+      title: 'Self-hosted NocoBase on Kubernetes: is HA supported?',
+      description:
+        'We plan to run NocoBase on our own Kubernetes cluster with three replicas. Is that supported, and which edition do we need?',
+      hoursAgo: 30,
+      state: 'pending',
+    },
+    {
+      name: '推广',
+      email: 'promo@seo-growth.example',
+      title: '网站排名优化合作',
+      description: '贵司官网关键词排名靠后，我们提供包月优化服务，七天见效。',
+      hoursAgo: 52,
+      state: 'ignored',
+      decidedBy: 'agentA',
+    },
+  ],
   imGroups: [
     {
       key: 'zhongjianSupport',

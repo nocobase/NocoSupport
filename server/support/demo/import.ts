@@ -79,9 +79,11 @@ import {
   createDemoMailbox,
   type DemoThread,
   importMails,
+  openedByForm,
   openedByMail,
   recordSent,
 } from './mail.js';
+import { importFormRequests, openDemoWebForm } from './web-form.js';
 import {
   DEMO_EMAIL_DOMAIN,
   isDemoEmail,
@@ -359,6 +361,15 @@ export async function importDemo(
       context.now,
     ),
   );
+  // The web form answers from it too: opened on it, with what it brought in beside its tickets.
+  await database.transaction(async (connection) => {
+    await openDemoWebForm(connection, mailbox, staff.get('admin')!.userId);
+    await importFormRequests(connection, {
+      requests: content.formRequests,
+      now: context.now,
+      staff,
+    });
+  });
   const threads = new Map<string, DemoThread>();
 
   // Before the tickets too: those from a group came through the Feishu connection, the demo's where there was none.
@@ -1266,7 +1277,9 @@ async function createDemoTicket(
       tagIds: ticket.tags.map((key) => tags.get(key)!).filter(Boolean),
       ownerId: ticket.owner ? userOf(ticket.owner) : null,
       source:
-        ticket.source === 'email' || ticket.source === 'feishu'
+        ticket.source === 'email' ||
+        ticket.source === 'feishu' ||
+        ticket.source === 'form'
           ? ticket.source
           : portalUser
             ? 'portal'
@@ -1289,7 +1302,8 @@ async function createDemoTicket(
         : {}),
       // A ticket from mail was made as the support mailbox makes one: created by its customer when it went in on its
       // own, by the colleague who made it a ticket by hand otherwise.
-      ...(ticket.source === 'email'
+      // One from the web form likewise: by its customer from the known address, or by who made it one.
+      ...(ticket.source === 'email' || ticket.source === 'form'
         ? {
             createdBy: ticket.claimedBy
               ? { type: 'person' as const, id: userOf(ticket.claimedBy) }
@@ -1342,6 +1356,18 @@ async function createDemoTicket(
       entryId: str(first.id),
       at: created,
       claimedById: ticket.claimedBy ? userOf(ticket.claimedBy) : null,
+    });
+    refs.threads.set(ticket.key, thread);
+  } else if (ticket.source === 'form') {
+    // Its words are its description; the thread its replies go by starts from the form's acknowledgement.
+    thread = await openedByForm(connection, {
+      mailbox: refs.mailbox,
+      ticket,
+      ticketId: id,
+      number: Number((await ticketRow(connection, id)).number),
+      contact,
+      at: created,
+      decidedById: ticket.claimedBy ? userOf(ticket.claimedBy) : null,
     });
     refs.threads.set(ticket.key, thread);
   }

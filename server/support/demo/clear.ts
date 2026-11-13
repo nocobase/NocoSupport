@@ -35,6 +35,7 @@ import { DEMO_STUDIO_LOGIN } from '../../providers/support-studio/demo-gateway.j
 import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { FEISHU_DISCONNECTED } from '../../providers/support-feishu/service.js';
+import { readSetting, saveSetting } from '../settings.js';
 
 type Row = Record<string, unknown>;
 
@@ -280,6 +281,29 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'contactId',
       contacts,
     );
+    // The web form's requests: the demo's, and any a demo ticket came from.
+    await deleteWhere(connection, 'supportFormRequests', 'ticketId', tickets);
+    await deleteWhere(
+      connection,
+      'supportFormRequests',
+      'id',
+      tracked.supportFormRequests,
+    );
+    // A web form answering from the demo mailbox, whether the import opened it or an administrator pointed it there:
+    // closed, with no mailbox, as a new version of its settings, since the mailbox is going. One answering from a
+    // mailbox of the administrator's own stays.
+    const form = await readSetting(connection, 'webForm');
+    if (
+      form.values.mailboxId &&
+      tracked.supportMailboxes.includes(form.values.mailboxId)
+    )
+      await saveSetting(
+        connection,
+        'webForm',
+        { ...form.values, enabled: false, mailboxId: null },
+        form.version,
+        context.actorId,
+      );
     await deleteWhere(
       connection,
       'supportMailboxes',

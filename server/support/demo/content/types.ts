@@ -133,9 +133,15 @@ export interface DemoTicket {
   readonly priority: Priority;
   /**
    * `portal`: the contact submitted it and writes their messages themselves; it must be a portal contact. `feishu`: the
-   * contact opened a topic in `group`, which every customer message after it was written in.
+   * contact opened a topic in `group`, which every customer message after it was written in. `form`: the contact filled
+   * in the web form (`form` says what they typed), answered by mail from the demo mailbox, as the form is.
    */
-  readonly source: 'manual' | 'portal' | 'email' | 'feishu';
+  readonly source: 'manual' | 'portal' | 'email' | 'feishu' | 'form';
+  /**
+   * What a `form` ticket's person filled in besides its title and description, as they wrote it: the address is the
+   * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
+   */
+  readonly form?: { readonly name: string; readonly company?: string };
   /** The group a `feishu` ticket came from. */
   readonly group?: string;
   readonly tags: readonly string[];
@@ -375,4 +381,19 @@ export interface DemoContent {
    * colleague's note of what they said, `{{text}}` standing for it, as colleagues no longer write as the customer.
    */
   readonly relayedCustomer: string;
+  /** What the web form brought in that is not a ticket: waiting for a person, or set aside. */
+  readonly formRequests: readonly DemoFormRequest[];
+}
+
+/** A web form request that did not become a ticket, as the person filled it in. */
+export interface DemoFormRequest {
+  readonly name: string;
+  readonly email: string;
+  readonly company?: string;
+  readonly title: string;
+  readonly description: string;
+  readonly hoursAgo: number;
+  /** Waiting for a person, or set aside by `decidedBy` an hour after it came. */
+  readonly state: 'pending' | 'ignored';
+  readonly decidedBy?: StaffKey;
 }

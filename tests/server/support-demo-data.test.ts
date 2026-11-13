@@ -222,6 +222,42 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     approvals: zhCN.approvals.length,
     accounts: zhCN.staff.length + zhCN.contacts.filter((c) => c.portal).length,
   });
+  // The web form is open on the demo mailbox, with its tickets, what waits and what was set aside.
+  const webForm = (await send(lead, 'GET', '/supportSettings/webForm')).body
+    .data;
+  expect(webForm.values).toMatchObject({ enabled: true });
+  expect(webForm.values.mailboxId).toBeTruthy();
+  const formTickets = await send(
+    lead,
+    'GET',
+    '/tickets?source=form&pageSize=100',
+  );
+  expect(formTickets.body.data).toHaveLength(
+    zhCN.tickets.filter((ticket) => ticket.source === 'form').length,
+  );
+  const quote = zhCN.tickets.find((t) => t.key === 'formUpgradeQuote')!;
+  const quoteRow = formTickets.body.data.find(
+    (t: Body) => t.title === quote.title,
+  );
+  expect(
+    (await send(lead, 'GET', `/tickets/${String(quoteRow.id)}`)).body.data,
+  ).toMatchObject({
+    source: 'form',
+    hasMailThread: true,
+    form: { name: quote.form!.name, company: quote.form!.company },
+  });
+  const viewCount = async (view: string) =>
+    (await send(lead, 'GET', `/formRequests?view=${view}&page=1&pageSize=1`))
+      .body.meta.total as number;
+  expect(await viewCount('pending')).toBe(
+    zhCN.formRequests.filter((r) => r.state === 'pending').length,
+  );
+  expect(await viewCount('ignored')).toBe(
+    zhCN.formRequests.filter((r) => r.state === 'ignored').length,
+  );
+  expect(await viewCount('converted')).toBe(
+    zhCN.tickets.filter((t) => t.source === 'form').length,
+  );
   const emailTickets = await send(
     lead,
     'GET',
@@ -1021,8 +1057,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
         : { actorType: 'customer' },
     );
   }
+  // Their contacts' replies by mail joined them, as they join the web form's tickets, answered by mail too.
   expect(processed.filter((row) => row.outcome === 'added')).toHaveLength(
-    mailTickets
+    zhCN.tickets
+      .filter((t) => t.source === 'email' || t.source === 'form')
       .flatMap((t) => t.steps)
       .filter((step) => step.kind === 'customer' && step.viaMail).length,
   );
@@ -1136,6 +1174,19 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(cleared.error).toBeNull();
   expect(cleared.status).toBe('none');
   expect(cleared.counts.companies).toBe(0);
+  // The web form it opened is closed again, and what it brought in is gone.
+  expect(
+    await query().selectFrom('supportFormRequests').select('id').execute(),
+  ).toEqual([]);
+  const formAfter = await query()
+    .selectFrom('supportSettings')
+    .select('values')
+    .where('key', '=', 'webForm')
+    .executeTakeFirst();
+  expect(JSON.parse(String(formAfter?.values))).toMatchObject({
+    enabled: false,
+    mailboxId: null,
+  });
   // What the import gave the administrator goes with it, and only that.
   const after = (await administrator()).roleScopes.app;
   expect(after).toContain('root');

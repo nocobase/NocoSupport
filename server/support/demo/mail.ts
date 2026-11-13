@@ -210,6 +210,75 @@ export async function openedByMail(
   return { first: mail, last: mail };
 }
 
+/**
+ * A ticket the web form opened, as the support mailbox opens one from it: its request, made a ticket by itself from the
+ * known address or by hand by `decidedById`, the thread its replies go by with nothing to answer yet, and the form's
+ * acknowledgement. The customer's replies answer that acknowledgement, which the thread starts from.
+ */
+export async function openedByForm(
+  connection: DatabaseConnection,
+  input: {
+    mailbox: Row;
+    ticket: DemoTicket;
+    ticketId: string;
+    number: number;
+    contact: Row;
+    at: Date;
+    decidedById: string | null;
+  },
+): Promise<DemoThread> {
+  const { mailbox, ticket } = input;
+  const requestId = randomUUID();
+  await connection.repository('supportFormRequests').createOne({
+    values: {
+      id: requestId,
+      name: ticket.form?.name ?? str(input.contact.name),
+      email: str(input.contact.email),
+      company: ticket.form?.company ?? null,
+      title: ticket.title,
+      description: ticket.description,
+      clientAddress: null,
+      state: 'converted',
+      ticketId: input.ticketId,
+      decidedById: input.decidedById,
+      decidedAt: input.at,
+      createdAt: new Date(input.at.getTime() - 60_000),
+    },
+  });
+  await track(connection, 'supportFormRequests', [requestId]);
+  await connection.repository('supportMailThreads').createOne({
+    values: {
+      id: randomUUID(),
+      ticketId: input.ticketId,
+      mailboxId: str(mailbox.id),
+      subject: ticket.title,
+      // Nothing to answer yet: their first reply to our mail fills this in.
+      replyMessageId: '',
+    },
+  });
+  const ackAt = new Date(input.at.getTime() + 60_000);
+  await recordSent(connection, {
+    mailbox,
+    ticketId: input.ticketId,
+    entryId: null,
+    key: `ack:form:${requestId}`,
+    // The form's own acknowledgement, in the demo's own language, as its customers write.
+    text: completeAcks('webForm', {})['zh-CN'].replaceAll(
+      '{{number}}',
+      String(input.number),
+    ),
+    at: ackAt,
+    to: input.contact,
+  });
+  // What the customer will answer: the acknowledgement, from the mailbox to them.
+  const sent = message(mailbox, {
+    from: { name: str(mailbox.displayName), address: str(mailbox.address) },
+    subject: mailSubject(input.number, ticket.title),
+    at: ackAt,
+  });
+  return { first: sent, last: sent };
+}
+
 /** A customer's reply by mail on an email ticket, added to it by itself. */
 export async function addedByMail(
   connection: DatabaseConnection,
