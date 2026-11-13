@@ -584,8 +584,6 @@ function ApprovalForm({
   });
   const choices = previewPath ? preview.data?.data : undefined;
   const suggestedPerson = soleApprover(choices);
-  // Several approvers set: the applicant picks one of them, so the picker lists only them.
-  const offered = (choices?.approvers.length ?? 0) > 1 ? choices : undefined;
   // A setting-filled (or empty) approver follows the setting; a hand-picked one stays.
   const followsRules = values.approver.source !== 'manual';
   const shownApprover: Named | null = followsRules
@@ -919,40 +917,8 @@ function ApprovalForm({
         </Button>
       </span>
     );
-  else if (followsRules && suggestedPerson)
-    hint = <span>{t('approvals.approverHint.ruleInForm')}</span>;
-  else if (offered)
-    hint = (
-      <span>
-        {t('approvals.approverHint.choose', {
-          count: offered.approvers.length,
-        })}
-      </span>
-    );
-  else if (followsRules)
-    hint = <span>{t('approvals.approverHint.noRule')}</span>;
-  else
-    hint = (
-      <span className='inline-flex flex-wrap items-center gap-2'>
-        {t('approvals.approverHint.manual')}
-        {suggestedPerson &&
-        suggestedPerson.id !== values.approver.person?.id ? (
-          <Button
-            type='button'
-            variant='link'
-            size='sm'
-            className='h-auto p-0'
-            onClick={() =>
-              set('approver', { person: suggestedPerson, source: 'rule' })
-            }
-          >
-            {t('approvals.approverHint.useRule', {
-              name: suggestedPerson.name,
-            })}
-          </Button>
-        ) : null}
-      </span>
-    );
+  // Otherwise nothing: the picker offers only who may decide this item, so a name in it needs no explaining.
+  else hint = null;
 
   return (
     <form id={formId} noValidate onSubmit={(event) => void submit(event)}>

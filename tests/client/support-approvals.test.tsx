@@ -771,10 +771,15 @@ describe('new approval from a ticket', () => {
       within(dialog).getByLabelText(/Description/u),
       'Refund the March fee.',
     );
-    // The item's one configured approver fills the field once the item settles.
+    // The item's one configured approver fills the field once the item settles, with nothing said under it.
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('combobox', { name: /Approver/u }),
+      ).toHaveValue(wang.name),
+    );
     expect(
-      await within(dialog).findByText(enUS.approvals.approverHint.ruleInForm),
-    ).toBeInTheDocument();
+      within(dialog).queryByText(enUS.approvals.approverHint.rule),
+    ).not.toBeInTheDocument();
     // The picker offers only whom the setting names: submitting refuses anyone else.
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
@@ -824,12 +829,15 @@ describe('new approval from a ticket', () => {
     await userEvent.click(
       await screen.findByRole('option', { name: 'Refund' }),
     );
-    // None of them is chosen for the applicant: the field stays empty, and says how many there are to pick from.
-    expect(
-      await within(dialog).findByText(
-        enUS.approvals.approverHint.choose_other.replace('{{count}}', '2'),
+    // None of them is chosen for the applicant: the field stays empty, and its list holds only them.
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'approvalApprovers',
+          query: expect.objectContaining({ itemId: 'i-refund' }),
+        }),
       ),
-    ).toBeInTheDocument();
+    );
     expect(
       within(dialog).getByRole('combobox', { name: /Approver/u }),
     ).toHaveValue('');

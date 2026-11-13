@@ -60,6 +60,9 @@ export function ApprovalRow({
   const format = useApprovalFormat();
   // When it was asked for; a draft, not yet asked, when it was last written.
   const at = approval.submittedAt ?? approval.updatedAt;
+  const timeLabel = approval.submittedAt
+    ? t('approvals.fields.submittedAt')
+    : t('approvals.fields.updatedAt');
   const { ticket } = approval;
   return (
     <li
@@ -100,23 +103,24 @@ export function ApprovalRow({
         ) : null}
       </div>
       <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
-        <time
-          dateTime={at}
-          // Which time it is, said on hover: when it was submitted, or a draft's last save.
-          title={`${
-            approval.submittedAt
-              ? t('approvals.fields.submittedAt')
-              : t('approvals.fields.updatedAt')
-          } ${format.fullDateTime(at)}`}
-          className='shrink-0 whitespace-nowrap'
-        >
-          <span className='sr-only'>
-            {approval.submittedAt
-              ? t('approvals.fields.submittedAt')
-              : t('approvals.fields.updatedAt')}
-          </span>
-          {format.dateTime(at)}
-        </time>
+        {/* Which time it is, said on hover: when it was submitted, or a draft's last save. Above the link that fills the
+            row, so the hover reaches it. */}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <time
+                dateTime={at}
+                className='relative z-10 shrink-0 whitespace-nowrap'
+              />
+            }
+          >
+            <span className='sr-only'>{timeLabel}</span>
+            {format.dateTime(at)}
+          </TooltipTrigger>
+          <TooltipContent>
+            {timeLabel} {format.fullDateTime(at)}
+          </TooltipContent>
+        </Tooltip>
         {ticket ? (
           // Its ticket, which opens it: above the link that fills the row.
           <Link

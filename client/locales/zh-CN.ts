@@ -3576,17 +3576,12 @@ const zhCN: AppResource = {
     },
     approverHint: {
       rule: '按审批设置指定',
-      ruleInForm: '按审批设置自动指定',
       manual: '手动指定',
       atSubmit: '提交时按审批设置选定：{{name}}',
       rematch: '提交时会按最新的审批设置重新确定审批人。',
       none: '还没有审批人',
       matching: '正在读取审批设置…',
-      noRule: '这个事项没有设置审批人，请选择审批人。',
       ruleFailed: '没能读取审批设置。',
-      useRule: '改用审批设置（{{name}}）',
-      choose_one: '从这个事项设置的 {{count}} 位审批人中选择。',
-      choose_other: '从这个事项设置的 {{count}} 位审批人中选择。',
     },
     actions: {
       submit: '提交审批',

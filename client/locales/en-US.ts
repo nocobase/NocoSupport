@@ -3828,18 +3828,13 @@ const enUS = {
     },
     approverHint: {
       rule: 'Set by the approvers setting',
-      ruleInForm: 'Set by the approvers setting',
       manual: 'Picked by hand',
       atSubmit: 'Set by the approvers setting at submission: {{name}}',
       rematch:
         'The approver is settled again from the latest approvers setting at submission.',
       none: 'No approver yet',
       matching: 'Reading the approvers setting…',
-      noRule: 'No approver is set for this item: choose one.',
       ruleFailed: "Couldn't read the approvers setting.",
-      useRule: 'Use the approvers setting ({{name}})',
-      choose_one: 'Choose the approver set for this item.',
-      choose_other: 'Choose one of the {{count}} approvers set for this item.',
     },
     actions: {
       submit: 'Submit for approval',
