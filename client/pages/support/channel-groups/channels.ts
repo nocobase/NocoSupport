@@ -40,7 +40,11 @@ export function useGroupChannels(): readonly GroupChannel[] | undefined {
     refetchInterval: REFRESH_MS,
     staleTime: 15_000,
   });
-  return access.can && !query.error ? query.data?.data : undefined;
+  // An answer without its list (a proxy, an older server) reads as no channels rather than breaking the sidebar.
+  const channels = query.data?.data;
+  return access.can && !query.error && Array.isArray(channels)
+    ? channels
+    : undefined;
 }
 
 /** Each group channel's entry's count: the messages its page asks someone to deal with. */

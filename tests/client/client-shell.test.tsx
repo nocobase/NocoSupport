@@ -391,13 +391,19 @@ function renderApplication(
                   : // Tasks' count: my tasks still to do.
                     path === 'tasks'
                     ? { data: [], meta: { total: 0 } }
-                    : {
-                        data: {
-                          fallback: false,
-                          locale: 'en-US',
-                          requestedLocale: 'en-US',
-                        },
-                      },
+                    : // The group channels in use, each entry's count beside it: none here.
+                      path === 'supportImGroups/channels'
+                      ? { data: [] }
+                      : // Web form requests waiting, beside its entry: none.
+                        path === 'formRequests'
+                        ? { data: [], meta: { total: 0 } }
+                        : {
+                            data: {
+                              fallback: false,
+                              locale: 'en-US',
+                              requestedLocale: 'en-US',
+                            },
+                          },
           ),
       ),
   };

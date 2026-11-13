@@ -21,7 +21,7 @@ export function useFormRequestsBadge(): Readonly<Record<string, number>> {
   const query = useQuery({
     queryKey: FORM_REQUESTS_COUNT_KEY,
     queryFn: () =>
-      api.request<{ meta: { total: number } }>({
+      api.request<{ meta?: { total?: number } }>({
         path: 'formRequests',
         query: { view: 'pending', page: 1, pageSize: 1 },
       }),
@@ -39,7 +39,8 @@ export function useFormRequestsBadge(): Readonly<Record<string, number>> {
     },
     access.can,
   );
-  const total = access.can && !query.error ? (query.data?.meta.total ?? 0) : 0;
+  // An answer without its count (a proxy, an older server) reads as none rather than breaking the sidebar.
+  const total = access.can && !query.error ? (query.data?.meta?.total ?? 0) : 0;
   return useMemo(() => ({ formRequests: total }), [total]);
 }
 
