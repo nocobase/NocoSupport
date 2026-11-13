@@ -14,6 +14,11 @@ import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { InlineTitlePencil, InlineTitleText } from '../../inline-title.js';
+import {
+  nameLimit,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../../name-width.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import type { TaskDetail } from '../types.js';
 
@@ -32,10 +37,12 @@ function useTaskSave(
     record: task,
     onSaved,
     onNotFound,
+    // An empty title never reaches the server (`InlineTitleText` says so itself), so what it refuses is too long: held
+    // as a ticket's subject and description are.
     fieldMessage: (field) =>
       field === 'title'
-        ? t('tasks.detail.titleRequired')
-        : t('support.tooLong', { max: 30000 }),
+        ? t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX))
+        : t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
   });
 }
 

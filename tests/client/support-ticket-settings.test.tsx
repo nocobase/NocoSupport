@@ -242,8 +242,10 @@ describe('tags', () => {
     );
     const input = screen.getByRole('textbox', { name: enUS.tags.fields.name });
     await userEvent.clear(input);
-    // Twenty-one letters: ten and a half characters' width.
-    await userEvent.type(input, 'Twentyonelettersabcde{Enter}');
+    // Twenty-one letters: ten and a half characters' width, past the limit, so the counter shows, two letters as one.
+    await userEvent.type(input, 'Twentyonelettersabcde');
+    expect(screen.getByText('11 / 10')).toBeInTheDocument();
+    await userEvent.type(input, '{Enter}');
     expect(
       await screen.findByText(
         enUS.support.nameTooLong.replace('{{max}}', '10'),
@@ -395,8 +397,8 @@ describe('tags', () => {
     });
     expect(name).toHaveFocus();
     await userEvent.type(name, 'Outage');
-    // Counted as in Chinese, two letters as one: six letters are three of ten.
-    expect(within(dialog).getByText('3 / 10')).toBeInTheDocument();
+    // Within its limit the name shows no counter: one shows only past it.
+    expect(within(dialog).queryByText(/ \/ 10$/u)).not.toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByRole('textbox', {
         name: enUS.tags.customColor.code,

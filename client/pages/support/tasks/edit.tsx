@@ -6,18 +6,20 @@ import { useOutletContext } from 'react-router';
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '#components/ui/field';
+import { Field, FieldError, FieldGroup } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 
 import { DescriptionEditor } from '../attachments/description-editor.js';
+import { NameLabel } from '../name-input.js';
+import {
+  nameLimit,
+  nameWidth,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../name-width.js';
 import { changedRecord, statusOf, violatedFields } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -199,14 +201,17 @@ function EditForm({
       (title !== base.title || description !== (base.description ?? '')),
   );
 
+  // Held as a ticket's subject and description are, by width (`name-width.ts`).
   const titleError = (value: string): string | undefined =>
     !value.trim()
       ? t('tasks.form.titleRequired')
-      : value.length > 255
-        ? t('support.tooLong', { max: 255 })
+      : nameWidth(value) > TICKET_TITLE_MAX
+        ? t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX))
         : undefined;
   const descriptionError = (value: string): string | undefined =>
-    value.length > 30000 ? t('support.tooLong', { max: 30000 }) : undefined;
+    nameWidth(value) > REQUEST_TEXT_MAX
+      ? t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX))
+      : undefined;
 
   async function submit(): Promise<void> {
     if (!base) return;
@@ -262,10 +267,16 @@ function EditForm({
       } else if (statusOf(error) === 404) setGoneOnSave(true);
       else if (fields.includes('title')) {
         setChecking(true);
-        setErrors({ title: t('tasks.form.titleRequired') });
+        setErrors({
+          title: titleError(title) ?? t('tasks.form.titleRequired'),
+        });
       } else if (fields.includes('description')) {
         setChecking(true);
-        setErrors({ description: t('support.tooLong', { max: 30000 }) });
+        setErrors({
+          description:
+            descriptionError(description) ??
+            t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
+        });
       } else
         setErrors({
           root:
@@ -324,10 +335,14 @@ function EditForm({
           </Alert>
         ) : null}
         <Field data-invalid={errors.title ? true : undefined}>
-          <FieldLabel htmlFor={`${FORM_ID}-title`}>
+          <NameLabel
+            htmlFor={`${FORM_ID}-title`}
+            max={TICKET_TITLE_MAX}
+            value={title}
+          >
             {t('tasks.fields.title')}
             <RequiredMark />
-          </FieldLabel>
+          </NameLabel>
           <Input
             ref={titleRef}
             id={`${FORM_ID}-title`}
@@ -346,9 +361,13 @@ function EditForm({
           {errors.title ? <FieldError>{errors.title}</FieldError> : null}
         </Field>
         <Field data-invalid={errors.description ? true : undefined}>
-          <FieldLabel htmlFor={`${FORM_ID}-description`}>
+          <NameLabel
+            htmlFor={`${FORM_ID}-description`}
+            max={REQUEST_TEXT_MAX}
+            value={description}
+          >
             {t('tasks.fields.description')}
-          </FieldLabel>
+          </NameLabel>
           <DescriptionEditor
             id={`${FORM_ID}-description`}
             label={t('tasks.fields.description')}

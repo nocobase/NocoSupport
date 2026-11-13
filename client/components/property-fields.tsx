@@ -1151,7 +1151,8 @@ function LengthCount({
   readonly length: number;
   readonly max: number | undefined;
 }): ReactElement | null {
-  if (max === undefined || length < max - 10) return null;
+  // Only once the text reaches its cap, which it cannot pass, as every counter shows only past its limit.
+  if (max === undefined || length < max) return null;
   return (
     <p
       aria-live='polite'

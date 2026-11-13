@@ -14,8 +14,9 @@ import { cn } from 'cn';
 import { nameLimit, nameMaxLength, nameWidth } from './name-width.js';
 
 /**
- * How much of a name's limit is used, as "4/20": in the reader's own unit (`nameLimit`), red past the limit. `id`
- * lets the input point at it with `aria-describedby`.
+ * How much of a name's limit is used, as "24 / 20", shown only once past the limit, in red: within it there is nothing
+ * to say. Counted in Chinese characters in every language (`nameLimit`). `id` lets the input point at it with
+ * `aria-describedby`.
  */
 export function NameCounter({
   id,
@@ -27,18 +28,15 @@ export function NameCounter({
   readonly max: number;
   readonly value: string;
   readonly className?: string;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation();
   const limit = nameLimit(max, value);
+  if (nameWidth(value) <= max) return null;
   return (
     <span
       id={id}
       aria-label={t('support.nameCount', limit)}
-      className={cn(
-        'text-xs text-muted-foreground tabular-nums',
-        nameWidth(value) > max && 'text-destructive',
-        className,
-      )}
+      className={cn('text-xs text-destructive tabular-nums', className)}
     >
       {t('support.nameCounter', limit)}
     </span>

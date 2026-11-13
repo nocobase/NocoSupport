@@ -215,6 +215,20 @@ test('a task is created from a ticket, and handled by its owner and creator only
     metadata: { ticketIds: ['no-such-ticket'] },
   });
 
+  // Held as a ticket's subject and description are, by width: 80 Chinese characters, 3000 in what it says.
+  expect(
+    (await send(agent, 'POST', '/tasks', { ...input, title: '长'.repeat(81) }))
+      .status,
+  ).toBe(400);
+  expect(
+    (
+      await send(agent, 'POST', '/tasks', {
+        ...input,
+        description: '长'.repeat(3001),
+      })
+    ).status,
+  ).toBe(400);
+
   const key = operationKey();
   const created = await send(agent, 'POST', '/tasks', input, key);
   expect(created.status).toBe(201);

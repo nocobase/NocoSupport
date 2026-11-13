@@ -15,6 +15,7 @@ import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
+import { nameLimit, nameWidth, TICKET_TITLE_MAX } from '../name-width.js';
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
 import { sendBlockedReason } from '../attachments/drop.js';
@@ -212,6 +213,12 @@ function QuickCreateForm({
     const shown = title.trim();
     if (saving || (pending.blocking && !following && !noFiles)) return;
     if (!shown) {
+      titleRef.current?.focus();
+      return;
+    }
+    // Held as a ticket's subject is, by width; a link to follow is not a title.
+    if (!following && nameWidth(shown) > TICKET_TITLE_MAX) {
+      showError(t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX)));
       titleRef.current?.focus();
       return;
     }

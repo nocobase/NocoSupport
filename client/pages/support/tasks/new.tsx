@@ -24,6 +24,13 @@ import { useListData } from '#hooks/use-list-data';
 
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
+import { NameLabel } from '../name-input.js';
+import {
+  nameLimit,
+  nameWidth,
+  REQUEST_TEXT_MAX,
+  TICKET_TITLE_MAX,
+} from '../name-width.js';
 import { sendBlockedReason } from '../attachments/drop.js';
 import { inlineFileIds } from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
@@ -316,14 +323,17 @@ function NewTaskForm({
       (fromTicket !== undefined && tickets.length === 0),
   );
 
+  // Held as a ticket's subject and description are, by width (`name-width.ts`).
   const titleError = (value: string): string | undefined =>
     !value.trim()
       ? t('tasks.form.titleRequired')
-      : value.length > 255
-        ? t('support.tooLong', { max: 255 })
+      : nameWidth(value) > TICKET_TITLE_MAX
+        ? t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX))
         : undefined;
   const descriptionError = (value: string): string | undefined =>
-    value.length > 30000 ? t('support.tooLong', { max: 30000 }) : undefined;
+    nameWidth(value) > REQUEST_TEXT_MAX
+      ? t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX))
+      : undefined;
   const ownerError = (value: Named | null): string | undefined =>
     value ? undefined : t('tasks.form.ownerRequired');
   const issueError = (value: string): string | undefined =>
@@ -521,14 +531,15 @@ function NewTaskForm({
       const fieldErrors: Errors = {
         ...(fields.includes('title')
           ? {
-              title:
-                title.trim().length > 255
-                  ? t('support.tooLong', { max: 255 })
-                  : t('tasks.form.titleRequired'),
+              title: titleError(title) ?? t('tasks.form.titleRequired'),
             }
           : {}),
         ...(fields.includes('description')
-          ? { description: t('support.tooLong', { max: 30000 }) }
+          ? {
+              description:
+                descriptionError(description) ??
+                t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
+            }
           : {}),
         ...(reason === 'OWNER_INVALID' || fields.includes('ownerId')
           ? { owner: t('support.ownerInvalid') }
@@ -760,10 +771,14 @@ function NewTaskForm({
         {following ? null : (
           <>
             <Field data-invalid={errors.title ? true : undefined} data-wide>
-              <FieldLabel htmlFor={`${FORM_ID}-title`}>
+              <NameLabel
+                htmlFor={`${FORM_ID}-title`}
+                max={TICKET_TITLE_MAX}
+                value={title}
+              >
                 {t('tasks.fields.title')}
                 <RequiredMark />
-              </FieldLabel>
+              </NameLabel>
               <Input
                 id={`${FORM_ID}-title`}
                 value={title}
@@ -778,9 +793,13 @@ function NewTaskForm({
               {errors.title ? <FieldError>{errors.title}</FieldError> : null}
             </Field>
             <Field data-invalid={errors.description ? true : undefined}>
-              <FieldLabel htmlFor={`${FORM_ID}-description`}>
+              <NameLabel
+                htmlFor={`${FORM_ID}-description`}
+                max={REQUEST_TEXT_MAX}
+                value={description}
+              >
                 {t('tasks.fields.description')}
-              </FieldLabel>
+              </NameLabel>
               <DescriptionEditor
                 id={`${FORM_ID}-description`}
                 label={t('tasks.fields.description')}

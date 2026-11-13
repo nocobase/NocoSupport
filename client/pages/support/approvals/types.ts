@@ -31,7 +31,6 @@ export const BUILT_IN_ITEMS = [
 ] as const;
 /** The longest decision comment the lifecycle takes. */
 export const MAX_COMMENT = 2000;
-export const MAX_DESCRIPTION = 30000;
 
 export type ApprovalState = (typeof APPROVAL_STATES)[number];
 export type ApprovalView = (typeof APPROVAL_VIEWS)[number];

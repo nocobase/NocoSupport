@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { TASK_STATES } from '../../lifecycles/tasks.js';
-import { TICKET_STATES } from '../../support/values.js';
-import { Page, PageSize, Search } from './shared.js';
+import { TICKET_STATES, TICKET_TITLE_WIDTH } from '../../support/values.js';
+import { NameWithin, Page, PageSize, RequestText, Search } from './shared.js';
 import { CompanyLogo } from './schemas.js';
 import {
   AvailableTransition,
@@ -14,7 +14,6 @@ import {
 // Request and response schemas of the tasks feature's endpoints.
 
 const Id = z.string().min(1).max(64);
-const Name = (max: number) => z.string().trim().min(1).max(max);
 const Named = z.object({ id: z.string(), name: z.string() });
 const Instant = z.iso.datetime();
 const InstantInput = z.iso.datetime({ offset: true });
@@ -157,11 +156,12 @@ export const ListTasksQuery = z.object({
 
 export const CreateTaskInput = z
   .strictObject({
-    title: Name(255).optional().meta({
+    // Held as a ticket's subject and description are, by width.
+    title: NameWithin(TICKET_TITLE_WIDTH, 255).optional().meta({
       description:
         'Required, unless the task follows an issue: then it is the issue’s.',
     }),
-    description: z.string().max(30000).nullable().optional(),
+    description: RequestText.nullable().optional(),
     fileIds: FileIds,
     ownerId: Id,
     dueAt: InstantInput.nullable().optional(),
@@ -238,8 +238,8 @@ export const UpdateTaskInput = z
     version: z.number().int().min(0).meta({
       description: 'The task `version` as it was read.',
     }),
-    title: Name(255).optional(),
-    description: z.string().max(30000).nullable().optional(),
+    title: NameWithin(TICKET_TITLE_WIDTH, 255).optional(),
+    description: RequestText.nullable().optional(),
     ownerId: Id.optional(),
     dueAt: InstantInput.nullable().optional(),
   })

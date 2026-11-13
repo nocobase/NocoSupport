@@ -73,8 +73,9 @@ import {
   type ApprovalSummary,
   type ApproverChoices,
   soleApprover,
-  MAX_DESCRIPTION,
 } from './types.js';
+import { NameLabel } from '../name-input.js';
+import { nameLimit, nameWidth, REQUEST_TEXT_MAX } from '../name-width.js';
 
 const FORM_ID = 'approval-form';
 const SUBMIT = 'submit';
@@ -500,8 +501,9 @@ function ApprovalForm({
       amount:
         amount === undefined ? t('approvals.form.amountInvalid') : undefined,
       description:
-        next.description.length > MAX_DESCRIPTION
-          ? t('support.tooLong', { max: MAX_DESCRIPTION })
+        // Held as a ticket's description is, by width.
+        nameWidth(next.description) > REQUEST_TEXT_MAX
+          ? t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX))
           : submit && !next.description.trim()
             ? t('approvals.form.descriptionRequired')
             : undefined,
@@ -1003,10 +1005,14 @@ function ApprovalForm({
           {errors.amount ? <FieldError>{errors.amount}</FieldError> : null}
         </Field>
         <Field data-invalid={errors.description ? true : undefined}>
-          <FieldLabel htmlFor={fieldId('description')}>
+          <NameLabel
+            htmlFor={fieldId('description')}
+            max={REQUEST_TEXT_MAX}
+            value={values.description}
+          >
             {t('approvals.fields.description')}
             <RequiredMark />
-          </FieldLabel>
+          </NameLabel>
           {/* Rich text, as a ticket's or a task's: a file pasted, dropped or added from its toolbar goes where it is
               written about, and is one of the approval's files. */}
           <DescriptionEditor

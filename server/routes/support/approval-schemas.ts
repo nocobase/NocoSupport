@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { APPROVAL_STATES, MAX_COMMENT } from '../../lifecycles/approvals.js';
 import { TICKET_STATES } from '../../support/values.js';
-import { Page, PageSize, Search } from './shared.js';
+import { Page, PageSize, RequestText, Search } from './shared.js';
 import {
   AvailableTransition,
   FileIds,
@@ -166,7 +166,7 @@ export const CreateApprovalInput = z.strictObject({
   ticketId: Id,
   itemId: Id,
   amount: Amount.nullable().optional(),
-  description: z.string().max(30000).nullable().optional(),
+  description: RequestText.nullable().optional(),
   approverId: Id.nullable().optional().meta({
     description:
       'Choose the approver yourself; leave it out to follow the approval rules.',
@@ -187,7 +187,7 @@ export const UpdateApprovalInput = z
     version: z.number().int().min(0),
     itemId: Id.optional(),
     amount: Amount.nullable().optional(),
-    description: z.string().max(30000).nullable().optional(),
+    description: RequestText.nullable().optional(),
     approverId: Id.nullable().optional().meta({
       description: 'Null goes back to the approval rules.',
     }),
