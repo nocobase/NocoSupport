@@ -686,6 +686,61 @@ describe('approval page', () => {
     );
   });
 
+  it('leaves the approver row still once the setting names the approvers', async () => {
+    detailAnswer = () => ({ data: draft });
+    await render('/approvals/mine/a-1');
+    const value = await screen.findByRole('button', {
+      name: enUS.approvals.fields.approver,
+    });
+    // The setting's people are on the approval: no list is read, so nothing spins beside the label.
+    await waitFor(() =>
+      expect(
+        value
+          .closest('[data-slot=property-card]')
+          ?.querySelector('[data-slot=spinner]'),
+      ).toBeNull(),
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'approvalApprovers' }),
+    );
+  });
+
+  it('changes the approver of a draft in place in the side column', async () => {
+    const open = {
+      ...draft,
+      approverSource: null,
+      approverChoices: { approvers: [] },
+    };
+    detailAnswer = () => ({ data: open });
+    patchAnswer = () => ({
+      data: {
+        ...open,
+        approver: { id: 'u-li', name: 'Li Lei' },
+        approverSource: 'manual',
+        version: 2,
+      },
+    });
+    await render('/approvals/mine/a-1');
+    // Opened as a task's owner is, by a double-click on the value.
+    await userEvent.dblClick(
+      await screen.findByRole('button', {
+        name: enUS.approvals.fields.approver,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Li Lei/u }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'approvals/a-1',
+          json: { version: 1, approverId: 'u-li' },
+        }),
+      ),
+    );
+  });
+
   it('rejects only with a reason, and sends it as the comment', async () => {
     detailAnswer = () => ({ data: pending });
     fireAnswer = () => ({ data: {} });

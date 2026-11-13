@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, XIcon } from 'lucide-react';
+import { CheckIcon, Undo2Icon, XIcon } from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -485,7 +485,11 @@ export function WithdrawConfirm({
             focusableWhenDisabled
             onClick={() => void run({ transition: 'withdraw' })}
           >
-            {busy ? <Spinner data-icon='inline-start' /> : null}
+            {busy ? (
+              <Spinner data-icon='inline-start' />
+            ) : (
+              <Undo2Icon data-icon='inline-start' />
+            )}
             {t('approvals.actions.withdraw')}
           </Button>
         </AlertDialogFooter>

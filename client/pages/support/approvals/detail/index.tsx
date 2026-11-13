@@ -7,7 +7,9 @@ import {
   LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  SendIcon,
   Trash2Icon,
+  Undo2Icon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -102,13 +104,8 @@ import {
 } from './actions.js';
 import { ApprovalComposer } from './composer.js';
 import { ApprovalDescription } from './description.js';
-import {
-  ApproverValue,
-  History,
-  PersonValue,
-  Result,
-  Section,
-} from './parts.js';
+import { History, PersonValue, Result, Section } from './parts.js';
+import { ApprovalItemAndApprover } from './properties.js';
 
 const STATUS_ID = 'approval-status';
 
@@ -490,13 +487,13 @@ function ApprovalPageContent({
             {t(`approvals.status.${approval.status}`)}
           </span>
         </PropertyRow>
-        <PropertyRow label={t('approvals.fields.item')}>
-          {format.itemName(approval.item)}
-        </PropertyRow>
-        {/* People with their avatars, as a task's owner: who decides, then whose ticket it is. */}
-        <PropertyRow label={t('approvals.fields.approver')}>
-          <ApproverValue approval={approval} />
-        </PropertyRow>
+        {/* Its item and who decides, edited in place while the applicant may still change it, as a task's owner. */}
+        <ApprovalItemAndApprover
+          approval={approval}
+          editable={isApplicantState(approval.status) && approval.can.edit}
+          onSaved={onSaved}
+          onNotFound={onNotFound}
+        />
         {/* The ticket's owner now: the approval has no owner of its own. */}
         <PropertyRow label={t('approvals.fields.owner')}>
           <PersonValue person={approval.ticket?.owner ?? null} />
@@ -560,12 +557,16 @@ function ApprovalPageContent({
         submitGap ? (
           <Tooltip>
             <TooltipTrigger render={<span tabIndex={0} />}>
-              <Button disabled>{t('approvals.actions.submit')}</Button>
+              <Button disabled>
+                <SendIcon data-icon='inline-start' />
+                {t('approvals.actions.submit')}
+              </Button>
             </TooltipTrigger>
             <TooltipContent>{submitGap}</TooltipContent>
           </Tooltip>
         ) : (
           <Button onClick={() => setDialog('submit')}>
+            <SendIcon data-icon='inline-start' />
             {t('approvals.actions.submit')}
           </Button>
         )
@@ -588,6 +589,7 @@ function ApprovalPageContent({
       ) : null}
       {approval.status === 'pending' && approval.can.withdraw ? (
         <Button variant='outline' onClick={() => setDialog('withdraw')}>
+          <Undo2Icon data-icon='inline-start' />
           {t('approvals.actions.withdraw')}
         </Button>
       ) : null}
