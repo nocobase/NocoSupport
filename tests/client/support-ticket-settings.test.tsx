@@ -396,7 +396,7 @@ describe('tags', () => {
     expect(name).toHaveFocus();
     await userEvent.type(name, 'Outage');
     // English counts in letters: six of twenty.
-    expect(within(dialog).getByText('6/20')).toBeInTheDocument();
+    expect(within(dialog).getByText('6 / 20')).toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByRole('textbox', {
         name: enUS.tags.customColor.code,

@@ -51,6 +51,8 @@ Use `RecordLink` from `#components/record-link` for clickable record names and i
 
 No link in the application is underlined, at rest, on hover or on focus: a text link answers the pointer by turning the primary colour (`hover:text-primary`), and one already in the primary colour by lightening it (`hover:text-primary/80`). A dotted underline under text that only opens a hover card is not a link and keeps its underline. The shadcn `link` variants of `Button` and `Badge` are left as generated.
 
+A slash between words or numbers in what a user reads has a space on each side, in every language: `飞书 / Lark`, `国家 / 地区`, `Country / Region`, a counter's `6 / 20`. Addresses, paths, code such as `owner/repo`, protocol names such as `IMAP/SMTP`, and another product's menu quoted as it is written keep theirs.
+
 ### Application changes to UI Library items
 
 Reapply these when the item is updated from the registry.

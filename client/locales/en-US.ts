@@ -702,7 +702,7 @@ const enUS = {
       'Keep only the pages in these folders of the site: the path after the domain, several separated by commas. With /zh-CN/guides, https://docs.nocobase.com/zh-CN/guides/ and the pages below it are kept, not a folder with a similar name such as /zh-CN/guides-old/. Leave it empty for every page.',
     never: 'Not synced yet',
     syncing: 'Syncing…',
-    syncingProgress: 'Syncing {{done}}/{{total}}',
+    syncingProgress: 'Syncing {{done}} / {{total}}',
     stop: 'Stop sync',
     stopped: 'Stopped syncing “{{title}}”. The articles it already read stay.',
     lockedWhileSyncing:
@@ -2110,7 +2110,7 @@ const enUS = {
     nameTooLong:
       'Use at most {{lettersMax}} characters; a Chinese character counts as two',
     nameCount: '{{letters}} of {{lettersMax}} characters',
-    nameCounter: '{{letters}}/{{lettersMax}}',
+    nameCounter: '{{letters}} / {{lettersMax}}',
     picker: {
       empty: 'No matches',
       loadFailed: "Couldn't load the options.",
@@ -2179,8 +2179,8 @@ const enUS = {
       type: 'Type',
       industry: 'Industry',
       region: 'Region',
-      country: 'Country/Region',
-      state: 'State/Province',
+      country: 'Country / Region',
+      state: 'State / Province',
       city: 'City',
       address: 'Address',
       website: 'Website',
@@ -3087,7 +3087,7 @@ const enUS = {
         note: 'Add internal note',
       },
       shortcut: '{{key}} Enter to send',
-      count: '{{count}}/{{max}}',
+      count: '{{count}} / {{max}}',
       failed: 'Not sent. Your text is kept; try again.',
       stateChanged: "The ticket's status just changed, so nothing was sent.",
       repliedAndPaused: 'Replied; ticket set to "{{name}}"',

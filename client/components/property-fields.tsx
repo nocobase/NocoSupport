@@ -1160,7 +1160,8 @@ function LengthCount({
         length >= max ? 'text-destructive' : 'text-muted-foreground',
       )}
     >
-      {length}/{max}
+      {/* Spaced, as every slash between words or numbers is (application change). */}
+      {length} / {max}
     </p>
   );
 }
