@@ -3853,7 +3853,7 @@ const enUS = {
       description:
         '{{name}} will decide it ({{source}}). It cannot be changed while pending, but you can withdraw it.',
       ruleNote: 'The approver is settled from the latest approvers setting.',
-      noApprover: 'No approver is settled: edit the draft and choose one.',
+      noApprover: 'No approver is settled: edit the approval and choose one.',
       noDescription: 'Add a description first.',
       loadFailed: 'Could not read the approver. Try again.',
       edit: 'Edit',
@@ -3874,11 +3874,11 @@ const enUS = {
     withdrawConfirm: {
       title: 'Withdraw approval "{{number}}"?',
       description:
-        'The approval ends: it can no longer be approved or rejected. You can copy it as a new one and submit again.',
+        'The approver can no longer approve or reject it. You can change it and submit it again, or delete it.',
     },
     delete: {
       title: 'Delete approval "{{number}}"?',
-      description: 'A deleted draft cannot be restored.',
+      description: 'A deleted approval cannot be restored.',
       done: 'Deleted approval "{{number}}"',
       gone: 'Approval "{{number}}" was already deleted.',
       notDraft: 'This approval was submitted and can no longer be deleted.',
@@ -3920,9 +3920,9 @@ const enUS = {
       itemsFailed: 'Could not load the approval items.',
       itemDisabledSuffix: '{{name}} (disabled)',
       notDraft: 'This approval was submitted and can no longer be changed.',
-      editForbidden: 'Only the applicant can change their draft.',
-      copyForbidden:
-        'Only a rejected or withdrawn approval can be copied as a new one.',
+      editForbidden:
+        'Only the applicant can change a draft or a withdrawn approval.',
+      copyForbidden: 'Only a rejected approval can be copied as a new one.',
       forbidden: 'You cannot change this approval.',
       ticketDenied: 'You cannot create an approval on this ticket.',
       failed: 'Not saved. Try again later.',

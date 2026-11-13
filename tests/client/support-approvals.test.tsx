@@ -501,6 +501,16 @@ describe('approval page', () => {
     );
   });
 
+  it('offers a withdrawn approval to submit again, as a draft is', async () => {
+    detailAnswer = () => ({ data: { ...draft, status: 'withdrawn' } });
+    await render('/approvals/mine/a-1');
+    expect(
+      await screen.findByRole('button', {
+        name: enUS.approvals.actions.submit,
+      }),
+    ).toBeEnabled();
+  });
+
   it('offers 编辑 instead of 提交 when no approver is set now and nobody was picked', async () => {
     const orphan = {
       ...draft,

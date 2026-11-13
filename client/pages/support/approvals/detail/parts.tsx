@@ -7,7 +7,11 @@ import { EmptyValue } from '../../empty-value.js';
 
 import { ApprovalStatusBadge } from '../../badges.js';
 import { useApprovalFormat } from '../format.js';
-import { soleApprover, type ApprovalDetail } from '../types.js';
+import {
+  soleApprover,
+  type ApprovalDetail,
+  isApplicantState,
+} from '../types.js';
 
 // The parts of an approval's page that the inbox's decision pane shows too (inbox design §5.2), so both read alike.
 
@@ -36,7 +40,8 @@ export function ApproverValue({
   readonly approval: ApprovalDetail;
 }): ReactElement {
   const { t } = useTranslation();
-  const draft = approval.status === 'draft';
+  // A draft's, or one withdrawn: the rules are asked again when it is submitted.
+  const draft = isApplicantState(approval.status);
   let name: string | undefined = approval.approver?.name;
   let hint: string | undefined;
   if (draft && approval.approverSource !== 'manual') {

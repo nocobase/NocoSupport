@@ -17,7 +17,9 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
 import {
   amountOf,
+  APPLICANT_STATES,
   APPROVAL_LIFECYCLE,
+  isApplicantState,
   SubmitRefused,
 } from '../../lifecycles/approvals.js';
 import {
@@ -116,7 +118,8 @@ const notDraft = () =>
     message:
       'Only a draft can be deleted; a submitted approval stays on record.',
   });
-const COPYABLE = new Set(['rejected', 'withdrawn']);
+// A rejected approval is copied to ask again; one withdrawn is the applicant's to change and submit once more.
+const COPYABLE = new Set(['rejected']);
 
 /** A refused submission as field violations with their reasons; any other lifecycle refusal as usual. */
 function submitError(error: unknown, inputField?: string): unknown {
@@ -179,12 +182,13 @@ async function detailFor(
       (transition) => transition.name === name && transition.allowed,
     );
   const status = str(row.status);
-  const draft = status === 'draft';
+  // A draft, or one withdrawn: still the applicant's to change, as in NocoCRM.
+  const applicantState = isApplicantState(status);
   const applicant = str(row.applicantId) === userId;
   return approvalDetail(deps.database.connection(), row, {
     can: {
-      edit: draft && applicant && creates,
-      delete: draft && deletes,
+      edit: applicantState && applicant && creates,
+      delete: applicantState && deletes,
       submit: creates && allowed('submit'),
       withdraw: creates && allowed('withdraw'),
       decide: decides && (allowed('approve') || allowed('reject')),
@@ -277,7 +281,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         'Only the applicant can change their approval.',
       );
     // Submitted since it was read, perhaps by this very request's first attempt: answer the approval as it is.
-    if (row.status !== 'draft')
+    if (!isApplicantState(row.status))
       throw recordChanged(
         await detailFor(deps, c.get('authz'), userIdOf(c), row),
       );
@@ -699,10 +703,10 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     ownDraft,
     describeRoute({
       tags,
-      summary: 'Change a draft approval',
+      summary: 'Change a draft or withdrawn approval',
       operationId: 'updateApproval',
       description:
-        'Requires `support.approvals` `create`; the applicant’s own draft only. Send the fields that change with the `version` that was read. `approverId: null` goes back to the rules, which a changed item or amount asks again. With `submit: true` the draft is saved and submitted in one transaction, the rules asked once more unless the applicant chose the approver; a refusal keeps the draft as it was. A retry after an unknown outcome answers 409 with the approval as it is.',
+        'Requires `support.approvals` `create`; the applicant’s own draft, or one they withdrew. Send the fields that change with the `version` that was read. `approverId: null` goes back to the rules, which a changed item or amount asks again. With `submit: true` the draft is saved and submitted in one transaction, the rules asked once more unless the applicant chose the approver; a refusal keeps the draft as it was. A retry after an unknown outcome answers 409 with the approval as it is.',
       responses: {
         '200': dataResponse(ApprovalDetailSchema, 'The approval.'),
         ...apiErrorResponses,
@@ -747,7 +751,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             .findOne({ filter: { id: approvalId } });
           if (
             !row ||
-            row.status !== 'draft' ||
+            !isApplicantState(row.status) ||
             Number(row.lifecycleVersion) !== input.version
           )
             return 'stale' as const;
@@ -848,15 +852,15 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           'APPROVAL_DELETE_DENIED',
           'Deleting this approval is not allowed.',
         );
-      if (row.status !== 'draft') throw notDraft();
+      if (!isApplicantState(row.status)) throw notDraft();
       return next();
     },
     describeRoute({
       tags,
-      summary: 'Delete a draft approval',
+      summary: 'Delete a draft or withdrawn approval',
       operationId: 'deleteApproval',
       description:
-        'Requires `support.approvals` `delete` on this approval (one’s own drafts, or every draft). A submitted approval stays on record.',
+        'Requires `support.approvals` `delete` on this approval (one’s own, or every one) while it is a draft or withdrawn. One awaiting a decision, or decided, stays on record.',
       responses: {
         '204': emptyResponse('The draft was deleted.'),
         ...apiErrorResponses,
@@ -879,7 +883,13 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       const { approvalId } = c.req.valid('param');
       await database.transaction(async (connection) => {
         const result = await connection.repository('approvals').deleteMany({
-          filter: { id: approvalId, status: 'draft' },
+          filter: (f) =>
+            f.and([
+              f.string('id').eq(approvalId),
+              f.or(
+                APPLICANT_STATES.map((state) => f.string('status').eq(state)),
+              ),
+            ]),
         });
         if (!result.deletedCount) throw notDraft();
       });

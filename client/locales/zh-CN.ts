@@ -3600,7 +3600,7 @@ const zhCN: AppResource = {
       description:
         '提交后由 {{name}} 审批（{{source}}）。审批中不能修改，可以撤回。',
       ruleNote: '审批人按最新的审批设置确定。',
-      noApprover: '没有确定审批人，请编辑草稿选择审批人。',
+      noApprover: '没有确定审批人，请编辑审批选择审批人。',
       noDescription: '请先填写说明。',
       loadFailed: '没能读取审批人，请重试。',
       edit: '编辑',
@@ -3620,11 +3620,11 @@ const zhCN: AppResource = {
     withdrawConfirm: {
       title: '撤回审批“{{number}}”？',
       description:
-        '撤回后这次审批结束，不能再通过或拒绝；可以复制为新审批再提交。',
+        '撤回后审批人不能再通过或拒绝；你可以修改后重新提交，或者删除。',
     },
     delete: {
       title: '删除审批“{{number}}”？',
-      description: '草稿删除后无法恢复。',
+      description: '删除后无法恢复。',
       done: '已删除审批“{{number}}”',
       gone: '审批“{{number}}”已被删除。',
       notDraft: '这个审批已经提交，不能删除。',
@@ -3666,8 +3666,8 @@ const zhCN: AppResource = {
       itemsFailed: '没能加载审批事项。',
       itemDisabledSuffix: '{{name}}（已停用）',
       notDraft: '这个审批已经提交，不能再修改。',
-      editForbidden: '只有申请人可以修改自己的草稿。',
-      copyForbidden: '只有已拒绝或已撤回的审批可以复制为新审批。',
+      editForbidden: '只有申请人可以修改草稿或已撤回的审批。',
+      copyForbidden: '只有已拒绝的审批可以复制为新审批。',
       forbidden: '你没有修改这个审批的权限。',
       ticketDenied: '你不能在这张工单上新建审批。',
       failed: '没有保存，请稍后重试。',

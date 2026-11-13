@@ -48,6 +48,7 @@ import {
   type ApprovalDetail,
   type ApprovalTransition,
   MAX_COMMENT,
+  isApplicantState,
 } from '../types.js';
 
 /** Where each transition leaves the approval: a check after an unknown outcome looks for it (design §3.12). */
@@ -164,7 +165,7 @@ export function SubmitConfirm({
       .then(
         ({ data }) => {
           if (controller.signal.aborted) return;
-          if (data.status !== 'draft') {
+          if (!isApplicantState(data.status)) {
             onCloseRef.current();
             handlersRef.current.onChanged();
             return;

@@ -81,6 +81,7 @@ import {
   type ApprovalPageOutletContext,
   type ApprovalsOutletContext,
   type ApprovalTransition,
+  isApplicantState,
 } from '../types.js';
 import {
   DecisionDialog,
@@ -433,7 +434,7 @@ function ApprovalPageContent({
               <Section title={t('attachments.labels.title')}>
                 <div className='flex flex-col gap-2'>
                   <EntryFiles files={outsideText} />
-                  {approval.status === 'draft' && approval.can.edit ? (
+                  {isApplicantState(approval.status) && approval.can.edit ? (
                     <p className='text-sm text-muted-foreground'>
                       {t('approvals.files.draftHint')}
                     </p>
@@ -565,7 +566,8 @@ function ApprovalPageContent({
 
   const headerActions = approval ? (
     <>
-      {approval.status === 'draft' && approval.can.submit ? (
+      {/* A draft submitted, or one withdrawn submitted again. */}
+      {isApplicantState(approval.status) && approval.can.submit ? (
         submitGap ? (
           <Tooltip>
             <TooltipTrigger render={<span tabIndex={0} />}>

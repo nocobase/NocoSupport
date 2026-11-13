@@ -89,6 +89,17 @@ export const APPROVAL_STATES = [
 ] as const;
 export type ApprovalState = (typeof APPROVAL_STATES)[number];
 
+/**
+ * Still the applicant's, as NocoCRM has it: a draft, or one they withdrew. Either may be edited, deleted and submitted
+ * (again); a withdrawn one keeps saying it was submitted once and pulled back.
+ */
+export const APPLICANT_STATES: readonly ApprovalState[] = [
+  'draft',
+  'withdrawn',
+];
+export const isApplicantState = (status: unknown): boolean =>
+  APPLICANT_STATES.includes(status as ApprovalState);
+
 export interface Approval extends LifecycleRecord {
   readonly status: ApprovalState;
   readonly number: number;
@@ -322,12 +333,13 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
       'pending',
       { name: 'approved', final: true },
       { name: 'rejected', final: true },
-      { name: 'withdrawn', final: true },
+      // Withdrawn is the applicant's again, to change and submit once more.
+      'withdrawn',
     ],
     transitions: {
       submit: {
         title: 'Submit',
-        from: 'draft',
+        from: ['draft', 'withdrawn'],
         to: 'pending',
         guard: applicantOnly,
         // The draft must be complete; the approver is fixed now: the applicant's choice, which must be one of the item's

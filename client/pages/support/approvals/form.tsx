@@ -80,6 +80,7 @@ import {
   type ApprovalSummary,
   type ApproverChoices,
   soleApprover,
+  isApplicantState,
 } from './types.js';
 import { NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, REQUEST_TEXT_MAX } from '../name-width.js';
@@ -508,7 +509,7 @@ function ApprovalForm({
         ? undefined
         : t('approvals.form.copyForbidden')
       : editing && base && !base.can.edit
-        ? base.status === 'draft'
+        ? isApplicantState(base.status)
           ? t('approvals.form.editForbidden')
           : t('approvals.form.notDraft')
         : undefined;
@@ -938,17 +939,17 @@ function ApprovalForm({
             const found = foundRef.current;
             foundRef.current = undefined;
             if (result === 'committed' && found)
-              done(found, found.status !== 'draft');
+              done(found, !isApplicantState(found.status));
           }}
         />
         {changed ? (
           <Alert variant='destructive'>
             <AlertDescription>
-              {changed.status === 'draft'
+              {isApplicantState(changed.status)
                 ? t('supportEdit.changed')
                 : t('approvals.form.notDraft')}
             </AlertDescription>
-            {changed.status === 'draft' ? (
+            {isApplicantState(changed.status) ? (
               <AlertAction>
                 <Button
                   type='button'

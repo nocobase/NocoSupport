@@ -13,6 +13,12 @@ export const APPROVAL_STATES = [
   'rejected',
   'withdrawn',
 ] as const;
+/**
+ * Still the applicant's, as NocoCRM has it: a draft, or one they withdrew, either edited, deleted and submitted (again)
+ * (`isApplicantState` on the server).
+ */
+export const isApplicantState = (status: string): boolean =>
+  status === 'draft' || status === 'withdrawn';
 /** The list's views, in tab order (design §3.2): the URL segment is the server's `view`. */
 export const APPROVAL_VIEWS = ['approver', 'mine', 'all'] as const;
 export const APPROVAL_LIFECYCLE = 'approvals';

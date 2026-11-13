@@ -18,8 +18,10 @@ import {
   amountOf,
   APPROVAL_LIFECYCLE,
   approvalLifecycle,
+  APPLICANT_STATES,
   APPROVERS_GROUP,
   type ApprovalState,
+  isApplicantState,
 } from '../lifecycles/approvals.js';
 import { filesOf } from './files.js';
 import { presetParameters } from './presets.js';
@@ -285,7 +287,13 @@ export async function updateApprovalIf(
   values: Record<string, unknown>,
 ): Promise<boolean> {
   const result = await connection.repository('approvals').updateMany({
-    filter: { id, lifecycleVersion: version, status: 'draft' },
+    // A draft, or one withdrawn: still the applicant's to change.
+    filter: (f) =>
+      f.and([
+        f.string('id').eq(id),
+        f.number('lifecycleVersion').eq(version),
+        f.or(APPLICANT_STATES.map((state) => f.string('status').eq(state))),
+      ]),
     values: { ...values, lifecycleVersion: version + 1 },
   });
   return result.updatedCount > 0;
@@ -415,14 +423,13 @@ export async function approvalDetail(
         .executeTakeFirst()
     : undefined;
   const status = str(row.status) as ApprovalState;
-  // A draft shows whom the item's approvers setting offers, so the form can offer it.
-  const approverChoices =
-    status === 'draft'
-      ? await approverOptions(connection, {
-          itemId: str(row.itemId),
-          applicantId: str(row.applicantId),
-        })
-      : null;
+  // A draft, or one withdrawn, shows whom the item's approvers setting offers, so the form can offer it.
+  const approverChoices = isApplicantState(status)
+    ? await approverOptions(connection, {
+        itemId: str(row.itemId),
+        applicantId: str(row.applicantId),
+      })
+    : null;
   const actors = await userNames(
     connection,
     extras.transitions.map((entry) => entry.actorId),

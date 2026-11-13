@@ -478,6 +478,32 @@ test('save and submit in one request; a refusal saves nothing, and submission re
     (await fire(agent, direct.body.data.id, 'withdraw')).body.data.state,
   ).toBe('withdrawn');
 
+  // Withdrawn, it is the applicant's again, as in NocoCRM: changed, submitted once more, and deleted; no longer copied.
+  const read = async () =>
+    (await send(agent, 'GET', `/approvals/${direct.body.data.id}`)).body.data;
+  const withdrawn = await read();
+  expect(withdrawn).toMatchObject({
+    status: 'withdrawn',
+    can: { edit: true, submit: true, copy: false },
+  });
+  const changed = await send(
+    agent,
+    'PATCH',
+    `/approvals/${direct.body.data.id}`,
+    { version: withdrawn.version, description: '改过再提交', submit: true },
+  );
+  expect(changed.status).toBe(200);
+  expect(changed.body.data).toMatchObject({
+    status: 'pending',
+    description: '改过再提交',
+  });
+  expect(
+    (await fire(agent, direct.body.data.id, 'withdraw')).body.data.state,
+  ).toBe('withdrawn');
+  expect(
+    (await send(agent, 'DELETE', `/approvals/${direct.body.data.id}`)).status,
+  ).toBe(204);
+
   // A draft follows the setting; when it changes before submission, the submission takes the new approver.
   await setApprovers(admin, { refund: [user(lead.user.id)] });
   const draft = (
