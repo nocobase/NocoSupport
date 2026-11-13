@@ -112,7 +112,7 @@ function refOf(key: string): ModelRef {
   return { modelService: key.slice(0, at), model: key.slice(at + 1) };
 }
 
-/** Route `/settings/agent`: whether the agents are on, and which model they use. */
+/** Route `/agent-settings`: whether the agents are on, and which model they use. */
 export default function AgentSettingsPage(): ReactElement {
   const { t } = useTranslation();
   const can = useCan({

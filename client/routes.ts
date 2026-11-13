@@ -811,6 +811,20 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.agentTeam' },
     children: [
       {
+        // Whether the agents are on, with which model and how far they may go (.agents/rules/agent-runs.md).
+        // Administration, but placed first with the agents at the user's request, as Models is, beside what they do and
+        // what it cost; it was Settings → AI → Agent, whose address redirects here (`supportAgentLegacy`).
+        name: 'supportAgent',
+        path: '/agent-settings',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentSettings', icon: Bot },
+        componentLoader: () => import('./pages/support/agent/index.js'),
+      },
+      {
         // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
         name: 'knowledge',
         path: '/knowledge',
@@ -1534,21 +1548,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Whether the agents are on and with which model (.agents/rules/agent-runs.md).
+    // Agent settings' address while it was in System settings (/settings/agent): it goes to /agent-settings, so old
+    // links keep working. The page there checks the grant.
     parent: 'settingsAi',
-    name: 'supportAgent',
+    name: 'supportAgentLegacy',
     path: '/agent',
     auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.agent' },
-      action: 'read',
-    },
-    navigation: {
-      title: 'navigation.agent',
-      description: 'navigation.descriptions.agent',
-      icon: Bot,
-    },
-    componentLoader: () => import('./pages/support/agent/index.js'),
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/agent/legacy.js'),
   },
   {
     // Attachments' administration (attachments design §3.9): the upload policy with the storage status, and every

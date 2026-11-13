@@ -844,7 +844,7 @@ const zhCN: AppResource = {
     flagFailed: '没有标记成功，请稍后重试。',
   },
   agentSettings: {
-    title: 'Agent',
+    title: 'Agent 设置',
     description:
       '开启后，Agent 会分析新工单并提出建议，由人决定是否采用。只有你允许客户 Agent 直接发送时，它才会自己回复客户。',
     enabled: '开启 Agent',
@@ -1752,7 +1752,8 @@ const zhCN: AppResource = {
     teamsGroups: 'Teams 频道',
     integrations: '集成',
     agent: 'Agent',
-    agentTeam: 'Agent 团队',
+    agentTeam: 'Agent 管理',
+    agentSettings: 'Agent 设置',
     agentRuns: '运行记录',
     replyReviews: '回复质检',
     agentInsights: '每周洞察',

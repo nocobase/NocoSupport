@@ -890,7 +890,7 @@ const enUS = {
     flagFailed: 'It was not marked. Try again shortly.',
   },
   agentSettings: {
-    title: 'Agent',
+    title: 'Agent settings',
     description:
       'When on, an agent reads new tickets and proposes what to do, for a person to accept or reject. It replies to customers by itself only if you let the customer agent send directly.',
     enabled: 'Turn on the agent',
@@ -1893,7 +1893,8 @@ const enUS = {
     teamsGroups: 'Teams channels',
     integrations: 'Integrations',
     agent: 'Agent',
-    agentTeam: 'Agent team',
+    agentTeam: 'Agent management',
+    agentSettings: 'Agent settings',
     agentRuns: 'Runs',
     replyReviews: 'Reply review',
     agentInsights: 'Weekly insights',

@@ -308,6 +308,8 @@ describe('app client routes', () => {
           ...companyTabs(`${channel}GroupsCompany`),
         ].map((name) => ({ name, authorizedAs: null })),
       ]),
+      // Agent settings, first with the agents.
+      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       { name: 'knowledge', authorizedAs: 'knowledge' },
       { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
       { name: 'knowledgeSources', authorizedAs: 'knowledge' },
@@ -389,14 +391,14 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
-      // The help center closes the Business category, the Accounts category follows, then the Agent settings of
-      // the AI category.
+      // The help center closes the Business category, the Accounts category follows, then the AI category's old
+      // address of Agent settings, which redirects to it and leaves the check to it.
       {
         name: 'supportHelpCenter',
         authorizedAs: 'settings:support.helpCenter',
       },
       ...systemSettingsAuthorizations,
-      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
+      { name: 'supportAgentLegacy', authorizedAs: null },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
