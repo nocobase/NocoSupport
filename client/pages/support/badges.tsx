@@ -465,17 +465,21 @@ const APPROVAL_STATE_MARK = {
 /** An approval's status as its mark alone, named for screen readers; the caller names it on hover. */
 export function ApprovalStatusMark({
   status,
+  decorative = false,
   className,
 }: {
   readonly status: ApprovalState;
+  /** Beside the status in words: hidden from screen readers, which read the words. */
+  readonly decorative?: boolean;
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const { icon: Icon, className: tone } = APPROVAL_STATE_MARK[status];
   return (
     <Icon
-      role='img'
-      aria-label={t(`approvals.status.${status}`)}
+      {...(decorative
+        ? { 'aria-hidden': true }
+        : { role: 'img', 'aria-label': t(`approvals.status.${status}`) })}
       className={cn('size-4 shrink-0', tone, className)}
     />
   );

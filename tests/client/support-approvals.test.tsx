@@ -56,7 +56,7 @@ const draft = {
   status: 'draft',
   approver: null,
   submittedAt: null,
-  ticket: { ...row.ticket, status: 'pending', company: null, canOpen: true },
+  ticket: { ...row.ticket, status: 'open', company: null, canOpen: true },
   description: 'Refund the March fee.',
   approverSource: 'rule',
   decisionComment: null,
@@ -138,11 +138,14 @@ let fireAnswer: (call: ApiCall) => unknown;
 let createAnswer: (call: ApiCall) => unknown;
 let patchAnswer: (call: ApiCall) => unknown;
 let previewAnswer: () => unknown;
+let commentAnswer: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'approvals')
     return listAnswer(call);
   if (call.method === 'POST' && call.path === 'approvals')
     return createAnswer(call);
+  if (call.method === 'POST' && call.path === 'approvals/a-1/comments')
+    return commentAnswer(call);
   if (call.method === 'GET' && call.path === 'approvals/a-1')
     return detailAnswer();
   if (call.method === 'PATCH' && call.path === 'approvals/a-1')
@@ -449,6 +452,57 @@ describe('approvals list', () => {
 });
 
 describe('approval page', () => {
+  it('shows what was said in its history, and sends a comment from the box at its foot', async () => {
+    const said = {
+      id: 'c-1',
+      author: wang,
+      content: 'Does the contract cover this?',
+      at: '2026-10-29T09:00:00.000Z',
+    };
+    detailAnswer = () => ({ data: { ...pending, comments: [said] } });
+    commentAnswer = (call) => ({
+      data: {
+        ...pending,
+        comments: [
+          said,
+          {
+            id: 'c-2',
+            author: agent,
+            content: (call.json as { content: string }).content,
+            at: '2026-10-29T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+    await render('/approvals/mine/a-1');
+    expect(
+      await screen.findByText('Does the contract cover this?'),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole('textbox', { name: enUS.approvals.composer.label }),
+      'It does, clause 4.',
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(enUS.approvals.composer.send, 'u'),
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'approvals/a-1/comments',
+          json: { content: 'It does, clause 4.' },
+        }),
+      ),
+    );
+    // The answer's comments show; the box is empty again.
+    expect(await screen.findByText('It does, clause 4.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: enUS.approvals.composer.label }),
+    ).toHaveValue('');
+  });
+
   it('submits a draft after a confirmation naming the approver the setting gives now', async () => {
     let submitted = false;
     detailAnswer = () => ({ data: submitted ? pending : draft });

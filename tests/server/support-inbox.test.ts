@@ -418,7 +418,7 @@ test('each person chooses which types reach them, saved with a version', async (
   const { agent, other, lead } = w;
   const initial = await send(agent, 'GET', '/me/notificationPreferences');
   expect(initial.body.data).toMatchObject({ version: 0, updatedAt: null });
-  expect(Object.values(initial.body.data.types)).toHaveLength(18);
+  expect(Object.values(initial.body.data.types)).toHaveLength(19);
   expect(Object.values(initial.body.data.types).every(Boolean)).toBe(true);
 
   const saved = await send(agent, 'PUT', '/me/notificationPreferences', {
@@ -582,6 +582,92 @@ test('a decided approval is told to its applicant, and every step refreshes the 
   } finally {
     refresh.mockRestore();
   }
+});
+
+test('a comment on an approval is kept with it and told to its applicant and approver, not to its writer', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const { admin, agent, lead } = w;
+  // A colleague with no approvals action at all.
+  const nobody = await person(testApp, admin, `innobody${Date.now()}`, []);
+  const ticket = (await newTicket(agent, w, agent.user.id)).body.data;
+  const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
+  const refund = items.find((item) => item.key === 'refund')!;
+  const approval = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+      description: '退款',
+      approverId: lead.user.id,
+      submit: true,
+    })
+  ).body.data;
+  const path = `/approvals/${approval.id}/comments`;
+
+  // Whoever may not open it may not comment; an empty comment is refused.
+  expect((await send(nobody, 'POST', path, { content: '看看' })).status).toBe(
+    403,
+  );
+  expect((await send(lead, 'POST', path, { content: '   ' })).status).toBe(400);
+
+  // The approver asks; the approval answers with the comment, by its writer.
+  const asked = await send(lead, 'POST', path, {
+    content: '合同条款对得上吗？',
+  });
+  expect(asked.status).toBe(201);
+  expect(asked.body.data.comments).toMatchObject([
+    {
+      author: { id: lead.user.id, name: lead.user.name },
+      content: '合同条款对得上吗？',
+    },
+  ]);
+  await inboxOf(app).flush();
+  // The applicant is told, at their own approval; the writer is not.
+  const told = await noticesOf(app, agent.user.id, 'approvalCommented');
+  expect(told).toHaveLength(1);
+  expect(told[0]).toMatchObject({
+    status: 'sent',
+    subjectType: 'approval',
+    targetPath: `/approvals/mine/${approval.id}`,
+  });
+  expect(parsed(told[0]!.data)).toMatchObject({
+    actor: { id: lead.user.id },
+    comment: '合同条款对得上吗？',
+  });
+  expect(await noticesOf(app, lead.user.id, 'approvalCommented')).toEqual([]);
+
+  // The applicant answers: the approver is told, where approvals wait on them.
+  await send(agent, 'POST', path, { content: '对得上，见附件。' });
+  await inboxOf(app).flush();
+  const answered = await noticesOf(app, lead.user.id, 'approvalCommented');
+  expect(answered).toHaveLength(1);
+  expect(answered[0]).toMatchObject({
+    targetPath: `/approvals/approver/${approval.id}`,
+  });
+  const read = (await send(agent, 'GET', `/approvals/${approval.id}`)).body
+    .data;
+  expect(read.comments.map((comment: Body) => comment.content)).toEqual([
+    '合同条款对得上吗？',
+    '对得上，见附件。',
+  ]);
+
+  // A draft deleted takes its comments with it.
+  const draft = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+      description: '草稿',
+      submit: false,
+    })
+  ).body.data;
+  await send(agent, 'POST', `/approvals/${draft.id}/comments`, {
+    content: '先存着',
+  });
+  expect((await send(agent, 'DELETE', `/approvals/${draft.id}`)).status).toBe(
+    204,
+  );
 });
 
 test('the reminders tell each due fact once, a recomputed due time again, and settle what no longer holds', async ({

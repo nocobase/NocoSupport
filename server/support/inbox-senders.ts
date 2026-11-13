@@ -392,6 +392,77 @@ export async function approvalNotices(
   );
 }
 
+/**
+ * A comment on an approval is told to its applicant and its approver, other than whoever wrote it: each opens it where
+ * they reach it, the applicant among their own and the approver among those assigned to them.
+ */
+export async function approvalCommentNotices(
+  connection: DatabaseConnection,
+  fact: {
+    readonly approvalId: string;
+    readonly commentId: string;
+    readonly authorId: string;
+    readonly content: string;
+  },
+): Promise<void> {
+  const approval = await connection.query
+    .selectFrom('approvals')
+    .select(['id', 'number', 'itemId', 'applicantId', 'approverId'])
+    .where('id', '=', fact.approvalId)
+    .executeTakeFirst();
+  if (!approval) return;
+  const id = str(approval.id);
+  const paths = new Map<string, string>();
+  if (approval.approverId)
+    paths.set(str(approval.approverId), `/approvals/approver/${id}`);
+  paths.set(str(approval.applicantId), myApprovalPath(id));
+  paths.delete(fact.authorId);
+  const staff = await activeUsers(connection, [...paths.keys()]);
+  const recipients = [...paths.keys()].filter((userId) => staff.has(userId));
+  if (!recipients.length) return;
+  const [item, author] = await Promise.all([
+    connection.query
+      .selectFrom('approvalItems')
+      .select(['id', 'key', 'name'])
+      .where('id', '=', approval.itemId)
+      .executeTakeFirst(),
+    nameOf(connection, fact.authorId),
+  ]);
+  const number = Number(approval.number);
+  const label = approvalLabel(number);
+  const itemRef = item
+    ? {
+        id: str(item.id),
+        key: str(item.key),
+        name: typeof item.name === 'string' ? item.name : null,
+      }
+    : null;
+  // What was said, as one short line: the item keeps the whole comment on the approval.
+  const excerpt = fact.content.replace(/\s+/gu, ' ').trim().slice(0, 200);
+  await recordNotices(
+    connection,
+    recipients.map((userId) => ({
+      key: `approvalCommented:${fact.commentId}:${userId}`,
+      userId,
+      type: 'approvalCommented' as const,
+      subject: { type: 'approval' as const, id, label },
+      data: {
+        approval: { id, number, item: itemRef },
+        actor: person(author),
+        comment: excerpt,
+      },
+      targetPath: paths.get(userId) ?? myApprovalPath(id),
+      params: {
+        label,
+        item: itemRef ? (itemRef.name ?? `@approvalItems.${itemRef.key}`) : '',
+        actor: author?.name ?? '',
+        comment: excerpt,
+      },
+    })),
+    [fact.authorId],
+  );
+}
+
 // Reminders.
 
 const TIMERS = ['firstResponse', 'nextResponse', 'resolution'] as const;

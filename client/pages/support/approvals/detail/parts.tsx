@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
 import { LongText } from '#components/long-text';
+import { Markdown } from '#components/markdown';
 
 import { EmptyValue } from '../../empty-value.js';
 
@@ -13,19 +14,30 @@ import {
   isApplicantState,
 } from '../types.js';
 
+import { InitialAvatar } from '../../initial-avatar.js';
+import { RelativeTime } from '../../relative-time.js';
+import type { Named } from '../../types.js';
+
 // The parts of an approval's page that the inbox's decision pane shows too (inbox design §5.2), so both read alike.
 
 export function Section({
   title,
+  framed = true,
   children,
 }: {
   readonly title: string;
+  /** In a card, as the inbox's pane shows it; unframed, a heading over its content, as a task's page reads. */
+  readonly framed?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <section
       aria-label={title}
-      className='flex flex-col gap-2 rounded-lg border bg-card p-4'
+      className={
+        framed
+          ? 'flex flex-col gap-2 rounded-lg border bg-card p-4'
+          : 'flex flex-col gap-2'
+      }
     >
       <h2 className='text-sm font-semibold'>{title}</h2>
       {children}
@@ -33,96 +45,130 @@ export function Section({
   );
 }
 
-/** Approver with how it was chosen (design §3.3). */
+/** A person on the approval, with their avatar, as a task's owner shows. */
+export function PersonValue({
+  person,
+}: {
+  readonly person: Named | null | undefined;
+}): ReactElement {
+  if (!person) return <EmptyValue />;
+  return (
+    <span className='inline-flex min-w-0 items-center gap-2'>
+      <InitialAvatar
+        id={person.id}
+        name={person.name}
+        size='sm'
+        className='data-[size=sm]:size-5'
+      />
+      <span className='truncate'>{person.name}</span>
+    </span>
+  );
+}
+
+/**
+ * The approver, with their avatar. A draft's (or one withdrawn) from the setting is settled again at submission, so it
+ * shows whom the setting gives now. How the approver was chosen goes unsaid: whoever is offered may decide.
+ */
 export function ApproverValue({
   approval,
 }: {
   readonly approval: ApprovalDetail;
 }): ReactElement {
-  const { t } = useTranslation();
-  // A draft's, or one withdrawn: the rules are asked again when it is submitted.
-  const draft = isApplicantState(approval.status);
-  let name: string | undefined = approval.approver?.name;
-  let hint: string | undefined;
-  if (draft && approval.approverSource !== 'manual') {
-    // A draft's approver from the setting is settled again at submission: show whom the setting gives now.
-    const suggested = soleApprover(approval.approverChoices);
-    name = suggested?.name;
-    hint = suggested
-      ? t('approvals.approverHint.rematch')
-      : t('approvals.approverHint.none');
-  } else if (approval.approverSource === 'manual')
-    hint = t('approvals.approverHint.manual');
-  else if (approval.approverSource === 'rule')
-    hint = t('approvals.approverHint.rule');
+  const fromSetting =
+    isApplicantState(approval.status) && approval.approverSource !== 'manual';
   return (
-    <span className='flex flex-col gap-0.5'>
-      <span>{name ?? <EmptyValue />}</span>
-      {hint ? (
-        <span className='text-xs text-muted-foreground'>{hint}</span>
-      ) : null}
-    </span>
+    <PersonValue
+      person={
+        fromSetting ? soleApprover(approval.approverChoices) : approval.approver
+      }
+    />
   );
 }
 
 /** Decision (design §3.3): waiting, decided with the comment, or withdrawn; nothing for a draft. */
 export function Result({
   approval,
+  framed,
 }: {
   readonly approval: ApprovalDetail;
+  readonly framed?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useApprovalFormat();
   if (approval.status === 'draft') return null;
   let content: ReactElement;
+  // Whoever it waits on, or who decided or withdrew it, with their avatar first, as a task's comments name their writer.
   if (approval.status === 'pending')
     content = (
-      <p className='text-sm'>
-        {approval.approver
-          ? t('approvals.detail.waiting', { name: approval.approver.name })
-          : t('approvals.detail.waitingNoApprover')}
+      <p className='flex items-center gap-2 text-sm'>
+        {approval.approver ? <Avatar person={approval.approver} /> : null}
+        <span>
+          {approval.approver
+            ? t('approvals.detail.waiting', { name: approval.approver.name })
+            : t('approvals.detail.waitingNoApprover')}
+        </span>
       </p>
     );
   else if (approval.status === 'withdrawn')
     content = (
-      <p className='text-sm'>
-        {t('approvals.detail.withdrawnLine', {
-          name: approval.applicant?.name ?? t('approvals.detail.someone'),
-          time: format.dateTime(approval.statusChangedAt),
-        })}
+      <p className='flex items-center gap-2 text-sm'>
+        {approval.applicant ? <Avatar person={approval.applicant} /> : null}
+        <span>
+          {t('approvals.detail.withdrawnLine', {
+            name: approval.applicant?.name ?? t('approvals.detail.someone'),
+            time: format.dateTime(approval.statusChangedAt),
+          })}
+        </span>
       </p>
     );
   else
     content = (
-      <div className='flex flex-col gap-2 text-sm'>
+      <div className='flex flex-col gap-1 text-sm'>
         <span className='flex flex-wrap items-center gap-2'>
-          <ApprovalStatusBadge status={approval.status} size='sm' />
-          <span>
-            {t('approvals.detail.decidedLine', {
-              name: approval.approver?.name ?? t('approvals.detail.someone'),
-              time: format.dateTime(
-                approval.decidedAt ?? approval.statusChangedAt,
-              ),
-            })}
+          {approval.approver ? <Avatar person={approval.approver} /> : null}
+          <span className='font-medium'>
+            {approval.approver?.name ?? t('approvals.detail.someone')}
           </span>
+          <ApprovalStatusBadge status={approval.status} size='sm' />
+          <time
+            dateTime={approval.decidedAt ?? approval.statusChangedAt}
+            title={format.fullDateTime(
+              approval.decidedAt ?? approval.statusChangedAt,
+            )}
+            className='text-xs text-muted-foreground'
+          >
+            {format.dateTime(approval.decidedAt ?? approval.statusChangedAt)}
+          </time>
         </span>
         {approval.decisionComment ? (
-          <LongText lines={5}>
-            <p className='whitespace-pre-wrap break-words'>
-              {approval.decisionComment}
-            </p>
-          </LongText>
+          // Under the name, as a comment's text sits under its writer.
+          <div className='pl-8'>
+            <LongText lines={5}>
+              <p className='whitespace-pre-wrap break-words'>
+                {approval.decisionComment}
+              </p>
+            </LongText>
+          </div>
         ) : null}
       </div>
     );
-  return <Section title={t('approvals.detail.result')}>{content}</Section>;
+  return (
+    <Section title={t('approvals.detail.result')} framed={framed}>
+      {content}
+    </Section>
+  );
 }
 
 /** History: the lifecycle's history, oldest first, from the draft's creation on (design §3.3). */
 export function History({
   approval,
+  framed,
+  resultShown = false,
 }: {
   readonly approval: ApprovalDetail;
+  readonly framed?: boolean;
+  /** The result is shown beside it, with the latest decision's comment, which it then leaves out. */
+  readonly resultShown?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useApprovalFormat();
@@ -144,32 +190,152 @@ export function History({
         return t('approvals.history.create', { actor });
     }
   };
-  return (
-    <Section title={t('approvals.detail.history')}>
-      <ol className='flex flex-col gap-3'>
-        {approval.history.map((entry) => (
-          <li
-            key={`${entry.transition}-${entry.at}`}
-            className='flex flex-col gap-1 text-sm'
+  // A transition as a line, then the comment it was decided with unless the result above already shows it.
+  const eventItems = (
+    entry: ApprovalDetail['history'][number],
+    index: number,
+  ): ReactNode => {
+    const key = `${entry.transition}-${entry.at}`;
+    const line = (
+      <li key={key} data-activity=''>
+        <div className='flex items-start gap-2 text-xs text-muted-foreground'>
+          <span
+            className='relative w-6 shrink-0 self-stretch'
+            aria-hidden='true'
           >
-            <span className='flex flex-wrap items-baseline justify-between gap-x-2'>
-              <span>{sentence(entry)}</span>
-              <time
-                dateTime={entry.at}
-                title={format.fullDateTime(entry.at)}
-                className='text-xs text-muted-foreground'
-              >
-                {format.dateTime(entry.at)}
-              </time>
-            </span>
-            {entry.comment ? (
-              <span className='whitespace-pre-wrap break-words text-muted-foreground'>
-                {t('approvals.history.comment', { comment: entry.comment })}
+            <span
+              data-activity-rail=''
+              className='absolute inset-x-0 top-[0.5lh] bottom-[calc(100%-0.5lh)] mx-auto w-px bg-muted-foreground/30'
+            />
+            <span className='relative flex h-[1lh] items-center justify-center'>
+              {/* The background hides the line just around the dot. */}
+              <span className='rounded-full bg-background p-1'>
+                <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
               </span>
-            ) : null}
-          </li>
-        ))}
+            </span>
+          </span>
+          <p className='min-w-0 flex-1 break-words'>
+            {sentence(entry)}
+            <RelativeTime
+              at={entry.at}
+              full={format.fullDateTime(entry.at)}
+              className='ml-2.5 whitespace-nowrap'
+            />
+          </p>
+        </div>
+      </li>
+    );
+    // The latest decision's comment is the result's, shown above: not said twice.
+    const shownAsResult =
+      resultShown &&
+      index === approval.history.length - 1 &&
+      (entry.transition === 'approve' || entry.transition === 'reject');
+    if (!entry.comment || shownAsResult) return [line];
+    return [
+      line,
+      <li key={`${key}-comment`}>
+        {/* A decision's reason is the approver's words. */}
+        <CommentArticle
+          author={entry.actor}
+          at={entry.at}
+          content={entry.comment}
+          plain
+        />
+      </li>,
+    ];
+  };
+  // Transitions and comments in the order they happened; a comment made at the same moment follows.
+  const timeline = [
+    ...approval.history.map((entry, index) => ({
+      kind: 'event' as const,
+      at: entry.at,
+      entry,
+      index,
+    })),
+    ...(approval.comments ?? []).map((comment) => ({
+      kind: 'comment' as const,
+      at: comment.at,
+      comment,
+    })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  return (
+    <Section title={t('approvals.detail.history')} framed={framed}>
+      {/* As a task's activity reads: one small, muted line each, its dot in the avatars' column joined to the next by a
+          line, its time running on after the words. A decision's comment follows as the approver's words. */}
+      <ol className='flex flex-col gap-3 [&>[data-activity]+[data-activity]]:-mt-1.5 [&>[data-activity]+[data-activity]_[data-activity-rail]]:-top-1.5 [&>[data-activity]:has(+[data-activity])_[data-activity-rail]]:bottom-0'>
+        {timeline.map((item) =>
+          item.kind === 'comment' ? (
+            <li key={`comment-${item.comment.id}`}>
+              <CommentArticle
+                author={item.comment.author}
+                at={item.comment.at}
+                content={item.comment.content}
+              />
+            </li>
+          ) : (
+            eventItems(item.entry, item.index)
+          ),
+        )}
       </ol>
     </Section>
+  );
+}
+
+/** A person's avatar beside their name in a sentence. */
+function Avatar({ person }: { readonly person: Named }): ReactElement {
+  return (
+    <InitialAvatar
+      id={person.id}
+      name={person.name}
+      size='sm'
+      className='shrink-0 data-[size=sm]:size-6'
+    />
+  );
+}
+
+/**
+ * Words someone wrote on the approval, as a task's comment shows them: the writer's avatar, name and time on a line, the
+ * text under it in line with the name, folded past five lines. `plain` keeps a decision's reason as typed.
+ */
+function CommentArticle({
+  author,
+  at,
+  content,
+  plain = false,
+}: {
+  readonly author: { readonly id: string | null; readonly name: string | null };
+  readonly at: string;
+  readonly content: string;
+  readonly plain?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useApprovalFormat();
+  const name = author.name ?? t('approvals.detail.someone');
+  return (
+    <article className='flex min-w-0 flex-col gap-1'>
+      <header className='flex min-w-0 items-center gap-2 text-sm'>
+        <InitialAvatar
+          id={author.id ?? name}
+          name={name}
+          size='sm'
+          className='data-[size=sm]:size-6'
+        />
+        <span className='min-w-0 truncate font-medium'>{name}</span>
+        <RelativeTime
+          at={at}
+          full={format.fullDateTime(at)}
+          className='shrink-0 text-xs text-muted-foreground'
+        />
+      </header>
+      <div className='min-w-0 pl-8 text-sm'>
+        <LongText lines={5}>
+          {plain ? (
+            <p className='whitespace-pre-wrap break-words'>{content}</p>
+          ) : (
+            <Markdown>{content}</Markdown>
+          )}
+        </LongText>
+      </div>
+    </article>
   );
 }

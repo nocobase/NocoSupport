@@ -36,6 +36,7 @@ import {
   submitApproval,
   updateApprovalIf,
   type ApprovalDetailView,
+  addApprovalComment,
 } from '../../support/approvals.js';
 import {
   activeUsers,
@@ -66,6 +67,7 @@ import {
   TicketApprovalRow,
   TicketOptionsQuery,
   UpdateApprovalInput,
+  CreateApprovalCommentInput,
 } from './approval-schemas.js';
 import { recordLifecycleRoutes } from './lifecycle-routes.js';
 import { Assignee } from './schemas.js';
@@ -94,6 +96,7 @@ import {
   ticketPolicy,
 } from './ticket-access.js';
 import { IdempotencyHeader, TicketParams } from './ticket-schemas.js';
+import { approvalCommentNotices } from '../../support/inbox-senders.js';
 
 type Row = Record<string, unknown>;
 const tags = ['Approvals'];
@@ -695,6 +698,71 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.post(
+    '/approvals/:approvalId/comments',
+    authenticate,
+    authorization,
+    participating,
+    describeRoute({
+      tags,
+      summary: 'Comment on an approval',
+      operationId: 'createApprovalComment',
+      description:
+        'Whoever may open the approval may comment on it, whatever its status: as `GET /approvals/:approvalId` requires. Its applicant and its approver, other than the writer, are told. Send an `Idempotency-Key`. Answers the approval with its comments.',
+      responses: {
+        '201': dataResponse(ApprovalDetailSchema, 'The approval.'),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The approval does not exist, or the caller may not open it (`APPROVAL_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used for another request (`OPERATION_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('param', ApprovalParams),
+    apiValidator('header', IdempotencyHeader),
+    apiValidator('json', CreateApprovalCommentInput),
+    async (c) => {
+      const { approvalId } = c.req.valid('param');
+      const input = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const me = userIdOf(c);
+      await visibleApproval(c, database, approvalId);
+      const result = await executeIdempotentMutation({
+        connection: root(),
+        key,
+        principal: `${deps.appName}:${me}`,
+        operation: `approvals/${approvalId}/comments`,
+        input,
+        authorize: () => undefined,
+        authorizeReplay: async () => undefined,
+        execute: async (transaction) => {
+          const comment = await addApprovalComment(transaction, {
+            approvalId,
+            authorId: me,
+            content: input.content,
+          });
+          await approvalCommentNotices(transaction, {
+            approvalId,
+            commentId: comment.id,
+            authorId: me,
+            content: input.content,
+          });
+          return comment;
+        },
+      });
+      c.header('Idempotency-Replayed', String(result.replayed));
+      const row = await visibleApproval(c, database, approvalId);
+      return c.json(
+        { data: await detailFor(deps, c.get('authz'), me, row) },
+        201,
+      );
+    },
+  );
+
   routes.patch(
     '/approvals/:approvalId',
     authenticate,
@@ -882,6 +950,21 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const { approvalId } = c.req.valid('param');
       await database.transaction(async (connection) => {
+        // Its comments go with it, once it is one that may go: a draft, or withdrawn.
+        const row = await connection.query
+          .selectFrom('approvals')
+          .select('status')
+          .where('id', '=', approvalId)
+          .executeTakeFirst();
+        if (
+          !row ||
+          !(APPLICANT_STATES as readonly string[]).includes(str(row.status))
+        )
+          throw notDraft();
+        await connection.query
+          .deleteFrom('approvalComments')
+          .where('approvalId', '=', approvalId)
+          .execute();
         const result = await connection.repository('approvals').deleteMany({
           filter: (f) =>
             f.and([

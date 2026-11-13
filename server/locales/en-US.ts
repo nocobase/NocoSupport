@@ -77,6 +77,10 @@ const enUS = {
       title: '{{label}} was {{outcome}}',
       body: '{{item}} · {{actor}}',
     },
+    approvalCommented: {
+      title: '{{actor}} commented on {{label}}',
+      body: '{{comment}}',
+    },
     outcomes: { approved: 'approved', rejected: 'rejected' },
     timers: {
       firstResponse: 'first response',

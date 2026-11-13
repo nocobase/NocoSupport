@@ -10,6 +10,7 @@ import {
   CalendarClockIcon,
   CalendarX2Icon,
   MessageSquareTextIcon,
+  MessagesSquareIcon,
   SquareCheckBigIcon,
   StampIcon,
   TicketIcon,
@@ -29,6 +30,7 @@ import {
 import { useApprovalFormat } from '../../support/approvals/format.js';
 import { useWhen, useCalendarDate } from '../when.js';
 import {
+  ApprovalCommentedBody,
   ApprovalDecidedBody,
   CustomerSpikeBody,
   ChannelGroupBody,
@@ -420,6 +422,34 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
               : t('supportInbox.types.approvalDecided.rejectedNoReason', {
                   approver,
                 }),
+      };
+    },
+  },
+  // Someone said something on an approval the recipient asked for or decides.
+  approvalCommented: {
+    icon: MessagesSquareIcon,
+    open: 'approval',
+    Body: ApprovalCommentedBody,
+    text: (entry, { t, someone, approval: format }) => {
+      const data = dataOf(entry);
+      const subject = objectAt(data, 'approval');
+      const number = numberAt(subject, 'number');
+      if (number === null) return null;
+      const item = objectAt(subject, 'item');
+      return {
+        title: `${format.number(number)} · ${format.itemName(
+          item
+            ? {
+                id: textAt(item, 'id') ?? '',
+                key: textAt(item, 'key') ?? '',
+                name: textAt(item, 'name'),
+              }
+            : null,
+        )}`,
+        sentence: t('supportInbox.types.approvalCommented.byActor', {
+          actor: nameAt(data, 'actor') ?? someone,
+          comment: textAt(data, 'comment') ?? '',
+        }),
       };
     },
   },

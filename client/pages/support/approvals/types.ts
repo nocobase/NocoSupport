@@ -1,6 +1,10 @@
 import type { AttachedFile } from '../attachments/types.js';
-import type { AvailableTransition, TicketState } from '../tickets/types.js';
-import type { Named } from '../types.js';
+import type {
+  AvailableTransition,
+  SubstatusRef,
+  TicketState,
+} from '../tickets/types.js';
+import type { CompanySummary, Named } from '../types.js';
 
 // The shapes the approvals endpoints answer (server/routes/support/approval-schemas.ts). Approvals are a single-
 // approver process on `@nocobase/lifecycle` (no multi-level approval, countersigning or reassignment: those would
@@ -104,8 +108,12 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
     readonly number: number;
     readonly title: string;
     readonly status: TicketState;
+    /** As a task's linked ticket shows it: the status in detail, when it last changed, the company's logo. */
+    readonly substatus?: SubstatusRef | null;
+    readonly updatedAt?: string;
     readonly owner: Named | null;
-    readonly company: Named | null;
+    readonly company:
+      (Named & Partial<Pick<CompanySummary, 'shortName' | 'logo'>>) | null;
     readonly canOpen: boolean;
   } | null;
   readonly description: string | null;
@@ -128,6 +136,16 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
     readonly copy: boolean;
   };
   readonly history: readonly ApprovalHistoryEntry[];
+  /** What its people said while it was decided, oldest first; shown in its history in time order. */
+  readonly comments?: readonly ApprovalComment[];
+}
+
+/** `POST /approvals/:approvalId/comments`: a comment, as Markdown. */
+export interface ApprovalComment {
+  readonly id: string;
+  readonly author: { readonly id: string; readonly name: string | null };
+  readonly content: string;
+  readonly at: string;
 }
 
 /** A row of a ticket's Approvals card. */

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { APPROVAL_STATES, MAX_COMMENT } from '../../lifecycles/approvals.js';
 import { TICKET_STATES } from '../../support/values.js';
+import { CompanyLogo } from './schemas.js';
 import { Page, PageSize, RequestText, Search } from './shared.js';
 import {
   AvailableTransition,
@@ -92,6 +93,24 @@ export const ApprovalHistoryEntry = z
   })
   .meta({ ref: 'SupportApprovalHistoryEntry' });
 
+export const ApprovalComment = z
+  .object({
+    id: z.string(),
+    author: NamedOrNull,
+    content: z.string().meta({ description: 'Markdown.' }),
+    at: Instant,
+  })
+  .meta({ ref: 'SupportApprovalComment' });
+
+export const CreateApprovalCommentInput = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1)
+    .max(30_000)
+    .meta({ description: 'Markdown, as a task comment.' }),
+});
+
 export const ApprovalDetail = ApprovalSummary.extend({
   ticket: z
     .object({
@@ -99,8 +118,13 @@ export const ApprovalDetail = ApprovalSummary.extend({
       number: z.number().int(),
       title: z.string(),
       status: z.enum(TICKET_STATES),
+      substatus: SubstatusRef.nullable(),
+      updatedAt: Instant.meta({ description: 'When the ticket last changed.' }),
       owner: Named.nullable(),
-      company: Named.nullable(),
+      company: Named.extend({
+        shortName: z.string().nullable(),
+        logo: CompanyLogo.nullable(),
+      }).nullable(),
       canOpen: z
         .boolean()
         .meta({ description: 'Whether the caller may open the ticket.' }),
@@ -135,6 +159,7 @@ export const ApprovalDetail = ApprovalSummary.extend({
     }),
   }),
   history: ApprovalHistoryEntry.array().meta({ description: 'Oldest first.' }),
+  comments: ApprovalComment.array().meta({ description: 'Oldest first.' }),
   files: SupportFile.array().meta({
     description:
       'Editable by the applicant while a draft; fixed from submission.',

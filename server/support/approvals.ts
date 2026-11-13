@@ -23,7 +23,7 @@ import {
   type ApprovalState,
   isApplicantState,
 } from '../lifecycles/approvals.js';
-import { filesOf } from './files.js';
+import { companyLogos, filesOf } from './files.js';
 import { presetParameters } from './presets.js';
 import { APPROVALS_RESOURCE } from './resources.js';
 import { toDate } from './ticket-rows.js';
@@ -31,6 +31,7 @@ import {
   activeUsers,
   allocateNumber,
   byIds,
+  substatusesById,
   userNames,
   type Named,
 } from './tickets.js';
@@ -412,16 +413,29 @@ export async function approvalDetail(
   const [summary] = await approvalSummaries(connection, [row]);
   const ticket = await connection.query
     .selectFrom('tickets')
-    .select(['id', 'number', 'title', 'status', 'companyId'])
+    .select([
+      'id',
+      'number',
+      'title',
+      'status',
+      'substatusId',
+      'companyId',
+      'updatedAt',
+    ])
     .where('id', '=', str(row.ticketId))
     .executeTakeFirst();
   const company = ticket
     ? await connection.query
         .selectFrom('companies')
-        .select(['id', 'name'])
+        .select(['id', 'name', 'shortName', 'logoFileId'])
         .where('id', '=', str(ticket.companyId))
         .executeTakeFirst()
     : undefined;
+  // As a task's linked ticket shows: its status in detail, its company's logo, and when it last changed.
+  const [substatuses, logos] = await Promise.all([
+    substatusesById(connection, ticket ? [ticket.substatusId] : []),
+    companyLogos(connection, company ? [company] : []),
+  ]);
   const status = str(row.status) as ApprovalState;
   // A draft, or one withdrawn, shows whom the item's approvers setting offers, so the form can offer it.
   const approverChoices = isApplicantState(status)
@@ -430,10 +444,27 @@ export async function approvalDetail(
         applicantId: str(row.applicantId),
       })
     : null;
-  const actors = await userNames(
-    connection,
-    extras.transitions.map((entry) => entry.actorId),
-  );
+  // What its people said while it was decided, oldest first, shown in its history in time order.
+  const commentRows = await connection.query
+    .selectFrom('approvalComments')
+    .selectAll()
+    .where('approvalId', '=', str(row.id))
+    .orderBy('createdAt', 'asc')
+    .orderBy('id', 'asc')
+    .execute();
+  const actors = await userNames(connection, [
+    ...extras.transitions.map((entry) => entry.actorId),
+    ...commentRows.map((comment) => comment.authorId),
+  ]);
+  const comments = commentRows.map((comment) => ({
+    id: str(comment.id),
+    author: actors.get(str(comment.authorId)) ?? {
+      id: str(comment.authorId),
+      name: null,
+    },
+    content: str(comment.content),
+    at: toDate(comment.createdAt)?.toISOString() ?? '',
+  }));
   const approver = summary.approver;
   const history = extras.transitions.map((entry) => {
     const comment =
@@ -459,9 +490,16 @@ export async function approvalDetail(
           number: Number(ticket.number),
           title: str(ticket.title),
           status: str(ticket.status) as TicketState,
+          substatus: substatuses.get(str(ticket.substatusId)) ?? null,
+          updatedAt: toDate(ticket.updatedAt)?.toISOString() ?? '',
           owner: summary.ticket?.owner ?? null,
           company: company
-            ? { id: str(company.id), name: str(company.name) }
+            ? {
+                id: str(company.id),
+                name: str(company.name),
+                shortName: text(company.shortName),
+                logo: logos.get(str(company.id)) ?? null,
+              }
             : null,
           canOpen: extras.ticketCanOpen,
         }
@@ -479,6 +517,7 @@ export async function approvalDetail(
     available: [...extras.available],
     can: extras.can,
     history,
+    comments,
     files:
       (await filesOf(connection, 'approval', [str(row.id)])).get(str(row.id)) ??
       [],
@@ -486,3 +525,36 @@ export async function approvalDetail(
 }
 
 export type ApprovalDetailView = Awaited<ReturnType<typeof approvalDetail>>;
+
+/** The longest comment, as a task's comment. */
+export const APPROVAL_COMMENT_MAX = 30_000;
+
+/** Writes a comment on an approval as `authorId`, and touches the approval so a page showing it reads it again. */
+export async function addApprovalComment(
+  connection: DatabaseConnection,
+  input: {
+    readonly approvalId: string;
+    readonly authorId: string;
+    readonly content: string;
+  },
+): Promise<{ readonly id: string }> {
+  const now = new Date();
+  const id = randomUUID();
+  await connection.query
+    .insertInto('approvalComments')
+    .values({
+      id,
+      approvalId: input.approvalId,
+      authorId: input.authorId,
+      content: input.content,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+  await connection.query
+    .updateTable('approvals')
+    .set({ updatedAt: now })
+    .where('id', '=', input.approvalId)
+    .execute();
+  return { id };
+}

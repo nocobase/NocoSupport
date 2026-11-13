@@ -59,11 +59,24 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
+import { cn } from 'cn';
 import { useListData } from '#hooks/use-list-data';
 
-import { EmptyValue } from '../../empty-value.js';
-
-import { ApprovalStatusBadge } from '../../badges.js';
+import { ApprovalStatusMark } from '../../badges.js';
+import { SideCard } from '../../tasks/side-card.js';
+import {
+  ASIDE,
+  COLUMNS,
+  COMPOSER_FOOT,
+  CONVERSATION,
+  CONVERSATION_HEAD,
+  MIDDLE,
+  MIDDLE_EDGES,
+} from '../../tickets/detail/layout.js';
+import { SubstatusIcon } from '../../tickets/substatus-icon.js';
+import { useTicketFormat } from '../../tickets/format.js';
+import { CompanyLogo } from '../../companies/company-logo.js';
+import { RelativeTime } from '../../relative-time.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
@@ -89,7 +102,14 @@ import {
   type TransitionHandlers,
   WithdrawConfirm,
 } from './actions.js';
-import { ApproverValue, History, Result, Section } from './parts.js';
+import { ApprovalComposer } from './composer.js';
+import {
+  ApproverValue,
+  History,
+  PersonValue,
+  Result,
+  Section,
+} from './parts.js';
 
 const STATUS_ID = 'approval-status';
 
@@ -414,131 +434,112 @@ function ApprovalPageContent({
             </AlertAction>
           </Alert>
         ) : null}
-        <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-          <div className='flex min-w-0 flex-col gap-4'>
-            <Section title={t('approvals.fields.description')}>
-              {approval.description?.trim() ? (
-                <LongText lines={5}>
-                  <EntryMarkdown files={approval.files}>
-                    {approval.description}
-                  </EntryMarkdown>
-                </LongText>
-              ) : (
+        {/* As a task's page reads: a heading over each part, no cards. */}
+        <Section title={t('approvals.fields.description')} framed={false}>
+          {approval.description?.trim() ? (
+            <LongText lines={5}>
+              <EntryMarkdown files={approval.files}>
+                {approval.description}
+              </EntryMarkdown>
+            </LongText>
+          ) : (
+            <p className='text-sm text-muted-foreground'>
+              {t('approvals.detail.noDescription')}
+            </p>
+          )}
+        </Section>
+        {/* The files the description does not show where it writes about them. */}
+        {outsideText?.length ? (
+          <Section title={t('attachments.labels.title')} framed={false}>
+            <div className='flex flex-col gap-2'>
+              <EntryFiles files={outsideText} />
+              {isApplicantState(approval.status) && approval.can.edit ? (
                 <p className='text-sm text-muted-foreground'>
-                  {t('approvals.detail.noDescription')}
+                  {t('approvals.files.draftHint')}
                 </p>
-              )}
-            </Section>
-            {/* The files the description does not show where it writes about them. */}
-            {outsideText?.length ? (
-              <Section title={t('attachments.labels.title')}>
-                <div className='flex flex-col gap-2'>
-                  <EntryFiles files={outsideText} />
-                  {isApplicantState(approval.status) && approval.can.edit ? (
-                    <p className='text-sm text-muted-foreground'>
-                      {t('approvals.files.draftHint')}
-                    </p>
-                  ) : null}
-                </div>
-              </Section>
-            ) : null}
-            <Result approval={approval} />
-            <History approval={approval} />
-          </div>
-          <PropertyCard
-            title={t('approvals.detail.info')}
-            variant='inline'
-            labels={labels}
-          >
-            <PropertyRow label={t('approvals.fields.item')}>
-              {format.itemName(approval.item)}
-            </PropertyRow>
-            <PropertyRow label={t('approvals.fields.ticket')}>
-              {approval.ticket ? (
-                approval.ticket.canOpen && !nested ? (
-                  <RecordLink
-                    className='break-words'
-                    to={{
-                      pathname: `tickets/${encodeURIComponent(approval.ticket.id)}`,
-                      search: location.search,
-                    }}
-                  >
-                    {format.ticketNumber(approval.ticket.number)} ·{' '}
-                    {approval.ticket.title}
-                  </RecordLink>
-                ) : (
-                  <span className='break-words'>
-                    {format.ticketNumber(approval.ticket.number)} ·{' '}
-                    {approval.ticket.title}
-                  </span>
-                )
-              ) : (
-                <EmptyValue />
-              )}
-            </PropertyRow>
-            <PropertyRow label={t('approvals.fields.applicant')}>
-              {approval.applicant?.name ?? <EmptyValue />}
-            </PropertyRow>
-            <PropertyRow label={t('approvals.fields.approver')}>
-              <ApproverValue approval={approval} />
-            </PropertyRow>
-            {/* The ticket's owner now: the approval has no owner of its own. */}
-            <PropertyRow label={t('approvals.fields.owner')}>
-              {approval.ticket?.owner?.name ?? <EmptyValue />}
-            </PropertyRow>
-            <PropertyRow label={t('approvals.fields.submittedAt')}>
-              {approval.submittedAt ? (
-                <time
-                  dateTime={approval.submittedAt}
-                  title={format.fullDateTime(approval.submittedAt)}
-                >
-                  {format.dateTime(approval.submittedAt)}
-                </time>
-              ) : (
-                <EmptyValue />
-              )}
-            </PropertyRow>
-            <PropertyRow label={t('approvals.fields.decidedAt')}>
-              {approval.decidedAt ? (
-                <time
-                  dateTime={approval.decidedAt}
-                  title={format.fullDateTime(approval.decidedAt)}
-                >
-                  {format.dateTime(approval.decidedAt)}
-                </time>
-              ) : (
-                <EmptyValue />
-              )}
-            </PropertyRow>
-          </PropertyCard>
-        </div>
+              ) : null}
+            </div>
+          </Section>
+        ) : null}
+        <Result approval={approval} framed={false} />
+        <History approval={approval} framed={false} resultShown />
       </div>
     );
   }
 
-  const description = approval ? (
-    <span className='flex flex-col gap-2'>
-      <span className='flex flex-wrap items-center gap-2'>
-        <ApprovalStatusBadge
-          id={STATUS_ID}
-          tabIndex={-1}
-          status={approval.status}
-          size='sm'
-          className='outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-        />
-      </span>
-      <span>
-        {approval.applicant
-          ? t('approvals.detail.startedLine', {
-              name: approval.applicant.name,
-              time: format.dateTime(approval.createdAt),
-            })
-          : t('approvals.detail.startedLineNoName', {
-              time: format.dateTime(approval.createdAt),
-            })}
-      </span>
-    </span>
-  ) : undefined;
+  // The side column, as a task's: its properties, then its ticket.
+  // The side column, as a task's: its properties, then its ticket.
+  const side = approval ? (
+    <>
+      <PropertyCard
+        title={t('approvals.detail.info')}
+        variant='inline'
+        labels={labels}
+        framed={false}
+      >
+        <PropertyRow label={t('approvals.fields.status')}>
+          {/* The focus target after a decision (design §3.4). */}
+          <span
+            id={STATUS_ID}
+            tabIndex={-1}
+            className='inline-flex items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+          >
+            <ApprovalStatusMark status={approval.status} decorative />
+            {t(`approvals.status.${approval.status}`)}
+          </span>
+        </PropertyRow>
+        <PropertyRow label={t('approvals.fields.item')}>
+          {format.itemName(approval.item)}
+        </PropertyRow>
+        {/* People with their avatars, as a task's owner: who decides, then whose ticket it is. */}
+        <PropertyRow label={t('approvals.fields.approver')}>
+          <ApproverValue approval={approval} />
+        </PropertyRow>
+        {/* The ticket's owner now: the approval has no owner of its own. */}
+        <PropertyRow label={t('approvals.fields.owner')}>
+          <PersonValue person={approval.ticket?.owner ?? null} />
+        </PropertyRow>
+        {/* Set by what happens to it, not by anyone: shown once it has been submitted, once decided. */}
+        {approval.submittedAt ? (
+          <PropertyRow label={t('approvals.fields.submittedAt')}>
+            <time
+              dateTime={approval.submittedAt}
+              title={format.fullDateTime(approval.submittedAt)}
+            >
+              {format.dateTime(approval.submittedAt)}
+            </time>
+          </PropertyRow>
+        ) : null}
+        {approval.decidedAt ? (
+          <PropertyRow label={t('approvals.fields.decidedAt')}>
+            <time
+              dateTime={approval.decidedAt}
+              title={format.fullDateTime(approval.decidedAt)}
+            >
+              {format.dateTime(approval.decidedAt)}
+            </time>
+          </PropertyRow>
+        ) : null}
+        {/* Who wrote it down and when, last, as a task's page closes its properties. */}
+        <PropertyRow label={t('approvals.fields.applicant')}>
+          <PersonValue person={approval.applicant} />
+        </PropertyRow>
+        <PropertyRow label={t('approvals.fields.createdAt')}>
+          <time
+            dateTime={approval.createdAt}
+            title={format.fullDateTime(approval.createdAt)}
+          >
+            {format.dateTime(approval.createdAt)}
+          </time>
+        </PropertyRow>
+      </PropertyCard>
+      {approval.ticket ? (
+        <SideCard title={t('approvals.fields.ticket')} framed={false}>
+          <LinkedTicket ticket={approval.ticket} nested={nested} />
+        </SideCard>
+      ) : null}
+    </>
+  ) : null;
 
   const allowed = (name: string) =>
     approval?.available.some(
@@ -666,32 +667,85 @@ function ApprovalPageContent({
     </>
   ) : undefined;
 
+  // One line, as a task's: back, its status as a mark, the number then the item, and what can be done with it.
+  const header = (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={<BackButton />}
+      compact
+      media={
+        approval ? (
+          <Tooltip>
+            {/* As tall as the title's line below the header's media offset, as a task's mark, so it sits on its middle. */}
+            <TooltipTrigger
+              render={<span className='flex h-10 shrink-0 items-center' />}
+            >
+              <ApprovalStatusMark status={approval.status} className='size-5' />
+            </TooltipTrigger>
+            <TooltipContent>
+              {t(`approvals.status.${approval.status}`)}
+            </TooltipContent>
+          </Tooltip>
+        ) : undefined
+      }
+      title={
+        <span
+          ref={setTitleElement}
+          tabIndex={-1}
+          className='rounded-sm break-words outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+        >
+          {approval ? (
+            <>
+              <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
+                {format.number(approval.number)}
+              </span>
+              {format.itemName(approval.item)}
+            </>
+          ) : notFound || request.error ? (
+            t('approvals.detail.title')
+          ) : (
+            <Skeleton className='inline-block h-8 w-64 align-middle' />
+          )}
+        </span>
+      }
+      titleActions={headerActions}
+    />
+  );
+
   return (
     <>
       <RouteChildPage>
         <PageContainer>
-          <PageHeader
-            // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-            back={<BackButton />}
-            title={
-              <span
-                ref={setTitleElement}
-                tabIndex={-1}
-                className='rounded-sm break-words outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-              >
-                {approval ? (
-                  `${format.number(approval.number)} · ${format.itemName(approval.item)}`
-                ) : notFound || request.error ? (
-                  t('approvals.detail.title')
-                ) : (
-                  <Skeleton className='inline-block h-8 w-64 align-middle' />
-                )}
-              </span>
-            }
-            description={description}
-            actions={headerActions}
-          />
-          {body}
+          {approval ? (
+            // Laid out as a task's page: the parts under a title that stays at the column's head, the side column the
+            // page's height against its right edge.
+            <div className={COLUMNS}>
+              <div className={MIDDLE}>
+                <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+                  <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+                    {header}
+                  </div>
+                  {body}
+                  {/* As a task's page: the comment box at the history's foot. */}
+                  <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>
+                    <ApprovalComposer
+                      approval={approval}
+                      onPosted={(posted) => replaceData({ data: posted })}
+                      onRefresh={reloadApproval}
+                      onForbidden={reloadApproval}
+                      onNotFound={onNotFound}
+                    />
+                  </div>
+                </div>
+              </div>
+              <aside className={ASIDE}>{side}</aside>
+            </div>
+          ) : (
+            <>
+              {header}
+              {body}
+            </>
+          )}
         </PageContainer>
       </RouteChildPage>
       {approval ? (
@@ -770,5 +824,95 @@ function ApprovalPageContent({
       {/* The edit and copy dialogs, and the ticket's page, stack on this page (I9). */}
       {outletContext ? <Outlet context={outletContext} /> : null}
     </>
+  );
+}
+
+/**
+ * The approval's ticket, drawn as a task's page draws its linked tickets: its status as its icon, the number then the
+ * title on two lines at most, its company's logo and name and when it last changed under them; the whole row opens the
+ * ticket, but over a ticket (one level of nesting) it is text.
+ */
+function LinkedTicket({
+  ticket,
+  nested,
+}: {
+  readonly ticket: NonNullable<ApprovalDetail['ticket']>;
+  readonly nested: boolean;
+}): ReactElement {
+  const location = useLocation();
+  const format = useTicketFormat();
+  const number = format.number(ticket.number);
+  const status = format.statusLine(ticket.status, ticket.substatus ?? null);
+  const updated = ticket.updatedAt ? (
+    <RelativeTime
+      at={ticket.updatedAt}
+      full={format.fullDateTime(ticket.updatedAt)}
+      className='shrink-0'
+    />
+  ) : null;
+  return (
+    <div className='relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover'>
+      {/* Its status named under the pointer; over the link that fills the row, so the pointer reaches it. */}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className='relative z-10 mt-0.5 flex shrink-0 text-muted-foreground' />
+          }
+        >
+          <SubstatusIcon
+            status={ticket.status}
+            substatusKey={ticket.substatus?.key}
+            className='size-4'
+          />
+          <span className='sr-only'>{status}</span>
+        </TooltipTrigger>
+        <TooltipContent>{status}</TooltipContent>
+      </Tooltip>
+      <div className='flex min-w-0 flex-1 flex-col gap-1'>
+        {ticket.canOpen && !nested ? (
+          <RecordLink
+            aria-label={`${number} ${ticket.title}`}
+            to={{
+              pathname: `tickets/${encodeURIComponent(ticket.id)}`,
+              search: location.search,
+            }}
+            className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
+          >
+            <span className='text-muted-foreground tabular-nums'>{number}</span>{' '}
+            {ticket.title}
+          </RecordLink>
+        ) : (
+          <span className='line-clamp-2 font-medium break-words'>
+            <span className='text-muted-foreground tabular-nums'>{number}</span>{' '}
+            {ticket.title}
+          </span>
+        )}
+        {ticket.company ? (
+          // Its logo and the name the team uses (the full name on hover), then when the ticket last changed.
+          <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+            <CompanyLogo
+              company={{
+                id: ticket.company.id,
+                logo: ticket.company.logo ?? null,
+              }}
+              size='sm'
+              // A size below the text's, so the name, not the mark, carries the line.
+              className='size-3.5 rounded-sm [&_svg]:size-2'
+            />
+            <span className='truncate' title={ticket.company.name ?? undefined}>
+              {ticket.company.shortName || ticket.company.name}
+            </span>
+            {updated ? (
+              <>
+                <span aria-hidden='true'>·</span>
+                {updated}
+              </>
+            ) : null}
+          </span>
+        ) : updated ? (
+          <span className='text-xs text-muted-foreground'>{updated}</span>
+        ) : null}
+      </div>
+    </div>
   );
 }

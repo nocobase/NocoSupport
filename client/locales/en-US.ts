@@ -3754,6 +3754,14 @@ const enUS = {
         'These files are copied to the new draft; remove any you don’t need in Edit after saving.',
     },
     numberLabel: 'A-{{number}}',
+    composer: {
+      label: 'Comment',
+      placeholder: 'Write a comment…',
+      send: 'Comment',
+      failed: "The comment wasn't sent. Try again.",
+      noFiles:
+        'Comments on an approval take no files: add them by editing the approval.',
+    },
     sorts: {
       label: 'Sort',
       'submittedAt:asc': 'Submitted first',
@@ -3788,10 +3796,11 @@ const enUS = {
       item: 'Item',
       ticket: 'Ticket',
       description: 'Description',
-      applicant: 'Applicant',
+      applicant: 'Created by',
       approver: 'Approver',
       owner: 'Owner',
       status: 'Status',
+      createdAt: 'Created',
       submittedAt: 'Submitted',
       decidedAt: 'Decided',
       updatedAt: 'Updated',
@@ -4342,6 +4351,10 @@ const enUS = {
         label: 'Service ending soon',
         sentence: 'Ends on {{date}}',
       },
+      approvalCommented: {
+        label: 'Approval comment',
+        byActor: '{{actor}}: {{comment}}',
+      },
       approvalDecided: {
         label: 'Approval decided',
         approved: 'Approved by {{approver}}',
@@ -4388,6 +4401,8 @@ const enUS = {
       taskDueSoon: 'When a task you own is due soon',
       serviceExpiring: 'When a service of a company you own is ending soon',
       approvalDecided: 'When an approval you submitted is approved or rejected',
+      approvalCommented:
+        'When someone comments on an approval you submitted or decide',
       ticketCustomerSilent:
         'When a ticket you own has waited for the customer longer than set',
       ticketTaskCompleted: 'When a task linked to a ticket you own is done',

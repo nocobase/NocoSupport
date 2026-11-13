@@ -25,7 +25,11 @@ import { EmptyValue } from '../../support/empty-value.js';
 import { statusOf } from '../../support/errors.js';
 import { LoadError } from '../../support/load-error.js';
 import { DetailSkeleton } from '../../support/skeletons.js';
-import { Result, Section } from '../../support/approvals/detail/parts.js';
+import {
+  History,
+  Result,
+  Section,
+} from '../../support/approvals/detail/parts.js';
 import type { ApprovalDetail } from '../../support/approvals/types.js';
 import type { TaskDetail } from '../../support/tasks/types.js';
 import { dueText, dueTitle } from '../../support/tasks/due.js';
@@ -522,6 +526,37 @@ export function ApprovalDecidedBody({
   return (
     <div className='flex flex-col gap-4'>
       <Result approval={detail} />
+      <ApprovalInfoCard approval={detail} />
+      <OpenButton onOpen={onOpen} label={t('supportInbox.approval.open')} />
+    </div>
+  );
+}
+
+/** A comment on an approval: what was said, by whom, then the approval as the decided one shows it. */
+export function ApprovalCommentedBody({
+  entry,
+  onOpen,
+}: InboxPartProps<null>): ReactElement {
+  const { t } = useTranslation();
+  const id = subjectId(entry, 'approval');
+  const approval = useObject<{ data: ApprovalDetail }>(
+    'approval',
+    id,
+    id ? `approvals/${encodeURIComponent(id)}` : null,
+  );
+  if (approval.error)
+    return (
+      <ObjectFailure
+        error={approval.error}
+        kind='approval'
+        onRetry={() => void approval.refetch()}
+      />
+    );
+  const detail = approval.data?.data;
+  if (!detail) return <BodySkeleton />;
+  return (
+    <div className='flex flex-col gap-4'>
+      <History approval={detail} />
       <ApprovalInfoCard approval={detail} />
       <OpenButton onOpen={onOpen} label={t('supportInbox.approval.open')} />
     </div>

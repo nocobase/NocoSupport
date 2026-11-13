@@ -74,6 +74,10 @@ const zhCN: AppServerResource = {
       title: '{{label}} {{outcome}}',
       body: '{{item}} · {{actor}}',
     },
+    approvalCommented: {
+      title: '{{actor}} 评论了 {{label}}',
+      body: '{{comment}}',
+    },
     outcomes: { approved: '已通过', rejected: '已拒绝' },
     timers: {
       firstResponse: '首次响应',
