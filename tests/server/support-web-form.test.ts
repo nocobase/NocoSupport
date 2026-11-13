@@ -311,6 +311,10 @@ test('a known contact’s request becomes their ticket by itself, answered by em
     (await send(w.admin, 'GET', `/tickets/${ticketId}/entries`)).body
       .data as Record<string, any>[];
   expect(ticket.description).toBe('It says paper jam.');
+  // Made by itself: the timeline names the customer as its creator, as a ticket opened by their mail does.
+  expect(
+    (await entries()).find((entry) => entry.action === 'created'),
+  ).toMatchObject({ actorType: 'customer' });
   // What they wrote is the ticket's description, not said a second time.
   expect(
     (await entries()).some((entry) => entry.type === 'customerMessage'),
@@ -413,6 +417,18 @@ test('a new contact can be made for an unknown address, or the request set aside
     company: { id: w.company.id },
     contact: { name: 'Sam Asker' },
   });
+  // Made by a person: the timeline names them as its creator.
+  expect(
+    (
+      (
+        await send(
+          w.admin,
+          'GET',
+          `/tickets/${done.body.data.ticketId as string}/entries`,
+        )
+      ).body.data as Record<string, any>[]
+    ).find((entry) => entry.action === 'created'),
+  ).toMatchObject({ actorType: 'person', actorId: w.admin.user.id });
   // The new contact has the phone and job title given with it, as claiming mail gives them.
   const made = (
     await send(w.admin, 'GET', `/contacts/${ticket.contact.id as string}`)

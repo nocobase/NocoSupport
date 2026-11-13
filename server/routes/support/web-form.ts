@@ -627,6 +627,7 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
             const ticketId = await mail().openFromForm(connection, row, {
               mailboxId,
               ...input,
+              decidedById,
             });
             const claimed = await connection.query
               .updateTable('supportFormRequests')
