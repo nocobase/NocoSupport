@@ -2,6 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 
+import { markFormSaved } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -103,7 +104,7 @@ function AutoRepliesForm({
     'filesNotSent',
   ];
 
-  async function save(): Promise<void> {
+  async function save(form: HTMLFormElement): Promise<void> {
     setError(undefined);
     setBusy(true);
     try {
@@ -113,6 +114,8 @@ function AutoRepliesForm({
         json: { ackEnabled, texts },
       });
       toaster.show({ type: 'success', title: t('imChannel.saved') });
+      // Saved: closing the drawer it may be in does not ask to discard it.
+      markFormSaved(form);
       onSaved();
     } catch (failure: unknown) {
       setError(
@@ -130,7 +133,7 @@ function AutoRepliesForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy) void save();
+        if (!busy) void save(event.currentTarget);
       }}
     >
       <FieldGroup className={twoColumnFields}>

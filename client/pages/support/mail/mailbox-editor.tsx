@@ -14,6 +14,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { PencilIcon } from 'lucide-react';
+import { markFormSaved } from '#components/discard-guard';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import {
@@ -291,6 +292,8 @@ function MailboxForm({
       toaster.show({ type: 'success', title: t('mail.saved') });
       parent.reload();
       leave.allow();
+      // Saved: the drawer closes without asking to discard it.
+      markFormSaved(document.forms.namedItem('mailbox-form'));
       void navigate('..');
     } catch (e) {
       setError(e);

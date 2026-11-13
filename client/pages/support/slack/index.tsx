@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useState } from 'react';
 
+import { markFormSaved } from '#components/discard-guard';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -141,6 +142,8 @@ function AppForm({
       setBotToken('');
       setAppToken('');
       toaster.show({ type: 'success', title: t('slack.saved') });
+      // Saved: closing the drawer it may be in does not ask to discard it.
+      markFormSaved(document.forms.namedItem(FORM_ID));
       onSaved();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);

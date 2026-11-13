@@ -6,6 +6,7 @@ import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 
+import { markFormSaved } from '#components/discard-guard';
 import { DataTable } from '#components/data-table';
 import { RouteDialog } from '#components/route-dialog';
 import {
@@ -153,6 +154,8 @@ function WebhookPanel({
       });
       if (result.data.secret) setSecret(result.data.secret);
       toaster.show({ type: 'success', title: t('apiClients.webhook.saved') });
+      // Saved: closing the drawer it may be in does not ask to discard it.
+      markFormSaved(document.forms.namedItem(FORM_ID));
       reload();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);

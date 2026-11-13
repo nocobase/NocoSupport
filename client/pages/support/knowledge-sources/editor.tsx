@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 
+import { markFormSaved } from '#components/discard-guard';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import {
@@ -186,6 +187,8 @@ function SourceForm({
       });
       parent.reload();
       leave.allow();
+      // Saved: the drawer closes without asking to discard it.
+      markFormSaved(document.forms.namedItem('knowledge-source-form'));
       void navigate(existing ? '../..' : '..', { relative: 'path' });
     } catch (failure: unknown) {
       const code = statusOf(failure);

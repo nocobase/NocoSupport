@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useRef, useState } from 'react';
 import { useOutletContext } from 'react-router';
+import { markFormSaved } from '#components/discard-guard';
 import { RouteDialog } from '#components/route-dialog';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Button } from '#components/ui/button';
@@ -13,6 +14,8 @@ import type { TicketPageOutletContext } from '../tickets/types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
+
+const MERGE_FORM_ID = 'mail-merge-form';
 export default function MergeTicketPage() {
   const { t } = useTranslation();
   const busyRef = useRef(false);
@@ -67,6 +70,8 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
         reload();
         toaster.show({ type: 'success', title: t('mail.merged') });
         onBusy(false);
+        // Merged: the dialog closes without asking to discard the choice.
+        markFormSaved(document.forms.namedItem(MERGE_FORM_ID));
         void close();
       }
     } catch (e) {
@@ -78,6 +83,7 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
   }
   return (
     <form
+      id={MERGE_FORM_ID}
       className='flex flex-col gap-4'
       onSubmit={(e) => {
         e.preventDefault();

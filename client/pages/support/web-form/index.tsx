@@ -2,11 +2,12 @@ import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRightIcon, CopyIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type FormEvent, type ReactElement, useState } from 'react';
 import { Link, useHref } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { markFormSaved } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
 import {
   Collapsible,
@@ -208,7 +209,7 @@ function Form({
   const [errors, setErrors] = useState<Partial<Record<Card, string>>>({});
   const [busy, setBusy] = useState<Card | null>(null);
 
-  async function save(card: Card): Promise<void> {
+  async function save(card: Card, form: HTMLFormElement): Promise<void> {
     const saved = setting.values;
     const values =
       card === 'form'
@@ -239,6 +240,8 @@ function Form({
         json: { version: setting.version, values },
       });
       toaster.show({ type: 'success', title: t('webForm.saved') });
+      // Saved: closing the drawer it may be in does not ask about this card; the other still counts.
+      markFormSaved(form);
       onSaved();
     } catch (failure: unknown) {
       failed(
@@ -272,9 +275,9 @@ function Form({
     ) : null;
   const submit =
     (card: Card) =>
-    (event: { preventDefault: () => void }): void => {
+    (event: FormEvent<HTMLFormElement>): void => {
       event.preventDefault();
-      void save(card);
+      void save(card, event.currentTarget);
     };
 
   return (
@@ -330,6 +333,7 @@ function Form({
             <SecretField
               value={`${window.location.origin}${href}`}
               label={t('webForm.address')}
+              open={t('webForm.open')}
             />
             <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
           </Field>

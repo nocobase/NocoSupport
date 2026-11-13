@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 
+import { markFormSaved } from '#components/discard-guard';
 import { RouteDrawer } from '#components/route-drawer';
 import {
   AlertDialog,
@@ -39,6 +40,8 @@ import type { Named } from '../types.js';
 import type { FormRequestDetail } from './types.js';
 
 /** Route `/form-requests/:id`: reading one request and deciding what becomes of it. */
+
+const CONVERT_FORM_ID = 'form-request-convert-form';
 export default function FormRequestDetailPage(): ReactElement {
   const { id = '' } = useParams();
   const busyRef = useRef(false);
@@ -146,6 +149,8 @@ function Body({
           ),
         });
         onBusy(false);
+        // Done: the drawer closes without asking to discard what was filled in.
+        markFormSaved(document.forms.namedItem(CONVERT_FORM_ID));
         void close();
       }
     } catch (failure: unknown) {
@@ -207,6 +212,7 @@ function Body({
       ) : null}
       {open && canConvert.can ? (
         <form
+          id={CONVERT_FORM_ID}
           className='flex flex-col gap-4'
           onSubmit={(event) => {
             event.preventDefault();

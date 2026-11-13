@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
+import { markFormSaved } from '#components/discard-guard';
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -173,6 +174,8 @@ function LinkForm({
       onSubmittingChange(false);
     }
     if (outcome.kind === 'linked') {
+      // Linked: the dialog closes without asking to discard the choice.
+      markFormSaved(document.forms.namedItem(FORM_ID));
       await close();
       outcome.after?.();
     } else if (outcome.kind === 'gone') onGone(outcome.message);

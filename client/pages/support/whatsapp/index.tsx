@@ -5,6 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
 import { Outlet } from 'react-router';
 
+import { markFormSaved } from '#components/discard-guard';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { DataTable } from '#components/data-table';
@@ -187,6 +188,8 @@ function AppForm({
       setAccessToken('');
       setAppSecret('');
       toaster.show({ type: 'success', title: t('whatsapp.saved') });
+      // Saved: closing the drawer it may be in does not ask to discard it.
+      markFormSaved(document.forms.namedItem(FORM_ID));
       onSaved();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);

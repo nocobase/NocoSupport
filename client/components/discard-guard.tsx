@@ -74,6 +74,19 @@ function nearestScope(form: Element): Element | null {
 
 export const FORM_SUBMIT_EVENT = 'nocobase:form-submit';
 
+/**
+ * Application addition (`.agents/rules/components.md`, "Saved forms in overlays"): a plain `<form>` tells the layer it
+ * is in that what it shows is saved, so leaving does not ask about it until it is touched again. Without it a layer
+ * cannot tell a saved form from an unsaved one, and asks "Discard changes?" after every save that leaves the form open,
+ * or that closes the layer itself. A `FeedbackForm` reports its save on its own.
+ */
+export const FORM_SAVED_EVENT = 'nocobase:form-saved';
+
+/** Says that `form` is saved now; call it once its save succeeded, before any navigation the save makes. */
+export function markFormSaved(form: HTMLFormElement | null | undefined): void {
+  form?.dispatchEvent(new CustomEvent(FORM_SAVED_EVENT, { bubbles: true }));
+}
+
 const DiscardOwnerContext = createContext<{
   readonly claim: () => () => void;
 } | null>(null);
@@ -147,6 +160,13 @@ function DiscardGuard({
       const form = tracked(event.target);
       if (form && !baselinesRef.current.has(form)) editedRef.current.add(form);
     };
+    // A form said to be saved starts over: unsaved again only once it is touched and changed.
+    const saved = (event: Event): void => {
+      const form = tracked(event.target);
+      if (!form) return;
+      baselinesRef.current.delete(form);
+      editedRef.current.delete(form);
+    };
     const submit = (event: Event): void => {
       // Only this layer's own forms: a nested layer's save is that layer's business.
       const form = event.target;
@@ -162,12 +182,14 @@ function DiscardGuard({
     popup.addEventListener('input', edit, true);
     popup.addEventListener('change', edit, true);
     popup.addEventListener(FORM_SUBMIT_EVENT, submit);
+    popup.addEventListener(FORM_SAVED_EVENT, saved);
     return () => {
       popup.removeEventListener('keydown', touch, true);
       popup.removeEventListener('pointerdown', touch, true);
       popup.removeEventListener('input', edit, true);
       popup.removeEventListener('change', edit, true);
       popup.removeEventListener(FORM_SUBMIT_EVENT, submit);
+      popup.removeEventListener(FORM_SAVED_EVENT, saved);
     };
   }, [containerRef]);
   const isDirty = useCallback((): boolean => {
