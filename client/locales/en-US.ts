@@ -1129,6 +1129,7 @@ const enUS = {
     description:
       'A public page where anyone can send a request without an account; support makes it a ticket, then replies by email.',
     formCard: 'Form settings',
+    open: 'Open',
     enabled: 'Open the form',
     mailbox: 'Mailbox that answers',
     mailboxHint:

@@ -1071,6 +1071,7 @@ const zhCN: AppResource = {
     description:
       '公开页面，任何人无需账号即可提交请求；客服确认后才建工单，之后通过邮件回复。',
     formCard: '表单设置',
+    open: '打开',
     enabled: '开放表单',
     mailbox: '回复用的邮箱',
     mailboxHint:

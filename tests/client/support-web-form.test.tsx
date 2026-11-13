@@ -374,3 +374,14 @@ it('shows someone who may only read no way to decide', async () => {
   );
   expect(screen.queryByRole('button', { name: 'Set aside' })).toBeNull();
 });
+
+it('opens the form’s address in a new tab', async () => {
+  await settings({ enabled: true, mailboxId: 'm1' }, [
+    { id: 'm1', address: 'help@acme.test', displayName: 'Help' },
+  ]);
+  // A link drawn as a button, which is how it is announced.
+  const open = await screen.findByRole('button', { name: enUS.webForm.open });
+  expect(open.getAttribute('href')).toMatch(/\/support-request$/u);
+  expect(open.getAttribute('target')).toBe('_blank');
+  expect(open.getAttribute('rel')).toBe('noreferrer');
+});

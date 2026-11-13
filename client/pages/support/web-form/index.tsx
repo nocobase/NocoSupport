@@ -333,6 +333,7 @@ function Form({
             <SecretField
               value={`${window.location.origin}${href}`}
               label={t('webForm.address')}
+              open={t('webForm.open')}
             />
             <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
           </Field>
