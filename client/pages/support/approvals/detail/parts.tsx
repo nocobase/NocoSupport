@@ -6,7 +6,7 @@ import { Markdown } from '#components/markdown';
 
 import { EmptyValue } from '../../empty-value.js';
 
-import { ApprovalStatusBadge } from '../../badges.js';
+import { ApprovalStatusMark } from '../../badges.js';
 import { useApprovalFormat } from '../format.js';
 import {
   soleApprover,
@@ -129,7 +129,11 @@ export function Result({
           <span className='font-medium'>
             {approval.approver?.name ?? t('approvals.detail.someone')}
           </span>
-          <ApprovalStatusBadge status={approval.status} size='sm' />
+          {/* Its status as the side column shows it: the mark, then the word. */}
+          <span className='inline-flex items-center gap-1.5'>
+            <ApprovalStatusMark status={approval.status} decorative />
+            {t(`approvals.status.${approval.status}`)}
+          </span>
           <time
             dateTime={approval.decidedAt ?? approval.statusChangedAt}
             title={format.fullDateTime(
