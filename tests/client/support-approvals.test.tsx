@@ -452,6 +452,56 @@ describe('approvals list', () => {
 });
 
 describe('approval page', () => {
+  it('edits a draft’s description in place, as a task’s, with the version read', async () => {
+    detailAnswer = () => ({ data: draft });
+    patchAnswer = (call) => ({
+      data: {
+        ...draft,
+        version: 2,
+        description: (call.json as { description: string }).description,
+      },
+    });
+    await render('/approvals/mine/a-1');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.approvals.detail.editDescription,
+      }),
+    );
+    const editor = screen.getByRole('textbox', {
+      name: enUS.approvals.detail.editDescription,
+    });
+    await userEvent.clear(editor);
+    await userEvent.type(editor, 'Refund the April fee.');
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.actions.save }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'approvals/a-1',
+          json: { version: 1, description: 'Refund the April fee.' },
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText('Refund the April fee.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a submitted approval’s description as it was sent', async () => {
+    detailAnswer = () => ({ data: pending });
+    await render('/approvals/mine/a-1');
+    expect(
+      await screen.findByText('Refund the March fee.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: enUS.approvals.detail.editDescription,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows what was said in its history, and sends a comment from the box at its foot', async () => {
     const said = {
       id: 'c-1',

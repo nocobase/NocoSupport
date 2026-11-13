@@ -3827,6 +3827,8 @@ const enUS = {
       startedLine: 'Started by {{name}} on {{time}}',
       startedLineNoName: 'Started on {{time}}',
       noDescription: 'No description.',
+      noDescriptionEditable: 'No description. Double-click to add one.',
+      editDescription: 'Edit description',
       result: 'Decision',
       waiting: 'Waiting for {{name}}',
       waitingNoApprover: 'Waiting for a decision',

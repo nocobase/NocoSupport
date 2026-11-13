@@ -3574,6 +3574,8 @@ const zhCN: AppResource = {
       startedLine: '{{name}} 发起于 {{time}}',
       startedLineNoName: '发起于 {{time}}',
       noDescription: '没有说明。',
+      noDescriptionEditable: '没有说明，双击添加。',
+      editDescription: '编辑说明',
       result: '审批结果',
       waiting: '等待 {{name}} 审批',
       waitingNoApprover: '等待审批',

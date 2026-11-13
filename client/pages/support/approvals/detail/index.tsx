@@ -27,7 +27,6 @@ import {
 } from 'react-router';
 
 import { BackButton } from '#components/back-button';
-import { LongText } from '#components/long-text';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { PropertyCard, PropertyRow } from '#components/property-fields';
@@ -84,7 +83,6 @@ import { useTicketLifecycle } from '../../tickets/options.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
-import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { useApprovalFormat } from '../format.js';
 import {
@@ -103,6 +101,7 @@ import {
   WithdrawConfirm,
 } from './actions.js';
 import { ApprovalComposer } from './composer.js';
+import { ApprovalDescription } from './description.js';
 import {
   ApproverValue,
   History,
@@ -420,7 +419,8 @@ function ApprovalPageContent({
       approval.description ?? '',
     );
     body = (
-      <div className='flex flex-col gap-4'>
+      // A rule between the parts, as on a task's page.
+      <div className='flex flex-col gap-4 [&>section+section]:border-t [&>section+section]:pt-4'>
         {request.error ? (
           // A reload of the approval on screen failed: it stays, said to be possibly out of date (design §3.3).
           <Alert variant='destructive'>
@@ -436,17 +436,13 @@ function ApprovalPageContent({
         ) : null}
         {/* As a task's page reads: a heading over each part, no cards. */}
         <Section title={t('approvals.fields.description')} framed={false}>
-          {approval.description?.trim() ? (
-            <LongText lines={5}>
-              <EntryMarkdown files={approval.files}>
-                {approval.description}
-              </EntryMarkdown>
-            </LongText>
-          ) : (
-            <p className='text-sm text-muted-foreground'>
-              {t('approvals.detail.noDescription')}
-            </p>
-          )}
+          {/* Edited in place while its applicant may still change it, as a task's description is. */}
+          <ApprovalDescription
+            approval={approval}
+            editable={isApplicantState(approval.status) && approval.can.edit}
+            onSaved={onSaved}
+            onNotFound={onNotFound}
+          />
         </Section>
         {/* The files the description does not show where it writes about them. */}
         {outsideText?.length ? (

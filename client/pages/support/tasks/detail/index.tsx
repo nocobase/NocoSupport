@@ -425,6 +425,8 @@ function TaskPageContent({
       <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='flex min-w-0 flex-col gap-4'>
           {descriptionSection}
+          {/* A rule between the parts, as on an approval's page. */}
+          <Separator />
           <TaskTimeline timeline={timeline} />
           {composer}
           <div ref={endRef} />
@@ -863,6 +865,8 @@ function TaskPageContent({
                 {header}
               </div>
               {descriptionSection}
+              {/* A rule between the parts, as on an approval's page. */}
+              <Separator />
               <TaskTimeline timeline={timeline} />
               <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>{composer}</div>
               {/* After the foot: scrolling here shows the newest entry above it. */}
