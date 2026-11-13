@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,8 @@ const copy = enUS.agentSettings;
 const runs = enUS.agentRuns;
 const lead: Grants = { 'settings:support.agent': ['read', 'update'] };
 const reader: Grants = { 'settings:support.agent': ['read'] };
+/** One card of the Agent settings, a form named by its title, holding its own Save. */
+const card = (name: string) => within(screen.getByRole('form', { name }));
 
 const services = [
   {
@@ -72,7 +74,15 @@ function settingsApi(
     if (call.path === 'supportAgentTrust')
       return { data: trustFigures(options.trustMet ?? false) };
     if (call.path === 'supportSettings/agent' && call.method === 'PUT')
-      return options.onSave?.() ?? { data: { version: 2, values } };
+      // Saved as sent, as the server answers.
+      return (
+        options.onSave?.() ?? {
+          data: {
+            version: 2,
+            values: (call.json as { values: unknown }).values,
+          },
+        }
+      );
     if (call.path === 'supportSettings/agent')
       return { data: { version: 1, values } };
     if (call.path === 'supportAgentStats')
@@ -109,7 +119,9 @@ it('asks for a model before the agent can be turned on, and says where ticket co
 
   expect(await screen.findByText(copy.enabledHint)).toBeTruthy();
   await user.click(screen.getByRole('switch', { name: copy.enabled }));
-  await user.click(screen.getByRole('button', { name: copy.save }));
+  await user.click(
+    card(copy.sections.basics).getByRole('button', { name: copy.save }),
+  );
 
   expect(await screen.findByText(copy.modelRequired)).toBeTruthy();
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
@@ -127,7 +139,9 @@ it('saves the switch with the model and the version it read', async () => {
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole('switch', { name: copy.enabled }));
-  await user.click(screen.getByRole('button', { name: copy.save }));
+  await user.click(
+    card(copy.sections.basics).getByRole('button', { name: copy.save }),
+  );
 
   await waitFor(() => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
@@ -147,6 +161,49 @@ it('saves the switch with the model and the version it read', async () => {
         workingLanguage: 'zh-CN',
         customerTrust: bar,
       },
+    });
+  });
+});
+
+it('saves each card on its own, leaving what is being changed in another as it is', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  const api = settingsApi({ enabled: true, model, summary: 'on' });
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const user = userEvent.setup();
+
+  // Save waits for a change in its own card.
+  const basicsSave = (
+    await screen.findByRole('form', { name: copy.sections.basics })
+  ).querySelector('button[type=submit]')!;
+  expect(basicsSave.hasAttribute('disabled')).toBe(true);
+
+  await user.click(screen.getByRole('switch', { name: copy.summary }));
+  await user.click(screen.getByRole('switch', { name: copy.insights }));
+  await user.click(
+    card(copy.sections.reports).getByRole('button', { name: copy.save }),
+  );
+  await waitFor(() => {
+    const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
+    // The reports card's change, over what is saved: the summary switched in another card is not sent.
+    expect(saved?.[0].json).toMatchObject({
+      version: 1,
+      values: { insights: 'off', summary: 'on' },
+    });
+  });
+  // The other card keeps its change, still to save, now over the new version.
+  expect(
+    screen
+      .getByRole('switch', { name: copy.summary })
+      .getAttribute('aria-checked'),
+  ).toBe('false');
+  await user.click(
+    card(copy.sections.team).getByRole('button', { name: copy.save }),
+  );
+  await waitFor(() => {
+    const puts = api.mock.calls.filter(([call]) => call.method === 'PUT');
+    expect(puts[1]?.[0].json).toMatchObject({
+      version: 2,
+      values: { insights: 'off', summary: 'off' },
     });
   });
 });
@@ -240,7 +297,9 @@ it('offers sending directly only once the figures meet the bar, and says how far
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.auto }),
   );
-  await user.click(screen.getByRole('button', { name: copy.save }));
+  await user.click(
+    card(copy.sections.customer).getByRole('button', { name: copy.save }),
+  );
   await waitFor(() => {
     const saved = met.mock.calls.find(([call]) => call.method === 'PUT');
     expect(saved?.[0].json).toMatchObject({
@@ -292,7 +351,9 @@ it('says when sending was turned on but the figures have since fallen, and when 
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.auto }),
   );
-  await user.click(screen.getByRole('button', { name: copy.save }));
+  await user.click(
+    card(copy.sections.customer).getByRole('button', { name: copy.save }),
+  );
   expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
 });
 
