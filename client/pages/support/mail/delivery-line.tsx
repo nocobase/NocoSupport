@@ -148,12 +148,15 @@ function AcknowledgementLine({
         <SentTextHover text={delivery.text}>
           {t('mail.ackSent', { status })}
         </SentTextHover>
-        {/* When it was made, after the words, as an activity's time is. */}
-        <RelativeTime
-          at={delivery.createdAt}
-          full={format.fullDateTime(delivery.createdAt)}
-          className='ml-2.5 whitespace-nowrap'
-        />
+        {/* When it was made, after the words, as an activity's time is; nothing when that is not known. */}
+        {delivery.createdAt &&
+        !Number.isNaN(new Date(delivery.createdAt).getTime()) ? (
+          <RelativeTime
+            at={delivery.createdAt}
+            full={format.fullDateTime(delivery.createdAt)}
+            className='ml-2.5 whitespace-nowrap'
+          />
+        ) : null}
       </span>
       <DeliveryProblem delivery={delivery} />
     </div>

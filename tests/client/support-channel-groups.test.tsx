@@ -257,3 +257,41 @@ it('leaves a channel’s settings with its connection, and says where its groups
     false,
   );
 });
+
+it('filters a channel’s groups by words, company and messages, and says when none matches', async () => {
+  const bound = {
+    ...feishuGroup,
+    id: 'group-4',
+    chatId: 'oc_4',
+    name: 'Acme 客户群',
+    company: { id: 'company-1', name: 'Acme', logo: null },
+    waiting: 0,
+    failed: 1,
+  };
+  await setup(
+    reader,
+    { feishu: [feishuGroup, bound] },
+    '/channel-groups/feishu?company=unbound',
+  );
+  // From the address: only the group with no company yet, the chip saying so.
+  expect(await screen.findByText('客户群')).toBeTruthy();
+  expect(screen.queryByText('Acme 客户群')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Remove the Company filter' }),
+  ).toBeTruthy();
+
+  await userEvent.click(screen.getByRole('button', { name: /^Filters/u }));
+  // The menu starts with its search box.
+  expect(
+    await screen.findByRole('textbox', { name: 'Search groups' }),
+  ).toBeTruthy();
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'Messages to deal with' }),
+  );
+  await userEvent.click(
+    await screen.findByRole('menuitemradio', { name: 'Has failed messages' }),
+  );
+  await userEvent.keyboard('{Escape}');
+  // Unbound and failed together: nothing, with Clear beside the list.
+  expect(await screen.findByText('No results')).toBeTruthy();
+});

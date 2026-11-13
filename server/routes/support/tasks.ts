@@ -124,6 +124,8 @@ const ExternalAssigneeSchema = z
   })
   .meta({ id: 'TaskExternalAssignee' });
 const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
+/** How far ahead the list's "due within a week" filter looks. */
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface TaskRouteDeps {
   database: DatabaseManager;
@@ -363,12 +365,29 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
                     ticket.string('contactId').eq(query.contactId!),
                   ),
               )),
-        query.overdue === 'true' &&
+        (query.overdue === 'true' || query.due === 'overdue') &&
           ((f) =>
             f.and([
               f.string('status').eq('todo'),
               f.date('dueAt').notEmpty(),
               f.date('dueAt').before(now),
+            ])),
+        query.due === 'week' &&
+          ((f) =>
+            f.and([
+              f.string('status').eq('todo'),
+              f.date('dueAt').notBefore(now),
+              f.date('dueAt').before(new Date(now.getTime() + WEEK_MS)),
+            ])),
+        query.due === 'none' && ((f) => f.date('dueAt').empty()),
+        query.platform === 'internal' &&
+          ((f) => f.string('source').eq('internal')),
+        query.platform &&
+          query.platform !== 'internal' &&
+          ((f) =>
+            f.and([
+              f.string('source').eq('external'),
+              f.string('externalPlatform').eq(query.platform!),
             ])),
         query.q && matchesTask(query.q),
       ]);

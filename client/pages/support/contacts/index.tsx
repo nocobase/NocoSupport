@@ -19,7 +19,11 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -370,6 +374,12 @@ export default function ContactsPage(): ReactElement {
       );
   }
 
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.contacts'),
+  };
   return (
     <PageContainer>
       <PageHeader
@@ -382,12 +392,7 @@ export default function ContactsPage(): ReactElement {
             {/* The filters, then the primary action on the right. */}
             <FilterMenu
               dimensions={filterDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.contacts'),
-              }}
+              keyword={filterKeyword}
               onClear={clearFilters}
             />
             {canCreate &&
@@ -398,6 +403,11 @@ export default function ContactsPage(): ReactElement {
               : null}
           </>
         }
+      />
+      {/* The filters applied, at the top of the list. */}
+      <AppliedFiltersBar
+        dimensions={filterDimensions}
+        keyword={filterKeyword}
       />
       {content}
 

@@ -1179,21 +1179,104 @@ describe('tasks list', () => {
     expect(
       screen.getAllByRole('button', { name: enUS.tasks.new }),
     ).toHaveLength(1);
+    expect(
+      screen.getByText(enUS.tasks.empty.allTodoDescription),
+    ).toBeInTheDocument();
+    // What was done is the Done tab's, not a filter.
     await userEvent.click(
-      screen.getByRole('button', { name: enUS.tasks.empty.showAll }),
+      screen.getByRole('button', { name: enUS.tasks.empty.showDone }),
     );
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/tasks/all?status=all',
+        '/tasks/all?status=done',
       ),
     );
-    // The Filters menu then counts the status, shown as a chip that reads All statuses.
-    expect(
+  });
+
+  it('takes a filter off when its chosen value is chosen again', async () => {
+    listAnswer = () => page([summary]);
+    await render('/tasks/all?due=overdue');
+    await screen.findByRole('link', { name: summary.title });
+    await userEvent.click(
       screen.getByRole('button', {
         name: enUS.listToolbar.filtersApplied.replace('{{count}}', '1'),
       }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tasks.fields.dueAt }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tasks.due.overdue,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('due='),
+    );
+    expect(api).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        path: 'tasks',
+        query: expect.not.objectContaining({ due: expect.anything() }),
+      }),
+    );
+  });
+
+  it('filters by due time among what is still to do, and offers no status filter beside the tabs', async () => {
+    listAnswer = () => page([summary]);
+    await render('/tasks/all');
+    await screen.findByRole('link', { name: summary.title });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    );
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.tasks.fields.status }),
+    ).toBeNull();
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: enUS.tasks.fields.dueAt }),
+    );
+    for (const name of [
+      enUS.tasks.due.overdue,
+      enUS.tasks.due.week,
+      enUS.tasks.due.none,
+    ])
+      expect(
+        await screen.findByRole('menuitemradio', { name }),
+      ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: enUS.tasks.due.week }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          query: expect.objectContaining({ view: 'all', due: 'week' }),
+        }),
+      ),
+    );
+
+    // The menu stays open for the next filter.
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tasks.fields.integration,
+      }),
+    );
+    expect(
+      await screen.findByRole('menuitemradio', {
+        name: enUS.tasks.integration.none,
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText(enUS.tasks.status.all)).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Linear' }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          path: 'tasks',
+          query: expect.objectContaining({ due: 'week', platform: 'linear' }),
+        }),
+      ),
+    );
   });
 
   it('filters through the header menu, with no text search, and offers 清除筛选 when nothing matches', async () => {
@@ -1225,7 +1308,7 @@ describe('tasks list', () => {
       expect(api).toHaveBeenLastCalledWith(
         expect.objectContaining({
           path: 'tasks',
-          query: expect.objectContaining({ view: 'all', overdue: 'true' }),
+          query: expect.objectContaining({ view: 'all', due: 'overdue' }),
         }),
       ),
     );
@@ -1256,7 +1339,7 @@ describe('tasks list', () => {
         expect.objectContaining({
           path: 'tasks',
           query: expect.objectContaining({
-            overdue: 'true',
+            due: 'overdue',
             ownerId: agent.id,
           }),
         }),

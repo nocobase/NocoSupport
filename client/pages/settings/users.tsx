@@ -34,7 +34,11 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
 import { PlusIcon } from 'lucide-react';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -509,6 +513,12 @@ export default function UsersPage(): ReactElement {
           } satisfies FilterDimension,
         ]),
   ];
+  const filterKeyword = {
+    applied: keyword,
+    inputProps: keywordInput,
+    onClear: () => clearKeyword(),
+    placeholder: t('listToolbar.searchIn.users'),
+  };
   return (
     <>
       <PageContainer>
@@ -527,12 +537,7 @@ export default function UsersPage(): ReactElement {
               <div ref={filtersRef} className='contents'>
                 <FilterMenu
                   dimensions={filterDimensions}
-                  keyword={{
-                    applied: keyword,
-                    inputProps: keywordInput,
-                    onClear: () => clearKeyword(),
-                    placeholder: t('listToolbar.searchIn.users'),
-                  }}
+                  keyword={filterKeyword}
                   onClear={clearFilters}
                 />
               </div>
@@ -570,6 +575,11 @@ export default function UsersPage(): ReactElement {
         {statusOfAccounts === 403 ? null : (
           <SettingsError error={accounts.error} retry={accounts.reload} />
         )}
+        {/* The filters applied, at the top of the list. */}
+        <AppliedFiltersBar
+          dimensions={filterDimensions}
+          keyword={filterKeyword}
+        />
         <DataTable<ManagedUser>
           columns={columns}
           data={rows}

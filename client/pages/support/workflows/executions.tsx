@@ -2,7 +2,11 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useMemo } from 'react';
 import { Outlet, useLocation, useOutlet } from 'react-router';
 
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { RecordLink } from '#components/record-link';
 import { WorkflowExecutionList } from '#extensions/nocobase-workflow-management/execution-list';
 import { useListData } from '#hooks/use-list-data';
@@ -19,8 +23,14 @@ import { useTicketFormat } from '../tickets/format.js';
 import { useTicketOptions } from '../tickets/options.js';
 import { useApprovalFormat } from '../approvals/format.js';
 import { APPROVAL_STATES } from '../approvals/types.js';
+import { TaskMark } from '../tasks/task-mark.js';
 import { TASK_STATES } from '../tasks/types.js';
-import { isOneOfValues, TICKET_STATES } from '../tickets/types.js';
+import { SubstatusIcon } from '../tickets/substatus-icon.js';
+import {
+  isOneOfValues,
+  TICKET_STATES,
+  type TicketState,
+} from '../tickets/types.js';
 import type { ListBody } from '../types.js';
 import { useWorkflowTitle, type WorkflowName, WORKFLOWS } from './labels.js';
 
@@ -55,9 +65,10 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const format = useTicketFormat();
   const workflowTitle = useWorkflowTitle();
   const approvalFormat = useApprovalFormat();
-  const { searchParams, updateParams, clear } = useUrlSearch({
-    resetParams: ['page'],
-  });
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
   const workflowParam = searchParams.get('workflow');
   const workflow: WorkflowName = isOneOfValues(WORKFLOWS, workflowParam)
     ? workflowParam
@@ -94,6 +105,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
     return map;
   }, [ticketOptions.options]);
   const remote = new URLSearchParams({
+    ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(sortByStatus ? { sort: 'status' } : {}),
     order,
@@ -138,6 +150,13 @@ export default function WorkflowExecutionsPage(): ReactElement {
   );
   if (child) return <Outlet />;
 
+  // Words of what each execution is, typed in the Filters menu's box, in the address as `q`.
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.executions'),
+  };
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
@@ -150,6 +169,13 @@ export default function WorkflowExecutionsPage(): ReactElement {
             : workflow === 'approvals'
               ? t(`approvals.status.${value}`)
               : t(`tickets.status.${value}`),
+        // The marks the tasks and tickets show by their status; an approval's status is words alone.
+        icon:
+          workflow === 'tasks' ? (
+            <TaskMark done={value === 'done'} className='size-3.5' />
+          ) : workflow === 'approvals' ? undefined : (
+            <SubstatusIcon status={value as TicketState} className='size-3.5' />
+          ),
       })),
       value: status ?? null,
       onChange: (value) =>
@@ -162,9 +188,8 @@ export default function WorkflowExecutionsPage(): ReactElement {
   ];
 
   // Read from the query these rows answered, so clearing the filter does not call the old empty result "none yet".
-  const filtered = Boolean(
-    new URLSearchParams(request.path.split('?')[1]).get('status'),
-  );
+  const answered = new URLSearchParams(request.path.split('?')[1]);
+  const filtered = Boolean(answered.get('status') || answered.get('q'));
   const setPage = (next: number) =>
     updateParams((params) => {
       if (next > 1) params.set('page', String(next));
@@ -256,7 +281,19 @@ export default function WorkflowExecutionsPage(): ReactElement {
           />
           <FilterMenu
             dimensions={filterDimensions}
-            onClear={() => clear((params) => params.delete('status'))}
+            keyword={filterKeyword}
+            onClear={() =>
+              clear((params) => {
+                params.delete('status');
+              })
+            }
+          />
+          {/* The filters applied, after the menu in the list's own row. */}
+          <AppliedFiltersBar
+            dimensions={filterDimensions}
+            keyword={filterKeyword}
+            // In the row beside the menu rather than over the list: in line with it.
+            className='mt-0 sm:mt-0'
           />
         </>
       }
@@ -277,6 +314,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
       onClearFilters={() =>
         updateParams((params) => {
           params.delete('status');
+          params.delete('q');
           params.delete('page');
         })
       }

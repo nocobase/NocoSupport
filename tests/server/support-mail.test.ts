@@ -1296,6 +1296,14 @@ test('a reply from someone not on its ticket can join that ticket, making them a
     [waiting(joining).id, waiting(apart).id].sort(),
   );
   expect(await waitingIds('reason=MAIL_SENDER_UNKNOWN')).toEqual([]);
+  // Found by words of the subject or the sender, in any case.
+  expect((await waitingIds('q=RE%3A%20LOGIN')).sort()).toEqual(
+    [waiting(joining).id, waiting(apart).id].sort(),
+  );
+  expect(
+    (await waitingIds(`q=${encodeURIComponent(colleague.email)}`)).sort(),
+  ).toEqual([waiting(joining).id, waiting(apart).id].sort());
+  expect(await waitingIds('q=nothing-like-this')).toEqual([]);
   // It names the ticket it replies to and waits.
   expect(waiting(joining)).toMatchObject({
     state: 'pending',

@@ -84,9 +84,10 @@ function keepTyping(event: KeyboardEvent<HTMLInputElement>): void {
 }
 
 /**
- * A list's filters as a menu, like Linear's: a Filters button opens the things the list filters by, each opening
- * its values beside it. The applied filters follow the button as chips, each with a button that removes it; the menu
- * ends with Clear filters while any is applied. With a `keyword`, the menu starts with the list's search box, which
+ * A list's filters as a menu, like Linear's: a funnel button opens the things the list filters by, each opening its
+ * values beside it. The button is the funnel alone, with how many filters are applied on it; the applied filters are
+ * chips at the top of the list (`AppliedFiltersBar`), which the page places. The menu ends with Clear filters while any
+ * is applied. With a `keyword`, the menu starts with the list's search box, which
  * opens with the caret in it, and `/` opens the menu there, as in Linear and GitHub.
  */
 export function FilterMenu({
@@ -98,7 +99,7 @@ export function FilterMenu({
   readonly dimensions: readonly FilterDimension[];
   readonly keyword?: FilterKeyword;
   readonly onClear: () => void;
-  /** For a narrow column: the button is an icon with the applied count, and `AppliedFilters` goes where there is room. */
+  /** For a narrow column: the smaller button, as the other tools beside it. */
   readonly compact?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
@@ -139,131 +140,147 @@ export function FilterMenu({
   }, [open, hasKeyword]);
 
   return (
-    <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant='ghost'
-              size={compact ? 'icon-sm' : 'default'}
-              // Under the pointer and while open, the light blue-grey of the navigation and table headers.
-              className={cn(
-                'hover:bg-tint aria-expanded:bg-tint',
-                compact && 'relative',
-              )}
-              aria-label={label}
-              title={compact ? label : undefined}
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size={compact ? 'icon-sm' : 'icon'}
+            // Under the pointer and while open, the light blue-grey of the navigation and table headers. With filters
+            // applied it stays filled, in the chips' grey (the tint is near white on a white page), its count on it,
+            // so the list reads as filtered at a glance.
+            className={cn(
+              'relative hover:bg-tint aria-expanded:bg-tint',
+              count > 0 && 'bg-muted hover:bg-muted aria-expanded:bg-muted',
+            )}
+            aria-label={label}
+            title={label}
+          />
+        }
+      >
+        <FunnelIcon />
+        {count ? (
+          <span
+            aria-hidden='true'
+            className='absolute -top-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-primary text-[0.625rem] leading-none text-primary-foreground tabular-nums'
+          >
+            {count}
+          </span>
+        ) : null}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='start' className={keyword ? 'w-56' : 'w-44'}>
+        {keyword ? (
+          <div className='-mx-1 -mt-1 mb-1 border-b p-1.5'>
+            <Input
+              ref={keywordRef}
+              {...keyword.inputProps}
+              onKeyDown={(event) => {
+                // Enter takes the term and closes the menu, the list showing what it leaves.
+                if (event.key === 'Enter') setOpen(false);
+                else keepTyping(event);
+              }}
+              placeholder={keyword.placeholder}
+              aria-label={keyword.placeholder}
+              className='h-7'
             />
-          }
-        >
-          {compact ? (
-            <>
-              <FunnelIcon />
-              {count ? (
-                <span
-                  aria-hidden='true'
-                  className='absolute -top-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-primary text-[0.625rem] leading-none text-primary-foreground tabular-nums'
+          </div>
+        ) : null}
+        <DropdownMenuGroup>
+          {dimensions.map((dimension) => (
+            <DropdownMenuSub key={dimension.key}>
+              <DropdownMenuSubTrigger>{dimension.label}</DropdownMenuSubTrigger>
+              {/* As wide as its longest value (a company's full name), up to a limit past which a value wraps. */}
+              <DropdownMenuSubContent className='max-h-72 w-max max-w-80 min-w-44 overflow-y-auto'>
+                {dimension.search ? (
+                  <div className='sticky -top-1 z-10 -mx-1 -mt-1 mb-1 border-b bg-popover p-1.5'>
+                    <Input
+                      value={dimension.search.value}
+                      onChange={(event) =>
+                        dimension.search?.onChange(event.target.value)
+                      }
+                      onKeyDown={keepTyping}
+                      placeholder={dimension.search.placeholder}
+                      aria-label={dimension.search.placeholder}
+                      className='h-7'
+                    />
+                  </div>
+                ) : null}
+                {dimension.search && dimension.options.length === 0 ? (
+                  <p className='px-2 py-1.5 text-sm text-muted-foreground'>
+                    {t('support.picker.empty')}
+                  </p>
+                ) : null}
+                <DropdownMenuRadioGroup
+                  value={dimension.value ?? ''}
+                  // The chosen value, chosen again, takes the filter off.
+                  onValueChange={(value: string) =>
+                    dimension.onChange(
+                      value && value !== dimension.value ? value : null,
+                    )
+                  }
                 >
-                  {count}
-                </span>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <FunnelIcon data-icon='inline-start' />
-              {t('listToolbar.filters')}
-            </>
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align='start'
-          className={keyword ? 'w-56' : 'w-44'}
-        >
-          {keyword ? (
-            <div className='-mx-1 -mt-1 mb-1 border-b p-1.5'>
-              <Input
-                ref={keywordRef}
-                {...keyword.inputProps}
-                onKeyDown={(event) => {
-                  // Enter takes the term and closes the menu, the list showing what it leaves.
-                  if (event.key === 'Enter') setOpen(false);
-                  else keepTyping(event);
-                }}
-                placeholder={keyword.placeholder}
-                aria-label={keyword.placeholder}
-                className='h-7'
-              />
-            </div>
-          ) : null}
-          <DropdownMenuGroup>
-            {dimensions.map((dimension) => (
-              <DropdownMenuSub key={dimension.key}>
-                <DropdownMenuSubTrigger>
-                  {dimension.label}
-                </DropdownMenuSubTrigger>
-                {/* As wide as its longest value (a company's full name), up to a limit past which a value wraps. */}
-                <DropdownMenuSubContent className='max-h-72 w-max max-w-80 min-w-44 overflow-y-auto'>
-                  {dimension.search ? (
-                    <div className='sticky -top-1 z-10 -mx-1 -mt-1 mb-1 border-b bg-popover p-1.5'>
-                      <Input
-                        value={dimension.search.value}
-                        onChange={(event) =>
-                          dimension.search?.onChange(event.target.value)
-                        }
-                        onKeyDown={keepTyping}
-                        placeholder={dimension.search.placeholder}
-                        aria-label={dimension.search.placeholder}
-                        className='h-7'
-                      />
-                    </div>
-                  ) : null}
-                  {dimension.search && dimension.options.length === 0 ? (
-                    <p className='px-2 py-1.5 text-sm text-muted-foreground'>
-                      {t('support.picker.empty')}
-                    </p>
-                  ) : null}
-                  <DropdownMenuRadioGroup
-                    value={dimension.value ?? ''}
-                    onValueChange={(value: string) =>
-                      dimension.onChange(value || null)
-                    }
-                  >
-                    {dimension.options.map((option) => (
-                      <DropdownMenuRadioItem
-                        key={option.value}
-                        value={option.value}
-                      >
-                        {option.icon}
-                        {option.description ? (
-                          <span className='flex min-w-0 flex-col'>
-                            <span>{option.label}</span>
-                            <span className='text-xs break-all text-muted-foreground'>
-                              {option.description}
-                            </span>
+                  {dimension.options.map((option) => (
+                    <DropdownMenuRadioItem
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.icon}
+                      {option.description ? (
+                        <span className='flex min-w-0 flex-col'>
+                          <span>{option.label}</span>
+                          <span className='text-xs break-all text-muted-foreground'>
+                            {option.description}
                           </span>
-                        ) : (
-                          option.label
-                        )}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            ))}
-          </DropdownMenuGroup>
-          {count ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onClear}>
-                {t('support.filters.clear')}
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {compact ? null : (
-        <AppliedFilters dimensions={dimensions} keyword={keyword} />
+                        </span>
+                      ) : (
+                        option.label
+                      )}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ))}
+        </DropdownMenuGroup>
+        {count ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onClear}>
+              {t('support.filters.clear')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * At the top of a list, the filters applied to it as chips, each with a button that removes it; nothing while none is.
+ */
+export function AppliedFiltersBar({
+  dimensions,
+  keyword,
+  className,
+}: {
+  readonly dimensions: readonly FilterDimension[];
+  readonly keyword?: FilterKeyword;
+  readonly className?: string;
+}): ReactElement | null {
+  const applied =
+    Boolean(keyword?.applied) ||
+    dimensions.some((dimension) => dimension.value);
+  if (!applied) return null;
+  return (
+    <div
+      // At the list's top left, where the list's rows start, drawn up toward the header so the page's spacing does not
+      // stand a whole gap above them.
+      className={cn(
+        'flex min-w-0 flex-wrap items-center gap-1.5 -mt-2 sm:-mt-4',
+        className,
       )}
+    >
+      <AppliedFilters dimensions={dimensions} keyword={keyword} />
     </div>
   );
 }
@@ -321,9 +338,16 @@ function FilterChip({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <span className='flex h-6 max-w-48 min-w-0 items-center gap-1 rounded-md bg-tint pr-0.5 pl-2 text-xs'>
+    // Filled as a tag, so it reads as a filter in force rather than words beside the buttons, on any background.
+    <span className='flex h-6 max-w-48 min-w-0 items-center gap-1 rounded-md bg-muted pr-0.5 pl-2 text-xs'>
       <span className='shrink-0 text-muted-foreground'>{label}</span>
-      {icon}
+      {icon ? (
+        // The menu's mark drawn to the chip's text, whatever size the menu gave it: a mark, logo or avatar at 14px, the
+        // initials and the glyph inside a logo or avatar smaller with it.
+        <span className='flex shrink-0 items-center *:size-3.5! *:text-[0.45rem] [&>*_svg]:size-2.5!'>
+          {icon}
+        </span>
+      ) : null}
       <span className='truncate font-medium' title={value}>
         {value}
       </span>

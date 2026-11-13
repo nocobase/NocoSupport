@@ -35,6 +35,7 @@ import {
   ownAcks,
 } from '../../support/acknowledgements.js';
 import { readMailRecipients } from '../../support/mail-recipients.js';
+import { mailSearchText } from '../../support/mail-search.js';
 import type { Priority } from '../../support/values.js';
 import { quotingMail, replyMail } from './mail-body.js';
 import {
@@ -664,6 +665,7 @@ export class SupportMailService {
                 state: 'retry',
                 reason,
                 snapshot: { message, ready: false },
+                searchText: mailSearchText(message),
                 createdAt: new Date(),
               },
               update: { reason },
@@ -1017,6 +1019,7 @@ export class SupportMailService {
             reason: delivery || filtered ? reason : null,
             ignoredAt: !delivery && filtered ? new Date() : null,
             snapshot: { ...item },
+            searchText: mailSearchText(item.message),
             ticketId: delivery?.ticketId ?? null,
             entryId: delivery?.entryId ?? null,
             createdAt: new Date(),

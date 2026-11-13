@@ -13,7 +13,11 @@ import {
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -371,6 +375,12 @@ function ApprovalList({
         ]),
   ];
 
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.approvals'),
+  };
   return (
     <PageContainer>
       <PageHeader
@@ -383,12 +393,7 @@ function ApprovalList({
             {/* The filters, then the primary action and Refresh on the right. */}
             <FilterMenu
               dimensions={filterDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.approvals'),
-              }}
+              keyword={filterKeyword}
               onClear={clearFilters}
             />
             {/* Decided from loaded data: none while deciding, none while the empty state carries it (L7). */}
@@ -415,6 +420,11 @@ function ApprovalList({
           ))}
         </nav>
       ) : null}
+      {/* The filters applied, at the top of the list. */}
+      <AppliedFiltersBar
+        dimensions={filterDimensions}
+        keyword={filterKeyword}
+      />
       {content}
       {/* The create dialog and the approval page render here and refresh the list through its context. */}
       <Outlet context={outletContext} />

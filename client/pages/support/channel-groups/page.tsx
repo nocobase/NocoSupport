@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useCallback } from 'react';
 import { Outlet } from 'react-router';
 
+import { AppliedFiltersBar, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Spinner } from '#components/ui/spinner';
@@ -13,6 +14,7 @@ import { ChannelTile } from '../channels/channel-tile.js';
 import { SetupGuide } from '../setup-guide.js';
 import type { SetupGroup } from '../setup-guide.js';
 import { useRefreshGroupChannels } from './channels.js';
+import { useGroupFilters } from './filters.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import {
   IM_GROUP_BASES,
@@ -56,6 +58,8 @@ export function ChannelGroupsPage({
   }, [reloadList, refreshCounts]);
   const groups = { ...list, reload };
   const context: ImOutletContext = { reload, groups: list.data?.data };
+  const showKind = KIND_CHANNELS.has(provider);
+  const filters = useGroupFilters(list.data?.data, showKind);
   return (
     <>
       <PageContainer>
@@ -69,6 +73,11 @@ export function ChannelGroupsPage({
               {groups.loading && groups.data ? (
                 <Spinner className='text-muted-foreground' />
               ) : null}
+              <FilterMenu
+                dimensions={filters.dimensions}
+                keyword={filters.keyword}
+                onClear={filters.clear}
+              />
               <ChannelSettingsLink
                 to={`/settings/${provider}`}
                 settings={`support.${provider}`}
@@ -85,12 +94,20 @@ export function ChannelGroupsPage({
             steps={guide.steps}
           />
         ) : null}
+        {/* The filters applied, at the top of the list. */}
+        <AppliedFiltersBar
+          dimensions={filters.dimensions}
+          keyword={filters.keyword}
+        />
         <ImGroupsSection
           bare
           request={groups}
           editable={can.can}
           base={base}
-          showKind={KIND_CHANNELS.has(provider)}
+          showKind={showKind}
+          rows={filters.rows}
+          filtered={filters.filtered}
+          onClearFilters={filters.clear}
         />
       </PageContainer>
       <Outlet context={context} />

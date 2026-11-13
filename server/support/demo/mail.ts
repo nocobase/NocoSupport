@@ -22,6 +22,7 @@ import type {
   StaffKey,
 } from './content/index.js';
 import { completeAcks } from '../acknowledgements.js';
+import { mailSearchText } from '../mail-search.js';
 import { track } from './records.js';
 
 type Row = Record<string, unknown>;
@@ -133,6 +134,7 @@ async function recordMail(
       state: 'pending',
       reason: null,
       snapshot: { message: mail, ready: mail.text !== undefined },
+      searchText: mailSearchText(mail),
       ticketId: null,
       entryId: null,
       createdAt: new Date(str(mail.receivedAt)),

@@ -127,6 +127,17 @@ export const ListTasksQuery = z.object({
   overdue: z.enum(['true', 'false']).optional().meta({
     description: '`true`: only tasks still to do and past their due time.',
   }),
+  platform: z
+    .enum(['internal', 'github', 'linear', 'jira', 'studio'])
+    .optional()
+    .meta({
+      description:
+        'The integration a task follows an issue on; `internal` for a task of our own, following none.',
+    }),
+  due: z.enum(['overdue', 'week', 'none']).optional().meta({
+    description:
+      '`overdue`: still to do and past their due time, as `overdue=true`; `week`: still to do and due within the next seven days, not yet past; `none`: without a due time.',
+  }),
   q: Search.meta({
     description: 'Words of the title, or a number, with or without `T-`.',
   }),

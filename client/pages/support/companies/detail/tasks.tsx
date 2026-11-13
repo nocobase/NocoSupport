@@ -5,11 +5,22 @@ import type {
   PaginationState,
   SortingState,
 } from '@tanstack/react-table';
-import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import {
+  type ChangeEvent,
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Outlet, useOutlet, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
@@ -18,6 +29,7 @@ import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
 import { useTaskColumns } from '../../tasks/columns.js';
 import { TasksEmpty } from '../../tasks/list-states.js';
+import { TaskMark } from '../../tasks/task-mark.js';
 import { useAnyTask } from '../../tasks/list-data.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type { TaskSummary, TasksOutletContext } from '../../tasks/types.js';
@@ -57,6 +69,17 @@ export default function CompanyTasksTab(): ReactElement {
     setStatus(value ?? undefined);
     setPagination((current) => ({ ...current, pageIndex: 0 }));
   }
+  // Words of a task's title or its number, typed in the Filters menu's box: kept here, as the status is, and asked of
+  // the server a moment after typing stops.
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(typed.trim());
+      setPagination((current) => ({ ...current, pageIndex: 0 }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [typed]);
 
   const base = new URLSearchParams(
     contact
@@ -65,6 +88,7 @@ export default function CompanyTasksTab(): ReactElement {
   );
   const query = new URLSearchParams(base);
   if (status) query.set('status', status);
+  if (search) query.set('q', search);
   query.set('page', String(pagination.pageIndex + 1));
   query.set('pageSize', String(PAGE_SIZE));
   query.set('sort', sort.id);
@@ -89,7 +113,7 @@ export default function CompanyTasksTab(): ReactElement {
       pageIndex: Math.max(0, Math.ceil(total / PAGE_SIZE) - 1),
     });
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const filtered = Boolean(shownQuery.get('status'));
+  const filtered = Boolean(shownQuery.get('status') || shownQuery.get('q'));
   const probe = useAnyTask({
     base: base.toString(),
     needed: rows !== undefined && !request.error && total === 0 && !filtered,
@@ -124,15 +148,30 @@ export default function CompanyTasksTab(): ReactElement {
 
   function clearFilters(): void {
     changeStatus(null);
+    setTyped('');
   }
+  const filterKeyword = {
+    applied: search,
+    inputProps: {
+      value: typed,
+      onChange: (event: ChangeEvent<HTMLInputElement>) =>
+        setTyped(event.target.value),
+    },
+    onClear: () => setTyped(''),
+    placeholder: t('listToolbar.searchIn.tasks'),
+  };
 
-  // The tab's filters as the lists' Filters menu (no text search): the status, To do when none is picked.
+  // The tab's filters as the lists' Filters menu, with its search box: the status, To do when none is picked.
   const filterDimensions: FilterDimension[] = [
     {
       key: 'status',
       label: t('tasks.fields.status'),
       options: [
-        { value: 'done', label: t('tasks.status.done') },
+        {
+          value: 'done',
+          label: t('tasks.status.done'),
+          icon: <TaskMark done className='size-3.5' />,
+        },
         { value: 'all', label: t('tasks.status.all') },
       ],
       value: status ?? null,
@@ -216,7 +255,11 @@ export default function CompanyTasksTab(): ReactElement {
       {/* The tab has no header of its own: its row has the Filters menu on the left and Refresh last (guideline R4). */}
       <div className='flex items-center gap-2'>
         <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
-          <FilterMenu dimensions={filterDimensions} onClear={clearFilters} />
+          <FilterMenu
+            dimensions={filterDimensions}
+            keyword={filterKeyword}
+            onClear={clearFilters}
+          />
         </div>
         <div className='flex shrink-0 items-center gap-2'>
           {loading && rows !== undefined ? (
@@ -225,6 +268,11 @@ export default function CompanyTasksTab(): ReactElement {
           <RefreshButton loading={loading} onRefresh={reloadAll} />
         </div>
       </div>
+      {/* The filters applied, at the top of the list. */}
+      <AppliedFiltersBar
+        dimensions={filterDimensions}
+        keyword={filterKeyword}
+      />
       {content}
       {/* A task's page opens over this tab (I9). */}
       <Outlet context={outletContext} />

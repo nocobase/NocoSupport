@@ -6,7 +6,11 @@ import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { PageHeader } from '#components/page-header';
 import {
   Empty,
@@ -17,6 +21,7 @@ import {
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
+import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
 
 import { ChannelSettingsLink } from '../channel-settings-link.js';
@@ -75,7 +80,15 @@ export default function PendingMailPage(): ReactElement {
   const reason = reasonOptions.includes(reasonParam ?? '')
     ? reasonParam
     : undefined;
-  const filtered = Boolean(mailboxId || reason);
+  // Words of the subject or the sender, typed in the Filters menu's box, in the address as `q`.
+  const { search, inputProps, clear: clearSearch } = useUrlSearch();
+  const filtered = Boolean(mailboxId || reason || search);
+  // New words start from the first page, as a filter does: noticed while rendering, so the old page is never asked for.
+  const [pagedFor, setPagedFor] = useState(search);
+  if (pagedFor !== search) {
+    setPagedFor(search);
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  }
   const setFilter = (name: string, value: string | null) => {
     setPagination((p) => ({ ...p, pageIndex: 0 }));
     setParams(
@@ -93,6 +106,7 @@ export default function PendingMailPage(): ReactElement {
     page: String(pagination.pageIndex + 1),
     pageSize: String(pagination.pageSize),
     ...(mailboxId ? { mailboxId } : {}),
+    ...(search ? { q: search } : {}),
     ...(reason
       ? { [view === 'processed' ? 'handled' : 'reason']: reason }
       : {}),
@@ -175,6 +189,12 @@ export default function PendingMailPage(): ReactElement {
       onChange: (value) => setFilter('reason', value),
     },
   ];
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clearSearch(),
+    placeholder: t('listToolbar.searchIn.mail'),
+  };
   // A view's address: a reason belongs to its view; the mailbox holds across them.
   const viewSearch = (tab: 'pending' | 'processed' | 'ignored') => {
     const result = new URLSearchParams(params);
@@ -190,6 +210,7 @@ export default function PendingMailPage(): ReactElement {
         const result = new URLSearchParams(old);
         result.delete('mailbox');
         result.delete('reason');
+        result.delete('q');
         return result;
       },
       { replace: true },
@@ -281,6 +302,7 @@ export default function PendingMailPage(): ReactElement {
               ) : null}
               <FilterMenu
                 dimensions={filterDimensions}
+                keyword={filterKeyword}
                 onClear={clearFilters}
               />
               {/* The lists as the page's views, right of the filters: a framed switch on the page's own ground, so it
@@ -312,7 +334,14 @@ export default function PendingMailPage(): ReactElement {
             </>
           }
         />
-        <div className='flex flex-col gap-4'>{content}</div>
+        <div className='flex flex-col gap-4'>
+          {/* The filters applied, at the top of the list. */}
+          <AppliedFiltersBar
+            dimensions={filterDimensions}
+            keyword={filterKeyword}
+          />
+          {content}
+        </div>
       </PageContainer>
       <Outlet
         context={{

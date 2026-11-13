@@ -49,6 +49,9 @@ export function ImGroupsSection({
   hint,
   showKind = true,
   bare = false,
+  rows,
+  filtered = false,
+  onClearFilters,
 }: {
   readonly request: ReturnType<typeof useListData<{ data: ImGroup[] }>>;
   readonly editable: boolean;
@@ -60,6 +63,11 @@ export function ImGroupsSection({
   readonly showKind?: boolean;
   /** The table alone, without the card and its heading: the page's own content. */
   readonly bare?: boolean;
+  /** The groups to show, when a page filters them; every group otherwise. */
+  readonly rows?: readonly ImGroup[];
+  /** Whether filters are applied, so an empty table says nothing matches and offers to clear them. */
+  readonly filtered?: boolean;
+  readonly onClearFilters?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -279,10 +287,12 @@ export function ImGroupsSection({
       ) : (
         <DataTable
           columns={columns}
-          data={request.data?.data ?? []}
+          data={[...(rows ?? request.data?.data ?? [])]}
           pagination={false}
           // On its page it is the page's list, ruled as the mail list is; in a settings card it keeps its frame.
           variant={bare ? 'ruled' : 'framed'}
+          listState={filtered && rows?.length === 0 ? 'no-results' : undefined}
+          onClearFilters={onClearFilters}
           // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.
           onRowClick={editable ? (row) => openBinding(row.original) : undefined}
         />

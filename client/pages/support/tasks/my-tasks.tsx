@@ -10,7 +10,11 @@ import {
 import { Outlet, useResolvedPath } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -222,6 +226,12 @@ export default function MyTasksTab(): ReactElement {
     },
   ];
 
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.tasks'),
+  };
   return (
     <PageContainer>
       <PageHeader
@@ -248,12 +258,7 @@ export default function MyTasksTab(): ReactElement {
             ) : null}
             <FilterMenu
               dimensions={filterDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.tasks'),
-              }}
+              keyword={filterKeyword}
               onClear={clearFilters}
             />
             <RefreshButton loading={loading} onRefresh={reload} />
@@ -261,6 +266,11 @@ export default function MyTasksTab(): ReactElement {
         }
       />
       <MyWorkTabs basePath={basePath} />
+      {/* The filters applied, at the top of the list. */}
+      <AppliedFiltersBar
+        dimensions={filterDimensions}
+        keyword={filterKeyword}
+      />
       {content}
       {/* Out of the flow, so a route's loading placeholder does not lengthen the list for a moment. */}
       <div className={OVER_PAGE_OUTLET}>

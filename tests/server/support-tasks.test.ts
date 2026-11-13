@@ -655,6 +655,62 @@ test('the task list and the executions sort by status, and refuse an unknown sor
   ).toBe(400);
 });
 
+test('the task list filters by due time (past it, within a week, or none) and by integration', async ({
+  testApp,
+}) => {
+  const { agent, lead } = await world(testApp);
+  const hour = 3_600_000;
+  const create = async (title: string, dueAt: string | null) =>
+    (
+      await send(agent, 'POST', '/tasks', {
+        title,
+        ownerId: agent.user.id,
+        dueAt,
+      })
+    ).body.data;
+  const late = await create(
+    '到期筛选甲',
+    new Date(Date.now() - hour).toISOString(),
+  );
+  const soon = await create(
+    '到期筛选乙',
+    new Date(Date.now() + 2 * 24 * hour).toISOString(),
+  );
+  const later = await create(
+    '到期筛选丙',
+    new Date(Date.now() + 10 * 24 * hour).toISOString(),
+  );
+  const none = await create('到期筛选丁', null);
+  const soonDone = await create(
+    '到期筛选戊',
+    new Date(Date.now() + 24 * hour).toISOString(),
+  );
+  await fire(agent, soonDone.id, 'complete');
+  const q = encodeURIComponent('到期筛选');
+  const ids = async (due: string) =>
+    (
+      (await send(lead, 'GET', `/tasks?status=all&q=${q}&due=${due}`)).body
+        .data as Body[]
+    )
+      .map((row) => row.id)
+      .sort();
+  expect(await ids('overdue')).toEqual([late.id]);
+  // Only what is still to do, and not yet past.
+  expect(await ids('week')).toEqual([soon.id]);
+  expect(await ids('none')).toEqual([none.id]);
+  expect(later.id).toBeTruthy();
+  expect((await send(lead, 'GET', '/tasks?due=soon')).status).toBe(400);
+  // Tasks of our own are found as such, and under no platform.
+  const own = async (platform: string) =>
+    (
+      (await send(lead, 'GET', `/tasks?q=${q}&platform=${platform}`)).body
+        .data as Body[]
+    ).length;
+  expect(await own('internal')).toBe(4);
+  expect(await own('github')).toBe(0);
+  expect((await send(lead, 'GET', '/tasks?platform=gitlab')).status).toBe(400);
+});
+
 test('the seed gives agents and supervisors their task grants', async ({
   connection,
 }) => {

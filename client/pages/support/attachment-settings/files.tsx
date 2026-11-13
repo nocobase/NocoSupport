@@ -14,7 +14,11 @@ import { useSearchParams } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -390,6 +394,12 @@ export default function AttachmentFilesTab(): ReactElement {
       />
     );
 
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.files'),
+  };
   return (
     <div className='flex flex-col gap-4'>
       {/* The row above the list: the loading spinner, then the filters (the tab has no page header of its own). */}
@@ -399,17 +409,17 @@ export default function AttachmentFilesTab(): ReactElement {
         ) : null}
         <FilterMenu
           dimensions={filterDimensions}
-          keyword={{
-            applied: search,
-            inputProps,
-            onClear: () => clear(),
-            placeholder: t('listToolbar.searchIn.files'),
-          }}
+          keyword={filterKeyword}
           onClear={clearFilters}
         />
       </div>
       {/* A failed refresh keeps the rows it could not refresh, so it has to say so. */}
       {error && rows ? <LoadError error={error} onRetry={reload} /> : null}
+      {/* The filters applied, at the top of the list. */}
+      <AppliedFiltersBar
+        dimensions={filterDimensions}
+        keyword={filterKeyword}
+      />
       {content}
       <DeleteDialog
         open={deletion.open}

@@ -585,7 +585,7 @@ describe('tickets list', () => {
     const value = await screen.findByTitle(
       enUS.tickets.substatus.waitingCustomer,
     );
-    expect(value.previousElementSibling?.tagName.toLowerCase()).toBe('svg');
+    expect(value.previousElementSibling?.querySelector('svg')).not.toBeNull();
   });
 
   it('marks a row the customer is waiting on, or the team is working on', async () => {

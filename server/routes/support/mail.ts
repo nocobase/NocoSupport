@@ -848,10 +848,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           reason: z.string().trim().min(1).max(64).optional(),
           // Processed mail: `auto` for what went in on its own, `manual` for what a person made into a ticket.
           handled: z.enum(['auto', 'manual']).optional(),
+          // Words of the subject, or of the sender's name or address.
+          q: z.string().trim().max(200).optional(),
         }),
       ),
       async (c) => {
-        const { page, pageSize, view, mailboxId, reason, handled } =
+        const { page, pageSize, view, mailboxId, reason, handled, q } =
           c.req.valid('query');
         const repository = root().repository('supportMailMessages');
         // A support mailbox's own sent copies are listed nowhere: they did not come in.
@@ -873,6 +875,13 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           f.and([
             inView(f),
             ...(mailboxId ? [f.string('mailboxId').eq(mailboxId)] : []),
+            ...(q
+              ? [
+                  f
+                    .text('searchText')
+                    .includes(q.toLowerCase(), { mode: 'insensitive' }),
+                ]
+              : []),
             ...(reason && view === 'pending'
               ? [f.string('reason').eq(reason)]
               : []),

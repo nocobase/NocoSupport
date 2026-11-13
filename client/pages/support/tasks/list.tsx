@@ -9,6 +9,7 @@ import {
   ArrowDownUpIcon,
   ChevronDownIcon,
   CircleUserRoundIcon,
+  ClockAlertIcon,
   PlusIcon,
 } from 'lucide-react';
 import {
@@ -28,7 +29,11 @@ import {
 } from 'react-router';
 
 import { DataTablePagination } from '#components/data-table';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFilters,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -51,6 +56,7 @@ import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
 
 import { ROW_STACK } from '../list-row-styles.js';
+import { InitialAvatar } from '../initial-avatar.js';
 import { LoadError } from '../load-error.js';
 import { useNow } from '../tickets/columns.js';
 import { isOneOfValues } from '../tickets/types.js';
@@ -62,11 +68,12 @@ import { TasksEmpty } from './list-states.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useTasksChanged } from '../live.js';
 import { useAnyTask } from './list-data.js';
+import { platformCopyKey, TASK_PLATFORMS } from './platform-copy.js';
 import { QuickCreateTask } from './quick-create.js';
+import { PlatformMark } from './task-source.js';
 import { TaskMark } from './task-mark.js';
 import { useToggleTask } from './use-toggle-task.js';
 import {
-  TASK_STATES,
   TASK_VIEWS,
   type TaskSummary,
   type TasksOutletContext,
@@ -94,8 +101,12 @@ const sortKey = (sort: ColumnSort): string =>
   `${sort.id}:${sort.desc ? 'desc' : 'asc'}`;
 /** The tabs: Mine is the viewer's own, Not done and Done everyone's that are in that state. */
 type TaskTab = 'mine' | 'all' | 'done';
-/** The list's own filters: what Clear filters removes and what makes a result "filtered". */
-const FILTERS = ['status', 'due', 'ownerId'] as const;
+/** The list's own filters: what Clear filters removes and what makes a result "filtered". The status is the tabs'. */
+const FILTERS = ['due', 'ownerId', 'platform'] as const;
+/** What the integration filter offers: a task of our own, or one following an issue on a platform. */
+const PLATFORM_FILTERS = ['internal', ...TASK_PLATFORMS] as const;
+/** What the due filter offers: past due, due within a week, or with no due time at all. */
+const DUE_FILTERS = ['overdue', 'week', 'none'] as const;
 
 /**
  * Route `/tasks/:view`: tabs saying how many are in each, with a Filters menu, a menu of orders and server paging
@@ -186,16 +197,20 @@ function TaskList({
       resetParams: ['page'],
     });
   const read = (name: string) => searchParams.get(name) || undefined;
-  const statusParam = read('status');
-  const status =
-    statusParam === 'all' || isOneOfValues(TASK_STATES, statusParam)
-      ? statusParam
-      : undefined;
-  const overdue = read('due') === 'overdue';
-  const onlyDone = status === 'done';
+  // To do unless the Done tab is chosen: the tabs are the status, so the filters leave it alone.
+  const onlyDone = read('status') === 'done';
+  const status = onlyDone ? 'done' : undefined;
+  const dueParam = read('due');
+  // Whether a task is past due or due soon is a question about what is still to do; done ones are not asked it.
+  const due =
+    !onlyDone && isOneOfValues(DUE_FILTERS, dueParam) ? dueParam : undefined;
   const defaultSort = onlyDone ? DONE_SORT : DEFAULT_SORT[view];
   const options = tableOptions(defaultSort);
   const ownerId = view === 'all' ? read('ownerId') : undefined;
+  const platformParam = read('platform');
+  const platform = isOneOfValues(PLATFORM_FILTERS, platformParam)
+    ? platformParam
+    : undefined;
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
     options,
@@ -231,9 +246,7 @@ function TaskList({
   );
   function clearFilters(): void {
     clear((params) => {
-      // Done is the tab's, not a filter to clear.
-      for (const name of FILTERS)
-        if (name !== 'status' || !onlyDone) params.delete(name);
+      for (const name of FILTERS) params.delete(name);
     });
   }
 
@@ -241,8 +254,9 @@ function TaskList({
     ...(search ? { q: search } : {}),
     view,
     ...(status ? { status } : {}),
-    ...(overdue ? { overdue: 'true' } : {}),
+    ...(due ? { due } : {}),
     ...(ownerId ? { ownerId } : {}),
+    ...(platform ? { platform } : {}),
     page: String(paginationState.pageIndex + 1),
     pageSize: String(paginationState.pageSize),
     // Always sent: the server's own default is due time, which All does not use.
@@ -264,9 +278,9 @@ function TaskList({
   const rows = request.data?.data;
   const total = request.data?.meta.total;
   const shownQuery = new URLSearchParams(request.path.split('?')[1]);
-  const rowsFiltered =
-    ['q', 'overdue', 'ownerId'].some((name) => shownQuery.get(name)) ||
-    (shownQuery.get('status') ?? 'done') !== 'done';
+  const rowsFiltered = ['q', 'due', 'ownerId', 'platform'].some((name) =>
+    shownQuery.get(name),
+  );
   const probe = useAnyTask({
     base: `view=${view}`,
     needed:
@@ -425,14 +439,15 @@ function TaskList({
     content = (
       <TasksEmpty
         title={t('tasks.empty.todoTitle')}
-        description={t('tasks.empty.todoDescription')}
+        description={t('tasks.empty.allTodoDescription')}
         action={
+          // Nothing left to do, so what was done: the Done tab.
           <Button
             variant='outline'
-            // The Filters menu then shows Status as All statuses.
-            onClick={() => changeParams({ status: 'all' })}
+            render={<Link to={tabTarget('done')} />}
+            nativeButton={false}
           >
-            {t('tasks.empty.showAll')}
+            {t('tasks.empty.showDone')}
           </Button>
         }
       />
@@ -483,24 +498,31 @@ function TaskList({
     );
   }
 
-  // The filters, a menu in the header (the keyword in its search box at the top). Status has To do as its default, which stays out of the URL
-  // and the menu: no value is To do, and All statuses is `status=all`.
+  // The filters, a menu in the header (the keyword in its search box at the top). The status is the tabs', so it is not
+  // here; the due time is asked of what is still to do, so the Done tab goes without it.
   const filterDimensions: FilterDimension[] = [
-    {
-      key: 'status',
-      label: t('tasks.fields.status'),
-      // Done is a tab; what is left is everything at once.
-      options: [{ value: 'all', label: t('tasks.status.all') }],
-      value: onlyDone ? null : (status ?? null),
-      onChange: (value) => changeParams({ status: value }),
-    },
-    {
-      key: 'due',
-      label: t('tasks.fields.dueAt'),
-      options: [{ value: 'overdue', label: t('tasks.due.overdue') }],
-      value: overdue ? 'overdue' : null,
-      onChange: (value) => changeParams({ due: value }),
-    },
+    ...(onlyDone
+      ? []
+      : [
+          {
+            key: 'due',
+            label: t('tasks.fields.dueAt'),
+            options: DUE_FILTERS.map((value) => ({
+              value,
+              label: t(`tasks.due.${value}`),
+              // Past due wears the clock the rows show by an overdue task; the others have no mark of their own.
+              icon:
+                value === 'overdue' ? (
+                  <ClockAlertIcon
+                    aria-hidden='true'
+                    className='size-3.5 shrink-0 text-destructive'
+                  />
+                ) : undefined,
+            })),
+            value: due ?? null,
+            onChange: (value: string | null) => changeParams({ due: value }),
+          },
+        ]),
     ...(view === 'all'
       ? [
           {
@@ -509,6 +531,15 @@ function TaskList({
             options: (owners.data?.data ?? []).map((person) => ({
               value: person.id,
               label: person.name,
+              // Each person as their avatar shows them on the rows, so the eye finds them by it.
+              icon: (
+                <InitialAvatar
+                  id={person.id}
+                  name={person.name}
+                  size='sm'
+                  className='data-[size=sm]:size-5'
+                />
+              ),
             })),
             value: ownerId ?? null,
             valueLabel: ownerName,
@@ -522,19 +553,52 @@ function TaskList({
           },
         ]
       : []),
+    {
+      key: 'platform',
+      label: t('tasks.fields.integration'),
+      options: PLATFORM_FILTERS.map((value) => ({
+        value,
+        label:
+          value === 'internal'
+            ? t('tasks.integration.none')
+            : t(platformCopyKey(value, 'name')),
+        icon:
+          value === 'internal' ? undefined : (
+            <PlatformMark platform={value} className='size-4 shrink-0' />
+          ),
+      })),
+      value: platform ?? null,
+      onChange: (value: string | null) => changeParams({ platform: value }),
+    },
   ];
 
-  const sortOffered = (TASK_SORTS as readonly string[]).includes(sortKey(sort));
-  const visibleDimensions = filterDimensions.filter(
-    (dimension) => dimension.key !== 'status' || !onlyDone,
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.tasks'),
+  };
+  const filtersApplied =
+    Boolean(search) ||
+    filterDimensions.some((dimension) => dimension.value !== null);
+  const appliedFilters = (
+    <AppliedFilters dimensions={filterDimensions} keyword={filterKeyword} />
   );
+
+  const sortOffered = (TASK_SORTS as readonly string[]).includes(sortKey(sort));
 
   return (
     <PageContainer>
       <div className='flex flex-col'>
         {/* The tabs right after the title and the list's tools at the far end, wrapping as they must on a narrow screen. Its rule
             crosses the whole content area, undoing the page's padding. */}
-        <div className='-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-6 pb-3 md:-mx-8 md:px-8'>
+        <div
+          className={cn(
+            '-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-6 pb-3 md:-mx-8 md:px-8',
+            // With filters applied their row follows straight on, the one rule under it closing the header.
+            !filtersApplied && 'border-b',
+          )}
+        >
           <PageHeader title={t('tasks.title')} />
           <nav
             aria-label={t('tasks.views.label')}
@@ -573,13 +637,8 @@ function TaskList({
               <Spinner className='text-muted-foreground' />
             ) : null}
             <FilterMenu
-              dimensions={visibleDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.tasks'),
-              }}
+              dimensions={filterDimensions}
+              keyword={filterKeyword}
               onClear={clearFilters}
             />
             <DropdownMenu>
@@ -618,6 +677,13 @@ function TaskList({
             </DropdownMenu>
           </div>
         </div>
+        {/* The filters applied, at the top of the list from its left, as on the other lists: a row of their own, ruled
+            as the list's rows are. */}
+        {filtersApplied ? (
+          <div className='-mx-6 flex flex-wrap items-center gap-1.5 border-b px-6 pb-2 md:-mx-8 md:px-8'>
+            {appliedFilters}
+          </div>
+        ) : null}
         {/* New task is the row at the list's head; a list with no task at all has it in its empty state (L7). */}
         {canCreate && !deciding && !error && !emptyAll ? (
           <QuickCreateTask onChanged={reload} />

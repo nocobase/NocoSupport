@@ -9,6 +9,7 @@ import {
   Building2Icon,
   MoreHorizontalIcon,
   PlusIcon,
+  ShieldCheckIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,11 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { type FilterDimension, FilterMenu } from '#components/filter-menu';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -45,6 +50,7 @@ import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
+import { InitialAvatar } from '../initial-avatar.js';
 import { LoadError } from '../load-error.js';
 import type {
   CompanyListItem,
@@ -416,6 +422,15 @@ export default function CompaniesPage(): ReactElement {
             options: (assignees.data?.data ?? []).map((person) => ({
               value: person.id,
               label: person.name,
+              // As the tickets' owner filter shows people: their avatar, in their colour everywhere.
+              icon: (
+                <InitialAvatar
+                  id={person.id}
+                  name={person.name}
+                  size='sm'
+                  className='data-[size=sm]:size-5'
+                />
+              ),
             })),
             value: ownerId ?? null,
             valueLabel: selectedOwner?.name || undefined,
@@ -435,6 +450,18 @@ export default function CompaniesPage(): ReactElement {
             options: SERVICE_STATES.map((value) => ({
               value,
               label: t(`companies.filters.service.${value}`),
+              // The shield the rows show by a company's service, in the warning colour when it is about to end.
+              icon: (
+                <ShieldCheckIcon
+                  aria-hidden
+                  className={cn(
+                    'size-3.5 shrink-0',
+                    value === 'expiring'
+                      ? 'text-(--status-warning)'
+                      : 'text-muted-foreground',
+                  )}
+                />
+              ),
             })),
             value: service ?? null,
             onChange: (value: string | null) => changeParam('service', value),
@@ -443,6 +470,12 @@ export default function CompaniesPage(): ReactElement {
       : []),
   ];
 
+  const filterKeyword = {
+    applied: search,
+    inputProps,
+    onClear: () => clear(),
+    placeholder: t('listToolbar.searchIn.companies'),
+  };
   return (
     <PageContainer>
       <PageHeader
@@ -456,12 +489,7 @@ export default function CompaniesPage(): ReactElement {
             {/* The filters, then the primary action on the right. */}
             <FilterMenu
               dimensions={filterDimensions}
-              keyword={{
-                applied: search,
-                inputProps,
-                onClear: () => clear(),
-                placeholder: t('listToolbar.searchIn.companies'),
-              }}
+              keyword={filterKeyword}
               onClear={clearFilters}
             />
             {
@@ -475,6 +503,11 @@ export default function CompaniesPage(): ReactElement {
             }
           </>
         }
+      />
+      {/* The filters applied, at the top of the list. */}
+      <AppliedFiltersBar
+        dimensions={filterDimensions}
+        keyword={filterKeyword}
       />
       {content}
 
