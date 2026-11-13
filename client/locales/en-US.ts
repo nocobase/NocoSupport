@@ -4989,7 +4989,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Fifteen customer companies with their contacts and services, about 35 tickets in every status with their conversations and SLA timers, tasks and approvals, three colleague accounts and fourteen customer portal accounts.',
+      'Fifteen customer companies with their contacts and service terms; about 90 tickets from the customer portal, email, Feishu groups, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:
@@ -5025,7 +5025,7 @@ const enUS = {
     confirmImport: {
       title: 'Import the demo data?',
       description:
-        'Demo companies, contacts, tickets, tasks, approvals and accounts are added beside your own records. You can remove them again at any time.',
+        'Demo companies, contacts, tickets, tasks, approvals, knowledge articles and accounts are added beside your own records. You can remove them again at any time. The administrator also becomes a supervisor and is given a few tickets and tasks.',
       action: 'Import',
     },
     confirmRemove: {
