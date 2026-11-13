@@ -36,6 +36,7 @@ import { PageHeader } from '#components/page-header';
 import { PropertyCard, PropertyRow } from '#components/property-fields';
 import { RecordLink } from '#components/record-link';
 import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
 import {
   AlertDialog,
@@ -70,6 +71,7 @@ import { SideCard } from '../../tasks/side-card.js';
 import {
   ASIDE,
   COLUMNS,
+  COLUMNS_IN_DRAWER,
   COMPOSER_FOOT,
   CONVERSATION,
   CONVERSATION_HEAD,
@@ -685,8 +687,9 @@ function ApprovalPageContent({
   // One line, as a task's: back, its status as a mark, the number then the item, and what can be done with it.
   const header = (
     <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
+      // closes instead.
+      back={nested ? undefined : <BackButton />}
       compact
       media={
         approval ? (
@@ -727,42 +730,78 @@ function ApprovalPageContent({
     />
   );
 
+  /**
+   * The page's columns, in its own page or, opened from a ticket, in a drawer over the ticket that shows the same page,
+   * as a task's (`.agents/rules/shell.md`).
+   */
+  const columns = (columnsClass: string): ReactElement => (
+    <>
+      {approval ? (
+        // Laid out as a task's page: the parts under a title that stays at the column's head, the side column the
+        // page's height against its right edge.
+        <div className={columnsClass}>
+          <div className={MIDDLE}>
+            <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+              <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+                {header}
+              </div>
+              {body}
+              {/* As a task's page: the comment box at the history's foot. */}
+              <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>
+                <ApprovalComposer
+                  approval={approval}
+                  onPosted={(posted) => replaceData({ data: posted })}
+                  onRefresh={reloadApproval}
+                  onForbidden={reloadApproval}
+                  onNotFound={onNotFound}
+                />
+              </div>
+            </div>
+          </div>
+          <aside className={ASIDE}>{side}</aside>
+        </div>
+      ) : nested ? (
+        // The drawer's body leaves the padding to the page's columns from lg up: this takes it back.
+        <div className='flex min-w-0 flex-col gap-6 lg:py-8'>
+          {header}
+          {body}
+        </div>
+      ) : (
+        <>
+          {header}
+          {body}
+        </>
+      )}
+    </>
+  );
+  // The drawer's own page: the view the viewer has it in, Assigned to me or Created by me before All.
+  const pageView = approval?.isApprover
+    ? 'approver'
+    : approval?.isApplicant
+      ? 'mine'
+      : 'all';
+
   return (
     <>
-      <RouteChildPage>
-        <PageContainer>
-          {approval ? (
-            // Laid out as a task's page: the parts under a title that stays at the column's head, the side column the
-            // page's height against its right edge.
-            <div className={COLUMNS}>
-              <div className={MIDDLE}>
-                <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
-                  <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
-                    {header}
-                  </div>
-                  {body}
-                  {/* As a task's page: the comment box at the history's foot. */}
-                  <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>
-                    <ApprovalComposer
-                      approval={approval}
-                      onPosted={(posted) => replaceData({ data: posted })}
-                      onRefresh={reloadApproval}
-                      onForbidden={reloadApproval}
-                      onNotFound={onNotFound}
-                    />
-                  </div>
-                </div>
-              </div>
-              <aside className={ASIDE}>{side}</aside>
-            </div>
-          ) : (
-            <>
-              {header}
-              {body}
-            </>
-          )}
-        </PageContainer>
-      </RouteChildPage>
+      {/* Opened from a ticket it is a drawer over the ticket, showing what the approval's own page shows. */}
+      {nested ? (
+        <RouteDrawer
+          className='sm:max-w-6xl'
+          pageTo={`/approvals/${pageView}/${encodeURIComponent(approvalId)}`}
+          title={
+            approval
+              ? `${format.number(approval.number)} · ${format.itemName(approval.item)}`
+              : t('approvals.detail.title')
+          }
+          asPage
+        >
+          {columns(COLUMNS_IN_DRAWER)}
+        </RouteDrawer>
+      ) : (
+        <RouteChildPage>
+          <PageContainer>{columns(COLUMNS)}</PageContainer>
+        </RouteChildPage>
+      )}
       {approval ? (
         <>
           {dialog === 'submit' ? (

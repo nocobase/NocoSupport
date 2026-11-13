@@ -225,6 +225,13 @@ function Pages() {
         }
       />
       <Route
+        // A ticket page opens its approvals with `nested`, as it does its tasks.
+        path='/ticket'
+        element={<Outlet context={{ reload: () => undefined, nested: true }} />}
+      >
+        <Route path='approvals/:approvalId' element={<ApprovalPage />} />
+      </Route>
+      <Route
         path='/card'
         element={
           <TicketApprovalsCard
@@ -1197,6 +1204,23 @@ describe('ticket page 审批 card', () => {
     expect(
       screen.getByRole('button', { name: enUS.approvals.new }),
     ).toHaveAttribute('href', '/card/new-approval');
+  });
+});
+
+describe('approval opened from a ticket', () => {
+  it('is a drawer over the ticket showing its page, with no back button and its own page a link away', async () => {
+    await render('/ticket/approvals/a-1');
+    const drawer = await screen.findByRole('dialog', {
+      name: 'A-12 · Refund',
+    });
+    expect(
+      await within(drawer).findByText('Refund the March fee.'),
+    ).toBeVisible();
+    expect(within(drawer).queryByRole('link', { name: 'Back' })).toBeNull();
+    // Its own page in the view the viewer has it in: Created by me, as its applicant.
+    expect(
+      within(drawer).getByRole('button', { name: 'Open full page' }),
+    ).toHaveAttribute('href', '/approvals/mine/a-1');
   });
 });
 
