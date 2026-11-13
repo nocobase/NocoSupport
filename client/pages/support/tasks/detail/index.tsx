@@ -499,7 +499,7 @@ function TaskPageContent({
                     copied
                       ? {
                           type: 'success',
-                          title: t('tickets.detail.linkCopied'),
+                          title: t('tickets.tasks.linkCopied'),
                         }
                       : {
                           type: 'error',
@@ -510,7 +510,7 @@ function TaskPageContent({
               }}
             >
               <LinkIcon />
-              {t('tickets.detail.copyLink')}
+              {t('tickets.tasks.copyLink')}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           {task.can.delete ? (

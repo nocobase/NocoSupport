@@ -27,6 +27,7 @@ export interface PlatformCopy {
   readonly failed: string;
   readonly openOn: string;
   readonly copyLink: string;
+  readonly linkCopied: string;
   readonly followsHint: string;
   readonly followPlaceholder: string;
   readonly openPlaceholder: string;
@@ -51,6 +52,7 @@ const GITHUB_KEYS: Readonly<Record<keyof PlatformCopy, string>> = {
   failed: 'tasks.external.failed',
   openOn: 'tasks.external.open',
   copyLink: 'tasks.external.copyLink',
+  linkCopied: 'tasks.external.linkCopied',
   followsHint: 'tasks.external.followsHint',
   followPlaceholder: 'tasks.quickCreate.followPlaceholder',
   openPlaceholder: 'tasks.quickCreate.openPlaceholder',

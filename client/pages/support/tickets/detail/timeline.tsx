@@ -738,15 +738,18 @@ function MessageMenu({
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
-  const told = (copied: boolean): void => {
+  // What was copied, by name: the message's words, or the link to it.
+  const told = (copied: boolean, title = t('support.copied')): void => {
     toaster.show(
       copied
-        ? { type: 'success', title: t('support.copied') }
+        ? { type: 'success', title }
         : { type: 'error', title: t('support.copyFailed') },
     );
   };
   const copy = (value: string): void => {
-    void copyText(value).then(told);
+    void copyText(value).then((copied) =>
+      told(copied, t('tickets.timeline.linkCopied')),
+    );
   };
   return (
     <DropdownMenu>
@@ -778,7 +781,9 @@ function MessageMenu({
             {t('tickets.timeline.copyLink')}
           </DropdownMenuItem>
           {onCopy ? (
-            <DropdownMenuItem onClick={() => void onCopy().then(told)}>
+            <DropdownMenuItem
+              onClick={() => void onCopy().then((copied) => told(copied))}
+            >
               <CopyIcon />
               {t('tickets.timeline.copyMessage')}
             </DropdownMenuItem>

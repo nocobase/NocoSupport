@@ -300,7 +300,14 @@ function TaskRowMenu({
     void copyText(address).then((copied) =>
       toaster.show(
         copied
-          ? { type: 'success', title: t('tickets.detail.linkCopied') }
+          ? {
+              type: 'success',
+              title: t(
+                external
+                  ? platformCopyKey(external.platform, 'linkCopied')
+                  : 'tickets.tasks.linkCopied',
+              ),
+            }
           : { type: 'error', title: t('support.copyFailed') },
       ),
     );

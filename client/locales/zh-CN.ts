@@ -1695,8 +1695,8 @@ const zhCN: AppResource = {
     failed: '读取失败',
     portal: {
       description: '客户在 {{address}} 登录后提交和查看工单。',
-      copy: '复制地址',
-      copied: '已复制地址',
+      copy: '复制工单中心地址',
+      copied: '已复制工单中心地址',
       switch: '开启客户工单中心',
       offTitle: '关闭客户工单中心？',
       offDescription:
@@ -2729,8 +2729,6 @@ const zhCN: AppResource = {
     detail: {
       title: '工单详情',
       editTitle: '编辑标题',
-      copyLink: '复制链接',
-      linkCopied: '已复制链接',
       readOnly: '你不是这张工单的负责人或参与人，只能查看。',
     },
     claim: {
@@ -2816,6 +2814,7 @@ const zhCN: AppResource = {
       showAll: '显示全部消息',
       more: '消息操作',
       copyLink: '复制消息链接',
+      linkCopied: '已复制消息链接',
       copyMessage: '复制消息',
       older: '加载更早的记录',
       olderFailed: '更早的记录加载失败。',
@@ -2995,6 +2994,7 @@ const zhCN: AppResource = {
       linked: '已关联任务 {{number}}“{{title}}”',
       linkedMany: '已关联 {{count}} 个任务',
       copyLink: '复制任务链接',
+      linkCopied: '已复制任务链接',
       unlinkAction: '取消关联',
       unlinkConfirm: '取消关联任务 {{number}}“{{title}}”？',
       unlinked: '已取消关联任务 {{number}}“{{title}}”',
@@ -3051,6 +3051,7 @@ const zhCN: AppResource = {
           'Linear 上找不到这个 Issue，或 API Key 无权访问。恢复前任务内容保持不变。',
         openOn: '在 Linear 打开',
         copyLink: '复制 Linear 链接',
+        linkCopied: '已复制 Linear 链接',
         followsHint: '标题、描述和状态以 Linear 为准。',
         followPlaceholder:
           '粘贴 Linear Issue 链接或编号（如 {{example}}），按回车创建',
@@ -3077,6 +3078,7 @@ const zhCN: AppResource = {
           'Jira 上找不到这个工作项，或账号无权查看。恢复前任务内容保持不变。',
         openOn: '在 Jira 打开',
         copyLink: '复制 Jira 链接',
+        linkCopied: '已复制 Jira 链接',
         followsHint: '标题、描述和状态以 Jira 为准。',
         followPlaceholder:
           '粘贴 Jira 工作项链接或编号（如 {{example}}），按回车创建',
@@ -3102,6 +3104,7 @@ const zhCN: AppResource = {
           'NocoStudio 上找不到这个 Issue，或密钥无权查看。恢复前任务内容保持不变。',
         openOn: '在 NocoStudio 打开',
         copyLink: '复制 NocoStudio 链接',
+        linkCopied: '已复制 NocoStudio 链接',
         followsHint: '标题、描述和状态以 NocoStudio 为准。',
         followPlaceholder:
           '粘贴 NocoStudio Issue 链接或编号（如 PM-123），按回车创建',
@@ -3118,6 +3121,7 @@ const zhCN: AppResource = {
       open: '在 GitHub 打开',
       settings: '负责人和截止时间',
       copyLink: '复制 GitHub 链接',
+      linkCopied: '已复制 GitHub 链接',
       unlink: '取消关联',
       unlinkConfirm: {
         title: '取消与 {{key}} 的关联？',

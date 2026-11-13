@@ -1831,8 +1831,8 @@ const enUS = {
     portal: {
       description:
         'Customers sign in at {{address}} to submit and follow tickets.',
-      copy: 'Copy address',
-      copied: 'Address copied',
+      copy: 'Copy portal address',
+      copied: 'Portal address copied',
       switch: 'Turn on the support portal',
       offTitle: 'Turn off the support portal?',
       offDescription:
@@ -2932,8 +2932,6 @@ const enUS = {
     detail: {
       title: 'Ticket',
       editTitle: 'Edit title',
-      copyLink: 'Copy link',
-      linkCopied: 'Link copied',
       readOnly:
         "You are not this ticket's owner or a participant, so you can only view it.",
     },
@@ -3021,6 +3019,7 @@ const enUS = {
       showAll: 'Show all messages',
       more: 'Message actions',
       copyLink: 'Copy message link',
+      linkCopied: 'Message link copied',
       copyMessage: 'Copy message',
       older: 'Load earlier entries',
       olderFailed: 'Earlier entries could not be loaded.',
@@ -3208,6 +3207,7 @@ const enUS = {
       linkedMany: 'Linked {{count}} tasks',
       unlinked: 'Unlinked task {{number}} "{{title}}"',
       copyLink: 'Copy task link',
+      linkCopied: 'Task link copied',
       unlinkAction: 'Unlink',
       unlinkConfirm: 'Unlink task {{number}} "{{title}}"?',
       markDone: 'Mark "{{title}}" as done',
@@ -3267,6 +3267,7 @@ const enUS = {
           'Linear has no such issue, or the API key cannot reach it. The task stays as it is until it can.',
         openOn: 'Open on Linear',
         copyLink: 'Copy Linear link',
+        linkCopied: 'Linear link copied',
         followsHint: 'Its title, description and status come from Linear.',
         followPlaceholder:
           'Paste a Linear issue link or an ID such as {{example}}, Enter to create',
@@ -3295,6 +3296,7 @@ const enUS = {
           'Jira has no such work item, or the account cannot see it. The task stays as it is until it can.',
         openOn: 'Open on Jira',
         copyLink: 'Copy Jira link',
+        linkCopied: 'Jira link copied',
         followsHint: 'Its title, description and status come from Jira.',
         followPlaceholder:
           'Paste a Jira work item link or a key such as {{example}}, Enter to create',
@@ -3322,6 +3324,7 @@ const enUS = {
           'NocoStudio has no such issue, or the key cannot see it. The task stays as it was until it can be read again.',
         openOn: 'Open in NocoStudio',
         copyLink: 'Copy NocoStudio link',
+        linkCopied: 'NocoStudio link copied',
         followsHint: 'The title, description and status come from NocoStudio.',
         followPlaceholder:
           'Paste a NocoStudio issue link or ID (such as PM-123), then press Enter',
@@ -3340,6 +3343,7 @@ const enUS = {
       open: 'Open on GitHub',
       settings: 'Owner and due time',
       copyLink: 'Copy GitHub link',
+      linkCopied: 'GitHub link copied',
       unlink: 'Stop following',
       unlinkConfirm: {
         title: 'Stop following {{key}}?',

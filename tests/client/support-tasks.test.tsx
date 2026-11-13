@@ -1999,7 +1999,7 @@ describe('task page', () => {
     );
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      enUS.tickets.detail.copyLink,
+      enUS.tickets.tasks.copyLink,
     ]);
   });
 

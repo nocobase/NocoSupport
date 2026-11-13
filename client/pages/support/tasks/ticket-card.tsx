@@ -270,14 +270,16 @@ export function TicketTasksCard({
         `${tasksHref}/${encodeURIComponent(taskId)}`,
         window.location.origin,
       ).href,
+      'tickets.tasks.linkCopied',
     );
   }
 
-  function copyAddress(address: string): void {
+  /** Copies an address, its toast naming the link it was (`copiedKey`). */
+  function copyAddress(address: string, copiedKey: string): void {
     void copyText(address).then((copied) =>
       toaster.show(
         copied
-          ? { type: 'success', title: t('tickets.detail.linkCopied') }
+          ? { type: 'success', title: t(copiedKey) }
           : { type: 'error', title: t('support.copyFailed') },
       ),
     );
@@ -518,7 +520,13 @@ export function TicketTasksCard({
                         <DropdownMenuItem
                           onClick={() =>
                             task.external
-                              ? copyAddress(task.external.url)
+                              ? copyAddress(
+                                  task.external.url,
+                                  platformCopyKey(
+                                    task.external.platform,
+                                    'linkCopied',
+                                  ),
+                                )
                               : copyLink(task.id)
                           }
                         >

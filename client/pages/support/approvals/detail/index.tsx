@@ -660,7 +660,7 @@ function ApprovalPageContent({
               }}
             >
               <LinkIcon />
-              {t('tickets.detail.copyLink')}
+              {t('approvals.card.copyLink')}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           {approval.can.delete ? (
