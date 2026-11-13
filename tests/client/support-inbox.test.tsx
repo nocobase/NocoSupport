@@ -192,6 +192,9 @@ function ShellBadge(): ReactElement {
     <>
       <output data-testid='shell-badge'>{String(badges.inbox ?? 0)}</output>
       <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
+      <output data-testid='shell-approvals'>
+        {String(badges.approvals ?? 0)}
+      </output>
       <output data-testid='shell-forms'>
         {String(badges.formRequests ?? 0)}
       </output>
@@ -1036,6 +1039,41 @@ describe('inbox: review additions', () => {
     await waitFor(() =>
       expect(screen.getByTestId('shell-badge')).toHaveTextContent('2'),
     );
+    // Approvals counts the same queue beside its own entry, and follows it too.
+    await waitFor(() =>
+      expect(screen.getByTestId('shell-approvals')).toHaveTextContent('2'),
+    );
+  });
+
+  it('counts the approvals waiting on me beside Approvals, as its Assigned to me tab does', async () => {
+    await render('/shell');
+    await waitFor(() =>
+      expect(screen.getByTestId('shell-approvals')).toHaveTextContent('2'),
+    );
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'approvals',
+        query: {
+          view: 'approver',
+          status: 'pending',
+          page: '1',
+          pageSize: '1',
+        },
+      }),
+    );
+  });
+
+  it('shows no approval count to who may not decide', async () => {
+    await render('/shell', { 'page:support.tasks': ['access'] });
+    await waitFor(() =>
+      expect(api.mock.calls.some(([request]) => request.path === 'tasks')).toBe(
+        true,
+      ),
+    );
+    expect(screen.getByTestId('shell-approvals')).toHaveTextContent('0');
+    expect(
+      api.mock.calls.some(([request]) => request.path === 'approvals'),
+    ).toBe(false);
   });
 
   it.each([

@@ -160,7 +160,15 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'approvalApprovers')
     return { data: [wang, { id: 'u-li', name: 'Li Lei' }] };
   if (call.method === 'GET' && call.path === 'tickets/t-1/approvals')
-    return { data: [{ ...row, canOpen: true }] };
+    return {
+      data: [
+        {
+          ...row,
+          canOpen: true,
+          description: 'Refund the **doubled** March fee.',
+        },
+      ],
+    };
   return apiError(404, 'NOT_HANDLED');
 });
 
@@ -1165,11 +1173,27 @@ describe('new approval from a ticket', () => {
 });
 
 describe('ticket page 审批 card', () => {
-  it('lists the approvals with status and approver, and offers 新建审批', async () => {
+  it('lists the approvals as a task’s rows read, previews one on hover, and offers 新建审批', async () => {
+    const user = userEvent.setup();
     await render('/card');
-    const link = await screen.findByRole('link', { name: 'A-12 · Refund' });
+    // Its status as the mark, the number, the item as the link, and the approver.
+    const link = await screen.findByRole('link', { name: 'Refund' });
     expect(link).toHaveAttribute('href', '/card/approvals/a-1');
+    // No browser tooltip over the row's own preview.
+    expect(link).not.toHaveAttribute('title');
+    const row = link.closest('li')!;
+    expect(
+      within(row).getByRole('img', { name: enUS.approvals.status.pending }),
+    ).toBeInTheDocument();
+    expect(within(row).getByText('A-12')).toBeInTheDocument();
     expect(screen.getByText('Approver Wang Fang')).toBeInTheDocument();
+    // Hovering the row shows its description; the mark says its status, with no badge again.
+    await user.hover(row);
+    expect(
+      await screen.findByText('Refund the doubled March fee.'),
+    ).toBeVisible();
+    // No amount: approvals no longer ask for one.
+    expect(screen.queryByText(/Amount/u)).toBeNull();
     expect(
       screen.getByRole('button', { name: enUS.approvals.new }),
     ).toHaveAttribute('href', '/card/new-approval');

@@ -1,4 +1,4 @@
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { PlusIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect } from 'react';
@@ -6,20 +6,96 @@ import { Link, useLocation, useResolvedPath } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from '#components/ui/hover-card';
 import { Skeleton } from '#components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import { LoadMoreRows } from '../load-more-rows.js';
 import { useBatchedList } from '../use-batched-list.js';
-import { ApprovalStatusBadge } from '../badges.js';
+import { ApprovalStatusMark } from '../badges.js';
+import { descriptionWords } from '../description-words.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { RowError } from '../inline-fields.js';
+import { RelativeTime } from '../relative-time.js';
 import { SideCard } from '../tasks/side-card.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
-import { useApprovalFormat } from './format.js';
+import { type ApprovalFormat, useApprovalFormat } from './format.js';
 import { useApprovalPermissions } from './permissions.js';
 import type { TicketApprovalRow } from './types.js';
 
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
+
+/** What hovering an approval's row shows, before anyone opens it: as the row reads, with room for more of it. */
+function ApprovalPreview({
+  approval,
+  format,
+}: {
+  readonly approval: TicketApprovalRow;
+  readonly format: ApprovalFormat;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const words = approval.description
+    ? descriptionWords(approval.description)
+    : '';
+  // When it was asked for; a draft, not yet asked, when it was last written.
+  const at = approval.submittedAt ?? approval.updatedAt;
+  return (
+    <div className='flex flex-col gap-3'>
+      <div className='flex items-start gap-2'>
+        <ApprovalStatusMark
+          status={approval.status}
+          decorative
+          className='mt-0.5'
+        />
+        <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words'>
+          <span className='sr-only'>
+            {t(`approvals.status.${approval.status}`)}{' '}
+          </span>
+          <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
+            {format.number(approval.number)}
+          </span>
+          {format.itemName(approval.item)}
+        </p>
+      </div>
+      {words ? (
+        <p className='line-clamp-4 pl-6 leading-relaxed break-words whitespace-pre-line text-muted-foreground'>
+          {words}
+        </p>
+      ) : null}
+      <div className='-mx-4 -mb-2 flex items-center gap-3 border-t px-4 pt-2 text-xs text-muted-foreground'>
+        {approval.approver ? (
+          <span className='flex min-w-0 items-center gap-1.5'>
+            <InitialAvatar
+              id={approval.approver.id}
+              name={approval.approver.name}
+              size='sm'
+              className='data-[size=sm]:size-5'
+            />
+            <span className='truncate'>
+              {t('approvals.card.approverLine', {
+                name: approval.approver.name,
+              })}
+            </span>
+          </span>
+        ) : null}
+        <RelativeTime
+          at={at}
+          full={new Date(at).toLocaleString(locale)}
+          className='relative z-10 ml-auto shrink-0'
+        />
+      </div>
+    </div>
+  );
+}
 
 /**
  * The ticket page's Approvals card (design §3.8): the approvals on this ticket with their status and approver,
@@ -130,44 +206,62 @@ export function TicketApprovalsCard({
       <div className='-mb-1.5 flex flex-col gap-1'>
         <ul className='flex flex-col gap-0.5'>
           {approvals.map((approval) => {
-            const label = `${format.number(approval.number)} · ${format.itemName(approval.item)}`;
             const openable = approval.canOpen && !nested;
             return (
-              <li
-                key={approval.id}
-                className={cn(
-                  'relative -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm',
-                  openable && 'transition-colors hover:bg-hover',
-                )}
-              >
-                {openable ? (
-                  <RecordLink
-                    data-ticket-approval={approval.id}
-                    to={{
-                      pathname: `approvals/${encodeURIComponent(approval.id)}`,
-                      search: location.search,
-                    }}
-                    title={label}
-                    // The whole row opens it, and answers the pointer with its background rather than an underline.
-                    className='min-w-0 truncate after:absolute after:inset-0 hover:no-underline'
-                  >
-                    {label}
-                  </RecordLink>
-                ) : (
-                  <span
-                    data-ticket-approval={approval.id}
-                    tabIndex={-1}
-                    title={label}
-                    className='min-w-0 truncate outline-none'
-                  >
-                    {label}
+              // The row, not its title, is what hovering answers to and what the preview stands beside, as a task's.
+              <HoverCard key={approval.id}>
+                <HoverCardTrigger
+                  delay={120}
+                  closeDelay={100}
+                  render={
+                    <li
+                      className={cn(
+                        'relative -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm',
+                        openable && 'transition-colors hover:bg-hover',
+                      )}
+                    />
+                  }
+                >
+                  {/* As a task's row reads: how it stands as a mark, the number, the item, and who decides. */}
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={<span className='relative z-10 flex shrink-0' />}
+                    >
+                      <ApprovalStatusMark status={approval.status} />
+                    </TooltipTrigger>
+                    <TooltipContent align='start'>
+                      {t(`approvals.status.${approval.status}`)}
+                    </TooltipContent>
+                  </Tooltip>
+                  <span className='shrink-0 text-muted-foreground tabular-nums'>
+                    {format.number(approval.number)}
                   </span>
-                )}
-                <span className='ml-auto flex shrink-0 items-center gap-2'>
-                  <ApprovalStatusBadge status={approval.status} size='sm' />
+                  <div className='min-w-0 flex-1'>
+                    {openable ? (
+                      <RecordLink
+                        data-ticket-approval={approval.id}
+                        to={{
+                          pathname: `approvals/${encodeURIComponent(approval.id)}`,
+                          search: location.search,
+                        }}
+                        // The whole row opens it, and answers the pointer with its background rather than an underline.
+                        className='block truncate after:absolute after:inset-0 hover:no-underline'
+                      >
+                        {format.itemName(approval.item)}
+                      </RecordLink>
+                    ) : (
+                      <span
+                        data-ticket-approval={approval.id}
+                        tabIndex={-1}
+                        className='block truncate outline-none'
+                      >
+                        {format.itemName(approval.item)}
+                      </span>
+                    )}
+                  </div>
                   {approval.approver ? (
                     <span
-                      className='relative z-10 flex'
+                      className='relative z-10 flex shrink-0'
                       title={t('approvals.card.approverLine', {
                         name: approval.approver.name,
                       })}
@@ -185,8 +279,16 @@ export function TicketApprovalsCard({
                       />
                     </span>
                   ) : null}
-                </span>
-              </li>
+                </HoverCardTrigger>
+                <HoverCardContent
+                  side='left'
+                  align='start'
+                  sideOffset={8}
+                  className='w-96 p-4'
+                >
+                  <ApprovalPreview approval={approval} format={format} />
+                </HoverCardContent>
+              </HoverCard>
             );
           })}
         </ul>

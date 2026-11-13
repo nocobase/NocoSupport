@@ -194,6 +194,10 @@ export const TicketApprovalRow = ApprovalSummary.extend({
   canOpen: z
     .boolean()
     .meta({ description: 'Whether the caller may open the approval.' }),
+  description: z.string().nullable().meta({
+    description:
+      "Its description as Markdown, for the row's preview; null when there is none or the caller may not open it.",
+  }),
 }).meta({ ref: 'SupportTicketApprovalRow' });
 
 export const ListApprovalsQuery = z.object({

@@ -155,6 +155,8 @@ export interface ApprovalComment {
 /** A row of a ticket's Approvals card. */
 export interface TicketApprovalRow extends ApprovalSummary {
   readonly canOpen: boolean;
+  /** Markdown, for the row's preview; null when there is none or the viewer may not open it. */
+  readonly description?: string | null;
 }
 
 export interface ApprovalTicketOption {

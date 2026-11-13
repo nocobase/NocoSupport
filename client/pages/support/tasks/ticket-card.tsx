@@ -39,6 +39,7 @@ import { cn } from 'cn';
 import { platformCopyKey } from './platform-copy.js';
 import { UnlinkConfirm } from './unlink-confirm.js';
 import { AddTaskMenu } from './add-task-menu.js';
+import { descriptionWords } from '../description-words.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { RowError } from '../inline-fields.js';
@@ -61,15 +62,6 @@ import { isOverdue, type LinkedTask } from './types.js';
 import { RelativeTime } from '../relative-time.js';
 
 export const TICKET_TASKS_TITLE_ID = 'ticket-tasks-title';
-
-/** A description's words for a preview: links as their text, its images and files left out. */
-const descriptionWords = (markdown: string): string =>
-  markdown
-    .replace(/!\[[^\]]*\]\([^)]*\)/gu, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
-    .replace(/^\s*(?:[#>]+|[-*+]|\d+\.)\s+/gmu, '')
-    .replace(/[*_`~]+/gu, '')
-    .trim();
 
 /** What hovering a task's row shows, before anyone opens it: as the row reads, with room for more of it. */
 function TaskPreview({

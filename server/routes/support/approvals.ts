@@ -84,6 +84,7 @@ import {
   requireActionOrSettings,
   str,
   SUPPORT_DOMAIN,
+  text,
   userIdOf,
   type SupportEnv,
 } from './shared.js';
@@ -1032,13 +1033,13 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       return c.json({
         data: summaries.map((summary, index) => {
           const row = rows[index];
-          return {
-            ...summary,
-            canOpen:
-              viewable.has(summary.id) ||
-              str(row.applicantId) === me ||
-              str(row.approverId) === me,
-          };
+          const canOpen =
+            viewable.has(summary.id) ||
+            str(row.applicantId) === me ||
+            str(row.approverId) === me;
+          // What it asks, for the row's preview: only to who may open it.
+          const description = canOpen ? text(row.description) || null : null;
+          return { ...summary, canOpen, description };
         }),
         meta: { total },
       });
