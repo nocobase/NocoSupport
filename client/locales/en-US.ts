@@ -5071,6 +5071,23 @@ const enUS = {
         "Couldn't reach the server. The page shows how the demo data stands now.",
     },
   },
+  // The header's search across tickets, tasks, approvals and customers.
+  globalSearch: {
+    label: 'Search everything',
+    nav: 'Search',
+    placeholder: 'Search tickets, tasks, approvals, companies and contacts…',
+    hint: 'Search tickets, tasks, approvals, companies and contacts by number, title or name.',
+    searching: 'Searching…',
+    noResults: 'Nothing matches “{{q}}”',
+    showAll: 'See all in {{list}}',
+    groups: {
+      tickets: 'Tickets',
+      tasks: 'Tasks',
+      approvals: 'Approvals',
+      companies: 'Companies',
+      contacts: 'Contacts',
+    },
+  },
 };
 
 /**

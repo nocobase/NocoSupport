@@ -4748,6 +4748,23 @@ const zhCN: AppResource = {
       failed: '无法连接服务器，页面已显示演示数据的当前状态。',
     },
   },
+  // The header's search across tickets, tasks, approvals and customers.
+  globalSearch: {
+    label: '全局搜索',
+    nav: '搜索',
+    placeholder: '搜索工单、任务、审批、公司和联系人…',
+    hint: '按编号、标题或名称搜索工单、任务、审批、公司和联系人。',
+    searching: '正在搜索…',
+    noResults: '没有与“{{q}}”匹配的记录',
+    showAll: '在{{list}}中查看全部',
+    groups: {
+      tickets: '工单',
+      tasks: '任务',
+      approvals: '审批',
+      companies: '公司',
+      contacts: '联系人',
+    },
+  },
 };
 
 export default zhCN;

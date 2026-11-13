@@ -42,9 +42,10 @@ export function AppBrand(inputProps: AppBrandProps): ReactElement {
           </svg>
         </span>
       ) : (
-        // The height the logo script gives for the sidebar: "Support" descends below the baseline, so the box is
-        // taller than the 1.25rem of a name without descenders, keeping "Noco" the size it is in other Solutions.
-        <NocoSupportLogo aria-hidden='true' className='h-[1.38rem] w-auto' />
+        // The small version at 18px, the guideline's height for the sidebar (application change: the logo script's
+        // 1.38rem, which keeps "Noco" the size it is in other Solutions above the descender of "Support", read too
+        // large beside the search's icon). Not below 16px, where the light word blurs.
+        <NocoSupportLogo aria-hidden='true' className='h-[1.125rem] w-auto' />
       )}
     </Link>
   );
