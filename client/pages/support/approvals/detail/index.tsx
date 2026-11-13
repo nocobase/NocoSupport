@@ -78,6 +78,7 @@ import {
   MIDDLE,
   MIDDLE_EDGES,
 } from '../../tickets/detail/layout.js';
+import { allTicketsLink } from '../../tickets/all-tickets-link.js';
 import { SubstatusIcon } from '../../tickets/substatus-icon.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
@@ -884,7 +885,7 @@ function ApprovalPageContent({
 /**
  * The approval's ticket, drawn as a task's page draws its linked tickets: its status as its icon, the number then the
  * title on two lines at most, its company's logo and name and when it last changed under them; the whole row opens the
- * ticket, but over a ticket (one level of nesting) it is text.
+ * ticket among All tickets, but over a ticket (one level of nesting) it is text.
  */
 function LinkedTicket({
   ticket,
@@ -893,7 +894,6 @@ function LinkedTicket({
   readonly ticket: NonNullable<ApprovalDetail['ticket']>;
   readonly nested: boolean;
 }): ReactElement {
-  const location = useLocation();
   const format = useTicketFormat();
   const number = format.number(ticket.number);
   const status = format.statusLine(ticket.status, ticket.substatus ?? null);
@@ -926,10 +926,8 @@ function LinkedTicket({
         {ticket.canOpen && !nested ? (
           <RecordLink
             aria-label={`${number} ${ticket.title}`}
-            to={{
-              pathname: `tickets/${encodeURIComponent(ticket.id)}`,
-              search: location.search,
-            }}
+            // Among All tickets, with the list beside it, as a task's linked tickets open.
+            to={allTicketsLink(ticket)}
             className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
           >
             <span className='text-muted-foreground tabular-nums'>{number}</span>{' '}

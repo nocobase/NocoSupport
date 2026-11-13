@@ -757,6 +757,15 @@ describe('approval page', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens its linked ticket among All tickets, with the list beside it', async () => {
+    detailAnswer = () => ({ data: draft });
+    await render('/approvals/mine/a-1');
+    const link = await screen.findByRole('link', {
+      name: `#1009 ${draft.ticket.title}`,
+    });
+    expect(link).toHaveAttribute('href', '/tickets/all/t-1');
+  });
+
   it('moves a draft to another ticket from a dialog opened on its Linked ticket card', async () => {
     // Started on the wrong ticket.
     const misplaced = {
