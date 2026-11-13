@@ -4701,8 +4701,7 @@ const zhCN: AppResource = {
     password: '密码',
     moreCustomers_one: '另有 {{count}} 个客户门户账号',
     moreCustomers_other: '另有 {{count}} 个客户门户账号',
-    accountsHint:
-      '同事用用户名登录，客户用邮箱登录，密码都是 @ 前面的部分加 123。清除演示数据后，这些账号会被停用。',
+    accountsHint: '清除演示数据后，这些账号会被停用。',
     language: '语言',
     languages: { 'zh-CN': '中文', 'en-US': '英文' },
     readOnly: '你可以查看演示数据，导入或清除需要管理员权限。',

@@ -47,11 +47,11 @@ const present: DemoStatus = {
   accounts: [
     {
       userId: 'u-1',
-      username: 'demo_supervisor',
-      email: 'demo_supervisor@demo.example',
+      username: 'shenjiayi',
+      email: 'shenjiayi@demo.example',
       name: '沈嘉怡',
       role: 'supervisor',
-      password: 'demo_supervisor123',
+      password: 'shenjiayi123',
     },
   ],
 };
@@ -110,8 +110,8 @@ describe('demo data page', () => {
     );
     await waitFor(() => expect(imports).toHaveLength(1));
     expect(imports[0]?.json).toEqual({ language: 'zh-CN' });
-    expect(await screen.findByText('demo_supervisor')).toBeVisible();
-    expect(screen.getByText('demo_supervisor123')).toBeVisible();
+    expect(await screen.findByText('shenjiayi')).toBeVisible();
+    expect(screen.getByText('shenjiayi123')).toBeVisible();
     expect(
       screen.getByRole('button', { name: enUS.demoData.remove }),
     ).toBeEnabled();
@@ -126,7 +126,7 @@ describe('demo data page', () => {
       })),
     };
     await renderPage(['read']);
-    expect(await screen.findByText('demo_supervisor')).toBeVisible();
+    expect(await screen.findByText('shenjiayi')).toBeVisible();
     expect(screen.getByText(enUS.demoData.readOnly)).toBeVisible();
     expect(
       screen.queryByRole('button', { name: enUS.demoData.import }),
@@ -155,7 +155,7 @@ describe('demo data page', () => {
       ],
     };
     await renderPage(['read', 'update']);
-    expect(await screen.findByText('demo_supervisor')).toBeVisible();
+    expect(await screen.findByText('shenjiayi')).toBeVisible();
     expect(screen.getByText('zhou@acme.demo.example')).toBeVisible();
     expect(screen.queryByText('chen@acme.demo.example')).toBeNull();
     expect(screen.queryByText('zhao@acme.demo.example')).toBeNull();

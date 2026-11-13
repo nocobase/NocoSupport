@@ -29,19 +29,19 @@ const content: DemoContent = {
   staff: [
     {
       key: 'supervisor',
-      username: 'demo_supervisor',
+      username: 'shenjiayi',
       name: '沈嘉怡',
       permissionSet: 'support-supervisor',
     },
     {
       key: 'agentA',
-      username: 'demo_agent1',
+      username: 'limingxuan',
       name: '李明轩',
       permissionSet: 'support-agent',
     },
     {
       key: 'agentB',
-      username: 'demo_agent2',
+      username: 'wangsiqi',
       name: '王思琪',
       permissionSet: 'support-agent',
     },

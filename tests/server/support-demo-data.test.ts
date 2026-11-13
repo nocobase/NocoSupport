@@ -698,8 +698,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
 
   // A demo colleague signs in with the shown password and sees the dataset's tickets.
   const demoLead = await signIn(testApp, {
-    username: 'demo_supervisor',
-    password: 'demo_supervisor123',
+    username: 'shenjiayi',
+    password: 'shenjiayi123',
   });
   const listed = await send(demoLead, 'GET', '/tickets?pageSize=100');
   expect(listed.status).toBe(200);
