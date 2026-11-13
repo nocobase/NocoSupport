@@ -3509,7 +3509,6 @@ const zhCN: AppResource = {
     files: {
       draftHint: '在“编辑”里添加或移除附件；提交后不能修改。',
       submitNote: '附件会一起提交，提交后不能修改。',
-      copyNote: '这些附件会复制到新审批；不需要的可以保存后在“编辑”里移除。',
     },
     numberLabel: 'A-{{number}}',
     composer: {
@@ -3608,7 +3607,6 @@ const zhCN: AppResource = {
       approve: '通过',
       reject: '拒绝',
       withdraw: '撤回',
-      copy: '复制为新审批',
       saveDraft: '保存草稿',
     },
     submitBlocked: {
@@ -3663,7 +3661,6 @@ const zhCN: AppResource = {
     form: {
       newTitle: '新建审批',
       editTitle: '编辑审批“{{number}}”',
-      copyTitle: '复制为新审批',
       ticketRequired: '请选择关联工单',
       itemRequired: '请选择审批事项',
       descriptionRequired: '提交前请填写说明',
@@ -3672,7 +3669,6 @@ const zhCN: AppResource = {
       approverInvalid: '这个人不能审批，请换一位',
       approverNotConfigured: '请从这个事项设置的审批人中选择',
       itemDisabled: '这个事项已停用，请重新选择',
-      sourceItemDisabled: '原审批事项已停用，请重新选择',
       ticketPlaceholder: '搜索工单编号或标题…',
       itemPlaceholder: '选择审批事项',
       approverPlaceholder: '搜索姓名…',
@@ -3687,7 +3683,6 @@ const zhCN: AppResource = {
       itemDisabledSuffix: '{{name}}（已停用）',
       notDraft: '这个审批已经提交，不能再修改。',
       editForbidden: '只有申请人可以修改草稿或已撤回的审批。',
-      copyForbidden: '只有已拒绝的审批可以复制为新审批。',
       forbidden: '你没有修改这个审批的权限。',
       ticketDenied: '你不能在这张工单上新建审批。',
       failed: '没有保存，请稍后重试。',

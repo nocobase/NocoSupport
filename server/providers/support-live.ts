@@ -17,6 +17,10 @@ export interface TicketsChanged {
 export interface TasksChanged {
   readonly ids: readonly string[];
 }
+/** Which approvals changed; empty when a write did not say which. */
+export interface ApprovalsChanged {
+  readonly ids: readonly string[];
+}
 /** What came in through a channel changed: mail, or form requests. */
 export interface IntakeChanged {
   readonly kind: 'mail' | 'forms';
@@ -26,6 +30,7 @@ export interface IntakeChanged {
 export const TICKETS_TOPIC = 'support:tickets';
 export const INTAKE_TOPIC = 'support:intake';
 export const TASKS_TOPIC = 'support:tasks';
+export const APPROVALS_TOPIC = 'support:approvals';
 
 const TICKET_ROWS = new Set([
   'ticketEntries',
@@ -34,13 +39,15 @@ const TICKET_ROWS = new Set([
 ]);
 // A task's own rows: a note on it moves it on lists that show the latest change.
 const TASK_ROWS = new Set(['taskEntries']);
+// An approval's own rows: a comment on it shows on its page.
+const APPROVAL_ROWS = new Set(['approvalComments']);
 const INTAKE: Readonly<Record<string, IntakeChanged['kind']>> = {
   supportMailMessages: 'mail',
   supportFormRequests: 'forms',
 };
 
 /**
- * Tells the staff pages that tickets, tasks, or what waits in Channels, changed, so an open ticket, the lists and the counts
+ * Tells the staff pages that tickets, tasks, approvals, or what waits in Channels, changed, so an open ticket, the lists and the counts
  * read again at once instead of on their next minute. Every Repository write to those tables is observed after it
  * commits, wherever it was made (a reply, mail coming in, a channel, an agent, a lifecycle change). An event carries
  * ids only, never what changed: the page reads it again through its own endpoint, which applies the reader's
@@ -75,6 +82,11 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
       authenticated: true,
       authorize: staff,
     });
+    // An approval changes while someone else has it open: its applicant edits it, its approver decides, anyone comments.
+    const approvals = realtime.defineTopic<ApprovalsChanged, 'public'>(
+      APPROVALS_TOPIC,
+      { audience: 'public', authenticated: true, authorize: staff },
+    );
     const logger = this.app.container
       .resolve(loggingToken)
       .getLogger('support-live');
@@ -94,6 +106,8 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
           ...TICKET_ROWS,
           'tasks',
           ...TASK_ROWS,
+          'approvals',
+          ...APPROVAL_ROWS,
           ...Object.keys(INTAKE),
         ],
         // A bulk write stays one statement: its count says enough to read everything again.
@@ -108,6 +122,8 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
             publish(() => tickets.publish({ ids: [...changed.tickets!] }));
           if (changed.tasks)
             publish(() => tasks.publish({ ids: [...changed.tasks!] }));
+          if (changed.approvals)
+            publish(() => approvals.publish({ ids: [...changed.approvals!] }));
           for (const kind of changed.intake)
             publish(() => intake.publish({ kind }));
         },
@@ -118,6 +134,7 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
       () => tickets.close(),
       () => intake.close(),
       () => tasks.close(),
+      () => approvals.close(),
     ];
     return Promise.resolve();
   }
@@ -130,18 +147,21 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
 }
 
 /**
- * The tickets and tasks one transaction changed (an empty set: some, not known which) and the kinds of intake it
+ * The tickets, tasks and approvals one transaction changed (an empty set: some, not known which) and the kinds of intake it
  * touched.
  */
 export function changes(events: readonly RepositoryMutationEvent[]): {
   tickets: Set<string> | null;
   tasks: Set<string> | null;
+  approvals: Set<string> | null;
   intake: Set<IntakeChanged['kind']>;
 } {
   let tickets: Set<string> | null = null;
   let unknown = false;
   let tasks: Set<string> | null = null;
   let unknownTask = false;
+  let approvals: Set<string> | null = null;
+  let unknownApproval = false;
   const intake = new Set<IntakeChanged['kind']>();
   const ticket = (id: unknown) => {
     tickets ??= new Set();
@@ -153,12 +173,22 @@ export function changes(events: readonly RepositoryMutationEvent[]): {
     if (typeof id === 'string' && id) tasks.add(id);
     else unknownTask = true;
   };
+  const approval = (id: unknown) => {
+    approvals ??= new Set();
+    if (typeof id === 'string' && id) approvals.add(id);
+    else unknownApproval = true;
+  };
   for (const event of events) {
     if (event.granularity !== 'rows') {
       if (event.collection === 'tickets' || TICKET_ROWS.has(event.collection))
         ticket(undefined);
       if (event.collection === 'tasks' || TASK_ROWS.has(event.collection))
         task(undefined);
+      if (
+        event.collection === 'approvals' ||
+        APPROVAL_ROWS.has(event.collection)
+      )
+        approval(undefined);
       const kind = INTAKE[event.collection];
       if (kind) intake.add(kind);
       continue;
@@ -170,11 +200,15 @@ export function changes(events: readonly RepositoryMutationEvent[]): {
       else if (change.collection === 'tasks') task(change.key.id);
       else if (TASK_ROWS.has(change.collection))
         task(change.values?.taskId ?? change.key.taskId);
+      else if (change.collection === 'approvals') approval(change.key.id);
+      else if (APPROVAL_ROWS.has(change.collection))
+        approval(change.values?.approvalId ?? change.key.approvalId);
       const kind = INTAKE[change.collection];
       if (kind) intake.add(kind);
     }
   }
   if (unknown && tickets) (tickets as Set<string>).clear();
   if (unknownTask && tasks) (tasks as Set<string>).clear();
-  return { tickets, tasks, intake };
+  if (unknownApproval && approvals) (approvals as Set<string>).clear();
+  return { tickets, tasks, approvals, intake };
 }

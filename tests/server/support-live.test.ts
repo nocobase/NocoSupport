@@ -72,6 +72,23 @@ describe('what a transaction announces', () => {
     expect([...changes([event('tasks', 3)]).tasks!]).toEqual([]);
   });
 
+  it('names the approvals written and those a comment belongs to, or says some when a write does not say which', () => {
+    const found = changes([
+      event('approvals', [{ collection: 'approvals', key: { id: 'a-1' } }]),
+      event('approvalComments', [
+        {
+          collection: 'approvalComments',
+          key: { id: 'c-1' },
+          values: { approvalId: 'a-2', content: 'never passed on' },
+        },
+      ]),
+    ]);
+    expect([...found.approvals!].sort()).toEqual(['a-1', 'a-2']);
+    expect(found.tickets).toBeNull();
+    expect(found.tasks).toBeNull();
+    expect([...changes([event('approvals', 2)]).approvals!]).toEqual([]);
+  });
+
   it('says mail or form requests changed, and nothing of tickets it did not touch', () => {
     const found = changes([
       event('supportMailMessages', [
@@ -81,6 +98,7 @@ describe('what a transaction announces', () => {
     ]);
     expect(found.tickets).toBeNull();
     expect(found.tasks).toBeNull();
+    expect(found.approvals).toBeNull();
     expect([...found.intake].sort()).toEqual(['forms', 'mail']);
   });
 });
@@ -94,7 +112,7 @@ const test = createAppTest({
   },
 });
 
-test('every write to tickets, their rows, mail and form requests is observed, bulk ones staying one statement', async ({
+test('every write to tickets, their rows, approvals, their comments, mail and form requests is observed, bulk ones staying one statement', async ({
   testApp,
 }) => {
   const connection = testApp.application.container
@@ -107,6 +125,8 @@ test('every write to tickets, their rows, mail and form requests is observed, bu
     'ticketParticipants',
     'supportMailMessages',
     'supportFormRequests',
+    'approvals',
+    'approvalComments',
   ]) {
     const created = await connection.explainRepositoryEvents({
       collection,

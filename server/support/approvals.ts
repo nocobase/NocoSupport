@@ -396,7 +396,6 @@ export interface ApprovalDetailExtras {
     submit: boolean;
     withdraw: boolean;
     decide: boolean;
-    copy: boolean;
   };
   available: readonly AvailableTransition[];
   ticketCanOpen: boolean;
@@ -529,7 +528,10 @@ export type ApprovalDetailView = Awaited<ReturnType<typeof approvalDetail>>;
 /** The longest comment, as a task's comment. */
 export const APPROVAL_COMMENT_MAX = 30_000;
 
-/** Writes a comment on an approval as `authorId`, and touches the approval so a page showing it reads it again. */
+/**
+ * Writes a comment on an approval as `authorId`, through the Repository so the pages showing the approval are told
+ * (`support:approvals`), and touches the approval so lists that show the latest change move it.
+ */
 export async function addApprovalComment(
   connection: DatabaseConnection,
   input: {
@@ -540,17 +542,16 @@ export async function addApprovalComment(
 ): Promise<{ readonly id: string }> {
   const now = new Date();
   const id = randomUUID();
-  await connection.query
-    .insertInto('approvalComments')
-    .values({
+  await connection.repository('approvalComments').createOne({
+    values: {
       id,
       approvalId: input.approvalId,
       authorId: input.authorId,
       content: input.content,
       createdAt: now,
       updatedAt: now,
-    })
-    .execute();
+    },
+  });
   await connection.query
     .updateTable('approvals')
     .set({ updatedAt: now })

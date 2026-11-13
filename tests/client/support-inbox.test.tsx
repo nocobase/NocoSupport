@@ -77,7 +77,6 @@ const detailOf = (id: string, number: number) => ({
     submit: false,
     withdraw: false,
     decide: true,
-    copy: false,
   },
   history: [],
 });

@@ -1,11 +1,12 @@
 import { useRealtimeTopic } from '@nocobase/app-client';
 import { useEffect, useRef } from 'react';
 
-// The server's topics (server/providers/support-live.ts): which tickets or tasks changed, and that mail or form
-// requests did.
+// The server's topics (server/providers/support-live.ts): which tickets, tasks or approvals changed, and that mail or
+// form requests did.
 export const TICKETS_TOPIC = 'support:tickets';
 export const INTAKE_TOPIC = 'support:intake';
 export const TASKS_TOPIC = 'support:tasks';
+export const APPROVALS_TOPIC = 'support:approvals';
 // server/providers/support-knowledge-sources.ts: an external document source changed, or its sync moved on.
 export const KNOWLEDGE_SOURCES_TOPIC = 'support:knowledge-sources';
 
@@ -54,6 +55,28 @@ export function useTasksChanged(
   const readyRef = useRef(false);
   useRealtimeTopic<TicketsChanged>(
     enabled ? TASKS_TOPIC : null,
+    (event) => settle(event.payload.ids.length ? event.payload.ids : null),
+    {
+      onReady: () => {
+        if (readyRef.current) settle(null);
+        readyRef.current = true;
+      },
+    },
+  );
+}
+
+/**
+ * Calls back as approvals change, with their ids; with none when the change did not say which, and after the connection
+ * comes back. Someone else edits, decides or comments on an approval while it is open.
+ */
+export function useApprovalsChanged(
+  onChange: (ids: readonly string[]) => void,
+  enabled = true,
+): void {
+  const settle = useSettled(onChange);
+  const readyRef = useRef(false);
+  useRealtimeTopic<TicketsChanged>(
+    enabled ? APPROVALS_TOPIC : null,
     (event) => settle(event.payload.ids.length ? event.payload.ids : null),
     {
       onReady: () => {

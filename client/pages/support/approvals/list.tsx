@@ -73,6 +73,7 @@ import { isOneOfValues } from '../tickets/types.js';
 import { ApprovalStatusMark } from '../badges.js';
 import type { ListBody } from '../types.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
+import { useApprovalsChanged } from '../live.js';
 import { APPROVAL_SORTABLE } from './columns.js';
 import { ApprovalInlineForm } from './form.js';
 import { useApprovalFormat } from './format.js';
@@ -296,6 +297,9 @@ function ApprovalList({
     reloadMineCount,
     reloadAllCount,
   ]);
+
+  // Changed anywhere, by anyone: the rows and the counts read again.
+  useApprovalsChanged(() => reload(), active);
 
   // The item filter's options; restoring `itemId` from the URL names it from here (T1.2).
   const items = useListData<{ data: ApprovalItem[] }>('approvalItems');

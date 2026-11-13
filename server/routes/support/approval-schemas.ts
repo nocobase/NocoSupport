@@ -154,9 +154,6 @@ export const ApprovalDetail = ApprovalSummary.extend({
     submit: z.boolean(),
     withdraw: z.boolean(),
     decide: z.boolean(),
-    copy: z.boolean().meta({
-      description: '`create`, and the approval was rejected or withdrawn.',
-    }),
   }),
   history: ApprovalHistoryEntry.array().meta({ description: 'Oldest first.' }),
   comments: ApprovalComment.array().meta({ description: 'Oldest first.' }),
@@ -210,10 +207,6 @@ export const CreateApprovalInput = z.strictObject({
       'Save and submit in one transaction; a refusal creates nothing.',
   }),
   fileIds: FileIds,
-  copyFilesFrom: Id.optional().meta({
-    description:
-      'Copy every file of this approval (one the caller may open) onto the new draft, as files of its own.',
-  }),
 });
 
 export const UpdateApprovalInput = z

@@ -243,7 +243,7 @@ function ticketPageRoutes(
 }
 
 /**
- * An approval's page, its edit and copy dialogs and, unless `nested`, its ticket's page, under every view that opens
+ * An approval's page, its edit dialog and, unless `nested`, its ticket's page, under every view that opens
  * an approval (approvals design §3.1: one level of nesting between approval and ticket pages, as tasks).
  */
 function approvalPageRoutes(owner: string, nested = false): PageRoute {
@@ -258,13 +258,6 @@ function approvalPageRoutes(owner: string, nested = false): PageRoute {
         path: 'edit',
         authz: 'skip',
         componentLoader: () => import('./pages/support/approvals/edit.js'),
-        children: [],
-      },
-      {
-        name: `${owner}-approval-copy`,
-        path: 'copy',
-        authz: 'skip',
-        componentLoader: () => import('./pages/support/approvals/copy.js'),
         children: [],
       },
       ...(nested

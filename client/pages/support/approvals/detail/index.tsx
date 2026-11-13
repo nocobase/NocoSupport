@@ -3,7 +3,6 @@ import { inboxKeys } from '@nocobase/app-plugin-notification-in-app/client/inbox
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  CopyPlusIcon,
   LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -80,8 +79,8 @@ import { reasonOf, statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketLifecycle } from '../../tickets/options.js';
-import { RefreshButton } from '../../tickets/refresh-button.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
+import { useApprovalsChanged } from '../../live.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { useApprovalFormat } from '../format.js';
@@ -157,6 +156,12 @@ function ApprovalPageContent({
     reloadApproval();
     reloadView?.();
   }, [reloadApproval, reloadView]);
+
+  // Changed by someone else (edited, decided, commented on): the page reads it again at once, as a task's does.
+  useApprovalsChanged((ids) => {
+    if (ids.length > 0 && !ids.includes(approvalId)) return;
+    reloadApproval();
+  });
 
   // Someone else moved it on: the polled lifecycle view is ahead of the page (as the task page).
   const polledVersion = lifecycle.view?.version ?? null;
@@ -588,17 +593,7 @@ function ApprovalPageContent({
           {t('approvals.actions.withdraw')}
         </Button>
       ) : null}
-      {approval.can.copy ? (
-        <Button
-          variant='outline'
-          nativeButton={false}
-          render={<Link to={{ pathname: 'copy', search: location.search }} />}
-        >
-          <CopyPlusIcon data-icon='inline-start' />
-          {t('approvals.actions.copy')}
-        </Button>
-      ) : null}
-      <RefreshButton loading={request.loading} onRefresh={refreshAll} />
+      {/* No Refresh: the page reads the approval again whenever it changes (`useApprovalsChanged`), as a task's does. */}
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -817,7 +812,7 @@ function ApprovalPageContent({
           </AlertDialog>
         </>
       ) : null}
-      {/* The edit and copy dialogs, and the ticket's page, stack on this page (I9). */}
+      {/* The edit dialog, and the ticket's page, stack on this page (I9). */}
       {outletContext ? <Outlet context={outletContext} /> : null}
     </>
   );

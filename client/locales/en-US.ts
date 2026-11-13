@@ -3757,8 +3757,6 @@ const enUS = {
         "Add or remove files in Edit; they can't be changed after submitting.",
       submitNote:
         "The files are submitted too and can't be changed afterwards.",
-      copyNote:
-        'These files are copied to the new draft; remove any you don’t need in Edit after saving.',
     },
     numberLabel: 'A-{{number}}',
     composer: {
@@ -3861,7 +3859,6 @@ const enUS = {
       approve: 'Approve',
       reject: 'Reject',
       withdraw: 'Withdraw',
-      copy: 'Copy as new',
       saveDraft: 'Save draft',
     },
     submitBlocked: {
@@ -3917,7 +3914,6 @@ const enUS = {
     form: {
       newTitle: 'New approval',
       editTitle: 'Edit approval "{{number}}"',
-      copyTitle: 'Copy as new approval',
       ticketRequired: 'Pick a ticket',
       itemRequired: 'Pick an item',
       descriptionRequired: 'Add a description before submitting',
@@ -3926,7 +3922,6 @@ const enUS = {
       approverInvalid: 'This person cannot approve; pick someone else',
       approverNotConfigured: 'Choose one of the approvers set for this item',
       itemDisabled: 'This item is disabled; pick another',
-      sourceItemDisabled: 'The original item is disabled; pick another',
       ticketPlaceholder: 'Search by ticket number or title…',
       itemPlaceholder: 'Pick an item',
       approverPlaceholder: 'Search by name…',
@@ -3942,7 +3937,6 @@ const enUS = {
       notDraft: 'This approval was submitted and can no longer be changed.',
       editForbidden:
         'Only the applicant can change a draft or a withdrawn approval.',
-      copyForbidden: 'Only a rejected approval can be copied as a new one.',
       forbidden: 'You cannot change this approval.',
       ticketDenied: 'You cannot create an approval on this ticket.',
       failed: 'Not saved. Try again later.',

@@ -133,7 +133,6 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
     readonly submit: boolean;
     readonly withdraw: boolean;
     readonly decide: boolean;
-    readonly copy: boolean;
   };
   readonly history: readonly ApprovalHistoryEntry[];
   /** What its people said while it was decided, oldest first; shown in its history in time order. */

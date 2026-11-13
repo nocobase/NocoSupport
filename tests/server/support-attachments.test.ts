@@ -664,23 +664,6 @@ test('task notes, approvals and companies keep their own files, read through the
   expect(
     (await download(testApp, approvalFile.contentUrl, nobody)).status,
   ).toBe(404);
-  const copy = await send(agent, 'POST', '/approvals', {
-    ticketId: ticket.id,
-    itemId: refund.id,
-    description: `再申请，见[发票](attachment://${approvalFile.id as string})`,
-    copyFilesFrom: draft.id,
-  });
-  expect(copy.status).toBe(201);
-  expect(copy.body.data.files).toHaveLength(1);
-  expect(copy.body.data.files[0].id).not.toBe(approvalFile.id);
-  // The copied description shows the copy where it wrote about the source's file.
-  expect(copy.body.data.description).toBe(
-    `再申请，见[发票](attachment://${copy.body.data.files[0].id as string})`,
-  );
-  expect(
-    (await download(testApp, copy.body.data.files[0].contentUrl, agent)).bytes,
-  ).toEqual(bytes('%PDF-1.7'));
-
   // A company: staff only; added and deleted with `edit`.
   const brochure = await upload(
     lead,

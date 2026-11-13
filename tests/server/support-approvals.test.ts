@@ -349,7 +349,6 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
       submit: true,
       withdraw: false,
       decide: false,
-      copy: false,
     },
     history: [
       { transition: 'create', to: 'draft', actor: { id: agent.user.id } },
@@ -386,7 +385,7 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
   expect(seen).toMatchObject({
     status: 'rejected',
     decisionComment: '超出授权',
-    can: { edit: false, delete: false, copy: true, decide: false },
+    can: { edit: false, delete: false, decide: false },
   });
   expect(
     seen.history.map((entry: Body) => [
@@ -478,13 +477,13 @@ test('save and submit in one request; a refusal saves nothing, and submission re
     (await fire(agent, direct.body.data.id, 'withdraw')).body.data.state,
   ).toBe('withdrawn');
 
-  // Withdrawn, it is the applicant's again, as in NocoCRM: changed, submitted once more, and deleted; no longer copied.
+  // Withdrawn, it is the applicant's again, as in NocoCRM: changed, submitted once more, and deleted.
   const read = async () =>
     (await send(agent, 'GET', `/approvals/${direct.body.data.id}`)).body.data;
   const withdrawn = await read();
   expect(withdrawn).toMatchObject({
     status: 'withdrawn',
-    can: { edit: true, submit: true, copy: false },
+    can: { edit: true, submit: true },
   });
   const changed = await send(
     agent,

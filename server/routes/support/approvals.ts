@@ -44,7 +44,7 @@ import {
   substatusesById,
   userNames,
 } from '../../support/tickets.js';
-import { attachFiles, copyFiles, detachFiles } from '../../support/files.js';
+import { attachFiles, detachFiles } from '../../support/files.js';
 import {
   ANY_APPROVAL_ACTION,
   approvalDenied,
@@ -121,8 +121,6 @@ const notDraft = () =>
     message:
       'Only a draft can be deleted; a submitted approval stays on record.',
   });
-// A rejected approval is copied to ask again; one withdrawn is the applicant's to change and submit once more.
-const COPYABLE = new Set(['rejected']);
 
 /** A refused submission as field violations with their reasons; any other lifecycle refusal as usual. */
 function submitError(error: unknown, inputField?: string): unknown {
@@ -195,7 +193,6 @@ async function detailFor(
       submit: creates && allowed('submit'),
       withdraw: creates && allowed('withdraw'),
       decide: decides && (allowed('approve') || allowed('reject')),
-      copy: creates && COPYABLE.has(status),
     },
     available,
     ticketCanOpen,
@@ -587,16 +584,6 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         throw handleDenied();
       await checkItem(root(), input.itemId);
       if (input.approverId) await checkApprover(root(), input.approverId, me);
-      // Copying files needs the source approval to be one the caller may open.
-      if (
-        input.copyFilesFrom &&
-        !(await openableApproval(database, authz, me, input.copyFilesFrom))
-      )
-        throw fieldError(
-          'copyFilesFrom',
-          'APPROVAL_NOT_FOUND',
-          'The approval to copy files from does not exist.',
-        );
       let result;
       try {
         result = await executeIdempotentMutation({
@@ -620,28 +607,6 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
               },
               me,
             );
-            if (input.copyFilesFrom) {
-              const copied = await copyFiles(
-                transaction,
-                { ownerType: 'approval', ownerId: input.copyFilesFrom },
-                { ownerType: 'approval', ownerId: created.id, actorId: me },
-              );
-              // The copied description shows the source's files where they were written about: it now names the copies.
-              const description = input.description ?? '';
-              const renamed = description.replace(
-                /\]\(attachment:\/\/([^)\s]+)\)/gu,
-                (whole, id: string) => {
-                  const copy = copied.get(id);
-                  return copy ? `](attachment://${copy})` : whole;
-                },
-              );
-              if (renamed !== description)
-                await transaction.query
-                  .updateTable('approvals')
-                  .set({ description: renamed })
-                  .where('id', '=', created.id)
-                  .execute();
-            }
             await attachFiles(transaction, {
               fileIds: input.fileIds,
               ownerType: 'approval',

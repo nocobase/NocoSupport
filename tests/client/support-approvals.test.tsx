@@ -72,7 +72,6 @@ const draft = {
     submit: true,
     withdraw: false,
     decide: false,
-    copy: false,
   },
   history: [
     {
@@ -102,7 +101,6 @@ const pending = {
     submit: false,
     withdraw: false,
     decide: true,
-    copy: false,
   },
 };
 const items = [

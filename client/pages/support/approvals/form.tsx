@@ -49,11 +49,7 @@ import {
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
 import { sendBlockedReason } from '../attachments/drop.js';
-import { EntryFiles } from '../attachments/entry-files.js';
-import {
-  filesOutsideText,
-  inlineFileIds,
-} from '../attachments/inline-files.js';
+import { inlineFileIds } from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import { LoadError } from '../load-error.js';
 import { personMark } from '../option-marks.js';
@@ -116,14 +112,6 @@ export type ApprovalFormMode =
         approval: ApprovalDetail,
         close: () => Promise<void>,
       ) => void;
-    }
-  | {
-      readonly kind: 'copy';
-      readonly source: ApprovalDetail;
-      readonly onCreated: (
-        approval: ApprovalDetail,
-        close: () => Promise<void>,
-      ) => void;
     };
 
 /** The approver field: who, and whether the rules or the applicant chose (design §3.5). */
@@ -165,8 +153,6 @@ interface CreateInput {
   readonly submit: boolean;
   /** New uploads (attachments design §3.7). */
   readonly fileIds?: readonly string[];
-  /** Copy as new approval: the source's files are copied onto the new draft as its own. */
-  readonly copyFilesFrom?: string;
 }
 interface UpdateInput {
   readonly version: number;
@@ -182,7 +168,7 @@ type FormInput = CreateInput | UpdateInput;
 type State = 'loading' | 'ready' | 'gone' | 'failed';
 
 /**
- * New approval / Edit approval / Copy as new approval (design §3.5, §3.6): a `RouteDialog` at the default width (a picker and five fields).
+ * New approval / Edit approval (design §3.5): a `RouteDialog` at the default width (a picker and five fields).
  * Save draft needs the ticket and the item; Submit also the description and an approver. Enter saves the draft; Submit is its
  * own button and never fires from Enter (§12).
  */
@@ -205,9 +191,7 @@ export function ApprovalFormDialog({
   const title =
     mode.kind === 'edit'
       ? t('approvals.form.editTitle', { number: format.number(mode.number) })
-      : mode.kind === 'copy'
-        ? t('approvals.form.copyTitle')
-        : t('approvals.form.newTitle');
+      : t('approvals.form.newTitle');
   return (
     <RouteDialog
       title={title}
@@ -462,8 +446,6 @@ function ApprovalForm({
   const [goneOnSave, setGoneOnSave] = useState(false);
   const foundRef = useRef<ApprovalDetail | undefined>(undefined);
   // The draft's files (attachments design §3.7): saved ones are kept chips, removed only when the draft is saved.
-  // A copy lists the source's files read-only: the server copies all of them onto the new draft (`copyFilesFrom`),
-  // and any not wanted are removed afterwards in Edit.
   const pending = usePendingFiles({
     kind: 'staff',
     keptInitial: true,
@@ -474,7 +456,7 @@ function ApprovalForm({
   useEffect(() => {
     setLocked(outcome.unknown);
   }, [outcome.unknown, setLocked]);
-  // Closed without saving: new uploads go (best effort); saved and copied files are kept.
+  // Closed without saving: new uploads go (best effort); saved files are kept.
   const savedFilesRef = useRef(false);
   const discardRef = useRef(pending.discard);
   useEffect(() => {
@@ -486,11 +468,6 @@ function ApprovalForm({
     },
     [],
   );
-  const copiedIds = new Set(
-    mode.kind === 'copy'
-      ? (mode.source.files ?? []).map((file) => file.id)
-      : [],
-  );
 
   // Filled once from the approval as the server has it now, during render rather than in an effect.
   const loaded = request.data?.data;
@@ -501,17 +478,13 @@ function ApprovalForm({
   }
   const notFound = goneOnSave || (editing && statusOf(request.error) === 404);
   // The dialogs open by URL, so the record's own abilities decide (design §2.4): an edit only of a draft the viewer
-  // may edit, a copy only of a rejected or withdrawn approval the viewer may copy. Otherwise it says so, with Close.
+  // may edit. Otherwise it says so, with Close.
   const denied =
-    mode.kind === 'copy'
-      ? mode.source.can.copy
-        ? undefined
-        : t('approvals.form.copyForbidden')
-      : editing && base && !base.can.edit
-        ? isApplicantState(base.status)
-          ? t('approvals.form.editForbidden')
-          : t('approvals.form.notDraft')
-        : undefined;
+    editing && base && !base.can.edit
+      ? isApplicantState(base.status)
+        ? t('approvals.form.editForbidden')
+        : t('approvals.form.notDraft')
+      : undefined;
   useEffect(() => {
     onState(
       denied
@@ -527,15 +500,6 @@ function ApprovalForm({
                 : 'loading',
     );
   }, [denied, editing, notFound, request.error, base, onState]);
-  // A copy does not take a disabled item: cleared once, with the reason under the field (design §3.6).
-  const [copyChecked, setCopyChecked] = useState(false);
-  if (mode.kind === 'copy' && items && !copyChecked) {
-    setCopyChecked(true);
-    if (values.itemId && !items.some((item) => item.id === values.itemId)) {
-      setValues({ ...values, itemId: null });
-      setErrors({ item: t('approvals.form.sourceItemDisabled') });
-    }
-  }
   // An agent's request names its item by key: chosen once the enabled items are known, if it is one of them.
   const [prefillChecked, setPrefillChecked] = useState(false);
   if (mode.kind === 'new' && mode.prefill && items && !prefillChecked) {
@@ -663,9 +627,6 @@ function ApprovalForm({
       ...(manual ? { approverId: manual.id } : {}),
       submit,
       ...(pending.ids.length > 0 ? { fileIds: [...pending.ids] } : {}),
-      ...(mode.kind === 'copy' && copiedIds.size > 0
-        ? { copyFilesFrom: mode.source.id }
-        : {}),
     };
   }
 
@@ -1116,22 +1077,8 @@ function ApprovalForm({
               <NameCounter max={REQUEST_TEXT_MAX} value={values.description} />
             </div>
           ) : null}
-          {/* No field of its own for files: the editor adds them. Under it, what the text does not show: a copy's files
-              from the approval it copies, and one taken out of the text (or saved before files went in the text),
-              still the approval's until removed. */}
-          {mode.kind === 'copy' && copiedIds.size > 0 ? (
-            <>
-              <EntryFiles
-                files={filesOutsideText(
-                  mode.source.files,
-                  mode.source.description ?? '',
-                )}
-              />
-              <FieldDescription>
-                {t('approvals.files.copyNote')}
-              </FieldDescription>
-            </>
-          ) : null}
+          {/* No field of its own for files: the editor adds them. Under it, what the text does not show: one taken out
+              of the text (or saved before files went in the text), still the approval's until removed. */}
           <AttachFilesField
             pending={pending}
             hideButton
@@ -1258,19 +1205,6 @@ function initialValues(
   mode: ApprovalFormMode,
   amountLine: (amount: number) => string,
 ): Values {
-  if (mode.kind === 'copy') {
-    const source = mode.source;
-    return {
-      ticket: source.ticket ? ticketChoice(source.ticket) : null,
-      // A disabled item is cleared by the dialog once the enabled items are known (design §3.6).
-      itemId: source.item?.id ?? null,
-      description: source.description ?? '',
-      approver:
-        source.approverSource === 'manual' && source.approver
-          ? { person: source.approver, source: 'manual' }
-          : { person: null, source: null },
-    };
-  }
   if (mode.kind === 'new')
     return {
       ticket: mode.ticket ? ticketChoice(mode.ticket) : null,
