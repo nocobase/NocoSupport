@@ -1538,7 +1538,12 @@ describe('ticket page', () => {
         }),
       ).toBeDisabled(),
     );
-    // The channel's mark at the top says the group is gone.
+    // The channel's mark at the top says the group is gone under the pointer, and the properties write it out.
+    expect(
+      await screen.findByRole('img', {
+        name: new RegExp(`· ${enUS.imChannel.groupRemoved}$`, 'u'),
+      }),
+    ).toBeInTheDocument();
     expect(
       await screen.findByText(enUS.imChannel.groupRemoved),
     ).toBeInTheDocument();
@@ -2224,7 +2229,7 @@ describe('ticket page', () => {
     const portal = await icon(named('portal'));
     expect(portal).toBeTruthy();
     expect(channel.previousElementSibling).toHaveClass('tabular-nums');
-    expect(screen.queryByText(enUS.tickets.fields.source)).toBeNull();
+    expect((await header()).queryByText(enUS.tickets.fields.source)).toBeNull();
     // Only its icon stands there: its name comes on hover. (The opening message says its channel in words, below.)
     expect((await header()).queryByText(enUS.tickets.source.portal)).toBeNull();
     await userEvent.hover(channel);
@@ -2240,6 +2245,44 @@ describe('ticket page', () => {
     // Lucide names its icons in the class; the portal's is the brand mark instead.
     expect(manual).toContain('lucide');
     expect(portal).not.toContain('lucide');
+  });
+
+  it('marks the channel alone at a ticket’s top, naming its mailbox on hover, and writes it out in the properties', async () => {
+    const header = async () =>
+      within(
+        (await screen.findByRole('heading', { name: summary.title })).closest(
+          'header',
+        )!,
+      );
+    const hint = (source: 'email' | 'form') =>
+      `${enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source])} · help@acme.test`;
+    mailRecipientsAnswer = () => ({
+      data: {
+        mailbox: { name: 'Support', address: 'help@acme.test', enabled: true },
+        to: null,
+        cc: [],
+        fromLatestMail: false,
+        options: [],
+      },
+    });
+    for (const source of ['email', 'form'] as const) {
+      detailAnswer = () => ({
+        data: { ...detail, source, hasMailThread: true },
+      });
+      const view = await render('/tickets/all/t-1');
+      // At the top, the mark alone, the mailbox said under the pointer and to a screen reader.
+      await (await header()).findByRole('img', { name: hint(source) });
+      expect((await header()).queryByText(/help@acme\.test/u)).toBeNull();
+      // In the properties, written out: the channel by name and the mailbox.
+      // The mailbox on a line of its own under the channel's name.
+      const place = await screen.findByText('help@acme.test');
+      expect(place.previousElementSibling).toHaveTextContent(
+        enUS.tickets.source[source],
+      );
+      // From the mark's edge, under it rather than under the name.
+      expect(place.previousElementSibling?.querySelector('svg')).not.toBeNull();
+      view.unmount();
+    }
   });
 
   it('marks the tickets in the list beside it that need someone soon, and no others', async () => {
@@ -2258,7 +2301,10 @@ describe('ticket page', () => {
     listAnswer = () =>
       page([
         row('t-2', 'Soon', 'open', 'warning'),
-        row('t-3', 'Late', 'paused', 'breached'),
+        {
+          ...row('t-3', 'Late', 'paused', 'breached'),
+          channelPlace: 'help@acme.test',
+        },
         row('t-4', 'Fine', 'open', 'ok'),
         row('t-5', 'Over', 'done', 'breached'),
       ]);
@@ -2286,6 +2332,12 @@ describe('ticket page', () => {
       ),
     });
     expect(channel).not.toHaveAttribute('tabindex');
+    // And where in it the ticket came from, when its row says so.
+    expect(
+      within(await link(/Late/u)).getByRole('img', {
+        name: `${enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source.manual)} · help@acme.test`,
+      }),
+    ).toBeInTheDocument();
     // A ticket that is over says its result, of the SLA by name.
     expect(await link(/Over/u)).toHaveTextContent(
       enUS.tickets.sla.headerMissed,

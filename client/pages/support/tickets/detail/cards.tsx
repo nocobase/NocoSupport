@@ -17,6 +17,9 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 
 import { CompanyLogo } from '../../companies/company-logo.js';
+import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
+import { useImGroupPlace } from '../../im-channel/use-im-group-place.js';
+import { useMailRecipients } from '../../mail/recipients.js';
 import { EmptyValue } from '../../empty-value.js';
 
 import { NobodyMark, PersonName } from '../../initial-avatar.js';
@@ -33,6 +36,7 @@ import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { PRIORITIES } from '../../values.js';
 import { useTicketFormat } from '../format.js';
+import { TicketChannelIcon } from '../channel.js';
 import {
   SLA_KINDS,
   type TicketDetail,
@@ -319,6 +323,9 @@ export function PropertiesCard({
           </span>
         </PropertyRow>
       ) : null}
+      <PropertyRow label={t('tickets.fields.source')}>
+        <ChannelValue ticket={ticket} />
+      </PropertyRow>
       <PropertyRow label={t('tickets.fields.createdAt')}>
         <span className='block py-1'>{format.dateTime(ticket.createdAt)}</span>
       </PropertyRow>
@@ -330,6 +337,38 @@ export function PropertiesCard({
         </PropertyRow>
       ) : null}
     </PropertyCard>
+  );
+}
+
+/**
+ * The channel a ticket came through, written out as its row and its top only mark it: the channel's mark and name, then
+ * where in it, the group a chat ticket came from or the support mailbox a ticket by mail or web form goes through.
+ */
+function ChannelValue({
+  ticket,
+}: {
+  readonly ticket: TicketDetail;
+}): ReactElement {
+  const { t } = useTranslation();
+  const mail = useMailRecipients();
+  const chat = IM_SOURCES.has(ticket.source);
+  const group = useImGroupPlace(ticket.id, chat);
+  const place = chat
+    ? group
+    : ticket.source === 'email' || ticket.source === 'form'
+      ? mail?.data?.mailbox?.address
+      : null;
+  // The channel on its line, and where in it on a line of its own under it, quieter, from the mark's edge.
+  return (
+    <span className='flex min-w-0 flex-col py-1'>
+      <span className='flex items-center gap-1.5'>
+        <TicketChannelIcon source={ticket.source} colored className='size-4' />
+        {t(`tickets.source.${ticket.source}`)}
+      </span>
+      {place ? (
+        <span className='wrap-break-word text-muted-foreground'>{place}</span>
+      ) : null}
+    </span>
   );
 }
 

@@ -1321,6 +1321,13 @@ test('a reply from someone not on its ticket can join that ticket, making them a
       await send(w.admin, 'GET', `/tickets?mailboxId=${mailboxId}`)
     ).body.data.map((row: { id: string }) => row.id);
   expect(await throughMailbox(w.mailbox.id)).toContain(ticketId);
+  // Its row names the mailbox it came to, for its mark to say on hover.
+  expect(
+    (
+      (await send(w.admin, 'GET', `/tickets?mailboxId=${w.mailbox.id}`)).body
+        .data as { id: string; channelPlace: string | null }[]
+    ).find((row) => row.id === ticketId)?.channelPlace,
+  ).toBe(w.mailbox.address);
   expect(await throughMailbox(randomUUID())).toEqual([]);
   expect(
     (await send(w.admin, 'GET', '/ticketOptions/mailboxes')).body.data,

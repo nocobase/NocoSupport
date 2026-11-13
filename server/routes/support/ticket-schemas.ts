@@ -386,6 +386,10 @@ export const TicketSummary = z
     hasOpenWork: z.boolean().meta({
       description: 'Unfinished, with a linked task or approval still open.',
     }),
+    channelPlace: z.string().nullable().meta({
+      description:
+        'Where in its channel it came from: the chat group, or the support mailbox a ticket by mail or web form goes through; null when neither is known.',
+    }),
     sla: z.object({
       status: SlaStatus,
       dueAt: Instant.nullable(),

@@ -123,9 +123,7 @@ it('keeps saved tokens unless new ones are typed, and says which one Slack refus
 
 it('only a manager may change the connection; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
-  expect(
-    await screen.findByRole('button', { name: 'Manage' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Manage' })).toBeTruthy();
   expect(screen.getByText('Channels')).toBeTruthy();
   expect(screen.queryByText('acme-support')).toBeNull();
   expect(screen.getByLabelText(/Bot Token/)).toHaveProperty('disabled', true);
@@ -146,7 +144,10 @@ it('names a ticket’s channel at its top, without a window above its reply box'
     </>,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText('acme-support')).toBeTruthy();
+  // The mark alone, naming the channel's group under the pointer and to a screen reader.
+  expect(
+    await screen.findByRole('img', { name: /· acme-support$/u }),
+  ).toBeTruthy();
   // Slack answers any time: nothing to say above the reply box.
   expect(screen.queryByText(/reach them/u)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();

@@ -888,6 +888,7 @@ export interface TicketSummaryView {
   tags: TagRef[];
   awaitingReply: boolean;
   hasOpenWork: boolean;
+  channelPlace: string | null;
   sla: {
     status: SlaView['status'];
     dueAt: string | null;
@@ -906,32 +907,41 @@ export async function ticketSummaries(
   now: Date = new Date(),
 ): Promise<TicketSummaryView[]> {
   const ids = rows.map((row) => str(row.id));
-  const [companies, contacts, substatuses, tags, participants, owners, work] =
-    await Promise.all([
-      byIds(
-        connection,
-        'companies',
-        ['id', 'name', 'shortName', 'logoFileId'],
-        rows.map((r) => r.companyId),
-      ),
-      byIds(
-        connection,
-        'contacts',
-        ['id', 'name'],
-        rows.map((r) => r.contactId),
-      ),
-      substatusesById(
-        connection,
-        rows.map((r) => r.substatusId),
-      ),
-      tagsOf(connection, ids),
-      participantsOf(connection, ids),
-      userNames(
-        connection,
-        rows.map((r) => r.ownerId),
-      ),
-      ticketsWithOpenWork(connection, ids),
-    ]);
+  const [
+    companies,
+    contacts,
+    substatuses,
+    tags,
+    participants,
+    owners,
+    work,
+    places,
+  ] = await Promise.all([
+    byIds(
+      connection,
+      'companies',
+      ['id', 'name', 'shortName', 'logoFileId'],
+      rows.map((r) => r.companyId),
+    ),
+    byIds(
+      connection,
+      'contacts',
+      ['id', 'name'],
+      rows.map((r) => r.contactId),
+    ),
+    substatusesById(
+      connection,
+      rows.map((r) => r.substatusId),
+    ),
+    tagsOf(connection, ids),
+    participantsOf(connection, ids),
+    userNames(
+      connection,
+      rows.map((r) => r.ownerId),
+    ),
+    ticketsWithOpenWork(connection, ids),
+    channelPlaces(connection, ids),
+  ]);
   const named = (map: Map<string, Row>, id: unknown): Named | null => {
     const row = map.get(str(id));
     return row ? { id: str(row.id), name: str(row.name) } : null;
@@ -971,11 +981,67 @@ export async function ticketSummaries(
         row.status !== 'done' &&
         (!row.firstRespondedAt || Boolean(row.nextResponseStartedAt)),
       hasOpenWork: row.status !== 'done' && work.has(id),
+      channelPlace: places.get(id) ?? null,
       sla: summarySla(row, now),
       createdAt: iso(row.createdAt) ?? '',
       updatedAt: iso(row.updatedAt) ?? '',
     };
   });
+}
+
+/**
+ * Where in its channel each of these tickets came from, for its mark to say under the pointer: the chat group its
+ * thread is in, by the name the channel gives it, or the support mailbox its mail goes through, a web form's request
+ * included. A fixed number of reads whatever the tickets.
+ */
+async function channelPlaces(
+  connection: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const [chats, mails] = await Promise.all([
+    connection.query
+      .selectFrom('supportImThreads')
+      .select(['ticketId', 'provider', 'chatId'])
+      .where('ticketId', 'in', [...ids])
+      .execute(),
+    connection.query
+      .selectFrom('supportMailThreads')
+      .innerJoin(
+        'supportMailboxes',
+        'supportMailboxes.id',
+        'supportMailThreads.mailboxId',
+      )
+      .select([
+        'supportMailThreads.ticketId as ticketId',
+        'supportMailboxes.address as address',
+      ])
+      .where('supportMailThreads.ticketId', 'in', [...ids])
+      .execute(),
+  ]);
+  const chatIds = [...new Set(chats.map((row) => str(row.chatId)))];
+  const groups = chatIds.length
+    ? await connection.query
+        .selectFrom('supportImGroups')
+        .select(['provider', 'chatId', 'name'])
+        .where('chatId', 'in', chatIds)
+        .execute()
+    : [];
+  const key = (provider: unknown, chatId: unknown) =>
+    `${str(provider)}\n${str(chatId)}`;
+  const groupNames = new Map(
+    groups
+      .filter((row) => row.name)
+      .map((row) => [key(row.provider, row.chatId), str(row.name)]),
+  );
+  const places = new Map<string, string>();
+  for (const row of mails) places.set(str(row.ticketId), str(row.address));
+  // A chat ticket's group before any mailbox, as its channel is the chat.
+  for (const row of chats) {
+    const name = groupNames.get(key(row.provider, row.chatId));
+    if (name) places.set(str(row.ticketId), name);
+  }
+  return places;
 }
 
 /** Which of these tickets have a linked task to do or an approval being decided. */

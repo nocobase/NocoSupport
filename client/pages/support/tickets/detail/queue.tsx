@@ -137,7 +137,11 @@ export function TicketQueue({
                   </span>
                   {/* Apart from the company's logo after it, so the two marks are not read as one. */}
                   <span className='mx-1.5 inline-flex shrink-0'>
-                    <TicketChannel source={ticket.source} inLink />
+                    <TicketChannel
+                      source={ticket.source}
+                      inLink
+                      place={ticket.channelPlace}
+                    />
                   </span>
                   {ticket.company ? (
                     <>

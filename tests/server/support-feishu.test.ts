@@ -535,6 +535,10 @@ test('what is not about a ticket is not stored, and a message from before the bi
   const groupId = String((await w.groupOf()).id);
   const ofGroup = await send(w.lead, 'GET', `/tickets?imGroupId=${groupId}`);
   expect(ofGroup.body.data.map((row: Body) => row.id)).toEqual([done.ticketId]);
+  // Each row says where in its channel it came from, the group, for its mark to name on hover.
+  expect(ofGroup.body.data[0].channelPlace).toEqual(
+    expect.stringContaining('群'),
+  );
   expect(ofGroup.body.meta.imGroup).toEqual({
     id: groupId,
     name: expect.stringContaining('群'),

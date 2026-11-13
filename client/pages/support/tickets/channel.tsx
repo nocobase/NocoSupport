@@ -277,9 +277,9 @@ export function TicketChannelIcon({
 }
 
 /**
- * The channel a ticket came through: its mark alone, unfilled, with the place in it it came from after it in muted
- * words where there is one. Hovering or focusing it says which, and a screen reader reads the same words. In a row that
- * is a link, the link keeps the one tab stop. `large` is sized to the line at the top of a ticket.
+ * The channel a ticket came through: its mark alone, unfilled. Hovering or focusing it says which, and where in it the
+ * ticket came from, a group or a mailbox, and a screen reader reads the same words. In a row that is a link, the link
+ * keeps the one tab stop. `large` is sized to the line at the top of a ticket.
  */
 export function TicketChannel({
   source,
@@ -290,7 +290,7 @@ export function TicketChannel({
   readonly source: TicketSource;
   readonly inLink?: boolean;
   readonly large?: boolean;
-  /** Where in the channel it came from, such as a group's name or a mailbox: in muted words after the mark. */
+  /** Where in the channel it came from, such as a group's name or a mailbox: said with the channel under the pointer. */
   readonly place?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
@@ -307,15 +307,10 @@ export function TicketChannel({
       <TooltipTrigger
         render={
           <span
-            // Where a ticket came from is said quietly: the channel's mark alone, no fill, so it is not taken for the
-            // company's logo beside it on a row. With the place in it, such as a group's name, the two are held in a thin
-            // outline, one thing then, lighter than the SLA's filled badge beside it; the words cut short where long.
-            className={cn(
-              'inline-flex shrink-0 items-center text-muted-foreground',
-              large ? 'text-sm' : 'text-xs',
-              place &&
-                'min-h-6 max-w-72 min-w-0 shrink gap-1.5 rounded-md border px-1.5',
-            )}
+            // Where a ticket came from is said quietly, on its row and at its top alike: the channel's mark alone, no fill,
+            // so it is not taken for the company's logo beside it nor weighs as the SLA's badge does. The place in it is
+            // said under the pointer; the properties card writes it out.
+            className='inline-flex shrink-0 items-center text-muted-foreground'
             role='img'
             aria-label={name}
             tabIndex={inLink ? undefined : 0}
@@ -332,11 +327,6 @@ export function TicketChannel({
             mark && 'text-foreground',
           )}
         />
-        {place ? (
-          <span aria-hidden='true' className='truncate'>
-            {place}
-          </span>
-        ) : null}
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>

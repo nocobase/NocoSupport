@@ -107,6 +107,8 @@ export interface TicketSummary {
   readonly awaitingReply: boolean;
   /** Unfinished, with a linked task or approval still open. */
   readonly hasOpenWork: boolean;
+  /** Where in its channel it came from, the chat group or the support mailbox, for its mark to say on hover. */
+  readonly channelPlace?: string | null;
   readonly sla: {
     readonly status: SlaStatus;
     readonly dueAt: string | null;
