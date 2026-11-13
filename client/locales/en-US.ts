@@ -1177,7 +1177,7 @@ const enUS = {
     failed: 'This could not be sent. Please try again.',
   },
   formRequests: {
-    title: 'Forms',
+    title: 'Web form',
     description:
       'What came in through the web form. Nobody who writes there has proved who they are, so a person decides what becomes of each.',
     view: 'View',
@@ -1189,6 +1189,8 @@ const enUS = {
     subject: 'Subject',
     from: 'From',
     company: 'Company they gave',
+    content: 'Request',
+    companyColumn: 'Company',
     received: 'Received',
     ticket: 'Ticket',
     convertedAt: 'Made a ticket',
@@ -2115,10 +2117,10 @@ const enUS = {
     },
     ownerInvalid: 'This user does not exist or has been disabled.',
     tooLong: 'Use at most {{max}} characters',
-    nameTooLong:
-      'Use at most {{lettersMax}} characters; a Chinese character counts as two',
-    nameCount: '{{letters}} of {{lettersMax}} characters',
-    nameCounter: '{{letters}} / {{lettersMax}}',
+    // Counted the same in every language, so a limit reads the same number everywhere: two letters count as one.
+    nameTooLong: 'Use at most {{max}} characters, two letters counting as one',
+    nameCount: '{{count}} of {{max}}, counting two letters as one',
+    nameCounter: '{{count}} / {{max}}',
     picker: {
       empty: 'No matches',
       loadFailed: "Couldn't load the options.",

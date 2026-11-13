@@ -88,6 +88,9 @@ const RequestSummary = z
     email: z.string(),
     company: z.string().nullable(),
     title: z.string(),
+    preview: z.string().meta({
+      description: 'The start of what was asked, on one line, for the list.',
+    }),
     createdAt: z.unknown(),
     state: z.enum(['pending', 'converted', 'ignored']),
     decidedAt: z.unknown().meta({
@@ -168,6 +171,10 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
         email: str(row.email),
         company: row.company ? str(row.company) : null,
         title: str(row.title),
+        preview: str(row.description)
+          .replace(/\s+/gu, ' ')
+          .trim()
+          .slice(0, 300),
         createdAt: row.createdAt,
         state: stateOf(row.state),
         decidedAt: row.decidedAt ?? null,

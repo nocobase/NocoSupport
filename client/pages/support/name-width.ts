@@ -27,6 +27,8 @@ export const TAG_NAME_MAX = 10;
 export const RECORD_NAME_MAX = 50;
 /** A company's short name stands in for it in lists, as short as a tag. */
 export const SHORT_NAME_MAX = 10;
+/** A company's introduction: a thousand Chinese characters, two thousand letters. */
+export const COMPANY_INTRO_MAX = 1000;
 /** A sub-status shows beside its status on a ticket row, as short as a tag. */
 export const SUBSTATUS_NAME_MAX = 10;
 /** A service's name, in pickers and card titles. */

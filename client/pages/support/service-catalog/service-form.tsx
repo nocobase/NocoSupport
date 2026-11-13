@@ -366,6 +366,8 @@ export function ServiceForm({
                   {...field}
                   id={`${FORM_ID}-name`}
                   max={SERVICE_NAME_MAX}
+                  // No label above it to hold the counter.
+                  counterInside
                   autoComplete='off'
                   className='max-w-md'
                   disabled={readOnly}

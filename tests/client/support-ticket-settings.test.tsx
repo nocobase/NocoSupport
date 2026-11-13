@@ -246,7 +246,7 @@ describe('tags', () => {
     await userEvent.type(input, 'Twentyonelettersabcde{Enter}');
     expect(
       await screen.findByText(
-        enUS.support.nameTooLong.replace('{{lettersMax}}', '20'),
+        enUS.support.nameTooLong.replace('{{max}}', '10'),
       ),
     ).toBeInTheDocument();
     expect(api).not.toHaveBeenCalledWith(
@@ -395,8 +395,8 @@ describe('tags', () => {
     });
     expect(name).toHaveFocus();
     await userEvent.type(name, 'Outage');
-    // English counts in letters: six of twenty.
-    expect(within(dialog).getByText('6 / 20')).toBeInTheDocument();
+    // Counted as in Chinese, two letters as one: six letters are three of ten.
+    expect(within(dialog).getByText('3 / 10')).toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByRole('textbox', {
         name: enUS.tags.customColor.code,

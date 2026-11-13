@@ -87,8 +87,8 @@ it('opens the name and the location with their values, and leaving them unchange
     name: enUS.companies.fields.name,
   });
   expect((box as HTMLTextAreaElement).value).toBe('Acme Robotics');
-  // How much of the name's limit is used shows while it is edited, in letters in English.
-  expect(within(card).getByText('13 / 100')).toBeInTheDocument();
+  // How much of the name's limit is used shows while it is edited, counted as in Chinese: thirteen letters are seven.
+  expect(within(card).getByText('7 / 50')).toBeInTheDocument();
   await userEvent.click(document.body);
   expect(patches).toEqual([]);
   await userEvent.click(

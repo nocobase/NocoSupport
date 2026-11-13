@@ -51,7 +51,7 @@ import type {
   Named,
 } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
-import { NameInput } from '../name-input.js';
+import { NameInput, NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, RECORD_NAME_MAX } from '../name-width.js';
 import { GENDERS } from '../values.js';
 import {
@@ -422,11 +422,22 @@ function NewContactForm({
       name={name}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={`${FORM_ID}-${name}`}>
-            {label}
-            {options.required ? <RequiredMark /> : null}
-          </FieldLabel>
-          {/* The name is held to a width, and shows how much of it is used. */}
+          {/* The name is held to a width, and shows how much of it is used beside its label. */}
+          {name === 'name' ? (
+            <NameLabel
+              htmlFor={`${FORM_ID}-${name}`}
+              max={RECORD_NAME_MAX}
+              value={String(field.value ?? '')}
+            >
+              {label}
+              {options.required ? <RequiredMark /> : null}
+            </NameLabel>
+          ) : (
+            <FieldLabel htmlFor={`${FORM_ID}-${name}`}>
+              {label}
+              {options.required ? <RequiredMark /> : null}
+            </FieldLabel>
+          )}
           {name === 'name' ? (
             <NameInput
               {...field}

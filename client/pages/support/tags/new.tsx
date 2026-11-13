@@ -24,7 +24,7 @@ import { cn } from 'cn';
 import { TagBadge, TagDot } from '../badges.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RequiredMark } from '../required-mark.js';
-import { NameInput } from '../name-input.js';
+import { NameInput, NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, TAG_NAME_MAX } from '../name-width.js';
 import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { useDiscardGuard } from '../tickets/use-discard-guard.js';
@@ -218,10 +218,14 @@ function NewTagForm({
       />
       <FieldGroup>
         <Field data-invalid={Boolean(errors.name)}>
-          <FieldLabel htmlFor={`${FORM_ID}-name`}>
+          <NameLabel
+            htmlFor={`${FORM_ID}-name`}
+            max={TAG_NAME_MAX}
+            value={name}
+          >
             {t('tags.fields.name')}
             <RequiredMark />
-          </FieldLabel>
+          </NameLabel>
           <NameInput
             ref={nameRef}
             id={`${FORM_ID}-name`}

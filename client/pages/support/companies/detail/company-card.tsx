@@ -32,6 +32,7 @@ import { PersonName } from '../../initial-avatar.js';
 import { withPersonMarks } from '../../option-marks.js';
 import { NameCounter } from '../../name-input.js';
 import {
+  COMPANY_INTRO_MAX,
   nameLimit,
   nameMaxLength,
   RECORD_NAME_MAX,
@@ -103,7 +104,8 @@ export function CompanyCard({
       if (field === 'shortName')
         return t('support.nameTooLong', nameLimit(SHORT_NAME_MAX));
       if (field === 'address') return t('support.tooLong', { max: 255 });
-      if (field === 'description') return t('support.tooLong', { max: 30000 });
+      if (field === 'description')
+        return t('support.nameTooLong', nameLimit(COMPANY_INTRO_MAX));
       return t('support.tooLong', { max: 100 });
     },
     [t],
@@ -389,7 +391,7 @@ export function CompanyCard({
             label={t('companies.fields.description')}
             value={company.description}
             disabled={!editable}
-            maxLength={30000}
+            maxLength={nameMaxLength(COMPANY_INTRO_MAX, 4000)}
             onChange={(value) => void save('description', value)}
           />
           <RowError message={errors.description} />

@@ -1,6 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ComponentProps, ReactElement } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 
+import { FieldLabel } from '#components/ui/field';
+import { Input } from '#components/ui/input';
 import {
   InputGroup,
   InputGroupAddon,
@@ -44,8 +46,32 @@ export function NameCounter({
 }
 
 /**
- * A name's input with its counter at the end, for every name held to a width (`name-width.ts`). Takes an input's
- * props; `column` is the name's column length when it is not 64.
+ * A name's label with its counter at the end of the label's line, as a new ticket's subject shows it: for a
+ * `NameInput` under it, which the counter describes.
+ */
+export function NameLabel({
+  htmlFor,
+  max,
+  value,
+  children,
+}: {
+  readonly htmlFor: string;
+  readonly max: number;
+  readonly value: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex items-center justify-between gap-3'>
+      <FieldLabel htmlFor={htmlFor}>{children}</FieldLabel>
+      <NameCounter id={`${htmlFor}-count`} max={max} value={value} />
+    </div>
+  );
+}
+
+/**
+ * A name's input, for every name held to a width (`name-width.ts`), its counter on its label's line (`NameLabel`).
+ * Takes an input's props; `column` is the name's column length when it is not 64. One with no label to hold the
+ * counter (`counterInside`) shows it at its end.
  */
 export function NameInput({
   id,
@@ -53,13 +79,26 @@ export function NameInput({
   column,
   value,
   className,
+  counterInside = false,
   ...props
 }: Omit<ComponentProps<'input'>, 'value' | 'maxLength'> & {
   readonly id: string;
   readonly max: number;
   readonly column?: number;
   readonly value: string;
+  readonly counterInside?: boolean;
 }): ReactElement {
+  if (!counterInside)
+    return (
+      <Input
+        {...props}
+        id={id}
+        value={value}
+        className={className}
+        maxLength={nameMaxLength(max, column)}
+        aria-describedby={`${id}-count`}
+      />
+    );
   return (
     <InputGroup className={className}>
       <InputGroupInput

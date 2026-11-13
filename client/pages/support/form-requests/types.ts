@@ -9,6 +9,8 @@ export interface FormRequest {
   readonly email: string;
   readonly company: string | null;
   readonly title: string;
+  /** The start of what was asked, on one line. */
+  readonly preview: string;
   readonly createdAt: string;
   readonly state: FormRequestState;
   /** When a person made it a ticket or ignored it, and who. */

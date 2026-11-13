@@ -7,6 +7,8 @@ import {
   GENDERS,
   INDUSTRIES,
   PRIORITIES,
+  COMPANY_INTRO_MAX,
+  nameWidth,
   RECORD_NAME_MAX,
   SERVICE_NAME_MAX,
   SERVICE_TERM_STATUSES,
@@ -36,7 +38,6 @@ const Url = z
     'Enter a URL starting with http:// or https://.',
   );
 const Day = z.iso.date();
-const LongText = z.string().max(30000);
 
 const UserRef = z.object({ id: z.string(), name: z.string() });
 const Named = z.object({ id: z.string(), name: z.string() });
@@ -113,6 +114,14 @@ const Revenue = z.union([
 ]);
 const LinkedIn = z.string().trim().max(2048);
 const RecordName = NameWithin(RECORD_NAME_MAX, 255);
+/** A company's introduction, held by width as a name is: as long in every language, and may be empty. */
+const CompanyIntro = z
+  .string()
+  .max(COMPANY_INTRO_MAX * 4)
+  .refine(
+    (text) => nameWidth(text) <= COMPANY_INTRO_MAX,
+    `At most ${COMPANY_INTRO_MAX} Chinese characters or ${COMPANY_INTRO_MAX * 2} letters.`,
+  );
 const ShortName = NameWithin(SHORT_NAME_MAX);
 
 export const CreateCompanyInput = z.strictObject({
@@ -131,7 +140,7 @@ export const CreateCompanyInput = z.strictObject({
   employees: Optional(EmployeeRange),
   annualRevenue: Optional(Revenue),
   currency: Optional(Currency),
-  description: Optional(LongText),
+  description: Optional(CompanyIntro),
   ownerId: Id,
 });
 
@@ -153,7 +162,7 @@ export const UpdateCompanyInput = z.strictObject({
   // Saved together: an amount needs its currency (checked by the route).
   annualRevenue: Optional(Revenue),
   currency: Optional(Currency),
-  description: Optional(LongText),
+  description: Optional(CompanyIntro),
   ownerId: Id.optional(),
   status: CompanyStatus.optional(),
   shareTickets: z.boolean().optional(),

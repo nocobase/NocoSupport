@@ -55,9 +55,11 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../use-pending-outcome.js';
-import { NameInput } from '../name-input.js';
+import { NameInput, NameLabel } from '../name-input.js';
 import {
+  COMPANY_INTRO_MAX,
   nameLimit,
+  nameMaxLength,
   nameWidth,
   RECORD_NAME_MAX,
   SHORT_NAME_MAX,
@@ -209,7 +211,10 @@ function NewCompanyForm({
         currency: z.string(),
         description: z
           .string()
-          .max(30000, t('support.tooLong', { max: 30000 })),
+          .refine(
+            (value) => nameWidth(value) <= COMPANY_INTRO_MAX,
+            t('support.nameTooLong', nameLimit(COMPANY_INTRO_MAX)),
+          ),
         website: z
           .string()
           .trim()
@@ -496,10 +501,14 @@ function NewCompanyForm({
           name='name'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${FORM_ID}-name`}>
+              <NameLabel
+                htmlFor={`${FORM_ID}-name`}
+                max={RECORD_NAME_MAX}
+                value={field.value}
+              >
                 {t('companies.fields.name')}
                 <RequiredMark />
-              </FieldLabel>
+              </NameLabel>
               <NameInput
                 {...field}
                 id={`${FORM_ID}-name`}
@@ -518,9 +527,13 @@ function NewCompanyForm({
           name='shortName'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${FORM_ID}-short-name`}>
+              <NameLabel
+                htmlFor={`${FORM_ID}-short-name`}
+                max={SHORT_NAME_MAX}
+                value={field.value}
+              >
                 {t('companies.fields.shortName')}
-              </FieldLabel>
+              </NameLabel>
               <NameInput
                 {...field}
                 id={`${FORM_ID}-short-name`}
@@ -782,13 +795,19 @@ function NewCompanyForm({
           name='description'
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${FORM_ID}-description`}>
+              <NameLabel
+                htmlFor={`${FORM_ID}-description`}
+                max={COMPANY_INTRO_MAX}
+                value={field.value}
+              >
                 {t('companies.fields.description')}
-              </FieldLabel>
+              </NameLabel>
               <Textarea
                 {...field}
                 id={`${FORM_ID}-description`}
                 rows={3}
+                maxLength={nameMaxLength(COMPANY_INTRO_MAX, 4000)}
+                aria-describedby={`${FORM_ID}-description-count`}
                 aria-invalid={fieldState.invalid}
               />
               <FieldError errors={[fieldState.error]} />

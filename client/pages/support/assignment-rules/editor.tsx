@@ -70,7 +70,7 @@ import { useListData } from '#hooks/use-list-data';
 import { useSettingsLeave } from '../../settings/hooks.js';
 import { changedRecord, reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { NameInput } from '../name-input.js';
+import { NameInput, NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, RULE_NAME_MAX } from '../name-width.js';
 import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
@@ -639,10 +639,14 @@ function BasicsCard({
       <CardContent>
         <FieldGroup>
           <Field data-invalid={errors.name ? true : undefined}>
-            <FieldLabel htmlFor={`${FORM_ID}-name`}>
+            <NameLabel
+              htmlFor={`${FORM_ID}-name`}
+              max={RULE_NAME_MAX}
+              value={draft.name}
+            >
               {t('assignmentRules.form.name')}
               <RequiredMark />
-            </FieldLabel>
+            </NameLabel>
             <NameInput
               id={`${FORM_ID}-name`}
               max={RULE_NAME_MAX}

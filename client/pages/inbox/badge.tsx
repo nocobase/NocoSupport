@@ -9,6 +9,7 @@ import { Outlet, useLocation } from 'react-router';
 
 import { AppNavigationBadgesContext } from '../../layouts/app-navigation-badges.js';
 import { useChannelGroupBadges } from '../support/channel-groups/channels.js';
+import { useFormRequestsBadge } from '../support/form-requests/pending-count.js';
 import { usePendingMailBadge } from '../support/mail/pending-count.js';
 import { useTaskMenuBadge } from '../support/tasks/menu-count.js';
 import { useTicketMenuBadges } from '../support/tickets/menu-counts.js';
@@ -30,6 +31,8 @@ export function InboxNavigationBadges(): ReactElement {
   const tasks = useTaskMenuBadge();
   // And each group channel's entry, the messages waiting for a binding or failed there.
   const channelGroups = useChannelGroupBadges();
+  // And the web form's entry, the requests waiting for a person.
+  const formRequests = useFormRequestsBadge();
   const badges = useMemo(
     () => ({
       ...inbox,
@@ -37,8 +40,9 @@ export function InboxNavigationBadges(): ReactElement {
       ...tickets,
       ...tasks,
       ...channelGroups,
+      ...formRequests,
     }),
-    [inbox, pendingMail, tickets, tasks, channelGroups],
+    [inbox, pendingMail, tickets, tasks, channelGroups, formRequests],
   );
   const { pathname } = useLocation();
   const onInbox = pathname === '/inbox' || pathname.startsWith('/inbox/');

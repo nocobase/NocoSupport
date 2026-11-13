@@ -1,7 +1,13 @@
 import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
 import enUSInbox from '../../client/extensions/nocobase-inbox/locales/en-US.js';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useContext } from 'react';
 import { Route, Routes } from 'react-router';
@@ -174,6 +180,8 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (method === 'POST' && path === 'lifecycles/approvals/a-1/fire')
     return fireAnswer();
   if (method === 'GET' && path === 'tasks') return tasksAnswer(call);
+  if (method === 'GET' && path === 'formRequests')
+    return { data: [], meta: { page: 1, pageSize: 1, total: 3 } };
   if (path === 'me/notificationPreferences') return preferencesAnswer(call);
   if (path.startsWith('scheduler/schedules')) return schedulesAnswer(call);
   return apiError(404, 'NOT_HANDLED');
@@ -185,6 +193,9 @@ function ShellBadge(): ReactElement {
     <>
       <output data-testid='shell-badge'>{String(badges.inbox ?? 0)}</output>
       <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
+      <output data-testid='shell-forms'>
+        {String(badges.formRequests ?? 0)}
+      </output>
     </>
   );
 }
@@ -485,6 +496,31 @@ describe('inbox: 待我决定', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('sidebar counts', () => {
+  it('counts the web form’s waiting requests for who may read them, and nothing for anyone else', async () => {
+    await render('/shell', {
+      ...deciding,
+      'settings:support.formRequests': ['read'],
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('shell-forms')).toHaveTextContent('3'),
+    );
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'formRequests',
+        query: expect.objectContaining({ view: 'pending' }),
+      }),
+    );
+    cleanup();
+    api.mockClear();
+    await render('/shell');
+    expect(await screen.findByTestId('shell-forms')).toHaveTextContent('0');
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'formRequests' }),
+    );
   });
 });
 

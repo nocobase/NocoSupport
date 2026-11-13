@@ -17,6 +17,7 @@ import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { FormRequest, FormRequestState } from './types.js';
 import { useIntakeChanged } from '../live.js';
+import { useRefreshFormRequestsCount } from './pending-count.js';
 
 const VIEWS: readonly FormRequestState[] = ['pending', 'converted', 'ignored'];
 
@@ -53,6 +54,8 @@ export default function FormRequestsPage(): ReactElement {
   );
   // A request coming in, or dealt with elsewhere, shows at once, so the page has no refresh button.
   useIntakeChanged('forms', request.reload);
+  // A request made a ticket or set aside here changes the sidebar's count too.
+  const refreshCount = useRefreshFormRequestsCount();
   const filterKeyword = {
     applied: search,
     inputProps,
@@ -82,21 +85,48 @@ export default function FormRequestsPage(): ReactElement {
     );
   const columns: ColumnDef<FormRequest>[] = [
     {
+      // What was asked: the subject over the start of the request, as the mail list shows a mail; under half the
+      // width, leaving the rest room to read.
       id: 'title',
-      header: t('formRequests.subject'),
+      header: t('formRequests.content'),
+      meta: { className: 'w-[45%] max-w-0' },
       cell: ({ row }) => (
-        <Link
-          className='font-medium hover:text-primary'
-          to={{ pathname: row.original.id, search: location.search }}
-        >
-          {row.original.title}
-        </Link>
+        <div className='flex min-w-0 flex-col gap-0.5'>
+          <Link
+            className='truncate leading-snug font-medium hover:text-primary'
+            to={{ pathname: row.original.id, search: location.search }}
+          >
+            {row.original.title}
+          </Link>
+          {row.original.preview ? (
+            <span
+              className='truncate text-xs text-muted-foreground'
+              title={row.original.preview}
+            >
+              {row.original.preview}
+            </span>
+          ) : null}
+        </div>
       ),
     },
     {
+      // Who wrote it: their name over their address, as a mail's sender.
       id: 'from',
       header: t('formRequests.from'),
-      cell: ({ row }) => `${row.original.name} <${row.original.email}>`,
+      meta: { className: 'w-64 max-w-64' },
+      cell: ({ row }) => (
+        <div className='flex min-w-0 flex-col'>
+          <span className='truncate leading-snug' title={row.original.name}>
+            {row.original.name}
+          </span>
+          <span
+            className='truncate text-xs text-muted-foreground'
+            title={row.original.email}
+          >
+            {row.original.email}
+          </span>
+        </div>
+      ),
     },
     view === 'converted'
       ? {
@@ -119,8 +149,13 @@ export default function FormRequestsPage(): ReactElement {
         }
       : {
           id: 'company',
-          header: t('formRequests.company'),
-          cell: ({ row }) => row.original.company ?? '—',
+          header: t('formRequests.companyColumn'),
+          meta: { className: 'w-56 max-w-56' },
+          cell: ({ row }) => (
+            <span className='block truncate' title={row.original.company ?? ''}>
+              {row.original.company ?? '—'}
+            </span>
+          ),
         },
     {
       id: 'createdAt',
@@ -197,6 +232,8 @@ export default function FormRequestsPage(): ReactElement {
               paginationState={pagination}
               onPaginationChange={setPagination}
               pageSizeOptions={[20, 50, 100]}
+              // Nothing here is selected.
+              showSelectedCount={false}
               listState={
                 search && request.data.data.length === 0
                   ? 'no-results'
@@ -214,6 +251,7 @@ export default function FormRequestsPage(): ReactElement {
           reload: () => {
             setPagination((current) => ({ ...current, pageIndex: 0 }));
             request.reload();
+            refreshCount();
           },
         }}
       />

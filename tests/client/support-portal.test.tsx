@@ -567,8 +567,8 @@ describe('new portal ticket', () => {
     expect(
       within(dialog).queryByText(enUS.portal.new.titleRequired),
     ).not.toBeInTheDocument();
-    // How much the subject says against the most it may: 80 Chinese characters, 160 letters.
-    expect(within(dialog).getByText('12 / 160')).toBeInTheDocument();
+    // How much the subject says against the most it may, counted as in Chinese: twelve letters are six of 80.
+    expect(within(dialog).getByText('6 / 80')).toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByLabelText(/How can we help/u),
       'It says permission denied.',

@@ -81,8 +81,8 @@ it('asks for what it needs, sends it, and says where the answer will go', async 
   await user.type(screen.getByLabelText(/^Company/), 'Acme');
   await user.type(screen.getByLabelText(/Subject/), 'Printer');
   await user.type(screen.getByLabelText(/How can we help/), 'It jams');
-  // How much it says against the most it may: 3000 Chinese characters, 6000 letters.
-  expect(screen.getByText('7 / 6000')).toBeTruthy();
+  // How much it says against the most it may, counted as in Chinese: seven letters are four of 3000.
+  expect(screen.getByText('4 / 3000')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText('Enter a valid email address')).toBeTruthy();
   expect(sentBody(api)).toBeUndefined();

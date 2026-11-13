@@ -1116,7 +1116,7 @@ const zhCN: AppResource = {
     failed: '提交失败，请重试。',
   },
   formRequests: {
-    title: '表单',
+    title: '网页表单',
     description:
       '从网页表单提交的请求。填表的人没有证明过身份，所以每条都由客服决定如何处理。',
     view: '查看',
@@ -1128,6 +1128,8 @@ const zhCN: AppResource = {
     subject: '主题',
     from: '来自',
     company: '对方填写的公司',
+    content: '内容',
+    companyColumn: '公司',
     received: '收到时间',
     ticket: '工单',
     convertedAt: '创建时间',
