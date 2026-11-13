@@ -2801,7 +2801,7 @@ const zhCN: AppResource = {
       description: '描述',
       customerMessage: '客户消息',
       recordedBy: '由 {{name}} 代为录入',
-      form: { name: '姓名', email: '邮箱', company: '填写的公司' },
+      form: { name: '姓名', email: '邮箱', company: '公司' },
       reply: '回复',
       replyManual: '记录的回复',
       note: '备注',
