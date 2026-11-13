@@ -3611,13 +3611,10 @@ const zhCN: AppResource = {
     },
     submitBlocked: {
       description: '请先填写说明',
-      approver: '请先选择审批人',
     },
     submitConfirm: {
       title: '提交审批“{{number}}”？',
-      description:
-        '提交后由 {{name}} 审批（{{source}}）。审批中不能修改，可以撤回。',
-      ruleNote: '审批人按最新的审批设置确定。',
+      description: '审批中不能修改，可以撤回。',
       noApprover: '没有确定审批人，请编辑审批选择审批人。',
       noDescription: '请先填写说明。',
       loadFailed: '没能读取审批人，请重试。',
@@ -3626,13 +3623,11 @@ const zhCN: AppResource = {
     },
     approveDialog: {
       title: '通过审批“{{number}}”',
-      commentHint: '可选，申请人会看到。',
     },
     rejectDialog: {
       title: '拒绝审批“{{number}}”',
       reason: '拒绝理由',
       reasonRequired: '请填写拒绝理由',
-      reasonHint: '申请人会看到，便于修改后重新发起。',
     },
     commentTooLong: '最多 {{max}} 个字',
     withdrawConfirm: {
@@ -3672,7 +3667,7 @@ const zhCN: AppResource = {
       ticketPlaceholder: '搜索工单编号或标题…',
       itemPlaceholder: '选择审批事项',
       approverPlaceholder: '搜索姓名…',
-      approverInline: '审批人',
+      approverInline: '选择审批人',
       amountLine: '金额：{{amount}}',
       descriptionPlaceholder: '添加说明…',
       noOwner: '工单还没有负责人',

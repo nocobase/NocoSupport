@@ -551,7 +551,7 @@ describe('approval page', () => {
     ).toHaveValue('');
   });
 
-  it('submits a draft after a confirmation naming the approver the setting gives now', async () => {
+  it('submits a draft after confirming the approver the setting gives now', async () => {
     let submitted = false;
     detailAnswer = () => ({ data: submitted ? pending : draft });
     fireAnswer = (call) => {
@@ -571,12 +571,10 @@ describe('approval page', () => {
       }),
     );
     const dialog = await screen.findByRole('alertdialog');
+    // The setting's approver is offered in the confirmation, to keep or change.
     expect(
-      await within(dialog).findByText(/Wang Fang will decide it/u),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(enUS.approvals.submitConfirm.ruleNote),
-    ).toBeInTheDocument();
+      await within(dialog).findByRole('combobox', { name: /Approver/u }),
+    ).toHaveValue(wang.name);
     await userEvent.click(
       within(dialog).getByRole('button', {
         name: enUS.approvals.submitConfirm.confirm,
@@ -614,38 +612,78 @@ describe('approval page', () => {
     ).toBeEnabled();
   });
 
-  it('offers 编辑 instead of 提交 when no approver is set now and nobody was picked', async () => {
+  it('asks for the approver in the confirmation when none is set, saving the one picked before submitting', async () => {
     const orphan = {
       ...draft,
       approverSource: null,
       approverChoices: { approvers: [] },
     };
-    let reads = 0;
-    // The page saw a suggestion; the fresh read when the confirmation opens finds none.
-    detailAnswer = () => {
-      reads += 1;
-      return { data: reads === 1 ? draft : orphan };
+    let submitted = false;
+    detailAnswer = () => ({ data: submitted ? pending : orphan });
+    patchAnswer = () => ({
+      data: {
+        ...orphan,
+        approver: { id: 'u-li', name: 'Li Lei' },
+        approverSource: 'manual',
+        version: 2,
+      },
+    });
+    fireAnswer = (call) => {
+      submitted = true;
+      return {
+        data: {
+          record: {},
+          transition: (call.json as { transition: string }).transition,
+        },
+      };
     };
     await render('/approvals/mine/a-1');
+    // Submit is offered with no approver set: the confirmation asks for one.
     await userEvent.click(
       await screen.findByRole('button', {
         name: enUS.approvals.actions.submit,
       }),
     );
     const dialog = await screen.findByRole('alertdialog');
-    expect(
-      await within(dialog).findByText(enUS.approvals.submitConfirm.noApprover),
-    ).toBeInTheDocument();
+    const picker = await within(dialog).findByRole('combobox', {
+      name: /Approver/u,
+    });
+    expect(picker).toHaveValue('');
     expect(
       within(dialog).getByRole('button', {
-        name: enUS.approvals.submitConfirm.edit,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).queryByRole('button', {
         name: enUS.approvals.submitConfirm.confirm,
       }),
-    ).not.toBeInTheDocument();
+    ).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(picker);
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Li Lei/u }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: enUS.approvals.submitConfirm.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: 'approvals/a-1',
+          json: { version: 1, approverId: 'u-li' },
+        }),
+      ),
+    );
+    // Decided on the version the approver was saved at.
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'lifecycles/approvals/a-1/fire',
+          json: expect.objectContaining({
+            transition: 'submit',
+            expectVersion: 2,
+          }),
+        }),
+      ),
+    );
   });
 
   it('rejects only with a reason, and sends it as the comment', async () => {
@@ -658,6 +696,10 @@ describe('approval page', () => {
       }),
     );
     const dialog = await screen.findByRole('dialog');
+    // Named by its number and its item, as the page's title is.
+    expect(within(dialog).getByRole('heading').textContent).toContain(
+      'A-12 Refund',
+    );
     await userEvent.click(
       within(dialog).getByRole('button', {
         name: enUS.approvals.actions.reject,

@@ -87,7 +87,6 @@ import { EntryFiles } from '../../attachments/entry-files.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { useApprovalFormat } from '../format.js';
 import {
-  soleApprover,
   APPROVAL_LIFECYCLE,
   type ApprovalDetail,
   type ApprovalPageOutletContext,
@@ -548,16 +547,11 @@ function ApprovalPageContent({
     approval?.available.some(
       (transition) => transition.name === name && transition.allowed,
     ) ?? false;
-  const submitGap = approval
-    ? !approval.description?.trim()
+  // Only a description holds it back: the approver is confirmed, or picked, in the submission's own dialog.
+  const submitGap =
+    approval && !approval.description?.trim()
       ? t('approvals.submitBlocked.description')
-      : !(
-            (approval.approverSource === 'manual' && approval.approver) ||
-            soleApprover(approval.approverChoices)
-          )
-        ? t('approvals.submitBlocked.approver')
-        : undefined
-    : undefined;
+      : undefined;
 
   const headerActions = approval ? (
     <>

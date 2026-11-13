@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -31,7 +32,6 @@ import {
 } from '#components/ui/dialog';
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -40,6 +40,9 @@ import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 
 import { RequiredMark } from '../../required-mark.js';
+import { personMark } from '../../option-marks.js';
+import { RemotePicker } from '../../remote-picker.js';
+import type { Named } from '../../types.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { UnknownOutcome } from '../../unknown-outcome.js';
 import { usePendingOutcome } from '../../use-pending-outcome.js';
@@ -73,6 +76,8 @@ const SUBMIT_GAPS = new Set([
 interface FireInput {
   readonly transition: ApprovalTransition;
   readonly comment?: string;
+  /** The version to expect when it is not the one the page read: the approver was just saved. */
+  readonly version?: number;
 }
 
 export interface TransitionHandlers {
@@ -107,7 +112,7 @@ function useFire(approval: ApprovalDetail, version = approval.version) {
           transition: input.transition,
           input: input.comment === undefined ? {} : { comment: input.comment },
           requestId: key,
-          expectVersion: version,
+          expectVersion: input.version ?? version,
         },
       }),
     );
@@ -124,7 +129,11 @@ function useFire(approval: ApprovalDetail, version = approval.version) {
   return { outcome, fire, check };
 }
 
-/** Submit: confirmation naming the approver, read fresh when it opens (design §3.4). Mount it to open it. */
+/**
+ * Submit: the approver confirmed, read fresh when it opens (design §3.4), whether or not one is set: the one picked by
+ * hand or the setting's sole one is offered, and another may be picked. A change is saved on the draft first, then it is
+ * submitted. Mount it to open it.
+ */
 export function SubmitConfirm({
   approval,
   onClose,
@@ -191,17 +200,37 @@ export function SubmitConfirm({
       ? fresh.approver
       : null;
   const suggested = soleApprover(fresh?.approverChoices);
-  const approverName = manual?.name ?? suggested?.name;
+  const current = manual ?? suggested ?? null;
+  // The approver to submit to: offered from what is set, until another is picked.
+  const [picked, setPicked] = useState<{ value: Named | null }>();
+  const chosen = picked ? picked.value : current;
   const missingDescription = fresh !== undefined && !fresh.description?.trim();
-  const missingApprover = fresh !== undefined && !approverName;
+  const approverId = useId();
 
   async function submit(): Promise<void> {
-    if (busy) return;
+    if (busy || !fresh || !chosen) return;
     setBusy(true);
     setRefusal(undefined);
     setFailure(undefined);
     try {
-      const result = await fire({ transition: 'submit' });
+      // Another approver than the one set: saved on the draft first, so the submission is decided on it.
+      let version: number | undefined;
+      if (chosen.id !== current?.id) {
+        try {
+          const saved = await api.request<{ data: ApprovalDetail }>({
+            path: `approvals/${encodeURIComponent(fresh.id)}`,
+            method: 'PATCH',
+            json: { version: fresh.version, approverId: chosen.id },
+          });
+          setFresh(saved.data);
+          setPicked(undefined);
+          version = saved.data.version;
+        } catch (error: unknown) {
+          handleFireError(error);
+          return;
+        }
+      }
+      const result = await fire({ transition: 'submit', version });
       if (result === undefined) return;
       onClose();
       handlers.onDone('submit');
@@ -241,7 +270,7 @@ export function SubmitConfirm({
   }
 
   const blocked =
-    readState !== 'ready' || missingDescription || missingApprover || !!refusal;
+    readState !== 'ready' || missingDescription || !chosen || !!refusal;
   let explanation: ReactElement;
   if (readState === 'loading')
     explanation = <Spinner aria-label={t('status.loading')} />;
@@ -250,31 +279,45 @@ export function SubmitConfirm({
   else if (refusal) explanation = <span>{refusal}</span>;
   else if (missingDescription)
     explanation = <span>{t('approvals.submitConfirm.noDescription')}</span>;
-  else if (missingApprover)
-    explanation = <span>{t('approvals.submitConfirm.noApprover')}</span>;
   else
     explanation = (
       <span className='flex flex-col gap-2'>
-        <span>
-          {t('approvals.submitConfirm.description', {
-            name: approverName,
-            source: manual
-              ? t('approvals.approverHint.manual')
-              : suggested
-                ? t('approvals.approverHint.rule')
-                : '',
-          })}
-        </span>
-        {!manual ? <span>{t('approvals.submitConfirm.ruleNote')}</span> : null}
+        <span>{t('approvals.submitConfirm.description')}</span>
         {(fresh ?? approval).files?.length ? (
           // Submitting freezes the files too (attachments design §3.7).
           <span>{t('approvals.files.submitNote')}</span>
         ) : null}
       </span>
     );
-  const needsEdit =
-    readState === 'ready' &&
-    (missingDescription || missingApprover || !!refusal);
+  const needsEdit = readState === 'ready' && (missingDescription || !!refusal);
+  // Whom it goes to, confirmed here: the item's approvers when its setting names them, else anyone who may decide.
+  const approverField =
+    readState === 'ready' && fresh && !missingDescription ? (
+      <Field data-invalid={refusal ? true : undefined}>
+        <FieldLabel htmlFor={approverId}>
+          {t('approvals.fields.approver')}
+          <RequiredMark />
+        </FieldLabel>
+        <RemotePicker
+          id={approverId}
+          name='approver'
+          path='approvalApprovers'
+          query={
+            fresh.approverChoices?.approvers.length && fresh.item
+              ? { itemId: fresh.item.id }
+              : undefined
+          }
+          mark={personMark}
+          value={chosen}
+          onChange={(person) => {
+            setPicked({ value: person });
+            setRefusal(undefined);
+          }}
+          disabled={busy}
+          placeholder={t('approvals.form.approverInline')}
+        />
+      </Field>
+    ) : null;
 
   return (
     <AlertDialog
@@ -287,13 +330,14 @@ export function SubmitConfirm({
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('approvals.submitConfirm.title', {
-              number: format.number(approval.number),
+              number: titleOf(approval, format),
             })}
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
             {explanation}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {approverField}
         <UnknownOutcome
           outcome={outcome}
           onResend={(input) => {
@@ -412,7 +456,7 @@ export function WithdrawConfirm({
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('approvals.withdrawConfirm.title', {
-              number: format.number(approval.number),
+              number: titleOf(approval, format),
             })}
           </AlertDialogTitle>
           <AlertDialogDescription>
@@ -559,7 +603,7 @@ export function DecisionDialog({
               reject
                 ? 'approvals.rejectDialog.title'
                 : 'approvals.approveDialog.title',
-              { number: format.number(approval.number) },
+              { number: titleOf(approval, format) },
             )}
           </DialogTitle>
         </DialogHeader>
@@ -604,11 +648,6 @@ export function DecisionDialog({
                 }}
                 onKeyDown={onKeyDown}
               />
-              <FieldDescription>
-                {reject
-                  ? t('approvals.rejectDialog.reasonHint')
-                  : t('approvals.approveDialog.commentHint')}
-              </FieldDescription>
               {fieldError ? <FieldError>{fieldError}</FieldError> : null}
             </Field>
           </FieldGroup>
@@ -661,3 +700,11 @@ function TransitionFailure({
 }
 
 export type { FireInput };
+
+/** A dialog names the approval by its number and its item, as its page's title does: "A-2 折扣". */
+function titleOf(
+  approval: ApprovalDetail,
+  format: ReturnType<typeof useApprovalFormat>,
+): string {
+  return `${format.number(approval.number)} ${format.itemName(approval.item)}`;
+}

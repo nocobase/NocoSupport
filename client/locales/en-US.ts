@@ -3863,13 +3863,11 @@ const enUS = {
     },
     submitBlocked: {
       description: 'Add a description first',
-      approver: 'Choose an approver first',
     },
     submitConfirm: {
       title: 'Submit approval "{{number}}"?',
       description:
-        '{{name}} will decide it ({{source}}). It cannot be changed while pending, but you can withdraw it.',
-      ruleNote: 'The approver is settled from the latest approvers setting.',
+        'It cannot be changed while pending, but you can withdraw it.',
       noApprover: 'No approver is settled: edit the approval and choose one.',
       noDescription: 'Add a description first.',
       loadFailed: 'Could not read the approver. Try again.',
@@ -3878,14 +3876,11 @@ const enUS = {
     },
     approveDialog: {
       title: 'Approve "{{number}}"',
-      commentHint: 'Optional; the applicant sees it.',
     },
     rejectDialog: {
       title: 'Reject "{{number}}"',
       reason: 'Reason',
       reasonRequired: 'Enter a reason',
-      reasonHint:
-        'The applicant sees it, so they can change the request and start again.',
     },
     commentTooLong: 'Use at most {{max}} characters',
     withdrawConfirm: {
@@ -3925,7 +3920,7 @@ const enUS = {
       ticketPlaceholder: 'Search by ticket number or title…',
       itemPlaceholder: 'Pick an item',
       approverPlaceholder: 'Search by name…',
-      approverInline: 'Approver',
+      approverInline: 'Pick an approver',
       amountLine: 'Amount: {{amount}}',
       descriptionPlaceholder: 'Add a description…',
       noOwner: 'The ticket has no owner yet',

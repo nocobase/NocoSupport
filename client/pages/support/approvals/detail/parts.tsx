@@ -100,25 +100,36 @@ export function Result({
   // Whoever it waits on, or who decided or withdrew it, with their avatar first, as a task's comments name their writer.
   if (approval.status === 'pending')
     content = (
-      <p className='flex items-center gap-2 text-sm'>
-        {approval.approver ? <Avatar person={approval.approver} /> : null}
-        <span>
-          {approval.approver
-            ? t('approvals.detail.waiting', { name: approval.approver.name })
-            : t('approvals.detail.waitingNoApprover')}
-        </span>
+      <p className='text-sm'>
+        {approval.approver ? (
+          <WithPerson
+            person={approval.approver}
+            sentence={(name) => t('approvals.detail.waiting', { name })}
+          />
+        ) : (
+          t('approvals.detail.waitingNoApprover')
+        )}
       </p>
     );
   else if (approval.status === 'withdrawn')
     content = (
-      <p className='flex items-center gap-2 text-sm'>
-        {approval.applicant ? <Avatar person={approval.applicant} /> : null}
-        <span>
-          {t('approvals.detail.withdrawnLine', {
-            name: approval.applicant?.name ?? t('approvals.detail.someone'),
+      <p className='text-sm'>
+        {approval.applicant ? (
+          <WithPerson
+            person={approval.applicant}
+            sentence={(name) =>
+              t('approvals.detail.withdrawnLine', {
+                name,
+                time: format.dateTime(approval.statusChangedAt),
+              })
+            }
+          />
+        ) : (
+          t('approvals.detail.withdrawnLine', {
+            name: t('approvals.detail.someone'),
             time: format.dateTime(approval.statusChangedAt),
-          })}
-        </span>
+          })
+        )}
       </p>
     );
   else
@@ -282,6 +293,35 @@ export function History({
         )}
       </ol>
     </Section>
+  );
+}
+
+// Stands for the person in a translated sentence, to be put back as their avatar and name where the language placed them.
+const PERSON_SLOT = '\u2063';
+
+/** A sentence naming someone, their avatar just before their name wherever the words put it ("等待 [沈嘉怡] 审批"). */
+function WithPerson({
+  person,
+  sentence,
+}: {
+  readonly person: Named;
+  readonly sentence: (name: string) => string;
+}): ReactElement {
+  const [before = '', after = ''] = sentence(PERSON_SLOT).split(PERSON_SLOT);
+  return (
+    <>
+      {before}
+      <span className='inline-flex items-center gap-1.5 align-bottom font-medium'>
+        <InitialAvatar
+          id={person.id}
+          name={person.name}
+          size='sm'
+          className='shrink-0 data-[size=sm]:size-5'
+        />
+        {person.name}
+      </span>
+      {after}
+    </>
   );
 }
 
