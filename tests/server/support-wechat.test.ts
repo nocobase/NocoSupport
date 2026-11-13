@@ -411,6 +411,20 @@ test('only who may manage it connects WeChat; the sign-in is checked and the sec
     (await send(w.agent, 'POST', `/supportWechat/accounts/${OPEN_KF}/link`))
       .status,
   ).toBe(403);
+
+  // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
+  expect((await send(w.agent, 'DELETE', '/supportWechat')).status).toBe(403);
+  const disconnected = await send(w.lead, 'DELETE', '/supportWechat');
+  expect(disconnected.status).toBe(200);
+  expect(disconnected.body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  expect((await send(w.lead, 'GET', '/supportWechat')).body.data).toMatchObject(
+    {
+      configured: false,
+    },
+  );
 });
 
 test('the public address answers WeCom’s check and keeps nothing it cannot prove', async ({

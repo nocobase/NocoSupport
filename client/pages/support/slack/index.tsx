@@ -15,9 +15,9 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
+import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -93,7 +93,8 @@ function AppForm({
   const toaster = useToaster();
   const [botToken, setBotToken] = useState('');
   const [appToken, setAppToken] = useState('');
-  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  // Disconnecting deletes the connection, and connecting asks for everything again.
+  const [disconnecting, setDisconnecting] = useState(false);
   const [errors, setErrors] = useState<{
     botToken?: string;
     appToken?: string;
@@ -128,7 +129,7 @@ function AppForm({
         json: {
           ...(botToken ? { botToken } : {}),
           ...(appToken ? { appToken } : {}),
-          enabled,
+          enabled: true,
         },
       });
       setBotToken('');
@@ -200,17 +201,6 @@ function AppForm({
               />
             </Field>
           ))}
-          <Field orientation='horizontal'>
-            <Switch
-              id={`${FORM_ID}-enabled`}
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
-              {t('slack.enabled')}
-            </FieldLabel>
-          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
@@ -218,15 +208,40 @@ function AppForm({
             <FieldError errors={[{ message: app.connection.error }]} />
           ) : null}
           {editable ? (
-            <div>
+            <div className='flex flex-wrap gap-2'>
               <Button type='submit' disabled={busy}>
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('slack.save')}
               </Button>
+              {app.configured ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='text-destructive hover:text-destructive'
+                  disabled={busy}
+                  onClick={() => setDisconnecting(true)}
+                >
+                  {t('slack.disconnect')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </FieldGroup>
       </form>
+      <DeleteDialog
+        open={disconnecting}
+        onOpenChange={setDisconnecting}
+        target={{ name: t('slack.title'), path: 'supportSlack' }}
+        title={() => t('slack.disconnectTitle')}
+        description={t('slack.disconnectDescription')}
+        success={() => t('slack.disconnected')}
+        actionLabel={t('slack.disconnect')}
+        onDeleted={() => {
+          setDisconnecting(false);
+          onSaved();
+        }}
+        onUncertain={onSaved}
+      />
     </section>
   );
 }

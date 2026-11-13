@@ -368,6 +368,30 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.delete(
+    '/supportWechat',
+    authenticate,
+    authorization,
+    requireSettings(WECHAT_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect the WeChat channel',
+      operationId: 'deleteSupportWechat',
+      description:
+        'Deletes the connection: the WeCom ID, the secret and the callback’s token and key. The groups, their bindings and their tickets stay; nothing is received or sent until it is connected again, which asks for everything anew. Requires `support.wechat` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      await root().transaction(async (connection) => {
+        await connection.query
+          .deleteFrom('supportWechatApps')
+          .where('id', '=', WECHAT_APP_ID)
+          .execute();
+      });
+      return c.json({ data: appView(undefined) });
+    },
+  );
+
   routes.route(
     '/',
     imGroupRoutes({

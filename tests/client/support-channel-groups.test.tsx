@@ -104,7 +104,7 @@ it('lists one channel’s groups under its own name, with what waits; reading is
     '/channel-groups/feishu',
   );
   expect(
-    await screen.findByRole('heading', { name: 'Feishu groups' }),
+    await screen.findByRole('heading', { name: 'Feishu / Lark' }),
   ).toBeTruthy();
   expect(await screen.findByText('客户群')).toBeTruthy();
   expect(screen.queryByText('acme-support')).toBeNull();
@@ -248,7 +248,7 @@ it('leaves a channel’s settings with its connection, and says where its groups
     },
   );
   const link = await screen.findByRole('button', {
-    name: 'Open Feishu groups',
+    name: 'Manage',
   });
   expect(link.closest('a')?.getAttribute('href')).toContain(
     '/channel-groups/feishu',

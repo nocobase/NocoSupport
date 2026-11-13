@@ -92,6 +92,10 @@ function ChannelCard({
 }
 
 /** A channel with a page of its own: a button opens it, saying what there is to do there for this viewer. */
+/** The space before a sentence that follows on: none after Chinese or Japanese punctuation, which carries its own. */
+const gapAfter = (text: string): string =>
+  /[\u3000-\u303f\uff00-\uffef]$/u.test(text) ? '' : ' ';
+
 function ManagedChannel({
   source,
   to,
@@ -138,9 +142,17 @@ function ManagedChannel({
               </Button>
             </>
           ) : null}
-          {!failed && summary ? <span> {summary}</span> : null}
+          {!failed && summary ? (
+            <span>
+              {gapAfter(description)}
+              {summary}
+            </span>
+          ) : null}
           {!failed && problem ? (
-            <span className='text-(--status-warning)'> {problem}</span>
+            <span className='text-(--status-warning)'>
+              {gapAfter(summary || description)}
+              {problem}
+            </span>
           ) : null}
         </>
       }

@@ -90,8 +90,18 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
       readonly text: string;
       /** On an email ticket: it came as a reply by mail, filed into the ticket by itself. */
       readonly viaMail?: boolean;
+      /** On a ticket from a group: another of the group's members wrote it, by contact key, so it is signed. */
+      readonly from?: string;
     }
-  | { readonly kind: 'reply'; readonly text: string }
+  | {
+      readonly kind: 'reply';
+      readonly text: string;
+      /**
+       * On a ticket from a group: `inChannel`, the colleague wrote it in the group itself, which the ticket took in;
+       * `failed`, its send never got through, so it waits to be retried. Otherwise it was sent there.
+       */
+      readonly chat?: 'inChannel' | 'failed';
+    }
   | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'assign'; readonly to: StaffKey }
   /** Colleagues brought in to follow the ticket, beside those already on it. */
@@ -121,8 +131,13 @@ export interface DemoTicket {
   readonly title: string;
   readonly description: string;
   readonly priority: Priority;
-  /** `portal`: the contact submitted it and writes their messages themselves; it must be a portal contact. */
-  readonly source: 'manual' | 'portal' | 'email';
+  /**
+   * `portal`: the contact submitted it and writes their messages themselves; it must be a portal contact. `feishu`: the
+   * contact opened a topic in `group`, which every customer message after it was written in.
+   */
+  readonly source: 'manual' | 'portal' | 'email' | 'feishu';
+  /** The group a `feishu` ticket came from. */
+  readonly group?: string;
   readonly tags: readonly string[];
   /** The owner it is created with; a portal ticket starts without one. */
   readonly owner: StaffKey | null;
@@ -210,6 +225,36 @@ export interface DemoMail {
   readonly preview?: string;
   readonly receivedHoursAgo: number;
   readonly case: DemoMailCase;
+}
+
+/**
+ * A group the bot of the demo's channel is in. None is a real chat: it is tracked, so nothing about it is asked of the
+ * channel and what is owed to it is recorded as sent.
+ */
+export interface DemoImGroup {
+  readonly key: string;
+  readonly provider: 'feishu';
+  readonly name: string;
+  /** Its customers are of another organization than the team: the team's colleagues there answer in it. */
+  readonly external: boolean;
+  /** A topic group, where a new topic opens a ticket; elsewhere the bot must be mentioned. */
+  readonly topic: boolean;
+  /** The company it is bound to; left out, it waits to be bound, with `waiting` kept until then. */
+  readonly company?: string;
+  /** Contacts in it, by key: the channel names them, so what they write goes under them. */
+  readonly members: readonly string[];
+  /** What was said in an unbound group, kept until it is bound: by whom, as the channel names them. */
+  readonly waiting?: readonly {
+    readonly name: string;
+    readonly text: string;
+    readonly hoursAgo: number;
+  }[];
+}
+
+/** The demo's channel connection, made only where the installation has none. */
+export interface DemoChannel {
+  /** The name its bot posts under in the groups. */
+  readonly botName: string;
 }
 
 export interface DemoTask {
@@ -323,4 +368,6 @@ export interface DemoContent {
   readonly sources: readonly DemoSource[];
   readonly mailbox: DemoMailbox;
   readonly mails: readonly DemoMail[];
+  readonly feishu: DemoChannel;
+  readonly imGroups: readonly DemoImGroup[];
 }

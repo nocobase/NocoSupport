@@ -16,6 +16,7 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
+import { supportFeishuToken } from '../../server/providers/support-feishu.js';
 import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -512,6 +513,118 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     login: 'nocobase-demo',
     defaultRepo: 'nocobase-demo/nocobase',
   });
+  // And a Feishu connection that plays Feishu, with a customer's topic group and its tickets.
+  expect((await send(admin, 'GET', '/supportFeishu')).body.data).toMatchObject({
+    configured: true,
+    demo: true,
+    enabled: true,
+    botName: zhCN.feishu.botName,
+    connection: { state: 'connected' },
+  });
+  const feishu = app.container.resolve(supportFeishuToken);
+  const fromChat = await query()
+    .selectFrom('tickets')
+    .select(['id', 'title'])
+    .where('source', '=', 'feishu')
+    .execute();
+  expect(fromChat.map((t) => t.title).sort()).toEqual(
+    zhCN.tickets
+      .filter((t) => t.source === 'feishu')
+      .map((t) => t.title)
+      .sort(),
+  );
+  const site = fromChat.find(
+    (t) =>
+      t.title === zhCN.tickets.find((t) => t.key === 'siteAttendance')!.title,
+  )!;
+  const siteThread = await send(
+    lead,
+    'GET',
+    `/tickets/${String(site.id)}/imThread`,
+  );
+  expect(siteThread.status).toBe(200);
+  expect(siteThread.body.data).toMatchObject({
+    group: {
+      name: zhCN.imGroups.find((g) => g.key === 'zhongjianSupport')!.name,
+    },
+    bot: zhCN.feishu.botName,
+    closed: false,
+    colleagues: [{ name: zhCN.staff.find((s) => s.key === 'agentA')!.name }],
+  });
+  const siteDeliveries = siteThread.body.data.deliveries as Body[];
+  expect(siteDeliveries.map((d) => [d.kind, d.state, d.error]).sort()).toEqual([
+    ['ack', 'sent', null],
+    ['reply', 'failed', 'UNREACHABLE'],
+  ]);
+  // Another member of the group signs what they write.
+  expect(
+    await query()
+      .selectFrom('ticketEntries')
+      .select('content')
+      .where('ticketId', '=', String(site.id))
+      .where('type', '=', 'customerMessage')
+      .where('content', 'like', '杜美玲：%')
+      .execute(),
+  ).toHaveLength(1);
+  // The failed reply, retried, is recorded as sent: the group is in no chat, so nothing reaches Feishu.
+  const failedReply = siteDeliveries.find((d) => d.state === 'failed')!;
+  expect(
+    (
+      await send(
+        lead,
+        'POST',
+        `/tickets/${String(site.id)}/imThread/deliveries/${String(failedReply.id)}/retry`,
+      )
+    ).status,
+  ).toBe(204);
+  await feishu.drain();
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select(['state', 'sentMessageId'])
+      .where('id', '=', String(failedReply.id))
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent', sentMessageId: `demo:${String(failedReply.id)}` });
+  // A group not yet bound keeps what was asked in it; bound, it becomes a ticket under the contact who asked.
+  const groupsListed = (await send(admin, 'GET', '/supportFeishu/groups')).body
+    .data as Body[];
+  const unbound = groupsListed.find(
+    (g) => g.name === zhCN.imGroups.find((g) => g.key === 'huaxinOps')!.name,
+  )!;
+  expect(unbound).toMatchObject({ company: null, waiting: 1 });
+  const huaxin = await query()
+    .selectFrom('companies')
+    .select('id')
+    .where('name', '=', zhCN.companies.find((c) => c.key === 'huaxin')!.name)
+    .executeTakeFirstOrThrow();
+  expect(
+    (
+      await send(
+        admin,
+        'PUT',
+        `/supportFeishu/groups/${String(unbound.id)}/binding`,
+        { companyId: String(huaxin.id) },
+      )
+    ).status,
+  ).toBe(200);
+  await feishu.drain();
+  const askedThere = await query()
+    .selectFrom('tickets as t')
+    .innerJoin('contacts as c', 'c.id', 't.contactId')
+    .select(['t.id', 'c.name'])
+    .where('t.source', '=', 'feishu')
+    .where('t.companyId', '=', String(huaxin.id))
+    .execute();
+  expect(askedThere.map((t) => t.name)).toEqual([
+    zhCN.imGroups.find((g) => g.key === 'huaxinOps')!.waiting![0]!.name,
+  ]);
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('state')
+      .where('ticketId', '=', String(askedThere[0]!.id))
+      .execute(),
+  ).toEqual([{ state: 'sent' }]);
   const transitions = await query()
     .selectFrom('lifecycleTransitions')
     .select('id')
@@ -1044,6 +1157,24 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(
     await query().selectFrom('supportStudioApps').select('id').execute(),
   ).toEqual([]);
+  for (const table of [
+    'supportImGroups',
+    'supportImThreads',
+    'supportImMessages',
+    'supportImDeliveries',
+    'supportImPeople',
+  ] as const)
+    expect({
+      table,
+      rows: await query().selectFrom(table).select('id').execute(),
+    }).toEqual({ table, rows: [] });
+  expect((await send(admin, 'GET', '/supportFeishu')).body.data).toMatchObject({
+    configured: false,
+    appId: null,
+    botName: null,
+    demo: false,
+    connection: { state: 'off' },
+  });
   for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
     expect({
       table,
@@ -1239,6 +1370,21 @@ test('reimport enables the same demo accounts after removal', async ({
   expect(reimported.accounts.map((a: Body) => a.userId).sort()).toEqual(
     demoUsers.map((u) => String(u.id)).sort(),
   );
+  // Removal left the demo's Feishu connection disconnected: the next import connects it again, as the same account.
+  expect((await send(admin, 'GET', '/supportFeishu')).body.data).toMatchObject({
+    configured: true,
+    demo: true,
+    connection: { state: 'connected' },
+  });
+  expect(
+    await testApp.application.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.selectFrom('user')
+      .select('id')
+      .where('name', '=', 'Feishu')
+      .execute(),
+  ).toHaveLength(1);
   // The same articles come back out of the archive, not a second set.
   const back = [
     ...(await articlesIn(HELP_SPACE)),

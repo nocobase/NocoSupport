@@ -454,6 +454,16 @@ export abstract class ImChannelService {
     chatId: string,
     senderId: string,
   ): Promise<string | null> {
+    // A demo group's people are known only by the names its messages were stored with.
+    if (await this.isDemoChat(chatId)) {
+      const said = await this.scoped('supportImMessages')
+        .where('chatId', '=', chatId)
+        .where('senderId', '=', senderId)
+        .where('senderName', 'is not', null)
+        .orderBy('createdAt', 'desc')
+        .executeTakeFirst();
+      return said?.senderName ? str(said.senderName) : null;
+    }
     try {
       return await this.senderName(app, chatId, senderId);
     } catch {
@@ -1080,15 +1090,18 @@ export abstract class ImChannelService {
         .execute();
     try {
       const text = await this.acknowledgementIn(row);
-      const sentMessageId = await this.send(app, {
-        chatId: str(row.chatId),
-        messageId: str(row.targetMessageId),
-        text,
-        uuid: id,
-        payload: parseJson<unknown>(row.payload),
-        ticketId: row.ticketId ? str(row.ticketId) : null,
-        kind: str(row.kind),
-      });
+      // A demo group is in no chat: what is owed to it is recorded as sent, as the demo mailbox records its mail.
+      const sentMessageId = (await this.isDemoChat(str(row.chatId)))
+        ? `demo:${id}`
+        : await this.send(app, {
+            chatId: str(row.chatId),
+            messageId: str(row.targetMessageId),
+            text,
+            uuid: id,
+            payload: parseJson<unknown>(row.payload),
+            ticketId: row.ticketId ? str(row.ticketId) : null,
+            kind: str(row.kind),
+          });
       await finish({
         state: 'sent',
         attempts: Number(row.attempts) + 1,
@@ -1236,6 +1249,22 @@ export abstract class ImChannelService {
       .where('state', 'in', ['waiting', 'failed'])
       .execute();
     return result.updatedCount ?? 0;
+  }
+
+  /**
+   * Whether a group is one the demo dataset made up (`server/support/demo/im.ts`): it is in no chat, so nothing about it
+   * is asked of the service and nothing is sent there; what is owed to it is recorded as sent.
+   */
+  async isDemoChat(chatId: string): Promise<boolean> {
+    const row = await this.root()
+      .query.selectFrom('supportImGroups as g')
+      .innerJoin('supportDemoRecords as r', 'r.recordId', 'g.id')
+      .select('g.id')
+      .where('r.collection', '=', 'supportImGroups')
+      .where('g.provider', '=', this.provider)
+      .where('g.chatId', '=', chatId)
+      .executeTakeFirst();
+    return Boolean(row);
   }
 
   /**

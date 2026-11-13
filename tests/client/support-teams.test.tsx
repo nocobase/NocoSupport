@@ -141,7 +141,7 @@ it('keeps the saved secret, shows the way to finish on Microsoft’s side, and s
 it('a reader changes nothing; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
   expect(
-    await screen.findByRole('button', { name: 'Open Teams channels' }),
+    await screen.findByRole('button', { name: 'Manage' }),
   ).toBeTruthy();
   expect(screen.queryByText('Acme team / support')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();

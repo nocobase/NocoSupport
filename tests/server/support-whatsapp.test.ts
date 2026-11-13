@@ -424,6 +424,20 @@ test('only who may manage it connects WhatsApp; Meta checks the token, and the t
       .where('chatId', '=', w.waId)
       .execute(),
   ).toEqual([]);
+
+  // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
+  expect((await send(w.agent, 'DELETE', '/supportWhatsapp')).status).toBe(403);
+  const disconnected = await send(w.lead, 'DELETE', '/supportWhatsapp');
+  expect(disconnected.status).toBe(200);
+  expect(disconnected.body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  expect(
+    (await send(w.lead, 'GET', '/supportWhatsapp')).body.data,
+  ).toMatchObject({
+    configured: false,
+  });
 });
 
 test('a known number opens a ticket for its contact, and what follows continues it, even in one delivery', async ({

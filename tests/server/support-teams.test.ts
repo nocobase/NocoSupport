@@ -427,6 +427,18 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
       }
     ).bots[0].botId,
   ).toBe(APP_ID);
+
+  // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
+  expect((await send(w.agent, 'DELETE', '/supportTeams')).status).toBe(403);
+  const disconnected = await send(w.lead, 'DELETE', '/supportTeams');
+  expect(disconnected.status).toBe(200);
+  expect(disconnected.body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  expect((await send(w.lead, 'GET', '/supportTeams')).body.data).toMatchObject({
+    configured: false,
+  });
 });
 
 test('the public address keeps nothing without Microsoft’s token for this bot and this service address', async ({

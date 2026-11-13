@@ -33,6 +33,8 @@ import { DEMO_GITHUB_LOGIN } from '../../providers/support-github/demo-gateway.j
 import { DEMO_JIRA_LOGIN } from '../../providers/support-jira/demo-gateway.js';
 import { DEMO_STUDIO_LOGIN } from '../../providers/support-studio/demo-gateway.js';
 import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
+import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
+import { FEISHU_DISCONNECTED } from '../../providers/support-feishu/service.js';
 
 type Row = Record<string, unknown>;
 
@@ -343,6 +345,37 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         await deleteWhere(connection, table, 'ticketId', tickets);
     }
     await deleteWhere(connection, 'supportImPeople', 'contactId', contacts);
+    // The demo's own groups, with everything said in them and owed to them, whatever ticket it went to.
+    const groups = tracked.supportImGroups.length
+      ? await connection.query
+          .selectFrom('supportImGroups')
+          .select(['provider', 'chatId'])
+          .where('id', 'in', [...tracked.supportImGroups])
+          .execute()
+      : [];
+    for (const group of groups)
+      for (const table of [
+        'supportImThreads',
+        'supportImMessages',
+        'supportImDeliveries',
+      ])
+        await connection.query
+          .deleteFrom(table)
+          .where('provider', '=', str(group.provider))
+          .where('chatId', '=', str(group.chatId))
+          .execute();
+    await deleteWhere(connection, 'supportImGroups', 'id', [
+      ...tracked.supportImGroups,
+    ]);
+    // The demo's Feishu connection is disconnected, as by hand, unless an app of one's own was saved over it (which
+    // names its own bot): its service account stays for the next connection.
+    if (tracked.supportFeishuApps.length > 0)
+      await connection.query
+        .updateTable('supportFeishuApps')
+        .set({ ...FEISHU_DISCONNECTED, updatedAt: new Date() })
+        .where('id', 'in', [...tracked.supportFeishuApps])
+        .where('botOpenId', '=', DEMO_FEISHU_BOT_OPEN_ID)
+        .execute();
     if (companies.length)
       await connection.query
         .updateTable('supportImGroups')

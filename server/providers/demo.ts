@@ -19,6 +19,7 @@ import { supportGithubToken } from './support-github.js';
 import { supportJiraToken } from './support-jira.js';
 import { supportStudioToken } from './support-studio.js';
 import { supportLinearToken } from './support-linear.js';
+import { supportFeishuToken } from './support-feishu.js';
 
 /** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
 export const supportDemoToken: ServiceToken<SupportDemo> =
@@ -66,6 +67,33 @@ export default class DemoProvider extends ServiceProvider<Application> {
           container
             .resolve(supportGithubToken)
             .createDemoConnection(connection),
+        // The channel's own account, as connecting an app makes it: a disconnected app's is used again.
+        feishuAccount: async () => {
+          const feishu = container.resolve(supportFeishuToken);
+          const app = await feishu.app();
+          if (!feishu.canSeal || app?.appSecret) return null;
+          if (typeof app?.serviceUserId === 'string' && app.serviceUserId)
+            return app.serviceUserId;
+          const account = await container
+            .resolve(userAdministrationServiceToken)
+            .createServiceAccount({ name: 'Feishu' });
+          return account.id;
+        },
+        feishuConnection: (connection, input) =>
+          container
+            .resolve(supportFeishuToken)
+            .createDemoConnection(connection, input),
+        // Only the demo's own connection is opened or closed: a real one is left as it is.
+        reconnect: async () => {
+          const feishu = container.resolve(supportFeishuToken);
+          const app = await feishu.app();
+          if (
+            app?.appSecret
+              ? feishu.isDemoApp(app)
+              : feishu.connectionStatus.state !== 'off'
+          )
+            await feishu.connect();
+        },
         inApp: () =>
           container.has(inAppNotificationStoreToken)
             ? container.resolve(inAppNotificationStoreToken)

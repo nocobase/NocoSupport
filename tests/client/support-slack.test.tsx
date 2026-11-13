@@ -124,7 +124,7 @@ it('keeps saved tokens unless new ones are typed, and says which one Slack refus
 it('only a manager may change the connection; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
   expect(
-    await screen.findByRole('button', { name: 'Open Slack channels' }),
+    await screen.findByRole('button', { name: 'Manage' }),
   ).toBeTruthy();
   expect(screen.getByText('Channels')).toBeTruthy();
   expect(screen.queryByText('acme-support')).toBeNull();

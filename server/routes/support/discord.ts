@@ -213,6 +213,31 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.delete(
+    '/supportDiscord',
+    authenticate,
+    authorization,
+    requireSettings(DISCORD_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect the Discord bot',
+      operationId: 'deleteSupportDiscord',
+      description:
+        'Deletes the connection: the bot token, the bot and the staff roles. The groups, their bindings and their tickets stay; nothing is received or sent until it is connected again, which asks for everything anew. Requires `support.discord` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      await root().transaction(async (connection) => {
+        await connection.query
+          .deleteFrom('supportDiscordApps')
+          .where('id', '=', DISCORD_APP_ID)
+          .execute();
+      });
+      discord().disconnect();
+      return c.json({ data: appView(undefined) });
+    },
+  );
+
   routes.route(
     '/',
     imGroupRoutes({

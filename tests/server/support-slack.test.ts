@@ -325,6 +325,18 @@ test('only who may manage it connects Slack; each token is checked and neither c
   expect(
     (await send(w.lead, 'PUT', '/supportSlack', { enabled: true })).status,
   ).toBe(200);
+
+  // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
+  expect((await send(w.agent, 'DELETE', '/supportSlack')).status).toBe(403);
+  const disconnected = await send(w.lead, 'DELETE', '/supportSlack');
+  expect(disconnected.status).toBe(200);
+  expect(disconnected.body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  expect((await send(w.lead, 'GET', '/supportSlack')).body.data).toMatchObject({
+    configured: false,
+  });
 });
 
 test('a mention opens a ticket once, however it arrives; chatter, bots and edits are not stored', async ({

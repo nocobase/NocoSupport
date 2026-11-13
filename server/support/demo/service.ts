@@ -90,6 +90,14 @@ export interface SupportDemoDependencies {
   readonly studioConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
+  /** The account and connection of the demo's Feishu channel, made where there is none (`DemoImportContext`). */
+  readonly feishuAccount?: () => Promise<string | null>;
+  readonly feishuConnection?: (
+    connection: DatabaseConnection,
+    input: { readonly serviceUserId: string; readonly botName: string },
+  ) => Promise<string | null>;
+  /** Opens the channels' connections again after an import or a removal, which may have made or removed one. */
+  readonly reconnect?: () => Promise<void>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
 }
 
@@ -365,6 +373,8 @@ export class SupportDemo {
         linearConnection: this.deps.linearConnection,
         jiraConnection: this.deps.jiraConnection,
         studioConnection: this.deps.studioConnection,
+        feishuAccount: this.deps.feishuAccount,
+        feishuConnection: this.deps.feishuConnection,
         content: demoContent[language],
         now,
         progress: this.progress,
@@ -377,6 +387,7 @@ export class SupportDemo {
         importedAt: new Date(),
         heartbeatAt: new Date(),
       });
+      await this.reconnect();
     } catch (error) {
       this.deps.warn('Importing the demo data failed.', {
         error: this.failure(error),
@@ -388,6 +399,15 @@ export class SupportDemo {
         heartbeatAt: new Date(),
       }).catch(() => undefined);
     }
+  }
+
+  /** A connection that did not come up says so on its own page; the dataset stands either way. */
+  private async reconnect(): Promise<void> {
+    await this.deps.reconnect?.().catch((error: unknown) => {
+      this.deps.warn('Reconnecting the channels failed.', {
+        error: this.failure(error),
+      });
+    });
   }
 
   private async runClear(actorId: string): Promise<void> {
@@ -414,6 +434,7 @@ export class SupportDemo {
         importedAt: null,
         heartbeatAt: null,
       });
+      await this.reconnect();
     } catch (error) {
       this.deps.warn('Removing the demo data failed.', {
         error: this.failure(error),

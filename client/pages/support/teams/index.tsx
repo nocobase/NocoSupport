@@ -22,6 +22,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { useFileDownload } from '../attachments/download.js';
+import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -104,7 +105,8 @@ function AppForm({
   const [appSecret, setAppSecret] = useState('');
   const [tenantId, setTenantId] = useState(app.tenantId ?? '');
   const [multiTenant, setMultiTenant] = useState(app.multiTenant);
-  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  // Disconnecting deletes the connection, and connecting asks for everything again.
+  const [disconnecting, setDisconnecting] = useState(false);
   const [errors, setErrors] = useState<{
     appId?: string;
     appSecret?: string;
@@ -135,7 +137,7 @@ function AppForm({
           ...(appSecret ? { appSecret } : {}),
           tenantId: tenantId.trim(),
           multiTenant,
-          enabled,
+          enabled: true,
         },
       });
       setAppSecret('');
@@ -245,30 +247,44 @@ function AppForm({
               <FieldDescription>{t('teams.multiTenantHint')}</FieldDescription>
             </div>
           </Field>
-          <Field orientation='horizontal'>
-            <Switch
-              id={`${FORM_ID}-enabled`}
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
-              {t('teams.enabled')}
-            </FieldLabel>
-          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
           {editable ? (
-            <div>
+            <div className='flex flex-wrap gap-2'>
               <Button type='submit' disabled={busy}>
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('teams.save')}
               </Button>
+              {app.configured ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='text-destructive hover:text-destructive'
+                  disabled={busy}
+                  onClick={() => setDisconnecting(true)}
+                >
+                  {t('teams.disconnect')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </FieldGroup>
       </form>
+      <DeleteDialog
+        open={disconnecting}
+        onOpenChange={setDisconnecting}
+        target={{ name: t('teams.title'), path: 'supportTeams' }}
+        title={() => t('teams.disconnectTitle')}
+        description={t('teams.disconnectDescription')}
+        success={() => t('teams.disconnected')}
+        actionLabel={t('teams.disconnect')}
+        onDeleted={() => {
+          setDisconnecting(false);
+          onSaved();
+        }}
+        onUncertain={onSaved}
+      />
     </section>
   );
 }

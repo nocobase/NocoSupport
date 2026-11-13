@@ -35,7 +35,7 @@ export function ImGroupsElsewhere({
           render={<Link to={`/channel-groups/${provider}`} />}
           nativeButton={false}
         >
-          {t('imChannel.openGroups', { entry })}
+          {t('imChannel.openGroups')}
         </Button>
       </div>
     </section>

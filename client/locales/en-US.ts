@@ -29,8 +29,10 @@ const enUS = {
         keepFiles:
           'Keep the group’s images and files on the ticket (not for external groups)',
         receive: 'Receive messages',
-        botAdded: 'Show a group in Feishu groups as soon as the bot is added',
-        disbanded: 'Take a disbanded group off Feishu groups',
+        botAdded:
+          'Show a group under Service > Channels > Feishu / Lark as soon as the bot is added',
+        disbanded:
+          'Take a disbanded group off Service > Channels > Feishu / Lark',
         chatUpdated:
           'Group settings changed: a renamed group shows its new name here',
       },
@@ -44,7 +46,7 @@ const enUS = {
         'Create the customer’s group with only your own colleagues in it for now, choosing **Topic** as the group mode: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
       group:
         'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app.',
-      bind: 'The group appears under Service > Channels > Feishu groups: bind it to a company, and optionally a default contact.',
+      bind: 'The group appears under Service > Channels > Feishu / Lark: bind it to a company, and optionally a default contact.',
       invite:
         'Once it is bound, invite the customer to the group: what they write from the start opens tickets.',
     },
@@ -153,7 +155,7 @@ const enUS = {
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect Lark / Feishu?',
     disconnectDescription:
-      'Closes the connection and deletes the saved App Secret; the groups’ bindings and their tickets stay. While disconnected, nothing said in the groups is received and no reply reaches them; connecting again asks for the App Secret.',
+      'Closes the connection and clears the App ID and App Secret; the groups’ bindings and their tickets stay. While disconnected, nothing said in the groups is received and no reply reaches them; connecting again asks for the App ID and App Secret.',
     disconnected: 'Lark / Feishu disconnected',
     refused:
       'Lark / Feishu refused these credentials (code {{code}}). Check the App ID, the App Secret and the edition chosen.',
@@ -162,6 +164,9 @@ const enUS = {
     secretsNotConfigured:
       'The application has no master keys to keep the App Secret with.',
     bot: 'Bot: {{name}}',
+    demo: 'Demo',
+    demoHint:
+      'This is the demo data’s connection, which never reaches Feishu: a reply in a demo group is only recorded as sent. Save the App ID and App Secret of an app of your own to make it a real connection.',
     groups: 'Groups',
     groupsHint:
       'Groups the bot is in appear here; tickets start once one is bound to a company.',
@@ -209,7 +214,7 @@ const enUS = {
     },
     groupsElsewhere:
       'Managed under Service > Channels > {{entry}}: bind each to a company, remove one, or retry what failed.',
-    openGroups: 'Open {{entry}}',
+    openGroups: 'Manage',
     waiting: '{{count}} waiting for a binding',
     failed: '{{count}} failed',
     bind: 'Bind',
@@ -327,7 +332,11 @@ const enUS = {
     phoneNumberIdRequired: 'Enter the phone number ID',
     accessTokenRequired: 'Enter the access token',
     appSecretRequired: 'Enter the app secret',
-    enabled: 'On',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect WhatsApp?',
+    disconnectDescription:
+      'Deletes the saved number, access token, app secret and message templates; the customers and their tickets stay. While disconnected, customers’ messages are not received and no reply reaches them; connecting again asks for them.',
+    disconnected: 'WhatsApp disconnected',
     save: 'Save and connect',
     saved: 'Saved',
     refused:
@@ -528,7 +537,11 @@ const enUS = {
     tokenSaved: 'Saved; leave empty to keep it',
     botTokenRequired: 'Enter the Bot Token',
     appTokenRequired: 'Enter the App-Level Token',
-    enabled: 'On',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect Slack?',
+    disconnectDescription:
+      'Deletes both saved tokens; the channels’ bindings and their tickets stay. While disconnected, nothing said in the channels is received and no reply reaches them; connecting again asks for the tokens.',
+    disconnected: 'Slack disconnected',
     save: 'Save and connect',
     saved: 'Saved',
     refused: 'Slack refused the {{field}} ({{code}}). Check it and try again.',
@@ -554,7 +567,11 @@ const enUS = {
     staffRolesHint:
       'Role IDs, separated by commas. Someone with one of these roles writing in a ticket’s thread is recorded as an internal note. Discord does not otherwise tell your colleagues from customers, so left empty everyone counts as the customer. To copy an ID, turn on Developer Mode in Discord and right-click the role.',
     staffRolesInvalid: 'A role ID is 17 to 20 digits',
-    enabled: 'On',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect Discord?',
+    disconnectDescription:
+      'Deletes the saved bot token and staff roles; the channels’ bindings and their tickets stay. While disconnected, nothing said in the channels is received and no reply reaches them; connecting again asks for them.',
+    disconnected: 'Discord disconnected',
     save: 'Save and connect',
     saved: 'Saved',
     refused: 'Discord refused the token ({{code}}). Check it and try again.',
@@ -589,7 +606,11 @@ const enUS = {
     multiTenant: 'This bot was created as multi-tenant',
     multiTenantHint:
       'Azure no longer offers this for new bots. Turn it on only for one made before August 2025.',
-    enabled: 'On',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect Teams?',
+    disconnectDescription:
+      'Deletes the saved App ID, secret and tenant; the channels’ bindings and their tickets stay. While disconnected, nothing said in Teams is received and no reply reaches it; connecting again asks for them.',
+    disconnected: 'Teams disconnected',
     save: 'Save and connect',
     saved: 'Saved',
     refused:
@@ -1200,7 +1221,11 @@ const enUS = {
     secretSaved: 'Saved; leave empty to keep it',
     corpIdRequired: 'Enter the Corp ID',
     secretRequired: 'Enter the app secret',
-    enabled: 'On',
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect WeChat?',
+    disconnectDescription:
+      'Deletes the saved enterprise ID, secret, and the callback’s token and EncodingAESKey; the customers and their tickets stay. While disconnected, customers’ messages are not received and no reply reaches them; connecting again asks for them, and the callback in WeCom must be verified again.',
+    disconnected: 'WeChat disconnected',
     save: 'Save and connect',
     saved: 'Saved',
     refused: 'WeCom refused this ({{code}}). Check the Corp ID and secret.',
@@ -1846,7 +1871,7 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     channels: 'Channels',
-    feishuGroups: 'Feishu groups',
+    feishuGroups: 'Feishu / Lark',
     slackGroups: 'Slack channels',
     discordGroups: 'Discord channels',
     teamsGroups: 'Teams channels',

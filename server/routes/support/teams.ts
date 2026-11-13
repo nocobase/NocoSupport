@@ -296,6 +296,30 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.delete(
+    '/supportTeams',
+    authenticate,
+    authorization,
+    requireSettings(TEAMS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect the Teams bot',
+      operationId: 'deleteSupportTeams',
+      description:
+        'Deletes the connection: the App ID, the secret and the tenant. The groups, their bindings and their tickets stay; nothing is received or sent until it is connected again, which asks for everything anew. Requires `support.teams` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      await root().transaction(async (connection) => {
+        await connection.query
+          .deleteFrom('supportTeamsApps')
+          .where('id', '=', TEAMS_APP_ID)
+          .execute();
+      });
+      return c.json({ data: appView(undefined) });
+    },
+  );
+
   routes.route(
     '/',
     imGroupRoutes({

@@ -1373,7 +1373,8 @@ const content: DemoContent = {
       description:
         '调度看板是一个列表页，运单表里有 80 万条记录。这周开始越来越明显，其他页面都正常，只有这个看板一直转圈，刷新也没用。',
       priority: 'high',
-      source: 'portal',
+      source: 'feishu',
+      group: 'yunfanSupport',
       tags: ['performance'],
       owner: null,
       createdBy: 'agentB',
@@ -1393,6 +1394,7 @@ const content: DemoContent = {
         {
           at: 1.8,
           kind: 'reply',
+          chat: 'inChannel',
           text: '收到，我们会重点看这个时间段的数据。',
         },
         {
@@ -1419,6 +1421,7 @@ const content: DemoContent = {
         {
           at: 20,
           kind: 'customer',
+          from: 'chensy',
           text: '今天早上比昨天还慢，调度员已经在抱怨了，请问有什么临时办法吗？',
         },
         { at: 20.5, kind: 'participants', add: ['supervisor'] },
@@ -1475,7 +1478,8 @@ const content: DemoContent = {
       description:
         '司机在地下车库出口用移动端签到时，定位会偏出两三公里，人在仓库门口也签不上，只能找调度确认。开到地面之后基本就正常了。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'yunfanSupport',
       tags: ['feature'],
       owner: null,
       createdBy: 'agentB',
@@ -1500,7 +1504,7 @@ const content: DemoContent = {
         {
           at: 24,
           kind: 'customer',
-          text: '主要是两款千元机，系统版本都是安卓 12，已发到您邮箱。',
+          text: '主要是两款千元机，系统版本都是安卓 12，名单和机型整理成表格私信发您了。',
         },
         {
           at: 25,
@@ -1595,7 +1599,8 @@ const content: DemoContent = {
       description:
         '用车申请走的是工作流里的审批，审批人能收到待办，但审批通过以后申请人什么提示都没有。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'yunfanSupport',
       tags: ['workflow'],
       owner: null,
       createdBy: 'agentB',
@@ -2235,7 +2240,8 @@ const content: DemoContent = {
       description:
         '名单已按模板整理好，都是这学期重新分配账号的老师。希望开学前处理完，初始密码请直接发给老师本人。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'qingshiSupport',
       tags: ['auth'],
       owner: null,
       createdBy: 'agentA',
@@ -2250,7 +2256,7 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'customer',
-          text: '有 3 位老师说没收到邮件，名单发您了。',
+          text: '有 3 位老师说没收到邮件，名单私信发您了。',
         },
         {
           at: 3,
@@ -2307,7 +2313,8 @@ const content: DemoContent = {
       description:
         '我们配了一个工作流，在调课时给老师发邮件，通知记录里邮件一直发送失败，提示 SMTP 认证失败，账号密码确认过是对的。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'qingshiSupport',
       tags: ['workflow'],
       owner: null,
       createdBy: 'agentA',
@@ -3534,7 +3541,8 @@ const content: DemoContent = {
       description:
         '考勤机的数据写在一个 SQL Server 里，我们接成了外部数据源，再用定时任务同步到项目协同里。二号项目部有一部分人昨天的记录是空的。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'zhongjianSupport',
       tags: ['datasource', 'workflow'],
       owner: null,
       createdBy: 'agentA',
@@ -3545,22 +3553,25 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
+          chat: 'inChannel',
           text: '宋主任您好，我们在排查考勤同步的工作流，麻烦提供一下缺失的人员名单。',
         },
         {
           at: 2,
           kind: 'customer',
-          text: '是只有二号项目部缺，其他项目部没问题。',
+          from: 'dumeiling',
+          text: '我是行政这边管考勤的，只有二号项目部缺，其他项目部没问题。',
         },
         {
           at: 2.5,
           kind: 'reply',
+          chat: 'failed',
           text: '明白，二号项目部昨天换过考勤机，我们重点查这块。',
         },
         {
           at: 4.5,
           kind: 'customer',
-          text: '名单发您邮箱了，一共 12 个人，今天发工资前要补齐。',
+          text: '名单私信发给李工了，一共 12 个人，今天发工资前要补齐。',
         },
         {
           at: 6,
@@ -3582,7 +3593,8 @@ const content: DemoContent = {
       description:
         '这批施工图单个文件都比较大，已经试过公司网络和手机热点，也换了两台电脑，都是传到快结束时失败。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'zhongjianSupport',
       tags: ['performance'],
       owner: null,
       createdBy: 'agentB',
@@ -3613,6 +3625,7 @@ const content: DemoContent = {
         {
           at: 3.5,
           kind: 'customer',
+          from: 'panzhiyong',
           text: '监理下午四点要图纸，有没有别的办法先传上去？',
         },
         {
@@ -3630,7 +3643,8 @@ const content: DemoContent = {
       description:
         '今年集团的信创检查要求核心系统用国产数据库。想确认达梦能不能用，迁移要怎么做。',
       priority: 'normal',
-      source: 'portal',
+      source: 'feishu',
+      group: 'zhongjianSupport',
       tags: ['deploy'],
       owner: null,
       createdBy: 'agentA',
@@ -3660,7 +3674,8 @@ const content: DemoContent = {
       description:
         '我们的生产环境在内网，在内网的构建机上按升级文档构建新镜像时，依赖和商业插件都下载不下来。',
       priority: 'high',
-      source: 'portal',
+      source: 'feishu',
+      group: 'zhongjianSupport',
       tags: ['deploy'],
       owner: null,
       createdBy: 'agentA',
@@ -5462,6 +5477,51 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       outcome: 'withdrawn',
       submitAt: 0.2,
       decideAt: 1,
+    },
+  ],
+  feishu: { botName: 'NocoBase 技术支持' },
+  imGroups: [
+    {
+      key: 'zhongjianSupport',
+      provider: 'feishu',
+      name: '中建远航 × NocoBase 技术支持',
+      external: true,
+      topic: true,
+      company: 'zhongjian',
+      members: ['songjianhua', 'dumeiling', 'panzhiyong'],
+    },
+    {
+      key: 'yunfanSupport',
+      provider: 'feishu',
+      name: '云帆物流 × NocoBase 技术支持',
+      external: true,
+      topic: true,
+      company: 'yunfan',
+      members: ['chensy', 'linxiao'],
+    },
+    {
+      key: 'qingshiSupport',
+      provider: 'feishu',
+      name: '青石教育 · NocoBase 支持群',
+      external: true,
+      topic: false,
+      company: 'qingshi',
+      members: ['liuyang', 'huanglei'],
+    },
+    {
+      key: 'huaxinOps',
+      provider: 'feishu',
+      name: '华信通信 · NocoBase 运维对接',
+      external: true,
+      topic: false,
+      members: ['fangjunjie'],
+      waiting: [
+        {
+          name: '方俊杰',
+          text: '你好，测试环境今天升级到最新的 Core 之后，审批通过时抄送人收不到通知了，能帮忙看一下吗？',
+          hoursAgo: 5,
+        },
+      ],
     },
   ],
   mailbox: {

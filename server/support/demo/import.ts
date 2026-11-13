@@ -16,6 +16,8 @@ import {
 } from '@nocobase/lifecycle';
 
 import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
+import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
+import { FEISHU_APP_ID } from '../../providers/support-feishu/service.js';
 import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
 import { demoIssue } from '../../providers/support-github/demo-gateway.js';
 import { GITHUB_PLATFORM } from '../../providers/support-github/service.js';
@@ -62,6 +64,15 @@ import type {
   ServiceKey,
   StaffKey,
 } from './content/index.js';
+import {
+  createDemoGroups,
+  type DemoChatThread,
+  type DemoGroup,
+  openedInChat,
+  repliedInChat,
+  repliedToChat,
+  saidInChat,
+} from './im.js';
 import { DEMO_LOGOS } from './logos.js';
 import {
   addedByMail,
@@ -269,6 +280,16 @@ export interface DemoImportContext {
   readonly studioConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
+  /**
+   * The channel's own account the demo's Feishu connection needs, made outside any transaction; its id, or nothing when
+   * the installation has a Feishu connection already or could not keep the demo's secret.
+   */
+  readonly feishuAccount?: () => Promise<string | null>;
+  /** Makes the demo's Feishu connection with that account, inside the import's transaction; its id, or nothing. */
+  readonly feishuConnection?: (
+    connection: DatabaseConnection,
+    input: { readonly serviceUserId: string; readonly botName: string },
+  ) => Promise<string | null>;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -339,6 +360,41 @@ export async function importDemo(
     ),
   );
   const threads = new Map<string, DemoThread>();
+
+  // Before the tickets too: those from a group came through the Feishu connection, the demo's where there was none.
+  const feishuAccount = context.feishuAccount
+    ? await context.feishuAccount()
+    : null;
+  if (feishuAccount && context.feishuConnection)
+    await database.transaction(async (connection) => {
+      const id = await context.feishuConnection!(connection, {
+        serviceUserId: feishuAccount,
+        botName: content.feishu.botName,
+      });
+      if (id) await track(connection, 'supportFeishuApps', [id]);
+    });
+  const feishuApp = await database
+    .connection()
+    .query.selectFrom('supportFeishuApps')
+    .select(['serviceUserId', 'botOpenId', 'botName'])
+    .where('id', '=', FEISHU_APP_ID)
+    .executeTakeFirst();
+  const groups = await database.transaction((connection) =>
+    createDemoGroups(connection, {
+      content,
+      companies,
+      contacts,
+      now: context.now,
+      bot: {
+        openId: str(feishuApp?.botOpenId) || DEMO_FEISHU_BOT_OPEN_ID,
+        name: str(feishuApp?.botName) || content.feishu.botName,
+      },
+    }),
+  );
+  // A ticket from a group is created by the channel's account, as the channel creates one; without a connection, by
+  // the demo's supervisor.
+  const chatActor =
+    str(feishuApp?.serviceUserId) || staff.get('supervisor')!.userId;
   await context.progress(25);
 
   const tickets = new Map<string, string>();
@@ -353,6 +409,8 @@ export async function importDemo(
         portalUsers,
         mailbox,
         threads,
+        groups,
+        chatActor,
       }),
     );
     tickets.set(ticket.key, id);
@@ -1147,6 +1205,9 @@ interface TicketRefs {
   /** The demo mailbox, and each email ticket's mail so far. */
   mailbox: Row;
   threads: Map<string, DemoThread>;
+  /** The demo's chat groups, and the account a group's tickets are created and taken in by. */
+  groups: Map<string, DemoGroup>;
+  chatActor: string;
 }
 
 async function substatusId(
@@ -1191,6 +1252,8 @@ async function createDemoTicket(
       : undefined;
   const userOf = (key: StaffKey) => refs.staff.get(key)!.userId;
   const tags = refs.tags;
+  const group = ticket.group ? refs.groups.get(ticket.group) : undefined;
+  const inChat = ticket.source === 'feishu' && Boolean(group);
   const { id } = await createTicket(
     connection,
     context.runtime,
@@ -1203,14 +1266,27 @@ async function createDemoTicket(
       tagIds: ticket.tags.map((key) => tags.get(key)!).filter(Boolean),
       ownerId: ticket.owner ? userOf(ticket.owner) : null,
       source:
-        ticket.source === 'email' ? 'email' : portalUser ? 'portal' : 'manual',
+        ticket.source === 'email' || ticket.source === 'feishu'
+          ? ticket.source
+          : portalUser
+            ? 'portal'
+            : 'manual',
     },
-    portalUser ?? userOf(ticket.createdBy),
+    portalUser ?? (inChat ? refs.chatActor : userOf(ticket.createdBy)),
     {
       now: created,
       // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
       autoAssign: false,
       agents: false,
+      // A ticket from a group was opened by its customer's topic, as the channel records it.
+      ...(inChat
+        ? {
+            createdBy: {
+              type: 'customer' as const,
+              id: str(contact.userId) || null,
+            },
+          }
+        : {}),
       // A ticket from mail was made as the support mailbox makes one: created by its customer when it went in on its
       // own, by the colleague who made it a ticket by hand otherwise.
       ...(ticket.source === 'email'
@@ -1269,6 +1345,19 @@ async function createDemoTicket(
     });
     refs.threads.set(ticket.key, thread);
   }
+  // A ticket from a group came from its contact's topic there, which is its description, as the channel writes it.
+  let chat: DemoChatThread | undefined;
+  if (inChat)
+    chat = await openedInChat(connection, {
+      group: group!,
+      ticketId: id,
+      number: Number((await ticketRow(connection, id)).number),
+      contactKey: ticket.contact,
+      contactName: str(contact.name),
+      text: ticket.description,
+      at: created,
+      language: context.content.language,
+    });
   let owner = ticket.owner;
   let participants: string[] = [];
   for (const step of ticket.steps) {
@@ -1276,13 +1365,58 @@ async function createDemoTicket(
     context.setClock(at);
     const by = step.by ?? owner ?? ticket.createdBy;
     const viaMail = Boolean(thread && step.kind === 'customer' && step.viaMail);
-    const entryId = await runStep(connection, context, id, step, {
-      at,
-      actorId: userOf(by),
-      portalUser,
-      contactUser: refs.portalUsers.get(ticket.contact),
-      viaMail,
-    });
+    // In a group, whoever writes is named by the channel: another member than the ticket's contact signs their words,
+    // and a colleague answering in the group itself is taken in by the channel's account.
+    const writer =
+      chat && step.kind === 'customer' && step.from
+        ? refs.contacts.get(step.from)
+        : undefined;
+    const inChannel = Boolean(
+      chat && step.kind === 'reply' && step.chat === 'inChannel',
+    );
+    const entryId = await runStep(
+      connection,
+      context,
+      id,
+      writer && step.kind === 'customer'
+        ? { ...step, text: `${str(writer.name)}：${step.text}` }
+        : step,
+      {
+        at,
+        actorId: inChannel ? refs.chatActor : userOf(by),
+        portalUser,
+        contactUser: refs.portalUsers.get(
+          step.kind === 'customer' && step.from ? step.from : ticket.contact,
+        ),
+        viaMail: viaMail || Boolean(chat && step.kind === 'customer'),
+        inChat: Boolean(chat),
+      },
+    );
+    if (chat && entryId && step.kind === 'customer')
+      await saidInChat(connection, chat, {
+        ticketId: id,
+        entryId,
+        senderKey: step.from ?? ticket.contact,
+        senderName: str((writer ?? contact).name),
+        text: step.text,
+        at,
+      });
+    if (chat && entryId && step.kind === 'reply')
+      await (inChannel
+        ? repliedInChat(connection, chat, {
+            ticketId: id,
+            entryId,
+            name: refs.staff.get(by)!.name,
+            text: step.text,
+            at,
+          })
+        : repliedToChat(connection, chat, {
+            ticketId: id,
+            entryId,
+            text: step.text,
+            at,
+            failed: step.chat === 'failed',
+          }));
     if (thread && entryId && step.kind === 'customer' && viaMail) {
       const row = await ticketRow(connection, id);
       await addedByMail(connection, {
@@ -1417,8 +1551,13 @@ async function runStep(
     portalUser: string | undefined;
     /** The contact's portal account, if they have one. */
     contactUser: string | undefined;
-    /** A customer message that came by mail on an email ticket: the customer's own, not recorded by a colleague. */
+    /**
+     * A customer message the customer wrote where it came, not recorded by a colleague: by mail on an email ticket, in
+     * the group on a ticket from one.
+     */
     viaMail?: boolean;
+    /** The ticket came from a group, where its replies go. */
+    inChat?: boolean;
   },
 ): Promise<string | undefined> {
   const { at, actorId } = who;
@@ -1448,8 +1587,9 @@ async function runStep(
         content: step.text,
         customerVisible: false,
       });
-      // As the entries route has it: a ticket the portal does not show has no reply, and a note is the response.
-      if (!who.portalUser) {
+      // As the entries route has it: a ticket the portal does not show has no reply, and a note is the response. A
+      // ticket from a group is answered in the group.
+      if (!who.portalUser && !who.inChat) {
         const row = await ticketRow(connection, ticketId);
         const changes = slaOnReply(slaPolicyOfRow(row), slaRecordOf(row), at);
         await recordEndedNextResponse(connection, row, at);

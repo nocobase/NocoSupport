@@ -399,6 +399,34 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.delete(
+    '/supportWhatsapp',
+    authenticate,
+    authorization,
+    requireSettings(WHATSAPP_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect the WhatsApp number',
+      operationId: 'deleteSupportWhatsapp',
+      description:
+        'Deletes the connection: the access token, the app secret, the number, the business account and its templates. The groups, their bindings and their tickets stay; nothing is received or sent until it is connected again, which asks for everything anew. Requires `support.whatsapp` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      await root().transaction(async (connection) => {
+        await connection.query
+          .deleteFrom('supportWhatsappTemplates')
+          .allowAllRows()
+          .execute();
+        await connection.query
+          .deleteFrom('supportWhatsappApps')
+          .where('id', '=', WHATSAPP_APP_ID)
+          .execute();
+      });
+      return c.json({ data: appView(undefined) });
+    },
+  );
+
   routes.route(
     '/',
     imGroupRoutes({

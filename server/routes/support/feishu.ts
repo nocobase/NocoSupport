@@ -18,6 +18,7 @@ import {
 } from '../../providers/support-feishu/gateway.js';
 import {
   FEISHU_APP_ID,
+  FEISHU_DISCONNECTED,
   type SupportFeishuService,
 } from '../../providers/support-feishu/service.js';
 import { FEISHU_SETTINGS } from '../../support/resources.js';
@@ -50,6 +51,10 @@ const AppView = z
     domain: z.enum(['feishu', 'lark']),
     enabled: z.boolean(),
     botName: z.string().nullable(),
+    demo: z.boolean().meta({
+      description:
+        'The demo dataset’s connection, which plays Feishu without reaching it; saving an app of one’s own replaces it.',
+    }),
     connection: z.object({
       state: z.enum(['off', 'connecting', 'connected', 'error']),
       error: z.string().nullable(),
@@ -69,13 +74,14 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<SupportEnv>();
 
-  // Disconnected, the app keeps its id and its service account but no secret: connecting again asks for the secret.
+  // Disconnected, the app keeps only its service account: connecting again asks for the id and the secret.
   const appView = (app: Row | undefined) => ({
     configured: Boolean(app?.appSecret),
-    appId: app ? str(app.appId) : null,
+    appId: app?.appId ? str(app.appId) : null,
     domain: (app ? str(app.domain) : 'feishu') as FeishuDomain,
     enabled: Boolean(app?.enabled),
     botName: app?.botName ? str(app.botName) : null,
+    demo: Boolean(app?.appSecret) && feishu().isDemoApp(app!),
     connection: feishu().connectionStatus,
   });
 
@@ -153,7 +159,12 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
         bot = await (
           credentials
             ? service.gatewayFor(credentials)
-            : service.savedGateway(sealed, input.appId, input.domain)
+            : service.savedGateway(
+                sealed,
+                input.appId,
+                input.domain,
+                existing?.botName ? str(existing.botName) : null,
+              )
         ).bot();
       } catch (error) {
         if (!(error instanceof FeishuApiError)) throw error;
@@ -213,14 +224,14 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
       summary: 'Disconnect the Feishu app',
       operationId: 'deleteSupportFeishu',
       description:
-        'Closes the connection and deletes the saved secret; the App ID, the groups and their tickets stay. Nothing is received or sent until the app is connected again with its secret. Requires `support.feishu` `update`.',
+        'Closes the connection and clears what it was connected with: the App ID, the secret, the domain and the bot. The groups and their tickets stay, and so does the channel’s service account, which a later connection reuses. Nothing is received or sent until an app is connected again. Requires `support.feishu` `update`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
       const service = feishu();
       await root()
         .query.updateTable('supportFeishuApps')
-        .set({ appSecret: '', enabled: false, updatedAt: new Date() })
+        .set(FEISHU_DISCONNECTED)
         .where('id', '=', FEISHU_APP_ID)
         .execute();
       service.disconnect();

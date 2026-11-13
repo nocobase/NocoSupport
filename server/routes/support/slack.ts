@@ -202,6 +202,31 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  routes.delete(
+    '/supportSlack',
+    authenticate,
+    authorization,
+    requireSettings(SLACK_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Disconnect the Slack app',
+      operationId: 'deleteSupportSlack',
+      description:
+        'Deletes the connection: the bot and app tokens, the bot and the workspace it was in. The groups, their bindings and their tickets stay; nothing is received or sent until it is connected again, which asks for everything anew. Requires `support.slack` `update`.',
+      responses: { '200': dataResponse(AppView), ...apiErrorResponses },
+    }),
+    async (c) => {
+      await root().transaction(async (connection) => {
+        await connection.query
+          .deleteFrom('supportSlackApps')
+          .where('id', '=', SLACK_APP_ID)
+          .execute();
+      });
+      slack().disconnect();
+      return c.json({ data: appView(undefined) });
+    },
+  );
+
   routes.route(
     '/',
     imGroupRoutes({

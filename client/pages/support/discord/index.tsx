@@ -16,10 +16,10 @@ import {
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
+import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -96,7 +96,8 @@ function AppForm({
   const toaster = useToaster();
   const [botToken, setBotToken] = useState('');
   const [staffRoles, setStaffRoles] = useState(app.staffRoleIds.join(', '));
-  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  // Disconnecting deletes the connection, and connecting asks for everything again.
+  const [disconnecting, setDisconnecting] = useState(false);
   const [errors, setErrors] = useState<{
     botToken?: string;
     staffRoles?: string;
@@ -133,7 +134,7 @@ function AppForm({
         json: {
           ...(botToken ? { botToken } : {}),
           staffRoleIds,
-          enabled,
+          enabled: true,
         },
       });
       setBotToken('');
@@ -219,17 +220,6 @@ function AppForm({
               ]}
             />
           </Field>
-          <Field orientation='horizontal'>
-            <Switch
-              id={`${FORM_ID}-enabled`}
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
-              {t('discord.enabled')}
-            </FieldLabel>
-          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
@@ -237,15 +227,40 @@ function AppForm({
             <FieldError errors={[{ message: app.connection.error }]} />
           ) : null}
           {editable ? (
-            <div>
+            <div className='flex flex-wrap gap-2'>
               <Button type='submit' disabled={busy}>
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('discord.save')}
               </Button>
+              {app.configured ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='text-destructive hover:text-destructive'
+                  disabled={busy}
+                  onClick={() => setDisconnecting(true)}
+                >
+                  {t('discord.disconnect')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </FieldGroup>
       </form>
+      <DeleteDialog
+        open={disconnecting}
+        onOpenChange={setDisconnecting}
+        target={{ name: t('discord.title'), path: 'supportDiscord' }}
+        title={() => t('discord.disconnectTitle')}
+        description={t('discord.disconnectDescription')}
+        success={() => t('discord.disconnected')}
+        actionLabel={t('discord.disconnect')}
+        onDeleted={() => {
+          setDisconnecting(false);
+          onSaved();
+        }}
+        onUncertain={onSaved}
+      />
       {app.inviteUrl ? (
         <Field>
           <FieldLabel>{t('discord.invite')}</FieldLabel>

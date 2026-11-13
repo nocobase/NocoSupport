@@ -20,10 +20,10 @@ import {
 import { Input } from '#components/ui/input';
 import { ChannelTile } from '../channels/channel-tile.js';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
+import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -142,7 +142,8 @@ function AppForm({
   const [wabaId, setWabaId] = useState(app.wabaId ?? '');
   const [accessToken, setAccessToken] = useState('');
   const [appSecret, setAppSecret] = useState('');
-  const [enabled, setEnabled] = useState(app.configured ? app.enabled : true);
+  // Disconnecting deletes the connection, and connecting asks for everything again.
+  const [disconnecting, setDisconnecting] = useState(false);
   const [errors, setErrors] = useState<{
     phoneNumberId?: string;
     accessToken?: string;
@@ -180,7 +181,7 @@ function AppForm({
           wabaId: wabaId.trim(),
           ...(accessToken ? { accessToken } : {}),
           ...(appSecret ? { appSecret } : {}),
-          enabled,
+          enabled: true,
         },
       });
       setAccessToken('');
@@ -293,30 +294,44 @@ function AppForm({
               />
             </Field>
           ))}
-          <Field orientation='horizontal'>
-            <Switch
-              id={`${FORM_ID}-enabled`}
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor={`${FORM_ID}-enabled`}>
-              {t('whatsapp.enabled')}
-            </FieldLabel>
-          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
           {editable ? (
-            <div>
+            <div className='flex flex-wrap gap-2'>
               <Button type='submit' disabled={busy}>
                 {busy ? <Spinner data-icon='inline-start' /> : null}
                 {t('whatsapp.save')}
               </Button>
+              {app.configured ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='text-destructive hover:text-destructive'
+                  disabled={busy}
+                  onClick={() => setDisconnecting(true)}
+                >
+                  {t('whatsapp.disconnect')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </FieldGroup>
       </form>
+      <DeleteDialog
+        open={disconnecting}
+        onOpenChange={setDisconnecting}
+        target={{ name: t('whatsapp.title'), path: 'supportWhatsapp' }}
+        title={() => t('whatsapp.disconnectTitle')}
+        description={t('whatsapp.disconnectDescription')}
+        success={() => t('whatsapp.disconnected')}
+        actionLabel={t('whatsapp.disconnect')}
+        onDeleted={() => {
+          setDisconnecting(false);
+          onSaved();
+        }}
+        onUncertain={onSaved}
+      />
     </section>
   );
 }

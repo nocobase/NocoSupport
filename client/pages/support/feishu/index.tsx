@@ -5,9 +5,11 @@ import { type ReactElement, useEffect, useState } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -167,6 +169,11 @@ function AppForm({
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('feishu.connection')}</h2>
         <ConnectionBadge state={app.connection.state} />
+        {app.demo ? (
+          <StatusBadge size='sm' tone='info'>
+            {t('feishu.demo')}
+          </StatusBadge>
+        ) : null}
         {app.botName ? (
           <span className='text-sm text-muted-foreground'>
             {t('feishu.bot', { name: app.botName })}
@@ -182,6 +189,9 @@ function AppForm({
         }}
       >
         <FieldGroup className={twoColumnFields}>
+          {app.demo ? (
+            <FieldDescription>{t('feishu.demoHint')}</FieldDescription>
+          ) : null}
           <Field data-invalid={Boolean(errors.appId)}>
             <FieldLabel htmlFor={`${FORM_ID}-id`}>
               {t('feishu.appId')}

@@ -130,9 +130,7 @@ it('keeps a saved secret unless a new one is typed, and says when Feishu refuses
 
 it('only a manager may change the connection; the groups are on the group chats page', async () => {
   await setup(reader, connected, [waitingGroup]);
-  expect(
-    await screen.findByRole('button', { name: 'Open Feishu groups' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Manage' })).toBeTruthy();
   expect(screen.queryByText('客户群')).toBeNull();
   expect(screen.getByLabelText(/App ID/)).toHaveProperty('disabled', true);
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();

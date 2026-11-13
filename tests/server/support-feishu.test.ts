@@ -429,21 +429,25 @@ test('only who may manage it connects Feishu; credentials are checked and the se
     .executeTakeFirstOrThrow();
   expect(after.appSecret).not.toBeNull();
 
-  // Disconnecting deletes the secret and keeps the App ID: connecting again asks for the secret.
+  // Disconnecting clears the connection: connecting again asks for the App ID and the secret.
   expect((await send(w.agent, 'DELETE', '/supportFeishu')).status).toBe(403);
   const disconnected = await send(w.lead, 'DELETE', '/supportFeishu');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
     configured: false,
-    appId: 'cli_test',
+    appId: null,
+    domain: 'feishu',
     enabled: false,
+    botName: null,
     connection: { state: 'off' },
   });
   const cleared = await connection.query
     .selectFrom('supportFeishuApps')
-    .select('appSecret')
+    .select(['appSecret', 'appId', 'botName', 'serviceUserId'])
     .executeTakeFirstOrThrow();
-  expect(cleared.appSecret).toBe('');
+  expect(cleared).toMatchObject({ appSecret: '', appId: '', botName: null });
+  // The channel's account stays, for the next connection to create tickets as.
+  expect(cleared.serviceUserId).toBeTruthy();
   const withoutSecret = await send(w.lead, 'PUT', '/supportFeishu', {
     appId: 'cli_test',
     domain: 'feishu',

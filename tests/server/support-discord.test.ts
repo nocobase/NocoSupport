@@ -449,6 +449,20 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
       })
     ).status,
   ).toBe(200);
+
+  // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
+  expect((await send(w.agent, 'DELETE', '/supportDiscord')).status).toBe(403);
+  const disconnected = await send(w.lead, 'DELETE', '/supportDiscord');
+  expect(disconnected.status).toBe(200);
+  expect(disconnected.body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  expect(
+    (await send(w.lead, 'GET', '/supportDiscord')).body.data,
+  ).toMatchObject({
+    configured: false,
+  });
 });
 
 test('a mention waits for a binding, then opens a ticket and a thread on that message; chatter is not stored', async ({

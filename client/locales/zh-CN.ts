@@ -24,8 +24,9 @@ const zhCN: AppResource = {
         sendFiles: '把回复的附件发到群里',
         keepFiles: '把群里的图片和文件存进工单（外部群不支持）',
         receive: '接收消息',
-        botAdded: '机器人进群：拉进群后群马上出现在飞书群聊里',
-        disbanded: '解散群：群解散后自动从飞书群聊里移除',
+        botAdded:
+          '机器人进群：拉进群后群马上出现在“服务 > 渠道 > 飞书 / Lark”里',
+        disbanded: '解散群：群解散后自动从“服务 > 渠道 > 飞书 / Lark”里移除',
         chatUpdated: '群配置修改：群改名后，这里的群名跟着更新',
       },
       credentials:
@@ -38,7 +39,7 @@ const zhCN: AppResource = {
         '先建客户群，暂时只拉你们自己的同事。创建群组时**群模式**选**话题**：群里的发言都在话题里，客户不会把补充内容误发到工单话题之外，客户发新话题也不用 @机器人 就会开工单。',
       group:
         '把机器人拉进群：在群设置的“群机器人”里点“添加机器人”，选这个应用。',
-      bind: '群会出现在“服务 > 渠道 > 飞书群聊”里，给它绑定公司，默认联系人可选。',
+      bind: '群会出现在“服务 > 渠道 > 飞书 / Lark”里，给它绑定公司，默认联系人可选。',
       invite: '绑定好以后，再邀请客户进群：客户一开口就能开工单。',
     },
     slack: {
@@ -144,13 +145,16 @@ const zhCN: AppResource = {
     disconnect: '断开连接',
     disconnectTitle: '断开飞书 / Lark 连接？',
     disconnectDescription:
-      '将关闭连接并删除已保存的 App Secret，群的绑定和已有工单保留。断开期间群里的消息收不到，工单的回复也发不出去，重新连接时需要再填一次 App Secret。',
+      '将关闭连接并清空 App ID 和 App Secret，群的绑定和已有工单保留。断开期间群里的消息收不到，工单的回复也发不出去，重新连接时需要重新填写 App ID 和 App Secret。',
     disconnected: '已断开飞书 / Lark 连接',
     refused:
       '飞书 / Lark 拒绝了这组凭据（错误码 {{code}}），请检查 App ID 和 App Secret，以及选的版本是否正确。',
     unreachable: '这台服务器连不上飞书 / Lark，请检查网络。',
     secretsNotConfigured: '应用没有配置主密钥，无法保存 App Secret。',
     bot: '机器人：{{name}}',
+    demo: '演示',
+    demoHint:
+      '这是演示数据的连接，不会访问飞书：演示群里的回复只记为已发出，不会真的发送。填入自己应用的 App ID 和 App Secret 并保存，就会换成真实连接。',
     groups: '群',
     groupsHint:
       '把机器人拉进群，群就会出现在这里；绑定公司后才会建工单，之前的消息会保留。',
@@ -198,7 +202,7 @@ const zhCN: AppResource = {
     },
     groupsElsewhere:
       '在“服务 > 渠道 > {{entry}}”里管理：绑定公司、移除、重试处理失败的消息。',
-    openGroups: '打开{{entry}}',
+    openGroups: '去管理',
     waiting: '{{count}} 条等待绑定',
     failed: '{{count}} 条处理失败',
     bind: '绑定',
@@ -308,7 +312,11 @@ const zhCN: AppResource = {
     phoneNumberIdRequired: '请填写电话号码 ID',
     accessTokenRequired: '请填写访问令牌',
     appSecretRequired: '请填写 App Secret',
-    enabled: '开启',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 WhatsApp 连接？',
+    disconnectDescription:
+      '将删除已保存的号码、访问令牌、应用密钥和消息模板，客户和已有工单保留。断开期间客户的消息收不到，工单的回复也发不出去，重新连接时需要重新填写。',
+    disconnected: '已断开 WhatsApp 连接',
     save: '保存并连接',
     saved: '已保存',
     refused: 'Meta 拒绝了这个号码或令牌（{{code}}），请检查后重试。',
@@ -501,7 +509,11 @@ const zhCN: AppResource = {
     tokenSaved: '已保存，不修改请留空',
     botTokenRequired: '请填写 Bot Token',
     appTokenRequired: '请填写 App-Level Token',
-    enabled: '开启',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 Slack 连接？',
+    disconnectDescription:
+      '将删除已保存的两个令牌，频道的绑定和已有工单保留。断开期间频道里的消息收不到，工单的回复也发不出去，重新连接时需要重新填写令牌。',
+    disconnected: '已断开 Slack 连接',
     save: '保存并连接',
     saved: '已保存',
     refused: 'Slack 拒绝了 {{field}}（{{code}}），请检查后重试。',
@@ -525,7 +537,11 @@ const zhCN: AppResource = {
     staffRolesHint:
       '填身份组 ID，用逗号分隔。持有这些身份组的人在工单子区里说的话记为内部备注。Discord 本身分不出同事和客户，留空时所有人都算客户。要复制 ID，在 Discord 里打开开发者模式，再右键点身份组。',
     staffRolesInvalid: '身份组 ID 是 17 到 20 位数字',
-    enabled: '开启',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 Discord 连接？',
+    disconnectDescription:
+      '将删除已保存的 Bot Token 和客服角色，频道的绑定和已有工单保留。断开期间频道里的消息收不到，工单的回复也发不出去，重新连接时需要重新填写。',
+    disconnected: '已断开 Discord 连接',
     save: '保存并连接',
     saved: '已保存',
     refused: 'Discord 拒绝了这个 Token（{{code}}），请检查后重试。',
@@ -558,7 +574,11 @@ const zhCN: AppResource = {
     multiTenant: '这个机器人是按多租户创建的',
     multiTenantHint:
       'Azure 已不再为新机器人提供这个类型。只有 2025 年 8 月之前创建的才打开。',
-    enabled: '开启',
+    disconnect: '断开连接',
+    disconnectTitle: '断开 Teams 连接？',
+    disconnectDescription:
+      '将删除已保存的 App ID、密钥和租户，频道的绑定和已有工单保留。断开期间 Teams 里的消息收不到，工单的回复也发不出去，重新连接时需要重新填写。',
+    disconnected: '已断开 Teams 连接',
     save: '保存并连接',
     saved: '已保存',
     refused: '微软拒绝了这次登录（{{code}}），请检查 ID、密码和租户。',
@@ -1138,7 +1158,11 @@ const zhCN: AppResource = {
     secretSaved: '已保存，不修改请留空',
     corpIdRequired: '请填写企业 ID',
     secretRequired: '请填写应用 Secret',
-    enabled: '开启',
+    disconnect: '断开连接',
+    disconnectTitle: '断开微信客服连接？',
+    disconnectDescription:
+      '将删除已保存的企业 ID、Secret 和回调的 Token、EncodingAESKey，客户和已有工单保留。断开期间客户的消息收不到，工单的回复也发不出去，重新连接时需要重新填写，企业微信后台的回调也要重新验证。',
+    disconnected: '已断开微信客服连接',
     save: '保存并连接',
     saved: '已保存',
     refused: '企业微信拒绝了这次请求（{{code}}），请检查企业 ID 和 Secret。',
@@ -1705,7 +1729,7 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     channels: '渠道',
-    feishuGroups: '飞书群聊',
+    feishuGroups: '飞书 / Lark',
     slackGroups: 'Slack 频道',
     discordGroups: 'Discord 频道',
     teamsGroups: 'Teams 频道',

@@ -31,6 +31,12 @@ import {
   type FeishuMention,
 } from './content.js';
 import {
+  DEMO_FEISHU_APP_ID,
+  DEMO_FEISHU_BOT_OPEN_ID,
+  DEMO_FEISHU_SECRET,
+  DemoFeishuGateway,
+} from './demo-gateway.js';
+import {
   FEISHU_UNREACHABLE,
   FeishuApiError,
   FeishuGateway,
@@ -43,6 +49,18 @@ import {
 
 export const FEISHU_SECRET_PURPOSE = 'support.feishu';
 export const FEISHU_APP_ID = 'default';
+/**
+ * What a disconnected app keeps of its connection: nothing but its row, whose service account a later connection
+ * reuses, so the tickets it created stay created by the same account.
+ */
+export const FEISHU_DISCONNECTED = {
+  appId: '',
+  appSecret: '',
+  domain: 'feishu',
+  enabled: false,
+  botOpenId: null,
+  botName: null,
+} as const;
 const NAMES_FOR_MS = 10 * 60_000;
 /** What Feishu answers a reply into a topic closed in Feishu (seen in November 2026; its documentation does not list it). */
 const TOPIC_CLOSED_CODE = '230019';
@@ -109,8 +127,14 @@ export class SupportFeishuService extends ImChannelService {
     return this.secrets.seal(secret, this.sealOptions());
   }
 
-  gatewayFor(credentials: FeishuCredentials): FeishuGateway {
-    return new FeishuGateway(credentials, this.options.baseUrl);
+  /** The demo's connection plays Feishu without reaching it, whatever id and domain it is saved with. */
+  gatewayFor(
+    credentials: FeishuCredentials,
+    botName?: string | null,
+  ): FeishuGateway {
+    return credentials.appSecret === DEMO_FEISHU_SECRET
+      ? new DemoFeishuGateway(botName ?? DEMO_FEISHU_APP_ID)
+      : new FeishuGateway(credentials, this.options.baseUrl);
   }
 
   /** A gateway with the secret already saved, for checking a changed id or domain against it. */
@@ -118,12 +142,69 @@ export class SupportFeishuService extends ImChannelService {
     sealed: string,
     appId: string,
     domain: FeishuDomain,
+    botName?: string | null,
   ): FeishuGateway {
-    return this.gatewayFor({
-      appId,
-      domain,
-      appSecret: this.secrets.open(sealed, this.sealOptions()),
-    });
+    return this.gatewayFor(
+      {
+        appId,
+        domain,
+        appSecret: this.secrets.open(sealed, this.sealOptions()),
+      },
+      botName,
+    );
+  }
+
+  /** Whether this is the demo dataset's connection, whose secret is the placeholder. */
+  isDemoApp(app: Row): boolean {
+    try {
+      return (
+        this.secrets.open(str(app.appSecret), this.sealOptions()) ===
+        DEMO_FEISHU_SECRET
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The demo dataset's connection, made inside its import when the installation has none, or has one disconnected:
+   * the placeholder secret, a made-up app and bot, and the channel's own account (the disconnected app's, or one the
+   * import made). Its id; nothing when a connection is there, or when the application cannot seal a secret.
+   */
+  async createDemoConnection(
+    connection: DatabaseConnection,
+    input: { readonly serviceUserId: string; readonly botName: string },
+  ): Promise<string | null> {
+    if (!this.canSeal) return null;
+    const existing = await connection.query
+      .selectFrom('supportFeishuApps')
+      .select('appSecret')
+      .where('id', '=', FEISHU_APP_ID)
+      .executeTakeFirst();
+    if (existing?.appSecret) return null;
+    const now = new Date();
+    const values = {
+      appId: DEMO_FEISHU_APP_ID,
+      appSecret: this.seal(DEMO_FEISHU_SECRET),
+      domain: 'feishu',
+      enabled: true,
+      botOpenId: DEMO_FEISHU_BOT_OPEN_ID,
+      botName: input.botName,
+      serviceUserId: input.serviceUserId,
+      updatedAt: now,
+    };
+    if (existing)
+      await connection.query
+        .updateTable('supportFeishuApps')
+        .set(values)
+        .where('id', '=', FEISHU_APP_ID)
+        .execute();
+    else
+      await connection.query
+        .insertInto('supportFeishuApps')
+        .values({ id: FEISHU_APP_ID, createdAt: now, ...values })
+        .execute();
+    return FEISHU_APP_ID;
   }
 
   async app(): Promise<Row | undefined> {
@@ -140,11 +221,17 @@ export class SupportFeishuService extends ImChannelService {
     if (this.gateway?.key !== key)
       this.gateway = {
         key,
-        value: this.gatewayFor({
-          appId: str(app.appId),
-          appSecret: this.secrets.open(str(app.appSecret), this.sealOptions()),
-          domain: str(app.domain) as FeishuDomain,
-        }),
+        value: this.gatewayFor(
+          {
+            appId: str(app.appId),
+            appSecret: this.secrets.open(
+              str(app.appSecret),
+              this.sealOptions(),
+            ),
+            domain: str(app.domain) as FeishuDomain,
+          },
+          str(app.botName),
+        ),
       };
     return this.gateway.value;
   }
@@ -213,7 +300,7 @@ export class SupportFeishuService extends ImChannelService {
   /** The group's name as Feishu says it, read at most every ten minutes; as a ticket of it is opened, say. */
   override async refreshGroup(chatId: string): Promise<void> {
     const app = await this.app();
-    if (!app?.enabled) return;
+    if (!app?.enabled || (await this.isDemoChat(chatId))) return;
     await this.chatInfo(app, chatId);
   }
 
