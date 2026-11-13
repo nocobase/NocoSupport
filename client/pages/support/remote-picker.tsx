@@ -53,6 +53,8 @@ function groupOptions(
 /** A record that may have a short code to read apart from its name, such as a ticket's number. */
 export interface CodedOption extends Named {
   readonly code?: string;
+  /** A mark after the code, before the name, such as the integration a task follows. */
+  readonly lead?: ReactNode;
   /** What qualifies it at the row's end in the list, such as a status. */
   readonly trailing?: ReactNode;
 }
@@ -78,6 +80,7 @@ function OptionText({ item }: { readonly item: CodedOption }): ReactElement {
           {item.code}
         </span>
       ) : null}
+      {item.lead}
       <span className='min-w-0 truncate'>{item.name}</span>
     </>
   );

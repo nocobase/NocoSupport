@@ -34,6 +34,7 @@ import TasksPage from '../../client/pages/support/tasks/index.js';
 import TaskListPage from '../../client/pages/support/tasks/list.js';
 import MyTasksTab from '../../client/pages/support/tasks/my-tasks.js';
 import LinkTicketPage from '../../client/pages/support/tasks/link-ticket.js';
+import LinkTaskPage from '../../client/pages/support/tasks/link-task.js';
 import NewTaskPage from '../../client/pages/support/tasks/new.js';
 import { TicketTasksCard } from '../../client/pages/support/tasks/ticket-card.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
@@ -173,6 +174,14 @@ const api = vi.fn((call: ApiCall) => {
     return entriesAnswer();
   if (call.method === 'POST' && call.path === 'tasks/k-1/entries')
     return postNote(call);
+  if (call.method === 'GET' && call.path === 'taskOptions')
+    return {
+      data: [
+        { ...summary, id: 'k-2', number: 2002, title: 'Second task' },
+        { ...summary, id: 'k-3', number: 2003, title: 'Third task' },
+      ],
+      meta: { total: 2 },
+    };
   if (call.method === 'GET' && call.path === 'taskTicketOptions')
     return {
       data: [
@@ -289,6 +298,21 @@ function Pages() {
           <Route path='tasks/:taskId' element={<TaskPage />} />
         </Route>
         <Route path='/card-focus' element={<FocusHarness />} />
+        {/* Link existing task, over a ticket page that hands it the ticket. */}
+        <Route
+          path='/ticket-page'
+          element={
+            <Outlet
+              context={{
+                ticket: { id: 't-1', number: 18, title: 'Export' },
+                reload: () => undefined,
+                focusTask: () => undefined,
+              }}
+            />
+          }
+        >
+          <Route path='link-task' element={<LinkTaskPage />} />
+        </Route>
         <Route path='/my-tickets/tasks' element={<MyTasksTab />} />
         {/* A company's Tasks tab, under the record page that hands it the company. */}
         <Route
@@ -1852,6 +1876,44 @@ describe('task page', () => {
     expect(
       await within(dialog).findByText(
         new RegExp(`#22.*${enUS.tasks.error.ticketDenied}`, 'u'),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('links several existing tasks to a ticket at once, and keeps the ones refused picked with why', async () => {
+    const linked: string[] = [];
+    linkToTicket = (call) => {
+      linked.push(call.path);
+      return call.path.endsWith('/k-3')
+        ? apiError(403, 'TICKET_HANDLE_DENIED')
+        : { data: { ...summary, id: 'k-2', number: 2002 } };
+    };
+    await render('/ticket-page/link-task');
+    const dialog = await screen.findByRole('dialog');
+    const picker = within(dialog).getByRole('combobox', {
+      name: enUS.tickets.tasks.task,
+    });
+    await userEvent.click(picker);
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Second task/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Third task/u }),
+    );
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.tasks.links.confirm }),
+    );
+    await waitFor(() =>
+      expect(linked).toEqual([
+        'tickets/t-1/tasks/k-2',
+        'tickets/t-1/tasks/k-3',
+      ]),
+    );
+    // The one refused stays picked, with why.
+    expect(
+      await within(dialog).findByText(
+        new RegExp(`T-2003.*${enUS.tasks.error.ticketDenied}`, 'u'),
       ),
     ).toBeInTheDocument();
   });
