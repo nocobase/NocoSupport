@@ -295,7 +295,7 @@ export default function ContactsPage(): ReactElement {
       {t('contacts.create.action')}
     </Button>
   );
-  // New contact, the row under the column titles, as New task heads the tasks; an empty list carries the action in its
+  // New contact, the row above the column titles, as New task heads the tasks; an empty list carries the action in its
   // empty state instead (L7).
   const quickCreate = canCreate ? (
     <QuickCreateContact onChanged={reload} />
@@ -347,6 +347,8 @@ export default function ContactsPage(): ReactElement {
         <div className='flex flex-col gap-4'>
           {/* Ruled rows under a title row, as on the company list; the rows start right under the titles' rule. */}
           <div className='flex flex-col'>
+            {/* New contact above the titles, which stay with the rows they name. */}
+            {quickCreate}
             <ContactRowTitles
               sort={sort.id}
               desc={sort.desc}
@@ -361,7 +363,6 @@ export default function ContactsPage(): ReactElement {
               }
               withActions={deletePermission.can}
             />
-            {quickCreate}
             <ul
               aria-label={t('contacts.title')}
               className={cn(

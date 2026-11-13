@@ -327,7 +327,7 @@ export default function CompaniesPage(): ReactElement {
     </Button>
   );
 
-  // New company, the row under the column titles, as New task heads the tasks; an empty list carries the action in its
+  // New company, the row above the column titles, as New task heads the tasks; an empty list carries the action in its
   // empty state instead (L7).
   const quickCreate = canCreate ? (
     <QuickCreateCompany onChanged={reload} />
@@ -381,6 +381,8 @@ export default function CompaniesPage(): ReactElement {
         <div className='flex flex-col gap-4'>
           {/* The rows start right under the titles' rule. */}
           <div className='flex flex-col'>
+            {/* New company above the titles, which stay with the rows they name. */}
+            {quickCreate}
             <CompanyRowsHeader
               sort={sort.id}
               desc={sort.desc}
@@ -393,7 +395,6 @@ export default function CompaniesPage(): ReactElement {
               withActions={rows.some((company) => actionsOf(company))}
               withTickets={rows.some((company) => company.ticketStats)}
             />
-            {quickCreate}
             <ul
               aria-label={t('companies.title')}
               className={cn(

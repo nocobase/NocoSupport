@@ -13,9 +13,20 @@ const TABS: readonly {
   readonly key: CustomerList;
   readonly to: string;
   readonly icon: LucideIcon;
+  readonly iconClassName: string;
 }[] = [
-  { key: 'companies', to: '/companies', icon: Building2 },
-  { key: 'contacts', to: '/contacts', icon: Contact },
+  {
+    key: 'companies',
+    to: '/companies',
+    icon: Building2,
+    iconClassName: 'text-primary',
+  },
+  {
+    key: 'contacts',
+    to: '/contacts',
+    icon: Contact,
+    iconClassName: 'text-(--tag-teal)',
+  },
 ];
 
 /**
@@ -76,10 +87,11 @@ export function CustomersHeader({
       current={current}
       actions={actions}
       tabs={TABS.filter((tab) => allowed[tab.key] || tab.key === current).map(
-        ({ key, to, icon }) => ({
+        ({ key, to, icon, iconClassName }) => ({
           key,
           to,
           icon,
+          iconClassName,
           label: t(`navigation.${key}`),
           count: counts[key],
         }),

@@ -6,7 +6,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useTranslation } from '@nocobase/i18n/client';
 
 /**
- * A list's New row, as New task heads the task list: under the column titles, a quiet plus and the action's name, which
+ * A list's New row, as New task heads the task list: above the column titles, which stay with the rows, a quiet plus and the action's name, which
  * opens the form in its place (`QuickCreateFrame`).
  */
 export function QuickCreateRow({
@@ -17,7 +17,12 @@ export function QuickCreateRow({
   readonly onOpen: () => void;
 }): ReactElement {
   return (
-    <div className='-mx-6 flex h-12 shrink-0 items-center border-b px-6 md:-mx-8 md:px-8'>
+    // Where the column titles would start: ruled above and below, parted from the heading as they are; the titles under
+    // it drop their own top rule (`RowTitles`).
+    <div
+      data-slot='quick-create'
+      className='-mx-6 flex h-12 shrink-0 items-center border-y px-6 md:-mx-8 md:-mt-4 md:px-8'
+    >
       <Button
         variant='ghost'
         // Pulled left by its padding so the plus stays on the rows' left edge.
@@ -61,7 +66,8 @@ export function QuickCreateFrame({
     <div
       role='group'
       aria-label={label}
-      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8'
+      data-slot='quick-create'
+      className='-mx-6 flex flex-col gap-2 border-y bg-tint px-6 py-3 md:-mx-8 md:-mt-4 md:px-8'
     >
       <div className='flex min-h-7 items-center gap-3'>
         {mark}

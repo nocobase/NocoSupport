@@ -4,11 +4,14 @@ import { Link } from 'react-router';
 
 import { PageHeader } from '#components/page-header';
 import { tabLinkClassName } from '#components/tab-link';
+import { cn } from 'cn';
 
 export interface SectionTab {
   readonly key: string;
   readonly to: string;
   readonly icon: LucideIcon;
+  /** The icon's colour, a semantic text token, as the tasks list colours its views' marks. */
+  readonly iconClassName: string;
   readonly label: string;
   /** How many the tab holds, shown after its name; none while unknown. */
   readonly count?: number;
@@ -37,14 +40,17 @@ export function SectionHeader({
       <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
         <PageHeader title={title} />
         <nav aria-label={title} className='flex flex-wrap gap-1'>
-          {tabs.map(({ key, to, icon: Icon, label, count }) => (
+          {tabs.map(({ key, to, icon: Icon, iconClassName, label, count }) => (
             <Link
               key={key}
               aria-current={current === key ? 'page' : undefined}
               className={tabLinkClassName('default', 'gap-2')}
               to={to}
             >
-              <Icon aria-hidden='true' className='size-4 shrink-0' />
+              <Icon
+                aria-hidden='true'
+                className={cn('size-4 shrink-0', iconClassName)}
+              />
               {label}
               {count !== undefined ? (
                 <span className='font-normal text-muted-foreground tabular-nums'>

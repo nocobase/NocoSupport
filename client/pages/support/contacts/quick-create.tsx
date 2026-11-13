@@ -293,7 +293,8 @@ function QuickCreateContactForm({
               path='companyOptions'
               mark={companyMark}
               value={company}
-              placeholder={t('contacts.form.companyPlaceholder')}
+              // Named as its column is, as the other fields of the row are.
+              placeholder={t('contacts.fields.company')}
               onChange={setCompany}
             />
           </div>
@@ -317,7 +318,7 @@ function QuickCreateContactForm({
             autoComplete='off'
             aria-label={t('contacts.fields.phone')}
             placeholder={t('contacts.fields.phone')}
-            className='w-full sm:w-36'
+            className='w-full sm:w-48'
             onChange={(event) => setPhone(event.target.value)}
             onKeyDown={onFieldKeyDown}
           />
@@ -328,7 +329,7 @@ function QuickCreateContactForm({
             autoComplete='off'
             aria-label={t('contacts.fields.jobTitle')}
             placeholder={t('contacts.fields.jobTitle')}
-            className='w-full sm:w-36'
+            className='w-full sm:w-48'
             onChange={(event) => setJobTitle(event.target.value)}
             onKeyDown={onFieldKeyDown}
           />
