@@ -162,6 +162,8 @@ const PendingSummary = PendingView.omit({ snapshot: true }).extend({
   receivedAt: z.unknown(),
   // When it was ignored, by a person or the automatic filter; null while it waits.
   ignoredAt: z.unknown(),
+  // Who ignored it by hand; null when a filter or the ignored senders did, or it was ignored before this was kept.
+  ignoredBy: z.object({ id: Id, name: z.string() }).nullable(),
   // How processed mail went into its ticket: opened it or was added to it, and who did it by hand (null on its own).
   outcome: z.enum(['created', 'added']).nullable(),
   processedAt: z.unknown(),
@@ -1002,7 +1004,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         );
         const people = await userNames(
           database,
-          rows.map((r) => r.processedById).filter(Boolean),
+          rows.flatMap((r) => [r.processedById, r.ignoredById]).filter(Boolean),
         );
         const mailboxIds = [
           ...new Set(rows.map((r) => str(r.mailboxId)).filter(Boolean)),
@@ -1052,6 +1054,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               createdAt: r.createdAt,
               receivedAt: message.receivedAt ?? r.createdAt,
               ignoredAt: r.ignoredAt ?? null,
+              ignoredBy: r.ignoredById
+                ? (people.get(str(r.ignoredById)) ?? {
+                    id: str(r.ignoredById),
+                    name: '',
+                  })
+                : null,
               ticket: tickets.get(str(r.ticketId)) ?? null,
               mailbox: mailboxes.get(str(r.mailboxId)) ?? null,
               outcome:
@@ -1672,8 +1680,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                         f.string('state').eq('retry'),
                       ]),
                     ]),
-                  // Ignoring is a decision, not a reason: why it waited for a person stays with it.
-                  values: { state: 'ignored', ignoredAt: new Date() },
+                  // Ignoring is a decision, not a reason: why it waited for a person stays with it, and who decided.
+                  values: {
+                    state: 'ignored',
+                    ignoredAt: new Date(),
+                    ignoredById: userIdOf(c),
+                  },
                 });
               if (!ignored.updatedCount)
                 throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');

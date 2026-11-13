@@ -57,6 +57,8 @@ export interface PendingMail {
   createdAt: string;
   receivedAt?: string;
   ignoredAt?: string | null;
+  /** Who ignored it by hand; null when a filter did. */
+  ignoredBy?: { id: string; name: string } | null;
   /** How processed mail went into its ticket, and who did it by hand. */
   outcome?: 'created' | 'added' | null;
   processedAt?: string | null;

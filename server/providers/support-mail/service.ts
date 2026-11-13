@@ -1459,7 +1459,12 @@ export class SupportMailService {
       .updateMany({
         filter: (f) =>
           f.and([f.string('id').eq(id), f.string('state').eq('ignored')]),
-        values: { state: 'retry', reason: null, ignoredAt: null },
+        values: {
+          state: 'retry',
+          reason: null,
+          ignoredAt: null,
+          ignoredById: null,
+        },
       });
     if (!reopened.updatedCount)
       throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');

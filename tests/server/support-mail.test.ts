@@ -576,6 +576,17 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
   ).toBeTruthy();
   const list = (view?: string) =>
     send(w.admin, 'GET', `/pendingMail${view ? `?view=${view}` : ''}`);
+  // The ignored list says who set each aside: the person by name, the filter by nobody.
+  const ignoredBy = Object.fromEntries(
+    (await list('ignored')).body.data.map(
+      (m: { id: string; ignoredBy: { id: string } | null }) => [
+        m.id,
+        m.ignoredBy?.id ?? null,
+      ],
+    ),
+  );
+  expect(ignoredBy[String(person.id)]).toBe(w.admin.user.id);
+  expect(ignoredBy[String(filtered.id)]).toBeNull();
   expect(
     (await list()).body.data.map((m: { id: string }) => m.id),
   ).not.toContain(person.id);

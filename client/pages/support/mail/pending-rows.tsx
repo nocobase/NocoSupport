@@ -24,7 +24,10 @@ const SENDER_COLUMN = 'md:w-56 md:shrink-0';
 const MAILBOX_COLUMN = 'md:w-56 md:shrink-0';
 const REASON_COLUMN = 'md:w-44 md:shrink-0';
 // Ignored mail's reason is one of two short tags.
-const IGNORED_REASON_COLUMN = 'md:w-28 md:shrink-0';
+// Ignored mail says why after when it came, then when and by whom it was set aside: on wide screens the reason moves
+// past the received time.
+const IGNORED_REASON_COLUMN = 'md:order-1 md:w-28 md:shrink-0';
+const IGNORED_AT_COLUMN = 'md:order-2 md:w-24 md:shrink-0';
 const RECEIVED_COLUMN = 'md:w-24 md:shrink-0';
 
 /** One mail's row. */
@@ -187,8 +190,8 @@ export function PendingMailRow({
       {ignored ? (
         <div
           className={cn(
-            RECEIVED_COLUMN,
-            'flex items-center text-xs whitespace-nowrap text-muted-foreground',
+            IGNORED_AT_COLUMN,
+            'flex min-w-0 flex-col justify-center text-xs whitespace-nowrap text-muted-foreground',
           )}
         >
           {mail.ignoredAt ? (
@@ -199,6 +202,15 @@ export function PendingMailRow({
                 at={mail.ignoredAt}
                 full={new Date(mail.ignoredAt).toLocaleString(locale)}
               />
+            </span>
+          ) : null}
+          {/* Who set it aside: a person by name, or the automatic filter or the ignored senders by themselves. Mail a
+              person ignored before this was kept names nobody. */}
+          {mail.ignoredBy?.name ||
+          mail.reason === 'MAIL_FILTERED' ||
+          mail.reason === 'MAIL_SENDER_IGNORED' ? (
+            <span className='truncate'>
+              {mail.ignoredBy?.name || t('mail.autoIgnored')}
             </span>
           ) : null}
         </div>
@@ -233,7 +245,7 @@ export function PendingMailRowsHeader({
       </span>
       <span className={RECEIVED_COLUMN}>{t('mail.received')}</span>
       {view === 'ignored' ? (
-        <span className={RECEIVED_COLUMN}>{t('mail.ignoredAt')}</span>
+        <span className={IGNORED_AT_COLUMN}>{t('mail.ignoredAt')}</span>
       ) : null}
     </RowTitles>
   );

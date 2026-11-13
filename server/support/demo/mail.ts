@@ -354,11 +354,12 @@ async function importMail(
       case 'retry':
         return { state: 'retry', reason: mail.case.reason };
       case 'ignored':
-        // Set aside by a person, it keeps why it waited: its sender was not a contact.
+        // Set aside by a person, it keeps why it waited: its sender was not a contact. The demo's supervisor did it.
         return {
           state: 'ignored',
           reason: 'MAIL_SENDER_UNKNOWN',
           ignoredAt: new Date(input.now.getTime() - mail.case.hoursAgo * HOUR),
+          ignoredById: input.staff.get('supervisor')?.userId ?? null,
         };
       case 'filtered':
         return { state: 'ignored', reason: 'MAIL_FILTERED', ignoredAt: at };

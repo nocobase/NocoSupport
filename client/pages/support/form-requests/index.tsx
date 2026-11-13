@@ -133,9 +133,10 @@ export default function FormRequestsPage(): ReactElement {
     row.decidedAt ? (
       <span className='flex flex-col'>
         {when(row.decidedAt)}
-        {row.decidedBy?.name || row.state === 'converted' ? (
+        {/* Who set it aside; how a ticket was made is said under the ticket. */}
+        {row.state === 'ignored' && row.decidedBy?.name ? (
           <span className='text-xs text-muted-foreground'>
-            {row.decidedBy?.name ?? t('formRequests.automatic')}
+            {row.decidedBy.name}
           </span>
         ) : null}
       </span>
@@ -148,7 +149,10 @@ export default function FormRequestsPage(): ReactElement {
       // width, leaving the rest room to read.
       id: 'title',
       header: t('formRequests.content'),
-      meta: { className: 'w-[45%] max-w-0' },
+      // Narrower beside a ticket, which takes room of its own.
+      meta: {
+        className: view === 'converted' ? 'w-[35%] max-w-0' : 'w-[45%] max-w-0',
+      },
       cell: ({ row }) => (
         <div className='flex min-w-0 flex-col gap-0.5'>
           <Link
@@ -187,35 +191,53 @@ export default function FormRequestsPage(): ReactElement {
         </div>
       ),
     },
-    view === 'converted'
-      ? {
-          id: 'ticket',
-          header: t('formRequests.ticket'),
-          cell: ({ row }) =>
-            row.original.ticket ? (
-              <Link
-                className='hover:text-primary'
-                to={`/tickets/all/${encodeURIComponent(row.original.ticket.id)}`}
-              >
-                <span className='text-muted-foreground tabular-nums'>
-                  #{row.original.ticket.number}
-                </span>{' '}
-                {row.original.ticket.title}
-              </Link>
-            ) : (
-              '—'
+    // The company they gave, whatever became of the request.
+    {
+      id: 'company',
+      header: t('formRequests.companyColumn'),
+      meta: { className: 'w-56 max-w-56' },
+      cell: ({ row }) => (
+        <span className='block truncate' title={row.original.company ?? ''}>
+          {row.original.company ?? '—'}
+        </span>
+      ),
+    },
+    // A ticket made of it: in the processed view, beside the company.
+    ...(view === 'converted'
+      ? [
+          {
+            id: 'ticket',
+            header: t('formRequests.ticket'),
+            meta: { className: 'w-72 max-w-72' },
+            // The ticket, and under it how it was made: by itself, from a known contact's address, or by whom.
+            cell: ({ row }) => (
+              <div className='flex min-w-0 flex-col gap-0.5'>
+                {row.original.ticket ? (
+                  <Link
+                    className='truncate leading-snug hover:text-primary'
+                    to={`/tickets/all/${encodeURIComponent(row.original.ticket.id)}`}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <span className='text-muted-foreground tabular-nums'>
+                      #{row.original.ticket.number}
+                    </span>{' '}
+                    {row.original.ticket.title}
+                  </Link>
+                ) : (
+                  <span>—</span>
+                )}
+                <span className='truncate text-xs text-muted-foreground'>
+                  {row.original.decidedBy?.name
+                    ? t('formRequests.convertedBy', {
+                        name: row.original.decidedBy.name,
+                      })
+                    : t('formRequests.automatic')}
+                </span>
+              </div>
             ),
-        }
-      : {
-          id: 'company',
-          header: t('formRequests.companyColumn'),
-          meta: { className: 'w-56 max-w-56' },
-          cell: ({ row }) => (
-            <span className='block truncate' title={row.original.company ?? ''}>
-              {row.original.company ?? '—'}
-            </span>
-          ),
-        },
+          } satisfies ColumnDef<FormRequest>,
+        ]
+      : []),
     {
       id: 'createdAt',
       header: t('formRequests.received'),
