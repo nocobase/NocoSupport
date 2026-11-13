@@ -366,13 +366,14 @@ describe('approvals list', () => {
     ).toHaveLength(1);
   });
 
-  it('lists rows as the tasks list does: the item opens the approval, with its number, amount and status in words', async () => {
+  it('lists rows as the tasks list does: the item opens the approval, with its number and status', async () => {
     await render('/approvals/all');
     const link = await screen.findByRole('link', { name: 'Refund' });
     expect(link).toHaveAttribute('href', '/approvals/all/a-1');
     const cells = link.closest('li')!;
     expect(within(cells).getByText('A-12')).toBeInTheDocument();
-    expect(within(cells).getByText('1,200.00')).toBeInTheDocument();
+    // No amount: an approval says it in its description.
+    expect(within(cells).queryByText('1,200.00')).not.toBeInTheDocument();
     // Its ticket opens the ticket.
     expect(
       within(cells).getByRole('link', { name: /Export fails/u }),
@@ -657,7 +658,9 @@ describe('approval page', () => {
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText(/Amount/u)).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByLabelText(/Description/u),
+    ).not.toBeInTheDocument();
     // The footer follows the form's state a render later (it is reported up in an effect), so wait for Close.
     await waitFor(() =>
       expect(
@@ -706,13 +709,15 @@ describe('approval page', () => {
   it('keeps the input and offers the latest values when an edit meets a newer version', async () => {
     patchAnswer = () =>
       apiError(409, 'RECORD_CHANGED', {
-        metadata: { record: { ...draft, version: 4, amount: '900.00' } },
+        metadata: {
+          record: { ...draft, version: 4, description: 'Refund 900.' },
+        },
       });
     await render('/approvals/mine/a-1/edit');
     const dialog = await screen.findByRole('dialog');
-    const amount = await within(dialog).findByLabelText(/Amount/u);
-    await userEvent.clear(amount);
-    await userEvent.type(amount, '1300');
+    const description = await within(dialog).findByLabelText(/Description/u);
+    await userEvent.clear(description);
+    await userEvent.type(description, 'Refund 1300.');
     await userEvent.click(
       within(dialog).getByRole('button', {
         name: enUS.approvals.actions.saveDraft,
@@ -721,14 +726,14 @@ describe('approval page', () => {
     expect(
       await within(dialog).findByText(enUS.supportEdit.changed),
     ).toBeInTheDocument();
-    expect(amount).toHaveValue('1300');
+    expect(description).toHaveValue('Refund 1300.');
     expect(
       screen.getByRole('button', { name: enUS.approvals.actions.saveDraft }),
     ).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(
       within(dialog).getByRole('button', { name: enUS.supportEdit.loadLatest }),
     );
-    expect(amount).toHaveValue('900');
+    expect(description).toHaveValue('Refund 900.');
   });
 });
 
@@ -737,9 +742,10 @@ describe('new approval from a ticket', () => {
     createAnswer = () => ({ data: draft });
     await render('/from-agent');
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText(/Amount/u)).toHaveValue('1200');
+    // There is no amount field: the amount the agent found leads the description.
+    expect(within(dialog).queryByLabelText(/Amount/u)).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText(/Description/u)).toHaveValue(
-      'Refund the doubled March fee.',
+      'Amount: 1,200.00\n\nRefund the doubled March fee.',
     );
     expect(
       await within(dialog).findByRole('combobox', { name: /Item/u }),
@@ -776,7 +782,6 @@ describe('new approval from a ticket', () => {
     await userEvent.click(
       await screen.findByRole('option', { name: 'Refund' }),
     );
-    await userEvent.type(within(dialog).getByLabelText(/Amount/u), '1200');
     await userEvent.type(
       within(dialog).getByLabelText(/Description/u),
       'Refund the March fee.',
@@ -818,7 +823,6 @@ describe('new approval from a ticket', () => {
           json: {
             ticketId: 't-1',
             itemId: 'i-refund',
-            amount: '1200',
             description: 'Refund the March fee.',
             submit: false,
           },

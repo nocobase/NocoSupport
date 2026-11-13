@@ -107,7 +107,6 @@ const APPROVAL_SORTS = [
   'submittedAt:desc',
   'updatedAt:desc',
   'number:desc',
-  'amount:desc',
 ] as const;
 const sortKey = (sort: ColumnSort): string =>
   `${sort.id}:${sort.desc ? 'desc' : 'asc'}`;

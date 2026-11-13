@@ -22,7 +22,7 @@ import type { TicketApprovalRow } from './types.js';
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
 
 /**
- * The ticket page's Approvals card (design §3.8): the approvals on this ticket with their status, amount and approver,
+ * The ticket page's Approvals card (design §3.8): the approvals on this ticket with their status and approver,
  * newest first, and New approval for who may create one and handle the ticket. A number opens the approval over the
  * ticket, unless this ticket page is itself opened over an approval, or the viewer could not open it (text then).
  * Shown with any approvals action, as the server answers the rows only then.
@@ -163,11 +163,6 @@ export function TicketApprovalsCard({
                     {label}
                   </span>
                 )}
-                {approval.amount !== null ? (
-                  <span className='shrink-0 text-xs text-muted-foreground tabular-nums'>
-                    {format.amount(approval.amount)}
-                  </span>
-                ) : null}
                 <span className='ml-auto flex shrink-0 items-center gap-2'>
                   <ApprovalStatusBadge status={approval.status} size='sm' />
                   {approval.approver ? (

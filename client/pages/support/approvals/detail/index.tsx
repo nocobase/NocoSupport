@@ -453,15 +453,6 @@ function ApprovalPageContent({
             <PropertyRow label={t('approvals.fields.item')}>
               {format.itemName(approval.item)}
             </PropertyRow>
-            <PropertyRow label={t('approvals.fields.amount')}>
-              <span className='tabular-nums'>
-                {approval.amount === null ? (
-                  <EmptyValue />
-                ) : (
-                  format.amount(approval.amount)
-                )}
-              </span>
-            </PropertyRow>
             <PropertyRow label={t('approvals.fields.ticket')}>
               {approval.ticket ? (
                 approval.ticket.canOpen && !nested ? (

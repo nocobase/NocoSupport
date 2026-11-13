@@ -155,8 +155,7 @@ function FeedCard({
   const title = `${format.number(approval.number)} · ${format.itemName(approval.item)}`;
   const particulars = [
     approval.applicant?.name ?? t('approvals.detail.someone'),
-    approval.amount === null ? null : format.amount(approval.amount),
-  ].filter((part): part is string => part !== null);
+  ];
   const at = approval.submittedAt ?? approval.updatedAt;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
@@ -233,7 +232,7 @@ function FeedCard({
 
 /**
  * The decision in the inbox's detail pane (inbox design §5): the block's header (kind, title linking to the approval's
- * page, who submitted it and when, its status and amount, Approve / Reject), then Description, Details and History as on the
+ * page, who submitted it and when, its status, Approve / Reject), then Description, Details and History as on the
  * approval's page. Deciding opens the approval page's own dialogs.
  */
 export function ApprovalsFeedDetail({
@@ -534,13 +533,6 @@ export function ApprovalsFeedDetail({
             shown ? (
               <>
                 <ApprovalStatusBadge status={shown.status} size='sm' />
-                {shown.amount !== null ? (
-                  <span className='tabular-nums'>
-                    {t('supportInbox.approval.amount', {
-                      amount: format.amount(shown.amount),
-                    })}
-                  </span>
-                ) : null}
               </>
             ) : null
           }

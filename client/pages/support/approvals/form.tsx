@@ -22,7 +22,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
-import { Input } from '#components/ui/input';
 import {
   Select,
   SelectContent,
@@ -46,7 +45,6 @@ import {
   reasonOf,
   statusOf,
   unattachableFiles,
-  violatedFields,
 } from '../errors.js';
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
@@ -73,7 +71,7 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../use-pending-outcome.js';
-import { amountInput, parseAmount, useApprovalFormat } from './format.js';
+import { useApprovalFormat } from './format.js';
 import {
   type ApprovalDetail,
   type ApprovalItem,
@@ -150,20 +148,18 @@ type TicketOptionRow = Parameters<typeof ticketOption>[0] & {
 interface Values {
   readonly ticket: TicketChoice | null;
   readonly itemId: string | null;
-  readonly amount: string;
   readonly description: string;
   readonly approver: ApproverChoice;
 }
 
 type Errors = Partial<
-  Record<'ticket' | 'item' | 'amount' | 'description' | 'approver', string>
+  Record<'ticket' | 'item' | 'description' | 'approver', string>
 >;
 
 /** What a create sends; an edit sends the changed fields with the version. */
 interface CreateInput {
   readonly ticketId: string;
   readonly itemId: string;
-  readonly amount: string | null;
   readonly description: string | null;
   readonly approverId?: string;
   readonly submit: boolean;
@@ -175,7 +171,6 @@ interface CreateInput {
 interface UpdateInput {
   readonly version: number;
   readonly itemId?: string;
-  readonly amount?: string | null;
   readonly description?: string | null;
   readonly approverId?: string | null;
   readonly submit: boolean;
@@ -453,7 +448,11 @@ function ApprovalForm({
   const items = itemsRequest.data?.data;
 
   const [base, setBase] = useState<ApprovalDetail>();
-  const [values, setValues] = useState<Values>(() => initialValues(mode));
+  const amountLine = (amount: number) =>
+    t('approvals.form.amountLine', { amount: format.amount(String(amount)) });
+  const [values, setValues] = useState<Values>(() =>
+    initialValues(mode, amountLine),
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<
@@ -553,7 +552,7 @@ function ApprovalForm({
     ? base
       ? valuesOf(base)
       : values
-    : initialValues(mode);
+    : initialValues(mode, amountLine);
   const startFiles = (editing ? (base?.files ?? []) : []).map(
     (file) => file.id,
   );
@@ -564,7 +563,6 @@ function ApprovalForm({
     );
   onDirtyChange(
     values.itemId !== start.itemId ||
-      values.amount !== start.amount ||
       values.description !== start.description ||
       values.ticket?.id !== start.ticket?.id ||
       values.approver.person?.id !== start.approver.person?.id ||
@@ -602,7 +600,6 @@ function ApprovalForm({
   }
 
   function problems(next: Values, submit: boolean): Errors {
-    const amount = parseAmount(next.amount);
     const approver =
       next.approver.source === 'manual' ? next.approver.person : shownApprover;
     return {
@@ -612,8 +609,6 @@ function ApprovalForm({
         : submit && items && !items.some((item) => item.id === next.itemId)
           ? t('approvals.form.itemDisabled')
           : undefined,
-      amount:
-        amount === undefined ? t('approvals.form.amountInvalid') : undefined,
       description:
         // Held as a ticket's description is, by width.
         nameWidth(next.description) > REQUEST_TEXT_MAX
@@ -631,13 +626,7 @@ function ApprovalForm({
   }
   const intentRef = useRef(false);
 
-  const order = [
-    'ticket',
-    'item',
-    'amount',
-    'description',
-    'approver',
-  ] as const;
+  const order = ['ticket', 'item', 'description', 'approver'] as const;
   const fieldId = (name: (typeof order)[number]) => `${formId}-${name}`;
   function focusFirst(found: Errors): void {
     const first = order.find((name) => found[name]);
@@ -648,7 +637,6 @@ function ApprovalForm({
   }
 
   function inputOf(submit: boolean): FormInput {
-    const amount = parseAmount(values.amount) ?? null;
     const description = values.description.trim() ? values.description : null;
     const manual =
       values.approver.source === 'manual' ? values.approver.person : null;
@@ -659,10 +647,6 @@ function ApprovalForm({
         ...(filesChanged ? { fileIds: [...pending.ids] } : {}),
         ...(values.itemId && values.itemId !== base.item?.id
           ? { itemId: values.itemId }
-          : {}),
-        ...(amount !==
-        (base.amount === null ? null : String(Number(base.amount)))
-          ? { amount }
           : {}),
         ...(description !== base.description ? { description } : {}),
         // Null goes back to the rules; a hand-picked person is sent as picked.
@@ -675,7 +659,6 @@ function ApprovalForm({
     return {
       ticketId: values.ticket?.id ?? '',
       itemId: values.itemId ?? '',
-      amount,
       description,
       ...(manual ? { approverId: manual.id } : {}),
       submit,
@@ -774,11 +757,6 @@ function ApprovalForm({
       setChecking(true);
       setErrors(mapped);
       focusFirst(mapped);
-    } else if (status === 400 && violatedFields(error).includes('amount')) {
-      const amountError = { amount: t('approvals.form.amountInvalid') };
-      setChecking(true);
-      setErrors(amountError);
-      focusFirst(amountError);
     } else if (reason === 'TICKET_HANDLE_DENIED') setFailure('ticketDenied');
     else if (status === 404 && editing) setGoneOnSave(true);
     else if (status === 401) setFailure('session');
@@ -835,8 +813,6 @@ function ApprovalForm({
     const row = data.find(
       (item) =>
         item.item?.id === input.itemId &&
-        (item.amount === null ? null : Number(item.amount)) ===
-          (input.amount === null ? null : Number(input.amount)) &&
         item.status === (input.submit ? 'pending' : 'draft') &&
         recordedSince(item.createdAt, original),
     );
@@ -984,7 +960,7 @@ function ApprovalForm({
             <AlertDescription>{t('approvals.form.failed')}</AlertDescription>
           </Alert>
         ) : null}
-        {/* A row of its own: a ticket's title is long, and the item and the amount then share the next one. */}
+        {/* A row of its own: a ticket's title is long. */}
         <Field
           data-wide
           data-invalid={errors.ticket ? true : undefined}
@@ -1028,7 +1004,9 @@ function ApprovalForm({
           />
           {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
         </Field>
+        {/* A row of its own, as the ticket's above it. */}
         <Field
+          data-wide
           data-invalid={errors.item ? true : undefined}
           className={compact ? 'order-1 -ml-7 basis-full' : undefined}
         >
@@ -1102,27 +1080,6 @@ function ApprovalForm({
             </span>
           ) : null}
           {errors.item ? <FieldError>{errors.item}</FieldError> : null}
-        </Field>
-        <Field
-          data-invalid={errors.amount ? true : undefined}
-          className={compact ? 'order-4 w-full sm:w-32' : undefined}
-        >
-          <FieldLabel
-            htmlFor={fieldId('amount')}
-            className={compact ? 'sr-only' : undefined}
-          >
-            {t('approvals.fields.amount')}
-          </FieldLabel>
-          <Input
-            id={fieldId('amount')}
-            inputMode='decimal'
-            autoComplete='off'
-            placeholder={compact ? t('approvals.fields.amount') : undefined}
-            value={values.amount}
-            aria-invalid={errors.amount ? true : undefined}
-            onChange={(event) => set('amount', event.target.value)}
-          />
-          {errors.amount ? <FieldError>{errors.amount}</FieldError> : null}
         </Field>
         <Field
           data-invalid={errors.description ? true : undefined}
@@ -1286,14 +1243,20 @@ function ticketChoice(ticket: {
   };
 }
 
-function initialValues(mode: ApprovalFormMode): Values {
+/**
+ * The values a new or copied approval starts from. An agent's request may name an amount: there is no amount field, so it
+ * leads the description, as `amountLine` words it.
+ */
+function initialValues(
+  mode: ApprovalFormMode,
+  amountLine: (amount: number) => string,
+): Values {
   if (mode.kind === 'copy') {
     const source = mode.source;
     return {
       ticket: source.ticket ? ticketChoice(source.ticket) : null,
       // A disabled item is cleared by the dialog once the enabled items are known (design §3.6).
       itemId: source.item?.id ?? null,
-      amount: amountInput(source.amount),
       description: source.description ?? '',
       approver:
         source.approverSource === 'manual' && source.approver
@@ -1305,17 +1268,15 @@ function initialValues(mode: ApprovalFormMode): Values {
     return {
       ticket: mode.ticket ? ticketChoice(mode.ticket) : null,
       itemId: null,
-      amount:
+      description:
         mode.prefill?.amount === null || mode.prefill?.amount === undefined
-          ? ''
-          : amountInput(String(mode.prefill.amount)),
-      description: mode.prefill?.description ?? '',
+          ? (mode.prefill?.description ?? '')
+          : `${amountLine(mode.prefill.amount)}\n\n${mode.prefill.description}`,
       approver: { person: null, source: null },
     };
   return {
     ticket: null,
     itemId: null,
-    amount: '',
     description: '',
     approver: { person: null, source: null },
   };
@@ -1325,7 +1286,6 @@ function valuesOf(approval: ApprovalDetail): Values {
   return {
     ticket: approval.ticket ? ticketChoice(approval.ticket) : null,
     itemId: approval.item?.id ?? null,
-    amount: amountInput(approval.amount),
     description: approval.description ?? '',
     approver:
       approval.approverSource === 'manual' && approval.approver
@@ -1342,12 +1302,6 @@ function matches(latest: ApprovalDetail, input: UpdateInput): boolean {
   if (latest.version <= input.version) return false;
   if (input.submit) return latest.status === 'pending';
   if (input.itemId !== undefined && latest.item?.id !== input.itemId)
-    return false;
-  if (
-    input.amount !== undefined &&
-    (latest.amount === null ? null : Number(latest.amount)) !==
-      (input.amount === null ? null : Number(input.amount))
-  )
     return false;
   if (
     input.description !== undefined &&

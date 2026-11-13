@@ -289,7 +289,7 @@ describe('inbox: 待我决定', () => {
     const cards = within(list).getAllByRole('button');
     expect(cards.map((card) => card.textContent)).toEqual([
       expect.stringMatching(
-        /^A-12 · Refund.*Approval waiting for you #1009 · Li Lei · 1,200\.00$/u,
+        /^A-12 · Refund.*Approval waiting for you #1009 · Li Lei$/u,
       ),
       expect.stringMatching(/^A-13 · Refund/u),
     ]);
