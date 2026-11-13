@@ -6,15 +6,11 @@ import { Link, type To } from 'react-router';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
-import {
-  relativeTime,
-  ROW_STACK,
-  rowSkeletonClass,
-  RULED_ROW,
-} from '../list-row-styles.js';
+import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { RowTitles } from '../list-rows.js';
 import type { PendingMail } from './types.js';
 import { MailReasonBadge } from './reason-badge.js';
+import { RelativeTime } from '../relative-time.js';
 
 // A pending mail on its list, laid out as the company list's rows: the subject and the start of the message, who
 // wrote it, why it waits, and when it came. The whole row opens the mail through the subject's link, stretched over
@@ -179,9 +175,13 @@ export function PendingMailRow({
           'flex items-center text-xs whitespace-nowrap text-muted-foreground',
         )}
       >
-        <span title={new Date(received).toLocaleString(locale)}>
+        <span>
           <span className='sr-only'>{t('mail.received')}</span>
-          {relativeTime(received, locale)}
+          <RelativeTime
+            className='relative z-10'
+            at={received}
+            full={new Date(received).toLocaleString(locale)}
+          />
         </span>
       </div>
       {ignored ? (
@@ -192,9 +192,13 @@ export function PendingMailRow({
           )}
         >
           {mail.ignoredAt ? (
-            <span title={new Date(mail.ignoredAt).toLocaleString(locale)}>
+            <span>
               <span className='sr-only'>{t('mail.ignoredAt')}</span>
-              {relativeTime(mail.ignoredAt, locale)}
+              <RelativeTime
+                className='relative z-10'
+                at={mail.ignoredAt}
+                full={new Date(mail.ignoredAt).toLocaleString(locale)}
+              />
             </span>
           ) : null}
         </div>

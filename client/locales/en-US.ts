@@ -1179,7 +1179,7 @@ const enUS = {
   formRequests: {
     title: 'Web form',
     description:
-      'What came in through the web form. Nobody who writes there has proved who they are, so a person decides what becomes of each.',
+      'What came in through the web form. From a known contact’s address it becomes their ticket at once; anyone else has not proved who they are, so a person decides what becomes of it.',
     view: 'View',
     views: {
       pending: 'Waiting',
@@ -1192,6 +1192,7 @@ const enUS = {
     content: 'Request',
     companyColumn: 'Company',
     received: 'Received',
+    automatic: 'Made by itself',
     ticket: 'Ticket',
     convertedAt: 'Made a ticket',
     ignoredAt: 'Set aside',

@@ -1118,7 +1118,7 @@ const zhCN: AppResource = {
   formRequests: {
     title: '网页表单',
     description:
-      '从网页表单提交的请求。填表的人没有证明过身份，所以每条都由客服决定如何处理。',
+      '从网页表单提交的请求。邮箱是已有联系人的，直接建成那位联系人的工单；其他的填表人没有证明过身份，由客服决定如何处理。',
     view: '查看',
     views: {
       pending: '待处理',
@@ -1131,6 +1131,7 @@ const zhCN: AppResource = {
     content: '内容',
     companyColumn: '公司',
     received: '收到时间',
+    automatic: '自动建单',
     ticket: '工单',
     convertedAt: '创建时间',
     ignoredAt: '忽略时间',

@@ -14,7 +14,6 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { InboxDetailHeader } from '#extensions/nocobase-inbox/inbox-detail';
-import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { LongText } from '#components/long-text';
 import { Markdown } from '#components/markdown';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
@@ -48,6 +47,7 @@ import type {
 import { APPROVAL_PARAM, DECISIONS_CAP, useDecisions } from './decisions.js';
 import { ApprovalInfoCard } from './approval-info.js';
 import { isToday, useClock, useWhen } from './when.js';
+import { RelativeTime } from '../support/relative-time.js';
 
 const HEADING_ID = 'support-inbox-decisions';
 const TITLE_ID = 'support-inbox-approval-title';
@@ -149,7 +149,7 @@ function FeedCard({
   readonly selected: boolean;
   readonly onSelect: (id: string) => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const format = useApprovalFormat();
   const navigate = useNavigate();
   const title = `${format.number(approval.number)} · ${format.itemName(approval.item)}`;
@@ -201,13 +201,11 @@ function FeedCard({
           >
             {title}
           </span>
-          <time
-            className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums'
-            dateTime={at}
-            title={format.fullDateTime(at)}
-          >
-            {relativeTime(at, i18n.language)}
-          </time>
+          <RelativeTime
+            at={at}
+            full={format.fullDateTime(at)}
+            className='relative z-10 ml-auto shrink-0 text-xs text-muted-foreground tabular-nums'
+          />
         </span>
         <span
           className='line-clamp-1 text-xs text-muted-foreground wrap-anywhere'

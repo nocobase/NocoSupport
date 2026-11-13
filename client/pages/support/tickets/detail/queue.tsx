@@ -15,7 +15,6 @@ import { cn } from 'cn';
 import { PriorityIcon, TagBadge } from '../../badges.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
 import { TicketChannel } from '../channel.js';
-import { relativeTime } from '../../list-row-styles.js';
 import { useTicketFormat } from '../format.js';
 import { SlaResultTag, SummarySlaTag } from '../sla-tag.js';
 import type {
@@ -27,6 +26,7 @@ import type {
 import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
 import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
+import { RelativeTime } from '../../relative-time.js';
 
 /** Whether a row is wholly shown in the nearest box that scrolls it; with nothing laid out, it is not. */
 function inSight(row: Element): boolean {
@@ -148,12 +148,11 @@ export function TicketQueue({
                       <span className='truncate'>{company}</span>
                     </>
                   ) : null}
-                  <span
+                  <RelativeTime
+                    at={ticket.updatedAt}
+                    full={new Date(ticket.updatedAt).toLocaleString(locale)}
                     className='ml-auto shrink-0 pl-2 whitespace-nowrap'
-                    title={new Date(ticket.updatedAt).toLocaleString(locale)}
-                  >
-                    {relativeTime(ticket.updatedAt, locale)}
-                  </span>
+                  />
                 </span>
                 <span
                   className={cn(

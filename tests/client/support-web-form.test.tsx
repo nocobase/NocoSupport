@@ -366,6 +366,20 @@ it('says how a decided request went, with its ticket, and offers nothing to deci
   expect(screen.queryByRole('button', { name: 'Set aside' })).toBeNull();
 });
 
+it('says a request from a known contact became a ticket by itself', async () => {
+  await queue(decider, {
+    ...detail,
+    state: 'converted',
+    ticketId: 't1',
+    decidedAt: '2026-11-06T11:00:00.000Z',
+    decidedBy: null,
+    ticket: { id: 't1', number: 42, title: 'The printer is down' },
+  });
+  expect(
+    await screen.findByText(/Made a ticket on .* · Made by itself/),
+  ).toBeTruthy();
+});
+
 it('shows someone who may only read no way to decide', async () => {
   await queue(reader, detail);
   expect(await screen.findByText('It says paper jam.')).toBeTruthy();

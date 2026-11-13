@@ -9,17 +9,13 @@ import { cn } from 'cn';
 
 import { CompanyStatusBadge } from '../badges.js';
 import { InitialAvatar } from '../initial-avatar.js';
-import {
-  relativeTime,
-  ROW_STACK,
-  rowSkeletonClass,
-  RULED_ROW,
-} from '../list-row-styles.js';
+import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { RowTitles, SortTitle } from '../list-rows.js';
 import { ServiceLine } from '../service-line.js';
 import { useServiceExpiry } from '../use-service-expiry.js';
 import type { CompanyListItem, CompanyTicketStats } from '../types.js';
 import { CompanyLogo } from './company-logo.js';
+import { RelativeTime } from '../relative-time.js';
 
 // A company on the company list: one card-like row, its open tickets the largest thing on it. The whole row opens the
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
@@ -226,14 +222,15 @@ export function CompanyListCard({
           )}
         >
           {lastActivity ? (
-            <span
-              className='flex items-center gap-1'
-              title={new Date(lastActivity).toLocaleString(locale)}
-            >
+            <span className='flex items-center gap-1'>
               <span className='sr-only'>
                 {t('companies.card.lastActivity')}
               </span>
-              {relativeTime(lastActivity, locale)}
+              <RelativeTime
+                className='relative z-10'
+                at={lastActivity}
+                full={new Date(lastActivity).toLocaleString(locale)}
+              />
             </span>
           ) : stats ? (
             <span className='flex items-center gap-1'>

@@ -16,6 +16,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -143,6 +144,61 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken).required();
     const authz = app.container.resolve(authorizationToken).middleware();
     const root = (): DatabaseConnection => database.connection();
+    const logger = app.container.resolve(loggingToken).getLogger('web-form');
+    /**
+     * The one employed contact at an active company whose address a request came from, if exactly one: the request is
+     * theirs, as the request's drawer proposes. Two contacts with one address say nothing about which one it is.
+     */
+    const knownContact = async (
+      connection: DatabaseConnection,
+      email: string,
+    ): Promise<string | null> => {
+      const contacts = await connection.query
+        .selectFrom('contacts as c')
+        .innerJoin('companies as co', 'co.id', 'c.companyId')
+        .select('c.id')
+        .where((eb) => eb(eb.fn.lower('c.email'), '=', email))
+        .where('c.employed', '=', true)
+        .where('co.status', '=', 'active')
+        .limit(2)
+        .execute();
+      return contacts.length === 1 ? str(contacts[0].id) : null;
+    };
+    /**
+     * A request from a known contact's address becomes their ticket at once, as a person converting it would make it:
+     * replies go to that address, so whoever typed it gets nothing back unless they are that contact. Anything else, or
+     * a conversion that fails, waits for a person.
+     */
+    const convertKnown = async (id: string): Promise<void> => {
+      const ticketId = await database.transaction(async (connection) => {
+        const row = await connection
+          .repository('supportFormRequests')
+          .findOne({ filter: { id, state: 'pending' } });
+        if (!row) return null;
+        const contactId = await knownContact(connection, str(row.email));
+        const { mailboxId } = (await readSetting(connection, 'webForm')).values;
+        if (!contactId || !mailboxId) return null;
+        const opened = await mail().openFromForm(connection, row, {
+          mailboxId,
+          contactId,
+        });
+        // Decided by nobody: the list says it became a ticket by itself.
+        await connection.query
+          .updateTable('supportFormRequests')
+          .set({
+            state: 'converted',
+            ticketId: opened,
+            decidedById: null,
+            decidedAt: new Date(),
+          })
+          .where('id', '=', id)
+          .where('state', '=', 'pending')
+          .execute();
+        return opened;
+      });
+      // The acknowledgement goes out once the ticket is really there.
+      if (ticketId) await mail().submitTicket(ticketId);
+    };
     // Requests as listed: with who decided them, and the ticket one became, by its number and title.
     const summaries = async (rows: readonly Row[]) => {
       const ticketIds = [
@@ -324,10 +380,11 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .where('createdAt', '>=', hourAgo)
           .executeTakeFirst();
         if (repeat) return received;
+        const id = randomUUID();
         await root()
           .query.insertInto('supportFormRequests')
           .values({
-            id: randomUUID(),
+            id,
             name: input.name,
             email,
             company: input.company || null,
@@ -344,6 +401,15 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .where('state', '!=', 'pending')
           .where('createdAt', '<', new Date(now.getTime() - RETENTION_MS))
           .execute();
+        // After answering, so the answer is the same and as quick whoever the address belongs to.
+        setTimeout(() => {
+          convertKnown(id).catch((error: unknown) => {
+            logger.warn(
+              { requestId: id, error: String(error) },
+              'A request from a known contact could not become a ticket; it waits for a person.',
+            );
+          });
+        }, 0);
         return received;
       },
     );

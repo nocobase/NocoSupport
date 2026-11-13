@@ -40,7 +40,6 @@ import { platformCopyKey } from './platform-copy.js';
 import { UnlinkConfirm } from './unlink-confirm.js';
 import { AddTaskMenu } from './add-task-menu.js';
 import { InitialAvatar } from '../initial-avatar.js';
-import { relativeTime } from '../list-row-styles.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { RowError } from '../inline-fields.js';
 import { useNow } from '../tickets/columns.js';
@@ -59,6 +58,7 @@ import { SideCard } from './side-card.js';
 import { OverdueClock } from './overdue-clock.js';
 import { dueText } from './due.js';
 import { isOverdue, type LinkedTask } from './types.js';
+import { RelativeTime } from '../relative-time.js';
 
 export const TICKET_TASKS_TITLE_ID = 'ticket-tasks-title';
 
@@ -171,9 +171,11 @@ function TaskPreview({
             {dueText(format, task.dueAt)}
           </span>
         ) : (
-          <span className='ml-auto shrink-0'>
-            {relativeTime(task.updatedAt, locale)}
-          </span>
+          <RelativeTime
+            at={task.updatedAt}
+            full={new Date(task.updatedAt).toLocaleString(locale)}
+            className='relative z-10 ml-auto shrink-0'
+          />
         )}
       </div>
     </div>

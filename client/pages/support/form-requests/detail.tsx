@@ -195,7 +195,11 @@ function Body({
                 : 'formRequests.outcomeIgnored',
               { time: item.decidedAt ? format.dateTime(item.decidedAt) : '' },
             )}
-            {item.decidedBy?.name ? ` · ${item.decidedBy.name}` : ''}
+            {item.decidedBy?.name
+              ? ` · ${item.decidedBy.name}`
+              : item.state === 'converted'
+                ? ` · ${t('formRequests.automatic')}`
+                : ''}
           </span>
           {item.ticket ? (
             <Link

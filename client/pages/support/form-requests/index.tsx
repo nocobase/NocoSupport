@@ -1,7 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
-import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { AppliedFiltersBar, FilterMenu } from '#components/filter-menu';
@@ -18,6 +24,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import type { FormRequest, FormRequestState } from './types.js';
 import { useIntakeChanged } from '../live.js';
 import { useRefreshFormRequestsCount } from './pending-count.js';
+import { RelativeTime } from '../relative-time.js';
 
 const VIEWS: readonly FormRequestState[] = ['pending', 'converted', 'ignored'];
 
@@ -28,6 +35,7 @@ const VIEWS: readonly FormRequestState[] = ['pending', 'converted', 'ignored'];
 export default function FormRequestsPage(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const format = useTicketFormat();
   // In the address, so a request opened from a view returns to it.
   const [params] = useSearchParams();
@@ -69,14 +77,25 @@ export default function FormRequestsPage(): ReactElement {
     else result.set('view', tab);
     return result.toString();
   };
+  // A time as a few words, the mail list's way, its date and hour under the pointer.
+  const when = (at: string) => (
+    <RelativeTime
+      at={at}
+      full={format.dateTime(at)}
+      className='text-xs whitespace-nowrap text-muted-foreground'
+    />
+  );
+  // A request's drawer, where it is made a ticket or set aside.
+  const open = (row: FormRequest) =>
+    void navigate({ pathname: row.id, search: location.search });
   // When a person decided, and who, under it.
   const decided = (row: FormRequest) =>
     row.decidedAt ? (
       <span className='flex flex-col'>
-        <span>{format.dateTime(row.decidedAt)}</span>
-        {row.decidedBy?.name ? (
+        {when(row.decidedAt)}
+        {row.decidedBy?.name || row.state === 'converted' ? (
           <span className='text-xs text-muted-foreground'>
-            {row.decidedBy.name}
+            {row.decidedBy?.name ?? t('formRequests.automatic')}
           </span>
         ) : null}
       </span>
@@ -160,7 +179,8 @@ export default function FormRequestsPage(): ReactElement {
     {
       id: 'createdAt',
       header: t('formRequests.received'),
-      cell: ({ row }) => format.dateTime(row.original.createdAt),
+      meta: { className: 'w-28' },
+      cell: ({ row }) => when(row.original.createdAt),
     },
     ...(view === 'pending'
       ? []
@@ -172,6 +192,7 @@ export default function FormRequestsPage(): ReactElement {
                 ? 'formRequests.convertedAt'
                 : 'formRequests.ignoredAt',
             ),
+            meta: { className: 'w-32' },
             cell: ({ row }) => decided(row.original),
           } satisfies ColumnDef<FormRequest>,
         ]),
@@ -232,8 +253,9 @@ export default function FormRequestsPage(): ReactElement {
               paginationState={pagination}
               onPaginationChange={setPagination}
               pageSizeOptions={[20, 50, 100]}
-              // Nothing here is selected.
+              // Nothing here is selected; the whole row opens the request.
               showSelectedCount={false}
+              onRowClick={(row) => open(row.original)}
               listState={
                 search && request.data.data.length === 0
                   ? 'no-results'

@@ -18,14 +18,10 @@ import { ContactFlagBadge, ContactPortalBadge } from '../badges.js';
 import { CompanyLogo } from '../companies/company-logo.js';
 import { ContactReach } from '../contact-reach.js';
 import { InitialAvatar } from '../initial-avatar.js';
-import {
-  relativeTime,
-  ROW_STACK,
-  rowSkeletonClass,
-  RULED_ROW,
-} from '../list-row-styles.js';
+import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
 import { RowTitles, SortTitle } from '../list-rows.js';
 import type { ContactSummary } from '../types.js';
+import { RelativeTime } from '../relative-time.js';
 
 // A contact on the contact list, laid out as the company list's rows are: the contact, their company, how to reach
 // them and when they last changed. The whole row opens the contact through its name's link, stretched over the row;
@@ -153,9 +149,12 @@ export function ContactListRow({
           UPDATED_COLUMN,
           'text-xs whitespace-nowrap text-muted-foreground md:shrink-0',
         )}
-        title={new Date(contact.updatedAt).toLocaleString(locale)}
       >
-        {relativeTime(contact.updatedAt, locale)}
+        <RelativeTime
+          className='relative z-10'
+          at={contact.updatedAt}
+          full={new Date(contact.updatedAt).toLocaleString(locale)}
+        />
       </div>
       {onDelete ? (
         // Above the stretched link, so it opens its menu rather than the contact.
