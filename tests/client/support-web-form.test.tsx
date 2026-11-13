@@ -81,8 +81,8 @@ it('asks for what it needs, sends it, and says where the answer will go', async 
   await user.type(screen.getByLabelText(/^Company/), 'Acme');
   await user.type(screen.getByLabelText(/Subject/), 'Printer');
   await user.type(screen.getByLabelText(/How can we help/), 'It jams');
-  // How much it says against the most it may, counted as in Chinese: seven letters are four of 3000.
-  expect(screen.getByText('4 / 3000')).toBeTruthy();
+  // Within its limit what is asked shows no counter: one shows only past it.
+  expect(screen.queryByText(/ \/ 3000$/u)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText('Enter a valid email address')).toBeTruthy();
   expect(sentBody(api)).toBeUndefined();
@@ -343,6 +343,31 @@ it('sets a request aside only after asking', async () => {
   await waitFor(() =>
     expect(posted(api, 'formRequests/r1/ignore')).toEqual({}),
   );
+});
+
+it('takes back a request set aside, handling it again', async () => {
+  const user = userEvent.setup();
+  const api = await queue(
+    decider,
+    {
+      ...detail,
+      state: 'ignored',
+      decidedAt: '2026-11-06T11:00:00.000Z',
+      decidedBy: { id: 'u1', name: 'Alex Agent' },
+    },
+    (call) =>
+      call.method === 'POST'
+        ? { data: { id: 'r1', state: 'pending', ticketId: null } }
+        : undefined,
+  );
+  expect(screen.queryByRole('button', { name: 'Create ticket' })).toBeNull();
+  await user.click(
+    await screen.findByRole('button', { name: enUS.formRequests.restore }),
+  );
+  await waitFor(() =>
+    expect(posted(api, 'formRequests/r1/restore')).toEqual({}),
+  );
+  expect(await screen.findByText(enUS.formRequests.restored)).toBeTruthy();
 });
 
 it('says how a decided request went, with its ticket, and offers nothing to decide', async () => {

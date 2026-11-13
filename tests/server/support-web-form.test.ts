@@ -450,6 +450,31 @@ test('a new contact can be made for an unknown address, or the request set aside
     (await list('view=ignored&q=SPAM@EXAMPLE')).map((row) => row.id),
   ).toEqual([spam.id]);
   expect(await list('view=ignored&q=nothing-like-this')).toEqual([]);
+
+  // Taken back, it is handled again as if it had just come in: an unknown address waits once more.
+  const restored = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${spam.id as string}/restore`,
+    {},
+  );
+  expect(restored.status).toBe(200);
+  expect(restored.body.data).toEqual({
+    id: spam.id,
+    state: 'pending',
+    ticketId: null,
+  });
+  expect((await pending(w.admin)).map((row) => row.id)).toContain(spam.id);
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/formRequests/${spam.id as string}/restore`,
+        {},
+      )
+    ).status,
+  ).toBe(404);
   expect((await send(w.admin, 'GET', '/formRequests?view=other')).status).toBe(
     400,
   );

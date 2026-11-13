@@ -1,6 +1,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { EyeOffIcon, TicketPlusIcon, Undo2Icon } from 'lucide-react';
 import { type ReactElement, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 
@@ -17,23 +18,19 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
-import { Checkbox } from '#components/ui/checkbox';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '#components/ui/field';
+import { FieldError, FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
+import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
+import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { Named } from '../types.js';
@@ -42,6 +39,12 @@ import type { FormRequestDetail } from './types.js';
 /** Route `/form-requests/:id`: reading one request and deciding what becomes of it. */
 
 const CONVERT_FORM_ID = 'form-request-convert-form';
+// Labels beside their values, the pending mail drawer's columns, for the facts and the form alike; one column on a
+// phone. The form's rows are at least as tall as a field, their labels centred on it.
+const GRID =
+  'grid grid-cols-1 items-baseline gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)]';
+const FORM_ROWS =
+  'sm:auto-rows-[minmax(2rem,auto)] sm:items-start sm:[&>label]:flex sm:[&>label]:min-h-8 sm:[&>label]:items-center sm:[&>span]:min-h-8';
 export default function FormRequestDetailPage(): ReactElement {
   const { id = '' } = useParams();
   const busyRef = useRef(false);
@@ -60,10 +63,13 @@ export default function FormRequestDetailPage(): ReactElement {
         <FormSkeleton />
       ) : (
         <Body
+          // A request taken back starts over as a waiting one.
+          key={request.data.data.state}
           item={request.data.data}
           onBusy={(busy) => {
             busyRef.current = busy;
           }}
+          onChanged={request.reload}
         />
       )}
     </RouteDrawer>
@@ -73,9 +79,12 @@ export default function FormRequestDetailPage(): ReactElement {
 function Body({
   item,
   onBusy,
+  onChanged,
 }: {
   readonly item: FormRequestDetail;
   readonly onBusy: (busy: boolean) => void;
+  /** Reads the request again, after it was taken back and still waits. */
+  readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -120,7 +129,7 @@ function Body({
   };
 
   async function act(
-    action: 'convert' | 'ignore',
+    action: 'convert' | 'ignore' | 'restore',
     json: Record<string, unknown>,
   ): Promise<void> {
     setBusy(true);
@@ -130,7 +139,7 @@ function Body({
       const result = await submission.run(
         { action, id: item.id, json },
         (key) =>
-          api.request({
+          api.request<{ data: { state?: string } }>({
             path: `formRequests/${encodeURIComponent(item.id)}/${action}`,
             method: 'POST',
             json,
@@ -140,14 +149,25 @@ function Body({
       if (result) {
         parent.reload();
         setIgnoring(false);
+        // Taken back and still waiting: it stays open, to be made a ticket here.
+        const waits = action === 'restore' && result.data.state !== 'converted';
         toaster.show({
           type: 'success',
           title: t(
             action === 'convert'
               ? 'formRequests.converted'
-              : 'formRequests.ignored',
+              : action === 'ignore'
+                ? 'formRequests.ignored'
+                : waits
+                  ? 'formRequests.restored'
+                  : 'formRequests.restoredConverted',
           ),
         });
+        if (waits) {
+          onBusy(false);
+          onChanged();
+          return;
+        }
         onBusy(false);
         // Done: the drawer closes without asking to discard what was filled in.
         markFormSaved(document.forms.namedItem(CONVERT_FORM_ID));
@@ -161,23 +181,94 @@ function Body({
     }
   }
 
+  // Where it stands, by the dot the pending mail drawer uses: waiting, a ticket, or set aside.
+  const dot =
+    item.state === 'ignored'
+      ? 'bg-muted-foreground/50'
+      : item.state === 'converted'
+        ? 'bg-(--status-success)'
+        : 'bg-primary';
   return (
-    <div className='flex flex-col gap-6'>
-      <dl className='grid gap-2 text-sm'>
-        <div>
-          <dt className='font-medium'>{t('formRequests.from')}</dt>
-          <dd>{`${item.name} <${item.email}>`}</dd>
-        </div>
-        {item.company ? (
-          <div>
-            <dt className='font-medium'>{t('formRequests.company')}</dt>
-            <dd>{item.company}</dd>
-          </div>
+    // Laid out as a pending mail's drawer: the facts as labels beside their values, then the form to make it a ticket
+    // apart below its rule, in the same columns.
+    <div className='flex flex-col gap-3'>
+      <dl
+        className={cn(
+          GRID,
+          'gap-y-1 text-sm [&>dd]:leading-7 [&>dt]:leading-7',
+        )}
+      >
+        <dt className='font-medium'>{t('formRequests.state')}</dt>
+        <dd className='flex flex-wrap items-center gap-x-2'>
+          <span
+            aria-hidden='true'
+            className={cn('size-2 shrink-0 rounded-full', dot)}
+          />
+          {t(`formRequests.views.${item.state}`)}
+          {/* Setting it aside, quieter than making it a ticket, beside where it stands. */}
+          {open && canIgnore.can ? (
+            <Button
+              type='button'
+              variant='link'
+              size='xs'
+              className='h-auto px-0 text-sm text-muted-foreground hover:text-foreground hover:no-underline'
+              disabled={busy}
+              onClick={() => setIgnoring(true)}
+            >
+              <EyeOffIcon data-icon='inline-start' />
+              {t('formRequests.ignore')}
+            </Button>
+          ) : null}
+        </dd>
+        {!open ? (
+          <>
+            <dt className='font-medium'>{t('mail.handling')}</dt>
+            <dd className='flex flex-wrap items-center gap-x-2'>
+              <span>
+                {t(
+                  item.state === 'converted'
+                    ? 'formRequests.outcomeConverted'
+                    : 'formRequests.outcomeIgnored',
+                  {
+                    time: item.decidedAt ? format.dateTime(item.decidedAt) : '',
+                  },
+                )}
+                {item.decidedBy?.name
+                  ? ` · ${item.decidedBy.name}`
+                  : item.state === 'converted'
+                    ? ` · ${t('formRequests.automatic')}`
+                    : ''}
+              </span>
+              {item.ticket ? (
+                <Link
+                  className='hover:text-primary'
+                  to={`/tickets/all/${encodeURIComponent(item.ticket.id)}`}
+                >
+                  <span className='text-muted-foreground tabular-nums'>
+                    #{item.ticket.number}
+                  </span>{' '}
+                  {item.ticket.title}
+                </Link>
+              ) : null}
+            </dd>
+          </>
         ) : null}
+        {/* What was filled in, under the form's own words for it. */}
+        <dt className='font-medium'>{t('formRequests.fields.name')}</dt>
+        <dd className='break-words'>{item.name}</dd>
+        <dt className='font-medium'>{t('formRequests.fields.email')}</dt>
+        <dd className='break-all'>{item.email}</dd>
+        <dt className='font-medium'>{t('formRequests.fields.company')}</dt>
+        <dd className='break-words'>{item.company ?? '—'}</dd>
+        <dt className='font-medium'>{t('formRequests.fields.subject')}</dt>
+        <dd className='break-words'>{item.title}</dd>
+        <dt className='font-medium'>{t('formRequests.fields.message')}</dt>
+        <dd>
+          <div className='max-h-72 overflow-auto rounded-md border bg-muted/30 px-3 py-2 leading-relaxed break-words whitespace-pre-wrap'>
+            {item.description}
+          </div>
+        </dd>
       </dl>
-      <pre className='max-h-72 overflow-auto rounded-md border bg-muted/30 p-4 font-sans text-sm break-words whitespace-pre-wrap'>
-        {item.description}
-      </pre>
       {item.match ? (
         <p className='text-sm text-muted-foreground'>
           {t('formRequests.match', {
@@ -186,38 +277,10 @@ function Body({
           })}
         </p>
       ) : null}
-      {!open ? (
-        <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground'>
-          <span>
-            {t(
-              item.state === 'converted'
-                ? 'formRequests.outcomeConverted'
-                : 'formRequests.outcomeIgnored',
-              { time: item.decidedAt ? format.dateTime(item.decidedAt) : '' },
-            )}
-            {item.decidedBy?.name
-              ? ` · ${item.decidedBy.name}`
-              : item.state === 'converted'
-                ? ` · ${t('formRequests.automatic')}`
-                : ''}
-          </span>
-          {item.ticket ? (
-            <Link
-              className='text-foreground hover:text-primary'
-              to={`/tickets/all/${encodeURIComponent(item.ticket.id)}`}
-            >
-              <span className='text-muted-foreground tabular-nums'>
-                #{item.ticket.number}
-              </span>{' '}
-              {item.ticket.title}
-            </Link>
-          ) : null}
-        </p>
-      ) : null}
       {open && canConvert.can ? (
         <form
           id={CONVERT_FORM_ID}
-          className='flex flex-col gap-4'
+          className='mt-3 flex flex-col gap-3 border-t pt-6'
           onSubmit={(event) => {
             event.preventDefault();
             void act(
@@ -228,12 +291,18 @@ function Body({
             );
           }}
         >
-          <h2 className='font-semibold'>{t('formRequests.decide')}</h2>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor='form-request-company'>
-                {t('formRequests.chooseCompany')}
-              </FieldLabel>
+          <h2 className='flex items-center gap-2 font-semibold'>
+            <TicketPlusIcon aria-hidden className='size-4' />
+            {t('formRequests.convert')}
+          </h2>
+          {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
+          <div className={`${GRID} ${FORM_ROWS}`}>
+            <FieldLabel htmlFor='form-request-company'>
+              {t('formRequests.chooseCompany')}
+              <RequiredMark />
+            </FieldLabel>
+            {/* One grid cell: the picker also renders a hidden input. */}
+            <div className='min-w-0'>
               <RemotePicker
                 id='form-request-company'
                 path='companyOptions'
@@ -246,19 +315,33 @@ function Body({
                 placeholder={t('formRequests.chooseCompanyPlaceholder')}
                 disabled={busy}
               />
-            </Field>
-            <label className='flex items-center gap-2 text-sm'>
-              <Checkbox
-                checked={create}
-                disabled={busy}
-                onCheckedChange={(value) => setCreate(Boolean(value))}
-              />
-              {t('formRequests.createContact')}
-            </label>
+            </div>
+            <span className='flex items-center gap-2 text-sm font-medium'>
+              {t('formRequests.contact')}
+              <RequiredMark />
+            </span>
+            <ToggleGroup
+              value={[create ? 'new' : 'existing']}
+              aria-label={t('formRequests.contact')}
+              disabled={busy}
+              onValueChange={(value: string[]) => {
+                if (value[0] === 'new' || value[0] === 'existing')
+                  setCreate(value[0] === 'new');
+              }}
+              className='justify-self-start'
+            >
+              <ToggleGroupItem value='existing'>
+                {t('mail.existingContact')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value='new'>
+                {t('mail.newContact')}
+              </ToggleGroupItem>
+            </ToggleGroup>
             {create ? (
-              <Field>
+              <>
                 <FieldLabel htmlFor='form-request-name'>
                   {t('formRequests.contactName')}
+                  <RequiredMark />
                 </FieldLabel>
                 <Input
                   id='form-request-name'
@@ -267,14 +350,13 @@ function Body({
                   disabled={busy}
                   onChange={(event) => setName(event.target.value)}
                 />
-              </Field>
+              </>
             ) : (
-              <Field>
-                <FieldLabel htmlFor='form-request-contact'>
-                  {t('formRequests.contact')}
-                </FieldLabel>
+              // Under the choice: the picker also renders a hidden input, which would take a cell of its own.
+              <div className='min-w-0 sm:col-start-2'>
                 <RemotePicker
                   id='form-request-contact'
+                  aria-label={t('formRequests.contact')}
                   path='ticketOptions/contacts'
                   mark={personMark}
                   query={{ companyId: company?.id ?? '' }}
@@ -283,34 +365,71 @@ function Body({
                   placeholder={t('formRequests.chooseContact')}
                   disabled={!company || busy}
                 />
-              </Field>
+              </div>
             )}
-            <FieldDescription>
-              {t('formRequests.decideHint', { email: item.email })}
-            </FieldDescription>
-          </FieldGroup>
-          <div>
-            <Button
-              type='submit'
-              disabled={busy || !company || (create ? !name.trim() : !contact)}
-            >
-              {busy ? <Spinner data-icon='inline-start' /> : null}
-              {t('formRequests.convert')}
-            </Button>
+            <FieldLabel htmlFor='form-request-email'>
+              {t('mail.email')}
+            </FieldLabel>
+            <div className='flex min-w-0 flex-col gap-1.5'>
+              <Input
+                id='form-request-email'
+                value={item.email}
+                readOnly
+                disabled
+              />
+              <p className='text-sm text-muted-foreground'>
+                {t('formRequests.decideHint', { email: item.email })}
+              </p>
+            </div>
+            {/* Only when there is one: an empty cell would still take a row. */}
+            {error ? (
+              <div className='sm:col-span-2'>
+                <FieldError errors={[{ message: error }]} />
+              </div>
+            ) : null}
+            <div className='flex flex-wrap gap-2 sm:col-start-2'>
+              <Button
+                type='submit'
+                disabled={
+                  busy || !company || (create ? !name.trim() : !contact)
+                }
+              >
+                {busy ? (
+                  <Spinner data-icon='inline-start' />
+                ) : (
+                  <TicketPlusIcon data-icon='inline-start' />
+                )}
+                {t('formRequests.convert')}
+              </Button>
+            </div>
           </div>
         </form>
-      ) : null}
-      {error ? <FieldError errors={[{ message: error }]} /> : null}
-      {open && canIgnore.can ? (
-        <div className='flex justify-end'>
+      ) : item.state === 'ignored' && canIgnore.can ? (
+        // Taken back, as ignored mail is: handled again as if it had just come in.
+        <div className='mt-3 flex flex-col gap-3 border-t pt-6'>
+          <h2 className='flex items-center gap-2 font-semibold'>
+            <Undo2Icon aria-hidden className='size-4' />
+            {t('formRequests.restore')}
+          </h2>
+          <p className='text-sm text-muted-foreground'>
+            {t('formRequests.restoreHint')}
+          </p>
+          {error ? <FieldError errors={[{ message: error }]} /> : null}
           <Button
-            variant='outline'
+            className='self-start'
             disabled={busy}
-            onClick={() => setIgnoring(true)}
+            onClick={() => void act('restore', {})}
           >
-            {t('formRequests.ignore')}
+            {busy ? (
+              <Spinner data-icon='inline-start' />
+            ) : (
+              <Undo2Icon data-icon='inline-start' />
+            )}
+            {t('formRequests.restore')}
           </Button>
         </div>
+      ) : error ? (
+        <FieldError errors={[{ message: error }]} />
       ) : null}
       <AlertDialog
         open={ignoring}

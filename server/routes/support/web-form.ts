@@ -685,6 +685,73 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    routes.post(
+      '/formRequests/:id/restore',
+      permission('ignore'),
+      describeRoute({
+        tags,
+        summary: 'Take back a request set aside from the web form',
+        operationId: 'restoreSupportFormRequest',
+        description: `Handled again as if it had just come in: from a known contact's address it becomes their ticket, anything else waits for a person. Answers \`converted\` with the ticket when it became one. Requires \`${FORM_REQUESTS_SETTINGS}\` \`ignore\`.`,
+        responses: {
+          '200': dataResponse(
+            z.object({
+              id: Id,
+              state: z.enum(['pending', 'converted']),
+              ticketId: z.string().nullable(),
+            }),
+          ),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('header', IdempotencyHeader),
+      apiValidator('json', z.object({})),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const decidedById = userIdOf(c);
+        await executeIdempotentMutation({
+          connection: root(),
+          key: c.req.valid('header')['idempotency-key'],
+          principal: `${app.appName}:${decidedById}`,
+          operation: `formRequest:${id}:restore`,
+          input: {},
+          authorize: () => undefined,
+          authorizeReplay: async () => undefined,
+          execute: async (connection) => {
+            const restored = await connection.query
+              .updateTable('supportFormRequests')
+              .set({ state: 'pending', decidedById: null, decidedAt: null })
+              .where('id', '=', id)
+              .where('state', '=', 'ignored')
+              .execute();
+            if (restored.updatedCount !== 1) throw notFound();
+            return { id };
+          },
+        });
+        // As a request that just came in: a known contact's becomes their ticket.
+        await convertKnown(id).catch((error: unknown) => {
+          logger.warn(
+            { requestId: id, error: String(error) },
+            'A restored request from a known contact could not become a ticket; it waits for a person.',
+          );
+        });
+        const row = await root()
+          .query.selectFrom('supportFormRequests')
+          .select(['state', 'ticketId'])
+          .where('id', '=', id)
+          .executeTakeFirst();
+        return c.json({
+          data: {
+            id,
+            state: row?.state === 'converted' ? 'converted' : 'pending',
+            ticketId: row?.ticketId ? str(row.ticketId) : null,
+          },
+        });
+      },
+    );
+
     const router = new Hono();
     router.route('/', routes);
     return router;

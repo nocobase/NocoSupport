@@ -6,7 +6,7 @@ A public page where someone without an account sends you a request. Link to it f
 
 1. Someone fills in their name, email, company, a subject and what they need. They are told it was received and that the answer will come by email.
 2. When the address is that of exactly one contact still employed at an active company, the request becomes that contact's ticket at once, as a person making it one would make it, and is listed under **Web form** (`/form-requests`) as made by itself. The form's acknowledgement, on by default, goes to that address.
-3. Any other request waits there: no ticket exists yet and no mail has been sent. Someone at support reads it and either makes it a ticket, under a contact with that address or a new contact on a company they choose, or sets it aside. Nobody is told when a request is set aside; it is deleted after a month. A request from a known address that could not become a ticket by itself, its mailbox turned off say, waits the same way.
+3. Any other request waits there: no ticket exists yet and no mail has been sent. Someone at support reads it and either makes it a ticket, under a contact with that address or a new contact on a company they choose, or sets it aside. Nobody is told when a request is set aside; it is deleted after a month, and until then **Process again** in its drawer takes it back, handling it as if it had just come in. A request from a known address that could not become a ticket by itself, its mailbox turned off say, waits the same way.
 4. The ticket is answered by email from the form's mailbox. The customer's reply finds the ticket by the number in the subject, like any reply to support mail.
 
 ## Who gets a ticket by themselves
