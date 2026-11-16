@@ -1,4 +1,5 @@
-node_modules/
+# Without a trailing slash, so a node_modules symbolic link (a worktree sharing the main checkout's) is ignored too.
+node_modules
 dist/
 coverage/
 
