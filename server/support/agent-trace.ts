@@ -9,11 +9,14 @@ import { parseJson } from './ticket-rows.js';
 export interface TraceRef {
   type: 'doc' | 'ticket' | 'entry';
   id: string;
+  /** Number of timeline characters actually supplied when only a prefix was read. */
+  readCharacters?: number;
 }
 export interface TraceStep {
   seq: number;
   tool: string;
   status: string;
+  failureCode?: string;
   input?: { q?: string };
   refs: TraceRef[];
 }
@@ -38,14 +41,15 @@ export function traceRead(
   tool: string,
   refs: TraceRef[],
   input?: { q?: string },
-): void {
-  trace.steps.push({
+): TraceStep {
+  const step: TraceStep = {
     seq: trace.steps.length + 1,
     tool,
     status: 'completed',
     ...(input ? { input } : {}),
     refs,
-  });
+  };
+  trace.steps.push(step);
   const entries = refs.filter((ref) => ref.type === 'entry');
   if (entries.length)
     Object.assign(trace.instruction, {
@@ -53,6 +57,7 @@ export function traceRead(
       readUpTo: entries.at(-1)!.id,
       entryCount: entries.length,
     });
+  return step;
 }
 
 /** Deduplicate authorization work for the whole drawer, while retaining every ordered tool step. */
@@ -142,10 +147,25 @@ export async function projectTrace(
     seq: step.seq,
     tool: step.tool,
     status: step.status,
+    ...(step.failureCode ? { failureCode: step.failureCode } : {}),
     ...(!hideInputs && step.input ? { input: step.input } : {}),
     refs: step.refs.flatMap((ref) => {
       const found = visible.get(`${ref.type}:${ref.id}`);
-      return found ? [found] : [];
+      if (!found) return [];
+      return [
+        {
+          ...found,
+          ...(ref.readCharacters !== undefined
+            ? {
+                readCharacters: ref.readCharacters,
+                contentTruncated: true,
+                ...(found.content !== undefined
+                  ? { content: found.content.slice(0, ref.readCharacters) }
+                  : {}),
+              }
+            : {}),
+        },
+      ];
     }),
     hidden: step.refs.filter((ref) => !visible.has(`${ref.type}:${ref.id}`))
       .length,

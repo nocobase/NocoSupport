@@ -298,20 +298,20 @@ export async function ticketAiStateOf(
     readSkill('ticket-summary'),
     readSkill('next-step'),
   ]);
-  // The public metadata API reads only these two skills, independent of the size of the library.
-  const [summaryVersions, nextVersions] = skills
+  // Current detail reads do not enumerate version history or resolve its authors.
+  const [summaryCurrent, nextCurrent] = skills
     ? await Promise.all([
         runs[0]?.summarySkillId
-          ? skills.versions(str(runs[0].summarySkillId)).catch(() => [])
-          : [],
+          ? skills.get(str(runs[0].summarySkillId)).catch(() => null)
+          : null,
         runs[0]?.nextSkillId
-          ? skills.versions(str(runs[0].nextSkillId)).catch(() => [])
-          : [],
+          ? skills.get(str(runs[0].nextSkillId)).catch(() => null)
+          : null,
       ])
-    : [[], []];
+    : [null, null];
   const version = (key: 'summarySkillId' | 'nextSkillId', fallback: string) => {
-    const versions = key === 'summarySkillId' ? summaryVersions : nextVersions;
-    return versions[0] ? `v${versions[0].version}` : fallback;
+    const current = key === 'summarySkillId' ? summaryCurrent : nextCurrent;
+    return current ? `v${current.version}` : fallback;
   };
   const context = {
     runs,

@@ -3,6 +3,7 @@ import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/se
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseManager } from '@nocobase/db';
 import { describe, expect, it, vi } from 'vitest';
+import { findSources } from '../../server/providers/support-agents/draft.js';
 import { assistantExecutionOf } from '../../server/routes/support/agent-process.js';
 import {
   projectTrace,
@@ -177,4 +178,22 @@ it('deduplicates article checks, limits concurrency to four and rechecks revoked
   ).toBe(true);
   expect(JSON.stringify(hidden)).not.toContain('visible');
   expect(JSON.stringify(hidden)).not.toContain('private query');
+});
+
+it('knowledge-search failure observation exposes a controlled code and rethrows the original error', async () => {
+  const error = Object.assign(new Error('private response body'), {
+    code: 'https://private.example.test/token',
+  });
+  const failed = vi.fn();
+  const completed = vi.fn();
+  const start = vi.fn(() => ({ failed, completed }));
+  const knowledge = {
+    docs: { searchMany: vi.fn().mockRejectedValue(error) },
+  } as unknown as Knowledge;
+  await expect(
+    findSources(knowledge, { userId: 'viewer' }, ['lookup'], undefined, start),
+  ).rejects.toBe(error);
+  expect(start).toHaveBeenCalledWith('lookup');
+  expect(failed).toHaveBeenCalledWith('unknown');
+  expect(completed).not.toHaveBeenCalled();
 });

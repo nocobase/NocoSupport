@@ -101,6 +101,7 @@ export async function conversationText(
   connection: DatabaseConnection,
   entries: readonly ConversationEntry[],
   room: number,
+  observe?: (id: string, readCharacters?: number) => void,
 ): Promise<{ from: unknown; text: string }[]> {
   const kept: { from: unknown; text: string }[] = [];
   for (const entry of [...entries].reverse()) {
@@ -114,6 +115,10 @@ export async function conversationText(
     if (!said) continue;
     const text = said.slice(0, room);
     room -= text.length;
+    observe?.(
+      String(entry.id),
+      text.length < said.length ? text.length : undefined,
+    );
     kept.unshift({
       from: entry.type === 'activity' ? 'settled' : entry.type,
       text,
@@ -130,6 +135,7 @@ export async function summaryRequest(
   | (Pick<GenerateRequest, 'system' | 'prompt'> & {
       readonly sourceEntryId: string | null;
       readonly traceEntries?: string[];
+      readonly traceEntryCharacters?: Record<string, number>;
     })
   | null
 > {
@@ -140,9 +146,20 @@ export async function summaryRequest(
     .executeTakeFirst();
   if (!ticket) return null;
   const entries = await conversationOf(connection, ticketId);
-  const kept = await conversationText(connection, entries, MOST_CHARACTERS);
+  const traceEntries: string[] = [];
+  const traceEntryCharacters: Record<string, number> = {};
+  const kept = await conversationText(
+    connection,
+    entries,
+    MOST_CHARACTERS,
+    (id, characters) => {
+      traceEntries.unshift(id);
+      if (characters !== undefined) traceEntryCharacters[id] = characters;
+    },
+  );
   return {
-    traceEntries: entries.map((entry) => String(entry.id)),
+    traceEntries,
+    traceEntryCharacters,
     system: `${skill}\n\n${RULES}`,
     prompt: JSON.stringify({
       title: ticket.title,

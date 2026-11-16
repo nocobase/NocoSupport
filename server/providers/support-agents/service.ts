@@ -630,12 +630,35 @@ export class SupportAgentService {
       });
       return skill;
     };
-    const readEntries = (entries: readonly string[]) =>
+    const readEntries = (
+      entries: readonly string[],
+      characters: Record<string, number> = {},
+    ) =>
       traceRead(
         trace,
         'read_timeline',
-        entries.map((id) => ({ type: 'entry', id })),
+        entries.map((id) => ({
+          type: 'entry',
+          id,
+          ...(characters[id] !== undefined
+            ? { readCharacters: characters[id] }
+            : {}),
+        })),
       );
+    const observeSearch = (q: string) => {
+      const step = traceRead(trace, 'search_knowledge', [], { q });
+      step.status = 'running';
+      return {
+        completed: (hits: readonly { docId: string }[]) => {
+          step.status = 'completed';
+          step.refs = hits.map((hit) => ({ type: 'doc', id: hit.docId }));
+        },
+        failed: (code: string) => {
+          step.status = 'failed';
+          step.failureCode = code;
+        },
+      };
+    };
     const id = str(run.id);
     const ticketId = str(run.ticketId);
     if (ticketId)
@@ -652,7 +675,12 @@ export class SupportAgentService {
       const subject = await translationSubject(this.root(), ticketId, entryId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(subject.traceEntries);
+        readEntries(
+          subject.traceEntries,
+          'traceEntryCharacters' in subject
+            ? (subject.traceEntryCharacters as Record<string, number>)
+            : {},
+        );
       if (entryId) readEntries([entryId]);
       const finish = async (
         tx: DatabaseConnection,
@@ -706,7 +734,10 @@ export class SupportAgentService {
       const subject = await nextStepSubject(this.root(), ticketId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(subject.traceEntries);
+        readEntries(
+          subject.traceEntries,
+          'traceEntryCharacters' in subject ? subject.traceEntryCharacters : {},
+        );
       return {
         ...nextStepRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -727,7 +758,7 @@ export class SupportAgentService {
       const skill = await skillOf('ticket-summary');
       const request = await summaryRequest(this.root(), ticketId, skill.text);
       if (!request) return null;
-      readEntries(request.traceEntries ?? []);
+      readEntries(request.traceEntries ?? [], request.traceEntryCharacters);
       return {
         ...request,
         skillVersion: skill.version,
@@ -744,7 +775,10 @@ export class SupportAgentService {
       const subject = await draftSubject(this.root(), ticketId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(subject.traceEntries);
+        readEntries(
+          subject.traceEntries,
+          'traceEntryCharacters' in subject ? subject.traceEntryCharacters : {},
+        );
       const finish =
         (result: CustomerReplyResult) => async (tx: DatabaseConnection) => {
           const now = new Date();
@@ -804,13 +838,7 @@ export class SupportAgentService {
           HELP_CENTER_READER,
           queries,
           [HELP_SPACE, EXTERNAL_SPACE],
-          (q, hits) =>
-            traceRead(
-              trace,
-              'search_knowledge',
-              hits.map((hit) => ({ type: 'doc', id: hit.docId })),
-              { q },
-            ),
+          observeSearch,
         ),
       );
       return {
@@ -862,7 +890,12 @@ export class SupportAgentService {
       const subject = await reviewSubject(this.root(), ticketId, entryId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(subject.traceEntries);
+        readEntries(
+          subject.traceEntries,
+          'traceEntryCharacters' in subject
+            ? (subject.traceEntryCharacters as Record<string, number>)
+            : {},
+        );
       return {
         ...reviewRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -932,7 +965,10 @@ export class SupportAgentService {
       const subject = await followUpSubject(this.root(), ticketId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(subject.traceEntries);
+        readEntries(
+          subject.traceEntries,
+          'traceEntryCharacters' in subject ? subject.traceEntryCharacters : {},
+        );
       return {
         ...followUpRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -954,7 +990,10 @@ export class SupportAgentService {
       );
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(subject.traceEntries);
+        readEntries(
+          subject.traceEntries,
+          'traceEntryCharacters' in subject ? subject.traceEntryCharacters : {},
+        );
       const looked = await this.gateway().generate({
         ...queryRequest(subject.ticket, background),
         model,
@@ -969,13 +1008,7 @@ export class SupportAgentService {
           { userId: str(run.authorizedById) },
           queries,
           undefined,
-          (q, hits) =>
-            traceRead(
-              trace,
-              'search_knowledge',
-              hits.map((hit) => ({ type: 'doc', id: hit.docId })),
-              { q },
-            ),
+          observeSearch,
         ),
       );
       return {
@@ -992,6 +1025,7 @@ export class SupportAgentService {
     const skill = await skillOf('ticket-triage');
     const subject = await triageSubject(this.root(), ticketId);
     if (!subject) return null;
+    readEntries(subject.traceEntries, subject.traceEntryCharacters);
     return {
       ...triagePrompt(skill.text, subject.tags, subject.ticket),
       sourceEntryId: subject.sourceEntryId,

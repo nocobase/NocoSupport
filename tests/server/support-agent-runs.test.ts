@@ -3004,10 +3004,16 @@ test('AI state adds at most four database reads to drafting and marks new timeli
   await draftSubject(connection, ticketId, true, agents.skills);
   const client = await connection.client<any>();
   let queries = 0;
+  let readRows = 0;
   const onQuery = () => {
     queries++;
   };
+  const onResponse = (response: unknown, query: { sql: string }) => {
+    if (/^select/iu.test(query.sql) && Array.isArray(response))
+      readRows += response.length;
+  };
   client.on('query', onQuery);
+  client.on('query-response', onResponse);
   try {
     queries = 0;
     await draftSubject(connection, ticketId);
@@ -3067,6 +3073,50 @@ test('AI state adds at most four database reads to drafting and marks new timeli
     queries = 0;
     await draftSubject(connection, ticketId, true, agents.skills);
     const humanEnriched = queries;
+    // A growing library history must not increase either statements or returned rows.
+    readRows = 0;
+    queries = 0;
+    await draftSubject(connection, ticketId, true, agents.skills);
+    const beforeHistory = { queries, rows: readRows };
+    for (const mapping of mappings) {
+      for (let i = 0; i < 12; i++) {
+        const current = await agents.skills.get(String(mapping.skillId));
+        await agents.skills.save(current.id, agent.user.id, {
+          content: current.content,
+          files: current.files.map((file) => ({
+            path: file.path,
+            hash: file.hash,
+          })),
+          expectedRevision: current.version,
+        });
+      }
+    }
+    readRows = 0;
+    queries = 0;
+    const get = vi.fn((id: string) => agents.skills.get(id));
+    const updated = await draftSubject(connection, ticketId, true, {
+      ...agents.skills,
+      get,
+    });
+    const afterHistory = { queries, rows: readRows };
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(updated!.ticket).aiState.summary.stale).toBe(true);
+    expect(JSON.parse(updated!.ticket).aiState.nextStep.stale).toBe(true);
+    expect(afterHistory).toEqual(beforeHistory);
+    console.info(
+      'SNAPSHOT_QUERY_EVIDENCE',
+      JSON.stringify({
+        original,
+        enriched,
+        added: enriched - original,
+        humanOriginal,
+        humanEnriched,
+        humanAdded: humanEnriched - humanOriginal,
+        historyVersionsAddedPerSkill: 12,
+        beforeHistory,
+        afterHistory,
+      }),
+    );
     expect
       .soft(enriched - original, 'system-authored skill metadata')
       .toBeLessThanOrEqual(4);
@@ -3075,5 +3125,168 @@ test('AI state adds at most four database reads to drafting and marks new timeli
       .toBeLessThanOrEqual(4);
   } finally {
     client.off('query', onQuery);
+    client.off('query-response', onResponse);
   }
+});
+
+test('a failed second knowledge search remains in the saved drawer with its safe error code', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true, { triage: 'off' });
+  const ticketId = await newTicket();
+  await setAsideOtherRuns(app);
+  const search = vi
+    .spyOn(app.container.resolve(knowledgeToken).docs, 'searchMany')
+    .mockResolvedValueOnce([])
+    .mockRejectedValueOnce(
+      Object.assign(new Error('private provider response'), {
+        code: 'PERMISSION_DENIED',
+      }),
+    );
+  model.answer = {
+    text: JSON.stringify({ queries: ['first lookup', 'second lookup'] }),
+  };
+  try {
+    const draft = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+    await vi.waitFor(async () => {
+      const run = (await runsOf(app, ticketId)).find(
+        (row) => row.id === draft.body.data.id,
+      )!;
+      expect(run.failureCode).toBe('PERMISSION_DENIED');
+    });
+    const response = await send(
+      agent,
+      'GET',
+      `/tickets/${ticketId}/agentRuns/${draft.body.data.id}`,
+    );
+    expect(response.status).toBe(200);
+    expect(
+      response.body.data.steps.filter(
+        (step: Body) => step.tool === 'search_knowledge',
+      ),
+    ).toEqual([
+      {
+        seq: 3,
+        tool: 'search_knowledge',
+        status: 'completed',
+        input: { q: 'first lookup' },
+        refs: [],
+        hidden: 0,
+      },
+      {
+        seq: 4,
+        tool: 'search_knowledge',
+        status: 'failed',
+        failureCode: 'PERMISSION_DENIED',
+        input: { q: 'second lookup' },
+        refs: [],
+        hidden: 0,
+      },
+    ]);
+    expect(JSON.stringify(response.body)).not.toContain(
+      'private provider response',
+    );
+    expect(search).toHaveBeenCalledTimes(2);
+  } finally {
+    search.mockRestore();
+  }
+});
+
+test('draft evidence covers only the conversation actually sent and labels a partial record', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true, { triage: 'off' });
+  const ticketId = await newTicket();
+  await setAsideOtherRuns(app);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const ids: string[] = [];
+  for (const content of [
+    'EXCLUDED_OLD_RECORD',
+    'MIDDLE'.repeat(1000),
+    'LATEST'.repeat(1000),
+  ]) {
+    const row = await connection.transaction((tx) =>
+      appendEntry(tx, {
+        ticketId,
+        at: new Date(),
+        type: 'note',
+        actorType: 'person',
+        actorId: agent.user.id,
+        content,
+        customerVisible: false,
+      }),
+    );
+    ids.push(String(row.id));
+  }
+  // 6000 newest + 6000 middle exactly fill the budget.
+  const full = await draftSubject(
+    connection,
+    ticketId,
+    true,
+    app.container.resolve(agentsToken).skills,
+  );
+  expect(full!.traceEntries).toEqual(ids.slice(1));
+  await connection.query
+    .updateTable('ticketEntries')
+    .set({ content: 'MIDDLE'.repeat(1200) })
+    .where('id', '=', ids[1])
+    .execute();
+  const partial = await draftSubject(
+    connection,
+    ticketId,
+    true,
+    app.container.resolve(agentsToken).skills,
+  );
+  expect(partial!.traceEntries).toEqual(ids.slice(1));
+  expect(partial!.traceEntryCharacters).toEqual({ [ids[1]]: 6000 });
+  expect(JSON.parse(partial!.ticket).conversation).toEqual([
+    { from: 'note', text: 'MIDDLE'.repeat(1000) },
+    { from: 'note', text: 'LATEST'.repeat(1000) },
+  ]);
+  model.script = [
+    { text: JSON.stringify({ queries: [] }) },
+    {
+      text: JSON.stringify({
+        reply: 'Need more details',
+        answerable: false,
+        citations: [],
+        gap: null,
+      }),
+    },
+  ];
+  const draft = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  await vi.waitFor(async () =>
+    expect(
+      (await runsOf(app, ticketId)).find((run) => run.id === draft.body.data.id)
+        ?.status,
+    ).toBe('succeeded'),
+  );
+  const response = await send(
+    agent,
+    'GET',
+    `/tickets/${ticketId}/agentRuns/${draft.body.data.id}`,
+  );
+  expect(response.status).toBe(200);
+  expect(response.body.data.instruction).toMatchObject({
+    readFrom: ids[1],
+    readUpTo: ids[2],
+    entryCount: 2,
+  });
+  const refs = response.body.data.steps.find(
+    (step: Body) => step.tool === 'read_timeline',
+  ).refs;
+  expect(refs.map((ref: Body) => ref.id)).toEqual(ids.slice(1));
+  expect(refs[0]).toMatchObject({
+    contentTruncated: true,
+    readCharacters: 6000,
+    content: 'MIDDLE'.repeat(1000),
+  });
+  expect(JSON.stringify(response.body)).not.toContain('EXCLUDED_OLD_RECORD');
+  expect(JSON.stringify(model.requests.at(-1))).not.toContain(
+    'EXCLUDED_OLD_RECORD',
+  );
 });

@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import {
+  customerReplyRequest,
+  draftRequest,
+} from '../../server/providers/support-agents/draft.js';
 import { expect, test } from 'vitest';
 
 import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
@@ -58,4 +63,20 @@ test('shared assembly includes company background for staff skills while retaini
   expect(
     agentRequestSystem('rules', 'reply', 'en', null, 'Company policy'),
   ).toBe('rules');
+});
+
+test('customer auto-reply retains the exact pre-batch system while staff drafting uses AI state rules', () => {
+  const customer = customerReplyRequest(
+    'customer skill',
+    '{"title":"ticket","conversation":[]}',
+    [],
+  );
+  // SHA-256 of the system produced at a732a29 with this unchanged skill string.
+  expect(createHash('sha256').update(customer.system!).digest('hex')).toBe(
+    '2de69018043234424563473fda004f909453dc2b6f32b4899e6a0f0a227d1ddd',
+  );
+  expect(customer.prompt).toBe(
+    '{"ticket":{"title":"ticket","conversation":[]},"sources":[]}',
+  );
+  expect(draftRequest('staff skill', '{}', []).system).toContain('stale');
 });

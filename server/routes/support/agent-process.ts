@@ -29,6 +29,7 @@ const Step = z.object({
   seq: z.number(),
   tool: z.string(),
   status: z.string(),
+  failureCode: z.string().optional(),
   input: z.object({ q: z.string().optional() }).optional(),
   refs: z.array(
     z.object({
@@ -38,6 +39,8 @@ const Step = z.object({
       excerpt: z.string().optional(),
       excerptTruncated: z.boolean().optional(),
       content: z.string().optional(),
+      readCharacters: z.number().optional(),
+      contentTruncated: z.boolean().optional(),
     }),
   ),
   hidden: z.number(),

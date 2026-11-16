@@ -78,6 +78,7 @@ export async function triageSubject(
   readonly ticket: TriageTicket;
   readonly sourceEntryId: string | null;
   readonly traceEntries: string[];
+  readonly traceEntryCharacters: Record<string, number>;
 } | null> {
   const ticket = await connection.query
     .selectFrom('tickets')
@@ -104,7 +105,20 @@ export async function triageSubject(
   const clip = (value: unknown) =>
     typeof value === 'string' ? value.slice(0, MOST_CHARACTERS) : null;
   return {
-    traceEntries: [...messages].reverse().map((message) => String(message.id)),
+    traceEntries: [...messages]
+      .reverse()
+      .filter((message) => Boolean(clip(message.content)))
+      .map((message) => String(message.id)),
+    traceEntryCharacters: Object.fromEntries(
+      messages
+        .filter(
+          (message) =>
+            typeof message.content === 'string' &&
+            message.content.length > MOST_CHARACTERS,
+        )
+        .map((message) => [String(message.id), MOST_CHARACTERS]),
+    ),
+
     sourceEntryId: typeof messages[0]?.id === 'string' ? messages[0].id : null,
     tags: tags as unknown as readonly TriageTag[],
     ticket: {
