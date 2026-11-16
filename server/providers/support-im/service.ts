@@ -1219,6 +1219,21 @@ export abstract class ImChannelService {
   }
 
   /**
+   * Marks a group shared with another company, once the service shows it is: whether a group is shared is read when it
+   * first appears, and a channel registered as the bot joined may be shared only later. Our own people in it then count
+   * as colleagues, not the customer.
+   */
+  protected async markExternal(chatId: string): Promise<void> {
+    await this.root()
+      .query.updateTable('supportImGroups')
+      .set({ external: true, updatedAt: new Date() })
+      .where('provider', '=', this.provider)
+      .where('chatId', '=', chatId)
+      .where('external', '=', false)
+      .execute();
+  }
+
+  /**
    * Registers a group the bot was just added to, where the service says so, so it can be bound before anyone mentions
    * the bot there; whoever may bind it is told it waits, as for a group first seen by a message.
    */

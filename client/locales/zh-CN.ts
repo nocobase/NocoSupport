@@ -43,15 +43,21 @@ const zhCN: AppResource = {
       invite: '绑定好以后，再邀请客户进群：客户一开口就能开工单。',
     },
     slack: {
+      appTitle: '配置应用',
+      channelTitle: '接入客户频道',
       create:
-        '在 Slack 的应用管理页{link}点“Create an App”，在 From scratch 下选“Paste a manifest”，清空输入框里原有的示例，把下面这段配置清单整段粘贴进去（选 JSON 或 YAML 都可以），再选好工作区（以后不能更改），点“Next”。在“Review your app”里核对：“What it can do in Slack”是 7 项权限，“What it can respond to in Slack”是 3 个事件，然后点“Create”。它会打开 Socket Mode，加好机器人要用的权限和事件：客户在工单话题里回复时不用 @机器人 也能收到。应用会收到频道里的所有消息，本系统只保存属于工单的。',
+        '在 Slack 的应用管理页{link}点“Create an App”，在 From scratch 下选“Paste a manifest”，清空输入框里原有的示例，把下面这段配置清单整段粘贴进去（选 JSON 或 YAML 都可以），再选好工作区（以后不能更改），点“Next”。在“Review your app”里核对：“What it can do in Slack”是 7 项权限，“What it can respond to in Slack”是 11 个事件，然后点“Create”。它会打开 Socket Mode，加好机器人要用的权限和事件：客户在工单话题里回复时不用 @机器人 也能收到。应用会收到频道里的所有消息，本系统只保存属于工单的。',
       manifest: '配置清单',
       appToken:
         '在“Basic Information → App-Level Tokens”里点“Generate Token and Scopes”，加上下面这个权限后生成。以 xapp- 开头的就是下面的 App-Level Token。',
       install:
         '在“Install App”里点“Install to Workspace”并允许（以后改了权限要点 Reinstall）。以 xoxb- 开头的 Bot User OAuth Token 就是下面的 Bot Token，和 App-Level Token 一起填进去保存。',
-      channel:
-        '在频道里输入 /invite @机器人的名字，把它邀请进来。频道马上会出现在“服务 > 渠道 > Slack”里，给它绑定公司和默认联系人，之后有人 @机器人 就会建工单。',
+      channel: '在频道里输入 /invite @机器人的名字，把机器人邀请进来。',
+      createChannel:
+        '在 Slack 左侧栏 Channels 旁点 + 新建频道，一个客户一个，比如 ext-客户名，公开或私有都可以。先只放你们自己的同事。',
+      bind: '频道马上会出现在“服务 > 渠道 > Slack”里，给它绑定公司，默认联系人可选。',
+      invite:
+        '绑定好以后，再邀请客户进频道：点频道名称，在“Add people”里选“Invite people from other companies”，填客户的邮箱（这是 Slack Connect，通常需要付费版）。客户一 @机器人 就会开工单；你们自己的同事在工单话题里说的话记为客服回复。',
     },
     whatsapp: {
       create:

@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { ImGroupProvider } from '../im-channel/types.js';
 
@@ -63,6 +63,44 @@ export function useChannelGroupBadges(): Readonly<Record<string, number>> {
       ),
     [signature],
   );
+}
+
+/**
+ * Calls `onChange` when the sidebar's reading of one channel (`useGroupChannels`, every half minute) finds its groups or
+ * what waits there changed, such as a channel the bot just joined, so its page can read its list again. It listens to
+ * the cache rather than reading the channels itself, so the page does not render again each time they are read.
+ */
+export function useGroupChannelChanges(
+  provider: ImGroupProvider,
+  onChange: () => void,
+): void {
+  const queryClient = useQueryClient();
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  useEffect(() => {
+    const key = JSON.stringify(GROUP_CHANNELS_KEY);
+    const shapeNow = (): string | null => {
+      const channels = queryClient.getQueryData<{ data?: GroupChannel[] }>(
+        GROUP_CHANNELS_KEY,
+      )?.data;
+      const channel = Array.isArray(channels)
+        ? channels.find((candidate) => candidate.provider === provider)
+        : undefined;
+      return channel ? `${channel.groups}:${channel.pending}` : null;
+    };
+    let shown = shapeNow();
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated') return;
+      if (JSON.stringify(event.query.queryKey) !== key) return;
+      const shape = shapeNow();
+      if (shape === null || shape === shown) return;
+      const first = shown === null;
+      shown = shape;
+      if (!first) onChangeRef.current();
+    });
+  }, [queryClient, provider]);
 }
 
 /** Reads the channels again, as when a group on a page was bound, removed or retried. */

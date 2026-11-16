@@ -91,6 +91,16 @@ async function setup(
       return { data: [{ id: 'company-1', name: 'Acme' }], meta: { total: 1 } };
     if (call.path.endsWith('/contactOptions'))
       return { data: [{ id: 'contact-1', name: 'Fay' }], meta: { total: 1 } };
+    // The channels the sidebar counts, which the page watches to read its list again.
+    if (call.path === 'supportImGroups/channels')
+      return {
+        data: Object.entries(groups).map(([provider, rows]) => ({
+          provider,
+          connected: true,
+          groups: rows?.length ?? 0,
+          pending: 0,
+        })),
+      };
     return new Response(null, { status: 404 });
   });
   await renderSupport(<Pages />, { api, grants, route });

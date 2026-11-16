@@ -51,15 +51,22 @@ const enUS = {
         'Once it is bound, invite the customer to the group: what they write from the start opens tickets.',
     },
     slack: {
+      appTitle: 'Set up the app',
+      channelTitle: 'Connect a customer’s channel',
       create:
-        'On Slack’s app page{link}, choose Create an App, then Paste a manifest under From scratch, clear the sample already in the box, paste the whole manifest below (JSON or YAML both take it), then pick the workspace (it cannot be changed later) and choose Next. Under Review your app, check that What it can do in Slack lists 7 and What it can respond to in Slack lists 3, then choose Create. It turns on Socket Mode and adds the scopes and events the bot needs, so a customer replying in a ticket’s thread is heard without mentioning it. The app receives every message in its channels; this application stores only those belonging to a ticket.',
+        'On Slack’s app page{link}, choose Create an App, then Paste a manifest under From scratch, clear the sample already in the box, paste the whole manifest below (JSON or YAML both take it), then pick the workspace (it cannot be changed later) and choose Next. Under Review your app, check that What it can do in Slack lists 7 and What it can respond to in Slack lists 11, then choose Create. It turns on Socket Mode and adds the scopes and events the bot needs, so a customer replying in a ticket’s thread is heard without mentioning it. The app receives every message in its channels; this application stores only those belonging to a ticket.',
       manifest: 'the manifest',
       appToken:
         'Under Basic Information → App-Level Tokens, choose Generate Token and Scopes, add this scope and generate it. The token starting with xapp- is the App-Level Token below.',
       install:
         'Under Install App, choose Install to Workspace and allow it (reinstall after changing scopes). The Bot User OAuth Token, starting with xoxb-, is the Bot Token below; enter it with the App-Level Token and save.',
       channel:
-        'Invite the bot to a channel with /invite @ and its name. The channel appears under Service > Channels > Slack at once: bind it to a company and a default contact, and a mention of the bot then opens a ticket.',
+        'In the channel, type /invite @ and the bot’s name to invite it.',
+      createChannel:
+        'In Slack, choose + beside Channels in the sidebar and create a channel for the customer, such as ext-customer-name, public or private. Keep it to your own colleagues for now.',
+      bind: 'The channel appears under Service > Channels > Slack at once: bind it to a company, and optionally a default contact.',
+      invite:
+        'Once it is bound, invite the customer: choose the channel’s name, then Invite people from other companies under Add people, and enter their email (this is Slack Connect, usually on a paid plan). A mention of the bot then opens a ticket; what your own colleagues write in a ticket’s thread counts as a support reply.',
     },
     whatsapp: {
       create:

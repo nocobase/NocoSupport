@@ -105,7 +105,9 @@ export function feishuGroupSteps(t: Translate): SetupGroup[] {
 /**
  * The Slack app as one manifest, pasted when it is created: Socket Mode, so no public address is needed, and the bot's
  * scopes and events. The history scopes and the message events let a customer reply in a ticket's thread without
- * mentioning the bot; the channel and user reads name the channel and who wrote. docs/support-slack.md lists the same.
+ * mentioning the bot; the channel and user reads name the channel and who wrote. The channel events keep the list in
+ * step: the bot removed, or the channel archived or deleted, takes it off; a rename renames it (`SLACK_CHANNEL_EVENTS`
+ * in server/providers/support-slack/gateway.ts). docs/support-slack.md lists the same.
  */
 export const SLACK_MANIFEST = JSON.stringify(
   {
@@ -128,7 +130,19 @@ export const SLACK_MANIFEST = JSON.stringify(
     },
     settings: {
       event_subscriptions: {
-        bot_events: ['app_mention', 'message.channels', 'message.groups'],
+        bot_events: [
+          'app_mention',
+          'message.channels',
+          'message.groups',
+          'channel_left',
+          'group_left',
+          'channel_archive',
+          'group_archive',
+          'channel_deleted',
+          'group_deleted',
+          'channel_rename',
+          'group_rename',
+        ],
       },
       socket_mode_enabled: true,
       org_deploy_enabled: false,
@@ -139,17 +153,26 @@ export const SLACK_MANIFEST = JSON.stringify(
   2,
 );
 
-export function slackSteps(t: Translate): SetupStep[] {
-  return steps(t, 'slack', [
+/** The Slack app, then each customer's channel, as Feishu's guide goes. */
+export function slackSteps(t: Translate): SetupGroup[] {
+  return [
     {
-      key: 'create',
-      link: 'https://api.slack.com/apps',
-      block: { value: SLACK_MANIFEST, label: 'manifest' },
+      title: t('setupGuide.slack.appTitle'),
+      steps: steps(t, 'slack', [
+        {
+          key: 'create',
+          link: 'https://api.slack.com/apps',
+          block: { value: SLACK_MANIFEST, label: 'manifest' },
+        },
+        { key: 'appToken', copy: ['connections:write'] },
+        'install',
+      ]),
     },
-    { key: 'appToken', copy: ['connections:write'] },
-    'install',
-    'channel',
-  ]);
+    {
+      title: t('setupGuide.slack.channelTitle'),
+      steps: steps(t, 'slack', ['createChannel', 'channel', 'bind', 'invite']),
+    },
+  ];
 }
 
 export function whatsappSteps(t: Translate): SetupStep[] {

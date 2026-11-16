@@ -119,7 +119,19 @@ it('sets the app up from one manifest pasted on Slack, with Socket Mode and ever
     ].toSorted(),
   );
   expect(manifest.settings.event_subscriptions.bot_events.toSorted()).toEqual(
-    ['app_mention', 'message.channels', 'message.groups'].toSorted(),
+    [
+      'app_mention',
+      'message.channels',
+      'message.groups',
+      'channel_left',
+      'group_left',
+      'channel_archive',
+      'group_archive',
+      'channel_deleted',
+      'group_deleted',
+      'channel_rename',
+      'group_rename',
+    ].toSorted(),
   );
 
   // Not yet connected, the steps stand open with the manifest to copy, and the app-level token's one scope.

@@ -411,15 +411,30 @@ test('a channel shows as soon as the bot joins it, to be bound before anyone men
   connection,
 }) => {
   const w = await world(testApp, app);
+  // Not shared yet: the customer is invited once it is bound.
+  channels.set(w.channel, {
+    name: `support-${w.channel.slice(1)}`,
+    external: false,
+  });
   // Someone else joining is nothing to it.
-  await w.say('', { subtype: 'channel_join', user: 'USOMEONE' });
+  await w.say('', {
+    subtype: 'channel_join',
+    user: 'USOMEONE',
+    team: OWN_TEAM,
+    user_team: OWN_TEAM,
+  });
   expect(await w.group()).toBeUndefined();
 
   // The bot joining: the channel is listed, with nothing waiting, and whoever may bind it is told once.
-  await w.say('', { subtype: 'channel_join', user: BOT });
+  await w.say('', {
+    subtype: 'channel_join',
+    user: BOT,
+    team: OWN_TEAM,
+    user_team: OWN_TEAM,
+  });
   expect(await w.group()).toMatchObject({
     name: `support-${w.channel.slice(1)}`,
-    external: true,
+    external: false,
     company: null,
     waiting: 0,
   });
@@ -439,10 +454,80 @@ test('a channel shows as soon as the bot joins it, to be bound before anyone men
       .execute(),
   ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/slack' }]);
 
-  // Bound first, the first mention opens its ticket at once.
+  // Bound first, then shared: the customer joining from their own workspace makes it a shared channel, so our own
+  // people in it count as colleagues.
   await w.bind();
+  await w.say('', { subtype: 'channel_join', user: 'UCUSTOMER' });
+  expect(await w.group()).toMatchObject({ external: true });
+  // The first mention opens its ticket at once.
   const first = await w.say(`<@${BOT}> the printer is down`);
   expect(await w.row(connection, first)).toMatchObject({ state: 'processed' });
+});
+
+test('a channel renamed takes its new name; the bot removed, or the channel archived or deleted, takes it off the list', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const ts = await w.open();
+  const { ticketId } = await w.row(connection, ts);
+  await w.service.channelChanged({
+    type: 'channel_rename',
+    channel: { id: w.channel, name: 'acme-renamed' },
+  });
+  expect(await w.group()).toMatchObject({ name: 'acme-renamed' });
+
+  await w.service.channelChanged({ type: 'channel_left', channel: w.channel });
+  expect(await w.group()).toBeUndefined();
+  // The ticket stays, with its timeline.
+  expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+
+  // Added again, it comes back unbound; archived or deleted, it goes again.
+  await w.say('', {
+    subtype: 'channel_join',
+    user: BOT,
+    team: OWN_TEAM,
+    user_team: OWN_TEAM,
+  });
+  expect(await w.group()).toMatchObject({ company: null });
+  for (const type of ['group_archive', 'channel_deleted'] as const) {
+    await w.service.channelChanged({ type, channel: w.channel });
+    expect(await w.group()).toBeUndefined();
+    await w.say('', {
+      subtype: 'channel_join',
+      user: BOT,
+      team: OWN_TEAM,
+      user_team: OWN_TEAM,
+    });
+  }
+});
+
+test('a channel registered before it was shared is marked shared when someone from another workspace speaks', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  channels.set(w.channel, {
+    name: `support-${w.channel.slice(1)}`,
+    external: false,
+  });
+  await w.say('', {
+    subtype: 'channel_join',
+    user: BOT,
+    team: OWN_TEAM,
+    user_team: OWN_TEAM,
+  });
+  expect(await w.group()).toMatchObject({ external: false });
+  // Our own people mentioning it leave it as it is.
+  await w.say(`<@${BOT}> a note`, {
+    user: 'UCOLLEAGUE',
+    team: OWN_TEAM,
+    user_team: OWN_TEAM,
+  });
+  expect(await w.group()).toMatchObject({ external: false });
+  await w.say(`<@${BOT}> the printer is down`);
+  expect(await w.group()).toMatchObject({ external: true });
 });
 
 test('a thread continues its ticket both ways, in Markdown, and our own colleagues are not the customer', async ({
@@ -618,6 +703,7 @@ test('the Socket Mode connection hands events over and acknowledges them once st
     base,
   );
   const received: SlackMessageEvent[] = [];
+  const changed: string[] = [];
   const acks: string[] = [];
   const connected = new Promise<WebSocket>((resolve) => {
     sockets.once('connection', (client: WebSocket) => {
@@ -637,6 +723,10 @@ test('the Socket Mode connection hands events over and acknowledges them once st
         received.push(event);
         return Promise.resolve();
       },
+      onChannelEvent: (event) => {
+        changed.push(event.type);
+        return Promise.resolve();
+      },
       onReady: resolve,
       onError: () => undefined,
     });
@@ -647,6 +737,7 @@ test('the Socket Mode connection hands events over and acknowledges them once st
   for (const [id, type] of [
     ['env-1', 'message'],
     ['env-2', 'app_mention'],
+    ['env-3', 'group_left'],
   ])
     client.send(
       JSON.stringify({
@@ -659,8 +750,12 @@ test('the Socket Mode connection hands events over and acknowledges them once st
         },
       }),
     );
-  await expect.poll(() => acks, { timeout: 5000 }).toEqual(['env-1', 'env-2']);
+  await expect
+    .poll(() => acks, { timeout: 5000 })
+    .toEqual(['env-1', 'env-2', 'env-3']);
   expect(received.map(({ type }) => type)).toEqual(['message', 'app_mention']);
+  // A channel's own events go to their own handler.
+  expect(changed).toEqual(['group_left']);
   closers.splice(0).forEach((close) => {
     close();
   });

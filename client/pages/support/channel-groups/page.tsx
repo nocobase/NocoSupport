@@ -10,7 +10,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { ChannelSettingsLink } from '../channel-settings-link.js';
-import { useRefreshGroupChannels } from './channels.js';
+import { useGroupChannelChanges, useRefreshGroupChannels } from './channels.js';
 import { useGroupFilters } from './filters.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import {
@@ -50,6 +50,8 @@ export function ChannelGroupsPage({
     reloadList();
     refreshCounts();
   }, [reloadList, refreshCounts]);
+  // A channel the bot just joined, or a new message waiting, shows without reloading the page.
+  useGroupChannelChanges(provider, reloadList);
   const groups = { ...list, reload };
   const context: ImOutletContext = { reload, groups: list.data?.data };
   const showKind = KIND_CHANNELS.has(provider);

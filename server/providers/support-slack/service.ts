@@ -12,6 +12,7 @@ import { mentionedUsers, slackWords } from './content.js';
 import {
   SlackApiError,
   SlackGateway,
+  type SlackChannelEvent,
   type SlackMessageEvent,
 } from './gateway.js';
 
@@ -111,6 +112,7 @@ export class SupportSlackService extends ImChannelService {
     this.connection = { state: 'connecting', error: null };
     this.closeConnection = gateway.connect({
       onEvent: (event) => this.receive(event),
+      onChannelEvent: (event) => this.channelChanged(event),
       onReady: () => {
         this.connection = { state: 'connected', error: null };
       },
@@ -143,8 +145,12 @@ export class SupportSlackService extends ImChannelService {
     if (event.subtype === 'channel_join' && event.channel && event.user) {
       if (event.channel_type === 'im' || event.channel_type === 'mpim') return;
       const app = await this.app();
-      if (app?.enabled && event.user === str(app.botUserId))
-        await this.addGroup(event.channel);
+      if (!app?.enabled) return;
+      const joined = event.user_team ?? event.team;
+      if (event.user === str(app.botUserId)) await this.addGroup(event.channel);
+      // Someone from another workspace joining: the channel is shared now (Slack Connect).
+      else if (joined && joined !== str(app.teamId))
+        await this.markExternal(event.channel);
       return;
     }
     if (
@@ -169,6 +175,9 @@ export class SupportSlackService extends ImChannelService {
     const inTicket = root !== null && (await this.isTicketThread(root));
     if (!mentionsBot && !inTicket) return;
     const team = event.user_team ?? event.team;
+    // Someone from another workspace: the channel is shared now, though it was not when it first appeared.
+    if (team && team !== str(app.teamId))
+      await this.markExternal(event.channel);
     const id = messageId(event.channel, event.ts);
     await this.store({
       messageId: id,
@@ -184,6 +193,26 @@ export class SupportSlackService extends ImChannelService {
       }),
       mentions: null,
     });
+  }
+
+  /**
+   * A channel the bot is in changed: renamed, its new name is taken; left by the bot, archived or deleted, it is removed
+   * as by hand, so it leaves the list and its tickets stop replying into it, as a disbanded Feishu group is. The bot
+   * added again, it comes back unbound.
+   */
+  async channelChanged(event: SlackChannelEvent): Promise<void> {
+    const chatId =
+      typeof event.channel === 'string' ? event.channel : event.channel?.id;
+    if (!chatId) return;
+    const app = await this.app();
+    if (!app?.enabled) return;
+    if (event.type === 'channel_rename' || event.type === 'group_rename') {
+      const name =
+        typeof event.channel === 'object' ? event.channel.name : undefined;
+      if (name) await this.renameGroup(chatId, name);
+      return;
+    }
+    await this.removeGroup(chatId);
   }
 
   protected send(

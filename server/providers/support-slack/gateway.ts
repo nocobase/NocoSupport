@@ -47,8 +47,30 @@ export interface SlackMessageEvent {
   readonly files?: readonly unknown[];
 }
 
+/**
+ * What happened to a channel the bot is in, for its row in the list: the bot left or was removed, the channel was
+ * archived or deleted, or renamed. A rename names the channel as `{ id, name }`, the others by its id.
+ */
+export interface SlackChannelEvent {
+  readonly type: (typeof SLACK_CHANNEL_EVENTS)[number];
+  readonly channel?: string | { readonly id?: string; readonly name?: string };
+}
+
+/** The channel events the app subscribes to (`SLACK_MANIFEST`), public channels' and private ones'. */
+export const SLACK_CHANNEL_EVENTS = [
+  'channel_left',
+  'group_left',
+  'channel_archive',
+  'group_archive',
+  'channel_deleted',
+  'group_deleted',
+  'channel_rename',
+  'group_rename',
+] as const;
+
 export interface SlackConnectionCallbacks {
   readonly onEvent: (event: SlackMessageEvent) => Promise<void>;
+  readonly onChannelEvent: (event: SlackChannelEvent) => Promise<void>;
   readonly onReady: () => void;
   readonly onError: (error: Error) => void;
 }
@@ -181,6 +203,28 @@ export class SlackGateway {
     };
     socket.on('message', listener);
     socket.on('app_mention', listener);
+    for (const type of SLACK_CHANNEL_EVENTS)
+      socket.on(
+        type,
+        ({
+          event,
+          ack,
+        }: {
+          event: SlackChannelEvent;
+          ack: () => Promise<void>;
+        }) => {
+          void callbacks
+            .onChannelEvent(event)
+            .then(ack)
+            .catch((error: unknown) => {
+              callbacks.onError(
+                error instanceof Error
+                  ? error
+                  : new Error('An event was lost.'),
+              );
+            });
+        },
+      );
     socket.on('connected', callbacks.onReady);
     socket.on('error', callbacks.onError);
     void socket.start().catch((error: unknown) => {
