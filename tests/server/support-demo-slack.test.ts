@@ -1,0 +1,437 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
+import { afterAll, beforeAll, expect, vi } from 'vitest';
+
+import { supportDemoToken } from '../../server/providers/demo.js';
+import { supportSlackToken } from '../../server/providers/support-slack.js';
+import {
+  DEMO_SLACK_BOT_TOKEN,
+  DemoSlackGateway,
+} from '../../server/providers/support-slack/demo-gateway.js';
+
+import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
+import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import zhCN from '../../server/support/demo/content/zh-CN.js';
+
+// Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  scope: 'test',
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+    // Master keys, so the demo's GitHub connection can be sealed as a real one is.
+    secrets: {
+      keys: [
+        {
+          version: 1,
+          key: 'c9f1a7e24b6d08f35e12ab7c4d9036e1f8a2c5b7d3e60f19a4c8b2e7d1f05a36',
+        },
+      ],
+    },
+  },
+});
+
+// The dataset adds the vendor's documentation as a document source and starts syncing it: here no site is read, the
+// sync failing at once rather than reaching the network.
+beforeAll(() => {
+  knowledgeSourcesRuntime.fetcher = {
+    text: () => Promise.reject(new FetchRefused('FETCH_FAILED')),
+  };
+  knowledgeSourcesRuntime.pauseMs = 0;
+});
+afterAll(() => {
+  knowledgeSourcesRuntime.fetcher = null;
+  knowledgeSourcesRuntime.pauseMs = null;
+});
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+type Body = Record<string, any>;
+
+async function send(
+  session: Session,
+  method: string,
+  path: string,
+  body?: unknown,
+  key: string = `${Date.now()}.${randomUUID()}`,
+) {
+  const response = await session.fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : undefined) as Body,
+  };
+}
+
+// Keep the real import/removal services and schema, with just this channel's story.
+// The full-dataset suite checks all 89 tickets; these regressions do not repeat its unrelated records.
+vi.mock('../../server/support/demo/content/index.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../server/support/demo/content/index.js')
+    >();
+  const content = actual.demoContent['zh-CN'];
+  return {
+    ...actual,
+    demoContent: {
+      'zh-CN': {
+        ...content,
+        companies: content.companies.filter((c) =>
+          ['haichuan', 'xinghe'].includes(c.key),
+        ),
+        contacts: content.contacts.filter((c) =>
+          ['haichuan', 'xinghe'].includes(c.company),
+        ),
+        terms: content.terms.filter((t) =>
+          ['haichuan', 'xinghe'].includes(t.company),
+        ),
+        tickets: content.tickets.filter((t) => t.source === 'slack'),
+        imGroups: content.imGroups.filter((g) => g.provider === 'slack'),
+        tasks: [],
+        approvals: [],
+        articles: [],
+        sources: [],
+        mails: [],
+        formRequests: [],
+      },
+    },
+  };
+});
+
+test('imports Slack demo connection, channels, timeline, attachments and translation, then removes them', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const demo = app.container.resolve(supportDemoToken);
+  const query = () =>
+    app.container.resolve(databaseManagerToken).connection().query;
+  expect(
+    (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
+      .status,
+  ).toBe(202);
+  await demo.idle();
+  expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    status: 'present',
+    error: null,
+  });
+  const slack = app.container.resolve(supportSlackToken);
+  expect((await send(admin, 'GET', '/supportSlack')).body.data).toMatchObject({
+    configured: true,
+    enabled: true,
+    botName: zhCN.slack.botName,
+    teamName: zhCN.slack.teamName,
+    connection: { state: 'connected' },
+  });
+  // Every demo gateway method is local; even its download refusal never asks Slack.
+  const gateway = slack.gatewayFor(
+    { botToken: DEMO_SLACK_BOT_TOKEN, appToken: 'unused' },
+    zhCN.slack.botName,
+    zhCN.slack.teamName,
+  );
+  expect(gateway).toBeInstanceOf(DemoSlackGateway);
+  expect(await gateway.bot()).toMatchObject({
+    name: zhCN.slack.botName,
+    teamName: zhCN.slack.teamName,
+  });
+  await gateway.checkAppToken();
+  expect(
+    await gateway.post({
+      channel: 'CDEMO',
+      threadTs: '1.000001',
+      text: 'Demo reply',
+    }),
+  ).toMatch(/^\d+\.\d{6}$/u);
+  await gateway.upload({ channel: 'CDEMO', threadTs: '1.000001', files: [] });
+  await expect(
+    gateway.download({ id: 'FDEMO', url: null, mimeType: null }),
+  ).rejects.toMatchObject({ code: 'DEMO_NOT_AVAILABLE' });
+  const slackGroups = (await send(admin, 'GET', '/supportSlack/groups')).body
+    .data as Body[];
+  expect(slackGroups).toHaveLength(3);
+  expect(slackGroups.find((g) => g.name === 'ext-haichuan')).toMatchObject({
+    external: true,
+    company: {
+      name: zhCN.companies.find((c) => c.key === 'haichuan')!.name,
+    },
+    tickets: 2,
+    waiting: 0,
+  });
+  expect(slackGroups.find((g) => g.name === 'xinghe-support')).toMatchObject({
+    external: false,
+    tickets: 2,
+    waiting: 0,
+  });
+  expect(slackGroups.find((g) => g.name === 'ext-mingshi')).toMatchObject({
+    company: null,
+    tickets: 0,
+    waiting: 1,
+  });
+  expect(
+    (await send(admin, 'GET', '/supportImGroups/channels')).body.data.find(
+      (c: Body) => c.provider === 'slack',
+    ),
+  ).toMatchObject({ connected: true, groups: 3, pending: 1 });
+  const slackTickets = await query()
+    .selectFrom('tickets')
+    .select(['id', 'title', 'status', 'customerLanguage'])
+    .where('source', '=', 'slack')
+    .execute();
+  expect(slackTickets).toHaveLength(4);
+  expect(new Set(slackTickets.map((t) => t.status)).size).toBe(3);
+  const invoice = slackTickets.find(
+    (t) =>
+      t.title === zhCN.tickets.find((t) => t.key === 'invoiceTitle')!.title,
+  )!;
+  expect(invoice.customerLanguage).toBe('en-US');
+  expect(
+    await query()
+      .selectFrom('supportTranslations')
+      .select(['sourceKey', 'language', 'targetLanguage', 'text'])
+      .where('ticketId', '=', String(invoice.id))
+      .execute(),
+  ).toEqual([
+    expect.objectContaining({
+      sourceKey: 'ticket',
+      language: 'en-US',
+      targetLanguage: 'zh-CN',
+      text: zhCN.tickets.find((t) => t.key === 'invoiceTitle')!.translation!
+        .text,
+    }),
+  ]);
+  const invoiceThread = (
+    await send(admin, 'GET', `/tickets/${invoice.id}/imThread`)
+  ).body.data;
+  expect(
+    invoiceThread.deliveries.find((d: Body) => d.kind === 'ack'),
+  ).toMatchObject({ state: 'sent' });
+  const ack = await query()
+    .selectFrom('supportImDeliveries')
+    .select('content')
+    .where('ticketId', '=', String(invoice.id))
+    .where('kind', '=', 'ack')
+    .executeTakeFirstOrThrow();
+  expect(String(ack.content)).toMatch(/Ticket #\d+ is open/u);
+  const price = slackTickets.find(
+    (t) => t.title === zhCN.tickets.find((t) => t.key === 'posPrice')!.title,
+  )!;
+  const priceEntries = await query()
+    .selectFrom('ticketEntries')
+    .select(['id', 'content', 'type'])
+    .where('ticketId', '=', String(price.id))
+    .execute();
+  const attachmentEntry = priceEntries.find((e) =>
+    String(e.content).includes('attachment://'),
+  )!;
+  const slackFiles = await query()
+    .selectFrom('supportFiles')
+    .select(['id', 'filename', 'mimeType'])
+    .where('ownerType', '=', 'ticketEntry')
+    .where('ownerId', '=', String(attachmentEntry.id))
+    .execute();
+  expect(slackFiles.map((f) => f.mimeType).sort()).toEqual([
+    'image/png',
+    'text/csv',
+  ]);
+  for (const file of slackFiles)
+    expect(String(attachmentEntry.content)).toContain(
+      `attachment://${file.id}`,
+    );
+  const incomingFiles = await query()
+    .selectFrom('supportImMessages')
+    .select('content')
+    .where('entryId', '=', String(attachmentEntry.id))
+    .executeTakeFirstOrThrow();
+  expect(JSON.parse(String(incomingFiles.content))).toMatchObject({
+    fileCount: 2,
+    files: expect.arrayContaining([
+      expect.objectContaining({ name: 'affected-stores.csv' }),
+    ]),
+  });
+  const promo = slackTickets.find(
+    (t) => t.title === zhCN.tickets.find((t) => t.key === 'promoSync')!.title,
+  )!;
+  expect(
+    (await send(admin, 'GET', `/tickets/${promo.id}/imThread`)).body.data
+      .colleagues,
+  ).toEqual([
+    expect.objectContaining({
+      name: zhCN.staff.find((s) => s.key === 'agentB')!.name,
+    }),
+  ]);
+  const slackMention = await query()
+    .selectFrom('supportImMessages')
+    .select(['content', 'messageId', 'chatId'])
+    .where('ticketId', '=', String(invoice.id))
+    .where('mentionsBot', '=', true)
+    .executeTakeFirstOrThrow();
+  expect(JSON.parse(String(slackMention.content)).text).toMatch(
+    /^<@U[A-Z0-9]+> /u,
+  );
+  expect(String(slackMention.messageId)).toMatch(/^C[A-Z0-9]+:\d+\.\d{6}$/u);
+  // Internal notes are kept on the ticket and never become channel deliveries.
+  const notes = priceEntries.filter((e) => e.type === 'note');
+  expect(notes.length).toBeGreaterThan(0);
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('id')
+      .where(
+        'entryId',
+        'in',
+        notes.map((e) => String(e.id)),
+      )
+      .execute(),
+  ).toEqual([]);
+  const slackFailed = await query()
+    .selectFrom('supportImDeliveries')
+    .select('id')
+    .where('ticketId', '=', String(price.id))
+    .where('state', '=', 'failed')
+    .executeTakeFirstOrThrow();
+  expect(
+    (
+      await send(
+        admin,
+        'POST',
+        `/tickets/${price.id}/imThread/deliveries/${slackFailed.id}/retry`,
+      )
+    ).status,
+  ).toBe(204);
+  await slack.drain();
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('state')
+      .where('id', '=', String(slackFailed.id))
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent' });
+
+  expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.idle();
+  expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    status: 'none',
+    error: null,
+  });
+  expect((await send(admin, 'GET', '/supportSlack')).body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  for (const table of [
+    'supportSlackApps',
+    'supportImGroups',
+    'supportImThreads',
+    'supportImMessages',
+    'supportImDeliveries',
+    'supportImPeople',
+    'supportTranslations',
+    'supportAgentRuns',
+    'tickets',
+    'ticketEntries',
+    'supportFiles',
+  ] as const)
+    expect({
+      table,
+      rows: await query().selectFrom(table).select('id').execute(),
+    }).toEqual({ table, rows: [] });
+});
+
+test('preserves a replacement Slack connection and an existing connection on the next import and removal', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const demo = app.container.resolve(supportDemoToken);
+  const slack = app.container.resolve(supportSlackToken);
+  const query = () =>
+    app.container.resolve(databaseManagerToken).connection().query;
+  const imported = async () => {
+    expect(
+      (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
+        .status,
+    ).toBe(202);
+    await demo.idle();
+    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+      status: 'present',
+      error: null,
+    });
+  };
+  const cleared = async () => {
+    expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+    await demo.idle();
+    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+      status: 'none',
+      error: null,
+    });
+  };
+  await imported();
+  // A user has saved their own connection over the imported demo's row.
+  await query()
+    .updateTable('supportSlackApps')
+    .set({
+      botUserId: 'UREALTEST',
+      botName: 'Our support bot',
+      teamId: 'TREALTEST',
+      teamName: 'Our workspace',
+      botToken: slack.seal('test-real-bot'),
+      appToken: slack.seal('test-real-app'),
+    })
+    .where('id', '=', 'default')
+    .execute();
+  const real = await query()
+    .selectFrom('supportSlackApps')
+    .selectAll()
+    .execute();
+  await cleared();
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual(real);
+  // Now it is a real connection that existed before import.
+  await imported();
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual(real);
+  const delivery = await query()
+    .selectFrom('supportImDeliveries')
+    .select(['id', 'ticketId'])
+    .where('provider', '=', 'slack')
+    .where('state', '=', 'failed')
+    .executeTakeFirstOrThrow();
+  expect(
+    (
+      await send(
+        admin,
+        'POST',
+        `/tickets/${delivery.ticketId}/imThread/deliveries/${delivery.id}/retry`,
+      )
+    ).status,
+  ).toBe(204);
+  await slack.drain();
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('state')
+      .where('id', '=', String(delivery.id))
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent' });
+  await cleared();
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual(real);
+});

@@ -144,7 +144,7 @@ export interface DemoTicket {
    * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
    */
   readonly form?: { readonly name: string; readonly company?: string };
-  /** The group a `feishu` ticket came from. */
+  /** The group a Feishu or Slack ticket came from. */
   readonly group?: string;
   readonly language?: AckLanguage;
   /** A stored translation of the customer's opening message. */

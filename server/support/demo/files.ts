@@ -32,7 +32,7 @@ export async function storeDemoAttachments(
     const bytes = image
       ? Buffer.from(DEMO_LOGOS[input.company], 'base64')
       : Buffer.from(
-          'store,priceGroup,status\nSH-001,summer,missing\nSH-002,summer,missing\n',
+          'store,priceGroup,status\nSH-001,summer,missing\nSH-002,summer,missing\nSH-003,summer,missing\nSH-004,summer,missing\nSH-005,summer,missing\n',
         );
     const id = randomUUID();
     const ext = image ? 'png' : 'csv';
