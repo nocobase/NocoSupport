@@ -31,6 +31,7 @@ const enUS = {
         receive: 'Receive messages',
         botAdded:
           'Show a group under Service > Channels > Feishu / Lark as soon as the bot is added',
+        botRemoved: 'Remove a group when the bot is removed',
         disbanded:
           'Take a disbanded group off Service > Channels > Feishu / Lark',
         chatUpdated:
@@ -39,7 +40,7 @@ const enUS = {
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
-        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these four events.',
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these five events.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       createGroup:

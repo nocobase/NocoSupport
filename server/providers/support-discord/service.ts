@@ -16,6 +16,7 @@ import {
   DiscordGateway,
   UNKNOWN_CHANNEL,
   type DiscordMessageEvent,
+  type DiscordLifecycleEvent,
   type DiscordUser,
 } from './gateway.js';
 
@@ -123,6 +124,7 @@ export class SupportDiscordService extends ImChannelService {
     }
     this.connection = { state: 'connecting', error: null };
     this.closeConnection = gateway.connect({
+      onLifecycle: (event) => this.lifecycle(event),
       onEvent: (event) => this.receive(event),
       onReady: () => {
         this.connection = { state: 'connected', error: null };
@@ -144,6 +146,58 @@ export class SupportDiscordService extends ImChannelService {
     this.closeConnection?.();
     this.closeConnection = null;
     this.connection = { state: 'off', error: null };
+  }
+
+  /** Guild events have no channel list. Probe only registered channels; outages never remove them. */
+  async lifecycle(event: DiscordLifecycleEvent): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    if (event.type === 'CHANNEL_DELETE') {
+      await this.removeGroup(event.id);
+      return;
+    }
+    if (event.type === 'CHANNEL_UPDATE') {
+      const known = await this.root()
+        .query.selectFrom('supportImGroups')
+        .select('chatId')
+        .where('provider', '=', this.provider)
+        .where('chatId', '=', event.id)
+        .executeTakeFirst();
+      if (known)
+        await this.renameGroup(
+          event.id,
+          (await this.groupDetails(app, event.id)).name,
+        );
+      return;
+    }
+    if (event.type === 'GUILD_DELETE' && event.unavailable) return;
+    const gateway = this.gatewayOf(app);
+    const groups = await this.root()
+      .query.selectFrom('supportImGroups')
+      .select('chatId')
+      .where('provider', '=', this.provider)
+      .execute();
+    for (const group of groups) {
+      const chatId = str(group.chatId);
+      try {
+        const channel = await gateway.channel(chatId);
+        if (
+          event.type === 'GUILD_UPDATE' &&
+          channel.guildId === event.id &&
+          channel.name
+        )
+          await this.renameGroup(chatId, `${event.name} #${channel.name}`);
+      } catch (error) {
+        if (
+          event.type === 'GUILD_DELETE' &&
+          error instanceof DiscordApiError &&
+          [UNKNOWN_CHANNEL, '50001', '50013'].includes(error.code)
+        )
+          await this.removeGroup(chatId);
+        else if (!(error instanceof DiscordApiError)) throw error;
+        // An unreachable or rate-limited API is not evidence that the bot was removed.
+      }
+    }
   }
 
   /**

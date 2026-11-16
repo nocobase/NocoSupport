@@ -76,6 +76,7 @@ export interface FeishuConnectionCallbacks {
   /** The bot was added to a group; only arrives where the app subscribed to it. */
   readonly onBotAdded: (chatId: string) => Promise<void>;
   /** A group was disbanded; only arrives where the app subscribed to it. */
+  readonly onBotRemoved: (chatId: string) => Promise<void>;
   readonly onDisbanded: (chatId: string) => Promise<void>;
   /**
    * A group's settings changed, its name among them, which is given when it is the name that changed; only arrives
@@ -469,6 +470,9 @@ export class FeishuGateway {
       },
       'im.chat.member.bot.added_v1': async (data) => {
         if (data.chat_id) await callbacks.onBotAdded(data.chat_id);
+      },
+      'im.chat.member.bot.deleted_v1': async (data) => {
+        if (data.chat_id) await callbacks.onBotRemoved(data.chat_id);
       },
       'im.chat.disbanded_v1': async (data) => {
         if (data.chat_id) await callbacks.onDisbanded(data.chat_id);

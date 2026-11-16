@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
+import { WSClient, type EventDispatcher } from '@larksuiteoapi/node-sdk';
 
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -11,7 +12,10 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 import { supportFeishuToken } from '../../server/providers/support-feishu.js';
-import type { FeishuMessageEvent } from '../../server/providers/support-feishu/gateway.js';
+import {
+  FeishuGateway,
+  type FeishuMessageEvent,
+} from '../../server/providers/support-feishu/gateway.js';
 
 // Feishu is played by a local server, so the official SDK's real requests are what is tested; only the long connection,
 // which needs Feishu itself, is left out and hands its events to `receive` directly.
@@ -1768,4 +1772,104 @@ test('the group chats item manages the groups, without the connection or a perso
     ).length,
   });
   expect(after.find(({ id }) => id === group.id)?.company).toBeNull();
+});
+
+test('removing the bot forgets its group, keeps tickets, and cancels queued replies', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await ticketOfMessage(connection, root);
+  const other = 'oc_other_group';
+  chats.set(other, { name: 'Other group', external: true });
+  await w.say('hello', { mention: true, chat: other });
+  await connection.query
+    .insertInto('supportImDeliveries')
+    .values({
+      id: randomUUID(),
+      provider: 'feishu',
+      ticketId,
+      kind: 'reply',
+      chatId: w.chatId,
+      targetMessageId: root,
+      content: 'queued',
+      state: 'pending',
+      attempts: 0,
+      createdAt: new Date(),
+    })
+    .execute();
+  await w.service.botRemoved(w.chatId);
+  await w.service.botRemoved(w.chatId);
+  expect(await w.groupOf()).toBeUndefined();
+  expect(await w.groupOf(other)).toBeDefined();
+  expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+  const before = sent.length;
+  const reply = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'hello',
+  });
+  expect(reply.status).toBe(400);
+  expect(reply.body.error.reason).toBe('IM_GROUP_REMOVED');
+  await w.service.drain();
+  expect(sent.length).toBe(before);
+  expect(
+    await connection.query
+      .selectFrom('supportImDeliveries')
+      .select('id')
+      .where('chatId', '=', w.chatId)
+      .where('state', '!=', 'sent')
+      .execute(),
+  ).toEqual([]);
+});
+
+test('the official event dispatcher routes bot removal to group cleanup', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  await w.open();
+  let dispatcher: EventDispatcher | undefined;
+  const start = vi
+    .spyOn(WSClient.prototype, 'start')
+    .mockImplementation((options) => {
+      dispatcher = options.eventDispatcher;
+      return Promise.resolve();
+    });
+  const closeSocket = vi
+    .spyOn(WSClient.prototype, 'close')
+    .mockImplementation(() => undefined);
+  const close = new FeishuGateway(
+    { appId: 'test', appSecret: 'test', domain: 'feishu' },
+    base,
+  ).connect({
+    onMessage: () => Promise.resolve(),
+    onBotAdded: () => Promise.resolve(),
+    onDisbanded: () => Promise.resolve(),
+    onChatUpdated: () => Promise.resolve(),
+    onBotRemoved: (chatId) => w.service.botRemoved(chatId),
+    onReady: () => undefined,
+    onError: (error) => {
+      throw error;
+    },
+  });
+  try {
+    await dispatcher!.invoke(
+      {
+        schema: '2.0',
+        header: {
+          event_type: 'im.chat.member.bot.deleted_v1',
+          event_id: randomUUID(),
+        },
+        event: { chat_id: w.chatId },
+      },
+      { needCheck: false },
+    );
+    expect(await w.groupOf()).toBeUndefined();
+  } finally {
+    close();
+    start.mockRestore();
+    closeSocket.mockRestore();
+  }
 });

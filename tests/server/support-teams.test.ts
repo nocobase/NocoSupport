@@ -40,6 +40,8 @@ const posted: { conversation: string; text: string; body: any }[] = [];
 let postError: { status: number; code: string } | null = null;
 const signIns: { url: string; body: URLSearchParams }[] = [];
 let memberLookups = 0;
+let teamName = 'Acme team';
+const teamChannels = new Map<string, string>();
 
 beforeAll(async () => {
   const pair = await generateKeyPair('RS256');
@@ -103,8 +105,13 @@ beforeAll(async () => {
       if (teams) {
         answer(
           teams[2]
-            ? { conversations: [{ id: `19:ch@thread.tacv2`, name: 'support' }] }
-            : { id: teams[1], name: 'Acme team' },
+            ? {
+                conversations: [...teamChannels].map(([id, name]) => ({
+                  id,
+                  name,
+                })),
+              }
+            : { id: teams[1], name: teamName },
         );
         return;
       }
@@ -132,6 +139,8 @@ afterAll(async () => {
 });
 beforeEach(() => {
   postError = null;
+  teamName = 'Acme team';
+  teamChannels.clear();
 });
 
 const test = createAppTest({
@@ -254,6 +263,7 @@ async function world(testApp: TestApp, app: { container: any }) {
   });
   expect(saved.status).toBe(200);
   const channel = `19:ch${n}@thread.tacv2`;
+  teamChannels.set(channel, 'support');
   const routes = await teamsWebhookRoutes.createRouter(
     app as unknown as Application,
   );
@@ -536,7 +546,7 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
   ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/teams' }]);
   expect(posted.length).toBe(before);
   expect(await w.group()).toMatchObject({
-    name: 'Acme team / General',
+    name: 'Acme team / support',
     waiting: 1,
   });
 
@@ -685,3 +695,93 @@ test('what Microsoft asks to retry is retried, and the rest tells a person at on
   await w.service().drain();
   expect((await delivery()).state).toBe('sent');
 });
+
+test('signed lifecycle events rename channels and teams, and channel deletion preserves tickets', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const event = (eventType: string, channel = w.channel) => ({
+    type: 'conversationUpdate',
+    channelId: 'msteams',
+    serviceUrl,
+    channelData: { eventType, team: { id: TEAM }, channel: { id: channel } },
+  });
+  teamName = 'Renamed team';
+  expect((await w.deliver(event('teamRenamed'))).status).toBe(200);
+  expect((await w.group()).name).toBe('Renamed team / support');
+  teamChannels.set(w.channel, 'new-channel');
+  await w.deliver(event('channelRenamed'));
+  expect((await w.group()).name).toBe('Renamed team / new-channel');
+  await w.deliver(event('channelDeleted', 'unknown'));
+  expect(await w.group()).toBeDefined();
+  expect((await w.deliver(event('channelDeleted'), null)).status).toBe(401);
+  expect(await w.group()).toBeDefined();
+  expect((await w.deliver(event('channelDeleted'))).status).toBe(200);
+  expect(await w.group()).toBeUndefined();
+  expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+  const before = posted.length;
+  const reply = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'hello',
+  });
+  expect(reply.status).toBe(400);
+  expect(reply.body.error.reason).toBe('IM_GROUP_REMOVED');
+  await w.service().drain();
+  expect(posted.length).toBe(before);
+});
+
+for (const action of [
+  'teamDeleted',
+  'teamArchived',
+  'botRemoved',
+  'uninstalled',
+]) {
+  test(`${action} removes only the affected team's registered channels`, async ({
+    app,
+    testApp,
+    connection,
+  }) => {
+    const w = await world(testApp, app);
+    await w.open();
+    const other = `${w.channel}-other`;
+    await w.say('hello', {
+      ...w.mention,
+      conversation: { id: other },
+      channelData: { team: { id: 'other-team' }, channel: { id: other } },
+    });
+    const activity = {
+      type: 'conversationUpdate',
+      channelId: 'msteams',
+      serviceUrl,
+      recipient: { id: BOT },
+      channelData: { team: { id: TEAM }, eventType: action },
+      membersRemoved: [{ id: CUSTOMER }],
+    };
+    await w.deliver(activity);
+    if (action === 'botRemoved' || action === 'uninstalled') {
+      expect(await w.group()).toBeDefined();
+      await w.deliver({
+        ...activity,
+        ...(action === 'botRemoved'
+          ? { membersRemoved: [{ id: BOT }] }
+          : { type: 'installationUpdate', action: 'remove' }),
+      });
+    }
+    expect(await w.group()).toBeUndefined();
+    const groups = (await send(w.lead, 'GET', '/supportTeams/groups')).body
+      .data as Body[];
+    expect(groups.map(({ chatId }) => chatId)).toEqual([other]);
+    expect(
+      await connection.query
+        .selectFrom('supportImThreads')
+        .select('ticketId')
+        .where('provider', '=', 'teams')
+        .where('chatId', '=', w.channel)
+        .execute(),
+    ).toEqual([]);
+  });
+}

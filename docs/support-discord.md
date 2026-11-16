@@ -34,3 +34,13 @@ A self-hosted deployment needs no public address for this: the connection is out
 - **Failures.** A message that cannot be handled is retried over about an hour and a half, then shows under Service > Channels > Discord with a way to try again. A reply that cannot be sent is retried the same way, then tells the ticket's owner and can be sent again from the ticket; one Discord will not take because of permissions or a locked thread tells them at once. Discord drops a repeated send only within a few minutes, so a retry after a lost answer can occasionally repeat a reply.
 - **Downtime.** Discord does not keep events for a bot that is away beyond a short resume. What is written while the application is down is not picked up afterwards; the customer has to write again.
 - **Several processes.** Each opens a connection and each receives every event; a repeated message is dropped by its ID. `SUPPORT_DISCORD_GATEWAY=false` keeps a process off the connection.
+
+## Channel and server changes
+
+A channel rename updates its registered name, including its server prefix. A server rename refreshes the prefix of all its registered channels. `CHANNEL_UPDATE`, `CHANNEL_DELETE`, `GUILD_UPDATE` and `GUILD_DELETE` arrive over the existing Gateway connection with the already enabled Guilds intent; existing installations need no new scopes, invite permissions or event subscriptions. Deploy the updated application and let the bot reconnect.
+
+Deleting a channel removes its registration. Removing the bot from a server or deleting that server triggers a check of registered channels: channels Discord reports as missing or inaccessible are removed. A temporary server outage (`unavailable: true`), rate limit or network failure does not remove registrations. This check also clears other registered channels that have become inaccessible. A channel lost while the bot was offline may need manual removal from Service > Channels.
+
+Removal drops waiting messages and unsent replies, disconnects ticket threads and preserves tickets and their timelines. New replies to those tickets are refused with the group-removed reason; internal notes remain available. Reconnecting and mentioning the bot again registers the channel without its former company binding.
+
+Discord installs bots at server scope; NocoSupport registers individual channels on their first relevant mention. See [Discord's Gateway events](https://docs.discord.com/developers/events/gateway-events).

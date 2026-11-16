@@ -98,7 +98,21 @@ export interface DiscordMessageEvent {
   readonly attachments?: readonly unknown[];
 }
 
+export type DiscordLifecycleEvent =
+  | { readonly type: 'CHANNEL_UPDATE' | 'CHANNEL_DELETE'; readonly id: string }
+  | {
+      readonly type: 'GUILD_UPDATE';
+      readonly id: string;
+      readonly name: string;
+    }
+  | {
+      readonly type: 'GUILD_DELETE';
+      readonly id: string;
+      readonly unavailable?: boolean;
+    };
+
 export interface DiscordConnectionCallbacks {
+  readonly onLifecycle: (event: DiscordLifecycleEvent) => Promise<void>;
   readonly onEvent: (event: DiscordMessageEvent) => Promise<void>;
   readonly onReady: () => void;
   readonly onError: (error: Error) => void;
@@ -262,10 +276,21 @@ export class DiscordGateway {
       );
     };
     manager.on(WebSocketShardEvents.Dispatch, (packet) => {
-      if (packet.t !== GatewayDispatchEvents.MessageCreate) return;
-      void callbacks
-        .onEvent(packet.d as unknown as DiscordMessageEvent)
-        .catch(failed);
+      if (packet.t === GatewayDispatchEvents.MessageCreate)
+        void callbacks
+          .onEvent(packet.d as unknown as DiscordMessageEvent)
+          .catch(failed);
+      else if (
+        [
+          GatewayDispatchEvents.ChannelUpdate,
+          GatewayDispatchEvents.ChannelDelete,
+          GatewayDispatchEvents.GuildUpdate,
+          GatewayDispatchEvents.GuildDelete,
+        ].includes(packet.t)
+      )
+        void callbacks
+          .onLifecycle({ ...packet.d, type: packet.t } as DiscordLifecycleEvent)
+          .catch(failed);
     });
     manager.on(WebSocketShardEvents.Ready, callbacks.onReady);
     manager.on(WebSocketShardEvents.Resumed, callbacks.onReady);

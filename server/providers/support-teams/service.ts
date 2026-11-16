@@ -31,6 +31,8 @@ const THREAD_MARK = ';messageid=';
 
 export interface TeamsActivity {
   readonly type?: string;
+  readonly action?: string;
+  readonly membersRemoved?: readonly { readonly id?: string }[];
   readonly id?: string;
   readonly channelId?: string;
   readonly serviceUrl?: string;
@@ -39,6 +41,7 @@ export interface TeamsActivity {
   readonly recipient?: { readonly id?: string };
   readonly conversation?: { readonly id?: string };
   readonly channelData?: {
+    readonly eventType?: string;
     readonly team?: { readonly id?: string };
     readonly channel?: { readonly id?: string };
   };
@@ -224,11 +227,65 @@ export class SupportTeamsService extends ImChannelService {
     return member;
   }
 
+  private async lifecycle(activity: TeamsActivity): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    const teamId = activity.channelData?.team?.id;
+    const channelId = activity.channelData?.channel?.id;
+    const event = activity.channelData?.eventType;
+    if (
+      activity.type === 'conversationUpdate' &&
+      event === 'channelDeleted' &&
+      channelId
+    ) {
+      // The channel id, not the event's conversation id (often General), identifies the removed channel.
+      const known = await this.channelRow(channelId);
+      if (known && (!teamId || known.teamId === teamId))
+        await this.removeGroup(channelId);
+      return;
+    }
+    const botRemoved =
+      activity.type === 'installationUpdate'
+        ? activity.action === 'remove'
+        : Boolean(
+            activity.recipient?.id &&
+            activity.membersRemoved?.some(
+              ({ id }) => id === activity.recipient?.id,
+            ),
+          );
+    const removeTeam =
+      botRemoved || event === 'teamDeleted' || event === 'teamArchived';
+    const rename = event === 'channelRenamed' || event === 'teamRenamed';
+    if (!teamId || (!removeTeam && !rename)) return;
+    const channels = await this.root()
+      .query.selectFrom('supportTeamsChannels')
+      .select('chatId')
+      .where('teamId', '=', teamId)
+      .execute();
+    for (const channel of channels) {
+      const chatId = str(channel.chatId);
+      if (removeTeam) await this.removeGroup(chatId);
+      else if (event === 'teamRenamed' || chatId === channelId)
+        await this.renameGroup(
+          chatId,
+          (await this.groupDetails(app, chatId)).name,
+        );
+    }
+  }
+
   /**
    * What Microsoft delivers. Only what concerns a ticket is written; anything else said in a channel is dropped here,
    * unread and unstored. A chat with no channel in it is a group chat or a private one, which this does not serve.
    */
   async receive(activity: TeamsActivity): Promise<void> {
+    if (activity.channelId !== 'msteams') return;
+    if (
+      activity.type === 'conversationUpdate' ||
+      activity.type === 'installationUpdate'
+    ) {
+      await this.lifecycle(activity);
+      return;
+    }
     const { id, serviceUrl, from, recipient } = activity;
     const conversationId = activity.conversation?.id;
     if (

@@ -14,6 +14,7 @@ import { supportDiscordToken } from '../../server/providers/support-discord.js';
 import {
   DiscordGateway,
   type DiscordMessageEvent,
+  type DiscordLifecycleEvent,
 } from '../../server/providers/support-discord/gateway.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
@@ -89,6 +90,10 @@ beforeAll(async () => {
       for (const [s, t, content] of [
         [2, 'TYPING_START', 'ignored'],
         [3, 'MESSAGE_CREATE', 'delivered'],
+        [4, 'CHANNEL_UPDATE', 'renamed'],
+        [5, 'CHANNEL_DELETE', 'deleted'],
+        [6, 'GUILD_UPDATE', 'renamed'],
+        [7, 'GUILD_DELETE', 'removed'],
       ])
         client.send(
           JSON.stringify({
@@ -713,10 +718,15 @@ test('a long reply goes out in pieces Discord takes, and a failure is retried or
   expect((await delivery()).state).toBe('sent');
 });
 
-test('the Gateway connection comes up, hands over only messages, and says when Discord refuses the intents', async () => {
+test('the Gateway connection comes up, hands over messages and lifecycle events, and says when Discord refuses the intents', async () => {
   const events: DiscordMessageEvent[] = [];
+  const lifecycle: DiscordLifecycleEvent[] = [];
   const ready = Promise.withResolvers<void>();
   const close = new DiscordGateway(GOOD_TOKEN, api).connect({
+    onLifecycle: (event) => {
+      lifecycle.push(event);
+      return Promise.resolve();
+    },
     onEvent: (event) => {
       events.push(event);
       return Promise.resolve();
@@ -727,14 +737,71 @@ test('the Gateway connection comes up, hands over only messages, and says when D
   await ready.promise;
   await expect.poll(() => events.length).toBe(1);
   expect(events[0].content).toBe('delivered');
+  await expect.poll(() => lifecycle.length).toBe(4);
+  expect(lifecycle.map(({ type }) => type)).toEqual([
+    'CHANNEL_UPDATE',
+    'CHANNEL_DELETE',
+    'GUILD_UPDATE',
+    'GUILD_DELETE',
+  ]);
   close();
 
   const refused = Promise.withResolvers<Error>();
   const closeRefused = new DiscordGateway(DISALLOWED_TOKEN, api).connect({
+    onLifecycle: () => Promise.resolve(),
     onEvent: () => Promise.resolve(),
     onReady: () => undefined,
     onError: (error) => refused.resolve(error),
   });
   expect((await refused.promise).message).toContain('disallowed intents');
   closeRefused();
+});
+
+test('channel and server lifecycle changes keep tickets and stop replies to removed channels', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, w.channel, root);
+  const other = nextId();
+  channels.set(other, { name: 'other', type: 0, guild_id: 'another-server' });
+  await w.say('hello', { ...w.mentioning, channel_id: other });
+  channels.get(w.channel)!.name = 'renamed';
+  await w.service.lifecycle({ type: 'CHANNEL_UPDATE', id: w.channel });
+  expect((await w.group()).name).toBe('Acme server #renamed');
+  await w.service.lifecycle({
+    type: 'GUILD_UPDATE',
+    id: GUILD,
+    name: 'New server',
+  });
+  expect((await w.group()).name).toBe('New server #renamed');
+  await w.service.lifecycle({
+    type: 'GUILD_DELETE',
+    id: GUILD,
+    unavailable: true,
+  });
+  expect(await w.group()).toBeDefined();
+  channels.delete(w.channel);
+  await w.service.lifecycle({ type: 'GUILD_DELETE', id: GUILD });
+  expect(await w.group()).toBeUndefined();
+  const groups = (await send(w.lead, 'GET', '/supportDiscord/groups')).body
+    .data as Body[];
+  expect(groups.some(({ chatId }) => chatId === other)).toBe(true);
+  expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+  const before = posted.length;
+  const reply = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'hello',
+  });
+  expect(reply.status).toBe(400);
+  expect(reply.body.error.reason).toBe('IM_GROUP_REMOVED');
+  await w.service.drain();
+  expect(posted.length).toBe(before);
+  await w.service.lifecycle({ type: 'CHANNEL_DELETE', id: other });
+  expect(
+    (await send(w.lead, 'GET', '/supportDiscord/groups')).body.data,
+  ).toEqual([]);
+  await w.service.lifecycle({ type: 'CHANNEL_DELETE', id: other });
 });
