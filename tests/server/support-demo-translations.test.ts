@@ -184,11 +184,13 @@ for (const configured of [false, true]) {
           .executeTakeFirstOrThrow();
         const id = String(ticket.id);
         expect(ticket.customerLanguage).toBe(story.language);
-        const last = story.steps.at(-1)!;
+        const last = story.steps
+          .filter((step) => step.kind === 'pause' || step.kind === 'complete')
+          .at(-1);
         expect(ticket.status).toBe(
-          last.kind === 'pause'
+          last?.kind === 'pause'
             ? 'paused'
-            : last.kind === 'complete'
+            : last?.kind === 'complete'
               ? 'done'
               : 'open',
         );
