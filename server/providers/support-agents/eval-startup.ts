@@ -19,12 +19,19 @@ import {
   type EvalRunContext,
 } from './eval-runner.js';
 import type { EvalLanguages } from './eval-context.js';
+import {
+  DEFAULT_MIN_PASS,
+  evalSetOf,
+  recordEvaluation,
+  sourceCommitOf,
+} from './eval-record.js';
 
 function entry<
   T extends { languages: EvalLanguages; cases: readonly { id: string }[] },
 >(name: string, definition: EvalDefinition<T>) {
   return {
     name,
+    evalSet: evalSetOf(definition.file),
     load: (rootDir: string, agents: Agents, connection: DatabaseConnection) =>
       loadEvaluation(rootDir, definition, agents, connection),
     run: (context: EvalRunContext) => runEvaluation(context, definition),
@@ -118,14 +125,29 @@ export class StartupEvaluation {
       );
       if (!offered) throw new Error('EVAL_MODEL_NOT_OFFERED');
       phase = 'generation';
+      const sourceCommit = await sourceCommitOf(rootDir);
       for (const evaluation of startupEvaluations) {
-        const report = await evaluation.run({
-          rootDir,
-          agents: deps.agents,
-          connection: deps.connection,
-          model: options.model,
-          runs: options.runs,
-        });
+        // Kept on the Evaluations page like a CLI run, under this installation's run id.
+        const { report } = await recordEvaluation(
+          deps.connection,
+          {
+            evalSet: evaluation.evalSet,
+            environment: `startup:${id}`,
+            sourceCommit,
+            model: `${options.model.modelService}/${options.model.model}`,
+            runs: options.runs,
+            minPass: DEFAULT_MIN_PASS,
+          },
+          (record) =>
+            evaluation.run({
+              rootDir,
+              agents: deps.agents,
+              connection: deps.connection,
+              model: options.model,
+              runs: options.runs,
+              record,
+            }),
+        );
         // Keep log entries bounded, with no raw model responses; retain each attempt's local judgment.
         const { outcomes, ...summary } = report;
         deps.log(
