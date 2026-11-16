@@ -88,6 +88,8 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
   | {
       readonly kind: 'customer';
       readonly text: string;
+      /** Prewritten translation into the dataset's team language. */
+      readonly translation?: string;
       /** On an email ticket: it came as a reply by mail, filed into the ticket by itself. */
       readonly viaMail?: boolean;
       /** Small, local demo files owned by this customer message. */

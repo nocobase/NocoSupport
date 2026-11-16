@@ -1406,17 +1406,23 @@ async function createDemoTicket(
   // An email ticket came from its contact's mail, which is its first message, as the mailbox's processing writes it.
   const byMail = ticket.source === 'email';
   let thread: DemoThread | undefined;
+  let firstEntryId: string | undefined;
   if (byMail) {
-    const first = await appendEntry(connection, {
-      ticketId: id,
-      // Just after the ticket is created, as processing writes it, so the timeline reads in that order.
-      at: new Date(created.getTime() + 1000),
-      type: 'customerMessage',
-      actorType: 'customer',
-      actorId: refs.portalUsers.get(ticket.contact) ?? null,
-      content: ticket.description,
-      customerVisible: true,
-    });
+    const first = await appendEntry(
+      connection,
+      {
+        ticketId: id,
+        // Just after the ticket is created, as processing writes it, so the timeline reads in that order.
+        at: new Date(created.getTime() + 1000),
+        type: 'customerMessage',
+        actorType: 'customer',
+        actorId: refs.portalUsers.get(ticket.contact) ?? null,
+        content: ticket.description,
+        customerVisible: true,
+      },
+      { translate: false },
+    );
+    firstEntryId = str(first.id);
     thread = await openedByMail(connection, {
       mailbox: refs.mailbox,
       ticket,
@@ -1443,36 +1449,14 @@ async function createDemoTicket(
   }
   if (ticket.translation) {
     const at = new Date(created.getTime() + 3000);
-    const setting = await readSetting(connection, 'agent');
-    const runId = sortableId();
     const result = {
       language: ticket.language ?? 'en-US',
       requested: null,
       ...ticket.translation,
     };
-    await connection.query
-      .insertInto('supportAgentRuns')
-      .values({
-        id: runId,
-        capability: 'translate',
-        ticketId: id,
-        status: 'succeeded',
-        settingVersion: setting.version,
-        authorizedById: setting.updatedById,
-        modelService: 'demo',
-        model: 'demo-translation',
-        skillVersion: 'v1',
-        attempts: 1,
-        nextAttemptAt: at,
-        result: JSON.stringify(result),
-        createdAt: at,
-        startedAt: at,
-        finishedAt: at,
-      })
-      .execute();
     await writeTranslation(
       connection,
-      { id: runId },
+      { id: null },
       {
         ticketId: id,
         sourceKey: OPENING,
@@ -1484,6 +1468,25 @@ async function createDemoTicket(
       at,
     );
   }
+  if (firstEntryId && ticket.translation)
+    await writeTranslation(
+      connection,
+      { id: null },
+      {
+        ticketId: id,
+        sourceKey: firstEntryId,
+        title: null,
+        text: ticket.description,
+      },
+      context.content.language,
+      {
+        language: ticket.language ?? 'en-US',
+        requested: null,
+        title: null,
+        text: ticket.translation.text,
+      },
+      created,
+    );
   // A ticket from a group came from its contact's topic there, which is its description, as the channel writes it.
   let chat: DemoChatThread | undefined;
   if (inChat)
@@ -1531,6 +1534,22 @@ async function createDemoTicket(
         inChat: Boolean(chat),
       },
     );
+    if (entryId && step.kind === 'customer' && step.translation)
+      await writeTranslation(
+        connection,
+        { id: null },
+        { ticketId: id, sourceKey: entryId, title: null, text: step.text },
+        context.content.language,
+        {
+          language: ticket.language ?? 'en-US',
+          requested: null,
+          title: null,
+          text: writer
+            ? `${str(writer.name)}：${step.translation}`
+            : step.translation,
+        },
+        at,
+      );
     const attachments =
       entryId && step.kind === 'customer' && step.attachments?.length
         ? await storeDemoAttachments(connection, {
@@ -1771,17 +1790,21 @@ async function runStep(
       // the colleague who took it, as colleagues no longer write as the customer; one that came by mail, in a group or
       // on the portal is the contact's own, under their portal account if they have one.
       const relayed = customer && !own;
-      const entry = await appendEntry(connection, {
-        ticketId,
-        at,
-        type: relayed ? 'note' : customer ? 'customerMessage' : 'reply',
-        actorType: own ? 'customer' : 'person',
-        actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
-        content: relayed
-          ? context.content.relayedCustomer.replace('{{text}}', step.text)
-          : step.text,
-        customerVisible: !relayed,
-      });
+      const entry = await appendEntry(
+        connection,
+        {
+          ticketId,
+          at,
+          type: relayed ? 'note' : customer ? 'customerMessage' : 'reply',
+          actorType: own ? 'customer' : 'person',
+          actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
+          content: relayed
+            ? context.content.relayedCustomer.replace('{{text}}', step.text)
+            : step.text,
+          customerVisible: !relayed,
+        },
+        { translate: false },
+      );
       // A reply translated before it went: what the colleague wrote, in the team's language, for the team only.
       if (step.kind === 'reply' && step.original)
         await connection.query

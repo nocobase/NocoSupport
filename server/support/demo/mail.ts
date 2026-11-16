@@ -199,11 +199,10 @@ export async function openedByMail(
     ticketId: input.ticketId,
     entryId: null,
     key: `ack:${rowId}`,
-    // In the demo's own language, as its customers write.
-    text: completeAcks('mail', mailbox.acks)['zh-CN'].replaceAll(
-      '{{number}}',
-      String(input.number),
-    ),
+    // Use the shipped acknowledgement in the customer's language, without a model.
+    text: completeAcks('mail', mailbox.acks)[
+      input.ticket.language ?? 'zh-CN'
+    ].replaceAll('{{number}}', String(input.number)),
     at: new Date(input.at.getTime() + 60_000),
     to: input.contact,
   });
