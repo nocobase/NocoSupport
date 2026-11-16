@@ -51,7 +51,7 @@ const zhCN: AppResource = {
       install:
         '在“Install App”里点“Install to Workspace”并允许（以后改了权限要点 Reinstall）。以 xoxb- 开头的 Bot User OAuth Token 就是下面的 Bot Token，和 App-Level Token 一起填进去保存。',
       channel:
-        '在频道里邀请这个机器人并 @它说一句话。频道会出现在“服务 > 渠道 > Slack 频道”里，给它绑定公司和默认联系人。',
+        '在频道里邀请这个机器人并 @它说一句话。频道会出现在“服务 > 渠道 > Slack”里，给它绑定公司和默认联系人。',
     },
     whatsapp: {
       create:
@@ -73,7 +73,7 @@ const zhCN: AppResource = {
       save: '把 Token 填到下面，保存。',
       invite: '保存后，打开下方显示的邀请链接，把机器人加到服务器。',
       channel:
-        '在频道里 @机器人说一句话。频道会出现在“服务 > 渠道 > Discord 频道”里，给它绑定公司和默认联系人。同事和客户在同一个服务器时，再填上同事所在的角色。',
+        '在频道里 @机器人说一句话。频道会出现在“服务 > 渠道 > Discord”里，给它绑定公司和默认联系人。同事和客户在同一个服务器时，再填上同事所在的角色。',
     },
     teams: {
       create:
@@ -158,6 +158,13 @@ const zhCN: AppResource = {
     open: '设置',
   },
   imChannel: {
+    // 渠道下每个聊天应用的群列表页的标题：侧栏入口只写平台名，页面标题说清列的是什么。
+    groupsTitle: {
+      feishu: '飞书 / Lark 群',
+      slack: 'Slack 频道',
+      discord: 'Discord 频道',
+      teams: 'Teams 频道',
+    },
     ackLine: '确认消息{{status}}',
     ackStatus: {
       pending: '发送中',
@@ -1754,9 +1761,9 @@ const zhCN: AppResource = {
     ...systemZhCN.navigation,
     channels: '渠道',
     feishuGroups: '飞书 / Lark',
-    slackGroups: 'Slack 频道',
-    discordGroups: 'Discord 频道',
-    teamsGroups: 'Teams 频道',
+    slackGroups: 'Slack',
+    discordGroups: 'Discord',
+    teamsGroups: 'Teams',
     integrations: '集成',
     agent: 'Agent',
     agentTeam: 'Agent 管理',

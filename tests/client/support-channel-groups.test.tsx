@@ -103,8 +103,9 @@ it('lists one channel’s groups under its own name, with what waits; reading is
     { feishu: [feishuGroup], slack: [slackChannel] },
     '/channel-groups/feishu',
   );
+  // The sidebar names the platform; the page says what it lists.
   expect(
-    await screen.findByRole('heading', { name: 'Feishu / Lark' }),
+    await screen.findByRole('heading', { name: 'Feishu / Lark groups' }),
   ).toBeTruthy();
   expect(await screen.findByText('客户群')).toBeTruthy();
   expect(screen.queryByText('acme-support')).toBeNull();

@@ -59,7 +59,8 @@ export function ChannelGroupsPage({
       <PageContainer>
         {/* As the mail page's: the title and the list's tools on one line, no description under it. */}
         <PageHeader
-          title={t(`navigation.${provider}Groups`)}
+          // The sidebar entry names the platform; the page says what it lists.
+          title={t(`imChannel.groupsTitle.${provider}`)}
           actions={
             <>
               {groups.loading && groups.data ? (

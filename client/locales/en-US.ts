@@ -59,7 +59,7 @@ const enUS = {
       install:
         'Under Install App, choose Install to Workspace and allow it (reinstall after changing scopes). The Bot User OAuth Token, starting with xoxb-, is the Bot Token below; enter it with the App-Level Token and save.',
       channel:
-        'Invite the bot to a channel and mention it. The channel then appears under Service > Channels > Slack channels: bind it to a company and a default contact.',
+        'Invite the bot to a channel and mention it. The channel then appears under Service > Channels > Slack: bind it to a company and a default contact.',
     },
     whatsapp: {
       create:
@@ -82,7 +82,7 @@ const enUS = {
       invite:
         'After saving, open the invite link shown below to add the bot to a server.',
       channel:
-        'Mention the bot in a channel. The channel then appears under Service > Channels > Discord channels: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
+        'Mention the bot in a channel. The channel then appears under Service > Channels > Discord: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
     },
     teams: {
       create:
@@ -170,6 +170,14 @@ const enUS = {
     open: 'Settings',
   },
   imChannel: {
+    // The title of each chat app's groups page under Channels: its sidebar entry is the platform alone, the title says
+    // what it lists.
+    groupsTitle: {
+      feishu: 'Feishu / Lark groups',
+      slack: 'Slack channels',
+      discord: 'Discord channels',
+      teams: 'Teams channels',
+    },
     ackLine: 'Confirmation {{status}}',
     ackStatus: {
       pending: 'being sent',
@@ -1897,9 +1905,9 @@ const enUS = {
     ...systemEnUS.navigation,
     channels: 'Channels',
     feishuGroups: 'Feishu / Lark',
-    slackGroups: 'Slack channels',
-    discordGroups: 'Discord channels',
-    teamsGroups: 'Teams channels',
+    slackGroups: 'Slack',
+    discordGroups: 'Discord',
+    teamsGroups: 'Teams',
     integrations: 'Integrations',
     agent: 'Agent',
     agentTeam: 'Agent management',
