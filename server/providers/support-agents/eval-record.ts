@@ -206,3 +206,71 @@ export async function sourceCommitOf(rootDir: string): Promise<string | null> {
 
 /** `ticket-triage.json` → `ticket-triage`. */
 export const evalSetOf = (file: string) => file.replace(/\.json$/u, '');
+
+/** What one evaluation of a set must share with the one before for their rates to compare directly. */
+export const EVAL_IDENTITY = [
+  'model',
+  'skillVersion',
+  'skillHash',
+  'evalSetHash',
+] as const;
+
+export type EvalCaseState = 'passed' | 'failed' | 'notRun';
+
+/** Passed only when every attempt ran and none had a problem; failed when one that ran had any. */
+export function caseStateOf(outcome: {
+  readonly attempts: readonly EvalAttempt[];
+}): EvalCaseState {
+  if (outcome.attempts.some((item) => !item.notRun && item.problems.length))
+    return 'failed';
+  if (outcome.attempts.length && outcome.attempts.every((item) => !item.notRun))
+    return 'passed';
+  return 'notRun';
+}
+
+interface Comparable {
+  readonly model: string;
+  readonly skillVersion: string | null;
+  readonly skillHash: string | null;
+  readonly evalSetHash: string | null;
+  readonly passAll: number | null;
+  readonly passOnce: number | null;
+  readonly outcomes: readonly {
+    readonly id: string;
+    readonly attempts: readonly EvalAttempt[];
+  }[];
+}
+
+/**
+ * An evaluation against the one before it of the same set: the change in both rates (null when either has no score),
+ * the cases that passed before and fail now, those that failed before and pass now, and what differs that keeps the
+ * two from being compared directly.
+ */
+export function compareEvalRuns(current: Comparable, previous: Comparable) {
+  const differences = EVAL_IDENTITY.filter(
+    (field) => current[field] !== previous[field],
+  );
+  const before = new Map(
+    previous.outcomes.map((item) => [item.id, caseStateOf(item)]),
+  );
+  const newlyFailing: string[] = [];
+  const fixed: string[] = [];
+  for (const outcome of current.outcomes) {
+    const was = before.get(outcome.id);
+    const now = caseStateOf(outcome);
+    if (was === 'passed' && now === 'failed') newlyFailing.push(outcome.id);
+    if (was === 'failed' && now === 'passed') fixed.push(outcome.id);
+  }
+  const change = (field: 'passAll' | 'passOnce') =>
+    current[field] === null || previous[field] === null
+      ? null
+      : current[field] - previous[field];
+  return {
+    comparable: differences.length === 0,
+    differences,
+    passAllChange: change('passAll'),
+    passOnceChange: change('passOnce'),
+    newlyFailing,
+    fixed,
+  };
+}

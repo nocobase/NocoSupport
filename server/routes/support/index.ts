@@ -15,6 +15,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 
 import { agentRunRoutes } from './agent-runs.js';
+import { evalRunRoutes } from './eval-runs.js';
 import { helpCenterRoutes } from './help-center.js';
 import { knowledgeSourceRoutes } from './knowledge-sources.js';
 import { supportKnowledgeSourcesToken } from '../../providers/support-knowledge-sources.js';
@@ -366,6 +367,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         runtime,
       ),
     );
+    router.route('/', evalRunRoutes(database, authenticate, authorization));
     router.route(
       '/',
       demoDataRoutes(
