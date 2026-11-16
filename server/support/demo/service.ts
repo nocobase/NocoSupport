@@ -91,6 +91,15 @@ export interface SupportDemoDependencies {
     connection: DatabaseConnection,
   ) => Promise<string | null>;
   /** The account and connection of the demo's Feishu channel, made where there is none (`DemoImportContext`). */
+  readonly slackAccount?: () => Promise<string | null>;
+  readonly slackConnection?: (
+    connection: DatabaseConnection,
+    input: {
+      readonly serviceUserId: string;
+      readonly botName: string;
+      readonly teamName: string;
+    },
+  ) => Promise<string | null>;
   readonly feishuAccount?: () => Promise<string | null>;
   readonly feishuConnection?: (
     connection: DatabaseConnection,
@@ -373,6 +382,8 @@ export class SupportDemo {
         linearConnection: this.deps.linearConnection,
         jiraConnection: this.deps.jiraConnection,
         studioConnection: this.deps.studioConnection,
+        slackAccount: this.deps.slackAccount,
+        slackConnection: this.deps.slackConnection,
         feishuAccount: this.deps.feishuAccount,
         feishuConnection: this.deps.feishuConnection,
         content: demoContent[language],

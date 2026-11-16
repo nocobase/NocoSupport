@@ -16,6 +16,11 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
+import { supportSlackToken } from '../../server/providers/support-slack.js';
+import {
+  DEMO_SLACK_BOT_TOKEN,
+  DemoSlackGateway,
+} from '../../server/providers/support-slack/demo-gateway.js';
 import { supportFeishuToken } from '../../server/providers/support-feishu.js';
 import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
@@ -566,6 +571,197 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     botName: zhCN.feishu.botName,
     connection: { state: 'connected' },
   });
+  const slack = app.container.resolve(supportSlackToken);
+  expect((await send(admin, 'GET', '/supportSlack')).body.data).toMatchObject({
+    configured: true,
+    enabled: true,
+    botName: zhCN.slack.botName,
+    teamName: zhCN.slack.teamName,
+    connection: { state: 'connected' },
+  });
+  // Every demo gateway method is local; even its download refusal never asks Slack.
+  const gateway = slack.gatewayFor(
+    { botToken: DEMO_SLACK_BOT_TOKEN, appToken: 'unused' },
+    zhCN.slack.botName,
+    zhCN.slack.teamName,
+  );
+  expect(gateway).toBeInstanceOf(DemoSlackGateway);
+  expect(await gateway.bot()).toMatchObject({
+    name: zhCN.slack.botName,
+    teamName: zhCN.slack.teamName,
+  });
+  await gateway.checkAppToken();
+  expect(
+    await gateway.post({
+      channel: 'CDEMO',
+      threadTs: '1.000001',
+      text: 'Demo reply',
+    }),
+  ).toMatch(/^\d+\.\d{6}$/u);
+  await gateway.upload({ channel: 'CDEMO', threadTs: '1.000001', files: [] });
+  await expect(
+    gateway.download({ id: 'FDEMO', url: null, mimeType: null }),
+  ).rejects.toMatchObject({ code: 'DEMO_NOT_AVAILABLE' });
+  const slackGroups = (await send(admin, 'GET', '/supportSlack/groups')).body
+    .data as Body[];
+  expect(slackGroups).toHaveLength(3);
+  expect(slackGroups.find((g) => g.name === 'ext-haichuan')).toMatchObject({
+    external: true,
+    company: {
+      name: zhCN.companies.find((c) => c.key === 'haichuan')!.name,
+    },
+    tickets: 2,
+    waiting: 0,
+  });
+  expect(slackGroups.find((g) => g.name === 'xinghe-support')).toMatchObject({
+    external: false,
+    tickets: 2,
+    waiting: 0,
+  });
+  expect(slackGroups.find((g) => g.name === 'ext-mingshi')).toMatchObject({
+    company: null,
+    tickets: 0,
+    waiting: 1,
+  });
+  expect(
+    (await send(admin, 'GET', '/supportImGroups/channels')).body.data.find(
+      (c: Body) => c.provider === 'slack',
+    ),
+  ).toMatchObject({ connected: true, groups: 3, pending: 1 });
+  const slackTickets = await query()
+    .selectFrom('tickets')
+    .select(['id', 'title', 'status', 'customerLanguage'])
+    .where('source', '=', 'slack')
+    .execute();
+  expect(slackTickets).toHaveLength(4);
+  expect(new Set(slackTickets.map((t) => t.status)).size).toBe(3);
+  const invoice = slackTickets.find(
+    (t) =>
+      t.title === zhCN.tickets.find((t) => t.key === 'invoiceTitle')!.title,
+  )!;
+  expect(invoice.customerLanguage).toBe('en-US');
+  expect(
+    await query()
+      .selectFrom('supportTranslations')
+      .select(['sourceKey', 'language', 'targetLanguage', 'text'])
+      .where('ticketId', '=', String(invoice.id))
+      .execute(),
+  ).toEqual([
+    expect.objectContaining({
+      sourceKey: 'ticket',
+      language: 'en-US',
+      targetLanguage: 'zh-CN',
+      text: zhCN.tickets.find((t) => t.key === 'invoiceTitle')!.translation!
+        .text,
+    }),
+  ]);
+  const invoiceThread = (
+    await send(lead, 'GET', `/tickets/${invoice.id}/imThread`)
+  ).body.data;
+  expect(
+    invoiceThread.deliveries.find((d: Body) => d.kind === 'ack'),
+  ).toMatchObject({ state: 'sent' });
+  const ack = await query()
+    .selectFrom('supportImDeliveries')
+    .select('content')
+    .where('ticketId', '=', String(invoice.id))
+    .where('kind', '=', 'ack')
+    .executeTakeFirstOrThrow();
+  expect(String(ack.content)).toContain('ticket');
+  const price = slackTickets.find(
+    (t) => t.title === zhCN.tickets.find((t) => t.key === 'posPrice')!.title,
+  )!;
+  const priceEntries = await query()
+    .selectFrom('ticketEntries')
+    .select(['id', 'content', 'type'])
+    .where('ticketId', '=', String(price.id))
+    .execute();
+  const attachmentEntry = priceEntries.find((e) =>
+    String(e.content).includes('attachment://'),
+  )!;
+  const slackFiles = await query()
+    .selectFrom('supportFiles')
+    .select(['id', 'filename', 'mimeType'])
+    .where('ownerType', '=', 'ticketEntry')
+    .where('ownerId', '=', String(attachmentEntry.id))
+    .execute();
+  expect(slackFiles.map((f) => f.mimeType).sort()).toEqual([
+    'image/png',
+    'text/csv',
+  ]);
+  for (const file of slackFiles)
+    expect(String(attachmentEntry.content)).toContain(
+      `attachment://${file.id}`,
+    );
+  const incomingFiles = await query()
+    .selectFrom('supportImMessages')
+    .select('content')
+    .where('entryId', '=', String(attachmentEntry.id))
+    .executeTakeFirstOrThrow();
+  expect(JSON.parse(String(incomingFiles.content))).toMatchObject({
+    fileCount: 2,
+    files: expect.arrayContaining([
+      expect.objectContaining({ name: 'affected-stores.csv' }),
+    ]),
+  });
+  const promo = slackTickets.find(
+    (t) => t.title === zhCN.tickets.find((t) => t.key === 'promoSync')!.title,
+  )!;
+  expect(
+    (await send(lead, 'GET', `/tickets/${promo.id}/imThread`)).body.data
+      .colleagues,
+  ).toEqual([
+    expect.objectContaining({
+      name: zhCN.staff.find((s) => s.key === 'agentB')!.name,
+    }),
+  ]);
+  const slackMention = await query()
+    .selectFrom('supportImMessages')
+    .select(['content', 'messageId', 'chatId'])
+    .where('ticketId', '=', String(invoice.id))
+    .where('mentionsBot', '=', true)
+    .executeTakeFirstOrThrow();
+  expect(JSON.parse(String(slackMention.content)).text).toMatch(
+    /^<@U[A-Z0-9]+> /u,
+  );
+  expect(String(slackMention.messageId)).toMatch(/^C[A-Z0-9]+:\d+\.\d{6}$/u);
+  // Internal notes are kept on the ticket and never become channel deliveries.
+  const notes = priceEntries.filter((e) => e.type === 'note');
+  expect(notes.length).toBeGreaterThan(0);
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('id')
+      .where(
+        'entryId',
+        'in',
+        notes.map((e) => String(e.id)),
+      )
+      .execute(),
+  ).toEqual([]);
+  const slackFailed = await query()
+    .selectFrom('supportImDeliveries')
+    .select('id')
+    .where('ticketId', '=', String(price.id))
+    .where('state', '=', 'failed')
+    .executeTakeFirstOrThrow();
+  expect(
+    (
+      await send(
+        lead,
+        'POST',
+        `/tickets/${price.id}/imThread/deliveries/${slackFailed.id}/retry`,
+      )
+    ).status,
+  ).toBe(204);
+  await slack.drain();
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('state')
+      .where('id', '=', String(slackFailed.id))
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent' });
   const feishu = app.container.resolve(supportFeishuToken);
   const fromChat = await query()
     .selectFrom('tickets')
@@ -1330,6 +1526,27 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       )
       .execute(),
   ).toEqual([]);
+  expect((await send(admin, 'GET', '/supportSlack')).body.data).toMatchObject({
+    configured: false,
+    connection: { state: 'off' },
+  });
+  expect(
+    await query().selectFrom('supportSlackApps').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('supportTranslations').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query()
+      .selectFrom('supportFiles')
+      .select('id')
+      .where(
+        'id',
+        'in',
+        slackFiles.map((f) => String(f.id)),
+      )
+      .execute(),
+  ).toEqual([]);
   // The people who ran it are untouched.
   const active = await query()
     .selectFrom('user')
@@ -1384,6 +1601,24 @@ test('reimport enables the same demo accounts after removal', async ({
     zhCN.articles.filter((article) => article.space === 'internal').length,
   );
   expect([...help, ...internal].every((doc) => !doc.archivedAt)).toBe(true);
+  // A user replaces the demo connection. Removal preserves it, and the next import preserves this pre-existing one.
+  const slack = app.container.resolve(supportSlackToken);
+  await query()
+    .updateTable('supportSlackApps')
+    .set({
+      botUserId: 'UREALTEST',
+      botName: 'Our support bot',
+      teamId: 'TREALTEST',
+      teamName: 'Our workspace',
+      botToken: slack.seal('test-real-bot'),
+      appToken: slack.seal('test-real-app'),
+    })
+    .where('id', '=', 'default')
+    .execute();
+  const realSlack = await query()
+    .selectFrom('supportSlackApps')
+    .selectAll()
+    .executeTakeFirstOrThrow();
   // Only the help space reaches a customer: an internal article is not among what the help center reads.
   const fromHelpCenter = await docs.searchMany(
     { userId: 'help-center' },
@@ -1404,6 +1639,9 @@ test('reimport enables the same demo accounts after removal', async ({
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect(await docsSources()).toEqual([]);
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual([realSlack]);
   // The plugin deletes no article: removal archives them.
   expect(
     [...(await articlesIn(HELP_SPACE)), ...(await articlesIn(INTERNAL_SPACE))]
@@ -1464,6 +1702,33 @@ test('reimport enables the same demo accounts after removal', async ({
       .where('name', '=', 'Feishu')
       .execute(),
   ).toHaveLength(1);
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual([realSlack]);
+  // Demo sends stay local even with a real connection.
+  const demoDelivery = await query()
+    .selectFrom('supportImDeliveries')
+    .select(['id', 'ticketId'])
+    .where('provider', '=', 'slack')
+    .where('state', '=', 'failed')
+    .executeTakeFirstOrThrow();
+  expect(
+    (
+      await send(
+        lead,
+        'POST',
+        `/tickets/${demoDelivery.ticketId}/imThread/deliveries/${demoDelivery.id}/retry`,
+      )
+    ).status,
+  ).toBe(204);
+  await slack.drain();
+  expect(
+    await query()
+      .selectFrom('supportImDeliveries')
+      .select('state')
+      .where('id', '=', String(demoDelivery.id))
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent' });
   // The same articles come back out of the archive, not a second set.
   const back = [
     ...(await articlesIn(HELP_SPACE)),
@@ -1474,8 +1739,14 @@ test('reimport enables the same demo accounts after removal', async ({
   );
   expect(back.every((doc) => !doc.archivedAt)).toBe(true);
   expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual([realSlack]);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
+  expect(
+    await query().selectFrom('supportSlackApps').selectAll().execute(),
+  ).toEqual([realSlack]);
   expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');
 });
