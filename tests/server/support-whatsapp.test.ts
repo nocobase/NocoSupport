@@ -31,6 +31,7 @@ interface Sent {
 const sent: Sent[] = [];
 const sentMedia: Record<string, any>[] = [];
 let mediaError = false;
+let failMediaFilename: string | null = null;
 const mediaUploads: string[] = [];
 const sentTemplates: Record<string, any>[] = [];
 const WABA = '2000000002';
@@ -148,6 +149,11 @@ beforeAll(async () => {
       }
       if (path === `/${NUMBER}/media`) {
         mediaUploads.push(raw);
+        if (failMediaFilename && raw.includes(failMediaFilename)) {
+          failMediaFilename = null;
+          answer(503, { error: { code: 131000 } });
+          return;
+        }
         if (mediaError) {
           answer(400, { error: { code: 131053 } });
           return;
@@ -205,6 +211,7 @@ afterAll(async () => {
 beforeEach(() => {
   sendError = null;
   mediaError = false;
+  failMediaFilename = null;
 });
 
 const test = createAppTest({
@@ -1072,4 +1079,85 @@ test('WhatsApp sends images and documents, reports refused and oversized files, 
     .executeTakeFirstOrThrow();
   expect(failed).toMatchObject({ state: 'failed', lastError: 'meta_131047' });
   expect(mediaUploads.length).toBe(uploadsBefore);
+});
+
+test('WhatsApp retries the second attachment without repeating confirmed text or the first attachment', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const incoming = textMessage(w.waId, 'retry files');
+  await w.deliver(delivery([incoming]));
+  const { ticketId } = await messageRow(connection, incoming.id);
+  const first = await uploadSupportFile(w.lead, 'first.png', PNG, 'image/png');
+  const second = await uploadSupportFile(
+    w.lead,
+    'second.txt',
+    new TextEncoder().encode('second'),
+    'text/plain',
+  );
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: 'confirmed body',
+        fileIds: [first, second],
+      })
+    ).status,
+  ).toBe(201);
+  const textsBefore = sent.length;
+  const mediaBefore = sentMedia.length;
+  const uploadsBefore = mediaUploads.length;
+  failMediaFilename = 'second.txt';
+  await w.service.drain();
+  const pending = await connection.query
+    .selectFrom('supportImDeliveries')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .executeTakeFirstOrThrow();
+  expect(pending).toMatchObject({
+    state: 'pending',
+    attempts: 1,
+    lastError: 'meta_131000',
+  });
+  expect(JSON.parse(pending.payload as string)).toMatchObject({
+    fileIds: [first, second],
+    whatsappProgress: { textDone: true, done: [first], refused: [] },
+  });
+  expect(sent.length - textsBefore).toBe(1);
+  expect(sentMedia.slice(mediaBefore).map(({ type }) => type)).toEqual([
+    'image',
+  ]);
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('id', '=', pending.id as string)
+    .execute();
+  await w.service.drain();
+  expect(sent.slice(textsBefore).map(({ text }) => text)).toEqual([
+    'confirmed body',
+  ]);
+  expect(sentMedia.slice(mediaBefore).map(({ type }) => type)).toEqual([
+    'image',
+    'document',
+  ]);
+  expect(
+    mediaUploads
+      .slice(uploadsBefore)
+      .filter((raw) => raw.includes('first.png')),
+  ).toHaveLength(1);
+  expect(
+    mediaUploads
+      .slice(uploadsBefore)
+      .filter((raw) => raw.includes('second.txt')),
+  ).toHaveLength(2);
+  expect(
+    await connection.query
+      .selectFrom('supportImDeliveries')
+      .select(['state', 'attempts'])
+      .where('id', '=', pending.id as string)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent', attempts: 2 });
 });

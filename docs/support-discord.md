@@ -14,7 +14,7 @@ Customers open and follow tickets from a Discord channel, and support answers fr
 1. At discord.com/developers, create an application and add a bot. Copy its token.
 2. On the application's Bot page, turn on the Message Content intent. Saving is refused without it, because the bot could not read what is written in a thread. A bot in 100 servers or more needs Discord's approval for this.
 3. In Settings → Discord (`/settings/discord`), enter the token. It is checked with Discord before saving and encrypted with the application's master keys (`secrets`), which must be configured.
-4. Open the invite link the page then shows, to add the bot to a server. It asks for View Channels, Send Messages, Create Public Threads, Send Messages in Threads Read Message History and Attach Files.
+4. Open the invite link the page then shows, to add the bot to a server. It asks for View Channels, Send Messages, Create Public Threads, Send Messages in Threads, Read Message History and Attach Files.
 5. If your colleagues and your customers share a server, enter the IDs of the roles your colleagues hold. See below.
 
 Then mention the bot in a channel. The channel appears under Service > Channels > Discord; bind it to a company there, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from beside it.

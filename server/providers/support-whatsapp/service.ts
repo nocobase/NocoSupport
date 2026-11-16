@@ -7,6 +7,7 @@ import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import { replyFiles } from '../support-im/files.js';
+import { replyProgress } from '../support-im/reply-progress.js';
 import { imCopy } from '../../support/im-outbox.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { PersonChannelService } from '../support-im/person-channel.js';
@@ -274,7 +275,7 @@ export class SupportWhatsappService extends PersonChannelService {
 
   protected async send(
     app: Row,
-    target: { chatId: string; text: string; payload: unknown },
+    target: { chatId: string; text: string; uuid: string; payload: unknown },
   ): Promise<string> {
     const template = (target.payload as { template?: unknown } | null)
       ?.template;
@@ -286,19 +287,43 @@ export class SupportWhatsappService extends PersonChannelService {
       });
     const channel = this.channelOf(app);
     const number = str(app.phoneNumberId);
-    let sent = '';
-    if (target.text.trim())
-      sent = (
+    const given = (target.payload as { fileIds?: unknown } | null)?.fileIds;
+    // Ordinary text and templates keep their existing single-request path.
+    if (!Array.isArray(given) || !given.length)
+      return target.text.trim()
+        ? (
+            await channel.send(number, {
+              to: target.chatId,
+              text: whatsappText(target.text),
+            })
+          ).waMessageId
+        : '';
+    const { state, remaining, save } = replyProgress(
+      this.root(),
+      target.uuid,
+      target.payload,
+      'whatsappProgress',
+    );
+    if (!state.textDone && target.text.trim()) {
+      state.lastId = (
         await channel.send(number, {
           to: target.chatId,
           text: whatsappText(target.text),
         })
       ).waMessageId;
-    const { files, missing } = await replyFiles(this.root(), target.payload);
-    let refused = missing;
-    for (const file of files) {
+      state.textDone = true;
+      await save();
+    }
+    const { files } = await replyFiles(this.root(), { fileIds: remaining });
+    for (const id of remaining) {
+      const file = files.find((file) => file.id === id);
+      if (!file) {
+        state.refused.push(id);
+        await save();
+        continue;
+      }
       try {
-        sent = (
+        state.lastId = (
           await channel.send(number, {
             to: target.chatId,
             media: {
@@ -313,6 +338,7 @@ export class SupportWhatsappService extends PersonChannelService {
             },
           })
         ).waMessageId;
+        state.done.push(id);
       } catch (error) {
         if (
           !(error instanceof ChannelError) ||
@@ -321,11 +347,12 @@ export class SupportWhatsappService extends PersonChannelService {
           error.reason === 'meta_131047'
         )
           throw error;
-        refused++;
+        state.refused.push(id);
       }
+      await save();
     }
-    if (refused)
-      sent = (
+    if (state.refused.length && !state.noteDone) {
+      state.lastId = (
         await channel.send(number, {
           to: target.chatId,
           text: await imReply(
@@ -333,11 +360,14 @@ export class SupportWhatsappService extends PersonChannelService {
             this.provider,
             'filesNotSent',
             scriptLanguage(target.text),
-            { count: refused },
+            { count: state.refused.length },
           ),
         })
       ).waMessageId;
-    return sent;
+      state.noteDone = true;
+      await save();
+    }
+    return state.lastId;
   }
 
   protected errorCode(error: unknown): string {

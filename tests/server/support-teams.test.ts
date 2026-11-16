@@ -1,3 +1,4 @@
+import { uploadSupportFile } from '../helpers/support-upload.js';
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
@@ -37,6 +38,8 @@ let strangerKey: CryptoKey;
 let publicJwk: Record<string, unknown>;
 
 const posted: { conversation: string; text: string; body: any }[] = [];
+let imagePostError: { status: number; code: string; name?: string } | null =
+  null;
 let postError: { status: number; code: string } | null = null;
 const signIns: { url: string; body: URLSearchParams }[] = [];
 let memberLookups = 0;
@@ -147,7 +150,21 @@ beforeAll(async () => {
           answer({ error: { code: postError.code } }, postError.status);
           return;
         }
-        const body = JSON.parse(raw) as { text: string };
+        const body = JSON.parse(raw) as {
+          text: string;
+          attachments?: { name: string }[];
+        };
+        if (
+          body.attachments?.length &&
+          imagePostError &&
+          (!imagePostError.name ||
+            body.attachments[0]?.name === imagePostError.name)
+        ) {
+          const error = imagePostError;
+          imagePostError = null;
+          answer({ error: { code: error.code } }, error.status);
+          return;
+        }
         posted.push({ conversation: activities[1], text: body.text, body });
         answer({ id: `${Date.now()}` }, 201);
         return;
@@ -165,6 +182,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   postError = null;
+  imagePostError = null;
   teamName = 'Acme team';
   teamChannels.clear();
 });
@@ -899,4 +917,221 @@ test('Teams stores authenticated inline images, applies upload limits and never 
     .where('id', '=', message.entryId)
     .executeTakeFirstOrThrow();
   expect(String(entry.content)).toMatch(/Attachment not synced|附件未同步/);
+});
+
+test('installation registers only the selected team channel before a message and preserves an existing binding', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const install = {
+    type: 'installationUpdate',
+    action: 'add',
+    channelId: 'msteams',
+    serviceUrl,
+    conversation: { id: w.channel },
+    // This may identify General instead of the selected channel.
+    channelData: { team: { id: TEAM }, channel: { id: TEAM } },
+  };
+  expect((await w.deliver(install, null)).status).toBe(401);
+  expect(await w.group()).toBeUndefined();
+  const before = posted.length;
+  await w.deliver({ ...install, channelData: {} }); // Personal/group installs are outside this integration.
+  expect(await w.group()).toBeUndefined();
+  await w.deliver({ ...install, conversation: {} });
+  expect(await w.group()).toBeUndefined();
+  expect((await w.deliver(install)).status).toBe(200);
+  const group = await w.group();
+  expect(group).toMatchObject({ name: 'Acme team / support', company: null });
+  expect(
+    await connection.query
+      .selectFrom('supportTeamsChannels')
+      .select(['teamId', 'serviceUrl'])
+      .where('chatId', '=', w.channel)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ teamId: TEAM, serviceUrl });
+  expect(
+    await connection.query
+      .selectFrom('supportImGroups')
+      .select('id')
+      .where('provider', '=', 'teams')
+      .where('chatId', '=', TEAM)
+      .execute(),
+  ).toEqual([]);
+  expect(posted.length).toBe(before);
+  await w.bind();
+  await w.deliver(install);
+  expect(await w.group()).toMatchObject({
+    id: group.id,
+    company: { id: w.company.id },
+  });
+  const root = await w.say('<at>Bot</at> ready', w.mention);
+  expect((await w.row(connection, root, root)).state).toBe('processed');
+  // Disabled apps acknowledge but do not register installations.
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportTeams', {
+        appId: APP_ID,
+        tenantId: TENANT,
+        multiTenant: false,
+        enabled: false,
+      })
+    ).status,
+  ).toBe(200);
+  await w.deliver({ ...install, conversation: { id: '19:disabled' } });
+  expect(
+    await connection.query
+      .selectFrom('supportTeamsChannels')
+      .select('chatId')
+      .where('chatId', '=', '19:disabled')
+      .execute(),
+  ).toEqual([]);
+});
+
+const REPLY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFYkAAAAASUVORK5CYII=',
+  'base64',
+);
+
+test('Teams sends inline reply images in the ticket thread and reports unsupported, oversized and rejected files', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const image = await uploadSupportFile(
+    w.lead,
+    'reply.png',
+    REPLY_PNG,
+    'image/png',
+  );
+  const document = await uploadSupportFile(
+    w.lead,
+    'guide.txt',
+    new TextEncoder().encode('guide'),
+    'text/plain',
+  );
+  const oversized = await uploadSupportFile(
+    w.lead,
+    'large.png',
+    REPLY_PNG,
+    'image/png',
+  );
+  await connection.query
+    .updateTable('supportFiles')
+    .set({ size: 1024 * 1024 + 1 })
+    .where('id', '=', oversized)
+    .execute();
+  const reply = async (fileIds: string[], content = 'your images') => {
+    expect(
+      (
+        await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+          type: 'reply',
+          content,
+          fileIds,
+        })
+      ).status,
+    ).toBe(201);
+    await w.service().drain();
+  };
+  const before = posted.length;
+  await reply([image, document, oversized]);
+  const messages = posted.slice(before);
+  expect(
+    messages.every(
+      ({ conversation }) => conversation === `${w.channel};messageid=${root}`,
+    ),
+  ).toBe(true);
+  expect(messages[0]!.text).toContain('your images');
+  expect(messages.filter(({ body }) => body.attachments?.length)).toHaveLength(
+    1,
+  );
+  expect(messages[1]!.body.attachments).toEqual([
+    {
+      name: 'reply.png',
+      contentType: 'image/png',
+      contentUrl: `data:image/png;base64,${REPLY_PNG.toString('base64')}`,
+    },
+  ]);
+  expect(messages.at(-1)!.text).toMatch(
+    /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
+  );
+  // A permanent media refusal preserves the body and reports the attachment.
+  imagePostError = { status: 403, code: 'Forbidden' };
+  const refusedBefore = posted.length;
+  await reply(
+    [await uploadSupportFile(w.lead, 'denied.png', REPLY_PNG, 'image/png')],
+    'body kept',
+  );
+  expect(posted.slice(refusedBefore).map(({ text }) => text)).toEqual([
+    'body kept',
+    expect.stringMatching(/1.*(?:not sent|未发出)|(?:not sent|未发出).*1/),
+  ]);
+  // File-only replies must not emit an empty text activity.
+  const onlyBefore = posted.length;
+  await reply(
+    [await uploadSupportFile(w.lead, 'only.png', REPLY_PNG, 'image/png')],
+    '',
+  );
+  expect(posted.slice(onlyBefore)).toHaveLength(1);
+  expect(posted.at(-1)!.body.attachments[0].name).toBe('only.png');
+});
+
+test('Teams retries a later image without repeating confirmed body or earlier image', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const images = await Promise.all(
+    ['first.png', 'second.png'].map((name) =>
+      uploadSupportFile(w.lead, name, REPLY_PNG, 'image/png'),
+    ),
+  );
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: 'retry body',
+        fileIds: images,
+      })
+    ).status,
+  ).toBe(201);
+  const before = posted.length;
+  imagePostError = {
+    status: 503,
+    code: 'ServiceUnavailable',
+    name: 'second.png',
+  };
+  await w.service().drain();
+  const pending = await connection.query
+    .selectFrom('supportImDeliveries')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .executeTakeFirstOrThrow();
+  expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('id', '=', pending.id as string)
+    .execute();
+  await w.service().drain();
+  expect(
+    posted
+      .slice(before)
+      .map(({ body }) => body.attachments?.[0]?.name ?? body.text),
+  ).toEqual(['retry body', 'first.png', 'second.png']);
+  expect(
+    await connection.query
+      .selectFrom('supportImDeliveries')
+      .select(['state', 'attempts'])
+      .where('id', '=', pending.id as string)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent', attempts: 2 });
 });

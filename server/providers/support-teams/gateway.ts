@@ -258,6 +258,11 @@ export class TeamsGateway {
     readonly serviceUrl: string;
     readonly conversationId: string;
     readonly text: string;
+    readonly image?: {
+      readonly name: string;
+      readonly mimeType: string;
+      readonly bytes: Uint8Array;
+    };
   }): Promise<string> {
     const answer = await this.call<{ id?: string }>(
       input.serviceUrl,
@@ -268,6 +273,17 @@ export class TeamsGateway {
           type: 'message',
           textFormat: 'markdown',
           text: fitMessage(input.text),
+          ...(input.image
+            ? {
+                attachments: [
+                  {
+                    contentType: input.image.mimeType,
+                    contentUrl: `data:${input.image.mimeType};base64,${Buffer.from(input.image.bytes).toString('base64')}`,
+                    name: input.image.name,
+                  },
+                ],
+              }
+            : {}),
         }),
       },
     );

@@ -11,12 +11,16 @@ import {
 } from '../support-im/service.js';
 import {
   fetchChatFiles,
+  replyFiles,
   storeImFiles,
   type RefusedImFile,
   type StoredImFiles,
   type ChatFileRef,
 } from '../support-im/files.js';
 import { teamsWords, withoutMentions } from './content.js';
+import { inlineImage } from './inline-image.js';
+import { replyProgress } from '../support-im/reply-progress.js';
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import {
   TeamsApiError,
   TeamsGateway,
@@ -250,6 +254,14 @@ export class SupportTeamsService extends ImChannelService {
     const teamId = activity.channelData?.team?.id;
     const channelId = activity.channelData?.channel?.id;
     const event = activity.channelData?.eventType;
+    if (activity.type === 'installationUpdate' && activity.action === 'add') {
+      const selected = activity.conversation?.id;
+      if (teamId && selected && activity.serviceUrl) {
+        await this.rememberChannel(selected, activity.serviceUrl, teamId);
+        await this.addGroup(selected);
+      }
+      return;
+    }
     if (
       activity.type === 'conversationUpdate' &&
       event === 'channelDeleted' &&
@@ -388,17 +400,77 @@ export class SupportTeamsService extends ImChannelService {
 
   protected async send(
     app: Row,
-    target: { chatId: string; messageId: string; text: string },
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      uuid: string;
+      payload: unknown;
+    },
   ): Promise<string> {
     const channel = await this.channelRow(target.chatId);
     if (!channel)
       throw new TeamsApiError(404, 'CHANNEL_UNKNOWN', target.chatId);
-    return this.gatewayOf(app).post({
+    const gateway = this.gatewayOf(app);
+    const destination = {
       serviceUrl: str(channel.serviceUrl),
       // A notice answers one message, in that message's thread.
       conversationId: target.messageId.split('|')[0],
-      text: target.text,
-    });
+    };
+    const given = (target.payload as { fileIds?: unknown } | null)?.fileIds;
+    if (!Array.isArray(given) || !given.length)
+      return gateway.post({ ...destination, text: target.text });
+    const { state, remaining, save } = replyProgress(
+      this.root(),
+      target.uuid,
+      target.payload,
+      'teamsProgress',
+    );
+    if (!state.textDone && target.text.trim()) {
+      state.lastId = await gateway.post({ ...destination, text: target.text });
+      state.textDone = true;
+      await save();
+    }
+    const { files } = await replyFiles(this.root(), { fileIds: remaining });
+    for (const id of remaining) {
+      const file = files.find((file) => file.id === id);
+      if (!file || !inlineImage(file.bytes, file.mimeType)) {
+        state.refused.push(id);
+        await save();
+        continue;
+      }
+      try {
+        state.lastId = await gateway.post({
+          ...destination,
+          text: '',
+          image: {
+            name: file.filename,
+            mimeType: file.mimeType,
+            bytes: file.bytes,
+          },
+        });
+        state.done.push(id);
+      } catch (error) {
+        if (!this.isPermanent(error)) throw error;
+        state.refused.push(id);
+      }
+      await save();
+    }
+    if (state.refused.length && !state.noteDone) {
+      state.lastId = await gateway.post({
+        ...destination,
+        text: await imReply(
+          this.root(),
+          this.provider,
+          'filesNotSent',
+          scriptLanguage(target.text),
+          { count: state.refused.length },
+        ),
+      });
+      state.noteDone = true;
+      await save();
+    }
+    return state.lastId;
   }
 
   /** Whether a channel is shared cannot be read from what Teams sends, so all are external and the sender's tenant decides. */
