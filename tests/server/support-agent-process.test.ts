@@ -1,0 +1,173 @@
+import type { AppUIMessage } from '@nocobase/app-plugin-agents/server/online-agent';
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
+import type { DatabaseManager } from '@nocobase/db';
+import { describe, expect, it, vi } from 'vitest';
+import { assistantExecutionOf } from '../../server/routes/support/agent-process.js';
+import {
+  projectTrace,
+  type TraceStep,
+} from '../../server/support/agent-trace.js';
+
+function history(parts: unknown[], outcome?: string): AppUIMessage[] {
+  return [
+    {
+      id: 'question',
+      role: 'user',
+      metadata: {
+        conversationId: 'session',
+        createdAt: '2026-11-16T00:00:00Z',
+        revision: 1,
+      },
+      parts: [{ type: 'text', text: 'private question' }],
+    },
+    {
+      id: 'answer',
+      role: 'assistant',
+      metadata: {
+        conversationId: 'session',
+        createdAt: '2026-11-16T00:00:01Z',
+        revision: 1,
+        executionId: 'execution',
+        sourceUserMessageId: 'question',
+      },
+      parts: [
+        ...parts,
+        ...(outcome
+          ? [{ type: 'data-notice', data: { type: outcome, title: outcome } }]
+          : []),
+      ],
+    },
+  ] as AppUIMessage[];
+}
+
+describe('assistant saved execution projection', () => {
+  it('shows a plain answer only after persisted completion and finalization', () => {
+    const saved = history([{ type: 'text', text: 'answer' }], 'completed');
+    expect(assistantExecutionOf(saved, 'execution', true)).toMatchObject({
+      status: 'running',
+      answer: null,
+    });
+    expect(assistantExecutionOf(saved, 'execution', false)).toMatchObject({
+      status: 'completed',
+      question: 'private question',
+      answer: 'answer',
+      steps: [],
+    });
+    expect(assistantExecutionOf(saved, 'elsewhere', false)).toBeNull();
+  });
+  it.each(['failed', 'cancelled'])(
+    'keeps the %s outcome and prior steps without a partial answer',
+    (outcome) => {
+      const saved = history(
+        [
+          { type: 'text', text: 'partial' },
+          {
+            type: 'tool-support_read_article',
+            state: 'output-error',
+            toolCallId: '1',
+            input: { docId: 'doc' },
+          },
+        ],
+        outcome,
+      );
+      expect(assistantExecutionOf(saved, 'execution', false)).toMatchObject({
+        status: outcome,
+        answer: null,
+        steps: [{ seq: 1, status: 'failed' }],
+      });
+    },
+  );
+  it('retains thirty ordered tool calls and tool-level failures', () => {
+    const saved = history(
+      Array.from({ length: 30 }, (_, i) => ({
+        type: 'tool-support_search_knowledge',
+        state: 'output-available',
+        toolCallId: String(i),
+        input: { q: 'private search' },
+        output: {
+          refs: [{ type: 'doc', id: 'doc' }],
+          ...(i === 15 ? { error: 'NOT_ALLOWED' } : {}),
+        },
+      })),
+      'completed',
+    );
+    const result = assistantExecutionOf(saved, 'execution', false)!;
+    expect(result.steps.map((step) => step.seq)).toEqual(
+      Array.from({ length: 30 }, (_, i) => i + 1),
+    );
+    expect(result.steps[15].status).toBe('failed');
+    expect(result.steps.at(-1)?.refs).toEqual([{ type: 'doc', id: 'doc' }]);
+  });
+  it('keeps a previous completed answer completed while a newer turn runs', () => {
+    const saved = history([{ type: 'text', text: 'previous' }], 'completed');
+    saved.push({
+      ...saved[1],
+      id: 'new-answer',
+      metadata: { ...saved[1].metadata!, executionId: 'new-execution' },
+      parts: [],
+    });
+    expect(assistantExecutionOf(saved, 'execution', true)?.status).toBe(
+      'completed',
+    );
+  });
+});
+
+it('deduplicates article checks, limits concurrency to four and rechecks revoked access on every read', async () => {
+  let active = 0;
+  let peak = 0;
+  let revoked = false;
+  const get = vi.fn(async (viewer: unknown, id: string) => {
+    expect(viewer).toEqual({ userId: 'viewer' });
+    active++;
+    peak = Math.max(peak, active);
+    await Promise.resolve();
+    active--;
+    if (revoked || id === 'hidden') throw new Error('private error text');
+    return {
+      title: `visible ${id}`,
+      content: 'article text',
+      archivedAt: null,
+    };
+  });
+  const steps: TraceStep[] = Array.from({ length: 30 }, (_, i) => ({
+    seq: i + 1,
+    tool: 'search',
+    status: 'completed',
+    input: { q: 'private query' },
+    refs: [
+      { type: 'doc', id: String(i % 8) },
+      { type: 'doc', id: 'hidden' },
+    ],
+  }));
+  const knowledge = { docs: { get } } as unknown as Knowledge;
+  const project = (shared: boolean) =>
+    projectTrace(
+      {} as DatabaseManager,
+      knowledge,
+      {} as AuthorizationContext,
+      'viewer',
+      'ticket',
+      steps,
+      shared,
+    );
+  const visible = await project(false);
+  expect(get).toHaveBeenCalledTimes(9);
+  expect(peak).toBe(4);
+  expect(visible).toHaveLength(30);
+  expect(visible[0].hidden).toBe(1);
+  expect(JSON.stringify(visible)).not.toContain('private error text');
+  expect(visible[0].input).toEqual({ q: 'private query' });
+  revoked = true;
+  get.mockClear();
+  const hidden = await project(true);
+  expect(get).toHaveBeenCalledTimes(9);
+  expect(
+    hidden.every(
+      (step) =>
+        step.hidden === 2 && step.refs.length === 0 && !('input' in step),
+    ),
+  ).toBe(true);
+  expect(JSON.stringify(hidden)).not.toContain('visible');
+  expect(JSON.stringify(hidden)).not.toContain('private query');
+});

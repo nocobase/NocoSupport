@@ -1,4 +1,9 @@
 import {
+  summaryOf,
+  nextStepOf,
+  problemTypeOf,
+} from '../../support/ai-state.js';
+import {
   ApiError,
   apiErrorResponse,
   apiErrorResponses,
@@ -12,6 +17,7 @@ import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
+import { AGENT_TRIGGERS, PROBLEM_TYPES } from '../../support/ai-values.js';
 
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
 import {
@@ -26,10 +32,6 @@ import {
   type NextStepKind,
 } from '../../providers/support-agents/next-step.js';
 import { REVIEW_ISSUES } from '../../providers/support-agents/review.js';
-import {
-  conversationOf,
-  worthSummarizing,
-} from '../../providers/support-agents/summary.js';
 import {
   AGENT_ACTIONS,
   AGENT_CAPABILITIES,
@@ -109,6 +111,7 @@ const AgentRun = z
           'On whose word it ran: who turned the agents on, or who asked for it.',
       }),
     model: z.string().nullable(),
+    trigger: z.enum(AGENT_TRIGGERS).nullable(),
     skillVersion: z.string().nullable(),
     attempts: z.number().int(),
     failureCode: z.string().nullable().meta({
@@ -182,7 +185,14 @@ const AgentRun = z
 /** A triage as the ticket's timeline tells it: what was proposed, why, and what became of each proposal. */
 const Triage = z.object({
   runId: z.string(),
+  trigger: z.string().nullable().optional(),
+  authorizedBy: z
+    .object({ id: z.string(), name: z.string() })
+    .nullable()
+    .optional(),
   at: z.string().meta({ description: 'When it finished.' }),
+  sourceEntryId: z.string().nullable(),
+  problemType: z.enum(PROBLEM_TYPES).nullable(),
   priority: z.enum(PRIORITIES).nullable().meta({
     description: 'The priority it judged, whether or not that was proposed.',
   }),
@@ -191,7 +201,7 @@ const Triage = z.object({
     .array(
       z.object({
         id: z.string(),
-        action: z.enum(['addTag', 'setPriority']),
+        action: z.enum(['addTag', 'setPriority', 'setProblemType']),
         value: z.string(),
         tag: TagView.nullable(),
         status: z.enum(SUGGESTION_STATUSES),
@@ -205,9 +215,24 @@ const Triage = z.object({
     }),
 });
 
+const Source = z.object({
+  runId: z.string(),
+  trigger: z.string().nullable(),
+  authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+
 const Insights = z
   .object({
     enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
+    problemType: z.object({
+      value: z.enum(PROBLEM_TYPES).nullable(),
+      at: z.string().nullable(),
+      generatedAt: z.string().nullable(),
+      runId: z.string().nullable(),
+      readUpTo: z.string().nullable(),
+      stale: z.boolean(),
+    }),
+    investigation: z.null(),
     summary: z.object({
       state: z
         .enum(['off', 'none', 'needed', 'pending', 'ready', 'failed'])
@@ -220,6 +245,11 @@ const Insights = z
           'The latest summary, also while a newer one is on its way.',
       }),
       at: z.iso.datetime().nullable(),
+      runId: z.string().nullable(),
+      trigger: z.string().nullable(),
+      authorizedById: z.string().nullable(),
+      readUpTo: z.string().nullable(),
+      stale: z.boolean(),
     }),
     nextStep: z.object({
       state: z
@@ -229,6 +259,11 @@ const Insights = z
             '`off`: next steps are not on. `none`: the ticket is resolved or closed. `needed`: ask for one. `ready` with no actions: nothing needs doing now.',
         }),
       at: z.iso.datetime().nullable(),
+      runId: z.string().nullable(),
+      trigger: z.string().nullable(),
+      authorizedById: z.string().nullable(),
+      readUpTo: z.string().nullable(),
+      stale: z.boolean(),
       actions: z
         .array(
           z.object({
@@ -257,6 +292,11 @@ const Insights = z
     customerReply: z
       .object({
         runId: z.string(),
+        trigger: z.string().nullable().optional(),
+        authorizedBy: z
+          .object({ id: z.string(), name: z.string() })
+          .nullable()
+          .optional(),
         status: z.enum(AGENT_RUN_STATUSES),
         waiting: z.boolean().meta({
           description: 'Its draft waits in the reply box for someone to use.',
@@ -336,150 +376,6 @@ const NotFound = apiErrorResponse(
 /** `?again=true`: write the summary again though it is up to date. */
 const SummaryAgain = z.object({ again: z.enum(['true']).optional() });
 
-/** A ticket's summary as the page should treat it. */
-async function summaryOf(
-  connection: DatabaseConnection,
-  ticket: Record<string, unknown>,
-  on: boolean,
-  /** The version of the summary skill a run would follow now: one written by another is out of date. */
-  skillVersion: string,
-) {
-  const ticketId = str(ticket.id);
-  const runs = await connection.query
-    .selectFrom('supportAgentRuns')
-    .select(['status', 'result', 'sourceEntryId', 'skillVersion', 'finishedAt'])
-    .where('ticketId', '=', ticketId)
-    .where('capability', '=', 'summary')
-    .orderBy('id', 'desc')
-    .limit(10)
-    .execute();
-  const ready = runs.find((run) => run.status === 'succeeded');
-  const text = ready ? str(agentRunResult(ready.result)?.text) : '';
-  const shown = {
-    text: text || null,
-    at: toDate(ready?.finishedAt)?.toISOString() ?? null,
-  };
-  if (!on) return { state: 'off' as const, ...shown };
-  if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
-    return { state: 'pending' as const, ...shown };
-  const entries = await conversationOf(connection, ticketId);
-  if (!worthSummarizing(ticket.description, entries))
-    return { state: 'none' as const, ...shown };
-  const latest = entries.length ? str(entries.at(-1)?.id) : '';
-  // Up to date with what was said and with how it is to be written: a changed skill writes it again when it is read.
-  if (
-    ready &&
-    str(ready.sourceEntryId) === latest &&
-    str(ready.skillVersion) === skillVersion
-  )
-    return { state: 'ready' as const, ...shown };
-  // Failed on this very conversation: reopening the ticket must not spend on it again by itself.
-  const newest = runs[0];
-  if (newest?.status === 'failed' && str(newest.sourceEntryId) === latest)
-    return { state: 'failed' as const, ...shown };
-  return { state: 'needed' as const, ...shown };
-}
-
-/** A ticket's next step as the page should treat it, with the actions still waiting. */
-async function nextStepOf(
-  connection: DatabaseConnection,
-  ticket: Record<string, unknown>,
-  on: boolean,
-  skillVersion: string,
-) {
-  const ticketId = str(ticket.id);
-  const runs = await connection.query
-    .selectFrom('supportAgentRuns')
-    .select([
-      'id',
-      'status',
-      'result',
-      'sourceEntryId',
-      'skillVersion',
-      'finishedAt',
-    ])
-    .where('ticketId', '=', ticketId)
-    .where('capability', '=', 'nextStep')
-    .orderBy('id', 'desc')
-    .limit(10)
-    .execute();
-  const ready = runs.find((run) => run.status === 'succeeded');
-  const proposed = (agentRunResult(ready?.result)?.actions ?? []) as Record<
-    string,
-    unknown
-  >[];
-  const rows = ready
-    ? await connection.query
-        .selectFrom('supportAgentSuggestions')
-        .select(['id', 'value', 'status'])
-        .where('runId', '=', str(ready.id))
-        .where('action', '=', 'nextStep')
-        .orderBy('id')
-        .execute()
-    : [];
-  const numbers = proposed
-    .map((action) => Number(action.number))
-    .filter((number) => Number.isInteger(number) && number > 0);
-  const tasks = numbers.length
-    ? await connection.query
-        .selectFrom('tasks')
-        .select(['id', 'number'])
-        .where('number', 'in', numbers)
-        .execute()
-    : [];
-  // Written in order, one row for each action: the rows still pending are what is left to do.
-  const actions = proposed.flatMap((action, index) => {
-    const row = rows[index];
-    if (!row || str(row.status) !== 'pending') return [];
-    const task = tasks.find(
-      (one) => Number(one.number) === Number(action.number),
-    );
-    return [
-      {
-        suggestionId: str(row.id),
-        kind: action.kind as NextStepKind,
-        reason: str(action.reason),
-        ...(typeof action.text === 'string' ? { text: action.text } : {}),
-        ...(typeof action.title === 'string' ? { title: action.title } : {}),
-        ...(task
-          ? { task: { id: str(task.id), number: Number(task.number) } }
-          : {}),
-        ...(typeof action.item === 'string'
-          ? { item: action.item as (typeof APPROVAL_REQUESTS)[number] }
-          : {}),
-        ...(typeof action.amount === 'number' ? { amount: action.amount } : {}),
-      },
-    ];
-  });
-  const shown = {
-    at: toDate(ready?.finishedAt)?.toISOString() ?? null,
-    actions,
-  };
-  if (!on) return { state: 'off' as const, ...shown, actions: [] };
-  if (ticket.status === 'done')
-    return { state: 'none' as const, ...shown, actions: [] };
-  if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
-    return { state: 'pending' as const, ...shown };
-  // Anything written on the ticket since, of any kind, can change what comes next.
-  const latest = await connection.query
-    .selectFrom('ticketEntries')
-    .select('id')
-    .where('ticketId', '=', ticketId)
-    .orderBy('id', 'desc')
-    .executeTakeFirst();
-  const latestId = latest ? str(latest.id) : '';
-  if (
-    ready &&
-    str(ready.sourceEntryId) === latestId &&
-    str(ready.skillVersion) === skillVersion
-  )
-    return { state: 'ready' as const, ...shown };
-  const newest = runs[0];
-  if (newest?.status === 'failed' && str(newest.sourceEntryId) === latestId)
-    return { state: 'failed' as const, ...shown };
-  return { state: 'needed' as const, ...shown };
-}
-
 export function agentRunRoutes(
   database: DatabaseManager,
   authenticate: MiddlewareHandler,
@@ -503,6 +399,7 @@ export function agentRunRoutes(
       .select([
         'supportAgentSuggestions.id as suggestionId',
         'supportAgentGroups.id as groupId',
+        'supportAgentGroups.runId as runId',
         'supportAgentGroups.theme as theme',
         'supportAgentGroups.reason as reason',
         'supportAgentGroups.taskId as taskId',
@@ -535,6 +432,7 @@ export function agentRunRoutes(
       const task = tasks.get(str(row.taskId));
       return {
         suggestionId: str(row.suggestionId),
+        runId: str(row.runId),
         theme: str(row.theme),
         reason: str(row.reason),
         others:
@@ -738,6 +636,7 @@ export function agentRunRoutes(
               : null,
             authorizedBy: people.get(str(row.authorizedById)) ?? null,
             model: str(row.model) || null,
+            trigger: str(row.trigger) || null,
             skillVersion: str(row.skillVersion) || null,
             attempts: Number(row.attempts),
             failureCode: str(row.failureCode) || null,
@@ -1226,21 +1125,69 @@ export function agentRunRoutes(
           .filter((row) => row.action === 'addTag')
           .map((row) => row.value),
       );
+      const sourceIds = [
+        ...new Set(
+          [
+            summary.runId,
+            nextStep.runId,
+            str(reply?.id),
+            str(followUp?.runId),
+            str(asked?.runId),
+            ...groups.map((group) => group.runId),
+          ].filter((id): id is string => Boolean(id)),
+        ),
+      ];
+      const sourceRuns = sourceIds.length
+        ? await root()
+            .query.selectFrom('supportAgentRuns')
+            .select(['id', 'trigger', 'authorizedById'])
+            .where('id', 'in', sourceIds)
+            .execute()
+        : [];
+      const sourcePeople = await userNames(
+        root(),
+        sourceRuns.map((run) => run.authorizedById),
+      );
+      const source = (runId: string) => {
+        const run = sourceRuns.find((one) => one.id === runId);
+        return {
+          runId,
+          trigger: str(run?.trigger) || null,
+          authorizedBy: sourcePeople.get(str(run?.authorizedById)) ?? null,
+        };
+      };
       return c.json({
         data: {
           enabled: values.enabled,
-          summary,
-          nextStep,
+          problemType: await problemTypeOf(root(), ticket),
+          investigation: null,
+          summary: {
+            ...summary,
+            ...(summary.runId ? source(summary.runId) : { authorizedBy: null }),
+          },
+          nextStep: {
+            ...nextStep,
+            ...(nextStep.runId
+              ? source(nextStep.runId)
+              : { authorizedBy: null }),
+          },
           triagePending: triage.length > 0,
           followUp:
             followUp && ticket.status !== 'done'
-              ? { runId: str(followUp.runId) }
+              ? source(str(followUp.runId))
               : null,
-          customerReply: ticket.status === 'done' ? null : shownReply,
-          groups: ticket.status === 'done' ? [] : groups,
+          customerReply:
+            ticket.status === 'done' || !shownReply
+              ? null
+              : { ...shownReply, ...source(shownReply.runId) },
+          groups:
+            ticket.status === 'done'
+              ? []
+              : groups.map((group) => ({ ...group, ...source(group.runId) })),
           request:
             asked && ticket.status !== 'done'
               ? {
+                  ...source(str(asked.runId)),
                   suggestionId: str(asked.id),
                   item: asked.value as (typeof APPROVAL_REQUESTS)[number],
                   amount: typeof askedAmount === 'number' ? askedAmount : null,
@@ -1430,7 +1377,15 @@ export function agentRunRoutes(
       await viewable(c, ticketId);
       const runs = await root()
         .query.selectFrom('supportAgentRuns')
-        .select(['id', 'status', 'result', 'finishedAt'])
+        .select([
+          'id',
+          'status',
+          'result',
+          'finishedAt',
+          'trigger',
+          'authorizedById',
+          'sourceEntryId',
+        ])
         .where('ticketId', '=', ticketId)
         .where('capability', '=', 'triage')
         .where('status', 'in', ['succeeded', 'queued', 'running'])
@@ -1448,7 +1403,7 @@ export function agentRunRoutes(
               'in',
               done.map((run) => str(run.id)),
             )
-            .where('action', 'in', ['addTag', 'setPriority'])
+            .where('action', 'in', ['addTag', 'setPriority', 'setProblemType'])
             .orderBy('id')
             .execute()
         : [];
@@ -1463,7 +1418,10 @@ export function agentRunRoutes(
         ),
         userNames(
           root(),
-          suggestions.map((row) => str(row.decidedById)).filter(Boolean),
+          [
+            ...suggestions.map((row) => str(row.decidedById)),
+            ...done.map((run) => str(run.authorizedById)),
+          ].filter(Boolean),
         ),
       ]);
       return c.json({
@@ -1474,6 +1432,14 @@ export function agentRunRoutes(
           return {
             runId: str(run.id),
             at: toDate(run.finishedAt)!.toISOString(),
+            trigger: str(run.trigger) || null,
+            sourceEntryId: str(run.sourceEntryId) || null,
+            authorizedBy: people.get(str(run.authorizedById)) ?? null,
+            problemType: (PROBLEM_TYPES as readonly unknown[]).includes(
+              result?.problemType,
+            )
+              ? result!.problemType
+              : null,
             priority: (PRIORITIES as readonly unknown[]).includes(priority)
               ? (priority as (typeof PRIORITIES)[number])
               : null,
@@ -1488,7 +1454,8 @@ export function agentRunRoutes(
                 return [
                   {
                     id: str(row.id),
-                    action: row.action as 'addTag' | 'setPriority',
+                    action: row.action as
+                      'addTag' | 'setPriority' | 'setProblemType',
                     value: str(row.value),
                     tag: tag
                       ? {
@@ -1553,6 +1520,7 @@ export function agentRunRoutes(
           capability: 'nextStep',
           ticketId,
           status: 'queued',
+          trigger: 'person',
           settingVersion: setting.version,
           authorizedById: userIdOf(c),
           attempts: 0,
@@ -1652,6 +1620,7 @@ export function agentRunRoutes(
           capability: 'summary',
           ticketId,
           status: 'queued',
+          trigger: 'person',
           settingVersion: setting.version,
           authorizedById: me,
           attempts: 0,
@@ -2123,6 +2092,7 @@ export function agentRunRoutes(
           capability: 'draft',
           ticketId,
           status: 'queued',
+          trigger: 'person',
           settingVersion: setting.version,
           authorizedById: userIdOf(c),
           attempts: 0,
@@ -2318,6 +2288,7 @@ export function agentRunRoutes(
           .select([
             'supportAgentSuggestions.status as status',
             'supportAgentGroups.id as groupId',
+            'supportAgentGroups.runId as runId',
             'supportAgentGroups.theme as theme',
             'supportAgentGroups.reason as reason',
             'supportAgentGroups.taskId as taskId',

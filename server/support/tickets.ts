@@ -614,6 +614,7 @@ export interface TimelineEntryValues {
   fileIds?: readonly string[];
   /** The agent's run behind a change a person accepted from it. */
   agentRunId?: string | null;
+  agentExecutionId?: string | null;
 }
 
 export async function appendEntry(
@@ -633,6 +634,7 @@ export async function appendEntry(
       changes: entry.changes ? entry.changes.map((c) => ({ ...c })) : null,
       customerVisible: entry.customerVisible ?? false,
       agentRunId: entry.agentRunId ?? null,
+      agentExecutionId: entry.agentExecutionId ?? null,
     },
   });
   const fileCount = entry.fileIds?.length
@@ -1170,6 +1172,7 @@ export async function ticketDetail(
     portalAudience,
     ...summary,
     description: text(row.description),
+    problemType: text(row.problemType),
     company: companyRow
       ? {
           id: str(companyRow.id),
@@ -1408,6 +1411,7 @@ export async function entryViews(
       row.changes,
     );
     if (row.actorType === 'person') ids.users.push(row.actorId);
+    ids.users.push(row.runAuthorizedById);
     if (row.actorType === 'customer') customerIds.push(row.actorId);
     for (const change of changes ?? []) {
       const values = [change.from, change.to].flatMap((value): unknown[] =>
@@ -1454,6 +1458,12 @@ export async function entryViews(
       customerVisible: Boolean(row.customerVisible),
       editedAt: iso(row.editedAt),
       viaAgent: Boolean(row.agentRunId),
+      agentRunId: text(row.agentRunId),
+      agentExecutionId: text(row.agentExecutionId),
+      trigger: row.agentExecutionId ? 'person' : text(row.runTrigger),
+      authorizedBy: row.agentExecutionId
+        ? (users.get(str(row.actorId)) ?? null)
+        : (users.get(str(row.runAuthorizedById)) ?? null),
       files: files.get(str(row.id)) ?? [],
       channel: channels.get(str(row.id)) ?? null,
       original:

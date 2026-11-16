@@ -1,0 +1,358 @@
+import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import type {
+  OnlineAgentService,
+  AppUIMessage,
+} from '@nocobase/app-plugin-agents/server/online-agent';
+import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+} from '@nocobase/app-server/router';
+import type { DatabaseManager } from '@nocobase/db';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import {
+  projectTrace,
+  traceOf,
+  type TraceStep,
+  type TraceRef,
+} from '../../support/agent-trace.js';
+import { parseJson, toDate } from '../../support/ticket-rows.js';
+import { userNames } from '../../support/tickets.js';
+import { str, userIdOf, type SupportEnv } from './shared.js';
+import { ticketNotFound, viewableTicket } from './ticket-access.js';
+
+const Step = z.object({
+  seq: z.number(),
+  tool: z.string(),
+  status: z.string(),
+  input: z.object({ q: z.string().optional() }).optional(),
+  refs: z.array(
+    z.object({
+      type: z.string(),
+      id: z.string(),
+      title: z.string().optional(),
+      excerpt: z.string().optional(),
+      content: z.string().optional(),
+    }),
+  ),
+  hidden: z.number(),
+});
+const Process = z.object({
+  id: z.string(),
+  status: z.string(),
+  trigger: z.string().nullable(),
+  triggerInferred: z.boolean(),
+  authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+  at: z.string().nullable(),
+  instruction: z.unknown().nullable(),
+  steps: z.array(Step),
+  conclusion: z.unknown().nullable(),
+  legacy: z.boolean(),
+  shared: z.boolean(),
+});
+const Id = z.string().min(1).max(64);
+
+/** Translate saved public SDK parts; never query plugin tables or privileged model history. */
+export function assistantExecutionOf(
+  history: readonly AppUIMessage[],
+  executionId: string,
+  running: boolean,
+) {
+  const answer = history.find(
+    (message) =>
+      message.role === 'assistant' &&
+      message.metadata?.executionId === executionId,
+  );
+  if (!answer) return null;
+  const lastAnswer = history
+    .filter((message) => message.role === 'assistant')
+    .at(-1);
+  const terminal = answer.parts
+    .flatMap((part) =>
+      part.type === 'data-notice'
+        ? [part.data.type]
+        : part.type === 'data-turn' && part.data.outcome
+          ? [part.data.outcome]
+          : [],
+    )
+    .at(-1);
+  const status =
+    running && lastAnswer?.id === answer.id
+      ? 'running'
+      : ['completed', 'failed', 'cancelled'].includes(terminal ?? '')
+        ? terminal!
+        : 'running';
+  const question = history.find(
+    (message) =>
+      message.id === answer.metadata?.sourceUserMessageId &&
+      message.role === 'user',
+  );
+  const text = (message: AppUIMessage | undefined) =>
+    message?.parts
+      .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+      .join('') ?? '';
+  const steps: TraceStep[] = [];
+  for (const part of answer.parts) {
+    if (!part.type.startsWith('tool-') && part.type !== 'dynamic-tool')
+      continue;
+    const tool = part as unknown as {
+      type: string;
+      toolName?: string;
+      state: string;
+      input?: { q?: string; docId?: string };
+      output?: { refs?: TraceRef[]; error?: string };
+    };
+    const refs = [...(tool.output?.refs ?? [])];
+    if (
+      tool.input?.docId &&
+      !refs.some((ref) => ref.type === 'doc' && ref.id === tool.input!.docId)
+    )
+      refs.push({ type: 'doc', id: tool.input.docId });
+    steps.push({
+      seq: steps.length + 1,
+      tool: tool.toolName ?? tool.type.slice(5),
+      status:
+        tool.state === 'output-error' || tool.output?.error
+          ? 'failed'
+          : tool.state === 'output-available'
+            ? 'completed'
+            : 'running',
+      ...(tool.input?.q ? { input: { q: tool.input.q } } : {}),
+      refs,
+    });
+  }
+  return {
+    status,
+    at: answer.metadata?.createdAt ?? null,
+    question: text(question),
+    answer: status === 'completed' ? text(answer) : null,
+    steps,
+  };
+}
+
+export function agentProcessRoutes(deps: {
+  database: DatabaseManager;
+  authenticate: MiddlewareHandler;
+  authorization: MiddlewareHandler;
+  online: () => OnlineAgentService;
+  knowledge: () => Knowledge;
+  authz: () => AppAuthorization;
+}): Hono<SupportEnv> {
+  const { database, authenticate, authorization } = deps;
+  const root = () => database.connection();
+  const routes = new Hono<SupportEnv>();
+  const description = {
+    tags: ['Agents'],
+    responses: {
+      '200': dataResponse(Process),
+      ...apiErrorResponses,
+      '404': apiErrorResponse(
+        404,
+        'The ticket or this execution is not visible.',
+      ),
+    },
+  };
+  routes.get(
+    '/tickets/:ticketId/agentRuns/:runId',
+    authenticate,
+    authorization,
+    describeRoute({
+      ...description,
+      summary: 'Read one ticket agent run and its authorized evidence',
+      operationId: 'getTicketAgentRunProcess',
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      if (!(await viewableTicket(database, c.get('authz'), ticketId)))
+        throw ticketNotFound(ticketId);
+      const run = await root()
+        .query.selectFrom('supportAgentRuns')
+        .selectAll()
+        .where('id', '=', runId)
+        .executeTakeFirst();
+      const result = parseJson<Record<string, unknown>>(run?.result) ?? null;
+      if (!run || result?.mode === 'test') throw ticketNotFound(ticketId);
+      if (run.ticketId !== ticketId) {
+        if (run.capability !== 'grouping') throw ticketNotFound(ticketId);
+        const link = await root()
+          .query.selectFrom('supportAgentSuggestions')
+          .select('id')
+          .where('runId', '=', runId)
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'linkTask')
+          .executeTakeFirst();
+        if (!link) throw ticketNotFound(ticketId);
+      }
+      const trace = traceOf(run.trace);
+      const grouping = run.capability === 'grouping';
+      const steps = await projectTrace(
+        database,
+        deps.knowledge(),
+        c.get('authz'),
+        userIdOf(c),
+        ticketId,
+        trace?.steps ?? [],
+        grouping,
+      );
+      const people = await userNames(root(), [run.authorizedById]);
+      // Group themes/reasons can quote a hidden ticket. Only authorized ticket references are shared.
+      const conclusion = grouping
+        ? {
+            tickets: steps.flatMap((step) =>
+              step.refs.filter((ref) => ref.type === 'ticket'),
+            ),
+          }
+        : result;
+      return c.json({
+        data: {
+          id: runId,
+          status: str(run.status),
+          trigger:
+            str(run.trigger) ||
+            (['summary', 'draft', 'nextStep', 'translateReply'].includes(
+              str(run.capability),
+            )
+              ? 'person'
+              : 'schedule'),
+          triggerInferred: !run.trigger,
+          authorizedBy: people.get(str(run.authorizedById)) ?? null,
+          at:
+            toDate(
+              run.finishedAt ?? run.startedAt ?? run.createdAt,
+            )?.toISOString() ?? null,
+          instruction: grouping
+            ? {
+                readTickets: trace?.instruction.inputs?.ticketIds?.length ?? 0,
+                visibleTickets: steps.flatMap((step) =>
+                  step.refs.filter((ref) => ref.type === 'ticket'),
+                ).length,
+              }
+            : (trace?.instruction ?? null),
+          steps,
+          conclusion,
+          legacy: !trace,
+          shared: false,
+        },
+      });
+    },
+  );
+  routes.get(
+    '/tickets/:ticketId/assistant/executions/:executionId',
+    authenticate,
+    authorization,
+    describeRoute({
+      ...description,
+      summary: 'Read one assistant execution or its shared evidence projection',
+      operationId: 'getTicketAssistantExecution',
+    }),
+    apiValidator('param', z.object({ ticketId: Id, executionId: Id })),
+    async (c) => {
+      const { ticketId, executionId } = c.req.valid('param');
+      if (!(await viewableTicket(database, c.get('authz'), ticketId)))
+        throw ticketNotFound(ticketId);
+      const userId = userIdOf(c);
+      const linked = await root()
+        .query.selectFrom('ticketEntries')
+        .select(['id', 'actorId', 'agentRunId'])
+        .where('ticketId', '=', ticketId)
+        .where('agentExecutionId', '=', executionId)
+        .orderBy('id')
+        .execute();
+      const sessions = await root()
+        .query.selectFrom('supportAssistantSessions')
+        .select(['sessionId', 'userId'])
+        .where('ticketId', '=', ticketId)
+        .where('userId', 'in', [
+          ...new Set([userId, ...linked.map((entry) => str(entry.actorId))]),
+        ])
+        .execute();
+      // Search the viewer's own conversation first, then only conversations with an explicitly shared output.
+      sessions.sort(
+        (a, b) => Number(b.userId === userId) - Number(a.userId === userId),
+      );
+      for (const session of sessions) {
+        const ownerId = str(session.userId);
+        const shared = ownerId !== userId;
+        if (shared && !linked.some((entry) => entry.actorId === ownerId))
+          continue;
+        const chat = await deps
+          .online()
+          .realtime(
+            {
+              user: { id: ownerId },
+              authorization: shared
+                ? deps.authz().for({ principal: { type: 'user', id: ownerId } })
+                : c.get('authz'),
+              credentials: { issuer: 'nocosupport', userId: ownerId },
+              business: { ticketId },
+            },
+            { sessionId: str(session.sessionId) },
+          );
+        const running = (await chat.status()) === 'running';
+        const execution = assistantExecutionOf(
+          await chat.history(),
+          executionId,
+          running,
+        );
+        if (!execution) {
+          if (running && linked.some((entry) => entry.actorId === ownerId))
+            return c.json({
+              data: {
+                id: executionId,
+                status: 'running',
+                trigger: 'person',
+                triggerInferred: false,
+                authorizedBy:
+                  (await userNames(root(), [ownerId])).get(ownerId) ?? null,
+                at: null,
+                instruction: null,
+                steps: [],
+                conclusion: null,
+                legacy: false,
+                shared,
+              },
+            });
+          continue;
+        }
+        const steps = await projectTrace(
+          database,
+          deps.knowledge(),
+          c.get('authz'),
+          userId,
+          ticketId,
+          execution.steps,
+          shared,
+        );
+        return c.json({
+          data: {
+            id: executionId,
+            status: execution.status,
+            trigger: 'person',
+            triggerInferred: false,
+            authorizedBy:
+              (await userNames(root(), [ownerId])).get(ownerId) ?? null,
+            at: execution.at,
+            instruction: shared ? null : { question: execution.question },
+            steps,
+            conclusion: shared
+              ? {
+                  entries: linked
+                    .filter((entry) => entry.actorId === ownerId)
+                    .map((entry) => str(entry.id)),
+                }
+              : execution.answer,
+            legacy: false,
+            shared,
+          },
+        });
+      }
+      throw ticketNotFound(ticketId);
+    },
+  );
+  return routes;
+}

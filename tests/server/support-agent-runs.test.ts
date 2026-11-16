@@ -176,6 +176,7 @@ test('reading runs and turning the agents on need the settings item', async ({
   const current = await send(lead, 'GET', '/supportSettings/agent');
   expect(current.body.data.values).toEqual({
     enabled: false,
+    background: '',
     model: null,
     triage: 'suggest',
     summary: 'on',

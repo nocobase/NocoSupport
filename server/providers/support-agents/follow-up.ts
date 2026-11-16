@@ -51,6 +51,7 @@ export async function followUpSubject(
   readonly task: string;
   readonly ref: FollowUpRef;
   readonly sourceEntryId: string | null;
+  readonly traceEntries: string[];
 } | null> {
   const subject = await draftSubject(connection, ticketId);
   if (!subject) return null;
@@ -94,6 +95,7 @@ export async function followUpSubject(
     return {
       ticket: subject.ticket,
       sourceEntryId: subject.sourceEntryId,
+      traceEntries: subject.traceEntries,
       ref: { approvalId: String(approval.id) },
       task: JSON.stringify({
         kind: 'approval',
@@ -127,6 +129,7 @@ export async function followUpSubject(
   return {
     ticket: subject.ticket,
     sourceEntryId: subject.sourceEntryId,
+    traceEntries: subject.traceEntries,
     ref: { taskId },
     task: JSON.stringify({
       kind: 'task',

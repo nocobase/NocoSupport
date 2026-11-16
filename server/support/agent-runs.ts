@@ -10,6 +10,8 @@ import {
   recordNotices,
   ticketLabel,
 } from './inbox.js';
+import { ApiError } from '@nocobase/app-server/router';
+import { PROBLEM_TYPES, type AgentTrigger } from './ai-values.js';
 import { readSetting } from './settings.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 
@@ -42,6 +44,7 @@ export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 export const AGENT_ACTIONS = [
   'addTag',
   'setPriority',
+  'setProblemType',
   'draftReply',
   'customerReply',
   'followUpReply',
@@ -64,7 +67,11 @@ export const REPLY_ACTIONS = [
   'followUpReply',
 ] as const satisfies readonly AgentAction[];
 /** What a person decides on the ticket's side column, against the reply drafts they decide in the composer. */
-const FIELD_ACTIONS: readonly AgentAction[] = ['addTag', 'setPriority'];
+const FIELD_ACTIONS: readonly AgentAction[] = [
+  'addTag',
+  'setPriority',
+  'setProblemType',
+];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
 
 export const SUGGESTION_STATUSES = [
@@ -91,6 +98,7 @@ async function insertRun(
     readonly settingVersion: number;
     readonly authorizedById: string | null;
     readonly sourceEntryId?: string | null;
+    readonly trigger: AgentTrigger;
     readonly now: Date;
   },
 ): Promise<void> {
@@ -99,6 +107,7 @@ async function insertRun(
     .values({
       id: sortableId(),
       capability: values.capability,
+      trigger: values.trigger,
       ticketId: values.ticketId,
       status: 'queued' satisfies AgentRunStatus,
       settingVersion: values.settingVersion,
@@ -131,11 +140,13 @@ async function queueTriage(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
+  trigger: AgentTrigger = 'ticketCreated',
 ): Promise<void> {
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.triage === 'off') return;
   await insertRun(connection, {
     capability: 'triage',
+    trigger,
     ticketId,
     settingVersion: setting.version,
     authorizedById: setting.updatedById,
@@ -161,6 +172,7 @@ async function queueCustomerReply(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
+  trigger: AgentTrigger = 'customerMessage',
 ): Promise<void> {
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
@@ -175,6 +187,7 @@ async function queueCustomerReply(
   if (waiting.length) return;
   await insertRun(connection, {
     capability: 'reply',
+    trigger,
     ticketId,
     settingVersion: setting.version,
     authorizedById: setting.updatedById,
@@ -195,7 +208,8 @@ export async function queueTicketAgentRuns(
   await contained(connection, ticketId, async (savepoint) => {
     await queueTriage(savepoint, ticketId, now);
     await queueTranslation(savepoint, ticketId, null, now);
-    if (source !== 'manual') await queueCustomerReply(savepoint, ticketId, now);
+    if (source !== 'manual')
+      await queueCustomerReply(savepoint, ticketId, now, 'ticketCreated');
   });
 }
 
@@ -213,6 +227,7 @@ async function queueTranslation(
   if (!setting.values.enabled || setting.values.translate === 'off') return;
   await insertRun(connection, {
     capability: 'translate',
+    trigger: entryId ? 'customerMessage' : 'ticketCreated',
     ticketId,
     settingVersion: setting.version,
     authorizedById: setting.updatedById,
@@ -267,7 +282,8 @@ export async function reconsiderAfterCustomerMessage(
       .where('status', '=', 'pending')
       .where('action', 'in', [...FIELD_ACTIONS])
       .execute();
-    if (updatedCount) await queueTriage(savepoint, ticketId, now);
+    if (updatedCount)
+      await queueTriage(savepoint, ticketId, now, 'customerMessage');
     // A reply prepared before this message answers the wrong thing.
     await savepoint.query
       .updateTable('supportAgentSuggestions')
@@ -324,13 +340,14 @@ export async function writeTriageSuggestions(
     readonly tagIds: readonly string[];
     readonly priority: string;
     readonly reason: string;
+    readonly problemType?: string;
   },
   now: Date,
 ): Promise<void> {
   const { id: runId, ticketId } = run;
   const ticket = await connection.query
     .selectFrom('tickets')
-    .select('priority')
+    .select(['priority', 'problemType'])
     .where('id', '=', ticketId)
     .executeTakeFirst();
   if (!ticket) return;
@@ -366,6 +383,12 @@ export async function writeTriageSuggestions(
   const refused = (action: AgentAction, value: string) =>
     rejected.some((row) => row.action === action && row.value === value);
   const wanted: { action: AgentAction; value: string }[] = [
+    ...(!ticket.problemType &&
+    result.problemType &&
+    (PROBLEM_TYPES as readonly string[]).includes(result.problemType) &&
+    !refused('setProblemType', result.problemType)
+      ? [{ action: 'setProblemType' as const, value: result.problemType }]
+      : []),
     ...result.tagIds
       .filter((id) => !has.has(id) && !refused('addTag', id))
       .map((value) => ({ action: 'addTag' as const, value })),
@@ -402,6 +425,7 @@ export async function settleSuggestionsOnUpdate(
     readonly suggestionIds: readonly string[];
     readonly tagIds?: readonly string[];
     readonly priority?: string;
+    readonly problemType?: string | null;
   },
   actorId: string,
   now: Date,
@@ -413,10 +437,14 @@ export async function settleSuggestionsOnUpdate(
     .where('status', '=', 'pending')
     .where('action', 'in', [...FIELD_ACTIONS])
     .execute();
+  if (update.suggestionIds.some((id) => !pending.some((row) => row.id === id)))
+    throw suggestionSettled();
   const carriedOut = (row: Record<string, unknown>) =>
     row.action === 'addTag'
       ? update.tagIds?.includes(str(row.value))
-      : update.priority === row.value;
+      : row.action === 'setProblemType'
+        ? update.problemType === row.value
+        : update.priority === row.value;
   const accepted = pending.filter(
     (row) => update.suggestionIds.includes(str(row.id)) && carriedOut(row),
   );
@@ -425,7 +453,9 @@ export async function settleSuggestionsOnUpdate(
       !accepted.includes(row) &&
       (row.action === 'addTag'
         ? update.tagIds?.includes(str(row.value))
-        : update.priority !== undefined),
+        : row.action === 'setProblemType'
+          ? update.problemType !== undefined
+          : update.priority !== undefined),
   );
   const settle = async (
     rows: readonly Record<string, unknown>[],
@@ -433,7 +463,7 @@ export async function settleSuggestionsOnUpdate(
     decidedById: string | null,
   ) => {
     if (!rows.length) return;
-    await connection.query
+    const result = await connection.query
       .updateTable('supportAgentSuggestions')
       .set({ status, decidedById, decidedAt: now })
       .where(
@@ -441,7 +471,10 @@ export async function settleSuggestionsOnUpdate(
         'in',
         rows.map((row) => str(row.id)),
       )
+      .where('status', '=', 'pending')
       .execute();
+    if (status === 'accepted' && result.updatedCount !== rows.length)
+      throw suggestionSettled();
   };
   await settle(accepted, 'accepted', actorId);
   await settle(moot, 'expired', null);
@@ -724,6 +757,7 @@ export async function queueFollowUp(
     if (waiting.length) return;
     await insertRun(savepoint, {
       capability: 'followUp',
+      trigger: 'approvalDecided',
       ticketId,
       settingVersion: setting.version,
       authorizedById: setting.updatedById,
@@ -761,6 +795,7 @@ export async function queueFollowUps(
       if (waiting.length) continue;
       await insertRun(savepoint, {
         capability: 'followUp',
+        trigger: 'taskCompleted',
         ticketId,
         settingVersion: setting.version,
         authorizedById: setting.updatedById,
@@ -835,6 +870,7 @@ export async function queueGrouping(
   }
   await insertRun(connection, {
     capability: 'grouping',
+    trigger: 'schedule',
     ticketId: null,
     settingVersion: setting.version,
     authorizedById: setting.updatedById,
@@ -979,6 +1015,7 @@ export async function queueReviews(
   for (const entry of [...agents, ...people])
     await insertRun(connection, {
       capability: 'review',
+      trigger: 'schedule',
       ticketId: str(entry.ticketId),
       settingVersion: setting.version,
       authorizedById: setting.updatedById,
@@ -1068,6 +1105,7 @@ export async function queueInsight(
   if (!fresh.length) return false;
   await insertRun(connection, {
     capability: 'insight',
+    trigger: 'schedule',
     ticketId: null,
     settingVersion: setting.version,
     authorizedById: setting.updatedById,
@@ -1159,3 +1197,11 @@ export async function writeInsightOutcome(
     ),
   );
 }
+
+export const suggestionSettled = () =>
+  new ApiError({
+    status: 'ABORTED',
+    domain: 'support',
+    reason: 'SUGGESTION_SETTLED',
+    message: 'This suggestion is no longer pending.',
+  });

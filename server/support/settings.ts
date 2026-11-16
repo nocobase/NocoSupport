@@ -55,6 +55,7 @@ export type PortalSettings = z.infer<typeof PortalSettings>;
  */
 export const AgentSettings = z.strictObject({
   enabled: z.boolean(),
+  background: z.string().max(4000).default(''),
   model: z
     .strictObject({
       modelService: z.string().min(1).max(255),
@@ -217,6 +218,7 @@ export const SETTINGS = {
       translate: 'on',
       workingLanguage: 'zh-CN',
       customerTrust: { sample: 30, unchangedPercent: 90 },
+      background: '',
     } satisfies AgentSettings,
   },
   helpCenter: {

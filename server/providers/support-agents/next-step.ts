@@ -64,6 +64,7 @@ export interface NextStepSubject {
   readonly offered: readonly NextStepKind[];
   readonly openTasks: readonly number[];
   readonly sourceEntryId: string | null;
+  readonly traceEntries?: string[];
 }
 
 const hoursSince = (value: unknown, now: Date): number | null => {
@@ -175,6 +176,7 @@ export async function nextStepSubject(
       triageUndecided: triage !== undefined,
       replyDraftWaiting: drafts !== undefined,
     }),
+    traceEntries: entries.map((entry) => String(entry.id)),
     sourceEntryId: latest ? String(latest.id) : null,
   };
 }

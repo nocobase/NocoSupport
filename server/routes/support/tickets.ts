@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import {
   settleDraftOnReply,
+  suggestionSettled,
   settleSuggestionsOnUpdate,
 } from '../../support/agent-runs.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
@@ -885,6 +886,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         input.title !== undefined ||
         input.description !== undefined ||
         input.priority !== undefined ||
+        input.problemType !== undefined ||
         input.tagIds !== undefined ||
         input.participantIds !== undefined ||
         input.serviceId !== undefined;
@@ -913,6 +915,18 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               .findOne({ filter: { id: ticketId } })) ?? current,
           ),
         );
+      if (input.suggestionIds?.length) {
+        const pending = await database
+          .connection()
+          .query.selectFrom('supportAgentSuggestions')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .where('id', 'in', input.suggestionIds)
+          .where('status', '=', 'pending')
+          .execute();
+        if (pending.length !== new Set(input.suggestionIds).size)
+          throw suggestionSettled();
+      }
       if (Number(current.lifecycleVersion) !== input.version)
         throw await stale();
 
@@ -992,6 +1006,24 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           });
         }
 
+        if (
+          input.problemType !== undefined &&
+          input.problemType !== (row.problemType ?? null)
+        ) {
+          if (input.suggestionIds?.length && row.problemType)
+            throw suggestionSettled();
+          values.problemType = input.problemType;
+          activities.push({
+            action: 'problemTypeChanged',
+            changes: [
+              {
+                field: 'problemType',
+                from: row.problemType ?? null,
+                to: input.problemType,
+              },
+            ],
+          });
+        }
         let priority = str(row.priority) as Priority;
         let serviceId = str(row.serviceId);
         if (input.priority !== undefined && input.priority !== priority) {
@@ -1105,6 +1137,9 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             suggestionIds: input.suggestionIds ?? [],
             ...(input.tagIds ? { tagIds: input.tagIds } : {}),
             ...(input.priority ? { priority: input.priority } : {}),
+            ...(input.problemType !== undefined
+              ? { problemType: input.problemType }
+              : {}),
           },
           me,
           now,
@@ -1116,7 +1151,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             updatedAt: now,
           }))
         )
-          return 'stale' as const;
+          throw new ApiError({
+            status: 'ABORTED',
+            domain: SUPPORT_DOMAIN,
+            reason: 'RECORD_CHANGED',
+            message: 'The ticket changed.',
+          });
         for (const activity of activities)
           await appendEntry(connection, {
             ticketId,
@@ -1126,7 +1166,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             actorId: me,
             agentRunId:
               activity.action === 'tagsChanged' ||
-              activity.action === 'priorityChanged'
+              activity.action === 'priorityChanged' ||
+              activity.action === 'problemTypeChanged'
                 ? runId
                 : null,
             ...activity,
@@ -1275,11 +1316,20 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       let entries = database
         .connection()
         .query.selectFrom('ticketEntries')
-        .selectAll()
-        .where('ticketId', '=', ticketId);
-      if (cursor) entries = entries.where('id', '<', cursor);
+        .leftJoin(
+          'supportAgentRuns',
+          'supportAgentRuns.id',
+          'ticketEntries.agentRunId',
+        )
+        .selectAll('ticketEntries')
+        .select([
+          'supportAgentRuns.trigger as runTrigger',
+          'supportAgentRuns.authorizedById as runAuthorizedById',
+        ])
+        .where('ticketEntries.ticketId', '=', ticketId);
+      if (cursor) entries = entries.where('ticketEntries.id', '<', cursor);
       const rows = await entries
-        .orderBy('id', 'desc')
+        .orderBy('ticketEntries.id', 'desc')
         .limit(limit + 1)
         .execute();
       const hasMore = rows.length > limit;

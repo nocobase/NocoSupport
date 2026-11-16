@@ -1,3 +1,9 @@
+import {
+  traceRead,
+  traceOf,
+  type AgentTrace,
+} from '../../support/agent-trace.js';
+import { backgroundContext } from './request-system.js';
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
@@ -304,11 +310,31 @@ export class SupportAgentService {
     if (!values.model) return this.fail(run, 'config', new Date());
     const { model, workingLanguage } = values;
     try {
-      const work = await this.prepare(run, model, workingLanguage);
+      const trace: AgentTrace = {
+        instruction: {
+          settingVersion: Number(run.settingVersion),
+          backgroundIncluded: Boolean(
+            values.background &&
+            ['triage', 'summary', 'nextStep', 'draft', 'followUp'].includes(
+              str(run.capability),
+            ),
+          ),
+        },
+        steps: [],
+      };
+      run.trace = trace;
+      const work = await this.prepare(
+        run,
+        model,
+        workingLanguage,
+        trace,
+        values.background,
+      );
       if (!work) return await this.finish(id, 'skipped', 'ticketGone');
       await this.root()
         .query.updateTable('supportAgentRuns')
         .set({
+          trace: JSON.stringify(trace),
           modelService: model.modelService,
           model: model.model,
           skillVersion: work.skillVersion,
@@ -326,7 +352,12 @@ export class SupportAgentService {
         : null;
       const { text } = await this.gateway().generate({
         system: agentRequestSystem(
-          work.system,
+          work.system
+            ? work.system +
+                (trace.instruction.backgroundIncluded
+                  ? backgroundContext(values.background)
+                  : '')
+            : undefined,
           str(run.capability),
           workingLanguage,
           customer,
@@ -366,6 +397,7 @@ export class SupportAgentService {
           nextAttemptAt: new Date(now.getTime() + RETRY_AFTER_MS[attempts - 1]),
           leaseUntil: null,
           failureCode: code,
+          ...(run.trace ? { trace: JSON.stringify(run.trace) } : {}),
         })
         .where('id', '=', id)
         .execute();
@@ -407,6 +439,16 @@ export class SupportAgentService {
       .values({
         id,
         capability: 'translateReply',
+        trigger: 'person',
+        trace: JSON.stringify({
+          instruction: {
+            skill: 'reply-translation',
+            skillVersion: skill.version,
+            settingVersion: setting.version,
+            backgroundIncluded: false,
+          },
+          steps: [],
+        }),
         ticketId: input.ticketId,
         status: 'running' satisfies AgentRunStatus,
         settingVersion: setting.version,
@@ -474,6 +516,7 @@ export class SupportAgentService {
       .values({
         id,
         capability: 'translateAck',
+        trigger: 'ticketCreated',
         ticketId,
         status: 'running' satisfies AgentRunStatus,
         settingVersion: setting.version,
@@ -570,6 +613,8 @@ export class SupportAgentService {
     run: Row,
     model: { readonly modelService: string; readonly model: string },
     team: string,
+    trace: AgentTrace,
+    background: string,
   ): Promise<{
     readonly system?: string;
     readonly prompt: string;
@@ -579,8 +624,24 @@ export class SupportAgentService {
     /** Settled without asking a model. */
     readonly answered?: (tx: DatabaseConnection) => Promise<void>;
   } | null> {
+    const skillOf = async (name: ShippedSkill) => {
+      const skill = await this.skill(name);
+      Object.assign(trace.instruction, {
+        skill: name,
+        skillVersion: skill.version,
+      });
+      return skill;
+    };
+    const readEntries = (entries: readonly string[]) =>
+      traceRead(
+        trace,
+        'read_timeline',
+        entries.map((id) => ({ type: 'entry', id })),
+      );
     const id = str(run.id);
     const ticketId = str(run.ticketId);
+    if (ticketId)
+      traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
     // Carried out while someone waited: one whose process was lost is not taken up again.
     if (
       run.capability === 'translateReply' ||
@@ -589,9 +650,12 @@ export class SupportAgentService {
       return null;
     if (run.capability === 'translate') {
       const entryId = str(run.sourceEntryId) || null;
-      const skill = await this.skill('message-translation');
+      const skill = await skillOf('message-translation');
       const subject = await translationSubject(this.root(), ticketId, entryId);
       if (!subject) return null;
+      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
+        readEntries(subject.traceEntries as string[]);
+      if (entryId) readEntries([entryId]);
       const finish = async (
         tx: DatabaseConnection,
         result: ReturnType<typeof parseTranslation>,
@@ -640,9 +704,11 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'nextStep') {
-      const skill = await this.skill('next-step');
+      const skill = await skillOf('next-step');
       const subject = await nextStepSubject(this.root(), ticketId);
       if (!subject) return null;
+      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
+        readEntries(subject.traceEntries as string[]);
       return {
         ...nextStepRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -660,9 +726,10 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'summary') {
-      const skill = await this.skill('ticket-summary');
+      const skill = await skillOf('ticket-summary');
       const request = await summaryRequest(this.root(), ticketId, skill.text);
       if (!request) return null;
+      readEntries(request.traceEntries ?? []);
       return {
         ...request,
         skillVersion: skill.version,
@@ -675,9 +742,11 @@ export class SupportAgentService {
         await readSetting(this.root(), 'agent')
       ).values;
       if (mode === 'off') return null;
-      const skill = await this.skill('customer-reply');
+      const skill = await skillOf('customer-reply');
       const subject = await draftSubject(this.root(), ticketId);
       if (!subject) return null;
+      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
+        readEntries(subject.traceEntries as string[]);
       const finish =
         (result: CustomerReplyResult) => async (tx: DatabaseConnection) => {
           const now = new Date();
@@ -730,12 +799,20 @@ export class SupportAgentService {
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
       // What a customer is told rests only on what any customer may read.
+      const queries = parseQueries(looked.text);
       const sources = await this.linked(
         await findSources(
           this.knowledge(),
           HELP_CENTER_READER,
-          parseQueries(looked.text),
+          queries,
           [HELP_SPACE, EXTERNAL_SPACE],
+          (q, hits) =>
+            traceRead(
+              trace,
+              'search_knowledge',
+              hits.map((hit) => ({ type: 'doc', id: hit.docId })),
+              { q },
+            ),
         ),
       );
       return {
@@ -746,7 +823,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'insight') {
-      const skill = await this.skill('weekly-insight');
+      const skill = await skillOf('weekly-insight');
       const subject = await insightSubject(this.root(), new Date());
       const finish =
         (themes: readonly Theme[]) => async (tx: DatabaseConnection) => {
@@ -783,9 +860,11 @@ export class SupportAgentService {
     }
     if (run.capability === 'review') {
       const entryId = str(run.sourceEntryId);
-      const skill = await this.skill('reply-review');
+      const skill = await skillOf('reply-review');
       const subject = await reviewSubject(this.root(), ticketId, entryId);
       if (!subject) return null;
+      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
+        readEntries(subject.traceEntries as string[]);
       return {
         ...reviewRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -804,7 +883,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'grouping') {
-      const skill = await this.skill('ticket-grouping');
+      const skill = await skillOf('ticket-grouping');
       const subject = await groupingSubject(this.root(), new Date());
       const finish =
         (groups: readonly FoundGroup[]) => async (tx: DatabaseConnection) => {
@@ -835,6 +914,15 @@ export class SupportAgentService {
           skillVersion: skill.version,
           answered: finish([]),
         };
+      traceRead(
+        trace,
+        'read_open_tickets',
+        subject.tickets.map((ticket) => ({ type: 'ticket', id: ticket.id })),
+      );
+      trace.instruction.inputs = {
+        ticketIds: subject.tickets.map((ticket) => ticket.id),
+        taskIds: subject.tasks.map((task) => task.id),
+      };
       return {
         ...groupingRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -842,9 +930,11 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'followUp') {
-      const skill = await this.skill('follow-up');
+      const skill = await skillOf('follow-up');
       const subject = await followUpSubject(this.root(), ticketId);
       if (!subject) return null;
+      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
+        readEntries(subject.traceEntries as string[]);
       return {
         ...followUpRequest(skill.text, subject),
         skillVersion: skill.version,
@@ -857,21 +947,37 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'draft') {
-      const skill = await this.skill('reply-draft');
-      const subject = await draftSubject(this.root(), ticketId);
+      const skill = await skillOf('reply-draft');
+      const subject = await draftSubject(
+        this.root(),
+        ticketId,
+        true,
+        this.skills(),
+      );
       if (!subject) return null;
+      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
+        readEntries(subject.traceEntries as string[]);
       const looked = await this.gateway().generate({
-        ...queryRequest(subject.ticket),
+        ...queryRequest(subject.ticket, background),
         model,
         source: 'nocosupport.draft',
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
+      const queries = parseQueries(looked.text);
       const sources = await this.linked(
         await findSources(
           this.knowledge(),
           { userId: str(run.authorizedById) },
-          parseQueries(looked.text),
+          queries,
+          undefined,
+          (q, hits) =>
+            traceRead(
+              trace,
+              'search_knowledge',
+              hits.map((hit) => ({ type: 'doc', id: hit.docId })),
+              { q },
+            ),
         ),
       );
       return {
@@ -885,11 +991,12 @@ export class SupportAgentService {
         },
       };
     }
-    const skill = await this.skill('ticket-triage');
+    const skill = await skillOf('ticket-triage');
     const subject = await triageSubject(this.root(), ticketId);
     if (!subject) return null;
     return {
       ...triagePrompt(skill.text, subject.tags, subject.ticket),
+      sourceEntryId: subject.sourceEntryId,
       skillVersion: skill.version,
       finish: async (tx, text) => {
         const result = parseTriage(
@@ -988,6 +1095,7 @@ export class SupportAgentService {
     failureCode: string | null,
     result?: unknown,
     connection: DatabaseConnection = this.root(),
+    trace?: AgentTrace | null,
   ): Promise<void> {
     await connection.query
       .updateTable('supportAgentRuns')
@@ -997,6 +1105,7 @@ export class SupportAgentService {
         result: result === undefined ? null : JSON.stringify(result),
         leaseUntil: null,
         finishedAt: new Date(),
+        ...(trace ? { trace: JSON.stringify(trace) } : {}),
       })
       .where('id', '=', id)
       .execute();
@@ -1005,7 +1114,14 @@ export class SupportAgentService {
   /** Ends a run as failed and says so to whoever can act on it, in one transaction: a failure is never only a row. */
   private async fail(run: Row, code: string, at: Date): Promise<void> {
     await this.root().transaction(async (tx) => {
-      await this.finish(str(run.id), 'failed', code, undefined, tx);
+      await this.finish(
+        str(run.id),
+        'failed',
+        code,
+        undefined,
+        tx,
+        traceOf(run.trace),
+      );
       await this.tell(tx, run, code, at);
     });
   }
