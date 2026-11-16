@@ -45,6 +45,8 @@ export interface TeamsMember {
 export interface TeamsEndpoints {
   readonly loginUrl?: string;
   readonly keysUrl?: string;
+  /** The Graph API base, only overridden by an isolated test server. */
+  readonly graphUrl?: string;
 }
 
 export class TeamsInboundVerifier {
@@ -82,6 +84,10 @@ export class TeamsInboundVerifier {
 
 export class TeamsGateway {
   private token: { value: string; until: number } | null = null;
+  private readonly graphTeams = new Map<
+    string,
+    { id: string; until: number }
+  >();
 
   constructor(
     private readonly credentials: TeamsCredentials,
@@ -231,6 +237,29 @@ export class TeamsGateway {
       tenantId: answer.tenantId ?? null,
       guest: answer.userRole === 'guest',
     };
+  }
+
+  /** Bot Framework team IDs are not the Entra group IDs Graph requires. */
+  async graphTeamId(serviceUrl: string, teamId: string): Promise<string> {
+    if (/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(teamId))
+      return teamId;
+    const known = this.graphTeams.get(teamId);
+    if (known && known.until > Date.now()) return known.id;
+    const team = await this.call<{ aadGroupId?: string }>(
+      serviceUrl,
+      `/v3/teams/${encodeURIComponent(teamId)}`,
+    );
+    if (!team.aadGroupId)
+      throw new TeamsApiError(
+        400,
+        'TEAM_GROUP_UNKNOWN',
+        'The team has no Entra group ID.',
+      );
+    this.graphTeams.set(teamId, {
+      id: team.aadGroupId,
+      until: Date.now() + 10 * 60_000,
+    });
+    return team.aadGroupId;
   }
 
   /** What a channel is called: its team's name, and the channel's own, which General does not have. */

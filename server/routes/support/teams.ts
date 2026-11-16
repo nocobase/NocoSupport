@@ -94,6 +94,10 @@ const AppView = z
     appId: z.string().nullable(),
     tenantId: z.string().nullable(),
     multiTenant: z.boolean(),
+    fileConsent: z.enum(['notGranted', 'consented', 'unavailable']).meta({
+      description:
+        'Tenant consent only. Channel site and RSC access must still be verified by a file operation.',
+    }),
     lastActivityAt: z.string().nullable(),
     messagingPath: z.string().meta({
       description: 'To add to the deployment’s public origin.',
@@ -123,7 +127,8 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<SupportEnv>();
 
-  const appView = (app: Row | undefined) => ({
+  const appView = async (app: Row | undefined) => ({
+    fileConsent: await teams().fileConsent(app),
     configured: Boolean(app),
     enabled: Boolean(app?.enabled),
     appId: app ? str(app.appId) : null,
@@ -149,7 +154,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
         'The secret is never answered. Requires `support.teams` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await teams().app()) }),
+    async (c) => c.json({ data: await appView(await teams().app()) }),
   );
 
   routes.put(
@@ -248,7 +253,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
           .query.insertInto('supportTeamsApps')
           .values({ id: TEAMS_APP_ID, createdAt: now, ...values })
           .execute();
-      return c.json({ data: appView(await service.app()) });
+      return c.json({ data: await appView(await service.app()) });
     },
   );
 
@@ -316,7 +321,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
           .where('id', '=', TEAMS_APP_ID)
           .execute();
       });
-      return c.json({ data: appView(undefined) });
+      return c.json({ data: await appView(undefined) });
     },
   );
 

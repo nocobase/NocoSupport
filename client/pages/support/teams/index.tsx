@@ -321,6 +321,13 @@ function Setup({ app }: { readonly app: TeamsApp }): ReactElement {
         </FieldDescription>
       </Field>
       <Field>
+        <FieldLabel>{t('teams.channelFiles')}</FieldLabel>
+        <p className='text-sm'>
+          {t(`teams.fileConsent.${app.fileConsent ?? 'notGranted'}`)}
+        </p>
+        <FieldDescription>{t('teams.siteAccessHint')}</FieldDescription>
+      </Field>
+      <Field>
         <FieldLabel>{t('teams.package')}</FieldLabel>
         <FieldDescription>{t('teams.packageHint')}</FieldDescription>
         <div>

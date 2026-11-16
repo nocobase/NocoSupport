@@ -18,6 +18,7 @@ import {
   type ChatFileRef,
 } from '../support-im/files.js';
 import { teamsWords, withoutMentions } from './content.js';
+import { TeamsGraph, type FileConsent } from './graph.js';
 import { inlineImage } from './inline-image.js';
 import { replyProgress } from '../support-im/reply-progress.js';
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
@@ -54,7 +55,7 @@ export interface TeamsActivity {
   readonly conversation?: { readonly id?: string };
   readonly channelData?: {
     readonly eventType?: string;
-    readonly team?: { readonly id?: string };
+    readonly team?: { readonly id?: string; readonly aadGroupId?: string };
     readonly channel?: { readonly id?: string };
   };
   readonly entities?: readonly {
@@ -75,6 +76,7 @@ const messageKey = (conversationId: string, id: string) =>
 export class SupportTeamsService extends ImChannelService {
   readonly provider = 'teams';
   private gateway: { key: string; value: TeamsGateway } | null = null;
+  private graph: { key: string; value: TeamsGraph } | null = null;
   private readonly verifier: TeamsInboundVerifier;
   private readonly members = new Map<
     string,
@@ -144,6 +146,30 @@ export class SupportTeamsService extends ImChannelService {
         }),
       };
     return this.gateway.value;
+  }
+
+  private graphOf(app: Row): TeamsGraph {
+    const key = [str(app.appId), str(app.appSecret), str(app.tenantId)].join(
+      '|',
+    );
+    if (this.graph?.key !== key)
+      this.graph = {
+        key,
+        value: new TeamsGraph(
+          {
+            appId: str(app.appId),
+            appSecret: this.open(str(app.appSecret)),
+            tenantId: str(app.tenantId),
+            multiTenant: false,
+          },
+          this.endpoints,
+        ),
+      };
+    return this.graph.value;
+  }
+
+  async fileConsent(app: Row | undefined): Promise<FileConsent> {
+    return app ? this.graphOf(app).consent() : 'notGranted';
   }
 
   /**
@@ -376,6 +402,24 @@ export class SupportTeamsService extends ImChannelService {
           mentions.map((mention) => mention.text ?? '').filter(Boolean),
         ),
         serviceUrl,
+        graph: {
+          teamId,
+          graphTeamId: activity.channelData.team?.aadGroupId,
+          channelId: chatId,
+          rootId: root.split(THREAD_MARK)[1],
+          activityId: id,
+        },
+        documents: (activity.attachments ?? [])
+          .filter(
+            ({ contentType }) =>
+              contentType &&
+              !contentType.startsWith('text/') &&
+              !contentType.toLowerCase().startsWith('image/'),
+          )
+          .map((file) => ({
+            url: file.contentUrl ?? '',
+            name: file.name ?? 'file',
+          })),
         files: (activity.attachments ?? [])
           .filter(({ contentType }) =>
             contentType?.toLowerCase().startsWith('image/'),
@@ -388,11 +432,14 @@ export class SupportTeamsService extends ImChannelService {
             mimeType: file.contentType,
           })),
         // A message's own words can come along as an HTML attachment.
-        fileCount: (activity.attachments ?? []).filter(
-          ({ contentType }) =>
-            !contentType?.startsWith('text/') &&
-            !contentType?.toLowerCase().startsWith('image/'),
-        ).length,
+        fileCount: Math.max(
+          /<attachment\b/i.test(activity.text ?? '') ? 1 : 0,
+          (activity.attachments ?? []).filter(
+            ({ contentType }) =>
+              !contentType?.startsWith('text/') &&
+              !contentType?.toLowerCase().startsWith('image/'),
+          ).length,
+        ),
       }),
       mentions: null,
     });
@@ -434,21 +481,56 @@ export class SupportTeamsService extends ImChannelService {
     const { files } = await replyFiles(this.root(), { fileIds: remaining });
     for (const id of remaining) {
       const file = files.find((file) => file.id === id);
-      if (!file || !inlineImage(file.bytes, file.mimeType)) {
+      if (!file) {
         state.refused.push(id);
         await save();
         continue;
       }
       try {
-        state.lastId = await gateway.post({
-          ...destination,
-          text: '',
-          image: {
-            name: file.filename,
-            mimeType: file.mimeType,
-            bytes: file.bytes,
-          },
-        });
+        if (inlineImage(file.bytes, file.mimeType)) {
+          state.lastId = await gateway.post({
+            ...destination,
+            text: '',
+            image: {
+              name: file.filename,
+              mimeType: file.mimeType,
+              bytes: file.bytes,
+            },
+          });
+        } else {
+          const graph = this.graphOf(app);
+          if ((await graph.consent()) !== 'consented')
+            throw new TeamsApiError(
+              403,
+              'SITES_SELECTED_REQUIRED',
+              'Site consent is required.',
+            );
+          state.uploaded ??= {};
+          let url = state.uploaded[id];
+          if (!url) {
+            const teamId = await gateway.graphTeamId(
+              str(channel.serviceUrl),
+              str(channel.teamId),
+            );
+            const extension = file.filename
+              .split('.')
+              .at(-1)
+              ?.replace(/[^a-z0-9]/gi, '')
+              .slice(0, 16);
+            url = await graph.upload(
+              { teamId, channelId: target.chatId },
+              `NocoSupport-${target.uuid}-${id}${extension ? '.' + extension : ''}`,
+              file.bytes,
+            );
+            state.uploaded[id] = url;
+            await save();
+          }
+          // The link uses the channel's existing membership; never create an anonymous sharing permission.
+          state.lastId = await gateway.post({
+            ...destination,
+            text: `[${file.filename.replace(/[[\]\r\n]/g, '')}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`,
+          });
+        }
         state.done.push(id);
       } catch (error) {
         if (!this.isPermanent(error)) throw error;
@@ -512,28 +594,68 @@ export class SupportTeamsService extends ImChannelService {
     message: Row,
     locale: unknown,
   ): Promise<string> {
-    const {
-      text,
-      fileCount,
-      files = [],
-      serviceUrl,
-    } = JSON.parse(str(message.content)) as {
+    const content = JSON.parse(str(message.content)) as {
       text: string;
       fileCount: number;
       files?: ChatFileRef[];
+      documents?: ChatFileRef[];
       serviceUrl?: string;
+      graph?: {
+        teamId?: string;
+        graphTeamId?: string;
+        channelId: string;
+        rootId: string;
+        activityId: string;
+      };
     };
-    this.downloaded.set(
-      message,
-      await fetchChatFiles(
-        this.root(),
-        files,
-        async (ref, maxBytes) =>
-          new File(
+    const refs = content.files ?? [];
+    let documents: ChatFileRef[] = [];
+    let unsupported = content.fileCount;
+    let documentError: Error | undefined;
+    const graph = this.graphOf(app);
+    let fileChannel: { teamId: string; channelId: string } | undefined;
+    if (
+      content.fileCount &&
+      content.graph?.teamId &&
+      (await graph.consent()) === 'consented'
+    ) {
+      try {
+        const teamId =
+          content.graph.graphTeamId ??
+          (await this.gatewayOf(app).graphTeamId(
+            content.serviceUrl ?? '',
+            content.graph.teamId,
+          ));
+        fileChannel = { teamId, channelId: content.graph.channelId };
+        documents = await graph.references(
+          fileChannel,
+          content.graph.rootId,
+          content.graph.activityId,
+        );
+      } catch (error) {
+        if (!this.isPermanent(error)) throw error;
+        documentError =
+          error instanceof Error ? error : new Error('FILE_NOT_FETCHED');
+        documents = content.documents ?? [];
+      }
+      if (documents.length) unsupported = 0;
+    }
+    let transient: TeamsApiError | undefined;
+    const downloaded = await fetchChatFiles(
+      this.root(),
+      [...refs, ...documents],
+      async (ref, maxBytes) => {
+        try {
+          if (documents.includes(ref)) {
+            if (documentError || !fileChannel)
+              throw documentError ?? new Error('FILE_NOT_FETCHED');
+            return await graph.download(ref, fileChannel, maxBytes);
+          }
+          return new File(
             [
               new Uint8Array(
                 await this.gatewayOf(app).image(
-                  serviceUrl ?? '',
+                  content.serviceUrl ?? '',
                   ref.url,
                   maxBytes,
                 ),
@@ -541,10 +663,21 @@ export class SupportTeamsService extends ImChannelService {
             ],
             ref.name,
             { type: ref.mimeType ?? 'image/png' },
-          ),
-      ),
+          );
+        } catch (error) {
+          if (
+            documents.includes(ref) &&
+            error instanceof TeamsApiError &&
+            !this.isPermanent(error)
+          )
+            transient = error;
+          throw error;
+        }
+      },
     );
-    return teamsWords({ text, fileCount, locale });
+    if (transient) throw transient;
+    this.downloaded.set(message, downloaded);
+    return teamsWords({ text: content.text, fileCount: unsupported, locale });
   }
 
   protected override fetchFiles(
@@ -568,7 +701,8 @@ export class SupportTeamsService extends ImChannelService {
   protected override isPermanent(error: unknown): boolean {
     return (
       error instanceof TeamsApiError &&
-      !RETRYABLE_STATUSES.includes(error.status)
+      !RETRYABLE_STATUSES.includes(error.status) &&
+      !(error.code.startsWith('GRAPH_') && error.status >= 500)
     );
   }
 

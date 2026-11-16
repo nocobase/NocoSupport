@@ -8,6 +8,8 @@ interface ReplyProgress {
   refused: string[];
   noteDone: boolean;
   lastId: string;
+  /** Files uploaded already, whose links may still need posting. */
+  uploaded?: Record<string, string>;
 }
 
 /** Checkpoints confirmed sends in the existing delivery payload, so later-file retries skip completed steps. */

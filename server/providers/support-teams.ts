@@ -42,6 +42,7 @@ export default class SupportTeamsProvider extends ServiceProvider<Application> {
           {
             loginUrl: this.app.config.get<string>('supportTeams.loginUrl'),
             keysUrl: this.app.config.get<string>('supportTeams.keysUrl'),
+            graphUrl: this.app.config.get<string>('supportTeams.graphUrl'),
           },
           this.app.container.resolve(loggingToken).getLogger('support-teams'),
         ),

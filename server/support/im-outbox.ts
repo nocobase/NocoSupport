@@ -13,6 +13,8 @@ import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
  * tried on a real tenant, not a Teams limit.
  */
 export const TEAMS_IMAGE_BYTES = 60 * 1024;
+/** Graph single-request upload limit; the deployment upload policy normally allows far less. */
+export const TEAMS_FILE_BYTES = 250 * 1024 * 1024;
 
 export type ImProvider =
   'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
@@ -27,15 +29,10 @@ const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   discord: 10 * 1024 * 1024,
   whatsapp: 100 * 1024 * 1024,
   wechat: 20 * 1024 * 1024,
-  // Teams gets images only, inline in the message; the cap is this integration's own (see `TEAMS_IMAGE_BYTES`).
-  teams: TEAMS_IMAGE_BYTES,
+  // Small images go inline; other files go to the specifically authorized SharePoint site.
+  teams: TEAMS_FILE_BYTES,
   // Slack takes files up to 1 GB; the upload policy holds a reply's files to far less.
   slack: 1024 * 1024 * 1024,
-};
-
-/** The types each channel sends at all, where not every type goes: Teams takes only images from a bot. */
-const FILE_TYPES: Partial<Record<ImProvider, ReadonlySet<string>>> = {
-  teams: new Set(['image/png', 'image/jpeg', 'image/gif']),
 };
 
 // What lands on a ticket from a channel where the channel has no words of its own, in the team's language. What the bot
@@ -181,7 +178,6 @@ export async function queueImReply(
   const chatId = String(thread.chatId);
   const provider = String(thread.provider) as ImProvider;
   const limit = FILE_LIMITS[provider];
-  const types = FILE_TYPES[provider];
   const files = new Map<string, { size: number; mimeType: string }>();
   if (limit && input.fileIds.length)
     for (const row of await connection.query
@@ -196,11 +192,7 @@ export async function queueImReply(
   const carried = limit
     ? input.fileIds.filter((id) => {
         const file = files.get(id);
-        return (
-          file !== undefined &&
-          file.size <= limit &&
-          (!types || types.has(file.mimeType))
-        );
+        return file !== undefined && file.size <= limit;
       })
     : [];
   const left = input.fileIds.length - carried.length;

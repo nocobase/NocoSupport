@@ -47,6 +47,30 @@ let outsideRequests = 0;
 let teamName = 'Acme team';
 const teamChannels = new Map<string, string>();
 
+let graphRoles: string[] = [];
+let graphDenied = false;
+let sharesDenied = false;
+let loseUploadReply = false;
+let failLink = false;
+let graphSize = 5;
+let graphRedirect = '';
+let graphDownloadCount = 0;
+let graphTokenLeaks = 0;
+let folderCalls = 0;
+let graphCalls = 0;
+const graphMessages = new Map<
+  string,
+  { contentType: string; contentUrl: string; name: string }[]
+>();
+const graphUploads = new Map<
+  string,
+  { id: string; name: string; webUrl: string; bytes: string }
+>();
+const uploadAttempts: string[] = [];
+const GRAPH_TEAM = '44444444-4444-4444-4444-444444444444';
+const graphToken = () =>
+  `e30.${Buffer.from(JSON.stringify({ roles: graphRoles })).toString('base64url')}.signature`;
+
 beforeAll(async () => {
   const pair = await generateKeyPair('RS256');
   privateKey = pair.privateKey;
@@ -86,7 +110,103 @@ beforeAll(async () => {
           answer({ error: 'invalid_client', error_codes: [7000215] }, 401);
           return;
         }
-        answer({ access_token: 'bot-token', expires_in: 3600 });
+        answer({
+          access_token:
+            body.get('scope') === 'https://graph.microsoft.com/.default'
+              ? graphToken()
+              : 'bot-token',
+          expires_in: 3600,
+        });
+        return;
+      }
+      if (url.startsWith('/download/')) {
+        graphDownloadCount++;
+        if (request.headers.authorization) graphTokenLeaks++;
+        if (url.endsWith('/again')) {
+          response.writeHead(302, { location: `${origin}/outside` });
+          response.end();
+          return;
+        }
+        response.setHeader('content-type', 'text/plain');
+        response.end('hello');
+        return;
+      }
+      if (url.startsWith('/graph/')) {
+        graphCalls++;
+        if (request.headers.authorization !== `Bearer ${graphToken()}`) {
+          answer({ error: { code: 'InvalidToken' } }, 401);
+          return;
+        }
+        if (graphDenied) {
+          answer({ error: { code: 'accessDenied' } }, 403);
+          return;
+        }
+        const api = url.slice('/graph'.length);
+        if (api.endsWith('/filesFolder')) {
+          folderCalls++;
+          answer({
+            id: 'folder',
+            webUrl: `${origin}/sites/support/files`,
+            parentReference: { driveId: 'drive' },
+          });
+          return;
+        }
+        if (api.includes('/messages/')) {
+          answer({
+            attachments: graphMessages.get(api.split('/').at(-1)!) ?? [],
+          });
+          return;
+        }
+        const metadata = {
+          id: 'doc',
+          name: 'customer.txt',
+          size: graphSize,
+          webUrl: `${origin}/sites/support/files/customer.txt`,
+          file: { mimeType: 'text/plain' },
+          parentReference: { driveId: 'drive' },
+        };
+        if (api.startsWith('/shares/')) {
+          if (sharesDenied) answer({ error: { code: 'accessDenied' } }, 403);
+          else answer(metadata);
+          return;
+        }
+        if (api === '/drives/drive/items/doc/content') {
+          response.writeHead(302, {
+            location: graphRedirect || `${origin}/download/doc`,
+          });
+          response.end();
+          return;
+        }
+        const filePath =
+          /^\/drives\/drive\/items\/folder:\/(.+?)(:\/content)?$/.exec(api);
+        if (filePath) {
+          const name = filePath[1]!;
+          if (name === 'customer.txt' && !filePath[2]) {
+            answer(metadata);
+            return;
+          }
+          if (filePath[2] && request.method === 'PUT') {
+            uploadAttempts.push(name);
+            graphUploads.set(name, {
+              id: name,
+              name,
+              webUrl: `${origin}/sites/support/files/${name}`,
+              bytes: raw,
+            });
+            if (loseUploadReply) {
+              loseUploadReply = false;
+              answer({ error: { code: 'ServiceUnavailable' } }, 503);
+              return;
+            }
+            answer(graphUploads.get(name), 201);
+            return;
+          }
+          const item = graphUploads.get(name);
+          if (item) answer(item);
+          else answer({ error: { code: 'itemNotFound' } }, 404);
+          return;
+        }
+        answer({ error: { code: 'notFound' } }, 404);
         return;
       }
       if (request.headers.authorization !== 'Bearer bot-token') {
@@ -140,7 +260,7 @@ beforeAll(async () => {
                   name,
                 })),
               }
-            : { id: teams[1], name: teamName },
+            : { id: teams[1], name: teamName, aadGroupId: GRAPH_TEAM },
         );
         return;
       }
@@ -154,6 +274,11 @@ beforeAll(async () => {
           text: string;
           attachments?: { name: string }[];
         };
+        if (failLink && body.text?.includes('/sites/support/files/')) {
+          failLink = false;
+          answer({ error: { code: 'ServiceUnavailable' } }, 503);
+          return;
+        }
         if (
           body.attachments?.length &&
           imagePostError &&
@@ -185,6 +310,16 @@ beforeEach(() => {
   imagePostError = null;
   teamName = 'Acme team';
   teamChannels.clear();
+  graphRoles = [];
+  graphDenied = false;
+  sharesDenied = false;
+  loseUploadReply = false;
+  failLink = false;
+  graphSize = 5;
+  graphRedirect = '';
+  graphMessages.clear();
+  graphUploads.clear();
+  uploadAttempts.length = 0;
 });
 
 const test = createAppTest({
@@ -204,7 +339,11 @@ const test = createAppTest({
     supportFeishu: { longConnection: false },
     supportSlack: { socketMode: false },
     supportDiscord: { gateway: false },
-    supportTeams: { loginUrl: origin, keysUrl: `${origin}/keys` },
+    supportTeams: {
+      loginUrl: origin,
+      keysUrl: `${origin}/keys`,
+      graphUrl: `${origin}/graph`,
+    },
   },
 });
 
@@ -429,7 +568,12 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
 
   // A single-tenant bot signs in through its own tenant, a multi-tenant one through Microsoft's.
   expect(signIns.at(-1)?.url).toBe(`/${TENANT}/oauth2/v2.0/token`);
-  expect(signIns.at(-1)?.body.get('scope')).toBe(
+  const botSignIns = () =>
+    signIns.filter(
+      ({ body }) =>
+        body.get('scope') === 'https://api.botframework.com/.default',
+    );
+  expect(botSignIns().at(-1)?.body.get('scope')).toBe(
     'https://api.botframework.com/.default',
   );
   const input = { appId: APP_ID, tenantId: TENANT, enabled: true };
@@ -438,7 +582,7 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
     multiTenant: true,
   });
   expect(multi.status).toBe(200);
-  expect(signIns.at(-1)?.url).toBe('/botframework.com/oauth2/v2.0/token');
+  expect(botSignIns().at(-1)?.url).toBe('/botframework.com/oauth2/v2.0/token');
 
   const bad = await send(w.lead, 'PUT', '/supportTeams', {
     ...input,
@@ -481,6 +625,13 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
       }
     ).bots[0].botId,
   ).toBe(APP_ID);
+
+  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  expect(manifest.version).toBe('1.1.0');
+  expect(manifest.authorization.permissions.resourceSpecific).toEqual([
+    { name: 'ChannelMessage.Read.Group', type: 'Application' },
+    { name: 'File.Read.Group', type: 'Application' },
+  ]);
 
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportTeams')).status).toBe(403);
@@ -1023,7 +1174,7 @@ test('Teams sends inline reply images in the ticket thread and reports unsupport
   await connection.query
     .updateTable('supportFiles')
     // Just past what a message holds once base64-encoded.
-    .set({ size: 60 * 1024 + 1 })
+    .set({ size: 250 * 1024 * 1024 + 1 })
     .where('id', '=', oversized)
     .execute();
   const reply = async (fileIds: string[], content = 'your images') => {
@@ -1076,8 +1227,10 @@ test('Teams sends inline reply images in the ticket thread and reports unsupport
     ],
     'just words',
   );
-  expect(posted.slice(wordsBefore)).toHaveLength(1);
-  expect(posted.at(-1)!.text).toMatch(/just words[\s\S]*(?:not sent|未发出)/);
+  expect(posted.slice(wordsBefore).map(({ text }) => text)).toEqual([
+    'just words',
+    expect.stringMatching(/1.*(?:not sent|未发出)|(?:not sent|未发出).*1/),
+  ]);
   // A permanent media refusal preserves the body and reports the attachment.
   imagePostError = { status: 403, code: 'Forbidden' };
   const refusedBefore = posted.length;
@@ -1153,4 +1306,226 @@ test('Teams retries a later image without repeating confirmed body or earlier im
       .where('id', '=', pending.id as string)
       .executeTakeFirstOrThrow(),
   ).toEqual({ state: 'sent', attempts: 2 });
+});
+
+const reference = {
+  contentType: 'reference',
+  contentUrl: `${origin}/sites/support/files/customer.txt`,
+  name: 'customer.txt',
+};
+
+test('Teams receives channel documents with selected-site access and rejects inaccessible or oversized content', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const receive = async (suffix: string) => {
+    const id = `file-${suffix}-${++activityId}`;
+    graphMessages.set(id, [reference]);
+    await w.say('a document', { id, thread: root, attachments: [reference] });
+    const row = await connection.query
+      .selectFrom('supportImMessages')
+      .selectAll()
+      .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+      .executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ state: 'processed' });
+    return row;
+  };
+  const beforeLeaks = graphTokenLeaks;
+  const row = await receive('ok');
+  expect(row.state).toBe('processed');
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select(['filename', 'mimeType'])
+      .where('ownerId', '=', row.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'customer.txt', mimeType: 'text/plain' }]);
+  expect(graphTokenLeaks).toBe(beforeLeaks);
+  // Selected scopes may deny shares resolution; use only the authorized channel folder as a fallback.
+  sharesDenied = true;
+  expect((await receive('fallback')).state).toBe('processed');
+  sharesDenied = false;
+  graphDenied = true;
+  expect(JSON.parse(String((await receive('denied')).refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
+  graphDenied = false;
+  graphSize = 1024 * 1024 * 1024;
+  const downloadsBefore = graphDownloadCount;
+  expect(JSON.parse(String((await receive('large')).refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_TOO_LARGE' },
+  ]);
+  expect(graphDownloadCount).toBe(downloadsBefore);
+  graphSize = 5;
+  graphRedirect = 'https://untrusted.example.test/file';
+  expect(JSON.parse(String((await receive('redirect')).refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
+  graphRedirect = `${origin}/download/again`;
+  const outsideBefore = outsideRequests;
+  expect(
+    JSON.parse(String((await receive('second-redirect')).refusedFiles)),
+  ).toEqual([{ name: 'customer.txt', reason: 'FILE_NOT_FETCHED' }]);
+  expect(outsideRequests).toBe(outsideBefore);
+});
+
+test('Teams sends documents to the selected channel folder without broadening access and reports site refusal', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const reply = async (name: string) => {
+    const fileId = await uploadSupportFile(
+      w.lead,
+      name,
+      new TextEncoder().encode('instructions'),
+      'text/plain',
+    );
+    expect(
+      (
+        await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+          type: 'reply',
+          content: 'your document',
+          fileIds: [fileId],
+        })
+      ).status,
+    ).toBe(201);
+    await w.service().drain();
+    return fileId;
+  };
+  const before = posted.length;
+  const first = await reply('guide.txt');
+  expect(graphUploads.size).toBe(1);
+  const [name, item] = [...graphUploads][0]!;
+  expect(name).toContain(first);
+  expect(item.bytes).toBe('instructions');
+  expect(posted.slice(before).map(({ text }) => text)).toEqual([
+    'your document',
+    `[guide.txt](${item.webUrl})`,
+  ]);
+  expect(posted.at(-1)!.conversation).toBe(`${w.channel};messageid=${root}`);
+  const folderBefore = folderCalls;
+  await reply('second.txt');
+  expect(folderCalls).toBe(folderBefore); // The folder is cached, not its authorization outcome.
+  graphDenied = true;
+  const refusedBefore = posted.length;
+  const putsBefore = uploadAttempts.length;
+  await reply('refused.txt');
+  expect(uploadAttempts.length).toBe(putsBefore);
+  expect(posted.slice(refusedBefore).map(({ text }) => text)).toEqual([
+    'your document',
+    expect.stringMatching(/1.*(?:not sent|未发出)|(?:not sent|未发出).*1/),
+  ]);
+  const state = (await send(w.lead, 'GET', '/supportTeams')).body.data;
+  expect(state.fileConsent).toBe('consented'); // Not a statement that this site's revoked grant works.
+});
+
+for (const stage of ['upload-response', 'link']) {
+  test(`Teams resumes a document after a failed ${stage} without another upload`, async ({
+    app,
+    testApp,
+    connection,
+  }) => {
+    graphRoles = ['Sites.Selected'];
+    const w = await world(testApp, app);
+    const root = await w.open();
+    const { ticketId } = await w.row(connection, root, root);
+    const fileId = await uploadSupportFile(
+      w.lead,
+      'retry.txt',
+      new TextEncoder().encode('retry'),
+      'text/plain',
+    );
+    await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      content: 'confirmed body',
+      fileIds: [fileId],
+    });
+    const before = posted.length;
+    loseUploadReply = stage === 'upload-response';
+    failLink = stage === 'link';
+    await w.service().drain();
+    const pending = await connection.query
+      .selectFrom('supportImDeliveries')
+      .selectAll()
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .executeTakeFirstOrThrow();
+    expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
+    const progress = JSON.parse(String(pending.payload)).teamsProgress;
+    expect(progress).toMatchObject({ textDone: true, done: [] });
+    if (stage === 'link')
+      expect(progress.uploaded[fileId]).toContain(
+        '/sites/support/files/NocoSupport-',
+      );
+    expect(graphUploads.size).toBe(1);
+    expect(uploadAttempts).toHaveLength(1);
+    const callsBefore = graphCalls;
+    await connection.query
+      .updateTable('supportImDeliveries')
+      .set({ nextAttemptAt: new Date(0) })
+      .where('id', '=', pending.id)
+      .execute();
+    await w.service().drain();
+    expect(uploadAttempts).toHaveLength(1);
+    expect(graphUploads.size).toBe(1);
+    if (stage === 'link') expect(graphCalls).toBe(callsBefore);
+    expect(posted.slice(before).map(({ text }) => text)).toEqual([
+      'confirmed body',
+      expect.stringContaining('[retry.txt]('),
+    ]);
+    expect(
+      await connection.query
+        .selectFrom('supportImDeliveries')
+        .select(['state', 'attempts'])
+        .where('id', '=', pending.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ state: 'sent', attempts: 2 });
+  });
+}
+
+test('Teams without Selected consent makes no Graph data calls and reports channel documents as unsent', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  // Having a token, or unrelated/broader roles, is not this integration's configured Selected consent.
+  graphRoles = ['Files.ReadWrite.All'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const before = graphCalls;
+  const fileId = await uploadSupportFile(
+    w.lead,
+    'not-granted.txt',
+    new TextEncoder().encode('file'),
+    'text/plain',
+  );
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'body',
+    fileIds: [fileId],
+  });
+  await w.service().drain();
+  expect(graphCalls).toBe(before);
+  expect(posted.at(-1)!.text).toMatch(
+    /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
+  );
+  expect(
+    (await send(w.lead, 'GET', '/supportTeams')).body.data.fileConsent,
+  ).toBe('notGranted');
+  expect(
+    signIns.some(
+      ({ body }) =>
+        body.get('scope') === 'https://graph.microsoft.com/.default',
+    ),
+  ).toBe(true);
 });

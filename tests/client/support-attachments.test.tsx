@@ -257,18 +257,18 @@ describe('composer files', () => {
     expect(tooLarge()).not.toBeInTheDocument();
     view.unmount();
 
-    // Teams takes only small images: a document is said before it is sent.
+    // Teams documents need selected-site authorization; small images can go inline.
     await renderComposer(undefined, false, {
       ...ticket,
       source: 'teams',
     } as TicketDetail);
     const imagesOnly = () =>
       screen.queryByText(
-        enUS.tickets.composer.teamsImagesOnly.replace('{{size}}', '60 KB'),
+        enUS.tickets.composer.teamsFiles.replace('{{size}}', '60 KB'),
       );
     await user.upload(input(), file('screen.png', 10, 'image/png'));
     await waitFor(() => expect(screen.getByText('screen.png')).toBeVisible());
-    expect(imagesOnly()).not.toBeInTheDocument();
+    expect(imagesOnly()).toBeVisible();
     await user.upload(input(), file('log.txt'));
     await waitFor(() => expect(imagesOnly()).toBeVisible());
   });

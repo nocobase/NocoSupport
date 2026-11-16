@@ -92,6 +92,12 @@ const zhCN: AppResource = {
       save: '把 Microsoft App ID、客户端密码和租户 ID 填到下面，保存。',
       endpoint:
         '保存后，把下方显示的消息终结点填到 Azure Bot 的“Configuration”→ Messaging endpoint。这个地址必须是公网 HTTPS。',
+      siteConsent:
+        '收发频道文件时，在 Entra 为机器人添加 Microsoft Graph 应用权限 Sites.Selected，并授予管理员同意。填写宿主租户 ID，不给机器人授予租户全量文件权限。',
+      siteGrant:
+        '逐个支持频道打开“文件 → 在 SharePoint 中打开”。具备 SharePoint 管理员角色且也是该站点成员的操作人，用持有 Sites.FullControl.All 的管理员工具给机器人授予该站点 write。共享及专用频道有独立站点；授权覆盖所选站点内全部文件。',
+      filePackage:
+        '已有应用需重新下载此处的应用包，在 Teams 更新应用，并由团队所有者接受 File.Read.Group；支持的共享或专用频道也要安装。逐频道试收发文件，租户已同意不代表站点及 RSC 权限已就绪。撤权可删除站点授权或撤回 Sites.Selected 同意。',
       package:
         '从下方下载应用包，在 Teams 里上传它并添加到团队，然后在频道里 @机器人说一句话，给频道绑定公司和默认联系人。',
     },
@@ -598,6 +604,14 @@ const zhCN: AppResource = {
       '把这个地址填到 Azure Bot 的配置里。它必须能从互联网通过 HTTPS 访问。',
     lastActivity: '最近收到微软的消息：{{time}}',
     noActivity: '还没有收到微软的消息',
+    channelFiles: '频道文件',
+    fileConsent: {
+      notGranted: '尚需租户管理员同意',
+      consented: '租户已同意，站点访问仍需验证',
+      unavailable: '无法检查租户同意状态',
+    },
+    siteAccessHint:
+      '需要 Sites.Selected 管理员同意、每个频道站点的 write 授权，以及已安装应用中的 File.Read.Group。文件传输成功只代表该次操作可用。请按上方设置步骤补配；共享及专用频道各有独立站点。',
     package: 'Teams 应用',
     packageHint:
       '把这个应用包上传到 Teams，再把应用添加到团队。团队所有者会同意它读取频道消息，这样在工单回复串里说话就不用 @。共享频道不适用这项授权，那里的人每次都要 @ 机器人。',
@@ -2991,8 +3005,8 @@ const zhCN: AppResource = {
     composer: {
       chatFileTooLarge:
         '超过 {{size}} 的文件发不到{{channel}}：客户只会看到一句“另有几个附件未随消息发送”。',
-      teamsImagesOnly:
-        '只有 {{size}} 以内、不超过 1024 × 1024 像素的 PNG、JPEG 和静态 GIF 图片能发到 Teams。其他文件留在这里，客户只会看到一句“另有几个附件未随消息发送”。动图和超出尺寸的图片要到发送时才能识别，同样计入这句说明。',
+      teamsFiles:
+        '{{size}} 以内、不超过 1024 × 1024 像素的 PNG、JPEG 和静态 GIF 图片可内联发送。其他文件通过 SharePoint 链接发送，需要管理员授权频道所在站点，并由团队接受更新后的应用。无法发送的附件留在这里，客户会收到未发送数量说明。',
       wechatFileMessages:
         '每个文件在微信里单独占一条消息，计入客户再次发言前最多 5 条的额度；放不下的文件只在回复里说明数量。',
       topicClosed:

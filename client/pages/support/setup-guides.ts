@@ -221,6 +221,9 @@ export function teamsSteps(t: Translate): SetupStep[] {
     'save',
     'endpoint',
     'package',
+    'siteConsent',
+    'siteGrant',
+    'filePackage',
   ]);
 }
 

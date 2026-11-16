@@ -1066,7 +1066,7 @@ export function Composer({
 const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
 /**
  * What each chat takes from a reply, as the server sends it (`server/support/im-outbox.ts`): the largest file, and for
- * Teams, which takes only images inside the message, the types. A chat not listed takes what the upload rules allow.
+ * Teams uses Graph for documents and inline activities for small images. Other chats use their own file limits.
  */
 const CHAT_FILES: Readonly<
   Record<
@@ -1074,7 +1074,6 @@ const CHAT_FILES: Readonly<
     {
       readonly max: number;
       readonly label: string;
-      readonly types?: ReadonlySet<string>;
     }
   >
 > = {
@@ -1082,11 +1081,7 @@ const CHAT_FILES: Readonly<
   discord: { max: 10 * 1024 * 1024, label: '10 MB' },
   wechat: { max: 20 * 1024 * 1024, label: '20 MB' },
   whatsapp: { max: 100 * 1024 * 1024, label: '100 MB' },
-  teams: {
-    max: 60 * 1024,
-    label: '60 KB',
-    types: new Set(['image/png', 'image/jpeg', 'image/gif']),
-  },
+  teams: { max: 250 * 1024 * 1024, label: '250 MB' },
 };
 
 /** What a reply's files meet in its chat, said before sending: those it will not take, and WeChat's few messages. */
@@ -1105,14 +1100,14 @@ function ChatFileHints({
   const sent = items.filter((item) => item.status !== 'failed');
   if (!sent.length) return null;
   const left = sent.some((item) => {
-    const type = item.record?.mimeType ?? item.file?.type ?? '';
-    return item.size > rule.max || (rule.types && !rule.types.has(type));
+    return item.size > rule.max;
   });
   const hints = [
     left
-      ? rule.types
-        ? t('tickets.composer.teamsImagesOnly', { size: rule.label })
-        : t('tickets.composer.chatFileTooLarge', { channel, size: rule.label })
+      ? t('tickets.composer.chatFileTooLarge', { channel, size: rule.label })
+      : null,
+    source === 'teams'
+      ? t('tickets.composer.teamsFiles', { size: '60 KB' })
       : null,
     source === 'wechat' ? t('tickets.composer.wechatFileMessages') : null,
   ].filter((hint): hint is string => hint !== null);
