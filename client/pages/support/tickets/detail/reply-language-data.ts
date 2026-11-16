@@ -1,5 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { franc } from 'franc-min';
 import { useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
@@ -27,6 +28,54 @@ function writtenAs(tag: string): string {
 /** Whether a reply in one needs no translation for a reader of the other, as the server judges it. */
 export const sameLanguage = (a: string, b: string): boolean =>
   writtenAs(a) === writtenAs(b);
+
+/**
+ * The language some words are plainly in, by their script, as the server reads a group reply's
+ * (`scriptLanguage` in server/support/im-auto-replies.ts): Japanese by its kana, Korean, Russian, or Chinese (Traditional
+ * by the forms only it has); null for a Latin or other script, which could be any of several.
+ */
+export function scriptLanguage(words: string): string | null {
+  if (/[\u3040-\u30ff]/u.test(words)) return 'ja-JP';
+  if (/[\uac00-\ud7af]/u.test(words)) return 'ko-KR';
+  if (/[\u0400-\u04ff]/u.test(words)) return 'ru-RU';
+  if (/\p{Script=Han}/u.test(words))
+    return /[們這個說請問會對時沒還應該寫謝麼]/u.test(words)
+      ? 'zh-TW'
+      : 'zh-CN';
+  return null;
+}
+
+/**
+ * The team languages written in the Latin script, as the language detector names them (ISO 639-3): a script alone
+ * cannot tell these apart, so their words are weighed by `franc-min`, in the browser, with no model to wait for.
+ */
+const LATIN_LANGUAGES: Readonly<Record<string, string>> = {
+  eng: 'en',
+  spa: 'es',
+  por: 'pt',
+  fra: 'fr',
+  deu: 'de',
+  vie: 'vi',
+  ind: 'id',
+};
+
+/** Below this many characters a Latin text is too short to tell its language, and the reply is asked about. */
+const LATIN_MIN_LENGTH = 20;
+
+/**
+ * Whether a reply is plainly written in a reader's language already, so it needs no translating: by its script for
+ * Japanese, Korean, Russian and Chinese; for a Latin-script language, by its words, once it is long enough to tell.
+ */
+export function writtenIn(words: string, language: string): boolean {
+  const script = scriptLanguage(words);
+  if (script !== null) return sameLanguage(script, language);
+  const found = franc(words, {
+    only: Object.keys(LATIN_LANGUAGES),
+    minLength: LATIN_MIN_LENGTH,
+  });
+  const tag = LATIN_LANGUAGES[found];
+  return tag !== undefined && sameLanguage(tag, language);
+}
 
 /** The choice that gives this reply's language back to what the customer's messages say. */
 export const FOUND = 'found';

@@ -3702,6 +3702,64 @@ describe('ticket page', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
+  it('sends a reply written in the customer’s language without asking to translate it', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'ja',
+        customerLanguageSource: 'detected',
+      },
+    });
+    postEntry = vi.fn((call: ApiCall) => ({
+      data: {
+        entries: [
+          {
+            id: 'e-2',
+            ticketId: 't-1',
+            at: '2026-10-29T09:30:00.000Z',
+            type: 'reply',
+            actorType: 'person',
+            actorId: agent.id,
+            actor: agent,
+            content: (call.json as { content: string }).content,
+            action: null,
+            changes: null,
+            customerVisible: true,
+          },
+        ],
+        ticket: detail,
+      },
+    }));
+    await render('/tickets/all/t-1');
+    const composer = await openComposer();
+    const box = within(composer).getByRole('textbox');
+    await userEvent.click(box);
+    // Japanese by its kana: written for the customer already.
+    await userEvent.type(box, '調査しております。');
+    await waitFor(() =>
+      expect(
+        within(composer).getByRole('combobox', {
+          name: enUS.tickets.replyLanguage.customerLanguage,
+        }),
+      ).toBeInTheDocument(),
+    );
+    await userEvent.click(
+      within(composer).getByRole('button', {
+        name: enUS.tickets.composer.send.reply,
+      }),
+    );
+    await waitFor(() =>
+      expect(postEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: expect.objectContaining({ content: '調査しております。' }),
+        }),
+      ),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('translates what was written again, into the language a colleague changes the customer’s to', async () => {
     let customerLanguage = 'ja';
     translationsAnswer = () => ({

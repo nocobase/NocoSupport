@@ -42,7 +42,11 @@ import {
   ReplyLanguageControls,
   UntranslatedReplyQuestion,
 } from './reply-language.js';
-import { sameLanguage, useReplyLanguage } from './reply-language-data.js';
+import {
+  sameLanguage,
+  useReplyLanguage,
+  writtenIn,
+} from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
@@ -268,6 +272,13 @@ export function Composer({
     replyLanguage.customer &&
     sameLanguage(original.translatedTo, replyLanguage.customer),
   );
+  // Or it was written in the customer's language to begin with, as its script plainly shows (kana for Japanese, say):
+  // nothing to translate, and nothing to ask before sending.
+  const writtenForCustomer = Boolean(
+    !original &&
+    replyLanguage.customer &&
+    writtenIn(text, replyLanguage.customer),
+  );
   // A reply about to go untranslated, held for the question that asks whether it should.
   const [untranslated, setUntranslated] = useState<ReplyAction | null>(null);
   const [chosenAction, setChosenAction] = useState<ReplyAction>(() =>
@@ -402,7 +413,8 @@ export function Composer({
       !confirmed &&
       mode === 'reply' &&
       replyLanguage.differs &&
-      !translatedForCustomer
+      !translatedForCustomer &&
+      !writtenForCustomer
     ) {
       setUntranslated(replyAction);
       return;
@@ -814,7 +826,10 @@ export function Composer({
                     <ReplyLanguageControls
                       state={replyLanguage}
                       canTranslate={!empty}
-                      translatedTo={original?.translatedTo ?? null}
+                      translatedTo={
+                        original?.translatedTo ??
+                        (writtenForCustomer ? replyLanguage.customer : null)
+                      }
                       disabled={sending}
                       onTranslate={() => void translateReply()}
                     />
