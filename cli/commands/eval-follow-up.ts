@@ -1,5 +1,12 @@
 import { AppCommand, CommandError } from '@nocobase/app-cli';
 import { Flags } from '@oclif/core';
+import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
+import {
+  assertEvalModelArgument,
+  evalLanguagesOf,
+  throwIfEvalModelUnavailable,
+  type EvalLanguages,
+} from './lib/eval-context.js';
 
 /** Runs the follow-up's eval set against a real model. Run it before changing its skill or the model. */
 export default class EvalFollowUp extends AppCommand {
@@ -29,6 +36,7 @@ export default class EvalFollowUp extends AppCommand {
 
   override async run() {
     const { flags } = await this.parse(EvalFollowUp);
+    assertEvalModelArgument(flags.model);
     const { readFile } = await import('node:fs/promises');
     const { join } = await import('node:path');
     type Expectation =
@@ -36,14 +44,21 @@ export default class EvalFollowUp extends AppCommand {
     const set = JSON.parse(
       await readFile(join(this.rootDir, 'ai/evals/follow-up.json'), 'utf8'),
     ) as {
+      languages: EvalLanguages;
       cases: {
         id: string;
+        customerLanguage: string;
         conversation: string[];
         /** A task with its notes, or an approval with its decision. */
         task: Record<string, unknown>;
         expect: Expectation;
       }[];
     };
+    const languages = evalLanguagesOf(set);
+    for (const item of set.cases)
+      evalLanguagesOf({
+        languages: { ...languages, customerLanguage: item.customerLanguage },
+      });
 
     const report = await this.withApp(async ({ app }) => {
       await app.start();
@@ -104,8 +119,15 @@ export default class EvalFollowUp extends AppCommand {
           this.logToStderr(`${item.id} ${attempt + 1}/${flags.runs}`);
           let found: string[];
           try {
+            const request = followUpRequest(skill.text, subject);
             const { text } = await gateway.generate({
-              ...followUpRequest(skill.text, subject),
+              ...request,
+              system: agentRequestSystem(
+                request.system,
+                'followUp',
+                languages.workingLanguage,
+                item.customerLanguage,
+              ),
               model,
               source: 'nocosupport.eval',
               maxOutputTokens: 4000,
@@ -115,6 +137,7 @@ export default class EvalFollowUp extends AppCommand {
               item.expect,
             );
           } catch (error) {
+            throwIfEvalModelUnavailable(error);
             found = [error instanceof Error ? error.name : 'failed'];
           }
           if (found.length) problems.push(...found);
@@ -130,6 +153,7 @@ export default class EvalFollowUp extends AppCommand {
       return {
         ...reportOf(outcomes, flags.runs),
         model: `${model.modelService}/${model.model}`,
+        languages,
         skillVersion: skill.version,
       };
     });

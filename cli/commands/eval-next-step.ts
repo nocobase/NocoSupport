@@ -1,5 +1,12 @@
 import { AppCommand, CommandError } from '@nocobase/app-cli';
 import { Flags } from '@oclif/core';
+import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
+import {
+  assertEvalModelArgument,
+  evalLanguagesOf,
+  throwIfEvalModelUnavailable,
+  type EvalLanguages,
+} from './lib/eval-context.js';
 
 /** Runs the next step's eval set against a real model. Run it before changing its skill or the model. */
 export default class EvalNextStep extends AppCommand {
@@ -29,6 +36,7 @@ export default class EvalNextStep extends AppCommand {
 
   override async run() {
     const { flags } = await this.parse(EvalNextStep);
+    assertEvalModelArgument(flags.model);
     const { readFile } = await import('node:fs/promises');
     const { join } = await import('node:path');
     type Expectation =
@@ -38,8 +46,10 @@ export default class EvalNextStep extends AppCommand {
     const set = JSON.parse(
       await readFile(join(this.rootDir, 'ai/evals/next-step.json'), 'utf8'),
     ) as {
+      languages: EvalLanguages;
       cases: { id: string; state: State; expect: Expectation }[];
     };
+    const languages = evalLanguagesOf(set);
     const report = await this.withApp(async ({ app }) => {
       await app.start();
       const { agentsToken } =
@@ -89,14 +99,22 @@ export default class EvalNextStep extends AppCommand {
           this.logToStderr(`${item.id} ${attempt + 1}/${flags.runs}`);
           let found: string[];
           try {
+            const request = nextStepRequest(skill.text, subject);
             const { text } = await gateway.generate({
-              ...nextStepRequest(skill.text, subject),
+              ...request,
+              system: agentRequestSystem(
+                request.system,
+                'nextStep',
+                languages.workingLanguage,
+                languages.customerLanguage,
+              ),
               model,
               source: 'nocosupport.eval',
               maxOutputTokens: 4000,
             });
             found = judgeNextStep(parseNextStep(text, subject), item.expect);
           } catch (error) {
+            throwIfEvalModelUnavailable(error);
             found = [error instanceof Error ? error.name : 'failed'];
           }
           if (found.length) problems.push(...found);
@@ -112,6 +130,7 @@ export default class EvalNextStep extends AppCommand {
       return {
         ...reportOf(outcomes, flags.runs),
         model: `${model.modelService}/${model.model}`,
+        languages,
         skillVersion: skill.version,
       };
     });

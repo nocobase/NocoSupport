@@ -97,7 +97,7 @@ import {
   translationSubject,
   writeTranslation,
 } from './translate.js';
-import { languageName } from '../../support/languages.js';
+import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   InvalidModelOutput,
   parseTriage,
@@ -123,25 +123,6 @@ const MOST_OUTPUT_TOKENS = 4000;
  * week it was found to spend them all and answer nothing, and to take over 90 seconds with more. Within the lease.
  */
 const OVER_MANY_TICKETS = new Set(['grouping', 'insight']);
-/**
- * What an agent writes for the team rather than for a customer: it is written in the team's working language whatever
- * language the ticket is in. A reply, a draft and a follow-up are the customer's, in theirs.
- */
-const FOR_THE_TEAM = new Set([
-  'triage',
-  'summary',
-  'nextStep',
-  'grouping',
-  'insight',
-  'review',
-]);
-
-/** What an agent writes to the customer: in the customer's language, once the ticket knows it. */
-const FOR_THE_CUSTOMER = new Set(['draft', 'reply', 'followUp']);
-
-const inCustomerLanguage = (customer: string): string =>
-  `The customer's language is ${languageName(customer)} (\`${customer}\`). Write what is addressed to the customer in ${languageName(customer)}, whatever language the ticket, the instructions above or the examples are in.`;
-
 /** A reply could not be translated, with the failure's code. */
 export class ReplyTranslationFailed extends Error {
   constructor(readonly code: string) {
@@ -150,9 +131,6 @@ export class ReplyTranslationFailed extends Error {
   }
 }
 
-/** Said after a skill and its rules, so that it holds whatever language they or the ticket are in. */
-const inTeamLanguage = (team: string): string =>
-  `The team's working language is ${languageName(team)} (\`${team}\`). Write what the answer tells the team in ${languageName(team)}, whatever language the ticket, the instructions above or the examples are in; anything addressed to the customer stays in the customer's language. JSON keys and ids stay as they are.`;
 export const MOST_OUTPUT_TOKENS_OVER_MANY = 16_000;
 const MODEL_TIMEOUT_OVER_MANY_MS = 4 * 60_000;
 
@@ -347,12 +325,12 @@ export class SupportAgentService {
         ? await this.customerLanguage(str(run.ticketId))
         : null;
       const { text } = await this.gateway().generate({
-        system:
-          work.system && FOR_THE_TEAM.has(str(run.capability))
-            ? `${work.system}\n\n${inTeamLanguage(workingLanguage)}`
-            : work.system && customer
-              ? `${work.system}\n\n${inCustomerLanguage(customer)}`
-              : work.system,
+        system: agentRequestSystem(
+          work.system,
+          str(run.capability),
+          workingLanguage,
+          customer,
+        ),
         prompt: work.prompt,
         model,
         source: `nocosupport.${str(run.capability)}`,

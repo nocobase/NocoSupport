@@ -72,6 +72,8 @@ pnpm nocobase app eval-assistant --runs 3
 
 The summary, staff draft and assistant evals follow the same gate. Summary fixtures use a disposable in-memory database and the real `summaryRequest`, including settled task notes and approval decisions. Draft fixtures provide fixed knowledge sources to `draftRequest`; they do not evaluate retrieval. The assistant eval resolves the registered `support-ticket` system prompt and supplies fixed tool results in a single turn; it executes no tools and does not test tool choice, authorization or multi-turn behavior. Fixtures with `aiState` test understanding of supplied context, not whether the application loads that state. See `ai/evals/README.md` for reproducible before/after commands and report fields.
 
+The five queued-skill evals share `agentRequestSystem` with the service, preserving its existing language suffixes. Their language inputs are frozen in the eval sets, including a customer language on each follow-up case; the assistant keeps its separate scope assembly and fixed English colleague instructions. Summary fixtures must pass `worthSummarizing`. All six commands stop on model configuration, authentication or quota errors as unverified, without scoring them as bad answers. State injection through the real draft/assistant product path remains part of the later AI-state implementation; these evaluation fixtures do not add that feature.
+
 ## Adding a capability
 
 Add it to `AGENT_CAPABILITIES`, branch in `prepare`, give it a name under `agentRuns.capabilities` in both locale files, and add its result to `AgentRun` in `server/routes/support/agent-runs.ts`.

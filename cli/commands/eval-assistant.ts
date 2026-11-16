@@ -6,6 +6,7 @@ import {
   type TextExpectation,
 } from '../../server/providers/support-agents/eval.js';
 import { TicketEvalCommand, ticketEvalFlags } from './lib/ticket-eval.js';
+import type { EvalLanguages } from './lib/eval-context.js';
 
 export default class EvalAssistant extends TicketEvalCommand {
   static override summary =
@@ -17,6 +18,7 @@ export default class EvalAssistant extends TicketEvalCommand {
   override async run() {
     const { flags } = await this.parse(EvalAssistant);
     return this.evaluate<{
+      languages: EvalLanguages;
       cases: {
         id: string;
         instruction: string;

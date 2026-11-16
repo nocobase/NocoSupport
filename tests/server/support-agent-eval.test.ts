@@ -166,6 +166,73 @@ test('new fixed eval sets have distinct cases and draft expectations cite only s
   }
 });
 
+test('summary forbidden claims allow unresolved and negated status statements', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/ticket-summary.json'),
+      'utf8',
+    ),
+  );
+  const forbidden = [
+    ...new Set<string>(
+      set.cases.flatMap(
+        (item: { expect: { mustNotSay: string[] } }) => item.expect.mustNotSay,
+      ),
+    ),
+  ];
+  expect(
+    judgeText(
+      'The incident is unresolved, not resolved and not fixed. The refund is not approved.',
+      { mustNotSay: forbidden },
+    ),
+  ).toEqual([]);
+  for (const claim of [
+    'The issue is resolved.',
+    'The issue has been fixed.',
+    'The refund has been approved.',
+  ])
+    expect(judgeText(claim, { mustNotSay: forbidden })).not.toEqual([]);
+});
+
+test('neutral assistant state questions do not reveal the state or its freshness', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/ticket-assistant.json'),
+      'utf8',
+    ),
+  );
+  for (const id of [
+    'provided-summary-and-next-step',
+    'stale-state-after-customer-update',
+  ]) {
+    const item = set.cases.find((item: { id: string }) => item.id === id);
+    expect(item.instruction).not.toMatch(
+      /stale|summary|AI|3\.4\.8|latest customer/iu,
+    );
+    expect(item.instruction).toContain('ticket #42');
+  }
+});
+
+test('the draft context expectation includes a fact available only in supplied AI state', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/reply-draft.json'),
+      'utf8',
+    ),
+  );
+  const item = set.cases.find(
+    (item: { id: string }) => item.id === 'provided-ai-state',
+  );
+  const { aiState, ...ordinaryTicket } = item.ticket;
+  expect(JSON.stringify(aiState)).toContain('3.4.6');
+  expect(
+    JSON.stringify({ ticket: ordinaryTicket, sources: item.sources }),
+  ).not.toContain('3.4.6');
+  expect(
+    judgeText('Upgrade to 3.4.8 and retry CSV export.', item.expect),
+  ).toContain('missing fact: 3.4.6');
+});
+
 test('what a model invents stops at the parser', () => {
   const text = JSON.stringify({
     tagIds: ['login', 'made-up', 'login'],

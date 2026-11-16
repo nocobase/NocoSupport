@@ -23,6 +23,10 @@ export interface TriageCase {
 }
 
 export interface TriageEvalSet {
+  readonly languages: {
+    workingLanguage: string;
+    customerLanguage: string | null;
+  };
   readonly tags: readonly {
     readonly id: string;
     readonly name: string;

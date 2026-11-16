@@ -1,5 +1,11 @@
 import { AppCommand, CommandError } from '@nocobase/app-cli';
 import { Flags } from '@oclif/core';
+import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
+import {
+  assertEvalModelArgument,
+  evalLanguagesOf,
+  throwIfEvalModelUnavailable,
+} from './lib/eval-context.js';
 
 /** Runs the triage eval set against a real model. Run it before changing the skill or the model, and keep the report. */
 export default class EvalTriage extends AppCommand {
@@ -28,11 +34,13 @@ export default class EvalTriage extends AppCommand {
 
   override async run() {
     const { flags } = await this.parse(EvalTriage);
+    assertEvalModelArgument(flags.model);
     const { readFile } = await import('node:fs/promises');
     const { join } = await import('node:path');
     const set = JSON.parse(
       await readFile(join(this.rootDir, 'ai/evals/ticket-triage.json'), 'utf8'),
     ) as import('../../server/providers/support-agents/eval.js').TriageEvalSet;
+    const languages = evalLanguagesOf(set);
 
     const report = await this.withApp(async ({ app }) => {
       await app.start();
@@ -89,12 +97,19 @@ export default class EvalTriage extends AppCommand {
           try {
             const { text } = await gateway.generate({
               ...request,
+              system: agentRequestSystem(
+                request.system,
+                'triage',
+                languages.workingLanguage,
+                languages.customerLanguage,
+              ),
               model,
               source: 'nocosupport.eval',
-              maxOutputTokens: 1000,
+              maxOutputTokens: 4000,
             });
             found = judgeTriage(parseTriage(text, offered), item.expect);
           } catch (error) {
+            throwIfEvalModelUnavailable(error);
             found = [error instanceof Error ? error.name : 'failed'];
           }
           if (found.length) problems.push(...found);
@@ -110,6 +125,7 @@ export default class EvalTriage extends AppCommand {
       return {
         ...reportOf(outcomes, flags.runs),
         model: `${model.modelService}/${model.model}`,
+        languages,
         skillVersion: skill.version,
       };
     });

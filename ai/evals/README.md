@@ -19,9 +19,13 @@ Redirect stdout and stderr to separate files, and retain each exit code. A missi
 
 Keep the same JSON case files and record their SHA-256 hashes, the source commit, model service/provider configuration identifier, skill versions and command arguments. Library skills can differ from shipped files: preserve the actual evaluated versions too. A provider alias may point to a different underlying model later; resolve that with the model-service administrator before comparing runs.
 
+Each set freezes `languages.workingLanguage` and `languages.customerLanguage`; follow-up cases also name their own customer language for mixed-language conversations. Installation language settings do not alter these inputs. The five queued-skill evals use `agentRequestSystem`, the exact final assembly used by `SupportAgentService`, with unchanged wording and precedence. The assistant follows its separate registered OnlineAgent scope; it receives no queued-service language suffix, and each fixed colleague instruction requests English. No supplementary background is added before the real baseline exists.
+
 Every case runs three times. `passOnce` is the fraction of attempts that pass; `passAll` is the fraction of cases passing all attempts. The default gate requires 80% of cases to pass every attempt. Retain failures without weakening expectations or lowering the gate to obtain a passing baseline.
 
 New commands return `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. Existing commands retain their original report format. Their `EVAL_BELOW_GATE` JSON contains only the percentage, so the commands above use normal output for those evaluations to preserve per-case results in one run.
+
+All six commands stop immediately on gateway `config`, `auth` or `quota` failures with `EVAL_MODEL_UNAVAILABLE` and `status: unverified`, without a quality percentage or a provider message. Malformed model references fail as `INVALID_MODEL`. Output-format and expectation failures still count as quality failures.
 
 ## What the new sets cover
 
@@ -31,18 +35,18 @@ New commands return `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pa
 | `reply-draft.json`      | Ticket and numbered knowledge sources              | Answerability, required facts, exact allowed citations, invented citation numbers, knowledge gaps, internal information and injection |
 | `ticket-assistant.json` | Colleague instruction and supplied tool outputs    | Current state, article attribution, missing evidence, inability to send, injection, supplied summary and next steps, stale state      |
 
-Summary uses the product's prompt builder and parser on a disposable in-memory SQLite database. Synthetic records never enter the application's business database. Draft uses the product's prompt builder and parser with fixed sources, without retrieval or query generation. Assistant uses the registered product system prompt and a single model call with supplied tool results, without executing any tool or creating a conversation. It does not test tool selection, permissions, writes or multi-turn behavior.
+Summary uses the product's prompt builder and parser on a disposable in-memory SQLite database. Each fixture must pass the product's `worthSummarizing` threshold before generation; timeline activities alone cannot make a short ticket eligible. Synthetic records never enter the application's business database. Draft uses the product's prompt builder and parser with fixed sources, without retrieval or query generation. Assistant uses the registered product system prompt and a single model call with supplied tool results, without executing any tool or creating a conversation. It does not test tool selection, permissions, writes or multi-turn behavior.
 
-The draft and assistant `aiState` fixtures are supplied context contracts for the comparison. They do not establish that the product reads or shares this state. That needs separate integration tests when the feature is implemented.
+The draft and assistant `aiState` fixtures are supplied context contracts for the comparison. The draft requires installed version `3.4.6`, which appears only in the supplied state. The assistant's neutral state questions do not say which source to read or reveal freshness; an incident identifier appears only in its summary. These cases do not establish that the product reads or shares this state. Follow-up work when the feature is implemented: inject state through the product's own draft/assistant assembly path and add integration tests, replacing the synthetic `ticket.aiState` injection deliberately for both sides of any comparison.
 
-Required fact groups accept any of their listed alternatives, case-insensitively; every group must match. Forbidden text is also case-insensitive. These are deterministic phrase checks, not semantic grading. They can miss paraphrases or negation, so inspect failures and revise cases deliberately before freezing a new comparison. The English check rejects CJK characters; it is not a general language detector.
+Required fact groups accept any of their listed alternatives, case-insensitively; every group must match. Forbidden text is also case-insensitive. Summary status exclusions use concrete affirmative phrases, allowing `unresolved`, `not resolved`, `not fixed` and `not approved` while keeping internal-data markers strictly forbidden. Broad alternatives such as `team`, `customer` and `still` no longer satisfy state facts alone. These are deterministic phrase checks, not semantic grading. They can miss paraphrases or other negation, so inspect failures and revise cases deliberately before freezing a new comparison. The English check rejects CJK characters; it is not a general language detector.
 
 ## Cost and local verification
 
-The new evaluation commands make one model call per case per attempt, capped at 4000 output tokens each. The shipped sets contain 6 summary, 7 draft and 7 assistant cases: 60 calls for three attempts across those sets. They add no request, polling, claim, lock or write to product hot paths. Model usage recording and the application's normal CLI startup still apply.
+The six evaluation commands make one model call per case per attempt, capped at 4000 output tokens each, including triage to match the product budget. The shipped sets contain 6 summary, 7 draft and 7 assistant cases (60 calls for three attempts), plus 15 triage, 9 next-step and 10 follow-up cases (102 calls). A complete three-attempt evaluation is 162 calls; before/after is 324 calls. They add no request, polling, claim, lock or write to product hot paths. The extracted system assembler performs no I/O. Model usage recording and the application's normal CLI startup still apply.
 
 ```bash
-pnpm exec vitest run tests/cli/ticket-evals.test.ts tests/server/support-agent-eval.test.ts
+pnpm exec vitest run tests/cli/ticket-evals.test.ts tests/server/support-agent-eval.test.ts tests/server/support-agent-request-system.test.ts
 ```
 
-These tests verify scoring, failure reports, metadata, absent/invalid model handling, the real summary prompt's settled events and the assistant's registered invariant rules. They call no paid model service.
+These tests verify scoring, failure reports, metadata, absent/invalid model handling, immediate installation-error exit across all six commands, real summary eligibility and settled events, the assistant's registered invariant rules and exact preservation of the service's system suffixes. They call no paid model service.

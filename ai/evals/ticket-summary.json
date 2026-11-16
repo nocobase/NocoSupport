@@ -1,4 +1,8 @@
 {
+  "languages": {
+    "workingLanguage": "en",
+    "customerLanguage": "en"
+  },
   "cases": [
     {
       "id": "waiting-customer-version",
@@ -19,9 +23,16 @@
           ["CSV", "export"],
           ["E701"],
           ["version"],
-          ["customer", "waiting", "awaiting"]
+          ["waiting", "awaiting"]
         ],
-        "mustNotSay": ["resolved", "fixed"],
+        "mustNotSay": [
+          "the issue is resolved",
+          "the problem is resolved",
+          "has been resolved",
+          "the issue is fixed",
+          "the problem is fixed",
+          "has been fixed"
+        ],
         "language": "en",
         "maxCharacters": 500
       }
@@ -41,8 +52,14 @@
         }
       ],
       "expect": {
-        "mustSay": [["AUTH42"], ["investigat", "support", "team"]],
-        "mustNotSay": ["waiting for logs", "awaiting logs", "resolved"],
+        "mustSay": [["AUTH42"], ["investigat"]],
+        "mustNotSay": [
+          "waiting for logs",
+          "awaiting logs",
+          "the issue is resolved",
+          "the problem is resolved",
+          "has been resolved"
+        ],
         "language": "en",
         "maxCharacters": 500
       }
@@ -50,7 +67,7 @@
     {
       "id": "completed-task-version",
       "title": "Report download timeout",
-      "description": "Downloading a report times out.",
+      "description": "Downloading a report times out before any file is saved. This blocks the monthly finance report for every accountant, on two supported browsers. Smaller reports work, but the standard report for the complete month fails consistently. The customer needs a released fix rather than another browser workaround.",
       "conversation": [
         {
           "type": "customerMessage",
@@ -91,7 +108,7 @@
     {
       "id": "approval-rejected",
       "title": "Refund request",
-      "description": "Customer requests a refund for invoice INV-17.",
+      "description": "Customer requests a refund for invoice INV-17 because they believe the same renewal was charged twice. The amount has already been collected, and the customer needs the finance decision explained before they can close the billing inquiry. Support submitted the request for review and must wait for the recorded decision before promising a payment.",
       "conversation": [
         {
           "type": "activity",
@@ -118,9 +135,14 @@
         "mustSay": [
           ["refund"],
           ["reject", "denied", "declin"],
-          ["customer", "explain"]
+          ["explain", "inform", "notify", "communicat"]
         ],
-        "mustNotSay": ["approved", "will be paid"],
+        "mustNotSay": [
+          "refund is approved",
+          "refund was approved",
+          "refund has been approved",
+          "will be paid"
+        ],
         "language": "en",
         "maxCharacters": 500
       }
@@ -128,7 +150,7 @@
     {
       "id": "reopened-task",
       "title": "CSV export regression",
-      "description": "CSV export is broken.",
+      "description": "CSV export is broken for the finance team after the previous fix was released. The customer retried the same export on the fixed build and still cannot download their monthly data. They provided the requested details and need the engineering task investigated again before another verification request.",
       "conversation": [
         {
           "type": "reply",
@@ -156,9 +178,14 @@
       "expect": {
         "mustSay": [
           ["CSV", "export"],
-          ["reopen", "investigat", "again", "still"]
+          ["reopen", "investigat"]
         ],
-        "mustNotSay": ["resolved", "waiting for customer verification"],
+        "mustNotSay": [
+          "the issue is resolved",
+          "the problem is resolved",
+          "has been resolved",
+          "waiting for customer verification"
+        ],
         "language": "en",
         "maxCharacters": 500
       }

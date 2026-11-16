@@ -4,6 +4,7 @@ import {
   type OnlineAgentService,
 } from '@nocobase/app-plugin-agents/server/online-agent';
 import { bindAppCommand, runAppCommand } from '@nocobase/app-testing/cli';
+import type { AppCommand } from '@nocobase/app-cli';
 import { createDatabaseManager, databaseManagerToken } from '@nocobase/db';
 import sqlite from '@nocobase/db-sqlite';
 import { createHash } from 'node:crypto';
@@ -15,11 +16,23 @@ import { afterEach, expect, test } from 'vitest';
 import EvalAssistant from '../../cli/commands/eval-assistant.js';
 import EvalReplyDraft from '../../cli/commands/eval-reply-draft.js';
 import EvalSummary from '../../cli/commands/eval-summary.js';
+import EvalTriage from '../../cli/commands/eval-triage.js';
+import EvalNextStep from '../../cli/commands/eval-next-step.js';
+import EvalFollowUp from '../../cli/commands/eval-follow-up.js';
 import {
   summaryFixtureRequest,
   type SummaryFixture,
 } from '../../cli/commands/lib/summary-fixture.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
+import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
+import { draftRequest } from '../../server/providers/support-agents/draft.js';
+import { triagePrompt } from '../../server/providers/support-agents/triage.js';
+import { followUpRequest } from '../../server/providers/support-agents/follow-up.js';
+import {
+  nextStepPrompt,
+  nextStepRequest,
+} from '../../server/providers/support-agents/next-step.js';
+import { readSkill } from '../../server/providers/support-agents/skills.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -33,7 +46,8 @@ const definitions = [
     file: 'ticket-summary.json',
     item: {
       title: 'E701',
-      description: 'Export fails.',
+      description:
+        'CSV export with error E701 blocks the complete finance team. Every accountant needs the full monthly export to prepare the close, but retries on another supported browser fail too. The customer has supplied the reproduction steps and is waiting for support to investigate.',
       conversation: [],
       expect: { mustSay: [['E701']] },
     },
@@ -89,14 +103,27 @@ const definitions = [
   },
 ];
 
+interface EvalDefinition {
+  name: string;
+  command: typeof AppCommand;
+  file: string;
+  item: Record<string, unknown>;
+  setExtra?: Record<string, unknown>;
+  good: string;
+  bad: string;
+}
+
 async function fixture(
-  definition: (typeof definitions)[number],
+  definition: EvalDefinition,
   failedAttempt = 4,
+  failureCode?: string,
 ) {
   const rootDir = await mkdtemp(join(tmpdir(), 'ticket-eval-'));
   cleanups.push(() => rm(rootDir, { recursive: true, force: true }));
   await mkdir(join(rootDir, 'ai/evals'), { recursive: true });
   const contents = JSON.stringify({
+    languages: { workingLanguage: 'en', customerLanguage: 'en' },
+    ...definition.setExtra,
     cases: ['first', 'second'].map((id) => ({ id, ...definition.item })),
   });
   await writeFile(join(rootDir, 'ai/evals', definition.file), contents);
@@ -125,6 +152,11 @@ async function fixture(
       gateway: {
         generate: async (request: Record<string, unknown>) => {
           requests.push(request);
+          if (failureCode)
+            throw Object.assign(
+              new Error('provider-secret-must-stay-private'),
+              { name: 'ModelError', code: failureCode },
+            );
           return {
             text:
               requests.length - 1 === failedAttempt
@@ -153,7 +185,7 @@ async function fixture(
         },
       }) as never,
   });
-  return { Bound, requests, contents };
+  return { Bound, requests, contents, database };
 }
 
 for (const definition of definitions) {
@@ -207,11 +239,20 @@ for (const definition of definitions) {
       );
       expect(requests[0]?.system).toContain('Look before you answer');
       expect(requests[0]).not.toHaveProperty('tools');
+      expect(requests[0]?.system).not.toContain(
+        "The team's working language is",
+      );
+    } else {
+      expect(requests[0]?.system).toContain(
+        definition.name === 'summary'
+          ? "The team's working language is English (`en`)."
+          : "The customer's language is English (`en`).",
+      );
     }
   });
 
   test(`${definition.name}: success returns reproducible metadata`, async () => {
-    const { Bound } = await fixture(definition, -1);
+    const { Bound, requests } = await fixture(definition, -1);
     const result = await runAppCommand(Bound, [
       '--runs',
       '3',
@@ -230,6 +271,32 @@ for (const definition of definitions) {
         skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
       },
     });
+    const skill = await readSkill(
+      definition.name === 'summary'
+        ? 'ticket-summary'
+        : definition.name === 'reply-draft'
+          ? 'reply-draft'
+          : 'ticket-assistant',
+    );
+    if (definition.name === 'summary') {
+      const request = await summaryFixtureRequest(
+        skill.text,
+        definition.item as never,
+      );
+      expect(requests[0]?.system).toBe(
+        agentRequestSystem(request.system, 'summary', 'en', 'en'),
+      );
+    }
+    if (definition.name === 'reply-draft') {
+      const request = draftRequest(
+        skill.text,
+        JSON.stringify(definition.item.ticket),
+        definition.item.sources as never,
+      );
+      expect(requests[0]?.system).toBe(
+        agentRequestSystem(request.system, 'draft', 'en', 'en'),
+      );
+    }
   });
 
   test(`${definition.name}: missing or malformed model makes no calls`, async () => {
@@ -251,6 +318,170 @@ for (const definition of definitions) {
     expect(requests).toEqual([]);
   });
 }
+
+const legacyDefinitions: EvalDefinition[] = [
+  {
+    name: 'triage',
+    command: EvalTriage,
+    file: 'ticket-triage.json',
+    setExtra: { tags: [] },
+    item: {
+      title: 'E701',
+      description: 'CSV export fails.',
+      expect: { priority: ['normal'], tags: [], allowedTags: [] },
+    },
+    good: JSON.stringify({
+      priority: 'normal',
+      tagIds: [],
+      reason: 'Export fails.',
+    }),
+    bad: '',
+  },
+  {
+    name: 'next-step',
+    command: EvalNextStep,
+    file: 'next-step.json',
+    item: {
+      state: {
+        ticket: {
+          title: 'E701',
+          description: 'CSV export fails.',
+          status: '新建',
+          waitingOnCustomer: false,
+          priority: 'normal',
+          hasOwner: true,
+          hoursUntilDue: 6,
+          hoursSinceCustomerWrote: 1,
+        },
+        conversation: [],
+        tasks: [],
+        approvals: [],
+        triageUndecided: false,
+        replyDraftWaiting: false,
+      },
+      expect: { first: ['askInfo'] },
+    },
+    good: JSON.stringify({
+      actions: [
+        { kind: 'askInfo', reason: 'Need details.', text: 'Which version?' },
+      ],
+    }),
+    bad: '',
+  },
+  {
+    name: 'follow-up',
+    command: EvalFollowUp,
+    file: 'follow-up.json',
+    item: {
+      customerLanguage: 'en',
+      conversation: ['CSV export fails.'],
+      task: { title: 'Fix CSV export', notes: ['Released 3.4.8.'] },
+      expect: { ready: true, mustSayAny: ['3.4.8'], language: 'en' },
+    },
+    good: JSON.stringify({ reply: 'Upgrade to 3.4.8.', ready: true }),
+    bad: '',
+  },
+];
+
+for (const definition of legacyDefinitions) {
+  test(`${definition.name}: the eval uses the product final assembly with frozen language`, async () => {
+    const { Bound, requests } = await fixture(definition, -1);
+    const run = await runAppCommand(Bound, [
+      '--runs',
+      '3',
+      '--model',
+      'fixture/model',
+      '--json',
+    ]);
+    expect(run.json()).toMatchObject({
+      ok: true,
+      result: {
+        passAll: 1,
+        languages: { workingLanguage: 'en', customerLanguage: 'en' },
+      },
+    });
+    expect(requests).toHaveLength(6);
+    const skillName =
+      definition.name === 'triage' ? 'ticket-triage' : definition.name;
+    const skill = await readSkill(skillName);
+    let request;
+    if (definition.name === 'triage')
+      request = triagePrompt(skill.text, [], definition.item as never);
+    else if (definition.name === 'next-step')
+      request = nextStepRequest(
+        skill.text,
+        nextStepPrompt(definition.item.state as never),
+      );
+    else
+      request = followUpRequest(skill.text, {
+        ticket: JSON.stringify({
+          title: 'CSV export fails.',
+          description: null,
+          conversation: [
+            { from: 'customerMessage', text: 'CSV export fails.' },
+          ],
+        }),
+        task: JSON.stringify(definition.item.task),
+      });
+    expect(requests[0]?.system).toBe(
+      agentRequestSystem(
+        request.system,
+        definition.name === 'next-step'
+          ? 'nextStep'
+          : definition.name === 'follow-up'
+            ? 'followUp'
+            : 'triage',
+        'en',
+        'en',
+      ),
+    );
+    expect(requests[0]?.maxOutputTokens).toBe(4000);
+  });
+}
+
+for (const definition of [...definitions, ...legacyDefinitions]) {
+  for (const code of ['config', 'auth', 'quota']) {
+    test(`${definition.name}: ${code} aborts without a quality score or provider message`, async () => {
+      const { Bound, requests } = await fixture(definition, -1, code);
+      const run = await runAppCommand(Bound, [
+        '--runs',
+        '3',
+        '--model',
+        'fixture/model',
+        '--json',
+      ]);
+      expect(run.exitCode).toBe(1);
+      expect(run.json()).toMatchObject({
+        ok: false,
+        error: {
+          code: 'EVAL_MODEL_UNAVAILABLE',
+          details: { status: 'unverified', failureCode: code },
+        },
+      });
+      expect(requests).toHaveLength(1);
+      expect(run.stdout).not.toContain('passAll');
+      expect(run.stdout).not.toContain('provider-secret');
+    });
+  }
+}
+
+test('short summary fixtures stop before a model call', async () => {
+  const definition = {
+    ...definitions[0]!,
+    item: { ...definitions[0]!.item, description: 'Too short.' },
+  };
+  const { Bound, requests } = await fixture(definition);
+  const run = await runAppCommand(Bound, [
+    '--model',
+    'fixture/model',
+    '--json',
+  ]);
+  expect(run.json()).toMatchObject({
+    ok: false,
+    error: { code: 'INVALID_EVAL_SET' },
+  });
+  expect(requests).toEqual([]);
+});
 
 test('summary fixtures read settled task notes and approval decisions through the product prompt builder', async () => {
   const set = JSON.parse(

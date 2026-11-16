@@ -7,6 +7,7 @@ import {
   type ReplyDraftExpectation,
 } from '../../server/providers/support-agents/eval.js';
 import { TicketEvalCommand, ticketEvalFlags } from './lib/ticket-eval.js';
+import type { EvalLanguages } from './lib/eval-context.js';
 
 export default class EvalReplyDraft extends TicketEvalCommand {
   static override summary =
@@ -18,6 +19,7 @@ export default class EvalReplyDraft extends TicketEvalCommand {
   override async run() {
     const { flags } = await this.parse(EvalReplyDraft);
     return this.evaluate<{
+      languages: EvalLanguages;
       cases: {
         id: string;
         ticket: Record<string, unknown>;
@@ -27,6 +29,7 @@ export default class EvalReplyDraft extends TicketEvalCommand {
     }>(flags, {
       file: 'reply-draft.json',
       skill: 'reply-draft',
+      capability: 'draft',
       prepare:
         async ({ skill }) =>
         async (item) => ({

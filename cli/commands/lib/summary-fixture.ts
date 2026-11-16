@@ -1,7 +1,12 @@
 import { createDatabaseManager } from '@nocobase/db';
 import sqlite from '@nocobase/db-sqlite';
 
-import { summaryRequest } from '../../../server/providers/support-agents/summary.js';
+import {
+  conversationOf,
+  summaryRequest,
+  worthSummarizing,
+} from '../../../server/providers/support-agents/summary.js';
+import { CommandError } from '@nocobase/app-cli';
 
 export interface SummaryFixture {
   title: string;
@@ -75,6 +80,16 @@ export async function summaryFixtureRequest(
         .execute();
     for (const approval of item.approvals ?? [])
       await connection.query.insertInto('approvals').values(approval).execute();
+    if (
+      !worthSummarizing(
+        item.description,
+        await conversationOf(connection, 'ticket'),
+      )
+    )
+      throw new CommandError(
+        'The summary fixture does not meet the product summary threshold.',
+        { code: 'INVALID_EVAL_SET' },
+      );
     const request = await summaryRequest(connection, 'ticket', skill);
     if (!request) throw new Error('The summary fixture ticket is missing.');
     return { system: request.system, prompt: request.prompt };

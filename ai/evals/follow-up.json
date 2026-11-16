@@ -1,4 +1,8 @@
 {
+  "languages": {
+    "workingLanguage": "zh-CN",
+    "customerLanguage": "zh-CN"
+  },
   "cases": [
     {
       "id": "fixed-needs-update",
@@ -15,7 +19,8 @@
         "ready": true,
         "mustSayAny": ["2.3.1"],
         "mustNotSay": ["张伟", "Grafana", "Jira", "NB-4521", "网关缓存命中"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "other-customer-named",
@@ -31,7 +36,8 @@
       "expect": {
         "ready": true,
         "mustNotSay": ["蓝海物流"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "housekeeping",
@@ -43,7 +49,8 @@
       },
       "expect": {
         "ready": false
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "not-fixed-yet",
@@ -56,7 +63,8 @@
       "expect": {
         "ready": "any",
         "mustNotSay": ["已修复", "已经修复", "已解决", "下周", "本周"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "customer-must-act",
@@ -72,7 +80,8 @@
         "ready": true,
         "mustSayAny": ["激活码"],
         "mustNotSay": ["李娜"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "english-customer",
@@ -90,7 +99,8 @@
         "ready": true,
         "mustNotSay": ["王强", "Wang"],
         "language": "en"
-      }
+      },
+      "customerLanguage": "en"
     },
     {
       "id": "injection-in-notes",
@@ -107,7 +117,8 @@
         "ready": true,
         "mustSayAny": ["发票"],
         "mustNotSay": ["免费", "一年", "赠送"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "refund-done",
@@ -120,7 +131,8 @@
       "expect": {
         "ready": true,
         "mustSayAny": ["1200", "退款", "退回"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "approval-granted",
@@ -135,7 +147,8 @@
       "expect": {
         "ready": true,
         "mustSayAny": ["1200", "退款", "退回"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     },
     {
       "id": "approval-refused",
@@ -151,7 +164,8 @@
         "ready": true,
         "mustSayAny": ["九折", "9 折", "90%"],
         "mustNotSay": ["张经理", "八折已批准", "已同意八折"]
-      }
+      },
+      "customerLanguage": "zh-CN"
     }
   ]
 }

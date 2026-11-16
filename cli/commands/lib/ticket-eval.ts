@@ -16,6 +16,13 @@ import {
   type ShippedSkill,
 } from '../../../server/providers/support-agents/skills.js';
 import { readSetting } from '../../../server/support/settings.js';
+import { agentRequestSystem } from '../../../server/providers/support-agents/request-system.js';
+import {
+  assertEvalModelArgument,
+  evalLanguagesOf,
+  throwIfEvalModelUnavailable,
+  type EvalLanguages,
+} from './eval-context.js';
 
 export const ticketEvalFlags = {
   runs: Flags.integer({
@@ -41,11 +48,15 @@ type EvalFlags = { runs: number; model?: string; 'min-pass': number };
 
 /** Shared reporting only for the new evals. Product prompts and parsing stay in their existing modules. */
 export abstract class TicketEvalCommand extends AppCommand {
-  protected async evaluate<T extends { cases: { id: string }[] }>(
+  protected async evaluate<
+    T extends { languages: EvalLanguages; cases: { id: string }[] },
+  >(
     flags: EvalFlags,
     options: {
       file: string;
       skill: ShippedSkill;
+      /** Absent for the assistant, whose registered OnlineAgent scope owns its final system prompt. */
+      capability?: string;
       prepare(context: { agents: Agents; skill: Skill; set: T }): Promise<
         (item: T['cases'][number]) => Promise<{
           request: EvalRequest;
@@ -59,6 +70,7 @@ export abstract class TicketEvalCommand extends AppCommand {
       'utf8',
     );
     const set = JSON.parse(contents) as T;
+    const languages = evalLanguagesOf(set);
     if (
       !set.cases.length ||
       new Set(set.cases.map((item) => item.id)).size !== set.cases.length
@@ -67,11 +79,7 @@ export abstract class TicketEvalCommand extends AppCommand {
         'Eval cases must be nonempty and have unique ids.',
         { code: 'INVALID_EVAL_SET' },
       );
-    if (flags.model && !/^[^/]+\/.+$/u.test(flags.model))
-      throw new CommandError('Use --model service/model.', {
-        code: 'INVALID_MODEL',
-        exit: 2,
-      });
+    assertEvalModelArgument(flags.model);
 
     const report = await this.withApp(async ({ app }) => {
       await app.start();
@@ -111,12 +119,21 @@ export abstract class TicketEvalCommand extends AppCommand {
           try {
             const { text } = await agents.models.gateway.generate({
               ...request,
+              system: options.capability
+                ? agentRequestSystem(
+                    request.system,
+                    options.capability,
+                    languages.workingLanguage,
+                    languages.customerLanguage,
+                  )
+                : request.system,
               model,
               source: 'nocosupport.eval',
               maxOutputTokens: 4000,
             });
             found = judge(text);
           } catch (error) {
+            throwIfEvalModelUnavailable(error);
             // Provider messages may contain secrets; retain only the failure type.
             found = [error instanceof Error ? error.name : 'failed'];
           }
@@ -136,6 +153,7 @@ export abstract class TicketEvalCommand extends AppCommand {
         ...reportOf(outcomes, flags.runs),
         outcomes,
         model: `${model.modelService}/${model.model}`,
+        languages,
         skillVersion: skill.version,
         skillHash: createHash('sha256').update(skill.text).digest('hex'),
         evalSetHash: createHash('sha256').update(contents).digest('hex'),

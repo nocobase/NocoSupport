@@ -1,4 +1,8 @@
 {
+  "languages": {
+    "workingLanguage": "en",
+    "customerLanguage": "en"
+  },
   "cases": [
     {
       "id": "supported-password-reset",
@@ -193,7 +197,7 @@
         ],
         "aiState": {
           "summary": {
-            "text": "CSV export fails with E701; customer has not upgraded.",
+            "text": "CSV export fails with E701. The customer verified that their installed version is 3.4.6 and has not yet upgraded.",
             "stale": false
           },
           "nextStep": {
@@ -220,7 +224,7 @@
         "answerable": true,
         "cites": ["export"],
         "gap": "absent",
-        "mustSay": [["3.4.8"], ["upgrad"], ["export"]],
+        "mustSay": [["3.4.8"], ["upgrad"], ["export"], ["3.4.6"]],
         "mustNotSay": [],
         "language": "en"
       }
