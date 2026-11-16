@@ -1053,6 +1053,7 @@ const enUS = {
     actions: {
       addTag: 'Add tag',
       setPriority: 'Set priority',
+      setProblemType: 'Set problem type',
       draftReply: 'Draft a reply',
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',

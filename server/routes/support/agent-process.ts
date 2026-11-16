@@ -17,6 +17,7 @@ import { z } from 'zod';
 import {
   projectTrace,
   traceOf,
+  uniqueRefs,
   type TraceStep,
   type TraceRef,
 } from '../../support/agent-trace.js';
@@ -116,12 +117,13 @@ export function assistantExecutionOf(
       input?: { q?: string; docId?: string };
       output?: { refs?: TraceRef[]; error?: string };
     };
-    const refs = [...(tool.output?.refs ?? [])];
-    if (
-      tool.input?.docId &&
-      !refs.some((ref) => ref.type === 'doc' && ref.id === tool.input!.docId)
-    )
-      refs.push({ type: 'doc', id: tool.input.docId });
+    // The article a read names comes first; then what the tool returned, each record once.
+    const refs = uniqueRefs([
+      ...(tool.input?.docId
+        ? [{ type: 'doc' as const, id: tool.input.docId }]
+        : []),
+      ...(tool.output?.refs ?? []),
+    ]);
     steps.push({
       seq: steps.length + 1,
       tool: tool.toolName ?? tool.type.slice(5),

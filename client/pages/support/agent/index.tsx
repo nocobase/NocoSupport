@@ -86,6 +86,7 @@ interface ActionStats {
   readonly action:
     | 'addTag'
     | 'setPriority'
+    | 'setProblemType'
     | 'draftReply'
     | 'customerReply'
     | 'followUpReply'

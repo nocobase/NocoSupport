@@ -7,6 +7,8 @@ import { findSources } from '../../server/providers/support-agents/draft.js';
 import { assistantExecutionOf } from '../../server/routes/support/agent-process.js';
 import {
   projectTrace,
+  traceRead,
+  type AgentTrace,
   type TraceStep,
 } from '../../server/support/agent-trace.js';
 
@@ -99,6 +101,42 @@ describe('assistant saved execution projection', () => {
     );
     expect(result.steps[15].status).toBe('failed');
     expect(result.steps.at(-1)?.refs).toEqual([{ type: 'doc', id: 'doc' }]);
+  });
+  it('lists each article of a step once, the one a read names first', () => {
+    const saved = history(
+      [
+        {
+          type: 'tool-support_search_knowledge',
+          state: 'output-available',
+          toolCallId: 'search',
+          input: { q: 'backup' },
+          // Two passages of one article, and another article.
+          output: {
+            refs: [
+              { type: 'doc', id: 'backup' },
+              { type: 'doc', id: 'upgrade' },
+              { type: 'doc', id: 'backup' },
+            ],
+          },
+        },
+        {
+          type: 'tool-support_read_article',
+          state: 'output-available',
+          toolCallId: 'read',
+          input: { docId: 'backup' },
+          output: { refs: [{ type: 'doc', id: 'backup' }] },
+        },
+      ],
+      'completed',
+    );
+    const result = assistantExecutionOf(saved, 'execution', false)!;
+    expect(result.steps.map((step) => step.refs)).toEqual([
+      [
+        { type: 'doc', id: 'backup' },
+        { type: 'doc', id: 'upgrade' },
+      ],
+      [{ type: 'doc', id: 'backup' }],
+    ]);
   });
   it('keeps a saved previous turn complete before a newer assistant snapshot exists', () => {
     const saved = history([{ type: 'text', text: 'previous' }], 'completed');
@@ -196,4 +234,26 @@ it('knowledge-search failure observation exposes a controlled code and rethrows 
   expect(start).toHaveBeenCalledWith('lookup');
   expect(failed).toHaveBeenCalledWith('unknown');
   expect(completed).not.toHaveBeenCalled();
+});
+
+it('records a queued run step with each record once', () => {
+  const trace: AgentTrace = {
+    instruction: { settingVersion: 1, backgroundIncluded: false },
+    steps: [],
+  };
+  const step = traceRead(trace, 'searchKnowledge', [
+    { type: 'doc', id: 'backup' },
+    { type: 'doc', id: 'backup' },
+    { type: 'entry', id: 'e1' },
+    { type: 'entry', id: 'e1' },
+  ]);
+  expect(step.refs).toEqual([
+    { type: 'doc', id: 'backup' },
+    { type: 'entry', id: 'e1' },
+  ]);
+  expect(trace.instruction).toMatchObject({
+    readFrom: 'e1',
+    readUpTo: 'e1',
+    entryCount: 1,
+  });
 });

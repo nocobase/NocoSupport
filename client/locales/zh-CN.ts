@@ -994,6 +994,7 @@ const zhCN: AppResource = {
     actions: {
       addTag: '加标签',
       setPriority: '设优先级',
+      setProblemType: '定问题类型',
       draftReply: '起草回复',
       customerReply: '客户 Agent 的回复',
       followUpReply: '跟进回复',

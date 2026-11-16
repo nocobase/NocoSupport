@@ -33,6 +33,20 @@ export interface AgentTrace {
   };
   steps: TraceStep[];
 }
+/**
+ * Each record once, in the order first met: a search can return several passages of one article, which the process
+ * shows as the article, not once per passage.
+ */
+export function uniqueRefs(refs: readonly TraceRef[]): TraceRef[] {
+  const seen = new Set<string>();
+  return refs.filter((ref) => {
+    const key = `${ref.type}:${ref.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export const traceOf = (value: unknown): AgentTrace | null =>
   parseJson<AgentTrace>(value) ?? null;
 
@@ -47,10 +61,10 @@ export function traceRead(
     tool,
     status: 'completed',
     ...(input ? { input } : {}),
-    refs,
+    refs: uniqueRefs(refs),
   };
   trace.steps.push(step);
-  const entries = refs.filter((ref) => ref.type === 'entry');
+  const entries = step.refs.filter((ref) => ref.type === 'entry');
   if (entries.length)
     Object.assign(trace.instruction, {
       readFrom: entries[0].id,
