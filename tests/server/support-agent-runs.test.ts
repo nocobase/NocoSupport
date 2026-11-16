@@ -194,6 +194,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     review: 'off',
     insights: 'on',
     nextStep: 'on',
+    investigation: 'off',
     translate: 'on',
     workingLanguage: 'zh-CN',
     customerTrust: { sample: 30, unchangedPercent: 90 },

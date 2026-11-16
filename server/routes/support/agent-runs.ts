@@ -251,9 +251,7 @@ const Insights = z
         }),
         runId: z.string().nullable(),
         trigger: z.string().nullable(),
-        authorizedBy: z
-          .object({ id: z.string(), name: z.string() })
-          .nullable(),
+        authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
         at: z.iso.datetime().nullable(),
         summary: z.string().nullable(),
         avoid: z.array(z.string()),
@@ -272,9 +270,7 @@ const Insights = z
         stale: z.boolean().meta({
           description: 'Entries came after its note.',
         }),
-        failure: z
-          .object({ runId: z.string(), code: z.string() })
-          .nullable(),
+        failure: z.object({ runId: z.string(), code: z.string() }).nullable(),
       })
       .meta({
         description:
@@ -1064,54 +1060,56 @@ export function agentRunRoutes(
       const { ticketId } = c.req.valid('param');
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
-      const [summary, pending, triage, reply, investigation] = await Promise.all([
-        service()
-          .skillVersion('ticket-summary')
-          .then((version) =>
-            summaryOf(
-              root(),
-              ticket,
-              values.enabled && values.summary === 'on',
-              version,
+      const [summary, pending, triage, reply, investigation] =
+        await Promise.all([
+          service()
+            .skillVersion('ticket-summary')
+            .then((version) =>
+              summaryOf(
+                root(),
+                ticket,
+                values.enabled && values.summary === 'on',
+                version,
+              ),
             ),
+          root()
+            .query.selectFrom('supportAgentSuggestions')
+            .selectAll()
+            .where('ticketId', '=', ticketId)
+            .where('status', '=', 'pending')
+            .where('action', 'not in', [
+              ...REPLY_ACTIONS,
+              'linkTask',
+              'requestApproval',
+            ])
+            .orderBy('id')
+            .execute(),
+          root()
+            .query.selectFrom('supportAgentRuns')
+            .select('id')
+            .where('ticketId', '=', ticketId)
+            .where('capability', '=', 'triage')
+            .where('status', 'in', ['queued', 'running'])
+            .limit(1)
+            .execute(),
+          values.enabled &&
+          (values.customerAgent === 'suggest' ||
+            values.customerAgent === 'auto')
+            ? root()
+                .query.selectFrom('supportAgentRuns')
+                .select(['id', 'status', 'result'])
+                .where('ticketId', '=', ticketId)
+                .where('capability', '=', 'reply')
+                .orderBy('supportAgentRuns.id', 'desc')
+                .limit(1)
+                .executeTakeFirst()
+            : Promise.resolve(undefined),
+          investigationOf(
+            root(),
+            ticket,
+            values.enabled && values.investigation === 'on',
           ),
-        root()
-          .query.selectFrom('supportAgentSuggestions')
-          .selectAll()
-          .where('ticketId', '=', ticketId)
-          .where('status', '=', 'pending')
-          .where('action', 'not in', [
-            ...REPLY_ACTIONS,
-            'linkTask',
-            'requestApproval',
-          ])
-          .orderBy('id')
-          .execute(),
-        root()
-          .query.selectFrom('supportAgentRuns')
-          .select('id')
-          .where('ticketId', '=', ticketId)
-          .where('capability', '=', 'triage')
-          .where('status', 'in', ['queued', 'running'])
-          .limit(1)
-          .execute(),
-        values.enabled &&
-        (values.customerAgent === 'suggest' || values.customerAgent === 'auto')
-          ? root()
-              .query.selectFrom('supportAgentRuns')
-              .select(['id', 'status', 'result'])
-              .where('ticketId', '=', ticketId)
-              .where('capability', '=', 'reply')
-              .orderBy('supportAgentRuns.id', 'desc')
-              .limit(1)
-              .executeTakeFirst()
-          : Promise.resolve(undefined),
-        investigationOf(
-          root(),
-          ticket,
-          values.enabled && values.investigation === 'on',
-        ),
-      ]);
+        ]);
       const nextStep = await nextStepOf(
         root(),
         ticket,
@@ -1853,8 +1851,7 @@ export function agentRunRoutes(
                         .investigationRunId,
                     ),
                     at:
-                      str((result.basis as Record<string, unknown>).at) ||
-                      null,
+                      str((result.basis as Record<string, unknown>).at) || null,
                   },
                 }
               : {}),

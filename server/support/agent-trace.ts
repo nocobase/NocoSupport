@@ -142,7 +142,9 @@ export async function projectTrace(
   }
   // An investigation's linked tasks, under the viewer's own task policy.
   const tasks = refs.filter((ref) => ref.type === 'task').map((ref) => ref.id);
-  const tasksPolicy = tasks.length ? await taskPolicy(authz, 'view') : undefined;
+  const tasksPolicy = tasks.length
+    ? await taskPolicy(authz, 'view')
+    : undefined;
   if (tasksPolicy) {
     const rows = await database
       .repository('tasks')

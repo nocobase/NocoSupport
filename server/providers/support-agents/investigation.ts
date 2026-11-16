@@ -217,7 +217,8 @@ export async function investigationMaterial(
         limit: MOST_TASKS,
       });
     tasks = rows.map((row, index) => {
-      const external = str(row.source) === 'external' || Boolean(row.externalUrl);
+      const external =
+        str(row.source) === 'external' || Boolean(row.externalUrl);
       return {
         ref: `K${index + 1}`,
         id: str(row.id),
@@ -251,7 +252,11 @@ export async function investigationMaterial(
             reason: tasks.length ? 'noLinkedIssue' : 'noAccess',
           }
         : failed.length === issues.length
-          ? { source: 'externalIssues', status: 'skipped', reason: 'syncFailed' }
+          ? {
+              source: 'externalIssues',
+              status: 'skipped',
+              reason: 'syncFailed',
+            }
           : {
               source: 'externalIssues',
               status: 'checked',
@@ -372,24 +377,28 @@ export function renderInvestigationNote(
         allowed.has(url) ? keep(`[${words}](${url})`) : words,
     )
     // Refs, alone or in a list: [A1], [T2, K1].
-    .replace(/\[((?:[ATK]\d{1,2})(?:\s*,\s*[ATK]\d{1,2})*)\]/gu, (whole, refs: string) => {
-      const parts = refs.split(/\s*,\s*/u).map((ref) => {
-        const item = byRef.get(ref);
-        if (!item) return null;
-        return item.url
-          ? keep(`[${item.title.replace(/[[\]]/gu, '')}](${item.url})`)
-          : item.title;
-      });
-      return parts.every((part) => part === null)
-        ? whole.replace(/[[\]]/gu, '')
-        : parts.filter(Boolean).join(', ');
-    });
+    .replace(
+      /\[((?:[ATK]\d{1,2})(?:\s*,\s*[ATK]\d{1,2})*)\]/gu,
+      (whole, refs: string) => {
+        const parts = refs.split(/\s*,\s*/u).map((ref) => {
+          const item = byRef.get(ref);
+          if (!item) return null;
+          return item.url
+            ? keep(`[${item.title.replace(/[[\]]/gu, '')}](${item.url})`)
+            : item.title;
+        });
+        return parts.every((part) => part === null)
+          ? whole.replace(/[[\]]/gu, '')
+          : parts.filter(Boolean).join(', ');
+      },
+    );
   text = text.replace(URL_PATTERN, (url) =>
     allowed.has(url) ? url : `\`${url}\``,
   );
   // eslint-disable-next-line no-control-regex
-  return text.replace(/\u0000(\d+)\u0000/gu, (_whole, index: string) =>
-    linked[Number(index)] ?? '',
+  return text.replace(
+    /\u0000(\d+)\u0000/gu,
+    (_whole, index: string) => linked[Number(index)] ?? '',
   );
 }
 
@@ -401,10 +410,10 @@ export function parseInvestigation(
   const parsed = Answer.safeParse(jsonOf(text));
   if (!parsed.success)
     throw new InvalidModelOutput('The answer has the wrong shape.');
-  const note = renderInvestigationNote(
-    parsed.data.note.trim(),
-    items,
-  ).slice(0, NOTE_CHARACTERS);
+  const note = renderInvestigationNote(parsed.data.note.trim(), items).slice(
+    0,
+    NOTE_CHARACTERS,
+  );
   const summary = parsed.data.summary.trim().slice(0, SUMMARY_CHARACTERS);
   if (!note || !summary)
     throw new InvalidModelOutput('The answer is missing its note or summary.');

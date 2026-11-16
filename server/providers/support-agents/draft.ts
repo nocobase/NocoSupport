@@ -56,7 +56,10 @@ export interface DraftResult {
   readonly gap: string | null;
   readonly citations: readonly Omit<DraftSource, 'excerpt'>[];
   /** The investigation the draft was written to agree with, when one was given to it up to date. */
-  readonly basis?: { readonly investigationRunId: string; readonly at: string | null };
+  readonly basis?: {
+    readonly investigationRunId: string;
+    readonly at: string | null;
+  };
 }
 
 const QUERY_RULES = `A colleague needs to answer a customer. Decide what to look up in the knowledge base first.
@@ -96,7 +99,10 @@ export async function draftSubject(
   readonly traceEntries: string[];
   readonly traceEntryCharacters: Record<string, number>;
   /** The investigation it was given, up to date: what a draft rests on besides its sources. */
-  readonly investigation: { readonly runId: string; readonly at: string | null } | null;
+  readonly investigation: {
+    readonly runId: string;
+    readonly at: string | null;
+  } | null;
 } | null> {
   const ticket = await connection.query
     .selectFrom('tickets')
