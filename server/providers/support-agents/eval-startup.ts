@@ -1,0 +1,153 @@
+import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { DatabaseConnection } from '@nocobase/db';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readSetting } from '../../support/settings.js';
+import {
+  assistantEval,
+  followUpEval,
+  nextStepEval,
+  replyDraftEval,
+  summaryEval,
+  triageEval,
+} from './eval-definitions.js';
+import {
+  loadEvaluation,
+  runEvaluation,
+  type EvalDefinition,
+  type EvalRunContext,
+} from './eval-runner.js';
+import type { EvalLanguages } from './eval-context.js';
+
+function entry<
+  T extends { languages: EvalLanguages; cases: readonly { id: string }[] },
+>(name: string, definition: EvalDefinition<T>) {
+  return {
+    name,
+    load: (rootDir: string, agents: Agents, connection: DatabaseConnection) =>
+      loadEvaluation(rootDir, definition, agents, connection),
+    run: (context: EvalRunContext) => runEvaluation(context, definition),
+  };
+}
+export const startupEvaluations = [
+  entry('triage', triageEval),
+  entry('summary', summaryEval),
+  entry('next-step', nextStepEval),
+  entry('reply-draft', replyDraftEval),
+  entry('assistant', assistantEval),
+  entry('follow-up', followUpEval),
+];
+
+export function parseStartupEvaluation(value: string) {
+  if (value === '' || value === 'off') return { mode: 'off' } as const;
+  if (value === 'probe') return { mode: 'probe' } as const;
+  const match =
+    /^run=([A-Za-z0-9_-]{1,64});runs=([1-9]|10);model=([^/\s;]+\/[^\s;]+);sets=all$/u.exec(
+      value,
+    );
+  if (!match) throw new Error('INVALID_EVAL_STARTUP');
+  const model = match[3];
+  const at = model.indexOf('/');
+  return {
+    mode: 'run',
+    id: match[1],
+    runs: Number(match[2]),
+    model: { modelService: model.slice(0, at), model: model.slice(at + 1) },
+  } as const;
+}
+
+type Log = (data: Record<string, unknown>, event: string) => void;
+/** One attempt per provider lifetime. Restart/redeploy starts a fresh attempt; no durable run markers. */
+export class StartupEvaluation {
+  private started = false;
+  async start(
+    value: string,
+    deps: {
+      agents: Agents;
+      connection: DatabaseConnection;
+      log: Log;
+      rootDir?: string;
+    },
+  ) {
+    if (this.started || !value || value === 'off') return;
+    this.started = true;
+    let id = 'probe';
+    let phase = 'configuration';
+    try {
+      const options = parseStartupEvaluation(value);
+      if (options.mode === 'off') return;
+      if (options.mode === 'run') id = options.id;
+      const rootDir =
+        deps.rootDir ??
+        join(dirname(fileURLToPath(import.meta.url)), '../../..');
+      // Catalog only reads the application's stored enabled models; it never discovers or checks with a provider.
+      phase = 'catalog';
+      const catalog = await deps.agents.models.gateway.catalog('chat');
+      const setting = await readSetting(deps.connection, 'agent');
+      phase = 'fixtures';
+      const evaluations = [];
+      for (const evaluation of startupEvaluations) {
+        const loaded = await evaluation.load(
+          rootDir,
+          deps.agents,
+          deps.connection,
+        );
+        evaluations.push({ name: evaluation.name, ...loaded.metadata });
+      }
+      deps.log(
+        {
+          id,
+          mode: options.mode,
+          agentModel: setting.values.model,
+          catalog,
+          evaluations,
+          modelCalls: 0,
+        },
+        'support-eval-catalog',
+      );
+      if (options.mode === 'probe') {
+        deps.log({ id, mode: 'probe', modelCalls: 0 }, 'support-eval-done');
+        return;
+      }
+      const offered = catalog.services.some(
+        (service) =>
+          service.name === options.model.modelService &&
+          service.models.some((model) => model.value === options.model.model),
+      );
+      if (!offered) throw new Error('EVAL_MODEL_NOT_OFFERED');
+      phase = 'generation';
+      for (const evaluation of startupEvaluations) {
+        const report = await evaluation.run({
+          rootDir,
+          agents: deps.agents,
+          connection: deps.connection,
+          model: options.model,
+          runs: options.runs,
+        });
+        // Keep log entries bounded, with no raw model responses; retain each attempt's local judgment.
+        const { outcomes, ...summary } = report;
+        deps.log(
+          { id, evaluation: evaluation.name, report: summary },
+          'support-eval-report',
+        );
+        for (const outcome of outcomes)
+          deps.log(
+            { id, evaluation: evaluation.name, outcome },
+            'support-eval-case',
+          );
+      }
+      deps.log({ id, mode: 'run' }, 'support-eval-done');
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      const failureCode =
+        code === 'EVAL_MODEL_UNAVAILABLE' || code === 'INVALID_EVAL_SET'
+          ? code
+          : 'evaluation-failed';
+      // Provider/configuration messages can contain credentials. No raw error or stack enters operator logs.
+      deps.log(
+        { id, phase, status: 'unverified', reason: failureCode },
+        'support-eval-failed',
+      );
+    }
+  }
+}

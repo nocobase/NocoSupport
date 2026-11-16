@@ -1,14 +1,5 @@
-import {
-  judgeText,
-  type TextExpectation,
-} from '../../server/providers/support-agents/eval.js';
-import { parseSummary } from '../../server/providers/support-agents/summary.js';
-import {
-  summaryFixtureRequest,
-  type SummaryFixture,
-} from './lib/summary-fixture.js';
 import { TicketEvalCommand, ticketEvalFlags } from './lib/ticket-eval.js';
-import type { EvalLanguages } from './lib/eval-context.js';
+import { summaryEval } from '../../server/providers/support-agents/eval-definitions.js';
 
 export default class EvalSummary extends TicketEvalCommand {
   static override summary =
@@ -19,19 +10,6 @@ export default class EvalSummary extends TicketEvalCommand {
 
   override async run() {
     const { flags } = await this.parse(EvalSummary);
-    return this.evaluate<{
-      languages: EvalLanguages;
-      cases: (SummaryFixture & { id: string; expect: TextExpectation })[];
-    }>(flags, {
-      file: 'ticket-summary.json',
-      skill: 'ticket-summary',
-      capability: 'summary',
-      prepare:
-        async ({ skill }) =>
-        async (item) => ({
-          request: await summaryFixtureRequest(skill.text, item),
-          judge: (text) => judgeText(parseSummary(text).text, item.expect),
-        }),
-    });
+    return this.evaluate(flags, summaryEval);
   }
 }

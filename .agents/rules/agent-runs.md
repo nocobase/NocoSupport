@@ -83,3 +83,15 @@ Add it to `AGENT_CAPABILITIES`, branch in `prepare`, give it a name under `agent
 `tests/server/fixtures/fake-model.ts` is a chat model on this machine speaking OpenAI's API, so tests go through the real gateway without a key or a charge. A server test creates a service pointing at it and calls `drain` with a later time to get past retry waits.
 
 A test of the card or the routes never needs a real model. A new table that hangs off a ticket also belongs in `deleteTicket` and in the demo removal (`.agents/rules/demo-data.md`). Demo tickets pass `agents: false`.
+
+## Evaluating an embedded test installation
+
+`SUPPORT_EVAL_ON_START` (`supportEvals.onStart`) is `off` by default. Only an operator deploying an authorized test installation should enable it. The provider loads the evaluation modules in the background after startup; normal requests, queue claims and Agent runs gain no queries or writes. CLI commands and this entry share `eval-definitions.ts` and `eval-runner.ts`; fixtures and judgments stay identical.
+
+- `probe` reads the local chat catalog, Agent model selection, and six skill/set hashes, then logs `support-eval-catalog` and `support-eval-done` with zero model calls. It does not check a provider connection or reveal service endpoints, keys or raw model responses.
+- `run=<id>;runs=3;model=<service/model>;sets=all` runs all six sets serially on that explicit offered model. The 54 cases cost 162 generation calls at three attempts, without model judging. Reports use `support-eval-report`, individual attempt judgments use `support-eval-case`, and successful completion uses `support-eval-done`. Installation/model failures end with `support-eval-failed` and leave the run unverified; earlier completed reports are partial results.
+- There is only an in-memory guard for the current provider instance: every restart, host recycle or redeployment can repeat charged calls. There are no persistent markers, migrations, retry/resume or automatic cleanup. Do not run CLI evaluations while startup evaluation is enabled.
+- After a probe or completed/failed evaluation, set the variable to `off` and redeploy the same release to apply it; an environment edit alone does not change the running instance. Confirm the new deployment is running and emits no evaluation entries. Before a deliberate rerun, first return to `off`, then set a new descriptive id and redeploy; it reruns all cases from the beginning. Do not restart an enabled evaluation installation casually.
+- Keep the application's database, storage and encryption configuration across deployments. If the probe cannot see the previously configured models, return to `off`, roll back the previous release and report the missing configuration before any real calls.
+
+Read reports through the platform's application log command. Full provider errors and model response text must never be logged by this entry. A probe verifies stored catalog retention, not model connectivity or answer quality.
