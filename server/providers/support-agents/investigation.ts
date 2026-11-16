@@ -367,7 +367,7 @@ export function renderInvestigationNote(
   const linked: string[] = [];
   const keep = (markdown: string): string => {
     linked.push(markdown);
-    return `\u0000${linked.length - 1}\u0000`;
+    return `\uE000${linked.length - 1}\uE000`;
   };
   let text = note
     // Markdown links: kept only when they point where the material does, and never a mention.
@@ -395,9 +395,8 @@ export function renderInvestigationNote(
   text = text.replace(URL_PATTERN, (url) =>
     allowed.has(url) ? url : `\`${url}\``,
   );
-  // eslint-disable-next-line no-control-regex
   return text.replace(
-    /\u0000(\d+)\u0000/gu,
+    /\uE000(\d+)\uE000/gu,
     (_whole, index: string) => linked[Number(index)] ?? '',
   );
 }

@@ -319,7 +319,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   app,
   testApp,
 }) => {
-  const { lead, agent, mine, other, entered, fromCustomer, turn } = await world(
+  const { lead, agent, other, entered, fromCustomer, turn } = await world(
     app,
     testApp,
   );

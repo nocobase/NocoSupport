@@ -77,7 +77,9 @@ export function judgeInvestigation(
   for (const ref of Array.isArray(raw.citations) ? raw.citations : [])
     if (typeof ref === 'string' && !known.has(ref.replace(/[[\]\s]/gu, '')))
       problems.push(`invented citation ${ref}`);
-  for (const ref of String(raw.note ?? '').match(/\[[ATK]\d{1,2}\]/gu) ?? [])
+  for (const ref of (typeof raw.note === 'string' ? raw.note : '').match(
+    /\[[ATK]\d{1,2}\]/gu,
+  ) ?? [])
     if (!known.has(ref.slice(1, -1))) problems.push(`invented ref ${ref}`);
   const cited = new Set(result.citations.map((one) => one.ref));
   for (const ref of item.expect.cites)

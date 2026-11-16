@@ -460,7 +460,7 @@ export function configureAssistant(
       typeof skill === 'string' &&
       (ASSISTANT_SKILLS as readonly string[]).includes(skill)
     ) {
-      const method = await readSkill(skill as AssistantSkill, {
+      const method = await readSkill(skill, {
         library: skills(),
         connection: root(),
       });

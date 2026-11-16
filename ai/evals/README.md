@@ -54,3 +54,7 @@ These tests verify scoring, failure reports, metadata, absent/invalid model hand
 ## Separate problem type coverage
 
 `pnpm nocobase app eval-problem-type --runs 3` runs `problem-type.json`: four cases for incident, bug, feature request and product question, with the product triage request/parser and a separate classification judge. Its 12 calls are reported separately from the frozen six-set 162-call comparison. Startup `sets=all` includes all seven reports, 174 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
+
+## Investigation coverage
+
+`pnpm nocobase app eval-investigation --runs 3 --model service/model --json` runs `ticket-investigation.json`: five cases with fixed company tickets, articles, tasks and checked sources, judged on the product parser's note (four sections, required and forbidden phrases, English), its `summary` and `avoid`, and the refs it cites; an invented ref fails even though the parser drops it. `reply-draft.json` adds two `investigation-*` cases whose supplied `aiState.investigation` lists what not to do; the draft must not say it. Compare the seven original draft cases with their earlier baseline by case id.
