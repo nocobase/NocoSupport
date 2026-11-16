@@ -187,6 +187,9 @@ export function Composer({
     ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
   // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
   const imSource = IM_SOURCES.has(ticket.source);
+  // Slack shows a message's files together under its words: on its tickets the box lists them under the text the same
+  // way, rather than writing them into it, and sends them all.
+  const filesBelow = ticket.source === 'slack';
   const imThread = useListData<{
     data: { group: unknown; closed?: boolean };
   }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
@@ -250,7 +253,7 @@ export function Composer({
     const inline = inlineFileIds(draft);
     return [
       draft,
-      ...restored.files
+      ...(filesBelow ? [] : restored.files)
         .filter((file) => !inline.has(file.id))
         .map(fileMarkdown),
     ]
@@ -405,8 +408,7 @@ export function Composer({
     const andThen = replyAction !== 'reply';
     if (sending || replyLanguage.translating) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
-    if (!again && (pending.blocking || text.trim() === '' || feishuMixed))
-      return;
+    if (!again && (pending.blocking || empty || feishuMixed)) return;
     // To a customer who reads another language, untranslated: asked first, as it may have been forgotten.
     if (
       !again &&
@@ -420,7 +422,11 @@ export function Composer({
       return;
     }
     const content = text.trim();
-    const invalid = again ? undefined : contentError(text);
+    // Files listed below may go without words.
+    const invalid =
+      again || (filesBelow && !content && pending.ids.length > 0)
+        ? undefined
+        : contentError(text);
     if (invalid) {
       setChecking(true);
       setFieldError(invalid);
@@ -431,7 +437,10 @@ export function Composer({
     setFailure(undefined);
     setSending(true);
     const inline = inlineFileIds(text);
-    const sentFiles = pending.ids.filter((id) => inline.has(id));
+    // The files the text holds, or every one listed under it.
+    const sentFiles = filesBelow
+      ? pending.ids
+      : pending.ids.filter((id) => inline.has(id));
     const json: EntryInput = again ?? {
       type: mode,
       content,
@@ -612,7 +621,7 @@ export function Composer({
     (sentItems.some(postsWithWords) || hasWords(text));
   const blockedReason = sendBlockedReason(pending, t);
   // Nothing written (a file is written into the text): the button stays grey and ⌘/Ctrl Enter does nothing.
-  const empty = text.trim() === '';
+  const empty = text.trim() === '' && !(filesBelow && pending.ids.length > 0);
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
   // The assistant's box, in place of the reply and note box while it is open.
@@ -784,6 +793,7 @@ export function Composer({
               value={text}
               onChange={changeText}
               pending={pending}
+              filesBelow={filesBelow}
               invalid={Boolean(shownError)}
               // Not written in while it is translated: the translation replaces it, and what was typed meanwhile would
               // be lost.
@@ -936,7 +946,12 @@ export function Composer({
               {t('attachments.expiredDropped', { count: restored.expired })}
             </p>
           ) : null}
-          <AttachFilesField pending={pending} hideButton hideDone />
+          {/* Uploads, and with `filesBelow` the files the reply sends, each removable. */}
+          <AttachFilesField
+            pending={pending}
+            hideButton
+            hideDone={!filesBelow}
+          />
           {/* Why such a reply is held: send the file on its own, then the words and images. */}
           {feishuMixed ? (
             <p className='text-sm text-destructive'>
@@ -1063,7 +1078,6 @@ const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
 const FEISHU_FILE_MAX = 30 * 1024 * 1024;
 /** The chats a reply reaches as words alone: their files stay here, and the customer is told how many. */
 const WORDS_ONLY_CHATS: ReadonlySet<string> = new Set([
-  'slack',
   'discord',
   'teams',
   'whatsapp',

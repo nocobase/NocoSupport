@@ -185,15 +185,44 @@ describe('composer files', () => {
     expect(hint()).not.toBeInTheDocument();
   });
 
-  it('warns before a reply sends files to a chat that takes none', async () => {
+  it('lists a Slack reply’s files under its text, as Slack shows them, and sends them with or without words', async () => {
     const user = userEvent.setup();
     await renderComposer(undefined, false, {
       ...ticket,
       source: 'slack',
     } as TicketDetail);
-    const warning = () =>
+    await user.upload(input(), file('log.txt'));
+    // Listed under the text, not written into it, and nothing said of files not going.
+    await waitFor(() => expect(screen.getByText('log.txt')).toBeVisible());
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+    expect(
       screen.queryByText(
         enUS.tickets.composer.chatTakesNoFiles.replace('{{channel}}', 'Slack'),
+      ),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
+    );
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.json).toMatchObject({
+      type: 'reply',
+      content: '',
+      fileIds: [expect.stringMatching(/^upload-/u)],
+    });
+  });
+
+  it('warns before a reply sends files to a chat that takes none', async () => {
+    const user = userEvent.setup();
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'discord',
+    } as TicketDetail);
+    const warning = () =>
+      screen.queryByText(
+        enUS.tickets.composer.chatTakesNoFiles.replace(
+          '{{channel}}',
+          'Discord',
+        ),
       );
     expect(warning()).not.toBeInTheDocument();
     await user.upload(input(), file('log.txt'));

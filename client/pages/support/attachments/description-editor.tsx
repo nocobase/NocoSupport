@@ -79,7 +79,12 @@ class Live {
   setAdd(add: PendingFiles['addAll'] | undefined): void {
     this.#add = add;
   }
-  /** Uploads each file and puts it at the caret, or where it was dropped, once it has. */
+  #below = false;
+  /** Files listed under the text rather than written into it (`filesBelow`). */
+  setBelow(below: boolean): void {
+    this.#below = below;
+  }
+  /** Uploads each file and puts it at the caret, or where it was dropped, once it has; or only uploads it, when below. */
   insert(editor: Editor, files: readonly File[], at?: number): void {
     if (!this.#add) {
       if (files.length > 0) this.#refuse?.();
@@ -89,6 +94,7 @@ class Live {
       void upload.then((record) => {
         if (!record) return;
         this.know([record]);
+        if (this.#below) return;
         const chain = editor.chain().focus();
         (at === undefined
           ? chain.insertContent(fileContent(record))
@@ -126,6 +132,7 @@ export function DescriptionEditor({
   className,
   ref,
   filesRefused,
+  filesBelow = false,
   onMentionSearch,
   mentionPlacement,
   footer,
@@ -153,6 +160,11 @@ export function DescriptionEditor({
   readonly ref?: Ref<DescriptionEditorHandle>;
   /** Said when files are dropped or pasted on an editor that takes none, such as a new GitHub issue's. */
   readonly filesRefused?: string;
+  /**
+   * Files listed under the text, as the uploads beside it, rather than written into it: for a reply to a chat that shows
+   * a message's files together under its words (Slack), so the box reads as the customer will see it.
+   */
+  readonly filesBelow?: boolean;
   /** Colleagues for `@`, written as mention links (`rich-text-markdown.ts`); without it `@` opens nothing. */
   readonly onMentionSearch?: (
     query: string,
@@ -216,13 +228,19 @@ export function DescriptionEditor({
       return;
     }
     live.setAdd((files) => {
-      const inline = inlineFileIds(valueRef.current);
-      for (const item of heldItemsRef.current)
-        if (item.status === 'done' && !inline.has(item.record?.id ?? ''))
-          remove(item.key);
+      // Listed below the text, an upload stays whether or not the text names it.
+      if (!filesBelow) {
+        const inline = inlineFileIds(valueRef.current);
+        for (const item of heldItemsRef.current)
+          if (item.status === 'done' && !inline.has(item.record?.id ?? ''))
+            remove(item.key);
+      }
       return add(files);
     });
-  }, [live, add, remove]);
+  }, [live, add, remove, filesBelow]);
+  useEffect(() => {
+    live.setBelow(filesBelow);
+  }, [live, filesBelow]);
 
   // Before the editor's effects read a new value, so what it draws can be found.
   const heldFiles = held.map((file) => file.id).join(' ');
