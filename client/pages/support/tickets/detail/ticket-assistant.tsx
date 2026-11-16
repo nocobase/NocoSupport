@@ -1,9 +1,15 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, SparklesIcon, SquareIcon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  CornerDownRightIcon,
+  SquareIcon,
+  XIcon,
+} from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 
 import { Markdown } from '#components/markdown';
+import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
@@ -32,6 +38,12 @@ interface AssistantView {
   }[];
 }
 
+/** An earlier agent output the next question follows up on, as the panel names it. */
+export interface FollowUpTarget {
+  readonly runId: string;
+  readonly label: string;
+}
+
 const POLL_MS = 1500;
 /** Ways to begin, offered before anything is asked; each is asked as it reads. */
 const SUGGESTED = ['nextStep', 'history', 'knowledge', 'note'] as const;
@@ -43,26 +55,48 @@ const TOOL_NAMES = [
   'support_add_note',
   'support_add_tags',
 ] as const;
+/** The methods a question may follow, typed as `/name`: the server offers these and no others. */
+const ASSISTANT_SKILLS = [
+  'ticket-investigation',
+  'ticket-summary',
+  'next-step',
+  'reply-draft',
+] as const;
+type AssistantSkill = (typeof ASSISTANT_SKILLS)[number];
+
+/** `/name rest`: a method typed in front of the question, when it is one on offer. */
+function typedSkill(
+  text: string,
+): { skill: AssistantSkill; rest: string } | null {
+  const match = /^\/([a-z-]+)(?:\s+([\s\S]*))?$/u.exec(text.trim());
+  const skill = ASSISTANT_SKILLS.find((name) => name === match?.[1]);
+  return skill ? { skill, rest: (match?.[2] ?? '').trim() } : null;
+}
 
 /**
- * The colleague's own conversation with the assistant about this ticket, opened at the foot of the conversation where a
- * reply or a note is written. It reads and notes things as them, and shows which tools it used. It cannot reach the
- * customer: what it drafts here is for them to use.
+ * The colleague's own conversation with the assistant about this ticket, at the foot of the assistant panel. It reads
+ * and notes things as them, and shows which tools it used. A question may follow up on an output above it, or follow a
+ * method typed as `/name`; either lasts that one question. It cannot reach the customer.
  */
-export function TicketAssistantPanel({
+export function AssistantConversation({
   ticketId,
   onChanged,
-  onClose,
+  followUp,
+  onFollowUpDone,
 }: {
   readonly ticketId: string;
   /** It may have written a note or a tag: the page reads the ticket again. */
   readonly onChanged: () => void;
-  readonly onClose: () => void;
+  /** An output above that the next question is about, chosen with its Follow up. */
+  readonly followUp?: FollowUpTarget | null;
+  /** The follow-up was asked, or set aside. */
+  readonly onFollowUpDone?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const [text, setText] = useState('');
+  const [skill, setSkill] = useState<AssistantSkill | null>(null);
   const [sending, setSending] = useState(false);
   const path = `tickets/${encodeURIComponent(ticketId)}/assistant`;
   const { data, error, reload } = useListData<{ data: AssistantView }>(path, {
@@ -73,10 +107,11 @@ export function TicketAssistantPanel({
   const logRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
 
-  // Opened to ask: the caret is in the box.
+  // Chosen to follow up: the caret goes to the box to ask.
+  const followUpRunId = followUp?.runId;
   useEffect(() => {
-    boxRef.current?.focus();
-  }, []);
+    if (followUpRunId) boxRef.current?.focus();
+  }, [followUpRunId]);
 
   useEffect(() => {
     if (!running) return;
@@ -96,17 +131,35 @@ export function TicketAssistantPanel({
     if (count && log) log.scrollTop = log.scrollHeight;
   }, [count, running]);
 
+  // `/` and the start of a name: the methods it could be, to choose from.
+  const typing = /^\/[a-z-]*$/u.exec(text) ? text.slice(1) : null;
+  const offered =
+    typing === null || skill
+      ? []
+      : ASSISTANT_SKILLS.filter((name) => name.startsWith(typing));
+
   const ask = async (asked: string = text): Promise<void> => {
-    const question = asked.trim();
+    const typed = typedSkill(asked);
+    const chosen = typed?.skill ?? skill;
+    // A method alone asks it to do what the method says.
+    const question =
+      (typed ? typed.rest : asked.trim()) ||
+      (chosen ? t(`ticketAgent.skills.${chosen}.ask`) : '');
     if (!question || sending || running) return;
     setSending(true);
     try {
       await api.request({
         path: `${path}/messages`,
         method: 'POST',
-        json: { text: question },
+        json: {
+          text: question,
+          ...(followUp ? { runId: followUp.runId } : {}),
+          ...(chosen ? { skill: chosen } : {}),
+        },
       });
       setText('');
+      setSkill(null);
+      onFollowUpDone?.();
     } catch (failure: unknown) {
       toaster.show({
         type: 'error',
@@ -134,61 +187,30 @@ export function TicketAssistantPanel({
       : name;
 
   return (
-    // Drawn as the reply and note box is, where it opens: the conversation stays above, to read while asking about it.
-    <section
-      aria-label={t('ticketAgent.assistantTitle')}
-      className='flex flex-col gap-3 rounded-lg border bg-card p-4 text-sm shadow-md shadow-foreground/5'
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
-      }}
-    >
-      {/* As the reply and note box heads itself: what it is, and in a word who sees it. */}
-      <header className='flex items-start justify-between gap-2'>
-        <h2 className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium'>
-          <SparklesIcon
-            aria-hidden='true'
-            className='size-4 shrink-0 text-(--ai)'
-          />
-          <span className='shrink-0'>{t('ticketAgent.assistantTitle')}</span>
-          {/* What it does, on the next line when the title leaves no room. */}
-          <span className='text-xs font-normal text-muted-foreground'>
-            {t('ticketAgent.assistantHint')}
-          </span>
-        </h2>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          aria-label={t('ticketAgent.assistantClose')}
-          title={t('ticketAgent.assistantClose')}
-          onClick={onClose}
-        >
-          <XIcon />
-        </Button>
-      </header>
+    <div className='flex flex-col gap-3 text-sm'>
       {/* Before anything is asked: a few ways to begin. */}
-      {view && !error && !count && !running ? (
-        <div className='flex flex-col gap-2'>
-          <ul className='flex flex-col items-start gap-1.5'>
-            {SUGGESTED.map((key) => (
-              <li key={key}>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className='h-auto py-1 text-left whitespace-normal'
-                  disabled={sending}
-                  onClick={() => void ask(t(`ticketAgent.suggested.${key}`))}
-                >
-                  {t(`ticketAgent.suggested.${key}`)}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {view && !error && !count && !running && !followUp ? (
+        <ul className='flex flex-col items-start gap-1.5'>
+          {SUGGESTED.map((key) => (
+            <li key={key}>
+              <Button
+                variant='outline'
+                size='sm'
+                className='h-auto py-1 text-left whitespace-normal'
+                disabled={sending}
+                onClick={() => void ask(t(`ticketAgent.suggested.${key}`))}
+              >
+                {t(`ticketAgent.suggested.${key}`)}
+              </Button>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {error || count || running ? (
         <div
           ref={logRef}
           role='log'
+          aria-label={t('ticketAgent.assistantTitle')}
           aria-busy={running}
           className='flex max-h-[45vh] min-h-0 flex-col gap-3 overflow-y-auto'
         >
@@ -254,12 +276,48 @@ export function TicketAssistantPanel({
           void ask();
         }}
       >
+        {/* What this one question carries besides its words: an output it follows up on, a method chosen. */}
+        {followUp || skill ? (
+          <div className='flex flex-wrap items-center gap-1.5'>
+            {followUp ? (
+              <Badge variant='secondary' className='gap-1'>
+                <CornerDownRightIcon aria-hidden />
+                {t('ticketAgent.followingUp', { name: followUp.label })}
+                <button
+                  type='button'
+                  className='rounded-sm hover:text-primary'
+                  aria-label={t('ticketAgent.followUpClear')}
+                  title={t('ticketAgent.followUpClear')}
+                  onClick={() => onFollowUpDone?.()}
+                >
+                  <XIcon className='size-3' />
+                </button>
+              </Badge>
+            ) : null}
+            {skill ? (
+              <Badge variant='secondary' className='gap-1'>
+                /{skill}
+                <button
+                  type='button'
+                  className='rounded-sm hover:text-primary'
+                  aria-label={t('ticketAgent.skillClear')}
+                  title={t('ticketAgent.skillClear')}
+                  onClick={() => setSkill(null)}
+                >
+                  <XIcon className='size-3' />
+                </button>
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
         <Textarea
           ref={boxRef}
           aria-label={t('ticketAgent.assistantPlaceholder')}
           placeholder={t('ticketAgent.assistantPlaceholder')}
           value={text}
           maxLength={4000}
+          className='min-h-16'
+          aria-describedby={`${ticketId}-skill-hint`}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (
@@ -268,83 +326,71 @@ export function TicketAssistantPanel({
               !event.nativeEvent.isComposing
             ) {
               event.preventDefault();
+              // Choosing the one method the name leaves, as a menu would.
+              if (offered.length === 1) {
+                setSkill(offered[0]);
+                setText('');
+                return;
+              }
               void ask();
             }
           }}
         />
-        <div className='flex justify-end gap-2'>
-          {running ? (
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => void stop()}
-            >
-              <SquareIcon data-icon='inline-start' />
-              {t('ticketAgent.assistantStop')}
-            </Button>
-          ) : null}
-          <Button
-            type='submit'
-            size='sm'
-            disabled={!text.trim() || sending || running}
+        {offered.length ? (
+          <ul
+            aria-label={t('ticketAgent.skillsTitle')}
+            className='flex flex-col gap-0.5 rounded-md border bg-popover p-1 shadow-sm'
           >
-            {sending ? <Spinner data-icon='inline-start' /> : null}
-            {t('ticketAgent.assistantSend')}
-          </Button>
+            {offered.map((name) => (
+              <li key={name}>
+                <button
+                  type='button'
+                  className='flex w-full flex-col items-start rounded-sm px-2 py-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+                  onClick={() => {
+                    setSkill(name);
+                    setText('');
+                    boxRef.current?.focus();
+                  }}
+                >
+                  <span className='font-mono text-xs'>/{name}</span>
+                  <span className='text-xs text-muted-foreground'>
+                    {t(`ticketAgent.skills.${name}.description`)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className='flex items-center justify-between gap-2'>
+          <p
+            id={`${ticketId}-skill-hint`}
+            className='text-xs text-muted-foreground'
+          >
+            {t('ticketAgent.skillHint')}
+          </p>
+          <div className='flex shrink-0 gap-2'>
+            {running ? (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => void stop()}
+              >
+                <SquareIcon data-icon='inline-start' />
+                {t('ticketAgent.assistantStop')}
+              </Button>
+            ) : null}
+            <Button
+              type='submit'
+              size='sm'
+              disabled={(!text.trim() && !skill) || sending || running}
+            >
+              {sending ? <Spinner data-icon='inline-start' /> : null}
+              {t('ticketAgent.assistantSend')}
+            </Button>
+          </div>
         </div>
       </form>
-    </section>
-  );
-}
-
-/** The button that opens it, drawn as the composer's Reply and Note are, beside them. */
-export function AskAssistantButton({
-  open,
-  onClick,
-}: {
-  readonly open: boolean;
-  readonly onClick: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <Button
-      variant='outline'
-      aria-expanded={open}
-      aria-label={t('ticketAgent.ask')}
-      className={cn(
-        'min-w-0 shrink shadow-md shadow-foreground/5',
-        open && 'bg-tint',
-      )}
-      onClick={onClick}
-    >
-      <SparklesIcon data-icon='inline-start' className='text-(--ai)' />
-      <span className='truncate'>{t('ticketAgent.ask')}</span>
-    </Button>
-  );
-}
-
-/** For whoever cannot write on the ticket: the assistant on its own, its box opening above its button. */
-export function TicketAssistant({
-  ticketId,
-  onChanged,
-}: {
-  readonly ticketId: string;
-  readonly onChanged: () => void;
-}): ReactElement {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className='flex w-full flex-col items-center gap-3'>
-      {open ? (
-        <div className='w-full'>
-          <TicketAssistantPanel
-            ticketId={ticketId}
-            onChanged={onChanged}
-            onClose={() => setOpen(false)}
-          />
-        </div>
-      ) : null}
-      <AskAssistantButton open={open} onClick={() => setOpen(!open)} />
     </div>
   );
 }

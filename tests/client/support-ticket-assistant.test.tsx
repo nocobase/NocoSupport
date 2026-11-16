@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import { TicketAssistant } from '../../client/pages/support/tickets/detail/ticket-assistant.js';
+import {
+  AssistantConversation,
+  type FollowUpTarget,
+} from '../../client/pages/support/tickets/detail/ticket-assistant.js';
 import { renderSupport } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -21,15 +24,28 @@ function apiFor(view: Record<string, unknown>) {
   });
 }
 
-const open = async (api: ReturnType<typeof apiFor>, onChanged = vi.fn()) => {
-  renderSupport(<TicketAssistant ticketId='t-1' onChanged={onChanged} />, {
-    api,
-    grants: {},
-  });
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: copy.ask }));
-  return user;
+const open = async (
+  api: ReturnType<typeof apiFor>,
+  onChanged = vi.fn(),
+  followUp: FollowUpTarget | null = null,
+  onFollowUpDone = vi.fn(),
+) => {
+  renderSupport(
+    <AssistantConversation
+      ticketId='t-1'
+      onChanged={onChanged}
+      followUp={followUp}
+      onFollowUpDone={onFollowUpDone}
+    />,
+    { api, grants: {} },
+  );
+  return userEvent.setup();
 };
+
+const sent = (api: ReturnType<typeof apiFor>) =>
+  api.mock.calls.find(([call]) =>
+    call.path.endsWith('/assistant/messages'),
+  )?.[0].json;
 
 it('shows what was said and which tools were used, not what they read', async () => {
   await open(
@@ -55,7 +71,6 @@ it('shows what was said and which tools were used, not what they read', async ()
   expect(await screen.findByText('The certificate expired.')).toBeTruthy();
   expect(screen.getByText('What happened?')).toBeTruthy();
   expect(screen.getByText(copy.tools.support_get_ticket)).toBeTruthy();
-  expect(screen.getByText(copy.assistantHint)).toBeTruthy();
 });
 
 it('offers ways to begin before anything is asked, asking the one chosen', async () => {
@@ -116,4 +131,61 @@ it('says so when an answer was cut short, which may have left something behind',
   );
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.getByText(copy.assistantInterrupted)).toBeTruthy();
+});
+
+it('offers the methods on `/`, and asks with the one chosen for that question only', async () => {
+  const api = apiFor({});
+  const user = await open(api);
+  const box = await screen.findByRole('textbox', {
+    name: copy.assistantPlaceholder,
+  });
+  await user.type(box, '/ne');
+  const methods = screen.getByRole('list', { name: copy.skillsTitle });
+  expect(methods.textContent).toContain('/next-step');
+  expect(methods.textContent).not.toContain('/reply-draft');
+  await user.click(screen.getByText('/next-step'));
+  expect(screen.getByText('/next-step')).toBeTruthy();
+  await user.type(box, 'What now?{Enter}');
+  await waitFor(() =>
+    expect(sent(api)).toEqual({ text: 'What now?', skill: 'next-step' }),
+  );
+});
+
+it('reads a method typed in full in front of the question, and asks it alone in its own words', async () => {
+  const api = apiFor({});
+  const user = await open(api);
+  await user.type(
+    await screen.findByRole('textbox', { name: copy.assistantPlaceholder }),
+    '/ticket-investigation please{Enter}',
+  );
+  await waitFor(() =>
+    expect(sent(api)).toEqual({
+      text: 'please',
+      skill: 'ticket-investigation',
+    }),
+  );
+});
+
+it('asks about the output it follows up on, and lets that go once asked', async () => {
+  const api = apiFor({});
+  const done = vi.fn();
+  const user = await open(
+    api,
+    vi.fn(),
+    { runId: 'run-1', label: 'Investigation' },
+    done,
+  );
+  expect(
+    await screen.findByText(
+      copy.followingUp.replace('{{name}}', 'Investigation'),
+    ),
+  ).toBeTruthy();
+  await user.type(
+    await screen.findByRole('textbox', { name: copy.assistantPlaceholder }),
+    'Why?{Enter}',
+  );
+  await waitFor(() =>
+    expect(sent(api)).toEqual({ text: 'Why?', runId: 'run-1' }),
+  );
+  await waitFor(() => expect(done).toHaveBeenCalled());
 });

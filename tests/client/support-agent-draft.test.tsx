@@ -156,3 +156,34 @@ it('puts the follow-up drafted for a done task in the reply box, naming the task
     'run-9',
   );
 });
+
+it('asks by itself when the page asked for a draft, and says it agrees with the investigation', async () => {
+  const api = apiFor(
+    run({
+      draft: {
+        text: 'XLSX export works meanwhile.',
+        answerable: true,
+        gap: null,
+        citations: [{ docId: 'd-1', title: 'E701', scope: 'help' }],
+        basis: { investigationRunId: 'inv-1', at: null },
+      },
+    }),
+  );
+  const onAsked = vi.fn();
+  renderSupport(
+    <AgentDraft ticketId='t-1' onUse={vi.fn()} askNow onAsked={onAsked} />,
+    { api, grants: {} },
+  );
+  expect(await screen.findByText(copy.draftBasis)).toBeTruthy();
+  expect(onAsked).toHaveBeenCalledTimes(1);
+  expect(
+    api.mock.calls.filter(
+      ([call]) => call.method === 'POST' && call.path.endsWith('/agentDrafts'),
+    ),
+  ).toHaveLength(1);
+  expect(
+    screen
+      .getAllByRole('link')
+      .some((link) => link.getAttribute('href')?.includes('agent-runs/inv-1')),
+  ).toBe(true);
+});

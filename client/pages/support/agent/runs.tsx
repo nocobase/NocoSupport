@@ -33,7 +33,8 @@ interface AgentRun {
     | 'grouping'
     | 'review'
     | 'insight'
-    | 'nextStep';
+    | 'nextStep'
+    | 'investigation';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;
@@ -53,6 +54,8 @@ interface AgentRun {
     readonly priority?: Priority;
     readonly reason?: string;
     readonly text?: string;
+    /** For an investigation: its conclusion. */
+    readonly summary?: string;
     readonly mode?: 'test' | 'suggest' | 'auto';
     readonly sent?: boolean;
     readonly held?: 'trust' | 'personReplied' | 'notGrounded';
@@ -170,6 +173,12 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
           }),
         })}
         {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
+      </p>
+    );
+  if (run.capability === 'investigation' && run.result?.summary)
+    return (
+      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+        {run.result.summary}
       </p>
     );
   if (run.result?.text)

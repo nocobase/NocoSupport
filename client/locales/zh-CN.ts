@@ -726,6 +726,74 @@ const zhCN: AppResource = {
   },
   ticketAgent: {
     title: 'Agent',
+    panelTitle: '客服助手',
+    sections: {
+      status: '工单现状',
+      waiting: '等人处理',
+      actions: '常用操作',
+      conversation: '问助手',
+    },
+    investigation: {
+      name: '调查',
+      from: '来自调查',
+      pending: '正在调查这张工单…',
+      failed: '调查没有完成。',
+      avoid: '注意不要',
+      sourcesSummary: '查了 {{checked}} 个来源，{{skipped}} 个没查',
+      checked: '已查',
+      found_one: '找到 {{count}} 条',
+      found_other: '找到 {{count}} 条',
+      notChecked: '没查',
+      syncedAt: '同步于',
+      sources: {
+        ticket: '本工单',
+        companyTickets: '同公司 7 天内的工单',
+        knowledge: '知识库',
+        tasks: '关联任务',
+        externalIssues: '关联的外部问题',
+        codeAndReleases: '代码和发布',
+      },
+      reasons: {
+        noCompany: '没查：工单没有所属公司',
+        noAccess: '没查：开启调查的人看不到',
+        noLinkedTask: '没查：没有关联任务',
+        noLinkedIssue: '没查：关联任务没有跟进外部问题',
+        syncFailed: '没查：上次同步没能读到这个问题',
+        searchFailed: '没查：检索失败',
+        notSupported: '没查：暂不支持',
+      },
+    },
+    followUp: '追问',
+    followingUp: '追问：{{name}}',
+    followUpClear: '取消追问',
+    actions: {
+      draftReply: '起草回复',
+      writeNote: '写备注',
+      searchKnowledge: '查知识库',
+      companyTickets: '这家公司的历史工单',
+    },
+    skillsTitle: '技能',
+    skillHint: '输入 / 选择技能',
+    skillClear: '去掉技能',
+    skills: {
+      'ticket-investigation': {
+        description: '重新调查这张工单，写下发现',
+        ask: '调查这张工单，告诉我你的发现。',
+      },
+      'ticket-summary': {
+        description: '说明工单讲什么、进展到哪',
+        ask: '总结这张工单。',
+      },
+      'next-step': {
+        description: '建议下一步做什么',
+        ask: '这张工单下一步该做什么？',
+      },
+      'reply-draft': {
+        description: '起草给客户的回复',
+        ask: '起草一条给客户的回复。',
+      },
+    },
+    draftBasis: '依据：调查结论',
     summary: '摘要',
     summarizing: '正在生成摘要…',
     summaryAt: '生成于',
@@ -733,7 +801,7 @@ const zhCN: AppResource = {
     summaryAgain: '重新生成',
     summaryNone: '内容较短，暂不需要摘要',
     nextStep: {
-      title: '下一步',
+      title: '建议下一步',
       thinking: '正在判断下一步…',
       nothing: '暂无需要处理的事',
       dismiss: '不需要',
@@ -910,7 +978,7 @@ const zhCN: AppResource = {
     group_one: '你可见的 {{count}} 张工单反映了同一问题',
     group_other: '你可见的 {{count}} 张工单反映了同一问题',
     details: '其他信息',
-    refTypes: { doc: '文章', ticket: '工单', entry: '时间线' },
+    refTypes: { doc: '文章', ticket: '工单', entry: '时间线', task: '任务' },
     status: {
       queued: '排队中',
       running: '运行中',
@@ -925,6 +993,8 @@ const zhCN: AppResource = {
       read_timeline: '读取时间线',
       search_knowledge: '搜索知识库',
       read_open_tickets: '读取开放工单',
+      read_company_tickets: '读取同公司近期工单',
+      read_tasks: '读取关联任务',
     },
     skills: {
       'ticket-triage': '分诊',
@@ -939,6 +1009,7 @@ const zhCN: AppResource = {
       'next-step': '下一步',
       'message-translation': '消息翻译',
       'reply-translation': '回复翻译',
+      'ticket-investigation': '调查',
     },
   },
   problemTypes: {
@@ -1043,6 +1114,9 @@ const zhCN: AppResource = {
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
+    investigation: '自动调查新工单',
+    investigationHint:
+      '客户的新工单进来时，Agent 查看同公司 7 天内的工单、知识库和关联任务，把发现和建议下一步写成一条内部备注，并作为工单摘要。每张这样的工单都会调用一次模型，所以默认关闭。',
     nextStep: '下一步建议',
     nextStepHint:
       '打开工单时，从工单页能做的操作里建议接下来做什么，每条附一句理由，点一下就去做。工单有了新内容后重新判断。',
@@ -1148,6 +1222,7 @@ const zhCN: AppResource = {
       translate: '翻译',
       translateReply: '回复翻译',
       translateAck: '确认邮件翻译',
+      investigation: '调查',
     },
     statuses: {
       queued: '排队中',

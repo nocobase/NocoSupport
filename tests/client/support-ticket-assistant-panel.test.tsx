@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import { TicketAgentCard } from '../../client/pages/support/tickets/detail/agent-card.js';
+import { TicketAssistantPanel } from '../../client/pages/support/tickets/detail/assistant-panel.js';
 import {
   type ComposerRequest,
   useComposerRequests,
@@ -57,6 +57,8 @@ function apiFor(
           ...insights,
         },
       };
+    if (call.path.endsWith('/assistant'))
+      return { data: { enabled: true, running: false, messages: [] } };
     if (call.method === 'PATCH') return onPatch();
     return { data: {} };
   });
@@ -64,14 +66,13 @@ function apiFor(
 
 const render = (
   api: ReturnType<typeof apiFor>,
-  options: { handle?: boolean; onAgentsOn?: (on: boolean) => void } = {},
+  options: { handle?: boolean } = {},
 ) =>
   renderSupport(
-    <TicketAgentCard
+    <TicketAssistantPanel
       ticket={ticket(options.handle ?? true)}
       revision={0}
       onAssisted={vi.fn()}
-      onAgentsOn={options.onAgentsOn}
     />,
     { api, grants: {} },
   );
@@ -80,15 +81,179 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   const api = apiFor({ enabled: false });
   render(api);
   await waitFor(() => expect(api).toHaveBeenCalled());
-  expect(screen.queryByRole('region', { name: copy.title })).toBeNull();
+  expect(screen.queryByRole('region', { name: copy.panelTitle })).toBeNull();
 });
 
-it('tells the page the agents are on, which offers the assistant beside the composer, and draws nothing with nothing to say', async () => {
-  const onAgentsOn = vi.fn();
-  render(apiFor({}), { onAgentsOn });
-  await waitFor(() => expect(onAgentsOn).toHaveBeenCalledWith(true));
-  expect(screen.queryByRole('region', { name: copy.title })).toBeNull();
-  expect(screen.queryByRole('button', { name: copy.ask })).toBeNull();
+it('with nothing said yet, offers the common actions and the conversation in one panel', async () => {
+  const asked: ComposerRequest[] = [];
+  function Composer(): null {
+    useComposerRequests('t-1', (request) => asked.push(request));
+    return null;
+  }
+  const api = apiFor({});
+  renderSupport(
+    <>
+      <TicketAssistantPanel
+        ticket={ticket()}
+        revision={0}
+        onAssisted={vi.fn()}
+      />
+      <Composer />
+    </>,
+    { api, grants: {} },
+  );
+  const panel = await screen.findByRole('region', { name: copy.panelTitle });
+  expect(
+    screen.getByRole('group', { name: copy.sections.actions }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('group', { name: copy.sections.conversation }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('group', { name: copy.sections.status }),
+  ).toBeNull();
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: copy.actions.draftReply }),
+  );
+  await user.click(
+    screen.getByRole('button', { name: copy.actions.writeNote }),
+  );
+  expect(asked).toEqual([{ mode: 'reply', draft: true }, { mode: 'note' }]);
+  expect(
+    screen
+      .getByRole('button', { name: copy.actions.searchKnowledge })
+      .closest('a')
+      ?.getAttribute('href'),
+  ).toContain('/knowledge');
+  expect(panel.textContent).toContain(copy.skillHint);
+});
+
+it('offers no writing to whoever cannot handle the ticket', async () => {
+  render(apiFor({}), { handle: false });
+  await screen.findByRole('region', { name: copy.panelTitle });
+  expect(
+    screen.queryByRole('button', { name: copy.actions.draftReply }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: copy.actions.writeNote }),
+  ).toBeNull();
+});
+
+it('shows the investigation as where the ticket stands, with what it checked, what to avoid, and a follow-up', async () => {
+  const at = new Date(Date.now() - 5 * 60_000).toISOString();
+  const api = apiFor({
+    summary: {
+      state: 'ready',
+      text: 'CSV export fails with E701, a known defect.',
+      at,
+      runId: 'inv-1',
+      trigger: 'ticketCreated',
+      stale: false,
+    },
+    investigation: {
+      state: 'ready',
+      runId: 'inv-1',
+      trigger: 'ticketCreated',
+      at,
+      summary: 'CSV export fails with E701, a known defect.',
+      avoid: ['Do not promise a fix date.'],
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked', count: 2 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        {
+          source: 'codeAndReleases',
+          status: 'skipped',
+          reason: 'notSupported',
+        },
+      ],
+      stale: false,
+      failure: null,
+    },
+  });
+  render(api);
+  expect(
+    await screen.findByText('CSV export fails with E701, a known defect.'),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('group', { name: copy.sections.status }).textContent,
+  ).toContain(copy.investigation.from);
+  expect(screen.getByText('Do not promise a fix date.')).toBeTruthy();
+  expect(
+    screen.getByText(
+      copy.investigation.sourcesSummary
+        .replace('{{checked}}', '2')
+        .replace('{{skipped}}', '2'),
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(copy.investigation.reasons.noLinkedTask, { exact: false }),
+  ).toBeTruthy();
+  // Opening the ticket asks for no summary of its own.
+  expect(
+    api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
+  ).toBe(false);
+
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: copy.followUp }));
+  expect(
+    screen.getByText(
+      copy.followingUp.replace('{{name}}', copy.investigation.name),
+    ),
+  ).toBeTruthy();
+  await user.type(
+    screen.getByRole('textbox', { name: copy.assistantPlaceholder }),
+    'Is that right?{Enter}',
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(([call]) =>
+        call.path.endsWith('/assistant/messages'),
+      )?.[0].json,
+    ).toEqual({ text: 'Is that right?', runId: 'inv-1' }),
+  );
+});
+
+it('says an investigation is under way, or that it did not finish, with its process', async () => {
+  render(
+    apiFor({
+      investigation: {
+        state: 'pending',
+        runId: null,
+        at: null,
+        summary: null,
+        avoid: [],
+        sources: [],
+        stale: false,
+        failure: null,
+      },
+    }),
+  );
+  expect(
+    await screen.findByRole('status', { name: copy.investigation.pending }),
+  ).toBeTruthy();
+  cleanup();
+  render(
+    apiFor({
+      investigation: {
+        state: 'failed',
+        runId: null,
+        at: null,
+        summary: null,
+        avoid: [],
+        sources: [],
+        stale: false,
+        failure: { runId: 'inv-9', code: 'invalidOutput' },
+      },
+    }),
+  );
+  expect(await screen.findByText(copy.investigation.failed)).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('link')
+      .some((link) => link.getAttribute('href')?.includes('agent-runs/inv-9')),
+  ).toBe(true);
 });
 
 it('shows the summary and asks for one by itself only when one is needed', async () => {
@@ -186,7 +351,11 @@ it('says what to do next, each action doing it where the page does and counting 
   });
   renderSupport(
     <>
-      <TicketAgentCard ticket={ticket()} revision={0} onAssisted={vi.fn()} />
+      <TicketAssistantPanel
+        ticket={ticket()}
+        revision={0}
+        onAssisted={vi.fn()}
+      />
       <Composer />
     </>,
     { api, grants: {} },
@@ -221,8 +390,9 @@ it('says a ticket is too short for a summary, in its place above what comes next
     }),
   );
   expect(await screen.findByText('Waiting.')).toBeTruthy();
-  expect(screen.getByRole('heading', { name: copy.summary })).toBeTruthy();
-  expect(screen.getByText(copy.summaryNone)).toBeTruthy();
+  expect(
+    screen.getByRole('group', { name: copy.sections.status }).textContent,
+  ).toContain(copy.summaryNone);
 });
 
 it('says when the next step was worked out, and works it out again on the asker’s word', async () => {
@@ -382,7 +552,11 @@ it('puts the same problem from other customers to the owner, who links it or tur
   });
   const onAssisted = vi.fn();
   renderSupport(
-    <TicketAgentCard ticket={ticket()} revision={0} onAssisted={onAssisted} />,
+    <TicketAssistantPanel
+      ticket={ticket()}
+      revision={0}
+      onAssisted={onAssisted}
+    />,
     { api, grants: {} },
   );
   expect(
