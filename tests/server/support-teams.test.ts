@@ -138,11 +138,6 @@ beforeAll(async () => {
       }
       if (url.startsWith('/download/')) {
         graphDownloadCount++;
-        if (graphDownloadError) {
-          graphFailures++;
-          answer({ error: 'temporarily_unavailable' }, 503);
-          return;
-        }
         if (request.headers.authorization) graphTokenLeaks++;
         if (url.endsWith('/again')) {
           response.writeHead(302, { location: `${origin}/outside` });
@@ -193,6 +188,11 @@ beforeAll(async () => {
           return;
         }
         if (api === '/drives/drive/items/doc/content') {
+          if (graphDownloadError) {
+            graphFailures++;
+            answer({ error: { code: 'ServiceUnavailable' } }, 503);
+            return;
+          }
           response.writeHead(302, {
             location: graphRedirect || `${origin}/download/doc`,
           });
