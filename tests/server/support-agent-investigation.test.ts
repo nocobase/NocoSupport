@@ -3,6 +3,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { randomUUID } from 'node:crypto';
@@ -524,6 +525,201 @@ test('a failed investigation stays on its run, with its reason, and the ticket i
   });
 });
 
+test('a queue that fails inside the ticket write is undone alone: the ticket is written and owes no investigation', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, mine, agent, turn } = await world(app, testApp);
+  await turn({ investigation: 'on' });
+  const runtime = app.container.resolve(lifecycleRuntimeToken);
+  let failed = 0;
+  // The ticket's write as it is, except that the agents' savepoint ends in a failing statement once its runs are in:
+  // on PostgreSQL that aborts the savepoint, which must be rolled back without taking the ticket with it.
+  const failingQueue = (tx: any) =>
+    new Proxy(tx, {
+      get(target, property) {
+        if (property !== 'transaction')
+          return typeof target[property] === 'function'
+            ? target[property].bind(target)
+            : target[property];
+        return (work: (savepoint: any) => Promise<unknown>) =>
+          target.transaction(async (savepoint: any) => {
+            const result = await work(savepoint);
+            const queued = await savepoint.query
+              .selectFrom('supportAgentRuns')
+              .select('id')
+              .where('capability', '=', 'investigation')
+              .where('status', '=', 'queued')
+              .execute();
+            if (queued.length && failed === 0) {
+              failed += 1;
+              await savepoint.query
+                .selectFrom('noSuchTableForThisTest')
+                .selectAll()
+                .execute();
+            }
+            return result;
+          });
+      },
+    });
+  const before = (
+    await db(app)
+      .query.selectFrom('supportAgentRuns')
+      .select('id')
+      .where('capability', '=', 'investigation')
+      .execute()
+  ).length;
+  await setAsideOtherRuns(app);
+  const { id } = await db(app).transaction(async (tx: any) => {
+    const created = await createTicket(
+      failingQueue(tx),
+      runtime,
+      {
+        title: '入队失败',
+        description: '内容',
+        companyId: mine.company.id,
+        contactId: mine.contact.id,
+        priority: 'normal',
+        tagIds: [],
+        ownerId: agent.user.id,
+        source: 'email',
+      },
+      lead.user.id,
+    );
+    // The write goes on after the failed savepoint.
+    await tx.query
+      .selectFrom('tickets')
+      .select('id')
+      .where('id', '=', created.id)
+      .executeTakeFirstOrThrow();
+    return created;
+  });
+  expect(failed).toBe(1);
+  expect(
+    await db(app)
+      .query.selectFrom('tickets')
+      .select('title')
+      .where('id', '=', id)
+      .executeTakeFirst(),
+  ).toEqual({ title: '入队失败' });
+  expect(await investigationsOf(app, id)).toEqual([]);
+  expect(
+    (
+      await db(app)
+        .query.selectFrom('supportAgentRuns')
+        .select('id')
+        .where('capability', '=', 'investigation')
+        .execute()
+    ).length,
+  ).toBe(before);
+});
+
+test('an investigation reads as whoever turned it on with what their team brings, and reads nothing of a ticket they may no longer see', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, entered, fromCustomer } = await world(app, testApp);
+  const n = worlds;
+  // Someone who supervises only through a team: no role of their own.
+  const member = await person(testApp, admin, `iteam${n}`, []);
+  const team = `team-${n}`;
+  const authz = app.container.resolve(authorizationToken);
+  let inTeam = true;
+  const releaseType = authz.subjects.add('team', {
+    resolveFor: async (principal: { type: string; id: string }) =>
+      inTeam && principal.type === 'user' && principal.id === member.user.id
+        ? [team]
+        : [],
+    filterActive: async (ids: readonly string[]) => ids,
+  });
+  try {
+    await authz.permissionSets.assign({
+      subject: { type: 'team', id: team },
+      permissionSet: 'support-supervisor',
+    });
+    const service = (
+      await send(admin, 'POST', '/agents/services', {
+        title: `Fake team ${n}`,
+        provider: 'openai-compatible',
+        baseUrl: model.baseUrl,
+        apiKey: 'test-key',
+        models: [{ value: 'fake-chat', kind: 'chat' }],
+      })
+    ).body.data;
+    // They turn it on themselves: their team's grant reaches the settings, as it does the run.
+    const current = await send(member, 'GET', '/supportSettings/agent');
+    expect(current.status).toBe(200);
+    const saved = await send(member, 'PUT', '/supportSettings/agent', {
+      version: current.body.data.version,
+      values: {
+        enabled: true,
+        model: { modelService: service.name, model: 'fake-chat' },
+        translate: 'off',
+        triage: 'off',
+        investigation: 'on',
+      },
+    });
+    expect(saved.status).toBe(200);
+    const earlier = await entered(`团队可见的工单 ${n}`);
+    const seen = await fromCustomer(`团队成员能看到 ${n}`, '内容');
+    model.script = [
+      { text: JSON.stringify({ queries: ['登录'] }) },
+      investigationAnswer('### a\nx\n### b\nx\n### c\nx\n### d\nx'),
+    ];
+    await setAsideRunsBut(app, seen);
+    await app.container.resolve(supportAgentsToken).drain(later(1));
+    const [read] = await investigationsOf(app, seen);
+    expect(read).toMatchObject({
+      status: 'succeeded',
+      authorizedById: member.user.id,
+    });
+    expect(JSON.parse(read!.result).sources).toContainEqual({
+      source: 'companyTickets',
+      status: 'checked',
+      count: expect.any(Number),
+    });
+    expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+      `团队可见的工单 ${n}`,
+    );
+    expect(earlier).toBeTruthy();
+
+    // Out of the team: the next ticket is not read at all, not even sent to the model, and the run says why.
+    inTeam = false;
+    model.requests.length = 0;
+    const unseen = await fromCustomer(`离队后的工单 ${n}`, '不该读到的内容');
+    model.script = [
+      { text: JSON.stringify({ queries: ['登录'] }) },
+      investigationAnswer('### a\nx\n### b\nx\n### c\nx\n### d\nx'),
+    ];
+    await setAsideRunsBut(app, unseen);
+    await app.container.resolve(supportAgentsToken).drain(later(1));
+    const [refused] = await investigationsOf(app, unseen);
+    expect(refused).toMatchObject({
+      status: 'failed',
+      failureCode: 'noAccess',
+    });
+    expect(JSON.stringify(model.requests)).not.toContain('不该读到的内容');
+    expect(model.requests).toEqual([]);
+    const notes = (
+      (await send(admin, 'GET', `/tickets/${unseen}/entries`)).body
+        .data as Body[]
+    ).filter((entry) => entry.type === 'note');
+    expect(notes).toEqual([]);
+    expect((await insightsOf(admin, unseen)).investigation).toMatchObject({
+      state: 'failed',
+      failure: { runId: refused!.id, code: 'noAccess' },
+    });
+  } finally {
+    inTeam = false;
+    for (const assignment of await authz.permissionSets.listAssignments(
+      'support-supervisor',
+    ))
+      if (assignment.subject.type === 'team')
+        await authz.permissionSets.revoke(assignment.id);
+    releaseType();
+  }
+});
+
 test('what an investigation reads of other tickets and tasks follows the reader’s own scope', async ({
   app,
   testApp,
@@ -669,6 +865,54 @@ test('a draft written with an up-to-date investigation is told to agree with it,
     investigationRunId: investigation!.id,
     at: expect.any(String),
   });
+
+  // The customer only said thanks: the investigation is out of date, and what it says not to do still holds.
+  await appendEntry(db(app), {
+    ticketId,
+    at: new Date(),
+    type: 'customerMessage',
+    actorType: 'customer',
+    actorId: null,
+    content: '谢谢。',
+    customerVisible: true,
+  });
+  model.script = [
+    { text: JSON.stringify({ queries: ['E701'] }) },
+    {
+      text: JSON.stringify({
+        reply: '不客气，修好后通知您。',
+        answerable: false,
+        citations: [],
+        gap: null,
+      }),
+    },
+  ];
+  await setAsideRunsBut(app, ticketId);
+  const again = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  expect(again.status).toBe(200);
+  const againPath = `/tickets/${ticketId}/agentDrafts/${again.body.data.id}`;
+  await vi.waitFor(async () =>
+    expect((await send(agent, 'GET', againPath)).body.data.status).toBe(
+      'succeeded',
+    ),
+  );
+  const staleRequest = model.requests.at(-1)!;
+  const staleAsked = JSON.stringify(staleRequest.messages);
+  const staleState = JSON.parse(
+    staleRequest.messages.find(
+      (message: { role: string }) => message.role === 'user',
+    ).content,
+  ).ticket.aiState.investigation;
+  expect(staleState).toMatchObject({
+    stale: true,
+    avoid: ['不要承诺修复日期。'],
+  });
+  expect(staleAsked).toContain('stale or not');
+  expect(staleAsked).not.toContain('Unless it is stale');
+  // Its basis is shown only while it is up to date.
+  expect(
+    (await send(agent, 'GET', againPath)).body.data.draft.basis ?? null,
+  ).toBeNull();
 });
 
 test('the assistant follows up on a run of this ticket, or a chosen method, for one question', async ({

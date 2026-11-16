@@ -1,6 +1,7 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
@@ -8,6 +9,7 @@ import { TicketAssistantPanel } from '../../client/pages/support/tickets/detail/
 import {
   type ComposerRequest,
   useComposerRequests,
+  usePublishReplyAvailability,
 } from '../../client/pages/support/tickets/detail/composer-requests.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { renderSupport } from '../helpers/support-client.js';
@@ -129,6 +131,52 @@ it('with nothing said yet, offers the common actions and the conversation in one
   expect(panel.textContent).toContain(copy.skillHint);
 });
 
+it('keeps Draft a reply grey, saying why, while the ticket takes no reply, and opens no note in its place', async () => {
+  const asked: ComposerRequest[] = [];
+  const reason = 'The customer can’t see this ticket.';
+  function Composer(): ReactElement {
+    const [canReply, setCanReply] = useState(false);
+    usePublishReplyAvailability('t-1', canReply, canReply ? null : reason);
+    useComposerRequests('t-1', (request) => asked.push(request));
+    return (
+      <button type='button' onClick={() => setCanReply(true)}>
+        portal on
+      </button>
+    );
+  }
+  const api = apiFor({});
+  renderSupport(
+    <>
+      <TicketAssistantPanel
+        ticket={ticket()}
+        revision={0}
+        onAssisted={vi.fn()}
+      />
+      <Composer />
+    </>,
+    { api, grants: {} },
+  );
+  await screen.findByRole('region', { name: copy.panelTitle });
+  const draft = () =>
+    screen.getByRole('button', {
+      name: copy.actions.draftReply,
+    }) as HTMLButtonElement;
+  expect(draft().disabled).toBe(true);
+  const explained = copy.actions.draftUnavailable.replace('{{reason}}', reason);
+  expect(draft().getAttribute('aria-describedby')).toBe(
+    screen.getByText(explained).id,
+  );
+  const user = userEvent.setup();
+  await user.click(draft());
+  expect(asked).toEqual([]);
+  // A reply possible again: it asks for one.
+  await user.click(screen.getByRole('button', { name: 'portal on' }));
+  await waitFor(() => expect(draft().disabled).toBe(false));
+  expect(screen.queryByText(explained)).toBeNull();
+  await user.click(draft());
+  expect(asked).toEqual([{ mode: 'reply', draft: true }]);
+});
+
 it('offers no writing to whoever cannot handle the ticket', async () => {
   render(apiFor({}), { handle: false });
   await screen.findByRole('region', { name: copy.panelTitle });
@@ -244,11 +292,16 @@ it('says an investigation is under way, or that it did not finish, with its proc
         avoid: [],
         sources: [],
         stale: false,
-        failure: { runId: 'inv-9', code: 'invalidOutput' },
+        failure: { runId: 'inv-9', code: 'noAccess' },
       },
     }),
   );
-  expect(await screen.findByText(copy.investigation.failed)).toBeTruthy();
+  // With why, as its run says it.
+  expect(
+    await screen.findByText(
+      `${copy.investigation.failed} ${enUS.agentRuns.failure.noAccess}`,
+    ),
+  ).toBeTruthy();
   expect(
     screen
       .getAllByRole('link')

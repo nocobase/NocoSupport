@@ -36,7 +36,7 @@ import type { ProblemType } from '../../values.js';
 import type { TagRef, TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
-import { askComposer } from './composer-requests.js';
+import { askComposer, useReplyAvailability } from './composer-requests.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 import {
   AssistantConversation,
@@ -177,6 +177,45 @@ function FollowUpButton({
       <CornerDownRightIcon data-icon='inline-start' />
       {t('ticketAgent.followUp')}
     </Button>
+  );
+}
+
+/**
+ * Draft a reply: asks the composer for a reply drafted as it opens. When the ticket takes no reply now, it stays grey
+ * and says why, in the words the composer's Reply tab uses, rather than opening a note in its place.
+ */
+function DraftReplyAction({
+  ticketId,
+}: {
+  readonly ticketId: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const reply = useReplyAvailability(ticketId);
+  const reasonId = useId();
+  const unavailable = reply !== undefined && !reply.canReply;
+  return (
+    <>
+      <Button
+        variant='outline'
+        size='xs'
+        disabled={unavailable}
+        aria-describedby={unavailable ? reasonId : undefined}
+        onClick={() => askComposer(ticketId, { mode: 'reply', draft: true })}
+      >
+        <ReplyIcon data-icon='inline-start' />
+        {t('ticketAgent.actions.draftReply')}
+      </Button>
+      {unavailable ? (
+        <p
+          id={reasonId}
+          className='order-last basis-full text-xs text-muted-foreground'
+        >
+          {t('ticketAgent.actions.draftUnavailable', {
+            reason: reply.reason ?? t('tickets.composer.replyUnavailable'),
+          })}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -589,7 +628,10 @@ export function TicketAssistantPanel({
           ) : null}
           {investigation?.failure ? (
             <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-              {t('ticketAgent.investigation.failed')}
+              {t('ticketAgent.investigation.failed')}{' '}
+              {t(`agentRuns.failure.${investigation.failure.code}`, {
+                defaultValue: t('agentRuns.failure.unknown'),
+              })}
               <AgentSource
                 source={{}}
                 target={{ runId: investigation.failure.runId }}
@@ -809,16 +851,7 @@ export function TicketAssistantPanel({
         <PanelSection title={t('ticketAgent.sections.actions')}>
           <div className='flex flex-wrap gap-1.5'>
             {ticket.can.handle ? (
-              <Button
-                variant='outline'
-                size='xs'
-                onClick={() =>
-                  askComposer(ticket.id, { mode: 'reply', draft: true })
-                }
-              >
-                <ReplyIcon data-icon='inline-start' />
-                {t('ticketAgent.actions.draftReply')}
-              </Button>
+              <DraftReplyAction ticketId={ticket.id} />
             ) : null}
             {ticket.can.handle ? (
               <Button

@@ -13,6 +13,7 @@ import {
   HELP_SPACE,
   INTERNAL_SPACE,
 } from '../support/knowledge-spaces.js';
+import { readerAuthorization } from '../support/reader-authorization.js';
 import { userNames } from '../support/tickets.js';
 
 const NONE = { read: false, propose: false, edit: false, manage: false };
@@ -55,15 +56,18 @@ export default class SupportKnowledgeProvider extends ServiceProvider<Applicatio
         );
       },
       forReader: (reader) => {
-        const scope = container.resolve(authorizationToken).for({
-          principal: { type: 'user', id: reader.userId },
-          subjects: [{ type: 'authenticated', id: '*' }],
-        });
-        const holds = (action: string) =>
-          scope.can({
+        // With what the reader's teams bring, as on their own pages: a run reading as them reads what they can.
+        let scope: ReturnType<typeof readerAuthorization> | undefined;
+        const holds = async (action: string) => {
+          scope ??= readerAuthorization(
+            container.resolve(authorizationToken),
+            reader.userId,
+          );
+          return (await scope).can({
             resource: { type: 'kb', id: 'kb.knowledge' },
             action: `${action}.all`,
           });
+        };
         return {
           access: async (space) => {
             const help = space.scope === HELP_SPACE.scope;

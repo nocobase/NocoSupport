@@ -38,6 +38,8 @@ import {
   writeTicketEntry,
   type ReplyMail,
 } from '../../support/ticket-reply.js';
+import { reachesTicket } from '../../routes/support/ticket-access.js';
+import { readerAuthorization } from '../../support/reader-authorization.js';
 import { appendEntry } from '../../support/tickets.js';
 import { sourceUrls } from '../../support/knowledge-sources/sync.js';
 import { parseJson, sortableId } from '../../support/ticket-rows.js';
@@ -160,6 +162,7 @@ const FINAL_FAILURES = new Set([
   ...INSTALLATION_FAILURES,
   'contextOverflow',
   'filtered',
+  'noAccess',
 ]);
 
 const str = (value: unknown): string =>
@@ -176,6 +179,11 @@ function failureCodeOf(error: unknown): string {
 /** The ticket changed while a reply was being sent; the run is tried again on the ticket as it is now. */
 class TicketChanged extends Error {
   readonly code = 'ticketChanged';
+}
+
+/** Whoever a run reads as may not see its ticket: asking again would not change that. */
+class ReaderCannotSee extends Error {
+  readonly code = 'noAccess';
 }
 
 /** What sending a reply needs of the mail service: recording the delivery, and sending it once committed. */
@@ -1004,6 +1012,26 @@ export class SupportAgentService {
     }
     if (run.capability === 'investigation') {
       const skill = await skillOf('ticket-investigation');
+      const authorizedById = str(run.authorizedById);
+      const authorization = this.authorization();
+      // Everything it reads, it reads as whoever turned it on: their grants, with what their teams bring, and their
+      // knowledge base. That starts with this ticket: one they cannot see, or no longer may, is not read at all.
+      const authz =
+        authorizedById && authorization
+          ? await readerAuthorization(authorization, authorizedById)
+          : null;
+      if (
+        !authz ||
+        !(await reachesTicket(this.databases, authz, 'view', ticketId))
+      ) {
+        const exists = await this.root()
+          .query.selectFrom('tickets')
+          .select('id')
+          .where('id', '=', ticketId)
+          .executeTakeFirst();
+        if (!exists) return null;
+        throw new ReaderCannotSee();
+      }
       const subject = await draftSubject(
         this.root(),
         ticketId,
@@ -1012,15 +1040,6 @@ export class SupportAgentService {
       );
       if (!subject) return null;
       readEntries(subject.traceEntries, subject.traceEntryCharacters);
-      const authorizedById = str(run.authorizedById);
-      // Everything it reads, it reads as whoever turned it on: their grants, and their knowledge base.
-      const authz =
-        authorizedById && this.authorization()
-          ? this.authorization()!.for({
-              principal: { type: 'user', id: authorizedById },
-              subjects: [{ type: 'authenticated', id: '*' }],
-            })
-          : null;
       const material = await investigationMaterial(
         this.root(),
         ticketId,
@@ -1052,22 +1071,20 @@ export class SupportAgentService {
       const queries = parseQueries(looked.text);
       // A search that fails is a source not checked, said in the note, not a failed investigation.
       let searchFailed = false;
-      const sources = authorizedById
-        ? await this.linked(
-            await findSources(
-              this.knowledge(),
-              { userId: authorizedById },
-              queries,
-              undefined,
-              observeSearch,
-            ).catch(() => {
-              searchFailed = true;
-              return [];
-            }),
-          )
-        : [];
+      const sources = await this.linked(
+        await findSources(
+          this.knowledge(),
+          { userId: authorizedById },
+          queries,
+          undefined,
+          observeSearch,
+        ).catch(() => {
+          searchFailed = true;
+          return [];
+        }),
+      );
       const checks = finishChecks(material.checks, {
-        failed: searchFailed || !authorizedById,
+        failed: searchFailed,
         found: sources.length,
       });
       const items = investigationItems(material, sources, this.basePath());

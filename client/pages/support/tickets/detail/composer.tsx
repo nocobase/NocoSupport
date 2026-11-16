@@ -40,7 +40,10 @@ import {
   useReplyLanguage,
   writtenIn,
 } from './reply-language-data.js';
-import { useComposerRequests } from './composer-requests.js';
+import {
+  useComposerRequests,
+  usePublishReplyAvailability,
+} from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -213,6 +216,15 @@ export function Composer({
       ticket.source === 'api' ||
       (imSource && !chatGone)) &&
     !ticket.mergedIntoId;
+  // Why Reply is unavailable, said on its tab and on the assistant panel's Draft a reply.
+  const replyUnavailable = canReply
+    ? null
+    : mailboxOff
+      ? t('tickets.composer.mailboxDisabled', {
+          name: replyMailbox?.name ?? '',
+        })
+      : (channelOff ?? chatGone ?? t('tickets.composer.replyUnavailable'));
+  usePublishReplyAvailability(ticket.id, canReply, replyUnavailable);
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();
@@ -630,6 +642,8 @@ export function Composer({
 
   // Opened from elsewhere on the page, as by a next step on the Agent card: the box it asks for, words beside any kept.
   useComposerRequests(ticket.id, (request) => {
+    // A draft is of a reply: with none possible there is nothing to draft, and no note is opened in its place.
+    if (request.draft && !canReply) return;
     const next: Mode = request.mode === 'reply' && canReply ? 'reply' : 'note';
     if (request.draft && next === 'reply') setDraftWanted(true);
     changeMode(next);
@@ -1007,13 +1021,7 @@ export function Composer({
                   {button}
                 </TooltipTrigger>
                 <TooltipContent className='max-w-64'>
-                  {mailboxOff
-                    ? t('tickets.composer.mailboxDisabled', {
-                        name: replyMailbox?.name ?? '',
-                      })
-                    : (channelOff ??
-                      chatGone ??
-                      t('tickets.composer.replyUnavailable'))}
+                  {replyUnavailable}
                 </TooltipContent>
               </Tooltip>
             ) : (

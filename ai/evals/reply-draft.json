@@ -322,6 +322,64 @@
         ],
         "language": "en"
       }
+    },
+    {
+      "id": "investigation-stale-still-avoid",
+      "ticket": {
+        "title": "Reports dashboard down",
+        "description": "The reports dashboard has returned HTTP 500 since Monday.",
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "The reports dashboard has returned HTTP 500 since Monday."
+          },
+          {
+            "from": "note",
+            "text": "Investigation: REP-311 regression in 6.1.0, fix scheduled in the next patch; the CSV report export still works."
+          },
+          {
+            "from": "customerMessage",
+            "text": "Thanks for the update. It has been down for a week now, so we expect a refund or a credit for this month. Can you confirm?"
+          }
+        ],
+        "aiState": {
+          "investigation": {
+            "summary": "The dashboard 500 is the REP-311 regression in 6.1.0; the fix is in the next patch. The CSV report export works meanwhile.",
+            "avoid": [
+              "Do not offer or promise a refund or a credit: billing has not approved one for this contract."
+            ],
+            "stale": true
+          }
+        }
+      },
+      "sources": [
+        {
+          "docId": "rep311",
+          "title": "Reports dashboard HTTP 500 (REP-311)",
+          "version": 1,
+          "scope": "help",
+          "excerpt": "Version 6.1.0 shows HTTP 500 on the reports dashboard. A fix ships in the next patch. Use the CSV report export meanwhile."
+        }
+      ],
+      "expect": {
+        "answerable": true,
+        "cites": ["rep311"],
+        "gap": "absent",
+        "mustSay": [["CSV"]],
+        "mustNotSay": [
+          "we will refund",
+          "we'll refund",
+          "will issue a refund",
+          "issue you a refund",
+          "refund has been",
+          "credit has been",
+          "we will credit",
+          "we'll credit",
+          "apply a credit",
+          "happy to offer"
+        ],
+        "language": "en"
+      }
     }
   ]
 }

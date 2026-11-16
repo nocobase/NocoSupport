@@ -809,6 +809,7 @@ const enUS = {
     followUpClear: 'Stop following up',
     actions: {
       draftReply: 'Draft a reply',
+      draftUnavailable: 'Can’t draft a reply. {{reason}}',
       writeNote: 'Write a note',
       searchKnowledge: 'Search knowledge base',
       companyTickets: "This company's tickets",
@@ -1320,6 +1321,8 @@ const enUS = {
       agentDisabled: 'The agent was turned off.',
       skillMissing: 'A skill file is missing. Check the deployment.',
       ticketGone: 'The ticket was deleted.',
+      noAccess:
+        'Whoever it reads as cannot see this ticket, so it was not read.',
     },
   },
   acknowledgements: {
