@@ -109,11 +109,15 @@ function EvalSet({
         </h2>
         {latest ? (
           <p className='text-sm text-muted-foreground tabular-nums'>
-            {t('agentEvals.latest', {
-              passAll: rates.rate(latest.passAll),
-              minPass: latest.minPass,
-              time: format.dateTime(latest.startedAt),
-            })}
+            {latest.status === 'unverified'
+              ? t('agentEvals.latestUnverified', {
+                  time: format.dateTime(latest.startedAt),
+                })
+              : t('agentEvals.latest', {
+                  passAll: rates.rate(latest.passAll),
+                  minPass: latest.minPass,
+                  time: format.dateTime(latest.startedAt),
+                })}
           </p>
         ) : null}
       </header>

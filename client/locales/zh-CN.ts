@@ -1066,7 +1066,9 @@ const zhCN: AppResource = {
     emptyTitle: '还没有评测记录',
     empty:
       '评测用命令行运行，不能在这个页面发起；每次运行结束后结果会出现在这里。详见 ai/evals/README.md，例如：',
-    latest: '最近一次：{{passAll}} 的用例通过（门槛 {{minPass}}%）· {{time}}',
+    latest:
+      '最近一次：{{passAll}} 的用例每轮都通过（门槛 {{minPass}}%）· {{time}}',
+    latestUnverified: '最近一次：未验证，没有分数 · {{time}}',
     latestTag: '最近',
     startedAt: '开始',
     finishedAt: '结束',
@@ -1097,7 +1099,7 @@ const zhCN: AppResource = {
     previous: '（{{time}}）',
     first: '这是这个评测集的第一次评测，没有可对比的上一次。',
     notComparable: '不能直接比较',
-    differs: '与上一次相比，{{fields}}不同。',
+    differs: '与上一次不同：{{fields}}。',
     listSeparator: '、',
     differences: {
       model: '模型',

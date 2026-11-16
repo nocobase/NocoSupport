@@ -1128,7 +1128,9 @@ const enUS = {
     emptyTitle: 'No evaluations yet',
     empty:
       'Evaluations are run from the command line, not from this page, and each result appears here when it ends. See ai/evals/README.md, for example:',
-    latest: 'Latest {{passAll}} of cases (gate {{minPass}}%) · {{time}}',
+    latest:
+      'Latest: {{passAll}} of cases pass every attempt (gate {{minPass}}%) · {{time}}',
+    latestUnverified: 'Latest: unverified, no score · {{time}}',
     latestTag: 'Latest',
     startedAt: 'Started',
     finishedAt: 'Finished',
@@ -1160,7 +1162,7 @@ const enUS = {
     first:
       'This is the first evaluation of this set: there is nothing to compare it with.',
     notComparable: 'Not directly comparable',
-    differs: 'The {{fields}} differ from the evaluation before.',
+    differs: 'Different from the evaluation before: {{fields}}.',
     listSeparator: ', ',
     differences: {
       model: 'model',
