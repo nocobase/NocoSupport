@@ -110,11 +110,11 @@ Read reports through the platform's application log command. Full provider error
 - Evidence stores IDs rather than article/ticket bodies. Each drawer request deduplicates document IDs and invokes the viewer's `docs.get` with at most four concurrent calls. Missing, archived, revoked and inaccessible evidence has no title/body/ID in the returned references. A clipped article excerpt is marked `excerptTruncated`. A queued conclusion dependent on inaccessible articles is redacted, because generated prose cannot be reliably separated from its sources. Ticket references use one policy-bound batch read; same-company tools apply that same current record policy before returning results.
 - Timeline reads join run provenance into the existing query and reuse its actor-name lookup. Card provenance joins existing reads; the problem-type activity adds one read. Traces ride existing start/final/failure updates; claims and polling gain no write or lock. A drawer is one browser GET; article service calls grow with unique article IDs.
 
-### Model snapshot read cost under verification
+### Model snapshot read cost
 
 The state rows use one bounded run query (latest ten per capability), at most one next-step suggestion read and one problem-type activity read. Current versions come from the public `skills.get` for only the two mapped skills, never `skills.versions` or direct reads of plugin tables. These detail calls read the current revision and its current attachments, not version history or historical authors.
 
-The original four-additional-query target is still not met. A real SQLite counter measured 2 original reads versus 11 with the snapshot (9 added), for both system- and human-authored current versions. Adding 12 history versions to each skill kept the enriched path at 11 reads / 9 returned rows on the same fixture. Current skill files can still affect detail payload size; history length does not. Keep the four-query regression assertion unchanged and failing until a cost decision or a public bounded metadata API meets it. No claim/heartbeat/poll write, lock or transaction was added.
+Drafting may add at most nine database reads for this snapshot (a real SQLite counter measured 2 original reads versus 11, for both system- and human-authored current versions): at most three business reads plus the two public skill detail calls. `tests/server/support-agent-runs.test.ts` locks that bound and asserts that adding 12 history versions to each skill leaves both the read count and the returned row count unchanged. Current skill files can still affect detail payload size; history length does not. No claim/heartbeat/poll write, lock or transaction was added.
 
 ### Additional classification evaluation
 

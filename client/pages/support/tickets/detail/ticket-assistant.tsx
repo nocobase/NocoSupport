@@ -12,6 +12,7 @@ import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
+import { AgentSource } from './agent-source.js';
 
 /** `GET tickets/:id/assistant`. */
 interface AssistantView {
@@ -19,6 +20,8 @@ interface AssistantView {
   readonly running: boolean;
   readonly messages: readonly {
     readonly id: string;
+    /** An answer's execution: its process opens from here. Absent from an older server. */
+    readonly executionId?: string | null;
     readonly role: 'user' | 'assistant';
     readonly text: string;
     readonly tools: readonly {
@@ -223,6 +226,13 @@ export function TicketAssistantPanel({
                 <p role='alert' className='text-xs text-destructive'>
                   {t('ticketAgent.assistantInterrupted')}
                 </p>
+              ) : null}
+              {/* Every step it took and what each read, in the drawer over the ticket. */}
+              {message.role === 'assistant' && message.executionId ? (
+                <AgentSource
+                  source={{}}
+                  target={{ executionId: message.executionId }}
+                />
               ) : null}
             </div>
           ))}

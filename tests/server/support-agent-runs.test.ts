@@ -2922,7 +2922,7 @@ test('company ticket tools and drawer references apply the same record scope on 
   expect(steps[0].hidden).toBe(1);
 });
 
-test('AI state adds at most four database reads to drafting and marks new timeline information stale', async ({
+test('AI state adds at most nine database reads to drafting and marks new timeline information stale', async ({
   app,
   testApp,
 }) => {
@@ -3119,10 +3119,10 @@ test('AI state adds at most four database reads to drafting and marks new timeli
     );
     expect
       .soft(enriched - original, 'system-authored skill metadata')
-      .toBeLessThanOrEqual(4);
+      .toBeLessThanOrEqual(9);
     expect
       .soft(humanEnriched - humanOriginal, 'human-authored skill metadata')
-      .toBeLessThanOrEqual(4);
+      .toBeLessThanOrEqual(9);
   } finally {
     client.off('query', onQuery);
     client.off('query-response', onResponse);

@@ -160,8 +160,37 @@ it('saves the switch with the model and the version it read', async () => {
         translate: 'on',
         workingLanguage: 'zh-CN',
         customerTrust: bar,
+        // Saved before there was a background: the basics card saves none.
+        background: '',
       },
     });
+  });
+});
+
+it('saves the background with the basics, counting up to its 4000-character limit', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  const api = settingsApi({ enabled: true, model, background: 'Old' });
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const user = userEvent.setup();
+
+  const box = (await screen.findByRole('textbox', {
+    name: copy.background,
+  })) as HTMLTextAreaElement;
+  expect(box.value).toBe('Old');
+  expect(box.maxLength).toBe(4000);
+  expect(screen.getByText('3 / 4000')).toBeTruthy();
+  await user.clear(box);
+  await user.type(box, 'We sell NocoBase 2.x.');
+  expect(screen.getByText('21 / 4000')).toBeTruthy();
+  await user.click(
+    card(copy.sections.basics).getByRole('button', { name: copy.save }),
+  );
+
+  await waitFor(() => {
+    const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
+    expect(
+      (saved?.[0].json as { values: { background: string } }).values.background,
+    ).toBe('We sell NocoBase 2.x.');
   });
 });
 

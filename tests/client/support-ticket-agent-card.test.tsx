@@ -474,3 +474,52 @@ it('offers to start the approval a customer’s request calls for, or to set it 
   await screen.findByText(asked.summary);
   expect(screen.queryByRole('button', { name: copy.requestStart })).toBeNull();
 });
+
+it('says what started the summary and the next step, links each to its process, and marks them out of date', async () => {
+  const at = new Date(Date.now() - 60 * 60_000).toISOString();
+  render(
+    apiFor({
+      problemType: { value: 'bug', runId: 'run-t' },
+      summary: {
+        state: 'ready',
+        text: 'Uploads fail over 10 MB.',
+        at,
+        runId: 'run-s',
+        trigger: 'person',
+        authorizedBy: { id: 'u-1', name: 'Lee' },
+        stale: true,
+      },
+      nextStep: {
+        state: 'ready',
+        at,
+        runId: 'run-n',
+        trigger: 'customerMessage',
+        authorizedBy: null,
+        stale: false,
+        actions: [],
+      },
+    }),
+  );
+  expect(await screen.findByText('Uploads fail over 10 MB.')).toBeTruthy();
+  const source = enUS.agentSource;
+  expect(
+    screen
+      .getByRole('link', { name: `${source.view}: Asked by Lee` })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-s');
+  expect(
+    screen
+      .getByRole('link', { name: `${source.view}: ${source.customerMessage}` })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-n');
+  // Only the summary read less than the timeline has now; it can be written again.
+  expect(screen.getAllByText(copy.stale)).toHaveLength(1);
+  expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
+  // The ticket's problem type, accepted from triage, with that triage a click away.
+  expect(screen.getByText(enUS.problemTypes.bug)).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: source.view, exact: true })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-t');
+});

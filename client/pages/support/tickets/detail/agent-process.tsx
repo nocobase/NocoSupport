@@ -1,0 +1,515 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { RefreshCwIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { useParams } from 'react-router';
+
+import { Markdown } from '#components/markdown';
+import { RouteDrawer } from '#components/route-drawer';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
+import { useListData } from '#hooks/use-list-data';
+
+import { LoadError } from '../../load-error.js';
+import { RelativeTime } from '../../relative-time.js';
+import type { Named } from '../../types.js';
+import { useTicketFormat } from '../format.js';
+import { agentSourceText } from './agent-source-data.js';
+
+/** One reference a step read, as far as the viewer may see it now. */
+export interface ProcessRef {
+  /** `doc`, `ticket` or `entry`. */
+  readonly type: string;
+  readonly id: string;
+  readonly title?: string;
+  readonly excerpt?: string;
+  readonly excerptTruncated?: boolean;
+  readonly content?: string;
+  readonly readCharacters?: number;
+  readonly contentTruncated?: boolean;
+}
+export interface ProcessStep {
+  readonly seq: number;
+  readonly tool: string;
+  readonly status: string;
+  readonly failureCode?: string;
+  readonly input?: { readonly q?: string };
+  readonly refs: readonly ProcessRef[];
+  /** References the viewer may not see, counted only. */
+  readonly hidden: number;
+}
+/** `GET tickets/:id/agentRuns/:runId` and `GET tickets/:id/assistant/executions/:executionId`. */
+export interface AgentProcess {
+  readonly id: string;
+  /** A queued run's (`queued`, `running`, `succeeded`, `failed`, `skipped`) or an assistant answer's (`running`, `completed`, `failed`, `cancelled`). */
+  readonly status: string;
+  readonly trigger: string | null;
+  readonly triggerInferred: boolean;
+  readonly authorizedBy: Named | null;
+  readonly at: string | null;
+  readonly instruction: Instruction | null;
+  readonly steps: readonly ProcessStep[];
+  readonly conclusion: unknown;
+  /** Recorded before processes were kept: only its conclusion. */
+  readonly legacy: boolean;
+  /** A colleague's assistant answer: its steps and what it wrote here, not their question or the answer. */
+  readonly shared: boolean;
+}
+interface Instruction {
+  readonly question?: string;
+  readonly skill?: string;
+  readonly skillVersion?: string;
+  readonly backgroundIncluded?: boolean;
+  readonly entryCount?: number;
+  /** A grouping's: how many open tickets it read, and how many of them the viewer may see. */
+  readonly readTickets?: number;
+  readonly visibleTickets?: number;
+}
+
+const SKILLS = [
+  'ticket-triage',
+  'ticket-summary',
+  'reply-draft',
+  'customer-reply',
+  'follow-up',
+  'ticket-grouping',
+  'reply-review',
+  'weekly-insight',
+  'ticket-assistant',
+  'next-step',
+  'message-translation',
+  'reply-translation',
+] as const;
+const QUEUED_TOOLS = [
+  'read_ticket',
+  'read_timeline',
+  'search_knowledge',
+  'read_open_tickets',
+] as const;
+const ASSISTANT_TOOLS = [
+  'support_get_ticket',
+  'support_company_tickets',
+  'support_search_knowledge',
+  'support_read_article',
+  'support_add_note',
+  'support_add_tags',
+] as const;
+
+const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {
+  queued: 'neutral',
+  running: 'info',
+  succeeded: 'success',
+  completed: 'success',
+  skipped: 'neutral',
+  failed: 'danger',
+  cancelled: 'neutral',
+};
+
+/**
+ * Routes `agent-runs/:runId` and `agent-executions/:executionId` under a ticket: how an agent's output came about, in a
+ * drawer over the ticket. What it was asked, every step it took with what each read, and what it concluded — each
+ * reference only as far as the viewer may see it now. Nothing here changes anything.
+ */
+export default function AgentProcessDrawer(): ReactElement {
+  const { t } = useTranslation();
+  const { ticketId = '', runId, executionId } = useParams();
+  const path = executionId
+    ? `tickets/${encodeURIComponent(ticketId)}/assistant/executions/${encodeURIComponent(executionId)}`
+    : `tickets/${encodeURIComponent(ticketId)}/agentRuns/${encodeURIComponent(runId ?? '')}`;
+  const { data, error, reload } = useListData<{ data: AgentProcess }>(path, {
+    keepPreviousData: true,
+  });
+  const process = data?.data;
+  return (
+    <RouteDrawer
+      title={t('agentProcess.title')}
+      description={
+        process?.instruction?.skill
+          ? skillName(process.instruction.skill, t)
+          : executionId
+            ? t('agentProcess.skills.ticket-assistant')
+            : undefined
+      }
+    >
+      {error && !process ? (
+        <LoadError
+          error={error}
+          onRetry={reload}
+          notFoundMessage={t('agentProcess.notFound')}
+        />
+      ) : process ? (
+        <ProcessBody process={process} onRefresh={reload} />
+      ) : (
+        <div role='status' className='flex flex-col gap-3'>
+          <Skeleton className='h-5 w-1/2' />
+          <Skeleton className='h-16 w-full' />
+          <Skeleton className='h-16 w-full' />
+        </div>
+      )}
+    </RouteDrawer>
+  );
+}
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+function skillName(skill: string, t: Translate): string {
+  return SKILLS.some((known) => known === skill)
+    ? t(`agentProcess.skills.${skill}`)
+    : skill;
+}
+
+function toolName(tool: string, t: Translate): string {
+  if (QUEUED_TOOLS.some((known) => known === tool))
+    return t(`agentProcess.tools.${tool}`);
+  if (ASSISTANT_TOOLS.some((known) => known === tool))
+    return t(`ticketAgent.tools.${tool}`);
+  return tool;
+}
+
+function statusName(status: string, t: Translate): string {
+  return status in TONES ? t(`agentProcess.status.${status}`) : status;
+}
+
+export function ProcessBody({
+  process,
+  onRefresh,
+}: {
+  readonly process: AgentProcess;
+  readonly onRefresh: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const source = agentSourceText(
+    {
+      trigger: process.trigger,
+      authorizedBy: process.authorizedBy,
+      inferred: process.triggerInferred,
+    },
+    t,
+  );
+  const unfinished =
+    process.status === 'queued' || process.status === 'running';
+  return (
+    <div className='flex flex-col gap-5 text-sm'>
+      {/* Who or what started it, how it ended, and when: the first thing asked of any output. */}
+      <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1'>
+        <StatusBadge tone={TONES[process.status] ?? 'neutral'} size='sm'>
+          {statusName(process.status, t)}
+        </StatusBadge>
+        {source ? <span className='font-medium'>{source}</span> : null}
+        {process.at ? (
+          <RelativeTime
+            at={process.at}
+            full={format.fullDateTime(process.at)}
+            className='text-xs text-muted-foreground'
+          />
+        ) : null}
+        {unfinished ? (
+          <Button
+            variant='ghost'
+            size='xs'
+            className='ml-auto'
+            onClick={onRefresh}
+          >
+            <RefreshCwIcon data-icon='inline-start' />
+            {t('agentProcess.refresh')}
+          </Button>
+        ) : null}
+      </div>
+      {unfinished ? (
+        <p role='status' className='text-xs text-muted-foreground'>
+          {t('agentProcess.runningHint')}
+        </p>
+      ) : null}
+      {process.legacy ? (
+        <p role='note' className='rounded-md bg-muted p-2 text-xs'>
+          {t('agentProcess.legacy')}
+        </p>
+      ) : null}
+      {process.shared ? (
+        <p role='note' className='rounded-md bg-muted p-2 text-xs'>
+          {t('agentProcess.shared', {
+            name: process.authorizedBy?.name ?? t('agentProcess.someone'),
+          })}
+        </p>
+      ) : null}
+      {process.instruction ? (
+        <Section title={t('agentProcess.instruction')}>
+          <InstructionView instruction={process.instruction} />
+        </Section>
+      ) : null}
+      {process.legacy ? null : (
+        <Section title={t('agentProcess.steps')}>
+          {process.steps.length ? (
+            <ol className='flex flex-col gap-3'>
+              {process.steps.map((step) => (
+                <StepView key={step.seq} step={step} />
+              ))}
+            </ol>
+          ) : (
+            <p className='text-muted-foreground'>
+              {unfinished
+                ? t('agentProcess.noStepsYet')
+                : t('agentProcess.noSteps')}
+            </p>
+          )}
+        </Section>
+      )}
+      <Section title={t('agentProcess.conclusion')}>
+        <ConclusionView process={process} />
+      </Section>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section aria-label={title} className='flex flex-col gap-2'>
+      <h3 className='text-xs font-semibold text-muted-foreground'>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function InstructionView({
+  instruction,
+}: {
+  readonly instruction: Instruction;
+}): ReactElement {
+  const { t } = useTranslation();
+  const lines: string[] = [];
+  if (instruction.skill)
+    lines.push(
+      instruction.skillVersion
+        ? t('agentProcess.skillVersion', {
+            skill: skillName(instruction.skill, t),
+            version: instruction.skillVersion,
+          })
+        : skillName(instruction.skill, t),
+    );
+  if (instruction.backgroundIncluded !== undefined)
+    lines.push(
+      instruction.backgroundIncluded
+        ? t('agentProcess.backgroundIncluded')
+        : t('agentProcess.backgroundNone'),
+    );
+  if (instruction.entryCount)
+    lines.push(
+      t('agentProcess.readEntries', { count: instruction.entryCount }),
+    );
+  if (instruction.readTickets !== undefined)
+    lines.push(
+      t('agentProcess.readTickets', {
+        count: instruction.readTickets,
+        visible: instruction.visibleTickets ?? 0,
+      }),
+    );
+  return (
+    <div className='flex flex-col gap-1.5'>
+      {instruction.question ? (
+        <blockquote className='rounded-md bg-tint px-3 py-2 whitespace-pre-wrap'>
+          {instruction.question}
+        </blockquote>
+      ) : null}
+      {lines.length ? (
+        <ul className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <li className='flex flex-col gap-1.5 rounded-md border p-2.5'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+        <span className='text-xs text-muted-foreground tabular-nums'>
+          {step.seq}.
+        </span>
+        <span className='font-medium'>{toolName(step.tool, t)}</span>
+        <StatusBadge tone={TONES[step.status] ?? 'neutral'} size='sm'>
+          {statusName(step.status, t)}
+        </StatusBadge>
+        {step.failureCode ? (
+          <code className='text-xs text-destructive'>{step.failureCode}</code>
+        ) : null}
+      </div>
+      {step.input?.q ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('agentProcess.searched', { q: step.input.q })}
+        </p>
+      ) : null}
+      {step.refs.length ? (
+        <ul className='flex flex-col gap-1.5'>
+          {step.refs.map((ref) => (
+            <li key={`${ref.type}:${ref.id}`}>
+              <RefView reference={ref} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {step.hidden ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('agentProcess.hidden', { count: step.hidden })}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+function RefView({
+  reference,
+}: {
+  readonly reference: ProcessRef;
+}): ReactElement {
+  const { t } = useTranslation();
+  const kind =
+    reference.type === 'doc' ||
+    reference.type === 'ticket' ||
+    reference.type === 'entry'
+      ? t(`agentProcess.refTypes.${reference.type}`)
+      : reference.type;
+  const body = reference.excerpt ?? reference.content;
+  return (
+    <details className='group text-xs'>
+      <summary className='cursor-pointer break-words select-none hover:text-primary'>
+        <span className='text-muted-foreground'>{kind}</span>{' '}
+        {reference.title ??
+          (body ? firstLine(body) : t('agentProcess.untitled'))}
+      </summary>
+      {body ? (
+        <div className='mt-1 flex flex-col gap-1 rounded-md bg-muted p-2'>
+          <p className='break-words whitespace-pre-wrap'>{body}</p>
+          {reference.excerptTruncated ? (
+            <p className='text-muted-foreground'>
+              {t('agentProcess.excerptTruncated')}
+            </p>
+          ) : null}
+          {reference.contentTruncated ? (
+            <p className='text-muted-foreground'>
+              {t('agentProcess.contentTruncated', {
+                count: reference.readCharacters ?? body.length,
+              })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </details>
+  );
+}
+
+const firstLine = (text: string): string => {
+  const line = text.trim().split('\n')[0] ?? '';
+  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+};
+
+/** What it concluded, as far as can be shown: the answer's words, a run's result, or why none is shown. */
+function ConclusionView({
+  process,
+}: {
+  readonly process: AgentProcess;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { conclusion } = process;
+  const none = (
+    <p className='text-muted-foreground'>
+      {process.status === 'queued' || process.status === 'running'
+        ? t('agentProcess.noConclusionYet')
+        : t('agentProcess.noConclusion')}
+    </p>
+  );
+  if (conclusion === null || conclusion === undefined) return none;
+  if (typeof conclusion === 'string')
+    return conclusion.trim() ? <Markdown>{conclusion}</Markdown> : none;
+  if (typeof conclusion !== 'object') return none;
+  const value = conclusion as Record<string, unknown>;
+  if (value.redacted === true)
+    return (
+      <p className='text-muted-foreground'>{t('agentProcess.redacted')}</p>
+    );
+  if (Array.isArray(value.entries))
+    return (
+      <p>{t('agentProcess.sharedEntries', { count: value.entries.length })}</p>
+    );
+  if (Array.isArray(value.groups))
+    return (
+      <ul className='flex flex-col gap-2'>
+        {(value.groups as { id: string; tickets: ProcessRef[] }[]).map(
+          (group) => (
+            <li key={group.id} className='flex flex-col gap-1'>
+              <p className='text-xs text-muted-foreground'>
+                {t('agentProcess.group', { count: group.tickets.length })}
+              </p>
+              <ul className='list-disc pl-5'>
+                {group.tickets.map((ticket) => (
+                  <li key={ticket.id}>{ticket.title ?? ticket.id}</li>
+                ))}
+              </ul>
+            </li>
+          ),
+        )}
+      </ul>
+    );
+  return <ResultView value={value} />;
+}
+
+/** A run's result: its words and reasons as text, anything else as the data it is, so nothing is left out. */
+function ResultView({
+  value,
+}: {
+  readonly value: Record<string, unknown>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const text = typeof value.text === 'string' ? value.text : null;
+  const reason = typeof value.reason === 'string' ? value.reason : null;
+  const actions = Array.isArray(value.actions)
+    ? (value.actions as Record<string, unknown>[])
+    : null;
+  const rest = Object.fromEntries(
+    Object.entries(value).filter(
+      ([key, item]) =>
+        !['text', 'reason', 'actions'].includes(key) &&
+        item !== null &&
+        item !== undefined,
+    ),
+  );
+  return (
+    <div className='flex flex-col gap-2'>
+      {text ? <Markdown>{text}</Markdown> : null}
+      {reason ? (
+        <p className='break-words whitespace-pre-wrap'>{reason}</p>
+      ) : null}
+      {actions?.length ? (
+        <ul className='list-disc pl-5'>
+          {actions.map((action) => (
+            <li key={JSON.stringify(action)}>
+              {[action.title, action.reason, action.text]
+                .filter((part): part is string => typeof part === 'string')
+                .join(' — ')}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {Object.keys(rest).length ? (
+        <details className='text-xs'>
+          <summary className='w-fit cursor-pointer select-none hover:text-primary'>
+            {t('agentProcess.details')}
+          </summary>
+          <pre className='mt-1 overflow-x-auto rounded-md bg-muted p-2 whitespace-pre-wrap'>
+            {JSON.stringify(rest, null, 2)}
+          </pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}

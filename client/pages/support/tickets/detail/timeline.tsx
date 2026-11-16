@@ -62,6 +62,8 @@ import {
   useTicketTranslationState,
 } from './translation-data.js';
 import { TriageActivity } from './agent-triage.js';
+import { AgentSource } from './agent-source.js';
+import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
 import { activitySentences, type TimelineState } from './timeline-data.js';
@@ -457,12 +459,23 @@ function EntryItem({
           <TitleChange action={entry.action} changes={entry.changes}>
             {sentences.join(t('tickets.activity.separator'))}
           </TitleChange>
-          {entry.viaAgent ? ` ${t('tickets.activity.viaAgent')}` : ''}
+          {entry.agentExecutionId
+            ? ` ${t('ticketAgent.viaAssistant')}`
+            : entry.viaAgent
+              ? ` ${t('tickets.activity.viaAgent')}`
+              : ''}
           <RelativeTime
             at={entry.at}
             full={format.fullDateTime(entry.at)}
             className='ml-2.5 whitespace-nowrap'
           />
+          {processTarget(entry) ? (
+            <AgentSource
+              className='ml-2.5'
+              source={entry}
+              target={processTarget(entry)}
+            />
+          ) : null}
         </p>
       </div>
     );
@@ -584,6 +597,19 @@ function EntryItem({
             <ImRepliedThereMark source={ticket.source} />
           ) : undefined
         }
+        // An agent sent it, or a person sent what an agent drafted: said, with what started the agent.
+        agentMark={
+          entry.actorType === 'agent'
+            ? 'sent'
+            : entry.viaAgent
+              ? 'drafted'
+              : undefined
+        }
+        agentSource={
+          processTarget(entry) ? (
+            <AgentSource source={entry} target={processTarget(entry)} />
+          ) : undefined
+        }
         // Whom the mail went to and was copied to, as it was sent.
         byline={
           delivery?.to?.length ? (
@@ -621,6 +647,17 @@ function EntryItem({
   );
 }
 
+/**
+ * The process an entry came from, when an agent had a part in it: the ticket assistant's answer that wrote it, or the
+ * queued run whose suggestion or draft a person used. A note from before answers were linked has only its conversation.
+ */
+function processTarget(entry: Entry): AgentProcessTarget | null {
+  if (entry.agentExecutionId) return { executionId: entry.agentExecutionId };
+  if (entry.agentRunId && entry.type !== 'note')
+    return { runId: entry.agentRunId };
+  return null;
+}
+
 /** An internal note, which its author can correct in place: the one thing in the timeline that can change. */
 function NoteEntry({
   entry,
@@ -654,14 +691,11 @@ function NoteEntry({
       speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
       files={entry.files}
       editedAt={entry.editedAt}
-      agentMark={
-        entry.type !== 'reply'
-          ? undefined
-          : entry.actorType === 'agent'
-            ? 'sent'
-            : entry.viaAgent
-              ? 'drafted'
-              : undefined
+      agentMark={entry.agentExecutionId ? 'assistant' : undefined}
+      agentSource={
+        processTarget(entry) ? (
+          <AgentSource source={entry} target={processTarget(entry)} />
+        ) : undefined
       }
       entryId={entry.id}
       onEdit={mine ? () => setEditing(true) : undefined}
@@ -822,6 +856,7 @@ export function MessageCard({
   files,
   editedAt,
   agentMark,
+  agentSource,
   entryId,
   onEdit,
   body,
@@ -848,9 +883,10 @@ export function MessageCard({
   readonly files?: readonly AttachedFile[];
   /** When its author last corrected it. */
   readonly editedAt?: string | null;
-  /** A reply a person sent from an agent's draft. */
-  /** A reply an agent drafted for a person, or sent itself. */
-  readonly agentMark?: 'drafted' | 'sent';
+  /** A reply an agent drafted for a person, or sent itself; a note the ticket assistant wrote on someone's question. */
+  readonly agentMark?: 'drafted' | 'sent' | 'assistant';
+  /** After the mark: what started the agent, and its process a click away. */
+  readonly agentSource?: ReactNode;
   /** In the conversation: what its link points at; without one, the ticket. */
   readonly entryId?: string;
   /** Offered in its menu to whoever may change it. */
@@ -914,9 +950,12 @@ export function MessageCard({
           <span className='text-xs text-muted-foreground'>
             {agentMark === 'sent'
               ? t('tickets.activity.sentByAgent')
-              : t('tickets.activity.draftedByAgent')}
+              : agentMark === 'assistant'
+                ? t('ticketAgent.viaAssistant')
+                : t('tickets.activity.draftedByAgent')}
           </span>
         ) : null}
+        {agentSource}
         {editedAt ? (
           <span
             className='text-xs text-muted-foreground'

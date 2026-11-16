@@ -24,6 +24,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { RelativeTime } from '../../relative-time.js';
 import { useTicketFormat } from '../format.js';
 import type { TicketDetail } from '../types.js';
+import { AgentStateMeta } from './agent-source.js';
 import { askComposer } from './composer-requests.js';
 
 export type NextStepKind =
@@ -52,6 +53,11 @@ export interface NextStepAction {
 export interface NextStepView {
   readonly state: 'off' | 'none' | 'needed' | 'pending' | 'ready' | 'failed';
   readonly at: string | null;
+  /** The run it came from, what started it, and whether entries came after what it read: absent from an older server. */
+  readonly runId?: string | null;
+  readonly trigger?: string | null;
+  readonly authorizedBy?: { readonly id: string; readonly name: string } | null;
+  readonly stale?: boolean;
   readonly actions: readonly NextStepAction[];
 }
 
@@ -159,7 +165,9 @@ export function NextSteps({
                 ? ` · ${t('ticketAgent.summaryUpdating')}`
                 : ''}
             </p>
-            {step.state === 'ready' || step.state === 'failed' ? (
+            {step.state === 'ready' ||
+            step.state === 'failed' ||
+            (step.stale && step.state !== 'pending') ? (
               <Button
                 variant='ghost'
                 size='icon-xs'
@@ -182,6 +190,13 @@ export function NextSteps({
           </div>
         ) : null}
       </div>
+      {step.at ? (
+        <AgentStateMeta
+          stale={step.stale && step.state !== 'pending'}
+          source={step}
+          runId={step.runId}
+        />
+      ) : null}
       {waiting ? (
         <div
           role='status'
