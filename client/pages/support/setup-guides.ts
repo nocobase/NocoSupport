@@ -4,6 +4,7 @@ import type { SetupCopy, SetupGroup, SetupStep } from './setup-guide.js';
 // words in the locale files (`setupGuide.<name>.<step>`), the console's address and the names to enter verbatim here. A
 // name given with a note key says what it is for, in `setupGuide.<name>.notes.<note>`.
 // Menu names follow each platform's console as it reads; docs/support-*.md say the same for administrators.
+// A step with an address names the page in its words and puts `{link}` right after that name, where the link shows.
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 

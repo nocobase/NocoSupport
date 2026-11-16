@@ -46,6 +46,40 @@ function emphasized(text: string): ReactNode[] {
   return parts;
 }
 
+/** Where a step's words name the page its link opens: the link goes right after that name. */
+const LINK_MARK = '{link}';
+
+/**
+ * A step's words with its link where they name the page it opens (`{link}` in the copy), or after them when they do
+ * not say. Inline, so a long address wraps with the words.
+ */
+function withLink(text: string, link: string | undefined): ReactNode {
+  if (!link) return emphasized(text.replace(LINK_MARK, ''));
+  const at = text.indexOf(LINK_MARK);
+  const before = at === -1 ? text : text.slice(0, at);
+  const after = at === -1 ? '' : text.slice(at + LINK_MARK.length);
+  return (
+    <>
+      {emphasized(before)}{' '}
+      <a
+        className='break-all text-primary hover:text-primary/80'
+        href={link}
+        target='_blank'
+        rel='noopener noreferrer'
+      >
+        {link.replace(/^https:\/\//u, '').replace(/\/$/u, '')}
+        <ExternalLinkIcon
+          className='ml-1 inline size-3.5 align-[-2px]'
+          aria-hidden
+        />
+      </a>
+      {/* A space before the words that go on, unless they go on with punctuation. */}
+      {after && !/^[\p{P}]/u.test(after) ? ' ' : null}
+      {emphasized(after)}
+    </>
+  );
+}
+
 /** Steps that belong together under a heading of their own, numbered from one again. */
 export interface SetupGroup {
   readonly title: string;
@@ -145,18 +179,9 @@ function StepList({
             {index + 1}
           </span>
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-            <p className='leading-5 break-words'>{emphasized(step.text)}</p>
-            {step.link ? (
-              <a
-                className='inline-flex w-fit items-center gap-1 text-primary hover:text-primary/80'
-                href={step.link}
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                {step.link.replace(/^https:\/\//u, '').replace(/\/$/u, '')}
-                <ExternalLinkIcon className='size-3.5' aria-hidden />
-              </a>
-            ) : null}
+            <p className='leading-5 break-words'>
+              {withLink(step.text, step.link)}
+            </p>
             {step.copy?.length ? (
               // Names with a note each take a line, the note beside the name; bare names flow on together.
               <ul

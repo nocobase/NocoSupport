@@ -12,7 +12,7 @@ const zhCN: AppResource = {
       appTitle: '配置应用',
       groupTitle: '接入客户群',
       create:
-        '打开开放平台的开发者后台，点“创建企业自建应用”，填好名称和图标。',
+        '打开开放平台的开发者后台{link}，点“创建企业自建应用”，填好名称和图标。',
       bot: '进入应用，在“应用能力 → 添加应用能力”里找到“机器人”，点“添加”。',
       scopes:
         '在“开发配置 → 权限管理”里点“开通权限”，搜索并勾选下面六个权限，确认开通。',
@@ -44,7 +44,7 @@ const zhCN: AppResource = {
     },
     slack: {
       create:
-        '在 Slack 的应用管理页点“Create New App”，选从零创建（Blank app，旧界面叫 From scratch），填应用名称、选工作区。',
+        '在 Slack 的应用管理页{link}点“Create New App”，选从零创建（Blank app，旧界面叫 From scratch），填应用名称、选工作区。',
       socket:
         '在“Socket Mode”里打开 Enable Socket Mode，按提示生成 App-Level Token，权限选下面这个（之后也能在“Basic Information → App-Level Tokens”里找到）。以 xapp- 开头的就是下面的 App-Level Token。',
       scopes: '在“OAuth & Permissions”的 Bot Token Scopes 里添加下面这些权限。',
@@ -59,10 +59,10 @@ const zhCN: AppResource = {
     },
     whatsapp: {
       create:
-        '在 Meta 开发者后台点“Create App”，用途选“Connect with customers through WhatsApp”，再选企业资产组合。这个应用只给本系统用：一个 Meta 应用只有一个回调地址。',
+        '在 Meta 开发者后台{link}点“Create App”，用途选“Connect with customers through WhatsApp”，再选企业资产组合。这个应用只给本系统用：一个 Meta 应用只有一个回调地址。',
       ids: '在应用的“API Setup”里选好专用的发件号码，复制它的电话号码 ID，以及 WhatsApp 企业账号 ID（新界面叫 Messaging account ID）。',
       token:
-        '在 Meta 企业设置的“System Users”里新建系统用户，把这个应用和 WhatsApp 账号分配给它（完全控制），点“Generate token”，勾选下面三个权限，生成访问令牌。',
+        '在 Meta 企业设置{link}的“System Users”里新建系统用户，把这个应用和 WhatsApp 账号分配给它（完全控制），点“Generate token”，勾选下面三个权限，生成访问令牌。',
       secret: '在应用的“Settings → Basic”里显示并复制 App Secret。',
       save: '把电话号码 ID、企业账号 ID、访问令牌和应用密钥填到下面，保存。',
       webhook:
@@ -70,7 +70,7 @@ const zhCN: AppResource = {
       live: '按“Publish”里的要求把应用上线（Live），否则真实客户发来的消息 Meta 不会推送。',
     },
     discord: {
-      create: '打开 Discord 开发者后台，点“New Application”创建应用。',
+      create: '打开 Discord 开发者后台{link}，点“New Application”创建应用。',
       token: '在“Bot”页面点“Reset Token”，复制机器人的 Token。',
       intent:
         '在同一页的 Privileged Gateway Intents 里打开“Message Content Intent”，否则机器人读不到子区里的内容，保存时也会被拒绝。',
@@ -81,7 +81,7 @@ const zhCN: AppResource = {
     },
     teams: {
       create:
-        '在 Azure 门户点“Create a resource”，搜索并创建“Azure Bot”，Microsoft App ID 的类型选“Single Tenant”（多租户已不能新建）。',
+        '在 Azure 门户{link}点“Create a resource”，搜索并创建“Azure Bot”，Microsoft App ID 的类型选“Single Tenant”（多租户已不能新建）。',
       channel:
         '创建后进入资源，在“Channels”里添加 Microsoft Teams，同意条款后点 Apply。',
       secret:
@@ -93,7 +93,7 @@ const zhCN: AppResource = {
         '从下方下载应用包，在 Teams 里上传它并添加到团队，然后在频道里 @机器人说一句话，给频道绑定公司和默认联系人。',
     },
     wechat: {
-      api: '在企业微信管理后台打开“应用管理 → 微信客服”，点“API”，在“可调用接口的应用”里选一个自建应用，再把要接入的客服账号绑定给它。绑定后，企业微信原有的接待规则对这些账号不再生效。',
+      api: '在企业微信管理后台{link}打开“应用管理 → 微信客服”，点“API”，在“可调用接口的应用”里选一个自建应用，再把要接入的客服账号绑定给它。绑定后，企业微信原有的接待规则对这些账号不再生效。',
       corpId: '在“我的企业 → 企业信息”最下方复制企业 ID。',
       secret:
         '在“应用管理 → 自建”里打开这个应用，查看并复制它的 Secret；它的可见范围要包含负责接待的同事，否则会报 60030。',
@@ -105,19 +105,19 @@ const zhCN: AppResource = {
     },
     github: {
       token:
-        '在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens 里点“Generate new token”：Resource owner 选仓库所属的用户或组织，Repository access 选“Only select repositories”并选好仓库。',
+        '在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}里点“Generate new token”：Resource owner 选仓库所属的用户或组织，Repository access 选“Only select repositories”并选好仓库。',
       permissions:
         '在 Repository permissions 里把 Issues 设为 Read and write；任务要跟随 PR 的话，再把 Pull requests 设为 Read-only。',
       organization: '组织的仓库可能要等组织管理员批准这个令牌后才能用。',
       save: '把令牌填到下面，保存，再选新建 Issue 的默认仓库。',
     },
     linear: {
-      key: '在 Linear 的 Settings → Security & access → Personal API keys 里新建 API Key，权限选读写，团队选要用的那些。',
+      key: '在 Linear 的 Settings → Security & access → Personal API keys{link}里新建 API Key，权限选读写，团队选要用的那些。',
       save: '把 API Key 填到下面保存。任务按这个 API Key 能访问的团队新建和跟随 Issue。',
     },
     jira: {
       token:
-        '在 Atlassian 账号设置 → 安全 → API 令牌里点“创建 API 令牌”（不要选带范围的那个），复制它。',
+        '在 Atlassian 账号设置 → 安全 → API 令牌{link}里点“创建 API 令牌”（不要选带范围的那个），复制它。',
       site: '准备好 Jira 站点地址（如 acme.atlassian.net）和创建令牌的这个账号的邮箱。',
       save: '把站点地址、邮箱和 API Token 填到下面保存。任务能在这个账号看得到的项目里新建和跟随工作项。',
     },

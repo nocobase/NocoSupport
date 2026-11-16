@@ -15,7 +15,7 @@ const enUS = {
       appTitle: 'Set up the app',
       groupTitle: 'Connect a customer’s group',
       create:
-        'Open the developer console and choose Create custom app, with a name and an icon.',
+        'Open the developer console{link} and choose Create custom app, with a name and an icon.',
       bot: 'In the app, under Features → Add features, find Bot and add it.',
       scopes:
         'Under Development Configuration → Permissions & Scopes, add permissions: search for, select and confirm these six.',
@@ -52,7 +52,7 @@ const enUS = {
     },
     slack: {
       create:
-        'On Slack’s app page, choose Create New App, then a blank app (From scratch on older screens), with a name and the workspace.',
+        'On Slack’s app page{link}, choose Create New App, then a blank app (From scratch on older screens), with a name and the workspace.',
       socket:
         'Under Socket Mode, enable it and generate an app-level token with this scope when asked (it is also under Basic Information → App-Level Tokens). The token starting with xapp- is the App-Level Token below.',
       scopes: 'Under OAuth & Permissions, add these Bot Token Scopes.',
@@ -67,10 +67,10 @@ const enUS = {
     },
     whatsapp: {
       create:
-        'In Meta’s developer dashboard, choose Create App with the use case to connect with customers through WhatsApp, and pick a business portfolio. Keep it for this application alone: a Meta app has one callback address.',
+        'In Meta’s developer dashboard{link}, choose Create App with the use case to connect with customers through WhatsApp, and pick a business portfolio. Keep it for this application alone: a Meta app has one callback address.',
       ids: 'Under the app’s API Setup, choose the dedicated number, and copy its phone number ID and the WhatsApp Business Account ID (Messaging account ID on newer screens).',
       token:
-        'In Meta’s business settings, under System Users, add a system user, assign it the app and the WhatsApp account with full control, and generate a token with these three permissions.',
+        'In Meta’s business settings{link}, under System Users, add a system user, assign it the app and the WhatsApp account with full control, and generate a token with these three permissions.',
       secret: 'Under the app’s Settings → Basic, show and copy the App Secret.',
       save: 'Enter the phone number ID, the business account ID, the access token and the App Secret below, and save.',
       webhook:
@@ -78,7 +78,7 @@ const enUS = {
       live: 'Take the app live as its Publish section requires, or Meta delivers nothing from real customers.',
     },
     discord: {
-      create: 'In Discord’s developer portal, choose New Application.',
+      create: 'In Discord’s developer portal{link}, choose New Application.',
       token: 'On the Bot page, choose Reset Token and copy the bot’s token.',
       intent:
         'On the same page, under Privileged Gateway Intents, turn on Message Content Intent. Without it the bot cannot read threads, and saving is refused.',
@@ -90,7 +90,7 @@ const enUS = {
     },
     teams: {
       create:
-        'In the Azure portal, choose Create a resource and create an Azure Bot, with Single Tenant as the Microsoft App ID’s type (multi-tenant can no longer be created).',
+        'In the Azure portal{link}, choose Create a resource and create an Azure Bot, with Single Tenant as the Microsoft App ID’s type (multi-tenant can no longer be created).',
       channel:
         'In the new resource, under Channels, add Microsoft Teams, accept the terms and apply.',
       secret:
@@ -102,7 +102,7 @@ const enUS = {
         'Download the app package below, upload it to Teams and add it to a team, then mention the bot in a channel and bind the channel to a company and a default contact.',
     },
     wechat: {
-      api: 'In WeCom’s admin console, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect. WeCom’s own reception rules stop applying to those accounts.',
+      api: 'In WeCom’s admin console{link}, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect. WeCom’s own reception rules stop applying to those accounts.',
       corpId: 'Copy the Corp ID at the bottom of My Company → Company Info.',
       secret:
         'Open the app under App Management → Self-built, and view and copy its Secret. Its visibility must include the colleagues who receive customers, or calls fail with 60030.',
@@ -114,7 +114,7 @@ const enUS = {
     },
     github: {
       token:
-        'In GitHub, under Settings → Developer settings → Personal access tokens → Fine-grained tokens, choose Generate new token: set the Resource owner to the user or organization owning the repositories, and Repository access to only the repositories you use.',
+        'In GitHub, under Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}, choose Generate new token: set the Resource owner to the user or organization owning the repositories, and Repository access to only the repositories you use.',
       permissions:
         'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only.',
       organization:
@@ -122,12 +122,12 @@ const enUS = {
       save: 'Enter the token below, save, and choose the default repository for new issues.',
     },
     linear: {
-      key: 'In Linear, under Settings → Security & access → Personal API keys, create an API key with read and write access to the teams you use.',
+      key: 'In Linear, under Settings → Security & access → Personal API keys{link}, create an API key with read and write access to the teams you use.',
       save: 'Enter the API key below and save. Tasks open and follow issues in the teams the key can reach.',
     },
     jira: {
       token:
-        'Under your Atlassian account’s Security → API tokens, choose Create API token (not the one with scopes) and copy it.',
+        'Under your Atlassian account’s Security → API tokens{link}, choose Create API token (not the one with scopes) and copy it.',
       site: 'Have your Jira site’s address (such as acme.atlassian.net) and the email of the account that made the token at hand.',
       save: 'Enter the site, the email and the API token below and save. Tasks open and follow work items in the projects that account can see.',
     },
