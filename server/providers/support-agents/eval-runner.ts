@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { reportOf } from './eval.js';
 import { readSkill, type Skill, type ShippedSkill } from './skills.js';
 import { agentRequestSystem } from './request-system.js';
+import { addAttempt, startCase, type EvalProgress } from './eval-record.js';
 import {
   evalLanguagesOf,
   throwIfEvalModelUnavailable,
@@ -80,6 +81,8 @@ export interface EvalRunContext {
   model: EvalModel;
   runs: number;
   progress?: (id: string, attempt: number) => void;
+  /** Filled in as the evaluation goes, so an unverified one keeps what it ran (`recordEvaluation`). */
+  record?: EvalProgress;
 }
 
 export async function runEvaluation<T extends EvalSet>(
@@ -97,12 +100,12 @@ export async function runEvaluation<T extends EvalSet>(
     skill,
     set,
   });
-  const outcomes = [];
+  const record: EvalProgress = context.record ?? { outcomes: [] };
+  record.metadata = metadata;
+  record.caseIds = set.cases.map((item) => item.id);
   for (const item of set.cases) {
     const { request, judge, customerLanguage } = await prepare(item);
-    const problems: string[] = [];
-    const attempts = [];
-    let passed = 0;
+    const outcome = startCase(record, item.id, context.runs);
     for (let attempt = 0; attempt < context.runs; attempt += 1) {
       context.progress?.(item.id, attempt + 1);
       let found: string[];
@@ -127,18 +130,10 @@ export async function runEvaluation<T extends EvalSet>(
         // Never log provider messages or model output. Fixtures supply the judgment vocabulary.
         found = ['model-call-failed'];
       }
-      attempts.push({ attempt: attempt + 1, problems: found });
-      if (found.length) problems.push(...found);
-      else passed += 1;
+      addAttempt(outcome, found);
     }
-    outcomes.push({
-      id: item.id,
-      passed,
-      runs: context.runs,
-      problems: [...new Set(problems)],
-      attempts,
-    });
   }
+  const outcomes = record.outcomes;
   return {
     ...reportOf(outcomes, context.runs),
     outcomes,

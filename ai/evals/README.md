@@ -23,9 +23,13 @@ Each set freezes `languages.workingLanguage` and `languages.customerLanguage`; f
 
 Every case runs three times. `passOnce` is the fraction of attempts that pass; `passAll` is the fraction of cases passing all attempts. The default gate requires 80% of cases to pass every attempt. Retain failures without weakening expectations or lowering the gate to obtain a passing baseline.
 
-New commands return `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. Existing commands retain their original report format. Their `EVAL_BELOW_GATE` JSON contains only the percentage, so the commands above use normal output for those evaluations to preserve per-case results in one run.
+Every command returns `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. The customer reply, grouping, weekly insight and reply review commands keep their own requests and judgments; their `EVAL_BELOW_GATE` details also keep `percent` beside the report.
 
 All six commands stop immediately on gateway `config`, `auth` or `quota` failures with `EVAL_MODEL_UNAVAILABLE` and `status: unverified`, without a quality percentage or a provider message. Malformed model references fail as `INVALID_MODEL`. Output-format and expectation failures still count as quality failures.
+
+## Where results are kept
+
+Every eval command writes its result to the application's database when it ends, whatever it came to: passed, below its gate, or unverified because no model was chosen (`NO_MODEL`) or the model was unavailable. Agent management → Evaluations shows each set's latest and earlier results, every case's attempts and their problems, and the comparison with the evaluation before it; it marks two evaluations whose model, skill version, skill text or eval set differ as not directly comparable. The page only reads: evaluations are still run from the command line. Pass `--environment <name>` (default `local`) to say where a run happened; the startup evaluation records `startup:<id>`. The source commit is recorded when the command runs in a git checkout. An unverified result keeps the attempts that did run and marks the rest as not run, with no score; without a chosen model every attempt is marked as not run. Keep redirecting stdout and stderr as above: the record holds the report, not the console output.
 
 ## What the new sets cover
 
@@ -46,10 +50,10 @@ Required fact groups accept any of their listed alternatives, case-insensitively
 The six evaluation commands make one model call per case per attempt, capped at 4000 output tokens each, including triage to match the product budget. The shipped sets contain 6 summary, 7 draft and 7 assistant cases (60 calls for three attempts), plus 15 triage, 9 next-step and 10 follow-up cases (102 calls). A complete three-attempt evaluation is 162 calls; before/after is 324 calls. They add no request, polling, claim, lock or write to product hot paths. The extracted system assembler performs no I/O. Model usage recording and the application's normal CLI startup still apply.
 
 ```bash
-pnpm exec vitest run tests/cli/ticket-evals.test.ts tests/server/support-agent-eval.test.ts tests/server/support-agent-request-system.test.ts
+pnpm exec vitest run tests/cli/ticket-evals.test.ts tests/server/support-agent-eval.test.ts tests/server/support-agent-request-system.test.ts tests/server/support-eval-runs.test.ts tests/client/support-agent-evals.test.tsx
 ```
 
-These tests verify scoring, failure reports, metadata, absent/invalid model handling, immediate installation-error exit across all six commands, real summary eligibility and settled events, the assistant's registered invariant rules and exact preservation of the service's system suffixes. They call no paid model service.
+These tests verify scoring, failure reports, metadata, absent/invalid model handling, immediate installation-error exit across all six commands, real summary eligibility and settled events, the assistant's registered invariant rules and exact preservation of the service's system suffixes. They also verify that every command, the four with their own judgment included, writes its evaluation record in each outcome, and the Evaluations page's endpoints, permissions and display. They call no paid model service.
 
 ## Separate problem type coverage
 

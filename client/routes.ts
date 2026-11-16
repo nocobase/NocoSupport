@@ -32,6 +32,7 @@ import {
   Ticket,
   Timer,
   TrendingUp,
+  FlaskConical,
   UserRoundCheck,
   Waypoints,
   Workflow,
@@ -967,6 +968,30 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.agentInsights', icon: TrendingUp },
         componentLoader: () => import('./pages/support/agent/insights.js'),
+      },
+      {
+        // The agents' evaluations by eval set, read only: they are run from the command line, which records them
+        // (ai/evals/README.md). Read like the runs, with the Agent settings' `read`; its endpoints check the same.
+        name: 'agentEvals',
+        path: '/agent-evals',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentEvals', icon: FlaskConical },
+        componentLoader: () => import('./pages/support/agent/evals/index.js'),
+        children: [
+          {
+            // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
+            name: 'agentEval',
+            path: ':runId',
+            authz: 'skip',
+            breadcrumb: { title: 'agentEvals.detail' },
+            componentLoader: () =>
+              import('./pages/support/agent/evals/detail.js'),
+          },
+        ],
       },
     ],
   },

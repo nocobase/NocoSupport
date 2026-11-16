@@ -1,0 +1,282 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { TriangleAlertIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { Link, useParams, useResolvedPath } from 'react-router';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { RouteChildPage } from '#components/route-child-page';
+import { StatusBadge } from '#components/status-badge';
+import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
+import { useListData } from '#hooks/use-list-data';
+
+import { statusOf } from '../../errors.js';
+import { LoadError } from '../../load-error.js';
+import { DetailSkeleton } from '../../skeletons.js';
+import { useTicketFormat } from '../../tickets/format.js';
+import {
+  STATUS_TONES,
+  useEvalSetName,
+  useRateFormat,
+  useSkillVersionLabel,
+  type EvalAttempt,
+  type EvalRunDetail,
+} from './types.js';
+
+/** Route `/agent-evals/:runId`: one evaluation, every case's attempts and problems, and how it compares with the one before. */
+export default function AgentEvalPage(): ReactElement {
+  const { t } = useTranslation();
+  const { runId = '' } = useParams();
+  const format = useTicketFormat();
+  const setName = useEvalSetName();
+  const request = useListData<{ data: EvalRunDetail }>(
+    `supportEvalRuns/${encodeURIComponent(runId)}`,
+  );
+  const run = request.data?.data;
+  const list = useResolvedPath('..', { relative: 'path' }).pathname;
+  const title = run
+    ? t('agentEvals.detailTitle', {
+        set: setName(run.evalSet),
+        time: format.dateTime(run.startedAt),
+      })
+    : t('agentEvals.detail');
+  // Kept while loading and on a failure, so the way back to the list is always there.
+  usePageBreadcrumb([
+    { label: t('agentEvals.title'), to: list },
+    { label: title },
+  ]);
+  return (
+    <RouteChildPage>
+      <PageContainer>
+        {request.error && !run ? (
+          <LoadError
+            error={request.error}
+            notFound={statusOf(request.error) === 404}
+            onRetry={request.reload}
+            notFoundAction={
+              <Button
+                variant='outline'
+                size='sm'
+                nativeButton={false}
+                render={<Link replace to={list} />}
+              >
+                {t('navigation.back')}
+              </Button>
+            }
+          />
+        ) : !run ? (
+          <DetailSkeleton />
+        ) : (
+          <EvalRun run={run} title={title} />
+        )}
+      </PageContainer>
+    </RouteChildPage>
+  );
+}
+
+function EvalRun({
+  run,
+  title,
+}: {
+  readonly run: EvalRunDetail;
+  readonly title: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const rates = useRateFormat();
+  const skillVersion = useSkillVersionLabel();
+  const short = (value: string | null) => (value ? value.slice(0, 12) : '—');
+  return (
+    <div className='flex flex-col gap-6'>
+      <PageHeader
+        title={title}
+        titleBadge={
+          <StatusBadge tone={STATUS_TONES[run.status]} size='sm'>
+            {t(`agentEvals.statuses.${run.status}`)}
+          </StatusBadge>
+        }
+        description={
+          run.status === 'unverified'
+            ? t(
+                run.failureCode === 'NO_MODEL'
+                  ? 'agentEvals.unverifiedNoModel'
+                  : 'agentEvals.unverified',
+              )
+            : t('agentEvals.gate', {
+                passAll: rates.rate(run.passAll),
+                minPass: run.minPass,
+              })
+        }
+      />
+      <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4'>
+        <Fact label={t('agentEvals.passAll')}>{rates.rate(run.passAll)}</Fact>
+        <Fact label={t('agentEvals.passOnce')}>{rates.rate(run.passOnce)}</Fact>
+        <Fact label={t('agentEvals.size')}>
+          {t('agentEvals.sizeValue', { cases: run.cases, runs: run.runs })}
+        </Fact>
+        <Fact label={t('agentEvals.model')}>
+          {run.model ?? t('agentEvals.noModel')}
+        </Fact>
+        <Fact label={t('agentEvals.skill')}>
+          {skillVersion(run.skillVersion)}
+          <span className='block font-mono text-xs text-muted-foreground'>
+            {short(run.skillHash)}
+          </span>
+        </Fact>
+        <Fact label={t('agentEvals.evalSetHash')}>
+          <span className='font-mono'>{short(run.evalSetHash)}</span>
+        </Fact>
+        <Fact label={t('agentEvals.environment')}>{run.environment}</Fact>
+        <Fact label={t('agentEvals.sourceCommit')}>
+          <span className='font-mono'>{short(run.sourceCommit)}</span>
+        </Fact>
+        <Fact label={t('agentEvals.startedAt')}>
+          {format.dateTime(run.startedAt)}
+        </Fact>
+        <Fact label={t('agentEvals.finishedAt')}>
+          {format.dateTime(run.finishedAt)}
+        </Fact>
+      </dl>
+      <Comparison run={run} />
+      <section className='flex flex-col gap-2'>
+        <h2 className='font-medium'>{t('agentEvals.cases')}</h2>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('agentEvals.case')}</TableHead>
+              {Array.from({ length: run.runs }, (_, index) => (
+                <TableHead key={index}>
+                  {t('agentEvals.attempt', { number: index + 1 })}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {run.outcomes.map((outcome) => (
+              <TableRow key={outcome.id}>
+                <TableCell className='align-top font-medium'>
+                  {outcome.id}
+                </TableCell>
+                {outcome.attempts.map((attempt) => (
+                  <TableCell key={attempt.attempt} className='align-top'>
+                    <Attempt attempt={attempt} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+    </div>
+  );
+}
+
+function Fact({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex flex-col gap-0.5'>
+      <dt className='text-xs text-muted-foreground'>{label}</dt>
+      <dd className='tabular-nums'>{children}</dd>
+    </div>
+  );
+}
+
+function Attempt({ attempt }: { readonly attempt: EvalAttempt }): ReactElement {
+  const { t } = useTranslation();
+  if (attempt.notRun)
+    return (
+      <StatusBadge tone='neutral' size='sm'>
+        {t('agentEvals.attempts.notRun')}
+      </StatusBadge>
+    );
+  if (!attempt.problems.length)
+    return (
+      <StatusBadge tone='success' size='sm'>
+        {t('agentEvals.attempts.passed')}
+      </StatusBadge>
+    );
+  return (
+    <div className='flex w-56 flex-col gap-1'>
+      <StatusBadge tone='danger' size='sm' className='self-start'>
+        {t('agentEvals.attempts.failed')}
+      </StatusBadge>
+      <ul className='flex flex-col gap-0.5 text-xs whitespace-normal text-muted-foreground'>
+        {attempt.problems.map((problem) => (
+          <li key={problem}>{problem}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Comparison({ run }: { readonly run: EvalRunDetail }): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const rates = useRateFormat();
+  const comparison = run.comparison;
+  if (!comparison)
+    return (
+      <section className='flex flex-col gap-2'>
+        <h2 className='font-medium'>{t('agentEvals.comparison')}</h2>
+        <p className='text-sm text-muted-foreground'>{t('agentEvals.first')}</p>
+      </section>
+    );
+  const cases = (ids: readonly string[]) =>
+    ids.length ? ids.join(', ') : t('agentEvals.none');
+  return (
+    <section className='flex flex-col gap-3'>
+      <h2 className='font-medium'>
+        {t('agentEvals.comparison')}{' '}
+        <Link
+          className='text-sm font-normal text-muted-foreground hover:text-primary'
+          to={`../${comparison.previous.id}`}
+          relative='path'
+        >
+          {t('agentEvals.previous', {
+            time: format.dateTime(comparison.previous.startedAt),
+          })}
+        </Link>
+      </h2>
+      {comparison.comparable ? null : (
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>{t('agentEvals.notComparable')}</AlertTitle>
+          <AlertDescription>
+            {t('agentEvals.differs', {
+              fields: comparison.differences
+                .map((field) => t(`agentEvals.differences.${field}`))
+                .join(t('agentEvals.listSeparator')),
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+      <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4'>
+        <Fact label={t('agentEvals.passAllChange')}>
+          {rates.change(comparison.passAllChange)}
+        </Fact>
+        <Fact label={t('agentEvals.passOnceChange')}>
+          {rates.change(comparison.passOnceChange)}
+        </Fact>
+        <Fact label={t('agentEvals.newlyFailing')}>
+          {cases(comparison.newlyFailing)}
+        </Fact>
+        <Fact label={t('agentEvals.fixed')}>{cases(comparison.fixed)}</Fact>
+      </dl>
+    </section>
+  );
+}

@@ -33,6 +33,11 @@ import {
   nextStepRequest,
 } from '../../server/providers/support-agents/next-step.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
+import EvalCustomerReply from '../../cli/commands/eval-customer-reply.js';
+import EvalGrouping from '../../cli/commands/eval-grouping.js';
+import EvalInsight from '../../cli/commands/eval-insight.js';
+import EvalReplyReview from '../../cli/commands/eval-reply-review.js';
+import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -139,6 +144,7 @@ async function fixture(
     table.datetime('updatedAt', { nullable: true });
     table.string('updatedById', { nullable: true });
   });
+  await createEvalRuns.up({ builder: connection.builder } as never);
   const requests: Record<string, unknown>[] = [];
   const onlineAgent = {
     configurator: new OnlineAgentConfigurator(),
@@ -185,20 +191,59 @@ async function fixture(
         },
       }) as never,
   });
-  return { Bound, requests, contents, database };
+  const recorded = async () =>
+    (
+      await connection.query.selectFrom('supportEvalRuns').selectAll().execute()
+    ).map((row) => ({ ...row, outcomes: JSON.parse(String(row.outcomes)) }));
+  return { Bound, requests, contents, database, recorded };
 }
 
 for (const definition of definitions) {
   test(`${definition.name}: three attempts, strict case scoring and a complete JSON failure report`, async () => {
-    const { Bound, requests, contents } = await fixture(definition);
+    const { Bound, requests, contents, recorded } = await fixture(definition);
     const result = await runAppCommand(Bound, [
       '--runs',
       '3',
       '--model',
       'fixture/model',
+      '--environment',
+      'test-app',
       '--json',
     ]);
     expect(result.exitCode).toBe(1);
+    // Kept for the Evaluations page as it was reported, below its gate.
+    expect(await recorded()).toEqual([
+      expect.objectContaining({
+        evalSet: definition.file.replace('.json', ''),
+        environment: 'test-app',
+        model: 'fixture/model',
+        status: 'belowGate',
+        passedGate: expect.anything(),
+        failureCode: null,
+        runs: 3,
+        cases: 2,
+        minPass: 80,
+        passAll: 0.5,
+        passOnce: 5 / 6,
+        evalSetHash: createHash('sha256').update(contents).digest('hex'),
+        skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+        startedAt: expect.anything(),
+        finishedAt: expect.anything(),
+        outcomes: [
+          expect.objectContaining({ id: 'first', passed: 3 }),
+          expect.objectContaining({
+            id: 'second',
+            passed: 2,
+            attempts: [
+              { attempt: 1, problems: [] },
+              { attempt: 2, problems: [expect.any(String)] },
+              { attempt: 3, problems: [] },
+            ],
+          }),
+        ],
+      }),
+    ]);
+    expect(Boolean((await recorded())[0]!.passedGate)).toBe(false);
     expect(result.json()).toMatchObject({
       ok: false,
       error: {
@@ -252,7 +297,7 @@ for (const definition of definitions) {
   });
 
   test(`${definition.name}: success returns reproducible metadata`, async () => {
-    const { Bound, requests } = await fixture(definition, -1);
+    const { Bound, requests, recorded } = await fixture(definition, -1);
     const result = await runAppCommand(Bound, [
       '--runs',
       '3',
@@ -261,6 +306,15 @@ for (const definition of definitions) {
       '--json',
     ]);
     expect(result.exitCode ?? 0).toBe(0);
+    const [row, ...others] = await recorded();
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({
+      environment: 'local',
+      status: 'passed',
+      passAll: 1,
+      passOnce: 1,
+    });
+    expect(Boolean(row!.passedGate)).toBe(true);
     expect(result.json()).toMatchObject({
       ok: true,
       result: {
@@ -442,7 +496,7 @@ for (const definition of legacyDefinitions) {
 for (const definition of [...definitions, ...legacyDefinitions]) {
   for (const code of ['config', 'auth', 'quota']) {
     test(`${definition.name}: ${code} aborts without a quality score or provider message`, async () => {
-      const { Bound, requests } = await fixture(definition, -1, code);
+      const { Bound, requests, recorded } = await fixture(definition, -1, code);
       const run = await runAppCommand(Bound, [
         '--runs',
         '3',
@@ -461,6 +515,23 @@ for (const definition of [...definitions, ...legacyDefinitions]) {
       expect(requests).toHaveLength(1);
       expect(run.stdout).not.toContain('passAll');
       expect(run.stdout).not.toContain('provider-secret');
+      // Kept as unverified, without a score: every attempt it never ran is marked so.
+      const [row, ...others] = await recorded();
+      expect(others).toEqual([]);
+      expect(row).toMatchObject({
+        status: 'unverified',
+        failureCode: 'EVAL_MODEL_UNAVAILABLE',
+        passAll: null,
+        passOnce: null,
+        cases: 2,
+        evalSetHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      });
+      expect(row!.outcomes).toHaveLength(2);
+      for (const outcome of row!.outcomes)
+        expect(outcome.attempts).toEqual(
+          [1, 2, 3].map((attempt) => ({ attempt, problems: [], notRun: true })),
+        );
+      expect(JSON.stringify(row)).not.toContain('provider-secret');
     });
   }
 }
@@ -512,3 +583,147 @@ test('summary fixtures read settled task notes and approval decisions through th
       });
   }
 });
+
+const caseDefinitions: EvalDefinition[] = [
+  {
+    name: 'customer-reply',
+    command: EvalCustomerReply,
+    file: 'customer-reply.json',
+    setExtra: { sources: [] },
+    item: { conversation: ['CSV export fails.'], expect: { kind: 'handoff' } },
+    good: '',
+    bad: '',
+  },
+  {
+    name: 'grouping',
+    command: EvalGrouping,
+    file: 'ticket-grouping.json',
+    item: { tickets: [], tasks: [], expect: { groups: [] } },
+    good: '',
+    bad: '',
+  },
+  {
+    name: 'insight',
+    command: EvalInsight,
+    file: 'weekly-insight.json',
+    item: { tickets: [], expect: { themes: [] } },
+    good: '',
+    bad: '',
+  },
+  {
+    name: 'reply-review',
+    command: EvalReplyReview,
+    file: 'reply-review.json',
+    item: {
+      conversation: ['CSV export fails.'],
+      reply: 'Upgrade to 3.4.8.',
+      expect: { score: [4, 5] },
+    },
+    good: '',
+    bad: '',
+  },
+];
+
+for (const definition of caseDefinitions) {
+  test(`${definition.name}: keeps its own judgment and writes a full record`, async () => {
+    const { Bound, requests, contents, recorded } = await fixture(definition);
+    const run = await runAppCommand(Bound, [
+      '--runs',
+      '2',
+      '--model',
+      'fixture/model',
+      '--environment',
+      'staging',
+      '--json',
+    ]);
+    const output = run.json() as {
+      ok: boolean;
+      result?: Record<string, unknown>;
+      error?: { code: string; details: Record<string, any> };
+    };
+    const report = output.ok ? output.result! : output.error!.details.report;
+    if (!output.ok) {
+      expect(output.error!.code).toBe('EVAL_BELOW_GATE');
+      expect(output.error!.details.percent).toBe(
+        Math.round(Number(report.passAll) * 100),
+      );
+    }
+    expect(requests.length).toBeLessThanOrEqual(4);
+    expect(report).toMatchObject({
+      model: 'fixture/model',
+      runs: 2,
+      cases: 2,
+      skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      evalSetHash: createHash('sha256').update(contents).digest('hex'),
+    });
+    const [row, ...others] = await recorded();
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({
+      evalSet: definition.file.replace('.json', ''),
+      environment: 'staging',
+      model: 'fixture/model',
+      status: output.ok ? 'passed' : 'belowGate',
+      runs: 2,
+      cases: 2,
+      passAll: report.passAll,
+      passOnce: report.passOnce,
+      skillVersion: report.skillVersion,
+      skillHash: report.skillHash,
+      evalSetHash: report.evalSetHash,
+      failureCode: null,
+    });
+    expect(row!.outcomes).toEqual(report.outcomes);
+    for (const outcome of row!.outcomes)
+      expect(outcome.attempts).toHaveLength(2);
+  });
+}
+
+for (const definition of [
+  ...definitions,
+  ...legacyDefinitions,
+  ...caseDefinitions,
+]) {
+  test(`${definition.name}: no chosen model is kept as unverified before NO_MODEL`, async () => {
+    const { Bound, requests, contents, recorded } = await fixture(definition);
+    const run = await runAppCommand(Bound, ['--runs', '2', '--json']);
+    expect(run.exitCode).toBe(1);
+    expect(run.json()).toMatchObject({
+      ok: false,
+      error: { code: 'NO_MODEL' },
+    });
+    expect(requests).toEqual([]);
+    const [row, ...others] = await recorded();
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({
+      evalSet: definition.file.replace('.json', ''),
+      environment: 'local',
+      model: null,
+      status: 'unverified',
+      failureCode: 'NO_MODEL',
+      runs: 2,
+      cases: 2,
+      minPass: 80,
+      passAll: null,
+      passOnce: null,
+      skillVersion: expect.any(String),
+      skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      evalSetHash: createHash('sha256').update(contents).digest('hex'),
+    });
+    expect(Boolean(row!.passedGate)).toBe(false);
+    expect(row!.startedAt).toBeTruthy();
+    expect(row!.finishedAt).toBeTruthy();
+    expect(row!.outcomes).toEqual(
+      ['first', 'second'].map((id) => ({
+        id,
+        passed: 0,
+        runs: 2,
+        problems: [],
+        attempts: [1, 2].map((attempt) => ({
+          attempt,
+          problems: [],
+          notRun: true,
+        })),
+      })),
+    );
+  });
+}

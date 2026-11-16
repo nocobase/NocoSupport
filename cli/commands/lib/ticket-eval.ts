@@ -6,9 +6,16 @@ import { Flags } from '@oclif/core';
 import { readSetting } from '../../../server/support/settings.js';
 import { assertEvalModelArgument, type EvalLanguages } from './eval-context.js';
 import {
+  loadEvaluation,
   runEvaluation,
   type EvalDefinition,
 } from '../../../server/providers/support-agents/eval-runner.js';
+import {
+  DEFAULT_MIN_PASS,
+  evalSetOf,
+  recordEvaluation,
+  sourceCommitOf,
+} from '../../../server/providers/support-agents/eval-record.js';
 export type { EvalRequest } from '../../../server/providers/support-agents/eval-runner.js';
 export const ticketEvalFlags = {
   runs: Flags.integer({
@@ -22,13 +29,97 @@ export const ticketEvalFlags = {
   }),
   'min-pass': Flags.integer({
     description: 'Required percentage of cases passing every attempt.',
-    default: 80,
+    default: DEFAULT_MIN_PASS,
     min: 0,
     max: 100,
   }),
+  environment: Flags.string({
+    description:
+      'Where this runs, kept with the result on the Evaluations page, such as local or a test installation’s name.',
+    default: 'local',
+  }),
 };
 
-type EvalFlags = { runs: number; model?: string; 'min-pass': number };
+export type EvalFlags = {
+  runs: number;
+  model?: string;
+  'min-pass': number;
+  environment: string;
+};
+
+/** The model chosen with `--model service/model`, else the one in the Agent settings. */
+export async function evalModelOf(
+  connection: Parameters<typeof readSetting>[0],
+  flag: string | undefined,
+) {
+  const at = flag?.indexOf('/') ?? -1;
+  const model =
+    flag && at > 0
+      ? { modelService: flag.slice(0, at), model: flag.slice(at + 1) }
+      : (await readSetting(connection, 'agent')).values.model;
+  if (!model)
+    throw new CommandError('No model is chosen.', {
+      code: 'NO_MODEL',
+      suggestions: [
+        'Choose an authorized model in Agent settings, or pass --model service/model.',
+      ],
+    });
+  return model;
+}
+
+/**
+ * The model as `evalModelOf` finds it, or the `NO_MODEL` error when none is chosen: an evaluation without a model is
+ * still recorded, as unverified, before that error is thrown again.
+ */
+export async function evalModelOrMissing(
+  connection: Parameters<typeof readSetting>[0],
+  flag: string | undefined,
+) {
+  try {
+    return { model: await evalModelOf(connection, flag) };
+  } catch (error) {
+    if ((error as { code?: unknown }).code !== 'NO_MODEL') throw error;
+    return { missing: error };
+  }
+}
+
+/** Prints a report as every eval command does, and fails below the gate with the whole report in its details. */
+export function finishEval<
+  R extends {
+    outcomes: readonly {
+      id: string;
+      passed: number;
+      runs: number;
+      problems: readonly string[];
+    }[];
+    passAll: number;
+    passOnce: number;
+    cases: number;
+    runs: number;
+    model: string;
+    skillVersion: string;
+  },
+>(
+  command: AppCommand,
+  report: R,
+  minPass: number,
+  details: Record<string, unknown> = {},
+): R {
+  for (const outcome of report.outcomes)
+    command.log(
+      `${outcome.passed === outcome.runs ? 'pass' : 'FAIL'}  ${outcome.id}  ${outcome.passed}/${outcome.runs}${outcome.problems.length ? `  ${outcome.problems.join('; ')}` : ''}`,
+    );
+  const percent = Math.round(report.passAll * 100);
+  command.log(
+    `${percent}% of ${report.cases} cases pass on all ${report.runs} attempts (${Math.round(report.passOnce * 100)}% of attempts), ${report.model}, skill ${report.skillVersion}`,
+  );
+  if (percent < minPass)
+    throw new CommandError(
+      `Only ${percent}% of cases pass; ${minPass}% are required.`,
+      { code: 'EVAL_BELOW_GATE', details: { ...details, report } },
+    );
+  return report;
+}
 
 export abstract class TicketEvalCommand extends AppCommand {
   protected async evaluate<
@@ -40,50 +131,51 @@ export abstract class TicketEvalCommand extends AppCommand {
       const connection = app.container
         .resolve(databaseManagerToken)
         .connection();
-      const setting = await readSetting(connection, 'agent');
-      const at = flags.model?.indexOf('/') ?? -1;
-      const model = flags.model
-        ? {
-            modelService: flags.model.slice(0, at),
-            model: flags.model.slice(at + 1),
-          }
-        : setting.values.model;
-      if (!model)
-        throw new CommandError('No model is chosen.', {
-          code: 'NO_MODEL',
-          suggestions: [
-            'Choose an authorized model in Agent settings, or pass --model service/model.',
-          ],
-        });
-      return runEvaluation(
+      const agents = app.container.resolve(agentsToken);
+      const { model, missing } = await evalModelOrMissing(
+        connection,
+        flags.model,
+      );
+      const { report } = await recordEvaluation(
+        connection,
         {
-          rootDir: this.rootDir,
-          agents: app.container.resolve(agentsToken),
-          connection,
-          model,
+          evalSet: evalSetOf(options.file),
+          environment: flags.environment,
+          sourceCommit: await sourceCommitOf(this.rootDir),
+          model: model ? `${model.modelService}/${model.model}` : null,
           runs: flags.runs,
-          progress: (id, attempt) =>
-            this.logToStderr(`${id} ${attempt}/${flags.runs}`),
+          minPass: flags['min-pass'],
         },
-        options,
+        async (record) => {
+          if (!model) {
+            // Nothing runs, but the record still names every case and what it would have evaluated.
+            const { set, metadata } = await loadEvaluation(
+              this.rootDir,
+              options,
+              agents,
+              connection,
+            );
+            record.metadata = metadata;
+            record.caseIds = set.cases.map((item) => item.id);
+            throw missing;
+          }
+          return runEvaluation(
+            {
+              rootDir: this.rootDir,
+              agents,
+              connection,
+              model,
+              runs: flags.runs,
+              record,
+              progress: (id, attempt) =>
+                this.logToStderr(`${id} ${attempt}/${flags.runs}`),
+            },
+            options,
+          );
+        },
       );
+      return report;
     });
-    for (const outcome of report.outcomes)
-      this.log(
-        `${outcome.passed === outcome.runs ? 'pass' : 'FAIL'}  ${outcome.id}  ${outcome.passed}/${outcome.runs}${outcome.problems.length ? `  ${outcome.problems.join('; ')}` : ''}`,
-      );
-    const percent = Math.round(report.passAll * 100);
-    this.log(
-      `${percent}% of ${report.cases} cases pass on all ${report.runs} attempts (${Math.round(report.passOnce * 100)}% of attempts), ${report.model}, skill ${report.skillVersion}`,
-    );
-    if (percent < flags['min-pass'])
-      throw new CommandError(
-        `Only ${percent}% of cases pass; ${flags['min-pass']}% are required.`,
-        {
-          code: 'EVAL_BELOW_GATE',
-          details: { report },
-        },
-      );
-    return report;
+    return finishEval(this, report, flags['min-pass']);
   }
 }
