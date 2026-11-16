@@ -312,6 +312,20 @@ export function activitySentences(
         }),
       ];
     }
+    case 'problemTypeChanged': {
+      const type = change('problemType');
+      const label = (value: unknown) =>
+        typeof value === 'string'
+          ? t(`problemTypes.${value}`)
+          : t('tickets.activity.none');
+      return [
+        t('tickets.activity.problemTypeChanged', {
+          actor,
+          from: label(type?.from),
+          to: label(type?.to),
+        }),
+      ];
+    }
     case 'assigned': {
       const owner = change('ownerId');
       // Assigned by an assignment rule: its name as it was then (preset workflows design §8).

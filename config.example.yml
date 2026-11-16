@@ -257,3 +257,10 @@ logging:
     enabled: true
     # Set true for human-readable terminal output.
     pretty: false
+
+# Support evaluation in an authorized test installation only. SUPPORT_EVAL_ON_START overrides this value.
+# probe logs the stored model catalog and six fixed evaluation hashes without model calls.
+# A charged run requires run=<id>;runs=3;model=<service/model>;sets=all (162 calls).
+# Return to off and redeploy after use. Every restart/redeploy can repeat an enabled run.
+# supportEvals:
+#   onStart: off

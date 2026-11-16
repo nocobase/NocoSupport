@@ -26,6 +26,7 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
+import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
@@ -42,6 +43,8 @@ interface Setting {
   readonly version: number;
   readonly values: {
     readonly enabled: boolean;
+    /** What the team's agents should know of the company, products and policies; absent from an older server. */
+    readonly background?: string;
     readonly model: ModelRef | null;
     readonly triage: 'suggest' | 'off';
     readonly summary: 'on' | 'off';
@@ -76,11 +79,14 @@ interface Trust extends Bar {
 /** The bar's bounds, as the server checks them. */
 const SAMPLE = { min: 20, max: 500 } as const;
 const PERCENT = { min: 70, max: 100 } as const;
+/** The background's limit, as the server checks it. */
+const BACKGROUND_MAX = 4000;
 /** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
 interface ActionStats {
   readonly action:
     | 'addTag'
     | 'setPriority'
+    | 'setProblemType'
     | 'draftReply'
     | 'customerReply'
     | 'followUpReply'
@@ -189,6 +195,7 @@ function Form({
   });
   const [enabled, setEnabled] = useState(setting.values.enabled);
   const [model, setModel] = useState(setting.values.model);
+  const [background, setBackground] = useState(setting.values.background ?? '');
   const [triage, setTriage] = useState(setting.values.triage);
   const [summary, setSummary] = useState(setting.values.summary);
   const [customerAgent, setCustomerAgent] = useState(
@@ -249,7 +256,7 @@ function Form({
   const customerWorks = customerAgent !== 'off';
   // What each card holds, as it would be saved.
   const cards = {
-    basics: { enabled, model, workingLanguage, translate },
+    basics: { enabled, model, workingLanguage, translate, background },
     team: { triage, summary, nextStep, followUp, grouping },
     customer: {
       customerAgent,
@@ -261,7 +268,11 @@ function Form({
     Object.entries(cards[card]).some(
       ([key, value]) =>
         JSON.stringify(value) !==
-        JSON.stringify(saved.values[key as keyof Setting['values']]),
+        JSON.stringify(
+          saved.values[key as keyof Setting['values']] ??
+            // Saved before there was a background: none.
+            (key === 'background' ? '' : undefined),
+        ),
     );
   const failed = (card: Card, message: string | undefined) =>
     setErrors((current) => ({ ...current, [card]: message }));
@@ -412,6 +423,36 @@ function Form({
             disabled={!editable}
             onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
           />
+          {/* The whole row: a few paragraphs about the company, read by every agent working for the team. */}
+          <Field className='sm:col-span-2'>
+            <FieldLabel htmlFor='agent-background'>
+              {t('agentSettings.background')}
+            </FieldLabel>
+            <Textarea
+              id='agent-background'
+              className='min-h-28'
+              value={background}
+              maxLength={BACKGROUND_MAX}
+              disabled={!editable}
+              placeholder={t('agentSettings.backgroundPlaceholder')}
+              aria-describedby='agent-background-hint agent-background-count'
+              onChange={(event) => setBackground(event.target.value)}
+            />
+            <div className='flex items-start justify-between gap-3'>
+              <FieldDescription id='agent-background-hint'>
+                {t('agentSettings.backgroundHint')}
+              </FieldDescription>
+              <FieldDescription
+                id='agent-background-count'
+                className='shrink-0 tabular-nums'
+              >
+                {t('agentSettings.backgroundCount', {
+                  count: background.length,
+                  max: BACKGROUND_MAX,
+                })}
+              </FieldDescription>
+            </div>
+          </Field>
         </FieldGroup>
       </CardForm>
       <CardForm

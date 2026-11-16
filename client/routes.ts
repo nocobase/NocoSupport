@@ -198,6 +198,23 @@ function ticketPageRoutes(
         children: [],
       },
       {
+        // How an agent's output on the ticket came about, in a drawer over it: a queued run, or an assistant answer.
+        name: `${owner}-ticket-agent-run`,
+        path: 'agent-runs/:runId',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/tickets/detail/agent-process.js'),
+        children: [],
+      },
+      {
+        name: `${owner}-ticket-agent-execution`,
+        path: 'agent-executions/:executionId',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/tickets/detail/agent-process.js'),
+        children: [],
+      },
+      {
         name: `${owner}-ticket-edit`,
         path: 'edit',
         authz: 'skip',

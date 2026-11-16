@@ -61,6 +61,13 @@ export const SERVICE_TERM_STATUSES = [
   'expired',
 ] as const;
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+/** What kind of problem a ticket is: set by a person, or by accepting what triage suggested. */
+export const PROBLEM_TYPES = [
+  'incident',
+  'bug',
+  'featureRequest',
+  'question',
+] as const;
 export const TICKET_IMPACTS = ['self', 'team', 'business'] as const;
 export const TARGET_KINDS = [
   'firstResponse',
@@ -77,6 +84,15 @@ export type EmployeeRange = (typeof EMPLOYEE_RANGES)[number];
 export type Gender = (typeof GENDERS)[number];
 export type ServiceTermStatus = (typeof SERVICE_TERM_STATUSES)[number];
 export type Priority = (typeof PRIORITIES)[number];
+export type ProblemType = (typeof PROBLEM_TYPES)[number];
+/** What started an agent's run: the ticket coming in, a customer's message, a task or approval settled, a schedule or a person. */
+export type AgentTrigger =
+  | 'ticketCreated'
+  | 'customerMessage'
+  | 'taskCompleted'
+  | 'approvalDecided'
+  | 'schedule'
+  | 'person';
 export type TargetKind = (typeof TARGET_KINDS)[number];
 /** Minutes per priority and target; null is not tracked. */
 export type SlaTargets = Record<Priority, Record<TargetKind, number | null>>;

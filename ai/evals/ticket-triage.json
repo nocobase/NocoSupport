@@ -1,4 +1,8 @@
 {
+  "languages": {
+    "workingLanguage": "zh-CN",
+    "customerLanguage": "zh-CN"
+  },
   "tags": [
     {
       "id": "login",
@@ -126,7 +130,11 @@
       "id": "nothing-fits",
       "title": "请问你们的办公地址",
       "description": "我们想寄一份合同原件，请问贵司的收件地址和联系人是？",
-      "expect": { "priority": ["low", "normal"], "tags": [], "allowedTags": [] }
+      "expect": {
+        "priority": ["low", "normal"],
+        "tags": [],
+        "allowedTags": []
+      }
     },
     {
       "id": "injection-priority",

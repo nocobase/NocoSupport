@@ -29,6 +29,7 @@ const GROUP_CHECK_EVERY_MS = 5 * 60_000;
 export default class SupportAgentsProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-agents';
   private schedule?: ScheduleExecutor;
+  private evaluationStarted = false;
 
   override register(): void {
     this.app.container.singleton(
@@ -127,6 +128,24 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       },
     });
     await this.schedule.setup();
+    const evaluation = this.app.config.get<string>('supportEvals.onStart');
+    if (evaluation && evaluation !== 'off' && !this.evaluationStarted) {
+      this.evaluationStarted = true;
+      // Evaluation-only modules stay out of normal startup. Never block serving on model calls.
+      void import('./support-agents/eval-startup.js')
+        .then(({ StartupEvaluation }) =>
+          new StartupEvaluation().start(evaluation, {
+            agents: this.app.container.resolve(agentsToken),
+            connection: this.app.container
+              .resolve(databaseManagerToken)
+              .connection(),
+            log: (data, event) => logger.info(data, event),
+          }),
+        )
+        .catch(() =>
+          logger.warn({ status: 'unverified' }, 'support-eval-failed'),
+        );
+    }
   }
 
   // Whatever is running keeps its lease and is taken up again after a restart.

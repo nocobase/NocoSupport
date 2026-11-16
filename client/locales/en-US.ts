@@ -807,6 +807,8 @@ const enUS = {
       waiting: 'Agent triage suggests:',
       priorityRow: 'Priority:',
       tagsRow: 'Tags:',
+      problemTypeRow: 'Type:',
+      problemType: 'problem type {{type}}',
       none: 'Agent triage: nothing new to suggest',
       noneWithPriority:
         'Agent triage judged the priority {{priority}}, nothing new to suggest',
@@ -826,6 +828,14 @@ const enUS = {
         expired: 'expired',
       },
     },
+    setProblemType: 'Set problem type',
+    settled:
+      'Someone already decided this, or a newer message made it out of date.',
+    stale: 'Out of date',
+    staleHint: 'Written before the latest timeline entries',
+    problemType: 'Problem type',
+    problemTypeBy: 'Confirmed by {{name}}',
+    viaAssistant: '(by the ticket assistant)',
     rejectFailed: 'Could not reject it. Try again.',
     source: 'Written by AI. Check it before relying on it.',
     ask: 'Ticket assistant',
@@ -900,6 +910,101 @@ const enUS = {
     flag: 'Mark as wrong',
     flagFailed: 'It was not marked. Try again shortly.',
   },
+  agentSource: {
+    ticketCreated: 'Automatic, when the ticket came in',
+    customerMessage: 'Automatic, when the customer wrote',
+    taskCompleted: 'Automatic, when a linked task was done',
+    approvalDecided: 'Automatic, when an approval was decided',
+    schedule: 'Automatic, on a schedule',
+    person: 'Asked by {{name}}',
+    personNoName: 'Asked by a colleague',
+    inferred: '(inferred)',
+    view: 'How it got there',
+  },
+  agentProcess: {
+    title: 'How the agent got there',
+    notFound:
+      'This agent output does not exist on this ticket, or you cannot see how it came about.',
+    refresh: 'Refresh',
+    runningHint:
+      'Still running. Steps appear here as they are saved; refresh to see more.',
+    legacy:
+      'This was written before agents kept their process, so only its conclusion is shown.',
+    shared:
+      'The question {{name}} asked and the answer stay in their own conversation. You see every step it took and what it wrote on this ticket.',
+    someone: 'a colleague',
+    instruction: 'What it was given',
+    skillVersion: '{{skill}} skill, version {{version}}',
+    backgroundIncluded: 'With the background from Agent settings',
+    backgroundNone: 'No background was set in Agent settings',
+    readEntries_one: 'Read {{count}} timeline entry',
+    readEntries_other: 'Read {{count}} timeline entries',
+    readTickets_one:
+      'Read {{count}} open ticket; you can see {{visible}} of them',
+    readTickets_other:
+      'Read {{count}} open tickets; you can see {{visible}} of them',
+    steps: 'What it looked up',
+    noSteps: 'It looked nothing up.',
+    noStepsYet: 'No steps saved yet.',
+    searched: 'Searched for “{{q}}”',
+    hidden_one: '{{count}} more item you cannot see',
+    hidden_other: '{{count}} more items you cannot see',
+    untitled: 'Untitled',
+    activities_one:
+      '{{count}} timeline activity without text, such as a status change',
+    activities_other:
+      '{{count}} timeline activities without text, such as status changes',
+    excerptTruncated: 'Only the beginning of the article is shown.',
+    contentTruncated_one: 'It read only the first {{count}} character.',
+    contentTruncated_other: 'It read only the first {{count}} characters.',
+    conclusion: 'What it concluded',
+    noConclusion: 'No conclusion: it did not finish.',
+    noConclusionYet: 'No conclusion yet.',
+    redacted:
+      'Hidden, because it rests on knowledge base articles you cannot see.',
+    sharedEntries_one: 'It wrote {{count}} entry on this ticket.',
+    sharedEntries_other: 'It wrote {{count}} entries on this ticket.',
+    group_one: '{{count}} ticket you can see reports the same problem',
+    group_other: '{{count}} tickets you can see report the same problem',
+    details: 'Other details',
+    refTypes: { doc: 'Article', ticket: 'Ticket', entry: 'Timeline' },
+    status: {
+      queued: 'Queued',
+      running: 'Running',
+      succeeded: 'Done',
+      completed: 'Done',
+      skipped: 'Skipped',
+      failed: 'Failed',
+      cancelled: 'Stopped',
+    },
+    tools: {
+      read_ticket: 'Read the ticket',
+      read_timeline: 'Read the timeline',
+      search_knowledge: 'Searched the knowledge base',
+      read_open_tickets: 'Read the open tickets',
+    },
+    skills: {
+      'ticket-triage': 'Triage',
+      'ticket-summary': 'Summary',
+      'reply-draft': 'Reply draft',
+      'customer-reply': 'Customer agent reply',
+      'follow-up': 'Follow-up',
+      'ticket-grouping': 'Same problem across customers',
+      'reply-review': 'Reply review',
+      'weekly-insight': 'Weekly insight',
+      'ticket-assistant': 'Ticket assistant',
+      'next-step': 'Next step',
+      'message-translation': 'Message translation',
+      'reply-translation': 'Reply translation',
+    },
+  },
+  problemTypes: {
+    incident: 'Incident',
+    bug: 'Bug',
+    featureRequest: 'Feature request',
+    question: 'Product question',
+    none: 'Not set',
+  },
   agentSettings: {
     title: 'Agent settings',
     description:
@@ -959,6 +1064,7 @@ const enUS = {
     actions: {
       addTag: 'Add tag',
       setPriority: 'Set priority',
+      setProblemType: 'Set problem type',
       draftReply: 'Draft a reply',
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
@@ -999,6 +1105,12 @@ const enUS = {
       'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
     summaryHint:
       'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
+    background: 'Background',
+    backgroundHint:
+      'What every agent working for the team should know: your company, products and versions, service policies. Agents treat it as reference, not as orders. Customer agents do not read it.',
+    backgroundPlaceholder:
+      'For example: We make NocoBase. Supported versions are 1.x and 2.x. Refunds within 14 days.',
+    backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Team working language',
     workingLanguageHint:
       'Customers’ messages in other languages are translated into it, and what the agents write for the team, such as summaries, triage reasons and next steps, is in it. Replies to customers stay in the customer’s language.',
@@ -2795,6 +2907,7 @@ const enUS = {
       source: 'Channel',
       impact: 'Impact',
       externalId: 'External ID',
+      problemType: 'Problem type',
       priority: 'Priority',
       status: 'Status',
       substatus: 'Status',
@@ -3052,6 +3165,8 @@ const enUS = {
       statusChanged: '{{actor}} changed the status: {{from}} → {{to}}',
       substatusChanged: '{{actor}} changed the status: {{from}} → {{to}}',
       priorityChanged: '{{actor}} changed the priority: {{from}} → {{to}}',
+      problemTypeChanged:
+        '{{actor}} changed the problem type: {{from}} → {{to}}',
       assigned: '{{actor}} changed the owner: {{from}} → {{to}}',
       unassigned: '{{actor}} removed owner {{from}}',
       tagsAdded: '{{actor}} added tags {{names}}',

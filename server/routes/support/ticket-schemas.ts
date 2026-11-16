@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PROBLEM_TYPES } from '../../support/ai-values.js';
 
 import {
   ACTOR_TYPES,
@@ -425,6 +426,7 @@ export const AvailableTransition = z.object({
 });
 
 export const TicketDetail = TicketSummary.extend({
+  problemType: z.enum(PROBLEM_TYPES).nullable(),
   description: z.string().nullable(),
   contact: Named.extend({
     email: z.string().nullable(),
@@ -559,6 +561,7 @@ export const UpdateTicketInput = z
     title: Name(255).optional(),
     description: LongText.nullable().optional(),
     priority: Priority.optional(),
+    problemType: z.enum(PROBLEM_TYPES).nullable().optional(),
     tagIds: z.array(Id).max(20).optional(),
     ownerId: Id.nullable().optional(),
     participantIds: z.array(Id).max(50).optional(),
@@ -608,6 +611,10 @@ export const Entry = z
       )
       .nullable(),
     customerVisible: z.boolean(),
+    agentRunId: z.string().nullable(),
+    agentExecutionId: z.string().nullable(),
+    trigger: z.string().nullable(),
+    authorizedBy: Named.nullable(),
     viaAgent: z.boolean().meta({
       description:
         'Whether a person made this change by accepting an agent’s suggestion.',

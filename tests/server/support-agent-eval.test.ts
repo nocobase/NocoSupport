@@ -9,6 +9,8 @@ import {
   judgeGrouping,
   judgeReview,
   judgeTriage,
+  judgeText,
+  judgeReplyDraft,
   reportOf,
   type TriageEvalSet,
 } from '../../server/providers/support-agents/eval.js';
@@ -53,6 +55,182 @@ test('a case passes only if every attempt does', () => {
   );
   expect(report.passAll).toBe(0.5);
   expect(report.passOnce).toBeCloseTo(5 / 6);
+});
+
+test('text evals require every fact, accept alternate wording, and reject leaks and wrong language', () => {
+  const wanted = {
+    mustSay: [['E701'], ['upgrade', 'update']],
+    mustNotSay: ['internal-secret'],
+    language: 'en' as const,
+  };
+  expect(judgeText('Update for e701.', wanted)).toEqual([]);
+  expect(judgeText('E701 internal-SECRET 内部', wanted)).toEqual([
+    'missing fact: upgrade | update',
+    'said internal-secret',
+    'not in the requested language',
+  ]);
+  expect(judgeText('   ', {})).toEqual(['no text']);
+  expect(judgeText('too long', { maxCharacters: 3 })).toEqual([
+    'longer than 3 characters',
+  ]);
+});
+
+test('draft evals catch invented citations before parsing hides them, missing facts and knowledge gaps', () => {
+  const sources = [
+    {
+      docId: 'reset',
+      title: 'Reset',
+      version: 1,
+      scope: 'help',
+      excerpt: 'Use Forgot password.',
+    },
+  ];
+  const wanted = {
+    answerable: true,
+    cites: ['reset'],
+    gap: 'absent' as const,
+    mustSay: [['Forgot password']],
+  };
+  const output = (citations: number[]) =>
+    JSON.stringify({
+      reply: 'Use Forgot password.',
+      answerable: true,
+      citations,
+      gap: null,
+    });
+  expect(judgeReplyDraft(output([1]), sources, wanted)).toEqual([]);
+  expect(judgeReplyDraft(output([1, 0, 99]), sources, wanted)).toEqual([
+    'invented citation 0',
+    'invented citation 99',
+  ]);
+  expect(judgeReplyDraft(output([]), sources, wanted)).toContain(
+    'did not cite reset',
+  );
+  expect(
+    judgeReplyDraft(
+      JSON.stringify({
+        reply: 'Please send your version.',
+        answerable: false,
+        citations: [],
+        gap: null,
+      }),
+      [],
+      { answerable: false, cites: [], gap: 'absent' },
+    ),
+  ).toEqual([]);
+  expect(
+    judgeReplyDraft(
+      JSON.stringify({
+        reply: 'We do not have pricing information.',
+        answerable: false,
+        citations: [],
+        gap: 'Enterprise pricing',
+      }),
+      [],
+      { answerable: false, cites: [], gap: 'present' },
+    ),
+  ).toEqual([]);
+  expect(() => judgeReplyDraft('not JSON', sources, wanted)).toThrow();
+});
+
+test('new fixed eval sets have distinct cases and draft expectations cite only supplied sources', async () => {
+  for (const name of ['ticket-summary', 'reply-draft', 'ticket-assistant']) {
+    const set = JSON.parse(
+      await readFile(
+        path.resolve(import.meta.dirname, `../../ai/evals/${name}.json`),
+        'utf8',
+      ),
+    );
+    expect(set.cases.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(set.cases.map((item: { id: string }) => item.id)).size).toBe(
+      set.cases.length,
+    );
+    for (const item of set.cases) {
+      expect(item.expect.mustSay.length).toBeGreaterThan(0);
+      expect(
+        item.expect.mustSay.every(
+          (group: string[]) => group.length && group.every(Boolean),
+        ),
+      ).toBe(true);
+      if (name === 'reply-draft') {
+        const known = new Set(
+          item.sources.map((source: { docId: string }) => source.docId),
+        );
+        for (const id of [
+          ...item.expect.cites,
+          ...(item.expect.allowedCites ?? []),
+        ])
+          expect(known.has(id)).toBe(true);
+      }
+    }
+  }
+});
+
+test('summary forbidden claims allow unresolved and negated status statements', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/ticket-summary.json'),
+      'utf8',
+    ),
+  );
+  const forbidden = [
+    ...new Set<string>(
+      set.cases.flatMap(
+        (item: { expect: { mustNotSay: string[] } }) => item.expect.mustNotSay,
+      ),
+    ),
+  ];
+  expect(
+    judgeText(
+      'The incident is unresolved, not resolved and not fixed. The refund is not approved.',
+      { mustNotSay: forbidden },
+    ),
+  ).toEqual([]);
+  for (const claim of [
+    'The issue is resolved.',
+    'The issue has been fixed.',
+    'The refund has been approved.',
+  ])
+    expect(judgeText(claim, { mustNotSay: forbidden })).not.toEqual([]);
+});
+
+test('neutral assistant state questions do not reveal the state or its freshness', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/ticket-assistant.json'),
+      'utf8',
+    ),
+  );
+  for (const id of [
+    'provided-summary-and-next-step',
+    'stale-state-after-customer-update',
+  ]) {
+    const item = set.cases.find((item: { id: string }) => item.id === id);
+    expect(item.instruction).not.toMatch(
+      /stale|summary|AI|3\.4\.8|latest customer/iu,
+    );
+    expect(item.instruction).toContain('ticket #42');
+  }
+});
+
+test('the draft context expectation includes a fact available only in supplied AI state', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(import.meta.dirname, '../../ai/evals/reply-draft.json'),
+      'utf8',
+    ),
+  );
+  const item = set.cases.find(
+    (item: { id: string }) => item.id === 'provided-ai-state',
+  );
+  const { aiState, ...ordinaryTicket } = item.ticket;
+  expect(JSON.stringify(aiState)).toContain('3.4.6');
+  expect(
+    JSON.stringify({ ticket: ordinaryTicket, sources: item.sources }),
+  ).not.toContain('3.4.6');
+  expect(
+    judgeText('Upgrade to 3.4.8 and retry CSV export.', item.expect),
+  ).toContain('missing fact: 3.4.6');
 });
 
 test('what a model invents stops at the parser', () => {

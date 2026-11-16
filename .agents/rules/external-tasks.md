@@ -46,3 +46,7 @@ Only what a person chose to send: opening an issue sends the task's title and de
 ## Testing
 
 `tests/server/support-github.test.ts` plays GitHub with a local server, so the gateway's real requests are tested. `supportGithub.apiUrl` and `supportGithub.webUrl` in `config.yml` point the application at a stand-in, or at GitHub Enterprise. It has not yet run against the real GitHub.
+
+## Agent evidence on linked tickets
+
+A linked task completing still uses its existing lifecycle and follow-up queue. The follow-up run now records `taskCompleted` as its trigger, with its existing authorizer, and the ticket's AI summary/next step becomes stale on the task activity. Execution drawers read evidence on the ticket; they introduce no external API call, external write, task completion callback or retry behavior.

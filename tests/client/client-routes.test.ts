@@ -572,6 +572,8 @@ function ticketPage(
         ]
       : []),
     `${owner}-ticket-merge`,
+    `${owner}-ticket-agent-run`,
+    `${owner}-ticket-agent-execution`,
     `${owner}-ticket-edit`,
     `${owner}-ticket-new-task`,
     `${owner}-ticket-link-task`,

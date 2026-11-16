@@ -11,6 +11,7 @@ import { useInlineSave } from '../../use-inline-save.js';
 import type { Priority } from '../../values.js';
 import type { TicketFormat } from '../format.js';
 import type { TicketDetail } from '../types.js';
+import { AgentSource } from './agent-source.js';
 import {
   acceptedValues,
   suggestionsChanged,
@@ -70,6 +71,12 @@ export function TriageActivity({
             className='ml-2.5 whitespace-nowrap'
           />
         </p>
+        {/* What started it, and how it got there a click away. */}
+        <AgentSource
+          className='mt-0.5 flex'
+          source={triage}
+          target={{ runId: triage.runId }}
+        />
         {waiting.length && decisions ? (
           <WaitingProposals
             triage={triage}
@@ -107,7 +114,7 @@ function WaitingProposals({
   const toaster = useToaster();
   const { ticket, onSaved, onNotFound } = decisions;
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
-  const { saving, save } = useInlineSave<TicketDetail>({
+  const { saving, errors, save } = useInlineSave<TicketDetail>({
     path,
     record: ticket,
     onSaved: (saved) => {
@@ -115,12 +122,22 @@ function WaitingProposals({
       suggestionsChanged(ticket.id);
     },
     onNotFound,
-    fieldMessage: () => t('supportEdit.saveFailed'),
+    // Decided by someone else, or overtaken by a newer message, since it was read: nothing was changed.
+    fieldMessage: (_, reason) =>
+      reason === 'SUGGESTION_SETTLED'
+        ? t('ticketAgent.settled')
+        : t('supportEdit.saveFailed'),
   });
   const [rejecting, setRejecting] = useState<string>();
   const busy = saving !== null || rejecting !== undefined;
-  const accept = (chosen: readonly TriageSuggestion[]): void => {
-    void save('agent', null, acceptedValues(ticket.tags, chosen));
+  const accept = async (chosen: readonly TriageSuggestion[]): Promise<void> => {
+    const saved = await save(
+      'agent',
+      null,
+      acceptedValues(ticket.tags, chosen),
+    );
+    // Refused: read what became of them again.
+    if (!saved) suggestionsChanged(ticket.id);
   };
   const reject = async (item: TriageSuggestion): Promise<void> => {
     setRejecting(item.id);
@@ -144,8 +161,14 @@ function WaitingProposals({
     const label =
       item.action === 'addTag'
         ? t('ticketAgent.addTag')
-        : t('ticketAgent.setPriority');
-    const name = item.tag?.name ?? label;
+        : item.action === 'setProblemType'
+          ? t('ticketAgent.setProblemType')
+          : t('ticketAgent.setPriority');
+    const name =
+      item.tag?.name ??
+      (item.action === 'setProblemType'
+        ? t(`problemTypes.${item.value}`)
+        : label);
     return (
       <li
         key={item.id}
@@ -154,6 +177,8 @@ function WaitingProposals({
         <span className='sr-only'>{label}</span>
         {item.tag ? (
           <TagBadge tag={item.tag} />
+        ) : item.action === 'setProblemType' ? (
+          <span className='px-0.5 text-xs'>{name}</span>
         ) : (
           <PriorityBadge priority={item.value as Priority} />
         )}
@@ -163,7 +188,7 @@ function WaitingProposals({
           disabled={busy}
           aria-label={`${t('ticketAgent.accept')} ${name}`}
           title={t('ticketAgent.accept')}
-          onClick={() => accept([item])}
+          onClick={() => void accept([item])}
         >
           <CheckIcon />
         </Button>
@@ -180,10 +205,11 @@ function WaitingProposals({
       </li>
     );
   };
-  // The priority on a row of its own, the tags on the next; accepting them all closes the last row.
+  // The priority on a row of its own, the problem type on the next, then the tags; accepting them all closes the last row.
   const rows = [
     waiting.filter((item) => item.action === 'setPriority'),
-    waiting.filter((item) => item.action !== 'setPriority'),
+    waiting.filter((item) => item.action === 'setProblemType'),
+    waiting.filter((item) => item.action === 'addTag'),
   ].filter((row) => row.length > 0);
   return (
     <div className='mt-1.5 flex flex-col gap-1.5'>
@@ -191,7 +217,9 @@ function WaitingProposals({
         const heading =
           row[0].action === 'setPriority'
             ? t('ticketAgent.triage.priorityRow')
-            : t('ticketAgent.triage.tagsRow');
+            : row[0].action === 'setProblemType'
+              ? t('ticketAgent.triage.problemTypeRow')
+              : t('ticketAgent.triage.tagsRow');
         return (
           // Each row named, its chips beside the name and wrapping under one another rather than under it.
           <div key={row[0].action} className='flex items-start gap-2'>
@@ -207,7 +235,7 @@ function WaitingProposals({
                     variant='outline'
                     size='xs'
                     disabled={busy}
-                    onClick={() => accept(waiting)}
+                    onClick={() => void accept(waiting)}
                   >
                     {t('ticketAgent.acceptAll')}
                   </Button>
@@ -217,6 +245,11 @@ function WaitingProposals({
           </div>
         );
       })}
+      {errors.agent ? (
+        <p role='alert' className='text-destructive'>
+          {errors.agent}
+        </p>
+      ) : null}
       {decided.length ? (
         <p className='break-words'>{triageItems(decided, t)}</p>
       ) : null}

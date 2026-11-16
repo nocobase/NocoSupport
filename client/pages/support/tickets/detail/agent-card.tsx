@@ -18,24 +18,39 @@ import { useListData } from '#hooks/use-list-data';
 import { RelativeTime } from '../../relative-time.js';
 import { useTicketFormat } from '../format.js';
 
+import type { Named } from '../../types.js';
+import type { ProblemType } from '../../values.js';
 import type { TagRef, TicketDetail } from '../types.js';
+import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
   readonly enabled: boolean;
+  /** The ticket's one problem type, as a person set or accepted it, with the triage it came from. */
+  readonly problemType?: {
+    readonly value: ProblemType | null;
+    readonly runId: string | null;
+  };
   readonly summary: {
     readonly state: 'off' | 'none' | 'needed' | 'pending' | 'ready' | 'failed';
     readonly text: string | null;
     /** When the summary shown was written. */
     readonly at: string | null;
+    /** The run it came from, what started it, and whether entries came after what it read: absent from an older server. */
+    readonly runId?: string | null;
+    readonly trigger?: string | null;
+    readonly authorizedBy?: Named | null;
+    readonly stale?: boolean;
   };
   /** Absent from a server that does not offer next steps. */
   readonly nextStep?: NextStepView;
   readonly triagePending: boolean;
   readonly customerReply: {
     readonly runId: string;
+    readonly trigger?: string | null;
+    readonly authorizedBy?: Named | null;
     readonly handoff: { readonly reason: string; readonly note: string } | null;
     /** It sent the reply to the customer itself. */
     readonly sent: boolean;
@@ -47,6 +62,9 @@ interface Insights {
   readonly groups: readonly Group[];
   /** A request the customer made that only an approval grants, prepared for the owner to start one. */
   readonly request: {
+    readonly runId?: string;
+    readonly trigger?: string | null;
+    readonly authorizedBy?: Named | null;
     readonly suggestionId: string;
     readonly item: string;
     readonly amount: number | null;
@@ -54,6 +72,9 @@ interface Insights {
   } | null;
 }
 interface Group {
+  readonly runId?: string;
+  readonly trigger?: string | null;
+  readonly authorizedBy?: Named | null;
   readonly suggestionId: string;
   readonly theme: string;
   readonly reason: string;
@@ -189,6 +210,7 @@ export function TicketAgentCard({
   const sentReply = insights.customerReply?.sent
     ? insights.customerReply
     : null;
+  const problemType = insights.problemType;
   const hasSummary =
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
@@ -300,7 +322,9 @@ export function TicketAgentCard({
                   : ''}
               </p>
               {/* Written again on the asker's word, when it reads wrong or the way summaries are written changed. */}
-              {summaryState === 'ready' || summaryState === 'failed' ? (
+              {summaryState === 'ready' ||
+              summaryState === 'failed' ||
+              (insights.summary.stale && summaryState !== 'pending') ? (
                 <Button
                   variant='ghost'
                   size='icon-xs'
@@ -333,6 +357,10 @@ export function TicketAgentCard({
           {insights.customerReply.handoff.note ? (
             <p>{insights.customerReply.handoff.note}</p>
           ) : null}
+          <AgentSource
+            source={insights.customerReply}
+            target={{ runId: insights.customerReply.runId }}
+          />
         </div>
       ) : null}
       {sentReply ? (
@@ -340,11 +368,17 @@ export function TicketAgentCard({
           role='note'
           className='flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-2 text-xs'
         >
-          <p>
-            {sentReply.flagged
-              ? t('ticketAgent.sentFlagged')
-              : t('ticketAgent.sentReply')}
-          </p>
+          <div className='flex flex-col gap-0.5'>
+            <p>
+              {sentReply.flagged
+                ? t('ticketAgent.sentFlagged')
+                : t('ticketAgent.sentReply')}
+            </p>
+            <AgentSource
+              source={sentReply}
+              target={{ runId: sentReply.runId }}
+            />
+          </div>
           {sentReply.flagged || !ticket.can.handle ? null : (
             <Button
               variant='outline'
@@ -370,6 +404,10 @@ export function TicketAgentCard({
             })}
           </p>
           <p className='text-muted-foreground'>{asked.summary}</p>
+          <AgentSource
+            source={asked}
+            target={asked.runId ? { runId: asked.runId } : null}
+          />
           {ticket.can.handle ? (
             <div className='flex flex-wrap items-center gap-2'>
               <Button
@@ -416,6 +454,10 @@ export function TicketAgentCard({
             {t('ticketAgent.groupOthers', { count: group.others })}
             {group.reason ? ` ${group.reason}` : ''}
           </p>
+          <AgentSource
+            source={group}
+            target={group.runId ? { runId: group.runId } : null}
+          />
           {ticket.can.handle ? (
             <div className='flex flex-wrap items-center gap-2'>
               <Button
@@ -443,9 +485,16 @@ export function TicketAgentCard({
         </div>
       ))}
       {insights.summary.text ? (
-        <p className='text-sm' title={t('ticketAgent.source')}>
-          {insights.summary.text}
-        </p>
+        <div className='flex flex-col gap-1'>
+          <p className='text-sm' title={t('ticketAgent.source')}>
+            {insights.summary.text}
+          </p>
+          <AgentStateMeta
+            stale={insights.summary.stale}
+            source={insights.summary}
+            runId={insights.summary.runId}
+          />
+        </div>
       ) : summaryState === 'none' ? (
         <p className='text-xs text-muted-foreground'>
           {t('ticketAgent.summaryNone')}
@@ -458,6 +507,19 @@ export function TicketAgentCard({
         >
           <Skeleton className='h-3.5 w-full' />
           <Skeleton className='h-3.5 w-4/5' />
+        </div>
+      ) : null}
+      {problemType?.value ? (
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs'>
+          <span className='text-muted-foreground'>
+            {t('ticketAgent.problemType')}
+          </span>
+          <span className='font-medium'>
+            {t(`problemTypes.${problemType.value}`)}
+          </span>
+          {problemType.runId ? (
+            <AgentSource source={{}} target={{ runId: problemType.runId }} />
+          ) : null}
         </div>
       ) : null}
       {insights.nextStep ? (

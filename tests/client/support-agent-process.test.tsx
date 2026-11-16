@@ -1,0 +1,375 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Outlet, Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import AgentProcessDrawer from '../../client/pages/support/tickets/detail/agent-process.js';
+import { AgentSource } from '../../client/pages/support/tickets/detail/agent-source.js';
+import type { Triage } from '../../client/pages/support/tickets/detail/agent-triage-data.js';
+import { TriageActivity } from '../../client/pages/support/tickets/detail/agent-triage.js';
+import type { TicketFormat } from '../../client/pages/support/tickets/format.js';
+import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
+import { apiError, renderSupport } from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const copy = enUS.agentProcess;
+const source = enUS.agentSource;
+
+const queuedRun = {
+  id: 'run-1',
+  status: 'succeeded',
+  trigger: 'ticketCreated',
+  triggerInferred: false,
+  authorizedBy: { id: 'u-1', name: 'Lee' },
+  at: '2026-11-16T08:00:00.000Z',
+  instruction: {
+    skill: 'reply-draft',
+    skillVersion: 'v3',
+    settingVersion: 2,
+    backgroundIncluded: true,
+    readFrom: 'e-1',
+    readUpTo: 'e-3',
+    entryCount: 3,
+  },
+  steps: [
+    {
+      seq: 1,
+      tool: 'read_ticket',
+      status: 'completed',
+      refs: [{ type: 'ticket', id: 't-1', title: 'Upload fails' }],
+      hidden: 0,
+    },
+    {
+      seq: 2,
+      tool: 'read_timeline',
+      status: 'completed',
+      refs: [
+        {
+          type: 'entry',
+          id: 'e-1',
+          content: 'It fails at 10 MB',
+          readCharacters: 17,
+          contentTruncated: true,
+        },
+        // A status change: nothing to read, so counted rather than listed.
+        { type: 'entry', id: 'e-2', content: '' },
+      ],
+      hidden: 0,
+    },
+    {
+      seq: 3,
+      tool: 'search_knowledge',
+      status: 'completed',
+      input: { q: 'upload limit' },
+      refs: [
+        {
+          type: 'doc',
+          id: 'd-1',
+          title: 'Upload limits',
+          excerpt: 'The default limit is 10 MB.',
+        },
+      ],
+      hidden: 2,
+    },
+    {
+      seq: 4,
+      tool: 'search_knowledge',
+      status: 'failed',
+      failureCode: 'KNOWLEDGE_UNAVAILABLE',
+      input: { q: 'proxy' },
+      refs: [],
+      hidden: 0,
+    },
+  ],
+  conclusion: { text: 'Raise the limit in **Settings**.', answerable: true },
+  legacy: false,
+  shared: false,
+};
+
+function drawerApi(answer: (call: ApiCall) => unknown) {
+  return vi.fn((call: ApiCall) => answer(call));
+}
+
+/** The drawer over a ticket, as `client/routes.ts` declares it, with a link to it from the ticket. */
+function renderTicket(
+  api: ReturnType<typeof drawerApi>,
+  route: string,
+  link?: Parameters<typeof AgentSource>[0],
+) {
+  return renderSupport(
+    <Routes>
+      <Route
+        path='/tickets/:ticketId'
+        element={
+          <div>
+            {link ? <AgentSource {...link} /> : null}
+            <Outlet />
+          </div>
+        }
+      >
+        <Route path='agent-runs/:runId' element={<AgentProcessDrawer />} />
+        <Route
+          path='agent-executions/:executionId'
+          element={<AgentProcessDrawer />}
+        />
+      </Route>
+    </Routes>,
+    { api, grants: {}, route },
+  );
+}
+
+it('opens how an output came about from its source, in one click, with every step, reference and the conclusion', async () => {
+  const api = drawerApi((call) =>
+    call.path === 'tickets/t-1/agentRuns/run-1'
+      ? { data: queuedRun }
+      : { data: {} },
+  );
+  renderTicket(api, '/tickets/t-1', {
+    source: { trigger: 'ticketCreated' },
+    target: { runId: 'run-1' },
+  });
+  const user = userEvent.setup();
+  expect(await screen.findByText(source.ticketCreated)).toBeTruthy();
+  await user.click(
+    screen.getByRole('link', {
+      name: `${source.view}: ${source.ticketCreated}`,
+    }),
+  );
+
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(
+    (await within(drawer).findAllByText(copy.status.succeeded)).length,
+  ).toBe(4);
+  expect(within(drawer).getByText(source.ticketCreated)).toBeTruthy();
+  // What it was given.
+  expect(
+    within(drawer).getByText('Reply draft skill, version v3'),
+  ).toBeTruthy();
+  expect(within(drawer).getByText(copy.backgroundIncluded)).toBeTruthy();
+  expect(within(drawer).getByText('Read 3 timeline entries')).toBeTruthy();
+  expect(
+    within(drawer).getByText(
+      '1 timeline activity without text, such as a status change',
+    ),
+  ).toBeTruthy();
+  expect(within(drawer).queryByText('Untitled')).toBeNull();
+  // Every step in order, a failed one with its code, and what the viewer may not see counted only.
+  const steps = within(
+    within(drawer).getByRole('region', { name: copy.steps }),
+  ).getAllByRole('listitem');
+  expect(
+    steps
+      .filter((item) => item.parentElement?.tagName === 'OL')
+      .map((item) => item.textContent?.match(/^\d+\./u)?.[0]),
+  ).toEqual(['1.', '2.', '3.', '4.']);
+  expect(within(drawer).getByText('Searched for “upload limit”')).toBeTruthy();
+  expect(within(drawer).getByText('Upload limits')).toBeTruthy();
+  expect(within(drawer).getByText('2 more items you cannot see')).toBeTruthy();
+  expect(within(drawer).getByText('KNOWLEDGE_UNAVAILABLE')).toBeTruthy();
+  expect(within(drawer).getByText(copy.status.failed)).toBeTruthy();
+  expect(
+    within(drawer).getByText('It read only the first 17 characters.'),
+  ).toBeTruthy();
+  // The conclusion's words, and the rest of the result a click away.
+  expect(within(drawer).getByText('Settings').tagName).toBe('STRONG');
+  expect(within(drawer).getByText(copy.details)).toBeTruthy();
+  expect(
+    api.mock.calls.filter(([call]) => call.path.includes('agentRuns')),
+  ).toHaveLength(1);
+});
+
+it('shows the asker their question and the answer, and a colleague only the steps and what it wrote here', async () => {
+  const own = {
+    ...queuedRun,
+    id: 'x-1',
+    status: 'completed',
+    trigger: 'person',
+    authorizedBy: { id: 'agent-1', name: 'Agent One' },
+    instruction: { question: 'Has this company seen this before?' },
+    steps: [
+      {
+        seq: 1,
+        tool: 'support_company_tickets',
+        status: 'completed',
+        refs: [],
+        hidden: 1,
+      },
+    ],
+    conclusion: 'Yes, in **T-12**.',
+  };
+  const api = drawerApi((call) =>
+    call.path === 'tickets/t-1/assistant/executions/x-1'
+      ? { data: own }
+      : { data: {} },
+  );
+  renderTicket(api, '/tickets/t-1/agent-executions/x-1');
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(
+    await within(drawer).findByText('Has this company seen this before?'),
+  ).toBeTruthy();
+  expect(within(drawer).getByText('Asked by Agent One')).toBeTruthy();
+  expect(
+    within(drawer).getByText(enUS.ticketAgent.tools.support_company_tickets),
+  ).toBeTruthy();
+  expect(within(drawer).getByText('T-12').tagName).toBe('STRONG');
+  cleanup();
+
+  const shared = {
+    ...own,
+    authorizedBy: { id: 'u-2', name: 'Kim' },
+    instruction: null,
+    conclusion: { entries: ['e-9'] },
+    shared: true,
+  };
+  renderTicket(
+    drawerApi(() => ({ data: shared })),
+    '/tickets/t-1/agent-executions/x-1',
+  );
+  const other = await screen.findByRole('dialog', { name: copy.title });
+  expect(
+    await within(other).findByText(copy.shared.replace('{{name}}', 'Kim')),
+  ).toBeTruthy();
+  expect(
+    within(other).queryByText('Has this company seen this before?'),
+  ).toBeNull();
+  expect(within(other).queryByText('T-12')).toBeNull();
+  expect(
+    within(other).getByText('It wrote 1 entry on this ticket.'),
+  ).toBeTruthy();
+});
+
+it('says what it can for a run still going, an old run, a hidden conclusion and one the viewer may not see', async () => {
+  const running = {
+    ...queuedRun,
+    status: 'running',
+    steps: [],
+    conclusion: null,
+  };
+  let answer: unknown = { data: running };
+  const api = drawerApi(() => answer);
+  renderTicket(api, '/tickets/t-1/agent-runs/run-1');
+  const user = userEvent.setup();
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(await within(drawer).findByText(copy.runningHint)).toBeTruthy();
+  expect(within(drawer).getByText(copy.noStepsYet)).toBeTruthy();
+  expect(within(drawer).getByText(copy.noConclusionYet)).toBeTruthy();
+  // Not called a success before it is one.
+  expect(within(drawer).queryByText(copy.status.succeeded)).toBeNull();
+  answer = { data: { ...queuedRun, conclusion: { redacted: true } } };
+  await user.click(within(drawer).getByRole('button', { name: copy.refresh }));
+  expect(await within(drawer).findByText(copy.redacted)).toBeTruthy();
+  cleanup();
+
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        trigger: 'person',
+        triggerInferred: true,
+        instruction: null,
+        steps: [],
+        legacy: true,
+        conclusion: { text: 'Old summary' },
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const legacy = await screen.findByRole('dialog', { name: copy.title });
+  expect(await within(legacy).findByText(copy.legacy)).toBeTruthy();
+  expect(within(legacy).getByText('Asked by Lee (inferred)')).toBeTruthy();
+  expect(within(legacy).queryByRole('region', { name: copy.steps })).toBeNull();
+  expect(within(legacy).getByText('Old summary')).toBeTruthy();
+  cleanup();
+
+  renderTicket(
+    drawerApi(() => apiError(404, 'NOT_FOUND')),
+    '/tickets/t-1/agent-runs/run-9',
+  );
+  const missing = await screen.findByRole('dialog', { name: copy.title });
+  expect(await within(missing).findByText(copy.notFound)).toBeTruthy();
+});
+
+const format = {
+  fullDateTime: (iso: string) => iso,
+} as unknown as TicketFormat;
+
+const ticket = {
+  id: 't-1',
+  version: 4,
+  status: 'open',
+  tags: [],
+  can: { handle: true },
+} as unknown as TicketDetail;
+
+const typed: Triage = {
+  runId: 'run-2',
+  trigger: 'customerMessage',
+  authorizedBy: null,
+  at: '2026-11-16T08:00:00.000Z',
+  priority: 'normal',
+  reason: 'It stopped working after the upgrade.',
+  suggestions: [
+    {
+      id: 's-9',
+      action: 'setProblemType',
+      value: 'bug',
+      tag: null,
+      status: 'pending',
+      decidedBy: null,
+      decidedAt: null,
+    },
+  ],
+};
+
+it('accepts a suggested problem type through the ticket, and says so when a newer message or a person settled it first', async () => {
+  let settled = false;
+  const api = vi.fn((call: ApiCall) =>
+    call.method === 'PATCH'
+      ? settled
+        ? apiError(409, 'SUGGESTION_SETTLED')
+        : { data: { ...ticket, problemType: 'bug' } }
+      : { data: {} },
+  );
+  const onSaved = vi.fn();
+  renderSupport(
+    <TriageActivity
+      triage={typed}
+      format={format}
+      decisions={{ ticket, onSaved, onNotFound: vi.fn() }}
+    />,
+    { api, grants: {} },
+  );
+  const user = userEvent.setup();
+  expect(
+    await screen.findByText(enUS.ticketAgent.triage.problemTypeRow),
+  ).toBeTruthy();
+  // Where it came from, and its process a click away.
+  expect(screen.getByText(source.customerMessage)).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: `${source.view}: ${source.customerMessage}` })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-2');
+  await user.click(
+    screen.getByRole('button', { name: `${enUS.ticketAgent.accept} Bug` }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(([call]) => call.method === 'PATCH')?.[0].json,
+    ).toEqual({ version: 4, suggestionIds: ['s-9'], problemType: 'bug' }),
+  );
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+
+  settled = true;
+  await user.click(
+    screen.getByRole('button', { name: `${enUS.ticketAgent.accept} Bug` }),
+  );
+  expect(await screen.findByRole('alert')).toHaveProperty(
+    'textContent',
+    enUS.ticketAgent.settled,
+  );
+  expect(onSaved).toHaveBeenCalledTimes(1);
+});

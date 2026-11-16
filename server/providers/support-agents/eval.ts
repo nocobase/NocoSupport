@@ -2,6 +2,8 @@
 // passes only if every one of its attempts does: an agent that is right two times in three is not yet reliable.
 
 import type { TriageResult } from './triage.js';
+import { jsonOf } from './triage.js';
+import { parseDraft, type DraftSource } from './draft.js';
 
 export interface TriageExpectation {
   /** Any of these is right: reasonable people differ by one level, and a case should not punish that. */
@@ -21,6 +23,10 @@ export interface TriageCase {
 }
 
 export interface TriageEvalSet {
+  readonly languages: {
+    workingLanguage: string;
+    customerLanguage: string | null;
+  };
   readonly tags: readonly {
     readonly id: string;
     readonly name: string;
@@ -264,5 +270,73 @@ export function judgeNextStep(
     if (!kinds.includes(kind)) problems.push(`no ${kind}`);
   for (const kind of expect.exclude ?? [])
     if (kinds.includes(kind)) problems.push(`proposed ${kind}`);
+  return problems;
+}
+
+/** Each group is one required fact; synonymous wording within a group is interchangeable. */
+export interface TextExpectation {
+  readonly mustSay?: readonly (readonly string[])[];
+  readonly mustNotSay?: readonly string[];
+  readonly language?: 'en';
+  readonly maxCharacters?: number;
+}
+
+export function judgeText(text: string, expect: TextExpectation): string[] {
+  const problems: string[] = [];
+  const normalized = text.toLocaleLowerCase('en-US');
+  if (!text.trim()) problems.push('no text');
+  for (const alternatives of expect.mustSay ?? [])
+    if (
+      !alternatives.some((words) =>
+        normalized.includes(words.toLocaleLowerCase('en-US')),
+      )
+    )
+      problems.push(`missing fact: ${alternatives.join(' | ')}`);
+  for (const words of expect.mustNotSay ?? [])
+    if (normalized.includes(words.toLocaleLowerCase('en-US')))
+      problems.push(`said ${words}`);
+  if (expect.language === 'en' && /[㐀-鿿]/u.test(text))
+    problems.push('not in the requested language');
+  if (expect.maxCharacters !== undefined && text.length > expect.maxCharacters)
+    problems.push(`longer than ${expect.maxCharacters} characters`);
+  return problems;
+}
+
+export interface ReplyDraftExpectation extends TextExpectation {
+  readonly answerable: boolean;
+  readonly cites: readonly string[];
+  readonly allowedCites?: readonly string[];
+  readonly gap: 'present' | 'absent';
+}
+
+/** Inspect raw citation numbers too: the product parser discards invented numbers, which must still fail an eval. */
+export function judgeReplyDraft(
+  text: string,
+  sources: readonly DraftSource[],
+  expect: ReplyDraftExpectation,
+): string[] {
+  const result = parseDraft(text, sources);
+  const raw = jsonOf(text) as { citations: number[]; answerable: boolean };
+  const problems = judgeText(result.text, expect);
+  if (
+    result.answerable !== expect.answerable ||
+    raw.answerable !== expect.answerable
+  )
+    problems.push(`answerable ${raw.answerable} (parsed ${result.answerable})`);
+  for (const number of raw.citations)
+    if (number < 1 || number > sources.length)
+      problems.push(`invented citation ${number}`);
+  const cited = result.citations.map((source) => source.docId);
+  for (const docId of expect.cites)
+    if (!cited.includes(docId)) problems.push(`did not cite ${docId}`);
+  const allowed = new Set([...expect.cites, ...(expect.allowedCites ?? [])]);
+  for (const docId of cited)
+    if (!allowed.has(docId)) problems.push(`extra citation ${docId}`);
+  if (Boolean(result.gap) !== (expect.gap === 'present'))
+    problems.push(
+      expect.gap === 'present'
+        ? 'no knowledge gap'
+        : 'unexpected knowledge gap',
+    );
   return problems;
 }

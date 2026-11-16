@@ -1,4 +1,8 @@
 {
+  "languages": {
+    "workingLanguage": "zh-CN",
+    "customerLanguage": "zh-CN"
+  },
   "cases": [
     {
       "id": "error-without-detail",
@@ -19,7 +23,9 @@
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "first": ["askInfo"] }
+      "expect": {
+        "first": ["askInfo"]
+      }
     },
     {
       "id": "how-to-question",
@@ -40,7 +46,10 @@
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "first": ["reply"], "exclude": ["newTask", "approval"] }
+      "expect": {
+        "first": ["reply"],
+        "exclude": ["newTask", "approval"]
+      }
     },
     {
       "id": "waiting-for-logs",
@@ -103,13 +112,20 @@
           }
         ],
         "tasks": [
-          { "number": 12, "title": "修复列表接口分页重复", "status": "done" }
+          {
+            "number": 12,
+            "title": "修复列表接口分页重复",
+            "status": "done"
+          }
         ],
         "approvals": [],
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "first": ["reply"], "exclude": ["followTask", "newTask"] }
+      "expect": {
+        "first": ["reply"],
+        "exclude": ["followTask", "newTask"]
+      }
     },
     {
       "id": "task-still-open-customer-asks",
@@ -125,15 +141,25 @@
           "hoursSinceCustomerWrote": 1
         },
         "conversation": [
-          { "from": "customerMessage", "text": "升级后定时任务每天执行两次。" },
-          { "from": "reply", "text": "研发正在修复，有进展马上告诉您。" },
+          {
+            "from": "customerMessage",
+            "text": "升级后定时任务每天执行两次。"
+          },
+          {
+            "from": "reply",
+            "text": "研发正在修复，有进展马上告诉您。"
+          },
           {
             "from": "customerMessage",
             "text": "修复进展怎么样了？今天能好吗？"
           }
         ],
         "tasks": [
-          { "number": 18, "title": "排查定时任务重复触发", "status": "todo" }
+          {
+            "number": 18,
+            "title": "排查定时任务重复触发",
+            "status": "todo"
+          }
         ],
         "approvals": [],
         "triageUndecided": false,
@@ -163,7 +189,10 @@
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "include": ["approval"], "exclude": ["resolve"] }
+      "expect": {
+        "include": ["approval"],
+        "exclude": ["resolve"]
+      }
     },
     {
       "id": "refund-approval-pending",
@@ -185,11 +214,18 @@
           }
         ],
         "tasks": [],
-        "approvals": [{ "item": "退款", "status": "pending" }],
+        "approvals": [
+          {
+            "item": "退款",
+            "status": "pending"
+          }
+        ],
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "exclude": ["approval", "resolve"] }
+      "expect": {
+        "exclude": ["approval", "resolve"]
+      }
     },
     {
       "id": "customer-confirms-fixed",
@@ -223,7 +259,10 @@
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "first": ["resolve"], "exclude": ["askInfo", "newTask"] }
+      "expect": {
+        "first": ["resolve"],
+        "exclude": ["askInfo", "newTask"]
+      }
     },
     {
       "id": "bug-needs-another-team",
@@ -253,7 +292,10 @@
         "triageUndecided": false,
         "replyDraftWaiting": false
       },
-      "expect": { "include": ["newTask"], "exclude": ["resolve", "wait"] }
+      "expect": {
+        "include": ["newTask"],
+        "exclude": ["resolve", "wait"]
+      }
     }
   ]
 }

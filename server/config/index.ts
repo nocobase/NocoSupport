@@ -36,6 +36,7 @@ import supportDiscord from './support-discord.js';
 import supportTeams from './support-teams.js';
 import supportWechat from './support-wechat.js';
 import foundation from './foundation.js';
+import supportEvals from './support-evals.js';
 
 const defaultConfigs: AppConfigFactory<{
   mailers: ReturnType<typeof mailers>;
@@ -72,6 +73,7 @@ const defaultConfigs: AppConfigFactory<{
   supportWechat: ReturnType<typeof supportWechat>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
   foundation: ReturnType<typeof foundation>;
+  supportEvals: ReturnType<typeof supportEvals>;
 }> = defaultAppConfigs({
   mailers,
   auth,
@@ -107,6 +109,7 @@ const defaultConfigs: AppConfigFactory<{
   supportWechat,
   supportWebhooks,
   foundation,
+  supportEvals,
 });
 
 export default defaultConfigs;

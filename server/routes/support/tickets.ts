@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import {
   settleDraftOnReply,
+  suggestionSettled,
   settleSuggestionsOnUpdate,
 } from '../../support/agent-runs.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
@@ -868,7 +869,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         ),
         '409': apiErrorResponse(
           409,
-          'Someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+          'A suggestion was settled (`SUGGESTION_SETTLED`), or someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
         ),
       },
     }),
@@ -885,6 +886,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         input.title !== undefined ||
         input.description !== undefined ||
         input.priority !== undefined ||
+        input.problemType !== undefined ||
         input.tagIds !== undefined ||
         input.participantIds !== undefined ||
         input.serviceId !== undefined;
@@ -913,6 +915,18 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               .findOne({ filter: { id: ticketId } })) ?? current,
           ),
         );
+      if (input.suggestionIds?.length) {
+        const pending = await database
+          .connection()
+          .query.selectFrom('supportAgentSuggestions')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .where('id', 'in', input.suggestionIds)
+          .where('status', '=', 'pending')
+          .execute();
+        if (pending.length !== new Set(input.suggestionIds).size)
+          throw suggestionSettled();
+      }
       if (Number(current.lifecycleVersion) !== input.version)
         throw await stale();
 
@@ -992,6 +1006,22 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           });
         }
 
+        if (
+          input.problemType !== undefined &&
+          input.problemType !== (row.problemType ?? null)
+        ) {
+          values.problemType = input.problemType;
+          activities.push({
+            action: 'problemTypeChanged',
+            changes: [
+              {
+                field: 'problemType',
+                from: row.problemType ?? null,
+                to: input.problemType,
+              },
+            ],
+          });
+        }
         let priority = str(row.priority) as Priority;
         let serviceId = str(row.serviceId);
         if (input.priority !== undefined && input.priority !== priority) {
@@ -1098,13 +1128,18 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
-        const { runId } = await settleSuggestionsOnUpdate(
+        const { runId, problemTypeRunId } = await settleSuggestionsOnUpdate(
           connection,
           ticketId,
           {
             suggestionIds: input.suggestionIds ?? [],
+            problemTypeBefore:
+              typeof row.problemType === 'string' ? row.problemType : null,
             ...(input.tagIds ? { tagIds: input.tagIds } : {}),
             ...(input.priority ? { priority: input.priority } : {}),
+            ...(input.problemType !== undefined
+              ? { problemType: input.problemType }
+              : {}),
           },
           me,
           now,
@@ -1116,7 +1151,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             updatedAt: now,
           }))
         )
-          return 'stale' as const;
+          throw new ApiError({
+            status: 'ABORTED',
+            domain: SUPPORT_DOMAIN,
+            reason: 'RECORD_CHANGED',
+            message: 'The ticket changed.',
+          });
         for (const activity of activities)
           await appendEntry(connection, {
             ticketId,
@@ -1125,10 +1165,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             actorType: 'person',
             actorId: me,
             agentRunId:
-              activity.action === 'tagsChanged' ||
-              activity.action === 'priorityChanged'
-                ? runId
-                : null,
+              activity.action === 'problemTypeChanged'
+                ? problemTypeRunId
+                : activity.action === 'tagsChanged' ||
+                    activity.action === 'priorityChanged'
+                  ? runId
+                  : null,
             ...activity,
           });
         return 'saved' as const;
@@ -1275,11 +1317,20 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       let entries = database
         .connection()
         .query.selectFrom('ticketEntries')
-        .selectAll()
-        .where('ticketId', '=', ticketId);
-      if (cursor) entries = entries.where('id', '<', cursor);
+        .leftJoin(
+          'supportAgentRuns',
+          'supportAgentRuns.id',
+          'ticketEntries.agentRunId',
+        )
+        .selectAll('ticketEntries')
+        .select([
+          'supportAgentRuns.trigger as runTrigger',
+          'supportAgentRuns.authorizedById as runAuthorizedById',
+        ])
+        .where('ticketEntries.ticketId', '=', ticketId);
+      if (cursor) entries = entries.where('ticketEntries.id', '<', cursor);
       const rows = await entries
-        .orderBy('id', 'desc')
+        .orderBy('ticketEntries.id', 'desc')
         .limit(limit + 1)
         .execute();
       const hasMore = rows.length > limit;

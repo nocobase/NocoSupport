@@ -44,6 +44,7 @@ const View = z
     messages: z.array(
       z.object({
         id: z.string(),
+        executionId: z.string().nullable(),
         role: z.enum(['user', 'assistant']),
         text: z.string(),
         tools: z.array(z.object({ name: z.string(), done: z.boolean() })),
@@ -67,6 +68,7 @@ interface HistoryMessage {
   readonly id: string;
   readonly role: string;
   readonly parts: readonly HistoryPart[];
+  readonly metadata?: { readonly executionId?: string };
 }
 
 /** What the page shows of a conversation: the words, and which tools were used, never what they read. */
@@ -94,6 +96,7 @@ function messagesOf(history: readonly HistoryMessage[]) {
     return [
       {
         id: message.id,
+        executionId: message.metadata?.executionId ?? null,
         role: message.role,
         text,
         tools,
@@ -250,7 +253,9 @@ export function ticketAssistantRoutes(
             createdAt: new Date(),
           })
           .execute();
-      await chat.send([{ role: 'user', content: text }]);
+      await chat.send([{ role: 'user', content: text }], {
+        overrides: { scope: [ASSISTANT_SCOPE] },
+      });
       return c.json({ data: await view(c, ticketId) });
     },
   );

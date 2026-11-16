@@ -64,6 +64,8 @@ export interface NextStepSubject {
   readonly offered: readonly NextStepKind[];
   readonly openTasks: readonly number[];
   readonly sourceEntryId: string | null;
+  readonly traceEntries?: string[];
+  readonly traceEntryCharacters?: Record<string, number>;
 }
 
 const hoursSince = (value: unknown, now: Date): number | null => {
@@ -140,6 +142,8 @@ export async function nextStepSubject(
         .executeTakeFirst(),
     ],
   );
+  const traceEntries: string[] = [];
+  const traceEntryCharacters: Record<string, number> = {};
   return {
     ...nextStepPrompt({
       ticket: {
@@ -162,6 +166,10 @@ export async function nextStepSubject(
         connection,
         entries,
         MOST_CHARACTERS,
+        (id, characters) => {
+          traceEntries.unshift(id);
+          if (characters !== undefined) traceEntryCharacters[id] = characters;
+        },
       ),
       tasks: tasks.map((task) => ({
         number: Number(task.number),
@@ -175,6 +183,8 @@ export async function nextStepSubject(
       triageUndecided: triage !== undefined,
       replyDraftWaiting: drafts !== undefined,
     }),
+    traceEntries,
+    traceEntryCharacters,
     sourceEntryId: latest ? String(latest.id) : null,
   };
 }

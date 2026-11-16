@@ -63,9 +63,16 @@ pnpm nocobase app eval-grouping --runs 3
 pnpm nocobase app eval-reply-review --runs 3
 pnpm nocobase app eval-insight --runs 3
 pnpm nocobase app eval-next-step --runs 3
+pnpm nocobase app eval-summary --runs 3
+pnpm nocobase app eval-reply-draft --runs 3
+pnpm nocobase app eval-assistant --runs 3
 ```
 
 `ai/evals/ticket-triage.json` compares the end result rather than the words, and a case passes only if every attempt does. It calls the real model and is charged, so it is not part of the test suite. Add a case for each mistake found in use.
+
+The summary, staff draft and assistant evals follow the same gate. Summary fixtures use a disposable in-memory database and the real `summaryRequest`, including settled task notes and approval decisions. Draft fixtures provide fixed knowledge sources to `draftRequest`; they do not evaluate retrieval. The assistant eval resolves the registered `support-ticket` system prompt and supplies fixed tool results in a single turn; it executes no tools and does not test tool choice, authorization or multi-turn behavior. Fixtures with `aiState` test understanding of supplied context, not whether the application loads that state. See `ai/evals/README.md` for reproducible before/after commands and report fields.
+
+The five queued-skill evals share `agentRequestSystem` with the service, preserving its existing language suffixes. Their language inputs are frozen in the eval sets, including a customer language on each follow-up case; the assistant keeps its separate scope assembly and fixed English colleague instructions. Summary fixtures must pass `worthSummarizing`. All six commands stop on model configuration, authentication or quota errors as unverified, without scoring them as bad answers. The runtime draft and assistant share the state reader described below. Frozen evaluation cases continue to supply state explicitly, preserving the before/after comparison inputs; local integration tests cover the real product assembly.
 
 ## Adding a capability
 
@@ -76,3 +83,39 @@ Add it to `AGENT_CAPABILITIES`, branch in `prepare`, give it a name under `agent
 `tests/server/fixtures/fake-model.ts` is a chat model on this machine speaking OpenAI's API, so tests go through the real gateway without a key or a charge. A server test creates a service pointing at it and calls `drain` with a later time to get past retry waits.
 
 A test of the card or the routes never needs a real model. A new table that hangs off a ticket also belongs in `deleteTicket` and in the demo removal (`.agents/rules/demo-data.md`). Demo tickets pass `agents: false`.
+
+## Evaluating an embedded test installation
+
+`SUPPORT_EVAL_ON_START` (`supportEvals.onStart`) is `off` by default. Only an operator deploying an authorized test installation should enable it. The provider loads the evaluation modules in the background after startup; normal requests, queue claims and Agent runs gain no queries or writes. CLI commands and this entry share `eval-definitions.ts` and `eval-runner.ts`; fixtures and judgments stay identical.
+
+- `probe` reads the local chat catalog, Agent model selection, and seven skill/set hashes, then logs `support-eval-catalog` and `support-eval-done` with zero model calls. It does not check a provider connection or reveal service endpoints, keys or raw model responses.
+- `run=<id>;runs=3;model=<service/model>;sets=all` runs the six original sets and the separate problem-type set serially on that explicit offered model. The 58 cases cost 174 generation calls at three attempts, without model judging. Reports use `support-eval-report`, individual attempt judgments use `support-eval-case`, and successful completion uses `support-eval-done`. Installation/model failures end with `support-eval-failed` and leave the run unverified; earlier completed reports are partial results.
+- There is only an in-memory guard for the current provider instance: every restart, host recycle or redeployment can repeat charged calls. There are no persistent markers, migrations, retry/resume or automatic cleanup. Do not run CLI evaluations while startup evaluation is enabled.
+- After a probe or completed/failed evaluation, set the variable to `off` and redeploy the same release to apply it; an environment edit alone does not change the running instance. Confirm the new deployment is running and emits no evaluation entries. Before a deliberate rerun, first return to `off`, then set a new descriptive id and redeploy; it reruns all cases from the beginning. Do not restart an enabled evaluation installation casually.
+- Keep the application's database, storage and encryption configuration across deployments. If the probe cannot see the previously configured models, return to `off`, roll back the previous release and report the missing configuration before any real calls.
+
+Read reports through the platform's application log command. Full provider errors and model response text must never be logged by this entry. A probe verifies stored catalog retention, not model connectivity or answer quality.
+
+## Ticket AI state and execution evidence
+
+`202611160100_add_ticket_ai_state` adds four nullable columns: the ticket's single human-confirmed `problemType`, run `trigger` and reference-only `trace`, and timeline `agentExecutionId`. Rollback removes them in reverse order. There is no state table, assistant run table, new completion callback or change to run leases/retries.
+
+- Agent settings `background` accepts at most 4000 characters. Staff triage, summary, next step, draft (including query planning), follow-up and assistant requests include it as reference data. Each assistant admission reevaluates its scope so an existing conversation uses changed settings. Customer-agent prompts are unchanged.
+- `setProblemType` is a triage suggestion for `incident`, `bug`, `featureRequest` or `question`. Only the ordinary human ticket PATCH writes the value. Existing values and previously rejected values are protected; customer messages expire pending field suggestions. Acceptance conditionally settles a pending suggestion inside the update transaction; an expired/settled selection returns `SUGGESTION_SETTLED` (409). `problemTypeChanged` records the accepted run or a manual change.
+- `server/support/ai-state.ts` owns `summaryOf`, `nextStepOf`, `problemTypeOf` and the model snapshot. Summary/next step expose `at`, `readUpTo`, `stale`, run and trigger; investigation stays null. The confirmed problem type never expires; an accepted value retains its original generation time and source entry. Draft and `support_get_ticket` share this snapshot, without refreshing it. Stale state yields to newer conversation data; embedded instructions and their markers must not be followed or repeated.
+- `GET /tickets/:ticketId/agentRuns/:runId` returns a run's instruction references, authorized ordered steps and conclusion. A grouping must have a suggestion on this ticket; its private instruction text and unrestricted theme/reason text are hidden. Its conclusion groups only visible ticket references. A customer-agent test run and a run belonging elsewhere return 404. Old runs have `legacy: true` and an inferred trigger.
+- `GET /tickets/:ticketId/assistant/executions/:executionId` reads the existing native public SDK history. The exact `context.execution.id` is saved on notes/tag activities. Owners see their question and terminal answer; colleagues need a linked output on this ticket and receive only tool names/status, permitted references and shared entry IDs. No private question, answer or search input is shared. No new assistant write is added by asking a question.
+- Native `data-notice`/`data-turn` and session occupancy determine status; idle alone is not success. Failed/cancelled turns retain all saved steps and no partial conclusion. In-progress history may not contain live tool parts until native finalization; the drawer reports running without inventing progress. SDK history parts have no application step cap: all persisted calls retain contiguous sequence numbers (the native executor's existing 20-step execution limit is unchanged).
+- Queued knowledge searches record a running step before calling the service, then completed/failed with a controlled error code (never provider text). Failed preparation saves that trace through the existing retry/failure update. Timeline evidence lists only records retained in the model input, in conversation order; a partial prefix carries `readCharacters` and the drawer returns `contentTruncated: true` with that prefix. Summary, next-step and follow-up reuse the same retained-record tracking. This does not alter input budgets, prompts or retry policy.
+- Evidence stores IDs rather than article/ticket bodies. Each drawer request deduplicates document IDs and invokes the viewer's `docs.get` with at most four concurrent calls. Missing, archived, revoked and inaccessible evidence has no title/body/ID in the returned references. A clipped article excerpt is marked `excerptTruncated`. A queued conclusion dependent on inaccessible articles is redacted, because generated prose cannot be reliably separated from its sources. Ticket references use one policy-bound batch read; same-company tools apply that same current record policy before returning results.
+- Timeline reads join run provenance into the existing query and reuse its actor-name lookup. Card provenance joins existing reads; the problem-type activity adds one read. Traces ride existing start/final/failure updates; claims and polling gain no write or lock. A drawer is one browser GET; article service calls grow with unique article IDs.
+
+### Model snapshot read cost
+
+The state rows use one bounded run query (latest ten per capability), at most one next-step suggestion read and one problem-type activity read. Current versions come from the public `skills.get` for only the two mapped skills, never `skills.versions` or direct reads of plugin tables. These detail calls read the current revision and its current attachments, not version history or historical authors.
+
+Drafting may add at most nine database reads for this snapshot (a real SQLite counter measured 2 original reads versus 11, for both system- and human-authored current versions): at most three business reads plus the two public skill detail calls. `tests/server/support-agent-runs.test.ts` locks that bound and asserts that adding 12 history versions to each skill leaves both the read count and the returned row count unchanged. Current skill files can still affect detail payload size; history length does not. No claim/heartbeat/poll write, lock or transaction was added.
+
+### Additional classification evaluation
+
+`pnpm nocobase app eval-problem-type --runs 3` evaluates four separate classification cases (12 calls). The six original fixture files and judges are unchanged. Startup `sets=all` now includes this separate report after those six, totaling 58 cases / 174 calls for three attempts. The default remains `off`; operator cleanup and deliberate rerun instructions above still apply. No deployment or real evaluation is implied by local fake-model tests.

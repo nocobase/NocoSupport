@@ -1,3 +1,4 @@
+import { agentProcessRoutes } from './agent-process.js';
 import {
   authenticationToken,
   userAdministrationServiceToken,
@@ -321,6 +322,17 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
+    router.route(
+      '/',
+      agentProcessRoutes({
+        database,
+        authenticate,
+        authorization,
+        online: () => app.container.resolve(agentsToken).onlineAgent,
+        knowledge: () => app.container.resolve(knowledgeToken),
+        authz: () => app.container.resolve(authorizationToken),
+      }),
+    );
     router.route(
       '/',
       ticketAssistantRoutes(

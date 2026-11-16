@@ -8,6 +8,9 @@ import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
+import type { Named } from '../../types.js';
+import { AgentSource } from './agent-source.js';
+
 interface Citation {
   readonly docId: string;
   readonly title: string;
@@ -26,6 +29,9 @@ interface DraftRun {
     readonly status: 'approved' | 'rejected';
   } | null;
   readonly status: 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+  /** What started it, and on whose word: absent from an older server. */
+  readonly trigger?: string | null;
+  readonly authorizedBy?: Named | null;
   readonly stale: boolean;
   readonly draft: {
     readonly text: string;
@@ -133,9 +139,10 @@ export function AgentDraft({
     return <div className='flex justify-start'>{askButton}</div>;
   if (current.status !== 'succeeded' || !draft)
     return (
-      <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+      <div className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
         {askButton}
         {t('ticketAgent.draftFailed')}
+        <AgentSource source={current} target={{ runId: current.id }} />
       </div>
     );
   return (
@@ -153,6 +160,7 @@ export function AgentDraft({
               })
             : t('ticketAgent.followUpTitle', { task: current.taskTitle ?? '' })}
       </h3>
+      <AgentSource source={current} target={{ runId: current.id }} />
       {current.stale ? (
         <p className='text-xs text-(--status-warning)'>
           {t('ticketAgent.draftStale')}
