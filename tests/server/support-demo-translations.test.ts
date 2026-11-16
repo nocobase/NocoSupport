@@ -184,6 +184,14 @@ for (const configured of [false, true]) {
           .executeTakeFirstOrThrow();
         const id = String(ticket.id);
         expect(ticket.customerLanguage).toBe(story.language);
+        const last = story.steps.at(-1)!;
+        expect(ticket.status).toBe(
+          last.kind === 'pause'
+            ? 'paused'
+            : last.kind === 'complete'
+              ? 'done'
+              : 'open',
+        );
         const read = await send(admin, 'GET', `/tickets/${id}`);
         expect(read.status).toBe(200);
         const entries = await query

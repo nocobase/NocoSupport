@@ -63,7 +63,8 @@ export const multilingualTickets: readonly DemoTicket[] = [
     tags: ['workflow'],
     owner: 'agentA',
     createdBy: 'agentA',
-    createdHoursAgo: 240,
+    // Opened last week; the customer followed up yesterday, so waiting has not already reached auto-close.
+    createdHoursAgo: 192,
     steps: [
       {
         at: 1,
@@ -73,18 +74,18 @@ export const multilingualTickets: readonly DemoTicket[] = [
           '请提供通知接收人的账号和审批完成时间，我们会检查该时段的运行记录。',
       },
       {
-        at: 2,
+        at: 170,
         kind: 'customer',
         text: '오늘 오전 10시에 완료한 건입니다. 계정 정보는 담당자가 확인한 뒤 보내겠습니다.',
         translation: '是今天上午十点完成的审批。负责人确认账号信息后会发来。',
       },
       {
-        at: 3,
+        at: 171,
         kind: 'reply',
         text: '감사합니다. 계정 정보를 보내 주시면 수신 대상 설정을 함께 확인하겠습니다.',
         original: '谢谢，收到账号信息后我们会一同检查接收对象设置。',
       },
-      { at: 3.1, kind: 'pause', substatus: 'waitingCustomer' },
+      { at: 171.1, kind: 'pause', substatus: 'waitingCustomer' },
     ],
   },
   {
