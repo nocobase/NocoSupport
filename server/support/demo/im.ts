@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { demoSlackTimestamp } from '../../providers/support-slack/demo-gateway.js';
 import { demoMessageId } from '../../providers/support-feishu/demo-gateway.js';
 import type { AckLanguage } from '../acknowledgements.js';
 import { imReply, readImAutoReplies } from '../im-auto-replies.js';
@@ -51,11 +52,20 @@ export interface DemoChatThread {
 }
 
 /** A made-up id in the channel's shape for a person. */
-const demoOpenId = (): string =>
-  `ou_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+const demoOpenId = (provider: DemoGroup['provider']): string =>
+  provider === 'slack'
+    ? `UDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
+    : `ou_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+const messageIdFor = (group: DemoGroup): string =>
+  group.provider === 'slack'
+    ? `${group.chatId}:${demoSlackTimestamp()}`
+    : demoMessageId();
 
 /** A text message as Feishu stores it. */
-const textContent = (text: string): string => JSON.stringify({ text });
+const textContent = (group: DemoGroup, text: string): string =>
+  JSON.stringify(
+    group.provider === 'slack' ? { text, fileCount: 0, files: [] } : { text },
+  );
 
 /**
  * Creates the dataset's groups: each bound one with its company, its members matched to their contacts as the channel
@@ -70,14 +80,21 @@ export async function createDemoGroups(
     readonly contacts: ReadonlyMap<string, Row>;
     readonly now: Date;
     /** The bot of the connection the groups are under, for an unbound group's mention of it. */
-    readonly bot: { readonly openId: string; readonly name: string };
+    readonly bots: Record<
+      DemoGroup['provider'],
+      { readonly openId: string; readonly name: string }
+    >;
   },
 ): Promise<Map<string, DemoGroup>> {
   const { content, now } = input;
   const groups = new Map<string, DemoGroup>();
   const ago = (hours: number) => new Date(now.getTime() - hours * HOUR);
   for (const group of content.imGroups) {
-    const chatId = `oc_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+    const chatId =
+      group.provider === 'slack'
+        ? `CDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
+        : `oc_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+    const bot = input.bots[group.provider];
     // The bot was added a day before anything was asked in the group.
     const asked = [
       ...content.tickets
@@ -113,7 +130,7 @@ export async function createDemoGroups(
     for (const key of group.members) {
       const contact = input.contacts.get(key);
       if (!contact) continue;
-      const senderId = demoOpenId();
+      const senderId = demoOpenId(group.provider);
       senders.set(key, senderId);
       if (company)
         await connection.query
@@ -132,9 +149,12 @@ export async function createDemoGroups(
       provider: group.provider,
       chatId,
       senders,
-      mention: group.topic
-        ? null
-        : { key: '@_user_1', openId: input.bot.openId, name: input.bot.name },
+      mention:
+        group.provider === 'slack'
+          ? { key: `<@${bot.openId}>`, openId: bot.openId, name: bot.name }
+          : group.topic
+            ? null
+            : { key: '@_user_1', openId: bot.openId, name: bot.name },
     };
     groups.set(group.key, demo);
     for (const said of group.waiting ?? [])
@@ -158,7 +178,7 @@ async function keptUnbound(
     readonly language: AckLanguage;
   },
 ): Promise<void> {
-  const messageId = demoMessageId();
+  const messageId = messageIdFor(group);
   const mention = group.mention;
   await connection.query
     .insertInto('supportImMessages')
@@ -168,13 +188,16 @@ async function keptUnbound(
       messageId,
       chatId: group.chatId,
       rootMessageId: messageId,
-      senderId: demoOpenId(),
+      senderId: demoOpenId(group.provider),
       senderName: said.name,
       fromOwnTenant: false,
       mentionsBot: Boolean(mention),
-      messageType: 'text',
-      content: textContent(mention ? `${mention.key} ${said.text}` : said.text),
-      mentions: mention ? [mention] : null,
+      messageType: group.provider === 'slack' ? 'message' : 'text',
+      content: textContent(
+        group,
+        mention ? `${mention.key} ${said.text}` : said.text,
+      ),
+      mentions: group.provider === 'feishu' && mention ? [mention] : null,
       state: 'waiting',
       reason: 'GROUP_NOT_BOUND',
       attempts: 0,
@@ -212,7 +235,7 @@ export async function openedInChat(
   },
 ): Promise<DemoChatThread> {
   const { group, ticketId, at } = input;
-  const rootMessageId = demoMessageId();
+  const rootMessageId = messageIdFor(group);
   await connection.query
     .insertInto('supportImThreads')
     .values({
@@ -227,7 +250,7 @@ export async function openedInChat(
   await processedMessage(connection, group, {
     messageId: rootMessageId,
     rootMessageId,
-    senderId: group.senders.get(input.contactKey) ?? demoOpenId(),
+    senderId: group.senders.get(input.contactKey) ?? demoOpenId(group.provider),
     senderName: input.contactName,
     fromOwnTenant: false,
     text: input.text,
@@ -265,16 +288,25 @@ export async function saidInChat(
     readonly senderKey: string;
     readonly senderName: string;
     readonly text: string;
+    readonly files?: readonly {
+      id: string;
+      name: string;
+      mimeType: string;
+      url: null;
+    }[];
     readonly at: Date;
   },
 ): Promise<void> {
   await processedMessage(connection, thread.group, {
-    messageId: demoMessageId(),
+    messageId: messageIdFor(thread.group),
     rootMessageId: thread.rootMessageId,
-    senderId: thread.group.senders.get(input.senderKey) ?? demoOpenId(),
+    senderId:
+      thread.group.senders.get(input.senderKey) ??
+      demoOpenId(thread.group.provider),
     senderName: input.senderName,
     fromOwnTenant: false,
     text: input.text,
+    files: input.files,
     ticketId: input.ticketId,
     entryId: input.entryId,
     at: input.at,
@@ -295,9 +327,9 @@ export async function repliedInChat(
   },
 ): Promise<void> {
   await processedMessage(connection, thread.group, {
-    messageId: demoMessageId(),
+    messageId: messageIdFor(thread.group),
     rootMessageId: thread.rootMessageId,
-    senderId: demoOpenId(),
+    senderId: demoOpenId(thread.group.provider),
     senderName: input.name,
     fromOwnTenant: true,
     text: input.text,
@@ -343,6 +375,12 @@ async function processedMessage(
     readonly senderName: string;
     readonly fromOwnTenant: boolean;
     readonly text: string;
+    readonly files?: readonly {
+      id: string;
+      name: string;
+      mimeType: string;
+      url: null;
+    }[];
     /** The bot, where the message asked it by name. */
     readonly mention?: DemoMention | null;
     readonly ticketId: string;
@@ -362,13 +400,26 @@ async function processedMessage(
       senderName: message.senderName,
       fromOwnTenant: message.fromOwnTenant,
       mentionsBot: Boolean(message.mention),
-      messageType: 'text',
-      content: textContent(
-        message.mention
-          ? `${message.mention.key} ${message.text}`
-          : message.text,
-      ),
-      mentions: message.mention ? [message.mention] : null,
+      messageType: group.provider === 'slack' ? 'message' : 'text',
+      content:
+        group.provider === 'slack'
+          ? JSON.stringify({
+              text: message.mention
+                ? `${message.mention.key} ${message.text}`
+                : message.text,
+              fileCount: message.files?.length ?? 0,
+              files: message.files ?? [],
+            })
+          : textContent(
+              group,
+              message.mention
+                ? `${message.mention.key} ${message.text}`
+                : message.text,
+            ),
+      mentions:
+        group.provider === 'feishu' && message.mention
+          ? [message.mention]
+          : null,
       state: 'processed',
       attempts: 0,
       ticketId: message.ticketId,
@@ -410,7 +461,7 @@ async function sentDelivery(
       attempts: failed ? ATTEMPTS : 1,
       nextAttemptAt: null,
       lastError: failed ? 'UNREACHABLE' : null,
-      sentMessageId: failed ? null : demoMessageId(),
+      sentMessageId: failed ? null : messageIdFor(group),
       createdAt: delivery.at,
       sentAt: failed ? null : new Date(delivery.at.getTime() + 3 * SECOND),
     })

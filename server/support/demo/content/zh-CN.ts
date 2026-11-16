@@ -414,6 +414,18 @@ const content: DemoContent = {
   ],
   contacts: [
     {
+      key: 'emily',
+      company: 'haichuan',
+      name: 'Emily Tan',
+      jobTitle: '新加坡采购经理',
+      phone: null,
+      email: 'emily@haichuan.demo.example',
+      gender: 'female',
+      employed: true,
+      primary: false,
+      portal: false,
+    },
+    {
       key: 'zhoujg',
       company: 'hengtong',
       name: '周建国',
@@ -1926,7 +1938,8 @@ const content: DemoContent = {
       description:
         '昨晚总部在系统里发布了新价目表，靠“价目表变更后推送门店”的工作流下发到门店收银。今天开门后发现部分门店的小票还是旧价格，收银员只能手工改价，结账越来越慢。',
       priority: 'urgent',
-      source: 'portal',
+      source: 'slack',
+      group: 'xingheSlack',
       tags: ['workflow', 'outage'],
       owner: null,
       createdBy: 'agentB',
@@ -1936,6 +1949,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
+          chat: 'failed',
           text: '杨工您好，已收到，正在查这条工作流昨晚的执行记录。',
         },
         {
@@ -1956,7 +1970,8 @@ const content: DemoContent = {
         {
           at: 6,
           kind: 'customer',
-          text: '大部分门店恢复了，还有 5 家不对，名单发您了。',
+          text: '大部分门店恢复了，还有 5 家不对，附上门店标识和受影响门店清单。',
+          attachments: ['image', 'csv'],
         },
         {
           at: 7,
@@ -2094,7 +2109,8 @@ const content: DemoContent = {
       description:
         '为了节省服务器磁盘，我们把文件存储改成了对象存储，新上传的附件都正常，但之前的商品图片和合同附件都显示不出来。',
       priority: 'high',
-      source: 'portal',
+      source: 'slack',
+      group: 'xingheSlack',
       tags: ['deploy'],
       owner: null,
       createdBy: 'agentB',
@@ -2879,7 +2895,8 @@ const content: DemoContent = {
       description:
         '订单是靠工作流同步到仓储系统的。大促开场后，待执行的工作流越积越多，库存数字也跟不上，热门商品最明显。',
       priority: 'urgent',
-      source: 'portal',
+      source: 'slack',
+      group: 'haichuanSlack',
       tags: ['workflow', 'performance'],
       owner: null,
       createdBy: 'agentB',
@@ -2896,6 +2913,7 @@ const content: DemoContent = {
         {
           at: 1.5,
           kind: 'reply',
+          chat: 'inChannel',
           text: '明白，我们正在协助调整。同步恢复前建议暂时调低热门商品的可售库存。',
         },
         {
@@ -2987,12 +3005,18 @@ const content: DemoContent = {
     {
       key: 'invoiceTitle',
       company: 'haichuan',
-      contact: 'handong',
-      title: '公司名称变更，需要把上月发票的抬头修改为新名称',
+      contact: 'emily',
+      language: 'en-US',
+      translation: {
+        title: '公司名称变更，需要重开上月发票',
+        text: '我们已完成公司名称变更，但上月发票还是旧抬头。请告知需要哪些材料，以及如何重开发票。',
+      },
+      title: 'Reissue last month’s invoice after our company name change',
       description:
-        '工商变更上个月已经办完，上月开给我们的发票还是旧名称，财务入账时被退了回来。麻烦告知需要提供哪些材料。',
+        'Our company name has changed, but last month’s invoice still uses the old billing name. What documents do you need to reissue it?',
       priority: 'low',
-      source: 'portal',
+      source: 'slack',
+      group: 'haichuanSlack',
       tags: ['license'],
       owner: null,
       createdBy: 'agentB',
@@ -3002,17 +3026,20 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'customer',
-          text: '变更后的新名称已经生效了，上个月的发票能直接改吗？',
+          text: 'The new company name is already registered. Can you update last month’s invoice directly?',
         },
         {
           at: 1.5,
           kind: 'reply',
-          text: '已开出的发票需要红冲后重开，流程我们来走。',
+          text: 'We need to cancel and reissue the original invoice. We will handle that process.',
+          original: '原发票需要先作废再重开，这个流程由我们来处理。',
         },
         {
           at: 3,
           kind: 'reply',
-          text: '韩经理您好，请提供工商变更通知书的扫描件，我们收到后三个工作日内重开发票。',
+          text: 'Hi Emily, please send a scan of the company name change certificate. We will reissue the invoice within three business days of receiving it.',
+          original:
+            'Emily 你好，请发一份公司名称变更证明的扫描件，我们收到后三个工作日内重开发票。',
         },
         { at: 3.1, kind: 'pause', substatus: 'waitingCustomer' },
         { at: 10, kind: 'note', text: '财务确认收到扫描件后可以当天红冲。' },
@@ -5862,6 +5889,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       comment: '同意，删去路线图那几页再发。',
     },
   ],
+  slack: { botName: 'NocoBase Support', teamName: 'NocoBase Demo Workspace' },
   feishu: { botName: 'NocoBase 技术支持' },
   relayedCustomer: '客户来电：{{text}}',
   formRequests: [
@@ -5896,6 +5924,39 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     },
   ],
   imGroups: [
+    {
+      key: 'haichuanSlack',
+      provider: 'slack',
+      name: 'ext-haichuan',
+      external: true,
+      topic: false,
+      company: 'haichuan',
+      members: ['luoting', 'handong', 'emily'],
+    },
+    {
+      key: 'xingheSlack',
+      provider: 'slack',
+      name: 'xinghe-support',
+      external: false,
+      topic: false,
+      company: 'xinghe',
+      members: ['yangfan', 'hejing'],
+    },
+    {
+      key: 'mingshiSlack',
+      provider: 'slack',
+      name: 'ext-mingshi',
+      external: true,
+      topic: false,
+      members: [],
+      waiting: [
+        {
+          name: '王敏',
+          text: '你好，我们刚加入频道，想确认一下如何导入历史客户数据。',
+          hoursAgo: 3,
+        },
+      ],
+    },
     {
       key: 'zhongjianSupport',
       provider: 'feishu',

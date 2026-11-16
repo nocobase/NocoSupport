@@ -325,6 +325,9 @@ describe('app client routes', () => {
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
+      // The evaluations and one evaluation over them, read only.
+      { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEval', authorizedAs: null },
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },
       // Services are created and edited in place, so the catalog has no child routes.

@@ -12,6 +12,7 @@ import {
   startupEvaluations,
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
+import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -31,6 +32,7 @@ async function fixture() {
     table.datetime('updatedAt', { nullable: true });
     table.string('updatedById', { nullable: true });
   });
+  await createEvalRuns.up({ builder: connection.builder } as never);
   const generate = vi.fn<
     (
       request: Parameters<Agents['models']['gateway']['generate']>[0],
@@ -172,6 +174,21 @@ test.each([
     );
     expect(reports.map(([data]) => data.evaluation)).toEqual(names);
     expect(reports.every(([data]) => data.report.runs === 3)).toBe(true);
+    const records = await deps.connection.query
+      .selectFrom('supportEvalRuns')
+      .select(['evalSet', 'environment', 'runs'])
+      .execute();
+    expect(records.map((row) => row.evalSet).sort()).toEqual(
+      startupEvaluations
+        .filter((item) => names.includes(item.name))
+        .map((item) => item.evalSet)
+        .sort(),
+    );
+    for (const record of records)
+      expect(record).toMatchObject({
+        environment: 'startup:selected',
+        runs: 3,
+      });
     expect(
       deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
     ).toHaveLength(cases);
@@ -233,6 +250,28 @@ test('run reuses six original evaluators and the separate problem type and inves
     { id: 'local', mode: 'run' },
     'support-eval-done',
   );
+  // Each set's result is kept for the Evaluations page, under this installation's run id.
+  const rows = await deps.connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .execute();
+  expect(rows.map((row) => row.evalSet).sort()).toEqual([
+    'follow-up',
+    'next-step',
+    'problem-type',
+    'reply-draft',
+    'ticket-assistant',
+    'ticket-investigation',
+    'ticket-summary',
+    'ticket-triage',
+  ]);
+  for (const row of rows)
+    expect(row).toMatchObject({
+      environment: 'startup:local',
+      model: 'deepseek/deepseek-chat',
+      runs: 1,
+      minPass: 80,
+    });
 });
 test('missing offered model fails before generation and errors never expose messages', async () => {
   const deps = await fixture();
@@ -276,4 +315,23 @@ test('model configuration failures stop the suite without a done event or a prov
   expect(
     deps.log.mock.calls.some(([, event]) => event === 'support-eval-done'),
   ).toBe(false);
+  // The set it stopped in is kept as unverified, its attempts marked as not run.
+  const [row, ...others] = await deps.connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .execute();
+  expect(others).toEqual([]);
+  expect(row).toMatchObject({
+    evalSet: 'ticket-triage',
+    status: 'unverified',
+    failureCode: 'EVAL_MODEL_UNAVAILABLE',
+    passAll: null,
+    passOnce: null,
+  });
+  const outcomes = JSON.parse(String(row!.outcomes));
+  expect(outcomes[0].attempts).toEqual([
+    { attempt: 1, problems: [], notRun: true },
+    { attempt: 2, problems: [], notRun: true },
+    { attempt: 3, problems: [], notRun: true },
+  ]);
 });

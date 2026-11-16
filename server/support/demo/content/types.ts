@@ -90,12 +90,19 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
       readonly text: string;
       /** On an email ticket: it came as a reply by mail, filed into the ticket by itself. */
       readonly viaMail?: boolean;
+      /** Small, local demo files owned by this customer message. */
+      readonly attachments?: readonly ('image' | 'csv')[];
       /** On a ticket from a group: another of the group's members wrote it, by contact key, so it is signed. */
       readonly from?: string;
     }
   | {
       readonly kind: 'reply';
       readonly text: string;
+      /**
+       * To a customer who writes another language: what the colleague wrote in the team's, before translating it into
+       * `text`, kept for the team beside what was sent, as the reply box keeps a translated reply's.
+       */
+      readonly original?: string;
       /**
        * On a ticket from a group: `inChannel`, the colleague wrote it in the group itself, which the ticket took in;
        * `failed`, its send never got through, so it waits to be retried. Otherwise it was sent there.
@@ -136,14 +143,17 @@ export interface DemoTicket {
    * contact opened a topic in `group`, which every customer message after it was written in. `form`: the contact filled
    * in the web form (`form` says what they typed), answered by mail from the demo mailbox, as the form is.
    */
-  readonly source: 'manual' | 'portal' | 'email' | 'feishu' | 'form';
+  readonly source: 'manual' | 'portal' | 'email' | 'feishu' | 'slack' | 'form';
   /**
    * What a `form` ticket's person filled in besides its title and description, as they wrote it: the address is the
    * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
    */
   readonly form?: { readonly name: string; readonly company?: string };
-  /** The group a `feishu` ticket came from. */
+  /** The group a Feishu or Slack ticket came from. */
   readonly group?: string;
+  readonly language?: AckLanguage;
+  /** A stored translation of the customer's opening message. */
+  readonly translation?: { readonly title: string; readonly text: string };
   readonly tags: readonly string[];
   /** The owner it is created with; a portal ticket starts without one. */
   readonly owner: StaffKey | null;
@@ -239,7 +249,7 @@ export interface DemoMail {
  */
 export interface DemoImGroup {
   readonly key: string;
-  readonly provider: 'feishu';
+  readonly provider: 'feishu' | 'slack';
   readonly name: string;
   /** Its customers are of another organization than the team: the team's colleagues there answer in it. */
   readonly external: boolean;
@@ -375,6 +385,7 @@ export interface DemoContent {
   readonly mailbox: DemoMailbox;
   readonly mails: readonly DemoMail[];
   readonly feishu: DemoChannel;
+  readonly slack: DemoChannel & { readonly teamName: string };
   readonly imGroups: readonly DemoImGroup[];
   /**
    * A customer's words on a ticket they cannot write on themselves (one entered by hand, with no portal account): a

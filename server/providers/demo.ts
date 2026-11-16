@@ -19,6 +19,7 @@ import { supportGithubToken } from './support-github.js';
 import { supportJiraToken } from './support-jira.js';
 import { supportStudioToken } from './support-studio.js';
 import { supportLinearToken } from './support-linear.js';
+import { supportSlackToken } from './support-slack.js';
 import { supportFeishuToken } from './support-feishu.js';
 
 /** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
@@ -83,8 +84,29 @@ export default class DemoProvider extends ServiceProvider<Application> {
           container
             .resolve(supportFeishuToken)
             .createDemoConnection(connection, input),
+        slackAccount: async () => {
+          const slack = container.resolve(supportSlackToken);
+          if (!slack.canSeal || (await slack.app())) return null;
+          return (
+            await container
+              .resolve(userAdministrationServiceToken)
+              .createServiceAccount({ name: 'Slack' })
+          ).id;
+        },
+        slackConnection: (connection, input) =>
+          container
+            .resolve(supportSlackToken)
+            .createDemoConnection(connection, input),
         // Only the demo's own connection is opened or closed: a real one is left as it is.
         reconnect: async () => {
+          const slack = container.resolve(supportSlackToken);
+          const slackApp = await slack.app();
+          if (
+            slackApp
+              ? slack.isDemoApp(slackApp)
+              : slack.connectionStatus.state !== 'off'
+          )
+            await slack.connect();
           const feishu = container.resolve(supportFeishuToken);
           const app = await feishu.app();
           if (
