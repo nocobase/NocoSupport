@@ -51,6 +51,7 @@ const channels = new Map<
   { name: string; type: number; guild_id: string; parent_id?: string }
 >();
 let postError: { status: number; code: number } | null = null;
+const channelErrors = new Map<string, { status: number; code: number }>();
 let snowflake = 200000000000000000n;
 const nextId = () => String(++snowflake);
 
@@ -166,6 +167,11 @@ beforeAll(async () => {
         return;
       }
       if (parts[0] === 'channels' && parts.length === 2) {
+        const error = channelErrors.get(parts[1]);
+        if (error) {
+          refuse(error.status, error.code);
+          return;
+        }
         const channel = channels.get(parts[1]);
         if (channel) answer({ id: parts[1], ...channel });
         else refuse(404, 10003);
@@ -222,6 +228,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   postError = null;
+  channelErrors.clear();
 });
 
 const test = createAppTest({
@@ -783,7 +790,10 @@ test('channel and server lifecycle changes keep tickets and stop replies to remo
     unavailable: true,
   });
   expect(await w.group()).toBeDefined();
-  channels.delete(w.channel);
+  channelErrors.set(w.channel, { status: 503, code: 0 });
+  await w.service.lifecycle({ type: 'GUILD_DELETE', id: GUILD });
+  expect(await w.group()).toBeDefined();
+  channelErrors.set(w.channel, { status: 403, code: 50001 });
   await w.service.lifecycle({ type: 'GUILD_DELETE', id: GUILD });
   expect(await w.group()).toBeUndefined();
   const groups = (await send(w.lead, 'GET', '/supportDiscord/groups')).body
@@ -799,9 +809,11 @@ test('channel and server lifecycle changes keep tickets and stop replies to remo
   expect(reply.body.error.reason).toBe('IM_GROUP_REMOVED');
   await w.service.drain();
   expect(posted.length).toBe(before);
+  const beforeDelete = (await send(w.lead, 'GET', '/supportDiscord/groups'))
+    .body.data as Body[];
   await w.service.lifecycle({ type: 'CHANNEL_DELETE', id: other });
   expect(
     (await send(w.lead, 'GET', '/supportDiscord/groups')).body.data,
-  ).toEqual([]);
+  ).toEqual(beforeDelete.filter(({ chatId }) => chatId !== other));
   await w.service.lifecycle({ type: 'CHANNEL_DELETE', id: other });
 });

@@ -234,7 +234,7 @@ const sign = (
 let worlds = 0;
 let activityId = 1700000000000;
 
-async function world(testApp: TestApp, app: { container: any }) {
+async function world(testApp: TestApp, app: { container: any }, teamId = TEAM) {
   const n = ++worlds;
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const lead = await person(testApp, admin, `tmlead${n}`, [
@@ -296,7 +296,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       recipient: { id: BOT },
       conversation: { id: `${channel};messageid=${options.thread ?? id}` },
       channelData: {
-        team: { id: TEAM },
+        team: { id: teamId },
         channel: { id: channel },
         tenant: { id: TENANT },
       },
@@ -701,14 +701,15 @@ test('signed lifecycle events rename channels and teams, and channel deletion pr
   testApp,
   connection,
 }) => {
-  const w = await world(testApp, app);
+  const teamId = randomUUID();
+  const w = await world(testApp, app, teamId);
   const root = await w.open();
   const { ticketId } = await w.row(connection, root, root);
   const event = (eventType: string, channel = w.channel) => ({
     type: 'conversationUpdate',
     channelId: 'msteams',
     serviceUrl,
-    channelData: { eventType, team: { id: TEAM }, channel: { id: channel } },
+    channelData: { eventType, team: { id: teamId }, channel: { id: channel } },
   });
   teamName = 'Renamed team';
   expect((await w.deliver(event('teamRenamed'))).status).toBe(200);
@@ -745,7 +746,8 @@ for (const action of [
     testApp,
     connection,
   }) => {
-    const w = await world(testApp, app);
+    const teamId = randomUUID();
+    const w = await world(testApp, app, teamId);
     await w.open();
     const other = `${w.channel}-other`;
     await w.say('hello', {
@@ -753,12 +755,20 @@ for (const action of [
       conversation: { id: other },
       channelData: { team: { id: 'other-team' }, channel: { id: other } },
     });
+    const sameTeam = `${w.channel}-same-team`;
+    await w.say('hello', {
+      ...w.mention,
+      conversation: { id: sameTeam },
+      channelData: { team: { id: teamId }, channel: { id: sameTeam } },
+    });
+    const beforeGroups = (await send(w.lead, 'GET', '/supportTeams/groups'))
+      .body.data as Body[];
     const activity = {
       type: 'conversationUpdate',
       channelId: 'msteams',
       serviceUrl,
       recipient: { id: BOT },
-      channelData: { team: { id: TEAM }, eventType: action },
+      channelData: { team: { id: teamId }, eventType: action },
       membersRemoved: [{ id: CUSTOMER }],
     };
     await w.deliver(activity);
@@ -774,7 +784,11 @@ for (const action of [
     expect(await w.group()).toBeUndefined();
     const groups = (await send(w.lead, 'GET', '/supportTeams/groups')).body
       .data as Body[];
-    expect(groups.map(({ chatId }) => chatId)).toEqual([other]);
+    expect(groups).toEqual(
+      beforeGroups.filter(
+        ({ chatId }) => chatId !== w.channel && chatId !== sameTeam,
+      ),
+    );
     expect(
       await connection.query
         .selectFrom('supportImThreads')
