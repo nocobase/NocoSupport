@@ -33,6 +33,7 @@ import { DEMO_GITHUB_LOGIN } from '../../providers/support-github/demo-gateway.j
 import { DEMO_JIRA_LOGIN } from '../../providers/support-jira/demo-gateway.js';
 import { DEMO_STUDIO_LOGIN } from '../../providers/support-studio/demo-gateway.js';
 import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
+import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { FEISHU_DISCONNECTED } from '../../providers/support-feishu/service.js';
 import { readSetting, saveSetting } from '../settings.js';
@@ -407,6 +408,12 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         .set({ ...FEISHU_DISCONNECTED, updatedAt: new Date() })
         .where('id', 'in', [...tracked.supportFeishuApps])
         .where('botOpenId', '=', DEMO_FEISHU_BOT_OPEN_ID)
+        .execute();
+    if (tracked.supportSlackApps.length)
+      await connection.query
+        .deleteFrom('supportSlackApps')
+        .where('id', 'in', [...tracked.supportSlackApps])
+        .where('botUserId', '=', DEMO_SLACK_BOT_ID)
         .execute();
     if (companies.length)
       await connection.query

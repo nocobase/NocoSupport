@@ -19,6 +19,8 @@ import {
   APPROVAL_LIFECYCLE,
   SubmitRefused,
 } from '../../lifecycles/approvals.js';
+import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
+import { SLACK_APP_ID } from '../../providers/support-slack/service.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { FEISHU_APP_ID } from '../../providers/support-feishu/service.js';
 import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
@@ -76,6 +78,11 @@ import {
   repliedToChat,
   saidInChat,
 } from './im.js';
+import { storeDemoAttachments } from './files.js';
+import {
+  OPENING,
+  writeTranslation,
+} from '../../providers/support-agents/translate.js';
 import { DEMO_LOGOS } from './logos.js';
 import {
   addedByMail,
@@ -286,9 +293,19 @@ export interface DemoImportContext {
     connection: DatabaseConnection,
   ) => Promise<string | null>;
   /**
-   * The channel's own account the demo's Feishu connection needs, made outside any transaction; its id, or nothing when
-   * the installation has a Feishu connection already or could not keep the demo's secret.
+   * The channel's own account the demo's Slack connection needs, made outside any transaction; its id, or nothing when
+   * the installation has a Slack connection already or could not keep the demo's secret.
    */
+  readonly slackAccount?: () => Promise<string | null>;
+  readonly slackConnection?: (
+    connection: DatabaseConnection,
+    input: {
+      readonly serviceUserId: string;
+      readonly botName: string;
+      readonly teamName: string;
+    },
+  ) => Promise<string | null>;
+  /** The corresponding Feishu service account, reused after disconnect. */
   readonly feishuAccount?: () => Promise<string | null>;
   /** Makes the demo's Feishu connection with that account, inside the import's transaction; its id, or nothing. */
   readonly feishuConnection?: (
@@ -393,22 +410,45 @@ export async function importDemo(
     .select(['serviceUserId', 'botOpenId', 'botName'])
     .where('id', '=', FEISHU_APP_ID)
     .executeTakeFirst();
+  const slackAccount = await context.slackAccount?.();
+  if (slackAccount && context.slackConnection)
+    await database.transaction(async (connection) => {
+      const id = await context.slackConnection!(connection, {
+        serviceUserId: slackAccount,
+        ...content.slack,
+      });
+      if (id) await track(connection, 'supportSlackApps', [id]);
+    });
+  const slackApp = await database
+    .connection()
+    .query.selectFrom('supportSlackApps')
+    .select(['serviceUserId', 'botUserId', 'botName'])
+    .where('id', '=', SLACK_APP_ID)
+    .executeTakeFirst();
   const groups = await database.transaction((connection) =>
     createDemoGroups(connection, {
       content,
       companies,
       contacts,
       now: context.now,
-      bot: {
-        openId: str(feishuApp?.botOpenId) || DEMO_FEISHU_BOT_OPEN_ID,
-        name: str(feishuApp?.botName) || content.feishu.botName,
+      bots: {
+        slack: {
+          openId: str(slackApp?.botUserId) || DEMO_SLACK_BOT_ID,
+          name: str(slackApp?.botName) || content.slack.botName,
+        },
+        feishu: {
+          openId: str(feishuApp?.botOpenId) || DEMO_FEISHU_BOT_OPEN_ID,
+          name: str(feishuApp?.botName) || content.feishu.botName,
+        },
       },
     }),
   );
   // A ticket from a group is created by the channel's account, as the channel creates one; without a connection, by
   // the demo's supervisor.
-  const chatActor =
-    str(feishuApp?.serviceUserId) || staff.get('supervisor')!.userId;
+  const chatActor = {
+    feishu: str(feishuApp?.serviceUserId) || staff.get('supervisor')!.userId,
+    slack: str(slackApp?.serviceUserId) || staff.get('supervisor')!.userId,
+  };
   await context.progress(25);
 
   const tickets = new Map<string, string>();
@@ -1243,7 +1283,7 @@ interface TicketRefs {
   threads: Map<string, DemoThread>;
   /** The demo's chat groups, and the account a group's tickets are created and taken in by. */
   groups: Map<string, DemoGroup>;
-  chatActor: string;
+  chatActor: Record<DemoGroup['provider'], string>;
 }
 
 async function substatusId(
@@ -1289,7 +1329,11 @@ async function createDemoTicket(
   const userOf = (key: StaffKey) => refs.staff.get(key)!.userId;
   const tags = refs.tags;
   const group = ticket.group ? refs.groups.get(ticket.group) : undefined;
-  const inChat = ticket.source === 'feishu' && Boolean(group);
+  const inChat =
+    (ticket.source === 'feishu' || ticket.source === 'slack') && Boolean(group);
+  const chatActor = group
+    ? refs.chatActor[group.provider]
+    : userOf(ticket.createdBy);
   const { id } = await createTicket(
     connection,
     context.runtime,
@@ -1304,13 +1348,14 @@ async function createDemoTicket(
       source:
         ticket.source === 'email' ||
         ticket.source === 'feishu' ||
+        ticket.source === 'slack' ||
         ticket.source === 'form'
           ? ticket.source
           : portalUser
             ? 'portal'
             : 'manual',
     },
-    portalUser ?? (inChat ? refs.chatActor : userOf(ticket.createdBy)),
+    portalUser ?? (inChat ? chatActor : userOf(ticket.createdBy)),
     {
       now: created,
       // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
@@ -1396,6 +1441,49 @@ async function createDemoTicket(
     });
     refs.threads.set(ticket.key, thread);
   }
+  if (ticket.translation) {
+    const at = new Date(created.getTime() + 3000);
+    const setting = await readSetting(connection, 'agent');
+    const runId = sortableId();
+    const result = {
+      language: ticket.language ?? 'en-US',
+      requested: null,
+      ...ticket.translation,
+    };
+    await connection.query
+      .insertInto('supportAgentRuns')
+      .values({
+        id: runId,
+        capability: 'translate',
+        ticketId: id,
+        status: 'succeeded',
+        settingVersion: setting.version,
+        authorizedById: setting.updatedById,
+        modelService: 'demo',
+        model: 'demo-translation',
+        skillVersion: 'v1',
+        attempts: 1,
+        nextAttemptAt: at,
+        result: JSON.stringify(result),
+        createdAt: at,
+        startedAt: at,
+        finishedAt: at,
+      })
+      .execute();
+    await writeTranslation(
+      connection,
+      { id: runId },
+      {
+        ticketId: id,
+        sourceKey: OPENING,
+        title: ticket.title,
+        text: ticket.description,
+      },
+      context.content.language,
+      result,
+      at,
+    );
+  }
   // A ticket from a group came from its contact's topic there, which is its description, as the channel writes it.
   let chat: DemoChatThread | undefined;
   if (inChat)
@@ -1407,7 +1495,7 @@ async function createDemoTicket(
       contactName: str(contact.name),
       text: ticket.description,
       at: created,
-      language: context.content.language,
+      language: ticket.language ?? context.content.language,
     });
   let owner = ticket.owner;
   let participants: string[] = [];
@@ -1434,7 +1522,7 @@ async function createDemoTicket(
         : step,
       {
         at,
-        actorId: inChannel ? refs.chatActor : userOf(by),
+        actorId: inChannel ? chatActor : userOf(by),
         portalUser,
         contactUser: refs.portalUsers.get(
           step.kind === 'customer' && step.from ? step.from : ticket.contact,
@@ -1443,10 +1531,30 @@ async function createDemoTicket(
         inChat: Boolean(chat),
       },
     );
+    const attachments =
+      entryId && step.kind === 'customer' && step.attachments?.length
+        ? await storeDemoAttachments(connection, {
+            entryId,
+            actorId: chatActor,
+            company: ticket.company,
+            kinds: step.attachments,
+            at,
+          })
+        : undefined;
+    if (attachments && entryId && step.kind === 'customer')
+      await connection.repository('ticketEntries').updateOne({
+        filter: { id: entryId },
+        values: {
+          content: `${step.text}
+
+${attachments.markdown}`,
+        },
+      });
     if (chat && entryId && step.kind === 'customer')
       await saidInChat(connection, chat, {
         ticketId: id,
         entryId,
+        files: attachments?.files,
         senderKey: step.from ?? ticket.contact,
         senderName: str((writer ?? contact).name),
         text: step.text,

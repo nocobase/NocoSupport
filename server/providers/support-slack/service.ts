@@ -24,6 +24,13 @@ import {
 } from '../support-im/service.js';
 import { mentionedUsers, slackWords } from './content.js';
 import {
+  DEMO_SLACK_APP_TOKEN,
+  DEMO_SLACK_BOT_TOKEN,
+  DEMO_SLACK_BOT_ID,
+  DEMO_SLACK_TEAM_ID,
+  DemoSlackGateway,
+} from './demo-gateway.js';
+import {
   SLACK_UNREACHABLE,
   SlackApiError,
   SlackGateway,
@@ -122,8 +129,58 @@ export class SupportSlackService extends ImChannelService {
     return this.secrets.open(sealed, this.sealOptions());
   }
 
-  gatewayFor(tokens: { botToken: string; appToken: string }): SlackGateway {
+  gatewayFor(
+    tokens: { botToken: string; appToken: string },
+    botName = 'NocoBase Support',
+    teamName = 'NocoBase Demo',
+  ): SlackGateway {
+    if (tokens.botToken === DEMO_SLACK_BOT_TOKEN)
+      return new DemoSlackGateway(botName, teamName);
     return new SlackGateway(tokens, this.options.apiUrl);
+  }
+
+  isDemoApp(app: Row): boolean {
+    try {
+      return this.open(str(app.botToken)) === DEMO_SLACK_BOT_TOKEN;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Created only when there is no connection; a real connection is never overwritten. */
+  async createDemoConnection(
+    connection: DatabaseConnection,
+    input: {
+      readonly serviceUserId: string;
+      readonly botName: string;
+      readonly teamName: string;
+    },
+  ): Promise<string | null> {
+    if (!this.canSeal) return null;
+    const existing = await connection.query
+      .selectFrom('supportSlackApps')
+      .select('id')
+      .where('id', '=', SLACK_APP_ID)
+      .executeTakeFirst();
+    if (existing) return null;
+    const now = new Date();
+    await connection.query
+      .insertInto('supportSlackApps')
+      .values({
+        id: SLACK_APP_ID,
+        botToken: this.seal(DEMO_SLACK_BOT_TOKEN),
+        appToken: this.seal(DEMO_SLACK_APP_TOKEN),
+        botUserId: DEMO_SLACK_BOT_ID,
+        botName: input.botName,
+        teamId: DEMO_SLACK_TEAM_ID,
+        teamName: input.teamName,
+        serviceUserId: input.serviceUserId,
+        enabled: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    return SLACK_APP_ID;
   }
 
   async app(): Promise<Row | undefined> {
@@ -139,10 +196,14 @@ export class SupportSlackService extends ImChannelService {
     if (this.gateway?.key !== key)
       this.gateway = {
         key,
-        value: this.gatewayFor({
-          botToken: this.open(str(app.botToken)),
-          appToken: this.open(str(app.appToken)),
-        }),
+        value: this.gatewayFor(
+          {
+            botToken: this.open(str(app.botToken)),
+            appToken: this.open(str(app.appToken)),
+          },
+          str(app.botName),
+          str(app.teamName),
+        ),
       };
     return this.gateway.value;
   }
