@@ -1034,24 +1034,34 @@ test('WhatsApp sends images and documents, reports refused and oversized files, 
   ]);
   expect(mediaUploads.at(-1)).toContain('guide.txt');
   mediaError = true;
-  await reply([image]);
+  await reply([
+    await uploadSupportFile(w.lead, 'refused.png', PNG, 'image/png'),
+  ]);
   await w.service.drain();
   expect(sent.at(-1)?.text).toMatch(
     /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
   );
   mediaError = false;
+  const large = await uploadSupportFile(w.lead, 'large.png', PNG, 'image/png');
   await connection.query
     .updateTable('supportFiles')
     .set({ size: 101 * 1024 * 1024 })
-    .where('id', '=', image)
+    .where('id', '=', large)
     .execute();
   const uploadsBefore = mediaUploads.length;
-  await reply([image]);
+  await reply([large]);
   await w.service.drain();
   expect(mediaUploads.length).toBe(uploadsBefore);
   expect(sent.at(-1)?.text).toContain('1');
   sendError = { status: 400, code: 131047 };
-  await reply([document]);
+  await reply([
+    await uploadSupportFile(
+      w.lead,
+      'late.txt',
+      new TextEncoder().encode('late'),
+      'text/plain',
+    ),
+  ]);
   await w.service.drain();
   const failed = await connection.query
     .selectFrom('supportImDeliveries')

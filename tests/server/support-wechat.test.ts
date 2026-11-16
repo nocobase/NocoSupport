@@ -41,6 +41,7 @@ let queue: Record<string, unknown>[] = [];
 let sendError: number | null = null;
 let uploadError = false;
 let mediaSendError = false;
+let failNextText = false;
 const mediaUploads: string[] = [];
 const syncCalls: { cursor?: string; token?: string; open_kfid: string }[] = [];
 let tokensIssued = 0;
@@ -127,6 +128,11 @@ beforeAll(async () => {
         return;
       }
       if (path === '/kf/send_msg') {
+        if (body.msgtype === 'text' && failNextText) {
+          failNextText = false;
+          answer({ errcode: -1, errmsg: 'busy' });
+          return;
+        }
         if (body.msgtype !== 'text' && mediaSendError) {
           answer({ errcode: 95018, errmsg: 'refused' });
           return;
@@ -168,6 +174,7 @@ beforeEach(() => {
   queue = [];
   uploadError = false;
   mediaSendError = false;
+  failNextText = false;
 });
 
 const test = createAppTest({
@@ -779,7 +786,14 @@ test('WeChat gives the body quota priority, counts files as messages, and folds 
   await w.deliver(w.textMessage('again'));
   mediaSendError = true;
   const failedBefore = sent.length;
-  await reply([files[0]]);
+  await reply([
+    await uploadSupportFile(
+      w.lead,
+      'refused.txt',
+      new TextEncoder().encode('guide'),
+      'text/plain',
+    ),
+  ]);
   expect(sent.slice(failedBefore).map(({ msgtype }) => msgtype)).toEqual([
     'text',
   ]);
@@ -790,16 +804,77 @@ test('WeChat gives the body quota priority, counts files as messages, and folds 
   ).toBe(4);
   mediaSendError = false;
   uploadError = true;
-  await reply([files[1]]);
+  await reply([
+    await uploadSupportFile(
+      w.lead,
+      'upload-refused.txt',
+      new TextEncoder().encode('guide'),
+      'text/plain',
+    ),
+  ]);
   expect(sent.at(-1)?.text.content).toContain('1');
   uploadError = false;
+  const large = await uploadSupportFile(
+    w.lead,
+    'large.txt',
+    new TextEncoder().encode('guide'),
+    'text/plain',
+  );
   await connection.query
     .updateTable('supportFiles')
     .set({ size: 21 * 1024 * 1024 })
-    .where('id', '=', files[2])
+    .where('id', '=', large)
     .execute();
   const uploadsBefore = mediaUploads.length;
-  await reply([files[2]]);
+  await reply([large]);
   expect(mediaUploads.length).toBe(uploadsBefore);
   expect(sent.at(-1)?.text.content).toContain('1');
+});
+
+test('WeChat retries an unsent body without repeating its already sent image or resetting quota', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const ticketId = await w.open(connection);
+  await w.deliver(w.textMessage('new window'));
+  const image = await uploadSupportFile(
+    w.lead,
+    'photo.png',
+    new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+    'image/png',
+  );
+  failNextText = true;
+  const before = sent.length;
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: 'screenshot',
+        fileIds: [image],
+      })
+    ).status,
+  ).toBe(201);
+  await w.service.drain();
+  expect(sent.slice(before).map(({ msgtype }) => msgtype)).toEqual(['image']);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .replyMessagesLeft,
+  ).toBe(4);
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('ticketId', '=', ticketId)
+    .where('state', '=', 'pending')
+    .execute();
+  await w.service.drain();
+  expect(sent.slice(before).map(({ msgtype }) => msgtype)).toEqual([
+    'image',
+    'text',
+  ]);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .replyMessagesLeft,
+  ).toBe(3);
 });

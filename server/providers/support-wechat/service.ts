@@ -438,6 +438,25 @@ export class SupportWechatService extends PersonChannelService {
     const payload = (target.payload ?? {}) as {
       wechatProgress?: WechatProgress;
     };
+    const given = (payload as { fileIds?: unknown }).fileIds;
+    // Keep ordinary notices and text-only replies on their existing path; only attachment deliveries need progress receipts.
+    if (!payload.wechatProgress && (!Array.isArray(given) || !given.length)) {
+      const pieces = splitMessage(wechatText(target.text));
+      if (pieces.length > (await this.messagesLeft(target.chatId)))
+        throw new WechatApiError(
+          TOO_MANY_MESSAGES,
+          'WeChat takes five messages until the customer writes again.',
+        );
+      const separator = target.chatId.indexOf(':');
+      let sent = '';
+      for (const text of pieces)
+        sent = await this.gatewayOf(app).send({
+          openKfId: target.chatId.slice(0, separator),
+          to: target.chatId.slice(separator + 1),
+          text,
+        });
+      return sent;
+    }
     const { files, missing } = await replyFiles(this.root(), payload);
     const note = (count: number) =>
       imReply(

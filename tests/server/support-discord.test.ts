@@ -901,7 +901,7 @@ test('Discord stores incoming files and sends replies with attachments, counting
     { name: 'bad.png', reason: 'FILE_NOT_FETCHED' },
     { name: 'large.png', reason: 'FILE_TOO_LARGE' },
   ]);
-  const file = await uploadSupportFile(
+  let file = await uploadSupportFile(
     w.lead,
     'guide.txt',
     new TextEncoder().encode('steps'),
@@ -917,6 +917,12 @@ test('Discord stores incoming files and sends replies with attachments, counting
   await w.service.drain();
   expect(posted.at(-1)?.rawFiles).toContain('guide.txt');
   expect(posted.at(-1)?.rawFiles).toContain('steps');
+  file = await uploadSupportFile(
+    w.lead,
+    'refused.txt',
+    new TextEncoder().encode('steps'),
+    'text/plain',
+  );
   postError = { status: 403, code: 50013 };
   // Refuse multipart only, so the fallback words and missing-file note can still go.
   rejectFiles = true;
@@ -926,6 +932,12 @@ test('Discord stores incoming files and sends replies with attachments, counting
   expect(posted.at(-1)?.content).toContain('1');
   expect(posted.at(-1)?.content).toMatch(/not sent|未发出/);
   rejectFiles = false;
+  file = await uploadSupportFile(
+    w.lead,
+    'large.txt',
+    new TextEncoder().encode('steps'),
+    'text/plain',
+  );
   await connection.query
     .updateTable('supportFiles')
     .set({ size: 11 * 1024 * 1024 })

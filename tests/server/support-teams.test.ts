@@ -40,6 +40,7 @@ const posted: { conversation: string; text: string; body: any }[] = [];
 let postError: { status: number; code: string } | null = null;
 const signIns: { url: string; body: URLSearchParams }[] = [];
 let memberLookups = 0;
+let outsideRequests = 0;
 let teamName = 'Acme team';
 const teamChannels = new Map<string, string>();
 
@@ -65,6 +66,12 @@ beforeAll(async () => {
         response.setHeader('content-type', 'application/json');
         response.end(JSON.stringify(value));
       };
+      if (url === '/outside') {
+        outsideRequests++;
+        response.setHeader('content-type', 'image/png');
+        response.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        return;
+      }
       if (url === '/keys') {
         answer({ keys: [publicJwk] });
         return;
@@ -619,8 +626,15 @@ test('a thread continues its ticket both ways, and our own people who are not gu
   )!;
   // The ticket's own contact, so unsigned.
   expect(customer.content).toMatch(/^see @Pat & this\ntoo/u);
-  // Written for the team, in its working language (Chinese unless set otherwise).
-  expect(customer.content).toContain('附件未同步');
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .refusedFiles,
+  ).toContainEqual({
+    entryId: customer.id,
+    files: [
+      { name: expect.stringMatching(/^image-/), reason: 'FILE_NOT_FETCHED' },
+    ],
+  });
 
   // A reply goes into the thread, in Markdown, mentioning nobody; a note stays here.
   const before = posted.length;
@@ -826,6 +840,7 @@ test('Teams stores authenticated inline images, applies upload limits and never 
 }) => {
   const w = await world(testApp, app);
   const root = await w.open();
+  const beforeOutside = outsideRequests;
   const attachments = [
     {
       contentType: 'image/png',
@@ -877,6 +892,7 @@ test('Teams stores authenticated inline images, applies upload limits and never 
     { name: 'gone.png', reason: 'FILE_NOT_FETCHED' },
     { name: 'large.png', reason: 'FILE_TOO_LARGE' },
   ]);
+  expect(outsideRequests).toBe(beforeOutside);
   const entry = await connection.query
     .selectFrom('ticketEntries')
     .select('content')
