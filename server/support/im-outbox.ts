@@ -7,7 +7,11 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
 
-/** The largest image Teams gets from a reply: base64 grows it by a third, and the message holds at most 80 KB. */
+/**
+ * The largest image this integration sends to Teams in a reply. Microsoft documents inline images up to 1 MB and keeps
+ * base64 images out of its 100 KB message limit; 60 KB is this integration's own cautious cap until larger images are
+ * tried on a real tenant, not a Teams limit.
+ */
 export const TEAMS_IMAGE_BYTES = 60 * 1024;
 
 export type ImProvider =
@@ -23,7 +27,7 @@ const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   discord: 10 * 1024 * 1024,
   whatsapp: 100 * 1024 * 1024,
   wechat: 20 * 1024 * 1024,
-  // Teams carries an image inside the message itself, base64-encoded: 60 KB grows to 80 KB, the most a message holds.
+  // Teams gets images only, inline in the message; the cap is this integration's own (see `TEAMS_IMAGE_BYTES`).
   teams: TEAMS_IMAGE_BYTES,
   // Slack takes files up to 1 GB; the upload policy holds a reply's files to far less.
   slack: 1024 * 1024 * 1024,

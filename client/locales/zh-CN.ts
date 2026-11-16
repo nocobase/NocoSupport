@@ -2992,7 +2992,7 @@ const zhCN: AppResource = {
       chatFileTooLarge:
         '超过 {{size}} 的文件发不到{{channel}}：客户只会看到一句“另有几个附件未随消息发送”。',
       teamsImagesOnly:
-        '只有 {{size}} 以内、不超过 1024 × 1024 像素的 PNG、JPEG、GIF 图片能发到 Teams。其他文件留在这里，客户只会看到一句“另有几个附件未随消息发送”。',
+        '只有 {{size}} 以内、不超过 1024 × 1024 像素的 PNG、JPEG 和静态 GIF 图片能发到 Teams。其他文件留在这里，客户只会看到一句“另有几个附件未随消息发送”。动图和超出尺寸的图片要到发送时才能识别，同样计入这句说明。',
       wechatFileMessages:
         '每个文件在微信里单独占一条消息，计入客户再次发言前最多 5 条的额度；放不下的文件只在回复里说明数量。',
       topicClosed:

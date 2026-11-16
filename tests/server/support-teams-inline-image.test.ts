@@ -22,7 +22,7 @@ it('accepts bounded PNG, JPEG and one-frame GIF headers, including maximum dimen
   boundary.writeUInt32BE(1024, 16);
   boundary.writeUInt32BE(1024, 20);
   expect(inlineImage(boundary, 'image/png')).toBe(true);
-  // 60 KB: base64-encoded, it still fits the 80 KB a message holds.
+  // 60 KB: the integration's own cautious cap for an inline image, below the 1 MB Microsoft documents.
   expect(TEAMS_IMAGE_BYTES).toBe(60 * 1024);
   expect(Math.ceil(TEAMS_IMAGE_BYTES / 3) * 4).toBeLessThanOrEqual(80 * 1024);
   const sizeBoundary = Buffer.alloc(TEAMS_IMAGE_BYTES);

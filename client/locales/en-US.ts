@@ -3211,7 +3211,7 @@ const enUS = {
       chatFileTooLarge:
         'Files over {{size}} do not go to {{channel}}: the customer sees a note that some attachments were not sent.',
       teamsImagesOnly:
-        'Only PNG, JPEG and GIF images up to {{size}} and 1024 × 1024 pixels go to Teams. Other files stay here, and the customer sees a note that some attachments were not sent.',
+        'Only PNG, JPEG and still GIF images up to {{size}} and 1024 × 1024 pixels go to Teams. Other files stay here, and the customer sees a note that some attachments were not sent. Animated GIFs and larger dimensions are only found when sending, and are counted in that note.',
       wechatFileMessages:
         'Each file goes to WeChat as a message of its own and uses one of the five messages allowed until the customer writes again. Files that do not fit are counted in the reply.',
       topicClosed:
