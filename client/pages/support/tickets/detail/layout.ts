@@ -38,11 +38,14 @@ export const CONVERSATION =
   'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto lg:[scrollbar-width:thin]';
 // The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
 // at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
+// The glass is even over the whole head, however many lines it holds (a two-line title, its translation under it), and
+// fades out only in the strip below it: faded by a share of its height, a tall head's last line let the conversation
+// show through it.
 export const CONVERSATION_HEAD = cn(
   'lg:sticky lg:top-0 lg:z-10 lg:pt-4 lg:pb-2',
   'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:-bottom-4 lg:before:-z-10',
-  'lg:before:bg-linear-to-b lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
-  'lg:before:[mask-image:linear-gradient(to_bottom,black_70%,transparent)]',
+  'lg:before:bg-background/90 lg:before:backdrop-blur-sm',
+  'lg:before:[mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]',
 );
 // The conversation scrolls, and its foot's glass reaches, the whole middle of the page: over the gaps to the columns
 // beside it, or the page's padding where there is none, with its contents kept in the column.
