@@ -66,6 +66,7 @@ export interface TeamsActivity {
   readonly attachments?: readonly {
     readonly contentType?: string;
     readonly contentUrl?: string;
+    readonly content?: unknown;
     readonly name?: string;
   }[];
 }
@@ -413,7 +414,7 @@ export class SupportTeamsService extends ImChannelService {
           .filter(
             ({ contentType }) =>
               contentType &&
-              !contentType.startsWith('text/') &&
+              !contentType.toLowerCase().startsWith('text/') &&
               !contentType.toLowerCase().startsWith('image/'),
           )
           .map((file) => ({
@@ -433,10 +434,18 @@ export class SupportTeamsService extends ImChannelService {
           })),
         // A message's own words can come along as an HTML attachment.
         fileCount: Math.max(
-          /<attachment\b/i.test(activity.text ?? '') ? 1 : 0,
+          /<attachment\b/i.test(activity.text ?? '') ||
+            (activity.attachments ?? []).some(
+              ({ contentType, content }) =>
+                contentType?.toLowerCase() === 'text/html' &&
+                typeof content === 'string' &&
+                /<attachment\b/i.test(content),
+            )
+            ? 1
+            : 0,
           (activity.attachments ?? []).filter(
             ({ contentType }) =>
-              !contentType?.startsWith('text/') &&
+              !contentType?.toLowerCase().startsWith('text/') &&
               !contentType?.toLowerCase().startsWith('image/'),
           ).length,
         ),
@@ -614,68 +623,59 @@ export class SupportTeamsService extends ImChannelService {
     let documentError: Error | undefined;
     const graph = this.graphOf(app);
     let fileChannel: { teamId: string; channelId: string } | undefined;
-    if (
-      content.fileCount &&
-      content.graph?.teamId &&
-      (await graph.hasConsent())
-    ) {
+    if (content.fileCount && content.graph?.teamId) {
       try {
-        const teamId =
-          content.graph.graphTeamId ??
-          (await this.gatewayOf(app).graphTeamId(
-            content.serviceUrl ?? '',
-            content.graph.teamId,
-          ));
-        fileChannel = { teamId, channelId: content.graph.channelId };
-        documents = await graph.references(
-          fileChannel,
-          content.graph.rootId,
-          content.graph.activityId,
-        );
+        if (await graph.hasConsent()) {
+          const teamId =
+            content.graph.graphTeamId ??
+            (await this.gatewayOf(app).graphTeamId(
+              content.serviceUrl ?? '',
+              content.graph.teamId,
+            ));
+          fileChannel = { teamId, channelId: content.graph.channelId };
+          documents = await graph.references(
+            fileChannel,
+            content.graph.rootId,
+            content.graph.activityId,
+          );
+        }
       } catch (error) {
-        if (!this.isPermanent(error)) throw error;
+        // An attachment outage must not keep the customer's words out of the ticket.
         documentError =
           error instanceof Error ? error : new Error('FILE_NOT_FETCHED');
-        documents = content.documents ?? [];
+        documents = content.documents?.length
+          ? content.documents
+          : Array.from({ length: content.fileCount }, () => ({
+              url: '',
+              name: 'file',
+            }));
       }
       if (documents.length) unsupported = 0;
     }
-    let transient: TeamsApiError | undefined;
     const downloaded = await fetchChatFiles(
       this.root(),
       [...refs, ...documents],
       async (ref, maxBytes) => {
-        try {
-          if (documents.includes(ref)) {
-            if (documentError || !fileChannel)
-              throw documentError ?? new Error('FILE_NOT_FETCHED');
-            return await graph.download(ref, fileChannel, maxBytes);
-          }
-          return new File(
-            [
-              new Uint8Array(
-                await this.gatewayOf(app).image(
-                  content.serviceUrl ?? '',
-                  ref.url,
-                  maxBytes,
-                ),
-              ),
-            ],
-            ref.name,
-            { type: ref.mimeType ?? 'image/png' },
-          );
-        } catch (error) {
-          if (
-            documents.includes(ref) &&
-            error instanceof TeamsApiError &&
-            !this.isPermanent(error)
-          )
-            transient = error;
-          throw error;
+        if (documents.includes(ref)) {
+          if (documentError || !fileChannel)
+            throw documentError ?? new Error('FILE_NOT_FETCHED');
+          return graph.download(ref, fileChannel, maxBytes);
         }
+        return new File(
+          [
+            new Uint8Array(
+              await this.gatewayOf(app).image(
+                content.serviceUrl ?? '',
+                ref.url,
+                maxBytes,
+              ),
+            ),
+          ],
+          ref.name,
+          { type: ref.mimeType ?? 'image/png' },
+        );
       },
     );
-    if (transient) throw transient;
     this.downloaded.set(message, downloaded);
     return teamsWords({ text: content.text, fileCount: unsupported, locale });
   }

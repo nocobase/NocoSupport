@@ -49,6 +49,9 @@ const teamChannels = new Map<string, string>();
 
 let graphRoles: string[] = [];
 let graphTokenError = false;
+let graphTokenNonJson = false;
+let graphDownloadError = false;
+let graphFailures = 0;
 let graphDenied = false;
 let sharesDenied = false;
 let loseUploadReply = false;
@@ -115,6 +118,12 @@ beforeAll(async () => {
           graphTokenError &&
           body.get('scope') === 'https://graph.microsoft.com/.default'
         ) {
+          graphFailures++;
+          if (graphTokenNonJson) {
+            response.statusCode = 503;
+            response.end('Service unavailable');
+            return;
+          }
           answer({ error: 'temporarily_unavailable' }, 503);
           return;
         }
@@ -129,6 +138,11 @@ beforeAll(async () => {
       }
       if (url.startsWith('/download/')) {
         graphDownloadCount++;
+        if (graphDownloadError) {
+          graphFailures++;
+          answer({ error: 'temporarily_unavailable' }, 503);
+          return;
+        }
         if (request.headers.authorization) graphTokenLeaks++;
         if (url.endsWith('/again')) {
           response.writeHead(302, { location: `${origin}/outside` });
@@ -320,6 +334,8 @@ beforeEach(() => {
   teamChannels.clear();
   graphRoles = [];
   graphTokenError = false;
+  graphTokenNonJson = false;
+  graphDownloadError = false;
   graphDenied = false;
   sharesDenied = false;
   loseUploadReply = false;
@@ -1588,4 +1604,171 @@ test('Teams retries a temporary Graph sign-in failure instead of counting the do
     expect.stringContaining('[token-retry.txt]('),
   ]);
   expect(uploadAttempts).toHaveLength(1);
+});
+
+for (const failure of ['sign-in 503', 'non-JSON sign-in 503', 'download 503']) {
+  test(`Teams preserves customer text when Graph keeps returning ${failure}`, async ({
+    app,
+    testApp,
+    connection,
+  }) => {
+    graphRoles = ['Sites.Selected'];
+    graphTokenError = failure !== 'download 503';
+    graphTokenNonJson = failure === 'non-JSON sign-in 503';
+    graphDownloadError = failure === 'download 503';
+    const w = await world(testApp, app);
+    const root = await w.open();
+    const { ticketId } = await w.row(connection, root, root);
+    const failuresBefore = graphFailures;
+    const entries: string[] = [];
+    // Keep the upstream failure active for successive customer messages, with no timer or retry escape.
+    for (let index = 0; index < 3; index++) {
+      const id = String(++activityId);
+      const body = `Customer message during ${failure}: ${index}`;
+      graphMessages.set(id, [reference]);
+      const markerOnly = graphTokenNonJson;
+      await w.say(body, {
+        id,
+        thread: root,
+        attachments: markerOnly
+          ? [
+              {
+                contentType: 'text/html',
+                content: '<attachment id="document"></attachment>',
+              },
+            ]
+          : [reference],
+      });
+      const message = await connection.query
+        .selectFrom('supportImMessages')
+        .selectAll()
+        .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+        .executeTakeFirstOrThrow();
+      expect(message).toMatchObject({
+        state: 'processed',
+        ticketId,
+        reason: null,
+      });
+      expect(message.entryId).toBeTruthy();
+      entries.push(String(message.entryId));
+      expect(JSON.parse(String(message.refusedFiles))).toEqual([
+        {
+          name: markerOnly ? 'file' : 'customer.txt',
+          reason: 'FILE_NOT_FETCHED',
+        },
+      ]);
+      expect(
+        await connection.query
+          .selectFrom('ticketEntries')
+          .select(['type', 'content'])
+          .where('id', '=', message.entryId)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ type: 'customerMessage', content: body });
+      expect(
+        await connection.query
+          .selectFrom('supportFiles')
+          .select('id')
+          .where('ownerId', '=', message.entryId)
+          .execute(),
+      ).toEqual([]);
+    }
+    expect(graphFailures).toBeGreaterThan(failuresBefore);
+    await w.service().drain();
+    expect(
+      await connection.query
+        .selectFrom('ticketEntries')
+        .select('id')
+        .where('id', 'in', entries)
+        .execute(),
+    ).toHaveLength(3);
+  });
+}
+
+test('Teams recognizes document markers in HTML attachments without querying Graph for ordinary HTML', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const before = graphCalls;
+  await w.say('Plain customer text', {
+    thread: root,
+    attachments: [
+      { contentType: 'TEXT/HTML', content: '<p>Plain customer text</p>' },
+    ],
+  });
+  await w.say('Malformed HTML content', {
+    thread: root,
+    attachments: [
+      {
+        contentType: 'text/html',
+        content: { html: '<attachment id="document"></attachment>' },
+      },
+    ],
+  });
+  expect(graphCalls).toBe(before);
+  const id = String(++activityId);
+  graphMessages.set(id, [reference]);
+  await w.say('The document marker is only in HTML', {
+    id,
+    thread: root,
+    attachments: [
+      {
+        contentType: 'TEXT/HTML',
+        content: '<p>Attached file</p><ATTACHMENT id="document"></ATTACHMENT>',
+      },
+    ],
+  });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .selectAll()
+    .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+    .executeTakeFirstOrThrow();
+  expect(message).toMatchObject({ state: 'processed', refusedFiles: null });
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select('filename')
+      .where('ownerId', '=', message.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'customer.txt' }]);
+  expect(
+    (
+      await connection.query
+        .selectFrom('ticketEntries')
+        .select('content')
+        .where('id', '=', message.entryId)
+        .executeTakeFirstOrThrow()
+    ).content,
+  ).toBe('The document marker is only in HTML');
+});
+
+test('Teams opens a new ticket from customer text even when Graph sign-in is unavailable', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  graphTokenError = true;
+  const w = await world(testApp, app);
+  const earlier = await w.open();
+  const previous = await w.row(connection, earlier, earlier);
+  const body = 'A new customer issue with a document during a Graph outage';
+  const id = await w.say(body, { ...w.mention, attachments: [reference] });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .selectAll()
+    .where('messageId', '=', `${w.channel};messageid=${id}|${id}`)
+    .executeTakeFirstOrThrow();
+  expect(message.state).toBe('processed');
+  expect(message.ticketId).toBeTruthy();
+  expect(message.ticketId).not.toBe(previous.ticketId);
+  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
+  const ticket = (await send(w.lead, 'GET', `/tickets/${message.ticketId}`))
+    .body.data;
+  expect(ticket.description).toBe(body);
 });
