@@ -36,6 +36,7 @@ const Step = z.object({
       id: z.string(),
       title: z.string().optional(),
       excerpt: z.string().optional(),
+      excerptTruncated: z.boolean().optional(),
       content: z.string().optional(),
     }),
   ),
@@ -71,6 +72,12 @@ export function assistantExecutionOf(
   const lastAnswer = history
     .filter((message) => message.role === 'assistant')
     .at(-1);
+  const latestUser = history
+    .filter((message) => message.role === 'user')
+    .at(-1);
+  const currentTurn =
+    !answer.metadata?.sourceUserMessageId ||
+    latestUser?.id === answer.metadata.sourceUserMessageId;
   const terminal = answer.parts
     .flatMap((part) =>
       part.type === 'data-notice'
@@ -81,7 +88,7 @@ export function assistantExecutionOf(
     )
     .at(-1);
   const status =
-    running && lastAnswer?.id === answer.id
+    running && currentTurn && lastAnswer?.id === answer.id
       ? 'running'
       : ['completed', 'failed', 'cancelled'].includes(terminal ?? '')
         ? terminal!
@@ -176,7 +183,12 @@ export function agentProcessRoutes(deps: {
         .where('id', '=', runId)
         .executeTakeFirst();
       const result = parseJson<Record<string, unknown>>(run?.result) ?? null;
-      if (!run || result?.mode === 'test') throw ticketNotFound(ticketId);
+      if (
+        !run ||
+        result?.mode === 'test' ||
+        (run.capability === 'reply' && !result)
+      )
+        throw ticketNotFound(ticketId);
       if (run.ticketId !== ticketId) {
         if (run.capability !== 'grouping') throw ticketNotFound(ticketId);
         const link = await root()
@@ -201,13 +213,43 @@ export function agentProcessRoutes(deps: {
       );
       const people = await userNames(root(), [run.authorizedById]);
       // Group themes/reasons can quote a hidden ticket. Only authorized ticket references are shared.
-      const conclusion = grouping
-        ? {
-            tickets: steps.flatMap((step) =>
-              step.refs.filter((ref) => ref.type === 'ticket'),
-            ),
-          }
-        : result;
+      const visibleDocs = new Set(
+        steps.flatMap((step) =>
+          step.refs.filter((ref) => ref.type === 'doc').map((ref) => ref.id),
+        ),
+      );
+      const hiddenDocs = (trace?.steps ?? []).some((step) =>
+        step.refs.some((ref) => ref.type === 'doc' && !visibleDocs.has(ref.id)),
+      );
+      let conclusion: unknown = hiddenDocs ? { redacted: true } : result;
+      if (grouping) {
+        const members = await root()
+          .query.selectFrom('supportAgentSuggestions')
+          .select(['value', 'ticketId'])
+          .where('runId', '=', runId)
+          .where('action', '=', 'linkTask')
+          .execute();
+        const visibleTickets = new Map(
+          steps.flatMap((step) =>
+            step.refs
+              .filter((ref) => ref.type === 'ticket')
+              .map((ref) => [ref.id, ref] as const),
+          ),
+        );
+        conclusion = {
+          groups: [...new Set(members.map((row) => str(row.value)))].map(
+            (id) => ({
+              id,
+              tickets: members
+                .filter((row) => row.value === id)
+                .flatMap((row) => {
+                  const ref = visibleTickets.get(str(row.ticketId));
+                  return ref ? [ref] : [];
+                }),
+            }),
+          ),
+        };
+      }
       return c.json({
         data: {
           id: runId,
@@ -280,19 +322,17 @@ export function agentProcessRoutes(deps: {
         const shared = ownerId !== userId;
         if (shared && !linked.some((entry) => entry.actorId === ownerId))
           continue;
-        const chat = await deps
-          .online()
-          .realtime(
-            {
-              user: { id: ownerId },
-              authorization: shared
-                ? deps.authz().for({ principal: { type: 'user', id: ownerId } })
-                : c.get('authz'),
-              credentials: { issuer: 'nocosupport', userId: ownerId },
-              business: { ticketId },
-            },
-            { sessionId: str(session.sessionId) },
-          );
+        const chat = await deps.online().realtime(
+          {
+            user: { id: ownerId },
+            authorization: shared
+              ? deps.authz().for({ principal: { type: 'user', id: ownerId } })
+              : c.get('authz'),
+            credentials: { issuer: 'nocosupport', userId: ownerId },
+            business: { ticketId },
+          },
+          { sessionId: str(session.sessionId) },
+        );
         const running = (await chat.status()) === 'running';
         const execution = assistantExecutionOf(
           await chat.history(),

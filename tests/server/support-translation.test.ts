@@ -287,6 +287,9 @@ test('what a customer writes in another language is translated for the team, and
   expect(waiting.body.data).toEqual([
     {
       sourceKey: 'ticket',
+      runId: expect.any(String),
+      trigger: 'ticketCreated',
+      authorizedBy: { id: lead.user.id, name: lead.user.name },
       state: 'pending',
       language: null,
       title: null,
@@ -311,6 +314,9 @@ test('what a customer writes in another language is translated for the team, and
   expect(ready.body.data).toEqual([
     {
       sourceKey: 'ticket',
+      runId: expect.any(String),
+      trigger: 'ticketCreated',
+      authorizedBy: { id: lead.user.id, name: lead.user.name },
       state: 'ready',
       language: 'en',
       title: '无法登录',

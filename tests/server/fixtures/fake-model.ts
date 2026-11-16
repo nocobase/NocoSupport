@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 /** What the model does with the next requests. */
 export type FakeModelAnswer =
-  | { readonly text: string }
+  | { readonly text: string; readonly hold?: Promise<void> }
   | { readonly status: number }
   | { readonly tool: string; readonly args: Record<string, unknown> };
 
@@ -36,10 +36,17 @@ export class FakeModel {
       request.on('data', (chunk) => {
         raw += String(chunk);
       });
-      request.on('end', () => {
+      request.on('end', async () => {
         const request = JSON.parse(raw) as ChatRequest;
         this.requests.push(request);
         const answer = this.script.shift() ?? this.answer;
+        if ('hold' in answer && answer.hold) {
+          await Promise.race([
+            answer.hold,
+            new Promise<void>((resolve) => response.once('close', resolve)),
+          ]);
+          if (response.destroyed) return;
+        }
         response.setHeader('content-type', 'application/json');
         if ('status' in answer) {
           response.statusCode = answer.status;

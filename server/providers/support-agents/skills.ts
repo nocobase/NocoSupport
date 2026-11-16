@@ -42,7 +42,7 @@ export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 
 export type SkillLibrary = Pick<
   Agents['skills'],
-  'list' | 'get' | 'create' | 'save'
+  'list' | 'get' | 'create' | 'save' | 'versions'
 >;
 
 export interface Skill {

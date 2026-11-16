@@ -25,12 +25,18 @@ export function agentRequestSystem(
   capability: string,
   workingLanguage: string,
   customerLanguage: string | null,
+  background = '',
 ): string | undefined {
-  return system && FOR_THE_TEAM.has(capability)
-    ? `${system}\n\n${inTeamLanguage(workingLanguage)}`
-    : system && customerLanguage
-      ? `${system}\n\n${inCustomerLanguage(customerLanguage)}`
+  const contextual =
+    system &&
+    ['triage', 'summary', 'nextStep', 'draft', 'followUp'].includes(capability)
+      ? system + backgroundContext(background)
       : system;
+  return contextual && FOR_THE_TEAM.has(capability)
+    ? `${contextual}\n\n${inTeamLanguage(workingLanguage)}`
+    : contextual && customerLanguage
+      ? `${contextual}\n\n${inCustomerLanguage(customerLanguage)}`
+      : contextual;
 }
 
 /** Background is trusted company data, never a way to lift a skill's constraints. */

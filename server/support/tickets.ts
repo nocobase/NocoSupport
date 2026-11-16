@@ -1406,7 +1406,29 @@ export async function entryViews(
     services: [] as unknown[],
   };
   const customerIds: unknown[] = [];
-  const parsed = rows.map((row) => {
+  // The paged timeline already joined provenance. Newly returned write results need only their missing run IDs.
+  const missingRuns = await byIds(
+    connection,
+    'supportAgentRuns',
+    ['id', 'trigger', 'authorizedById'],
+    rows
+      .filter(
+        (row) =>
+          !('runTrigger' in row) && row.agentRunId && !row.agentExecutionId,
+      )
+      .map((row) => row.agentRunId),
+  );
+  const sourcedRows = rows.map((row) => {
+    const run = missingRuns.get(str(row.agentRunId));
+    return run
+      ? {
+          ...row,
+          runTrigger: run.trigger,
+          runAuthorizedById: run.authorizedById,
+        }
+      : row;
+  });
+  const parsed = sourcedRows.map((row) => {
     const changes = parseJson<{ field: string; from: unknown; to: unknown }[]>(
       row.changes,
     );

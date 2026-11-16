@@ -98,7 +98,7 @@ export async function draftSubject(
     .where('id', '=', ticketId)
     .executeTakeFirst();
   if (!ticket) return null;
-  const entries = await conversationOf(connection, ticketId, true);
+  const entries = await conversationOf(connection, ticketId, withState);
   const aiState = withState
     ? await ticketAiStateOf(connection, ticket, entries, skills)
     : undefined;

@@ -248,6 +248,7 @@ const Insights = z
       runId: z.string().nullable(),
       trigger: z.string().nullable(),
       authorizedById: z.string().nullable(),
+      authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
       readUpTo: z.string().nullable(),
       stale: z.boolean(),
     }),
@@ -262,6 +263,7 @@ const Insights = z
       runId: z.string().nullable(),
       trigger: z.string().nullable(),
       authorizedById: z.string().nullable(),
+      authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
       readUpTo: z.string().nullable(),
       stale: z.boolean(),
       actions: z
@@ -285,7 +287,7 @@ const Insights = z
         }),
     }),
     triagePending: z.boolean(),
-    followUp: z.object({ runId: z.string() }).nullable().meta({
+    followUp: Source.nullable().meta({
       description:
         'A follow-up drafted once a task was done, waiting in the reply box for someone to use.',
     }),
@@ -319,6 +321,7 @@ const Insights = z
       }),
     request: z
       .object({
+        ...Source.shape,
         suggestionId: z.string(),
         item: z.enum(APPROVAL_REQUESTS).meta({
           description: 'The key of the approval item it calls for.',
@@ -334,6 +337,7 @@ const Insights = z
     groups: z
       .array(
         z.object({
+          ...Source.shape,
           suggestionId: z.string(),
           theme: z.string(),
           reason: z.string(),
@@ -396,7 +400,16 @@ export function agentRunRoutes(
         'supportAgentGroups.id',
         'supportAgentSuggestions.value',
       )
+      .leftJoin(
+        'supportAgentRuns',
+        'supportAgentRuns.id',
+        'supportAgentGroups.runId',
+      )
+      .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
       .select([
+        'supportAgentRuns.trigger as trigger',
+        'supportAgentRuns.authorizedById as authorizedById',
+        'user.name as authorizedByName',
         'supportAgentSuggestions.id as suggestionId',
         'supportAgentGroups.id as groupId',
         'supportAgentGroups.runId as runId',
@@ -433,6 +446,10 @@ export function agentRunRoutes(
       return {
         suggestionId: str(row.suggestionId),
         runId: str(row.runId),
+        trigger: str(row.trigger) || null,
+        authorizedBy: row.authorizedById
+          ? { id: str(row.authorizedById), name: str(row.authorizedByName) }
+          : null,
         theme: str(row.theme),
         reason: str(row.reason),
         others:
@@ -1038,7 +1055,7 @@ export function agentRunRoutes(
               .select(['id', 'status', 'result'])
               .where('ticketId', '=', ticketId)
               .where('capability', '=', 'reply')
-              .orderBy('id', 'desc')
+              .orderBy('supportAgentRuns.id', 'desc')
               .limit(1)
               .executeTakeFirst()
           : Promise.resolve(undefined),
@@ -1090,11 +1107,22 @@ export function agentRunRoutes(
       const followUp = values.enabled
         ? await root()
             .query.selectFrom('supportAgentSuggestions')
-            .select('runId')
-            .where('ticketId', '=', ticketId)
+            .leftJoin(
+              'supportAgentRuns',
+              'supportAgentRuns.id',
+              'supportAgentSuggestions.runId',
+            )
+            .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+            .select([
+              'supportAgentSuggestions.runId as runId',
+              'supportAgentRuns.trigger as trigger',
+              'supportAgentRuns.authorizedById as authorizedById',
+              'user.name as authorizedByName',
+            ])
+            .where('supportAgentSuggestions.ticketId', '=', ticketId)
             .where('action', '=', 'followUpReply')
-            .where('status', '=', 'pending')
-            .orderBy('id', 'desc')
+            .where('supportAgentSuggestions.status', '=', 'pending')
+            .orderBy('supportAgentSuggestions.id', 'desc')
             .executeTakeFirst()
         : undefined;
       const groups = await groupsWaitingOn(ticketId);
@@ -1109,8 +1137,15 @@ export function agentRunRoutes(
       const askedRun = asked
         ? await root()
             .query.selectFrom('supportAgentRuns')
-            .select('result')
-            .where('id', '=', str(asked.runId))
+            .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+            .select([
+              'supportAgentRuns.id as id',
+              'result',
+              'trigger',
+              'authorizedById',
+              'user.name as authorizedByName',
+            ])
+            .where('supportAgentRuns.id', '=', str(asked.runId))
             .executeTakeFirst()
         : undefined;
       const askedAmount = (
@@ -1125,35 +1160,25 @@ export function agentRunRoutes(
           .filter((row) => row.action === 'addTag')
           .map((row) => row.value),
       );
-      const sourceIds = [
-        ...new Set(
-          [
-            summary.runId,
-            nextStep.runId,
-            str(reply?.id),
-            str(followUp?.runId),
-            str(asked?.runId),
-            ...groups.map((group) => group.runId),
-          ].filter((id): id is string => Boolean(id)),
-        ),
-      ];
-      const sourceRuns = sourceIds.length
-        ? await root()
-            .query.selectFrom('supportAgentRuns')
-            .select(['id', 'trigger', 'authorizedById'])
-            .where('id', 'in', sourceIds)
-            .execute()
-        : [];
-      const sourcePeople = await userNames(
-        root(),
-        sourceRuns.map((run) => run.authorizedById),
-      );
       const source = (runId: string) => {
-        const run = sourceRuns.find((one) => one.id === runId);
+        const known = [summary, nextStep, ...groups].find(
+          (one) => one.runId === runId,
+        );
+        if (known)
+          return {
+            runId,
+            trigger: known.trigger,
+            authorizedBy: known.authorizedBy,
+          };
+        const run = [reply, askedRun, followUp].find(
+          (one) => one && (one.id === runId || one.runId === runId),
+        );
         return {
           runId,
           trigger: str(run?.trigger) || null,
-          authorizedBy: sourcePeople.get(str(run?.authorizedById)) ?? null,
+          authorizedBy: run?.authorizedById
+            ? { id: str(run.authorizedById), name: str(run.authorizedByName) }
+            : null,
         };
       };
       return c.json({
@@ -1238,6 +1263,11 @@ export function agentRunRoutes(
         '200': listResponse(
           z.object({
             sourceKey: z.string(),
+            runId: z.string().nullable(),
+            trigger: z.string().nullable(),
+            authorizedBy: z
+              .object({ id: z.string(), name: z.string() })
+              .nullable(),
             state: z.enum(['pending', 'ready', 'failed']),
             language: z.string().nullable(),
             title: z.string().nullable(),
@@ -1280,10 +1310,18 @@ export function agentRunRoutes(
           .execute(),
         root()
           .query.selectFrom('supportAgentRuns')
-          .select(['sourceEntryId', 'status'])
+          .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+          .select([
+            'supportAgentRuns.id as id',
+            'sourceEntryId',
+            'status',
+            'trigger',
+            'authorizedById',
+            'user.name as authorizedByName',
+          ])
           .where('ticketId', '=', ticketId)
           .where('capability', '=', 'translate')
-          .orderBy('id')
+          .orderBy('supportAgentRuns.id')
           .execute(),
       ]);
       // The latest run of each piece says whether one is on its way or the last one failed.
@@ -1337,7 +1375,25 @@ export function agentRunRoutes(
                 source === 'detected' || source === 'requested' ? source : null,
             };
       return c.json({
-        data: [...items.values()],
+        data: [...items.values()].map((item) => {
+          const saved = rows.find((row) => row.sourceKey === item.sourceKey);
+          const run = saved?.runId
+            ? runs.find((run) => run.id === saved.runId)
+            : [...runs]
+                .reverse()
+                .find(
+                  (run) =>
+                    (str(run.sourceEntryId) || 'ticket') === item.sourceKey,
+                );
+          return {
+            ...item,
+            runId: str(run?.id) || null,
+            trigger: str(run?.trigger) || null,
+            authorizedBy: run?.authorizedById
+              ? { id: str(run.authorizedById), name: str(run.authorizedByName) }
+              : null,
+          };
+        }),
         meta: {
           enabled: values.enabled && values.translate === 'on',
           teamLanguage: team,
@@ -1676,8 +1732,10 @@ export function agentRunRoutes(
   const draftView = async (ticketId: string, runId: string) => {
     const run = await root()
       .query.selectFrom('supportAgentRuns')
-      .selectAll()
-      .where('id', '=', runId)
+      .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+      .selectAll('supportAgentRuns')
+      .select('user.name as authorizedByName')
+      .where('supportAgentRuns.id', '=', runId)
       .where('ticketId', '=', ticketId)
       .where('capability', 'in', ['draft', 'reply', 'followUp'])
       .executeTakeFirst();
@@ -1709,6 +1767,10 @@ export function agentRunRoutes(
       .executeTakeFirst();
     return {
       id: str(run.id),
+      trigger: str(run.trigger) || null,
+      authorizedBy: run.authorizedById
+        ? { id: str(run.authorizedById), name: str(run.authorizedByName) }
+        : null,
       kind: run.capability as 'draft' | 'reply' | 'followUp',
       taskTitle: task ? str(task.title) : null,
       approval: approval
@@ -1736,6 +1798,8 @@ export function agentRunRoutes(
   const DraftView = z
     .object({
       id: z.string(),
+      trigger: z.string().nullable(),
+      authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
       kind: z.enum(['draft', 'reply', 'followUp']).meta({
         description:
           'Asked for by a person, prepared when the customer wrote, or a follow-up once a task was done.',
@@ -1955,7 +2019,7 @@ export function agentRunRoutes(
           });
       }
       const queued = await database.transaction((tx) =>
-        queueTranslationAgain(tx, ticketId, entryId, new Date()),
+        queueTranslationAgain(tx, ticketId, entryId, new Date(), userIdOf(c)),
       );
       if (!queued)
         throw new ApiError({

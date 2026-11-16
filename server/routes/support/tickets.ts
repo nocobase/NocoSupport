@@ -869,7 +869,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         ),
         '409': apiErrorResponse(
           409,
-          'Someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+          'A suggestion was settled (`SUGGESTION_SETTLED`), or someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
         ),
       },
     }),
@@ -1010,8 +1010,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           input.problemType !== undefined &&
           input.problemType !== (row.problemType ?? null)
         ) {
-          if (input.suggestionIds?.length && row.problemType)
-            throw suggestionSettled();
           values.problemType = input.problemType;
           activities.push({
             action: 'problemTypeChanged',
@@ -1130,11 +1128,13 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
-        const { runId } = await settleSuggestionsOnUpdate(
+        const { runId, problemTypeRunId } = await settleSuggestionsOnUpdate(
           connection,
           ticketId,
           {
             suggestionIds: input.suggestionIds ?? [],
+            problemTypeBefore:
+              typeof row.problemType === 'string' ? row.problemType : null,
             ...(input.tagIds ? { tagIds: input.tagIds } : {}),
             ...(input.priority ? { priority: input.priority } : {}),
             ...(input.problemType !== undefined
@@ -1165,11 +1165,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             actorType: 'person',
             actorId: me,
             agentRunId:
-              activity.action === 'tagsChanged' ||
-              activity.action === 'priorityChanged' ||
               activity.action === 'problemTypeChanged'
-                ? runId
-                : null,
+                ? problemTypeRunId
+                : activity.action === 'tagsChanged' ||
+                    activity.action === 'priorityChanged'
+                  ? runId
+                  : null,
             ...activity,
           });
         return 'saved' as const;

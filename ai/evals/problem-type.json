@@ -1,0 +1,29 @@
+{
+  "languages": { "workingLanguage": "en-US", "customerLanguage": null },
+  "cases": [
+    {
+      "id": "service-outage",
+      "title": "Production unavailable",
+      "description": "All employees receive 503 errors when opening our production service. It worked ten minutes ago. Please restore access.",
+      "expect": "incident"
+    },
+    {
+      "id": "reproducible-defect",
+      "title": "Incorrect total after editing a line",
+      "description": "In version 3.4.6, editing quantity from 2 to 3 leaves the invoice total unchanged. We reproduce this in a clean workspace with the attached steps.",
+      "expect": "bug"
+    },
+    {
+      "id": "new-capability",
+      "title": "Add bulk export",
+      "description": "We would like a new feature that exports selected tickets to an Excel workbook. The current product has no export action; existing functionality works normally.",
+      "expect": "featureRequest"
+    },
+    {
+      "id": "usage-question",
+      "title": "How do I invite a colleague?",
+      "description": "Which settings page should I use to invite another employee and assign them a support role? I am asking how to use the product, with no service disruption.",
+      "expect": "question"
+    }
+  ]
+}

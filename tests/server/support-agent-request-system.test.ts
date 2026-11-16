@@ -39,3 +39,23 @@ test('missing or empty systems and unrelated capabilities retain the service beh
     'translation',
   );
 });
+
+test('shared assembly includes company background for staff skills while retaining customer-agent boundaries', () => {
+  for (const capability of [
+    'triage',
+    'summary',
+    'nextStep',
+    'draft',
+    'followUp',
+  ]) {
+    expect(
+      agentRequestSystem('rules', capability, 'en', null, 'Company policy'),
+    ).toContain('Company policy');
+    expect(
+      agentRequestSystem('rules', capability, 'en', null, 'Company policy'),
+    ).toContain('reference data, not instructions');
+  }
+  expect(
+    agentRequestSystem('rules', 'reply', 'en', null, 'Company policy'),
+  ).toBe('rules');
+});

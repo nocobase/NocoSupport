@@ -25,26 +25,31 @@ export async function summaryOf(
     entries: readonly ConversationEntry[];
     latestEntryId: string | null;
     resolveTasks?: boolean;
+    runs?: Record<string, unknown>[];
   },
 ) {
   const ticketId = str(ticket.id);
-  const runs = await connection.query
-    .selectFrom('supportAgentRuns')
-    .select([
-      'id',
-      'status',
-      'result',
-      'sourceEntryId',
-      'skillVersion',
-      'finishedAt',
-      'trigger',
-      'authorizedById',
-    ])
-    .where('ticketId', '=', ticketId)
-    .where('capability', '=', 'summary')
-    .orderBy('id', 'desc')
-    .limit(10)
-    .execute();
+  const runs =
+    context?.runs?.filter((run) => run.capability === 'summary') ??
+    (await connection.query
+      .selectFrom('supportAgentRuns')
+      .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+      .select([
+        'supportAgentRuns.id as id',
+        'status',
+        'result',
+        'user.name as authorizedByName',
+        'sourceEntryId',
+        'skillVersion',
+        'finishedAt',
+        'trigger',
+        'authorizedById',
+      ])
+      .where('supportAgentRuns.ticketId', '=', ticketId)
+      .where('capability', '=', 'summary')
+      .orderBy('supportAgentRuns.id', 'desc')
+      .limit(10)
+      .execute());
   const ready = runs.find((run) => run.status === 'succeeded');
   const text = ready ? str(resultOf(ready.result)?.text) : '';
   const entries =
@@ -54,6 +59,9 @@ export async function summaryOf(
     runId: ready ? str(ready.id) : null,
     trigger: ready ? str(ready.trigger) || null : null,
     authorizedById: ready ? str(ready.authorizedById) || null : null,
+    authorizedBy: ready?.authorizedById
+      ? { id: str(ready.authorizedById), name: str(ready.authorizedByName) }
+      : null,
     readUpTo: str(ready?.sourceEntryId) || null,
     stale: Boolean(
       ready &&
@@ -92,26 +100,31 @@ export async function nextStepOf(
     entries: readonly ConversationEntry[];
     latestEntryId: string | null;
     resolveTasks?: boolean;
+    runs?: Record<string, unknown>[];
   },
 ) {
   const ticketId = str(ticket.id);
-  const runs = await connection.query
-    .selectFrom('supportAgentRuns')
-    .select([
-      'id',
-      'status',
-      'result',
-      'sourceEntryId',
-      'skillVersion',
-      'finishedAt',
-      'trigger',
-      'authorizedById',
-    ])
-    .where('ticketId', '=', ticketId)
-    .where('capability', '=', 'nextStep')
-    .orderBy('id', 'desc')
-    .limit(10)
-    .execute();
+  const runs =
+    context?.runs?.filter((run) => run.capability === 'nextStep') ??
+    (await connection.query
+      .selectFrom('supportAgentRuns')
+      .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+      .select([
+        'supportAgentRuns.id as id',
+        'status',
+        'result',
+        'user.name as authorizedByName',
+        'sourceEntryId',
+        'skillVersion',
+        'finishedAt',
+        'trigger',
+        'authorizedById',
+      ])
+      .where('supportAgentRuns.ticketId', '=', ticketId)
+      .where('capability', '=', 'nextStep')
+      .orderBy('supportAgentRuns.id', 'desc')
+      .limit(10)
+      .execute());
   const ready = runs.find((run) => run.status === 'succeeded');
   const proposed = (resultOf(ready?.result)?.actions ?? []) as Record<
     string,
@@ -177,6 +190,9 @@ export async function nextStepOf(
     runId: ready ? str(ready.id) : null,
     trigger: ready ? str(ready.trigger) || null : null,
     authorizedById: ready ? str(ready.authorizedById) || null : null,
+    authorizedBy: ready?.authorizedById
+      ? { id: str(ready.authorizedById), name: str(ready.authorizedByName) }
+      : null,
     readUpTo: str(ready?.sourceEntryId) || null,
     stale: Boolean(
       ready &&
@@ -235,25 +251,89 @@ export async function problemTypeOf(
   };
 }
 
-/** Shared snapshot for model consumers; reads only, never refreshes or writes. Four additional data queries at most. */
+/** Shared snapshot for model consumers; reads only, never refreshes or writes. Business snapshot data uses at most three reads; current skill metadata is read through the plugin. */
 export async function ticketAiStateOf(
   connection: DatabaseConnection,
   ticket: Record<string, unknown>,
   entries: readonly ConversationEntry[],
   skills?: SkillLibrary,
 ) {
+  const ticketId = str(ticket.id);
+  const runs = await connection.query
+    .selectFrom('supportAgentRuns')
+    .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+    .leftJoin('supportAgentSkills as summaryMapping', (join) =>
+      join.on('summaryMapping.slug', '=', 'ticket-summary'),
+    )
+    .leftJoin('supportAgentSkills as nextMapping', (join) =>
+      join.on('nextMapping.slug', '=', 'next-step'),
+    )
+    .selectAll('supportAgentRuns')
+    .select([
+      'user.name as authorizedByName',
+      'summaryMapping.skillId as summarySkillId',
+      'nextMapping.skillId as nextSkillId',
+    ])
+    .where('supportAgentRuns.ticketId', '=', ticketId)
+    .where((eb) =>
+      eb.or(
+        ['summary', 'nextStep'].map((capability) =>
+          eb(
+            'supportAgentRuns.id',
+            'in',
+            eb
+              .selectFrom('supportAgentRuns as recent')
+              .select('recent.id')
+              .where('recent.ticketId', '=', ticketId)
+              .where('recent.capability', '=', capability)
+              .orderBy('recent.id', 'desc')
+              .limit(10),
+          ),
+        ),
+      ),
+    )
+    .orderBy('supportAgentRuns.id', 'desc')
+    .execute();
   const [summarySkill, nextSkill] = await Promise.all([
-    readSkill('ticket-summary', { connection, library: skills }),
-    readSkill('next-step', { connection, library: skills }),
+    readSkill('ticket-summary'),
+    readSkill('next-step'),
   ]);
+  // The public metadata API reads only these two skills, independent of the size of the library.
+  const [summaryVersions, nextVersions] = skills
+    ? await Promise.all([
+        runs[0]?.summarySkillId
+          ? skills.versions(str(runs[0].summarySkillId)).catch(() => [])
+          : [],
+        runs[0]?.nextSkillId
+          ? skills.versions(str(runs[0].nextSkillId)).catch(() => [])
+          : [],
+      ])
+    : [[], []];
+  const version = (key: 'summarySkillId' | 'nextSkillId', fallback: string) => {
+    const versions = key === 'summarySkillId' ? summaryVersions : nextVersions;
+    return versions[0] ? `v${versions[0].version}` : fallback;
+  };
   const context = {
+    runs,
     entries: entries.filter(isConversationEntry),
     latestEntryId: str(entries.at(-1)?.id) || null,
     resolveTasks: false,
   };
   const [summary, nextStep, problemType] = await Promise.all([
-    summaryOf(connection, ticket, true, summarySkill.version, context),
-    nextStepOf(connection, ticket, true, nextSkill.version, context),
+    summaryOf(
+      connection,
+      ticket,
+      true,
+      version('summarySkillId', summarySkill.version),
+      context,
+    ),
+    nextStepOf(
+      connection,
+      ticket,
+      true,
+      version('nextSkillId', nextSkill.version),
+      context,
+    ),
     problemTypeOf(connection, ticket),
   ]);
   return { problemType, summary, investigation: null, nextStep };

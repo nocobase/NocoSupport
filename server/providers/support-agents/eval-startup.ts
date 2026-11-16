@@ -1,3 +1,4 @@
+import { problemTypeEval } from './eval-problem-type.js';
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
 import { dirname, join } from 'node:path';
@@ -36,6 +37,7 @@ export const startupEvaluations = [
   entry('reply-draft', replyDraftEval),
   entry('assistant', assistantEval),
   entry('follow-up', followUpEval),
+  entry('problem-type', problemTypeEval),
 ];
 
 export function parseStartupEvaluation(value: string) {

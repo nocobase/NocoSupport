@@ -99,6 +99,13 @@ describe('assistant saved execution projection', () => {
     expect(result.steps[15].status).toBe('failed');
     expect(result.steps.at(-1)?.refs).toEqual([{ type: 'doc', id: 'doc' }]);
   });
+  it('keeps a saved previous turn complete before a newer assistant snapshot exists', () => {
+    const saved = history([{ type: 'text', text: 'previous' }], 'completed');
+    saved.push({ ...saved[0], id: 'new-question' });
+    expect(assistantExecutionOf(saved, 'execution', true)?.status).toBe(
+      'completed',
+    );
+  });
   it('keeps a previous completed answer completed while a newer turn runs', () => {
     const saved = history([{ type: 'text', text: 'previous' }], 'completed');
     saved.push({

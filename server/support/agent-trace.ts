@@ -1,3 +1,5 @@
+const str = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseManager } from '@nocobase/db';
@@ -77,6 +79,7 @@ export async function projectTrace(
       id: string;
       title?: string;
       excerpt?: string;
+      excerptTruncated?: boolean;
       content?: string;
     }
   >();
@@ -94,6 +97,7 @@ export async function projectTrace(
             ...ref,
             title: doc.title,
             excerpt: doc.content.slice(0, 1000),
+            excerptTruncated: doc.content.length > 1000,
           });
       }
     }),
@@ -110,10 +114,10 @@ export async function projectTrace(
         filter: (f) => f.or(tickets.map((id) => f.string('id').eq(id))),
       });
     for (const row of rows)
-      visible.set(`ticket:${row.id}`, {
+      visible.set(`ticket:${str(row.id)}`, {
         type: 'ticket',
-        id: String(row.id),
-        title: String(row.title),
+        id: str(row.id),
+        title: str(row.title),
       });
   }
   const entries = refs
@@ -128,9 +132,9 @@ export async function projectTrace(
       .where('id', 'in', entries)
       .execute();
     for (const row of rows)
-      visible.set(`entry:${row.id}`, {
+      visible.set(`entry:${str(row.id)}`, {
         type: 'entry',
-        id: String(row.id),
+        id: str(row.id),
         content: typeof row.content === 'string' ? row.content : '',
       });
   }

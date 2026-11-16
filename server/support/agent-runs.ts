@@ -222,15 +222,20 @@ async function queueTranslation(
   ticketId: string,
   entryId: string | null,
   now: Date,
+  personId?: string,
 ): Promise<void> {
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.translate === 'off') return;
   await insertRun(connection, {
     capability: 'translate',
-    trigger: entryId ? 'customerMessage' : 'ticketCreated',
+    trigger: personId
+      ? 'person'
+      : entryId
+        ? 'customerMessage'
+        : 'ticketCreated',
     ticketId,
     settingVersion: setting.version,
-    authorizedById: setting.updatedById,
+    authorizedById: personId ?? setting.updatedById,
     sourceEntryId: entryId,
     now,
   });
@@ -245,6 +250,7 @@ export async function queueTranslationAgain(
   ticketId: string,
   entryId: string | null,
   now: Date,
+  personId?: string,
 ): Promise<boolean> {
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.translate === 'off')
@@ -259,7 +265,7 @@ export async function queueTranslationAgain(
     ? waiting.where('sourceEntryId', '=', entryId)
     : waiting.where('sourceEntryId', 'is', null);
   if ((await waiting.limit(1).execute()).length) return true;
-  await queueTranslation(connection, ticketId, entryId, now);
+  await queueTranslation(connection, ticketId, entryId, now, personId);
   return true;
 }
 
@@ -335,7 +341,11 @@ export async function writeNextSteps(
  */
 export async function writeTriageSuggestions(
   connection: DatabaseConnection,
-  run: { readonly id: string; readonly ticketId: string },
+  run: {
+    readonly id: string;
+    readonly ticketId: string;
+    readonly sourceEntryId?: string | null;
+  },
   result: {
     readonly tagIds: readonly string[];
     readonly priority: string;
@@ -348,9 +358,24 @@ export async function writeTriageSuggestions(
   const ticket = await connection.query
     .selectFrom('tickets')
     .select(['priority', 'problemType'])
+    .select((eb) => [
+      eb
+        .selectFrom('ticketEntries')
+        .select('id')
+        .where('ticketId', '=', ticketId)
+        .where('type', '=', 'customerMessage')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .as('latestCustomerEntryId'),
+    ])
     .where('id', '=', ticketId)
     .executeTakeFirst();
   if (!ticket) return;
+  if (
+    'sourceEntryId' in run &&
+    str(run.sourceEntryId) !== str(ticket.latestCustomerEntryId)
+  )
+    return;
   await connection.query
     .updateTable('supportAgentSuggestions')
     .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
@@ -426,10 +451,14 @@ export async function settleSuggestionsOnUpdate(
     readonly tagIds?: readonly string[];
     readonly priority?: string;
     readonly problemType?: string | null;
+    readonly problemTypeBefore?: string | null;
   },
   actorId: string,
   now: Date,
-): Promise<{ readonly runId: string | null }> {
+): Promise<{
+  readonly runId: string | null;
+  readonly problemTypeRunId: string | null;
+}> {
   const pending = await connection.query
     .selectFrom('supportAgentSuggestions')
     .select(['id', 'runId', 'action', 'value'])
@@ -448,6 +477,11 @@ export async function settleSuggestionsOnUpdate(
   const accepted = pending.filter(
     (row) => update.suggestionIds.includes(str(row.id)) && carriedOut(row),
   );
+  if (
+    update.problemTypeBefore &&
+    accepted.some((row) => row.action === 'setProblemType')
+  )
+    throw suggestionSettled();
   const moot = pending.filter(
     (row) =>
       !accepted.includes(row) &&
@@ -478,7 +512,12 @@ export async function settleSuggestionsOnUpdate(
   };
   await settle(accepted, 'accepted', actorId);
   await settle(moot, 'expired', null);
-  return { runId: accepted.length ? str(accepted[0]?.runId) : null };
+  return {
+    runId: accepted.length ? str(accepted[0]?.runId) : null,
+    problemTypeRunId:
+      str(accepted.find((row) => row.action === 'setProblemType')?.runId) ||
+      null,
+  };
 }
 
 /** Records a finished draft as waiting for the person who asked, and what it could not answer as a gap to fill. */
