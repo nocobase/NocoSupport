@@ -2,6 +2,8 @@
 
 Customers write to your WhatsApp number and support answers from the ticket, through Meta's official Cloud API. One deployment connects one dedicated number. A number used on the WhatsApp Business app, and personal numbers, are not supported.
 
+How this channel compares with the other chats on files and on groups or channels that change: [What each chat channel keeps in step](support-chat-capabilities.md).
+
 ## How it works
 
 - A message from a customer opens a ticket, and they are told its number.

@@ -2,6 +2,8 @@
 
 Customers open and follow tickets from a Discord channel, and support answers from the ticket. One deployment connects one bot, which can sit in any number of servers: your own, with a channel for each customer, or theirs.
 
+How this channel compares with the other chats on files and on groups or channels that change: [What each chat channel keeps in step](support-chat-capabilities.md).
+
 ## How it works
 
 - Someone in a bound channel mentions the bot: that opens a ticket, and the bot opens a thread on their message and answers there with its number. Mentioned inside a thread that already exists, or in a forum post, it uses that thread.

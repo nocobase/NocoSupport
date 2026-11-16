@@ -2,6 +2,8 @@
 
 A customer writes to your customer service account (微信客服) from WeChat, which opens a ticket; further messages continue it, and support replies from the ticket. It goes through WeCom's API, so you need a WeCom enterprise; your customers need only WeChat. It is one to one: WeCom does not let bots into external groups.
 
+How this channel compares with the other chats on files and on groups or channels that change: [What each chat channel keeps in step](support-chat-capabilities.md).
+
 ## How it works
 
 - A customer opens an account's link and writes. They appear under Settings → WeChat customer service, and are told their message arrived.

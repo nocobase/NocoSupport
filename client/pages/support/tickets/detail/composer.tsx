@@ -1101,7 +1101,10 @@ function ChatFileHints({
   const rule = CHAT_FILES[source];
   if (!rule) return null;
   const channel = t(`imChannel.replyMark.channels.${source}`);
-  const left = items.some((item) => {
+  // A file that failed to upload is said beside it, and does not go anyway.
+  const sent = items.filter((item) => item.status !== 'failed');
+  if (!sent.length) return null;
+  const left = sent.some((item) => {
     const type = item.record?.mimeType ?? item.file?.type ?? '';
     return item.size > rule.max || (rule.types && !rule.types.has(type));
   });

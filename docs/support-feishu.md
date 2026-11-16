@@ -2,6 +2,8 @@
 
 Customers open and follow tickets from a Feishu group, and support answers from the ticket. One deployment connects one Feishu custom app.
 
+How this channel compares with the other chats on files and on groups or channels that change: [What each chat channel keeps in step](support-chat-capabilities.md).
+
 ## How it works
 
 - Someone in a bound group mentions the bot: that opens a ticket, and the bot answers in the thread with its number. In a topic group a customer's new topic opens one without a mention, waiting like a mention until the group is bound; our own colleagues' new topics in an external group do not. A group switched to topics is noticed within ten minutes.
