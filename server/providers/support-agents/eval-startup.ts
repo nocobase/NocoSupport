@@ -46,16 +46,26 @@ export function parseStartupEvaluation(value: string) {
   if (value === '' || value === 'off') return { mode: 'off' } as const;
   if (value === 'probe') return { mode: 'probe' } as const;
   const match =
-    /^run=([A-Za-z0-9_-]{1,64});runs=([1-9]|10);model=([^/\s;]+\/[^\s;]+);sets=all$/u.exec(
+    /^run=([A-Za-z0-9_-]{1,64});runs=([1-9]|10);model=([^/\s;]+\/[^\s;]+);sets=([a-z-]+(?:,[a-z-]+)*)$/u.exec(
       value,
     );
   if (!match) throw new Error('INVALID_EVAL_STARTUP');
+  const sets = match[4] === 'all' ? 'all' : match[4].split(',');
+  if (
+    sets !== 'all' &&
+    (new Set(sets).size !== sets.length ||
+      sets.some(
+        (name) => !startupEvaluations.some((item) => item.name === name),
+      ))
+  )
+    throw new Error('INVALID_EVAL_STARTUP');
   const model = match[3];
   const at = model.indexOf('/');
   return {
     mode: 'run',
     id: match[1],
     runs: Number(match[2]),
+    sets,
     model: { modelService: model.slice(0, at), model: model.slice(at + 1) },
   } as const;
 }
@@ -81,6 +91,14 @@ export class StartupEvaluation {
       const options = parseStartupEvaluation(value);
       if (options.mode === 'off') return;
       if (options.mode === 'run') id = options.id;
+      // Select before loading fixtures; unselected sets need neither files nor skills.
+      // Keep registry order, as for all, regardless of the order in the option.
+      const selected = startupEvaluations.filter(
+        (evaluation) =>
+          options.mode === 'probe' ||
+          options.sets === 'all' ||
+          options.sets.includes(evaluation.name),
+      );
       const rootDir =
         deps.rootDir ??
         join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -90,7 +108,7 @@ export class StartupEvaluation {
       const setting = await readSetting(deps.connection, 'agent');
       phase = 'fixtures';
       const evaluations = [];
-      for (const evaluation of startupEvaluations) {
+      for (const evaluation of selected) {
         const loaded = await evaluation.load(
           rootDir,
           deps.agents,
@@ -120,7 +138,7 @@ export class StartupEvaluation {
       );
       if (!offered) throw new Error('EVAL_MODEL_NOT_OFFERED');
       phase = 'generation';
-      for (const evaluation of startupEvaluations) {
+      for (const evaluation of selected) {
         const report = await evaluation.run({
           rootDir,
           agents: deps.agents,

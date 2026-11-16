@@ -9,11 +9,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   StartupEvaluation,
   parseStartupEvaluation,
+  startupEvaluations,
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 async function fixture() {
@@ -29,7 +31,11 @@ async function fixture() {
     table.datetime('updatedAt', { nullable: true });
     table.string('updatedById', { nullable: true });
   });
-  const generate = vi.fn(async () => ({ text: '{}' }));
+  const generate = vi.fn<
+    (
+      request: Parameters<Agents['models']['gateway']['generate']>[0],
+    ) => Promise<{ text: string }>
+  >(async () => ({ text: '{}' }));
   const catalog = vi.fn(async () => ({
     services: [
       {
@@ -76,8 +82,105 @@ test('strict parsing rejects implicit model runs and malformed options', () => {
     mode: 'run',
     runs: 3,
     model: { modelService: 'deepseek', model: 'deepseek-chat' },
+    sets: 'all',
   });
+  for (const { name } of startupEvaluations)
+    expect(
+      parseStartupEvaluation(`run=single;runs=1;model=x/y;sets=${name}`),
+    ).toMatchObject({ sets: [name] });
 });
+test.each([
+  '',
+  'none',
+  'all,assistant',
+  'assistant,all',
+  'assistant,assistant',
+  'assistant,unknown',
+  'Assistant',
+  'reply-draft, assistant',
+  ',assistant',
+  'assistant,',
+  'assistant,,reply-draft',
+  '../assistant',
+])('invalid selection %j fails before reads or model calls', async (sets) => {
+  const value = `run=invalid;runs=3;model=deepseek/deepseek-chat;sets=${sets}`;
+  expect(() => parseStartupEvaluation(value)).toThrow('INVALID_EVAL_STARTUP');
+  const deps = await fixture();
+  const read = vi.spyOn(deps.connection, 'query', 'get');
+  await new StartupEvaluation().start(value, deps);
+  expect(deps.catalog).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(deps.generate).not.toHaveBeenCalled();
+  expect(deps.log).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ phase: 'configuration', status: 'unverified' }),
+    'support-eval-failed',
+  );
+});
+test.each([
+  ['assistant', ['assistant'], 7],
+  ['reply-draft,assistant', ['reply-draft', 'assistant'], 17],
+  [
+    'assistant,investigation,reply-draft',
+    ['reply-draft', 'assistant', 'investigation'],
+    22,
+  ],
+])(
+  'selection %s loads and runs only the requested sets',
+  async (sets, names, cases) => {
+    const deps = await fixture();
+    expect(
+      parseStartupEvaluation(
+        `run=selected;runs=3;model=deepseek/deepseek-chat;sets=${sets}`,
+      ),
+    ).toMatchObject({ sets: sets.split(',') });
+    const excluded = startupEvaluations.filter(
+      (item) => !names.includes(item.name),
+    );
+    const loads = excluded.map((item) =>
+      vi
+        .spyOn(item, 'load')
+        .mockRejectedValue(new Error('Unselected fixture read')),
+    );
+    const runs = excluded.map((item) =>
+      vi
+        .spyOn(item, 'run')
+        .mockRejectedValue(new Error('Unselected evaluator run')),
+    );
+    await new StartupEvaluation().start(
+      `run=selected;runs=3;model=deepseek/deepseek-chat;sets=${sets}`,
+      deps,
+    );
+    for (const spy of [...loads, ...runs]) expect(spy).not.toHaveBeenCalled();
+    expect(deps.generate).toHaveBeenCalledTimes(cases * 3);
+    expect(
+      deps.generate.mock.calls.every(
+        ([request]) =>
+          request.model.modelService === 'deepseek' &&
+          request.model.model === 'deepseek-chat' &&
+          request.maxOutputTokens === 4000 &&
+          request.source === 'nocosupport.eval',
+      ),
+    ).toBe(true);
+    const catalog = deps.log.mock.calls.find(
+      ([, event]) => event === 'support-eval-catalog',
+    )![0];
+    expect(
+      catalog.evaluations.map((item: { name: string }) => item.name),
+    ).toEqual(names);
+    const reports = deps.log.mock.calls.filter(
+      ([, event]) => event === 'support-eval-report',
+    );
+    expect(reports.map(([data]) => data.evaluation)).toEqual(names);
+    expect(reports.every(([data]) => data.report.runs === 3)).toBe(true);
+    expect(
+      deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
+    ).toHaveLength(cases);
+    expect(deps.log).toHaveBeenLastCalledWith(
+      { id: 'selected', mode: 'run' },
+      'support-eval-done',
+    );
+  },
+);
 test('probe records six original sets, the separate problem type and investigation sets and actual catalog with zero generation, once per instance', async () => {
   const deps = await fixture();
   const evaluation = new StartupEvaluation();
@@ -95,7 +198,7 @@ test('probe records six original sets, the separate problem type and investigati
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(65);
+  ).toBe(66);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -119,13 +222,13 @@ test('run reuses six original evaluators and the separate problem type and inves
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(65);
+  expect(deps.generate).toHaveBeenCalledTimes(66);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
   ).toHaveLength(8);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(65);
+  ).toHaveLength(66);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',
