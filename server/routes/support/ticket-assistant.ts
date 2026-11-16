@@ -16,6 +16,7 @@ import {
   ASSISTANT_SCOPE,
   ASSISTANT_SOURCE,
 } from '../../providers/support-agents/assistant.js';
+import { answerText } from '../../support/assistant-answer.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import {
@@ -75,11 +76,15 @@ interface HistoryMessage {
 function messagesOf(history: readonly HistoryMessage[]) {
   return history.flatMap((message) => {
     if (message.role !== 'user' && message.role !== 'assistant') return [];
-    const text = message.parts
-      .filter((part) => part.type === 'text')
-      .map((part) => part.text ?? '')
-      .join('')
-      .trim();
+    // A question is all its words; an answer is its last block of text, without what the model said as it worked.
+    const text =
+      message.role === 'assistant'
+        ? answerText(message.parts)
+        : message.parts
+            .filter((part) => part.type === 'text')
+            .map((part) => part.text ?? '')
+            .join('')
+            .trim();
     const tools = message.parts
       .filter(
         (part) => part.type.startsWith('tool-') || part.type === 'dynamic-tool',

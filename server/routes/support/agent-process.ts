@@ -21,6 +21,7 @@ import {
   type TraceStep,
   type TraceRef,
 } from '../../support/agent-trace.js';
+import { answerText } from '../../support/assistant-answer.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { userNames } from '../../support/tickets.js';
 import { str, userIdOf, type SupportEnv } from './shared.js';
@@ -141,7 +142,7 @@ export function assistantExecutionOf(
     status,
     at: answer.metadata?.createdAt ?? null,
     question: text(question),
-    answer: status === 'completed' ? text(answer) : null,
+    answer: status === 'completed' ? answerText(answer.parts) : null,
     steps,
   };
 }

@@ -59,6 +59,25 @@ describe('assistant saved execution projection', () => {
     });
     expect(assistantExecutionOf(saved, 'elsewhere', false)).toBeNull();
   });
+  it('keeps only the answer, not what the model said before its tool calls', () => {
+    const saved = history(
+      [
+        { type: 'text', text: "I'll read the ticket first." },
+        {
+          type: 'tool-support_get_ticket',
+          state: 'output-available',
+          toolCallId: '1',
+          input: {},
+          output: { refs: [] },
+        },
+        { type: 'text', text: '客户要先停服务再恢复。' },
+      ],
+      'completed',
+    );
+    expect(assistantExecutionOf(saved, 'execution', false)?.answer).toBe(
+      '客户要先停服务再恢复。',
+    );
+  });
   it.each(['failed', 'cancelled'])(
     'keeps the %s outcome and prior steps without a partial answer',
     (outcome) => {
