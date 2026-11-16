@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { inlineImage } from '../../server/providers/support-teams/inline-image.js';
+import { TEAMS_IMAGE_BYTES } from '../../server/support/im-outbox.js';
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFYkAAAAASUVORK5CYII=',
@@ -21,7 +22,10 @@ it('accepts bounded PNG, JPEG and one-frame GIF headers, including maximum dimen
   boundary.writeUInt32BE(1024, 16);
   boundary.writeUInt32BE(1024, 20);
   expect(inlineImage(boundary, 'image/png')).toBe(true);
-  const sizeBoundary = Buffer.alloc(1024 * 1024);
+  // 60 KB: base64-encoded, it still fits the 80 KB a message holds.
+  expect(TEAMS_IMAGE_BYTES).toBe(60 * 1024);
+  expect(Math.ceil(TEAMS_IMAGE_BYTES / 3) * 4).toBeLessThanOrEqual(80 * 1024);
+  const sizeBoundary = Buffer.alloc(TEAMS_IMAGE_BYTES);
   png.copy(sizeBoundary);
   expect(inlineImage(sizeBoundary, 'image/png')).toBe(true);
 });
@@ -38,7 +42,7 @@ it('refuses oversized, malformed, unsupported and animated images without throwi
     [wide, 'image/png'],
     [tall, 'image/png'],
     [empty, 'image/png'],
-    [Buffer.alloc(1024 * 1024 + 1), 'image/png'],
+    [Buffer.alloc(TEAMS_IMAGE_BYTES + 1), 'image/png'],
     [animated, 'image/gif'],
     [gif.subarray(0, -2), 'image/gif'],
     [png, 'image/webp'],

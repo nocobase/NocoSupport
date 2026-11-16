@@ -195,11 +195,7 @@ describe('composer files', () => {
     // Listed under the text, not written into it, and nothing said of files not going.
     await waitFor(() => expect(screen.getByText('log.txt')).toBeVisible());
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
-    expect(
-      screen.queryByText(
-        enUS.tickets.composer.chatTakesNoFiles.replace('{{channel}}', 'Slack'),
-      ),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/were not sent/u)).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
     );
@@ -211,28 +207,83 @@ describe('composer files', () => {
     });
   });
 
-  it('warns before a reply sends files to a chat that takes none', async () => {
+  it('lists a Discord, Teams, WhatsApp or WeChat reply’s files under its text and sends them all', async () => {
+    for (const source of ['discord', 'teams', 'whatsapp', 'wechat']) {
+      const user = userEvent.setup();
+      const view = await renderComposer(undefined, false, {
+        ...ticket,
+        source,
+      } as TicketDetail);
+      await user.upload(input(), file('screen.png', 10, 'image/png'));
+      await waitFor(() => expect(screen.getByText('screen.png')).toBeVisible());
+      expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+        '',
+      );
+      const sent = posted.length;
+      await user.click(
+        screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
+      );
+      await waitFor(() => expect(posted).toHaveLength(sent + 1));
+      expect(posted.at(-1)?.json).toMatchObject({
+        type: 'reply',
+        content: '',
+        fileIds: [expect.stringMatching(/^upload-/u)],
+      });
+      view.unmount();
+    }
+  });
+
+  it('says before sending which files a chat will not take, as the server sends them', async () => {
     const user = userEvent.setup();
-    await renderComposer(undefined, false, {
+    const view = await renderComposer(undefined, false, {
       ...ticket,
       source: 'discord',
     } as TicketDetail);
-    const warning = () =>
+    const tooLarge = () =>
       screen.queryByText(
-        enUS.tickets.composer.chatTakesNoFiles.replace(
-          '{{channel}}',
-          'Discord',
-        ),
+        enUS.tickets.composer.chatFileTooLarge
+          .replace('{{size}}', '10 MB')
+          .replace('{{channel}}', 'Discord'),
       );
-    expect(warning()).not.toBeInTheDocument();
     await user.upload(input(), file('log.txt'));
-    await textHolds('log.txt');
-    expect(warning()).toBeVisible();
+    await waitFor(() => expect(screen.getByText('log.txt')).toBeVisible());
+    expect(tooLarge()).not.toBeInTheDocument();
+    await user.upload(input(), file('dump.zip', 11 * 1024 * 1024));
+    await waitFor(() => expect(tooLarge()).toBeVisible());
     // A note stays here: nothing to warn of.
     await user.click(
       screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
     );
-    expect(warning()).not.toBeInTheDocument();
+    expect(tooLarge()).not.toBeInTheDocument();
+    view.unmount();
+
+    // Teams takes only small images: a document is said before it is sent.
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'teams',
+    } as TicketDetail);
+    const imagesOnly = () =>
+      screen.queryByText(
+        enUS.tickets.composer.teamsImagesOnly.replace('{{size}}', '60 KB'),
+      );
+    await user.upload(input(), file('screen.png', 10, 'image/png'));
+    await waitFor(() => expect(screen.getByText('screen.png')).toBeVisible());
+    expect(imagesOnly()).not.toBeInTheDocument();
+    await user.upload(input(), file('log.txt'));
+    await waitFor(() => expect(imagesOnly()).toBeVisible());
+  });
+
+  it('tells that each file uses one of WeChat’s few messages', async () => {
+    const user = userEvent.setup();
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'wechat',
+    } as TicketDetail);
+    const hint = () =>
+      screen.queryByText(enUS.tickets.composer.wechatFileMessages);
+    expect(hint()).not.toBeInTheDocument();
+    await user.upload(input(), file('log.txt'));
+    await waitFor(() => expect(hint()).toBeVisible());
   });
 
   it('holds it too when a file goes beside words', async () => {

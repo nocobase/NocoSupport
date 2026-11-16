@@ -1022,7 +1022,8 @@ test('Teams sends inline reply images in the ticket thread and reports unsupport
   );
   await connection.query
     .updateTable('supportFiles')
-    .set({ size: 1024 * 1024 + 1 })
+    // Just past what a message holds once base64-encoded.
+    .set({ size: 60 * 1024 + 1 })
     .where('id', '=', oversized)
     .execute();
   const reply = async (fileIds: string[], content = 'your images') => {
@@ -1056,9 +1057,27 @@ test('Teams sends inline reply images in the ticket thread and reports unsupport
       contentUrl: `data:image/png;base64,${REPLY_PNG.toString('base64')}`,
     },
   ]);
+  // The document and the oversized image are told once, together, after the image.
+  expect(messages).toHaveLength(3);
+  expect(messages[0]!.text).not.toMatch(/not sent|未发出/);
   expect(messages.at(-1)!.text).toMatch(
-    /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
+    /2.*(?:not sent|未发出)|(?:not sent|未发出).*2/,
   );
+  // With no image to send, the words carry the count, as before.
+  const wordsBefore = posted.length;
+  await reply(
+    [
+      await uploadSupportFile(
+        w.lead,
+        'notes.txt',
+        new TextEncoder().encode('notes'),
+        'text/plain',
+      ),
+    ],
+    'just words',
+  );
+  expect(posted.slice(wordsBefore)).toHaveLength(1);
+  expect(posted.at(-1)!.text).toMatch(/just words[\s\S]*(?:not sent|未发出)/);
   // A permanent media refusal preserves the body and reports the attachment.
   imagePostError = { status: 403, code: 'Forbidden' };
   const refusedBefore = posted.length;

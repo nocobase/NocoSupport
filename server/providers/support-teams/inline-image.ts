@@ -1,6 +1,12 @@
-/** Teams accepts larger payloads that do not render: enforce its documented inline image limits before sending. */
+import { TEAMS_IMAGE_BYTES } from '../../support/im-outbox.js';
+
+/**
+ * Teams accepts larger payloads that do not render: enforce its documented inline image limits before sending. The
+ * image travels base64-encoded inside the message, so its size is held to what fits a message, below the 1 MB Teams
+ * documents for an image.
+ */
 export function inlineImage(bytes: Uint8Array, mimeType: string): boolean {
-  if (!bytes.length || bytes.length > 1024 * 1024) return false;
+  if (!bytes.length || bytes.length > TEAMS_IMAGE_BYTES) return false;
   const data = Buffer.from(bytes);
   let width = 0;
   let height = 0;

@@ -7,6 +7,9 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
 
+/** The largest image Teams gets from a reply: base64 grows it by a third, and the message holds at most 80 KB. */
+export const TEAMS_IMAGE_BYTES = 60 * 1024;
+
 export type ImProvider =
   'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
 export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
@@ -20,9 +23,15 @@ const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   discord: 10 * 1024 * 1024,
   whatsapp: 100 * 1024 * 1024,
   wechat: 20 * 1024 * 1024,
-  teams: 1024 * 1024,
+  // Teams carries an image inside the message itself, base64-encoded: 60 KB grows to 80 KB, the most a message holds.
+  teams: TEAMS_IMAGE_BYTES,
   // Slack takes files up to 1 GB; the upload policy holds a reply's files to far less.
   slack: 1024 * 1024 * 1024,
+};
+
+/** The types each channel sends at all, where not every type goes: Teams takes only images from a bot. */
+const FILE_TYPES: Partial<Record<ImProvider, ReadonlySet<string>>> = {
+  teams: new Set(['image/png', 'image/jpeg', 'image/gif']),
 };
 
 // What lands on a ticket from a channel where the channel has no words of its own, in the team's language. What the bot
@@ -168,29 +177,44 @@ export async function queueImReply(
   const chatId = String(thread.chatId);
   const provider = String(thread.provider) as ImProvider;
   const limit = FILE_LIMITS[provider];
-  const sizes = new Map<string, number>();
+  const types = FILE_TYPES[provider];
+  const files = new Map<string, { size: number; mimeType: string }>();
   if (limit && input.fileIds.length)
     for (const row of await connection.query
       .selectFrom('supportFiles')
-      .select(['id', 'size'])
+      .select(['id', 'size', 'mimeType'])
       .where('id', 'in', [...input.fileIds])
       .execute())
-      sizes.set(String(row.id), Number(row.size));
+      files.set(String(row.id), {
+        size: Number(row.size),
+        mimeType: String(row.mimeType).toLowerCase(),
+      });
   const carried = limit
-    ? input.fileIds.filter((id) => (sizes.get(id) ?? Infinity) <= limit)
+    ? input.fileIds.filter((id) => {
+        const file = files.get(id);
+        return (
+          file !== undefined &&
+          file.size <= limit &&
+          (!types || types.has(file.mimeType))
+        );
+      })
     : [];
   const left = input.fileIds.length - carried.length;
+  // Teams says once, after the images, how many did not come, counting those it refuses as it sends: the count of those
+  // left here goes with the files rather than into the words.
+  const leftWithFiles = provider === 'teams' && carried.length > 0 && left > 0;
   // In the customer's language: the ticket's, else the one the reply is plainly written in.
-  const note = left
-    ? await imReply(
-        connection,
-        provider,
-        'filesNotSent',
-        (await ticketLanguage(connection, input.ticketId)) ??
-          scriptLanguage(input.content),
-        { count: left },
-      )
-    : '';
+  const note =
+    left && !leftWithFiles
+      ? await imReply(
+          connection,
+          provider,
+          'filesNotSent',
+          (await ticketLanguage(connection, input.ticketId)) ??
+            scriptLanguage(input.content),
+          { count: left },
+        )
+      : '';
   // The bot posts every reply, unsigned: the ticket names who wrote it, the customer reads the team's answer.
   const payload = carried.length
     ? {
@@ -198,6 +222,7 @@ export async function queueImReply(
           ? input.payload
           : {}),
         fileIds: carried,
+        ...(leftWithFiles ? { filesLeft: left } : {}),
       }
     : input.payload;
   await queueImDelivery(connection, {

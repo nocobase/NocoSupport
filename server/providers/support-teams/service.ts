@@ -456,7 +456,11 @@ export class SupportTeamsService extends ImChannelService {
       }
       await save();
     }
-    if (state.refused.length && !state.noteDone) {
+    // Those left out when the reply was queued are counted here too, so the customer is told once.
+    const left = (target.payload as { filesLeft?: unknown }).filesLeft;
+    const notSent =
+      state.refused.length + (typeof left === 'number' && left > 0 ? left : 0);
+    if (notSent && !state.noteDone) {
       state.lastId = await gateway.post({
         ...destination,
         text: await imReply(
@@ -464,7 +468,7 @@ export class SupportTeamsService extends ImChannelService {
           this.provider,
           'filesNotSent',
           scriptLanguage(target.text),
-          { count: state.refused.length },
+          { count: notSent },
         ),
       });
       state.noteDone = true;

@@ -187,9 +187,10 @@ export function Composer({
     ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
   // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
   const imSource = IM_SOURCES.has(ticket.source);
-  // Slack shows a message's files together under its words: on its tickets the box lists them under the text the same
-  // way, rather than writing them into it, and sends them all.
-  const filesBelow = ticket.source === 'slack';
+  // A chat shows a message's files under its words (Slack, Discord), or as messages of their own after it (Teams,
+  // WhatsApp, WeChat): on its tickets the box lists them under the text the same way, rather than writing them into it,
+  // and sends them all. Feishu alone carries images inside the words, so there they are written into the text.
+  const filesBelow = imSource && ticket.source !== 'feishu';
   const imThread = useListData<{
     data: { group: unknown; closed?: boolean };
   }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
@@ -958,21 +959,10 @@ export function Composer({
               {t('tickets.composer.feishuFilesAlone')}
             </p>
           ) : null}
-          {/* Said before sending, rather than told the customer afterwards: a chat that takes no files from us gets the
-              words alone and a count of what did not come, and Feishu takes none over 30 MB. */}
+          {/* Said before sending, rather than told the customer afterwards: what a chat does not take stays here, and the
+              customer sees the words and a count of what did not come. */}
           {mode === 'reply' && pending.items.length > 0 ? (
-            WORDS_ONLY_CHATS.has(ticket.source) ? (
-              <p className='text-sm text-(--status-warning)'>
-                {t('tickets.composer.chatTakesNoFiles', {
-                  channel: t(`imChannel.replyMark.channels.${ticket.source}`),
-                })}
-              </p>
-            ) : ticket.source === 'feishu' &&
-              pending.items.some((item) => item.size > FEISHU_FILE_MAX) ? (
-              <p className='text-sm text-(--status-warning)'>
-                {t('tickets.composer.feishuFileTooLarge')}
-              </p>
-            ) : null
+            <ChatFileHints source={ticket.source} items={pending.items} />
           ) : null}
         </div>
       ) : null}
@@ -1074,15 +1064,66 @@ export function Composer({
 
 /** Feishu's rich text holds an image of up to 10 MB in a type it shows; anything else follows the reply on its own. */
 const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
-/** The largest file Feishu takes into a thread. */
-const FEISHU_FILE_MAX = 30 * 1024 * 1024;
-/** The chats a reply reaches as words alone: their files stay here, and the customer is told how many. */
-const WORDS_ONLY_CHATS: ReadonlySet<string> = new Set([
-  'discord',
-  'teams',
-  'whatsapp',
-  'wechat',
-]);
+/**
+ * What each chat takes from a reply, as the server sends it (`server/support/im-outbox.ts`): the largest file, and for
+ * Teams, which takes only images inside the message, the types. A chat not listed takes what the upload rules allow.
+ */
+const CHAT_FILES: Readonly<
+  Record<
+    string,
+    {
+      readonly max: number;
+      readonly label: string;
+      readonly types?: ReadonlySet<string>;
+    }
+  >
+> = {
+  feishu: { max: 30 * 1024 * 1024, label: '30 MB' },
+  discord: { max: 10 * 1024 * 1024, label: '10 MB' },
+  wechat: { max: 20 * 1024 * 1024, label: '20 MB' },
+  whatsapp: { max: 100 * 1024 * 1024, label: '100 MB' },
+  teams: {
+    max: 60 * 1024,
+    label: '60 KB',
+    types: new Set(['image/png', 'image/jpeg', 'image/gif']),
+  },
+};
+
+/** What a reply's files meet in its chat, said before sending: those it will not take, and WeChat's few messages. */
+function ChatFileHints({
+  source,
+  items,
+}: {
+  readonly source: string;
+  readonly items: readonly PendingFile[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const rule = CHAT_FILES[source];
+  if (!rule) return null;
+  const channel = t(`imChannel.replyMark.channels.${source}`);
+  const left = items.some((item) => {
+    const type = item.record?.mimeType ?? item.file?.type ?? '';
+    return item.size > rule.max || (rule.types && !rule.types.has(type));
+  });
+  const hints = [
+    left
+      ? rule.types
+        ? t('tickets.composer.teamsImagesOnly', { size: rule.label })
+        : t('tickets.composer.chatFileTooLarge', { channel, size: rule.label })
+      : null,
+    source === 'wechat' ? t('tickets.composer.wechatFileMessages') : null,
+  ].filter((hint): hint is string => hint !== null);
+  if (!hints.length) return null;
+  return (
+    <>
+      {hints.map((hint) => (
+        <p key={hint} className='text-sm text-(--status-warning)'>
+          {hint}
+        </p>
+      ))}
+    </>
+  );
+}
 const FEISHU_IMAGE_TYPES: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',

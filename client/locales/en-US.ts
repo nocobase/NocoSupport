@@ -3208,10 +3208,12 @@ const enUS = {
       taskReturnedSame: 'The task "{{task}}" is done',
     },
     composer: {
-      chatTakesNoFiles:
-        'Attachments do not go to {{channel}}: the customer sees the words and a note that some attachments were not sent. To give them a file, use a link or another way.',
-      feishuFileTooLarge:
-        'Files over 30 MB do not go to Feishu: the customer sees a note that some attachments were not sent.',
+      chatFileTooLarge:
+        'Files over {{size}} do not go to {{channel}}: the customer sees a note that some attachments were not sent.',
+      teamsImagesOnly:
+        'Only PNG, JPEG and GIF images up to {{size}} and 1024 × 1024 pixels go to Teams. Other files stay here, and the customer sees a note that some attachments were not sent.',
+      wechatFileMessages:
+        'Each file goes to WeChat as a message of its own and uses one of the five messages allowed until the customer writes again. Files that do not fit are counted in the reply.',
       topicClosed:
         'The {{channel}} topic of this ticket is closed, so a reply cannot reach the customer. Record it in a note; once the topic is opened again in {{channel}} and the customer writes there, you can reply again.',
       feishuFilesAlone:

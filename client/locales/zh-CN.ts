@@ -2989,10 +2989,12 @@ const zhCN: AppResource = {
       taskReturnedSame: '任务“{{task}}”已完成',
     },
     composer: {
-      chatTakesNoFiles:
-        '附件不会发到{{channel}}：客户只会看到文字，和一句“另有几个附件未随消息发送”。需要给客户文件的话，请换用链接或其他方式。',
-      feishuFileTooLarge:
-        '超过 30 MB 的文件发不到飞书：客户只会看到一句“另有几个附件未随消息发送”。',
+      chatFileTooLarge:
+        '超过 {{size}} 的文件发不到{{channel}}：客户只会看到一句“另有几个附件未随消息发送”。',
+      teamsImagesOnly:
+        '只有 {{size}} 以内、不超过 1024 × 1024 像素的 PNG、JPEG、GIF 图片能发到 Teams。其他文件留在这里，客户只会看到一句“另有几个附件未随消息发送”。',
+      wechatFileMessages:
+        '每个文件在微信里单独占一条消息，计入客户再次发言前最多 5 条的额度；放不下的文件只在回复里说明数量。',
       topicClosed:
         '这张工单的{{channel}}话题已关闭，回复发不过去。请用备注记录；在{{channel}}里重新打开话题、客户再说话后，就能继续回复。',
       feishuFilesAlone:
