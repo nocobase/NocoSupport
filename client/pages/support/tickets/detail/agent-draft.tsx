@@ -10,6 +10,10 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { Named } from '../../types.js';
 import { AgentSource } from './agent-source.js';
+import {
+  basisOutOfDate,
+  useInvestigationFreshness,
+} from './investigation-freshness.js';
 
 interface Citation {
   readonly docId: string;
@@ -38,7 +42,7 @@ interface DraftRun {
     readonly answerable: boolean;
     readonly gap: string | null;
     readonly citations: readonly Citation[];
-    /** The investigation it was written to agree with: absent when it was given none up to date. */
+    /** The investigation it was written to agree with, up to date or not: absent when it was given none. */
     readonly basis?: {
       readonly investigationRunId: string;
       readonly at: string | null;
@@ -91,6 +95,8 @@ export function AgentDraft({
   const runId = asked ?? waiting;
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
+  const investigationShown = useInvestigationFreshness(ticketId);
   const run = useListData<{ data: DraftRun }>(
     `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
     { active: Boolean(runId) },
@@ -158,6 +164,9 @@ export function AgentDraft({
     </Button>
   );
   const draft = current?.draft;
+  const basisStale = draft?.basis
+    ? basisOutOfDate(draft.basis.investigationRunId, investigationShown)
+    : false;
   if (!current || working || dismissed)
     return <div className='flex justify-start'>{askButton}</div>;
   if (current.status !== 'succeeded' || !draft)
@@ -208,6 +217,11 @@ export function AgentDraft({
             source={{}}
             target={{ runId: draft.basis.investigationRunId }}
           />
+          {basisStale ? (
+            <span className='basis-full text-(--status-warning)'>
+              {t('ticketAgent.draftBasisStale')}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {draft.citations.length ? (

@@ -836,6 +836,8 @@ const enUS = {
       },
     },
     draftBasis: 'Written to agree with the investigation',
+    draftBasisStale:
+      'The investigation is out of date: entries came after it. Its “avoid” still applies; check the newer entries before sending.',
     summary: 'Summary',
     summarizing: 'Writing a summary…',
     summaryAt: 'Written',

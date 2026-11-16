@@ -1,10 +1,12 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import { AgentDraft } from '../../client/pages/support/tickets/detail/agent-draft.js';
+import { usePublishInvestigationFreshness } from '../../client/pages/support/tickets/detail/investigation-freshness.js';
 import { renderSupport } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -186,4 +188,59 @@ it('asks by itself when the page asked for a draft, and says it agrees with the 
       .getAllByRole('link')
       .some((link) => link.getAttribute('href')?.includes('agent-runs/inv-1')),
   ).toBe(true);
+});
+
+it('keeps the basis of a draft whose investigation went out of date, saying so, and so for one replaced by a newer', async () => {
+  const api = apiFor(
+    run({
+      draft: {
+        text: 'XLSX export works meanwhile.',
+        answerable: true,
+        gap: null,
+        citations: [],
+        basis: { investigationRunId: 'inv-1', at: null },
+      },
+    }),
+  );
+  function Panel(): ReactElement {
+    const [shown, setShown] = useState({ runId: 'inv-1', stale: false });
+    usePublishInvestigationFreshness('t-1', shown.runId, shown.stale);
+    return (
+      <>
+        <button
+          type='button'
+          onClick={() => setShown({ runId: 'inv-1', stale: true })}
+        >
+          customer wrote
+        </button>
+        <button
+          type='button'
+          onClick={() => setShown({ runId: 'inv-2', stale: false })}
+        >
+          looked again
+        </button>
+      </>
+    );
+  }
+  renderSupport(
+    <>
+      <Panel />
+      <AgentDraft ticketId='t-1' onUse={vi.fn()} askNow />
+    </>,
+    { api, grants: {} },
+  );
+  expect(await screen.findByText(copy.draftBasis)).toBeTruthy();
+  expect(screen.queryByText(copy.draftBasisStale)).toBeNull();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'customer wrote' }));
+  expect(await screen.findByText(copy.draftBasisStale)).toBeTruthy();
+  // Still there, still linked: the draft rests on it.
+  expect(screen.getByText(copy.draftBasis)).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('link')
+      .some((link) => link.getAttribute('href')?.includes('agent-runs/inv-1')),
+  ).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'looked again' }));
+  expect(screen.getByText(copy.draftBasisStale)).toBeTruthy();
 });

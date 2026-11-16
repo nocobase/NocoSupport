@@ -909,10 +909,15 @@ test('a draft written with an up-to-date investigation is told to agree with it,
   });
   expect(staleAsked).toContain('stale or not');
   expect(staleAsked).not.toContain('Unless it is stale');
-  // Its basis is shown only while it is up to date.
-  expect(
-    (await send(agent, 'GET', againPath)).body.data.draft.basis ?? null,
-  ).toBeNull();
+  // It still rests on it, so its basis stays, and the ticket's insights say it is out of date.
+  expect((await send(agent, 'GET', againPath)).body.data.draft.basis).toEqual({
+    investigationRunId: investigation!.id,
+    at: expect.any(String),
+  });
+  expect((await insightsOf(agent, ticketId)).investigation).toMatchObject({
+    runId: investigation!.id,
+    stale: true,
+  });
 });
 
 test('the assistant follows up on a run of this ticket, or a chosen method, for one question', async ({

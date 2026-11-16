@@ -795,6 +795,8 @@ const zhCN: AppResource = {
       },
     },
     draftBasis: '依据：调查结论',
+    draftBasisStale:
+      '调查结论已过期：之后有新的记录。其中的“避免”仍然有效，发送前请核对新的记录。',
     summary: '摘要',
     summarizing: '正在生成摘要…',
     summaryAt: '生成于',

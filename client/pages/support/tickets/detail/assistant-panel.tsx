@@ -37,6 +37,7 @@ import type { TagRef, TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
 import { askComposer, useReplyAvailability } from './composer-requests.js';
+import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 import {
   AssistantConversation,
@@ -350,6 +351,11 @@ export function TicketAssistantPanel({
   const summaryState = insights?.summary.state;
   const stepState = insights?.nextStep?.state;
   const investigation = insights?.investigation ?? null;
+  usePublishInvestigationFreshness(
+    ticket.id,
+    investigation?.runId ?? null,
+    investigation?.stale ?? false,
+  );
   const waiting =
     summaryState === 'pending' ||
     stepState === 'pending' ||

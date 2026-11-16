@@ -1898,7 +1898,7 @@ export function agentRunRoutes(
             .optional()
             .meta({
               description:
-                'The investigation the draft was written to agree with, when one up to date was given to it.',
+                'The investigation the draft was written to agree with, whenever one was given to it, also when it was already out of date. Whether it is out of date now is `agentInsights.investigation.stale`.',
             }),
         })
         .nullable(),

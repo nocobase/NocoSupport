@@ -55,7 +55,7 @@ export interface DraftResult {
   readonly answerable: boolean;
   readonly gap: string | null;
   readonly citations: readonly Omit<DraftSource, 'excerpt'>[];
-  /** The investigation the draft was written to agree with, when one was given to it up to date. */
+  /** The investigation the draft was written to agree with, up to date or not, when one was given to it. */
   readonly basis?: {
     readonly investigationRunId: string;
     readonly at: string | null;
@@ -99,7 +99,7 @@ export async function draftSubject(
   readonly sourceEntryId: string | null;
   readonly traceEntries: string[];
   readonly traceEntryCharacters: Record<string, number>;
-  /** The investigation it was given, up to date: what a draft rests on besides its sources. */
+  /** The investigation it was given, up to date or not: what a draft rests on besides its sources, and is bound by. */
   readonly investigation: {
     readonly runId: string;
     readonly at: string | null;
@@ -140,10 +140,9 @@ export async function draftSubject(
   return {
     traceEntries,
     traceEntryCharacters,
-    investigation:
-      investigation?.runId && !investigation.stale
-        ? { runId: investigation.runId, at: investigation.at }
-        : null,
+    investigation: investigation?.runId
+      ? { runId: investigation.runId, at: investigation.at }
+      : null,
     ticket: JSON.stringify({
       ...(aiState ? { aiState } : {}),
       title: ticket.title,
