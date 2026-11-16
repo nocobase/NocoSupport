@@ -490,7 +490,7 @@ export function TicketAgentCard({
             {insights.summary.text}
           </p>
           <AgentStateMeta
-            stale={insights.summary.stale && summaryState !== 'pending'}
+            stale={insights.summary.stale}
             source={insights.summary}
             runId={insights.summary.runId}
           />

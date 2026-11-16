@@ -54,6 +54,8 @@ const queuedRun = {
           readCharacters: 17,
           contentTruncated: true,
         },
+        // A status change: nothing to read, so counted rather than listed.
+        { type: 'entry', id: 'e-2', content: '' },
       ],
       hidden: 0,
     },
@@ -148,6 +150,12 @@ it('opens how an output came about from its source, in one click, with every ste
   ).toBeTruthy();
   expect(within(drawer).getByText(copy.backgroundIncluded)).toBeTruthy();
   expect(within(drawer).getByText('Read 3 timeline entries')).toBeTruthy();
+  expect(
+    within(drawer).getByText(
+      '1 timeline activity without text, such as a status change',
+    ),
+  ).toBeTruthy();
+  expect(within(drawer).queryByText('Untitled')).toBeNull();
   // Every step in order, a failed one with its code, and what the viewer may not see counted only.
   const steps = within(
     within(drawer).getByRole('region', { name: copy.steps }),

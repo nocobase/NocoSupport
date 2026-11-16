@@ -887,6 +887,8 @@ const zhCN: AppResource = {
     hidden_one: '另有 {{count}} 项你无权查看',
     hidden_other: '另有 {{count}} 项你无权查看',
     untitled: '无标题',
+    activities_one: '{{count}} 条无正文的时间线动态（如状态变更）',
+    activities_other: '{{count}} 条无正文的时间线动态（如状态变更）',
     excerptTruncated: '只显示文章开头部分。',
     contentTruncated_one: '只读了前 {{count}} 个字符。',
     contentTruncated_other: '只读了前 {{count}} 个字符。',

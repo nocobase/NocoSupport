@@ -523,3 +523,21 @@ it('says what started the summary and the next step, links each to its process, 
       .getAttribute('href'),
   ).toContain('agent-runs/run-t');
 });
+
+it('keeps an out-of-date next step marked while a newer one is being written', async () => {
+  render(
+    apiFor({
+      nextStep: {
+        state: 'pending',
+        at: new Date(Date.now() - 60 * 60_000).toISOString(),
+        runId: 'run-n',
+        trigger: 'person',
+        authorizedBy: { id: 'u-1', name: 'Lee' },
+        stale: true,
+        actions: [],
+      },
+    }),
+  );
+  // What is shown was read before the latest entries, though a newer one is on its way.
+  expect(await screen.findByText(copy.stale)).toBeTruthy();
+});

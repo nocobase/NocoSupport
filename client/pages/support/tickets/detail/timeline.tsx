@@ -455,28 +455,31 @@ function EntryItem({
         </span>
         {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
             as text instead of being squeezed beside it. */}
-        <p className='min-w-0 flex-1 px-3 break-words'>
-          <TitleChange action={entry.action} changes={entry.changes}>
-            {sentences.join(t('tickets.activity.separator'))}
-          </TitleChange>
-          {entry.agentExecutionId
-            ? ` ${t('ticketAgent.viaAssistant')}`
-            : entry.viaAgent
-              ? ` ${t('tickets.activity.viaAgent')}`
-              : ''}
-          <RelativeTime
-            at={entry.at}
-            full={format.fullDateTime(entry.at)}
-            className='ml-2.5 whitespace-nowrap'
-          />
+        <div className='min-w-0 flex-1 px-3'>
+          <p className='break-words'>
+            <TitleChange action={entry.action} changes={entry.changes}>
+              {sentences.join(t('tickets.activity.separator'))}
+            </TitleChange>
+            {entry.agentExecutionId
+              ? ` ${t('ticketAgent.viaAssistant')}`
+              : entry.viaAgent
+                ? ` ${t('tickets.activity.viaAgent')}`
+                : ''}
+            <RelativeTime
+              at={entry.at}
+              full={format.fullDateTime(entry.at)}
+              className='ml-2.5 whitespace-nowrap'
+            />
+          </p>
+          {/* What started it, on its own line so a wrapped sentence above keeps its edge. */}
           {processTarget(entry) ? (
             <AgentSource
-              className='ml-2.5'
+              className='flex'
               source={entry}
               target={processTarget(entry)}
             />
           ) : null}
-        </p>
+        </div>
       </div>
     );
     // The acknowledgement a ticket from mail was sent, right after its creation.

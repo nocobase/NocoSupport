@@ -939,6 +939,10 @@ const enUS = {
     hidden_one: '{{count}} more item you cannot see',
     hidden_other: '{{count}} more items you cannot see',
     untitled: 'Untitled',
+    activities_one:
+      '{{count}} timeline activity without text, such as a status change',
+    activities_other:
+      '{{count}} timeline activities without text, such as status changes',
     excerptTruncated: 'Only the beginning of the article is shown.',
     contentTruncated_one: 'It read only the first {{count}} character.',
     contentTruncated_other: 'It read only the first {{count}} characters.',

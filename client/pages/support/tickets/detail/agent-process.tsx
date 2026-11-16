@@ -330,6 +330,10 @@ function InstructionView({
 
 function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
   const { t } = useTranslation();
+  const wordless = (ref: ProcessRef): boolean =>
+    ref.type === 'entry' && !ref.title && !ref.excerpt && !ref.content;
+  const shown = step.refs.filter((ref) => !wordless(ref));
+  const activities = step.refs.length - shown.length;
   return (
     <li className='flex flex-col gap-1.5 rounded-md border p-2.5'>
       <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
@@ -349,14 +353,20 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
           {t('agentProcess.searched', { q: step.input.q })}
         </p>
       ) : null}
-      {step.refs.length ? (
+      {shown.length ? (
         <ul className='flex flex-col gap-1.5'>
-          {step.refs.map((ref) => (
+          {shown.map((ref) => (
             <li key={`${ref.type}:${ref.id}`}>
               <RefView reference={ref} />
             </li>
           ))}
         </ul>
+      ) : null}
+      {/* Activities such as a status change carry no words of their own: counted, not listed one by one. */}
+      {activities ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('agentProcess.activities', { count: activities })}
+        </p>
       ) : null}
       {step.hidden ? (
         <p className='text-xs text-muted-foreground'>

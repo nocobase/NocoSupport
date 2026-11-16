@@ -70,13 +70,13 @@ export function TriageActivity({
             full={format.fullDateTime(triage.at)}
             className='ml-2.5 whitespace-nowrap'
           />
-          {/* What started it, and how it got there a click away. */}
-          <AgentSource
-            className='ml-2.5'
-            source={triage}
-            target={{ runId: triage.runId }}
-          />
         </p>
+        {/* What started it, and how it got there a click away. */}
+        <AgentSource
+          className='mt-0.5 flex'
+          source={triage}
+          target={{ runId: triage.runId }}
+        />
         {waiting.length && decisions ? (
           <WaitingProposals
             triage={triage}

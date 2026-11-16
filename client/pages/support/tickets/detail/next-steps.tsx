@@ -191,11 +191,7 @@ export function NextSteps({
         ) : null}
       </div>
       {step.at ? (
-        <AgentStateMeta
-          stale={step.stale && step.state !== 'pending'}
-          source={step}
-          runId={step.runId}
-        />
+        <AgentStateMeta stale={step.stale} source={step} runId={step.runId} />
       ) : null}
       {waiting ? (
         <div
