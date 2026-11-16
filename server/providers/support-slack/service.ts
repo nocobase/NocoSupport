@@ -138,6 +138,15 @@ export class SupportSlackService extends ImChannelService {
    * what concerns a ticket is written; anything else said in the channel is dropped here, unread and unstored.
    */
   async receive(event: SlackMessageEvent): Promise<void> {
+    // The bot joining a channel, which Slack says with a message of its own: the channel is registered now, as Feishu's
+    // bot-added event registers a group, so it can be bound before anyone mentions the bot there.
+    if (event.subtype === 'channel_join' && event.channel && event.user) {
+      if (event.channel_type === 'im' || event.channel_type === 'mpim') return;
+      const app = await this.app();
+      if (app?.enabled && event.user === str(app.botUserId))
+        await this.addGroup(event.channel);
+      return;
+    }
     if (
       !event.channel ||
       !event.ts ||

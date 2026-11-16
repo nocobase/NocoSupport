@@ -51,7 +51,7 @@ const zhCN: AppResource = {
       install:
         '在“Install App”里点“Install to Workspace”并允许（以后改了权限要点 Reinstall）。以 xoxb- 开头的 Bot User OAuth Token 就是下面的 Bot Token，和 App-Level Token 一起填进去保存。',
       channel:
-        '在频道里邀请这个机器人并 @它说一句话。频道会出现在“服务 > 渠道 > Slack”里，给它绑定公司和默认联系人。',
+        '在频道里输入 /invite @机器人的名字，把它邀请进来。频道马上会出现在“服务 > 渠道 > Slack”里，给它绑定公司和默认联系人，之后有人 @机器人 就会建工单。',
     },
     whatsapp: {
       create:

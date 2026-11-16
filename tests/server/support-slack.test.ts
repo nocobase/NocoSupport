@@ -405,6 +405,46 @@ test('a mention opens a ticket once, however it arrives; chatter, bots and edits
   expect(ticket.description).toBe('the printer is down');
 });
 
+test('a channel shows as soon as the bot joins it, to be bound before anyone mentions it, as a Feishu group does', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  // Someone else joining is nothing to it.
+  await w.say('', { subtype: 'channel_join', user: 'USOMEONE' });
+  expect(await w.group()).toBeUndefined();
+
+  // The bot joining: the channel is listed, with nothing waiting, and whoever may bind it is told once.
+  await w.say('', { subtype: 'channel_join', user: BOT });
+  expect(await w.group()).toMatchObject({
+    name: `support-${w.channel.slice(1)}`,
+    external: true,
+    company: null,
+    waiting: 0,
+  });
+  expect(
+    await connection.query
+      .selectFrom('supportImMessages')
+      .select('id')
+      .where('chatId', '=', w.channel)
+      .execute(),
+  ).toEqual([]);
+  expect(
+    await connection.query
+      .selectFrom('supportNotices')
+      .select(['userId', 'targetPath'])
+      .where('type', '=', 'channelGroupUnbound')
+      .where('userId', '=', w.lead.user.id)
+      .execute(),
+  ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/slack' }]);
+
+  // Bound first, the first mention opens its ticket at once.
+  await w.bind();
+  const first = await w.say(`<@${BOT}> the printer is down`);
+  expect(await w.row(connection, first)).toMatchObject({ state: 'processed' });
+});
+
 test('a thread continues its ticket both ways, in Markdown, and our own colleagues are not the customer', async ({
   app,
   testApp,

@@ -18,7 +18,7 @@ The settings page (Settings → Slack, `/settings/slack`) walks through these st
 3. Under Install App, install the app to your workspace; the Bot User OAuth Token is the bot token.
 4. In Settings → Slack, enter the bot token and the app-level token. They are checked with Slack before saving and encrypted with the application's master keys (`secrets`), which must be configured.
 
-Then invite the bot to a channel and mention it. The channel appears under Service > Channels > Slack; bind it to a company there, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from beside it.
+Then invite the bot to a channel. The channel appears under Service > Channels > Slack as soon as the bot joins, as a Feishu group does when the bot is added, or else when it is first mentioned; bind it to a company there, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from beside it.
 
 A self-hosted deployment needs no public address for this. Slack does not allow Socket Mode apps in its Marketplace, which this does not need.
 

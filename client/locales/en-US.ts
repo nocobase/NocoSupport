@@ -59,7 +59,7 @@ const enUS = {
       install:
         'Under Install App, choose Install to Workspace and allow it (reinstall after changing scopes). The Bot User OAuth Token, starting with xoxb-, is the Bot Token below; enter it with the App-Level Token and save.',
       channel:
-        'Invite the bot to a channel and mention it. The channel then appears under Service > Channels > Slack: bind it to a company and a default contact.',
+        'Invite the bot to a channel with /invite @ and its name. The channel appears under Service > Channels > Slack at once: bind it to a company and a default contact, and a mention of the bot then opens a ticket.',
     },
     whatsapp: {
       create:
