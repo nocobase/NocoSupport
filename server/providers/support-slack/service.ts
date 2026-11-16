@@ -1,6 +1,20 @@
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
+
+import {
+  FILES_COLLECTION,
+  fileContents,
+  servedMimeType,
+} from '../../support/files.js';
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
+import { readSetting } from '../../support/settings.js';
+import {
+  type RefusedImFile,
+  type StoredImFiles,
+  storeImFiles,
+} from '../support-im/files.js';
 
 import {
   ImChannelService,
@@ -10,6 +24,7 @@ import {
 } from '../support-im/service.js';
 import { mentionedUsers, slackWords } from './content.js';
 import {
+  SLACK_UNREACHABLE,
   SlackApiError,
   SlackGateway,
   type SlackChannelEvent,
@@ -37,6 +52,36 @@ export interface SlackOptions {
 
 const messageId = (channel: string, ts: string) => `${channel}:${ts}`;
 
+/** A file a message brought, as it is kept with the message until the message is handled. */
+interface StoredFileRef {
+  readonly id: string;
+  readonly name: string | null;
+  readonly mimeType: string | null;
+  readonly url: string | null;
+}
+
+/** What a message's `content` keeps: its text, and its files (`fileCount` alone in what was kept before files came). */
+interface SlackContent {
+  readonly text: string;
+  readonly fileCount: number;
+  readonly files?: readonly StoredFileRef[];
+}
+
+/** The extension a file named by its id alone is given, by its type, so it opens and previews as what it is. */
+const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+  'text/csv': 'csv',
+  'application/zip': 'zip',
+};
+
+/** An image written into a reply's words, which Slack shows as a file of the reply's rather than in its text. */
+const INLINE_IMAGE = /!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu;
+
 export class SupportSlackService extends ImChannelService {
   readonly provider = 'slack';
   private gateway: { key: string; value: SlackGateway } | null = null;
@@ -45,11 +90,16 @@ export class SupportSlackService extends ImChannelService {
     string,
     { at: number; name: string | null }
   >();
+  /** The files a message's words were written with, downloaded then, until the message's change stores them. */
+  private readonly downloaded = new WeakMap<Row, readonly File[]>();
+  /** The files a message brought that were not downloaded, and why, until the message's change records them. */
+  private readonly notDownloaded = new WeakMap<Row, readonly RefusedImFile[]>();
 
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     runtime: () => LifecycleRuntime,
+    private readonly files: ServerFileRepositoryManager,
     private readonly options: SlackOptions,
     logger: ImLogger,
   ) {
@@ -190,7 +240,13 @@ export class SupportSlackService extends ImChannelService {
       content: JSON.stringify({
         text,
         fileCount: event.files?.length ?? 0,
-      }),
+        files: (event.files ?? []).map((file): StoredFileRef => ({
+          id: file.id ?? '',
+          name: file.name ?? null,
+          mimeType: file.mimetype ?? null,
+          url: file.url_private_download ?? file.url_private ?? null,
+        })),
+      } satisfies SlackContent),
       mentions: null,
     });
   }
@@ -215,17 +271,83 @@ export class SupportSlackService extends ImChannelService {
     await this.removeGroup(chatId);
   }
 
-  protected send(
+  /**
+   * Sends a reply into its thread: its words first, in Markdown, without the images written into them; then its files,
+   * those images included, uploaded as one message (`files:write`). Files Slack refuses (the app lacks the scope, say)
+   * are not tried again: the thread is told how many did not come. Not reaching Slack throws, so the whole reply is tried
+   * again; Slack has no idempotency key, so its words can then appear twice.
+   */
+  protected async send(
     app: Row,
-    target: { chatId: string; messageId: string; text: string },
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      payload?: unknown;
+    },
   ): Promise<string> {
     // A message is told apart by channel and timestamp; a reply hangs off the timestamp of the thread's first message.
     const threadTs = target.messageId.slice(target.chatId.length + 1);
-    return this.gatewayOf(app).post({
-      channel: target.chatId,
-      threadTs,
-      text: target.text,
-    });
+    const gateway = this.gatewayOf(app);
+    const fileIds = (target.payload as { fileIds?: unknown } | null)?.fileIds;
+    const ids = Array.isArray(fileIds) ? fileIds.map(str).filter(Boolean) : [];
+    const rows: Row[] = ids.length
+      ? await this.root()
+          .query.selectFrom(FILES_COLLECTION)
+          .selectAll()
+          .where('id', 'in', ids)
+          .execute()
+      : [];
+    const ordered = rows.sort(
+      (a, b) => ids.indexOf(str(a.id)) - ids.indexOf(str(b.id)),
+    );
+    let refused = ids.length - ordered.length;
+    const words = target.text.replace(INLINE_IMAGE, '').trim();
+    const sent: string[] = [];
+    if (words)
+      sent.push(
+        await gateway.post({ channel: target.chatId, threadTs, text: words }),
+      );
+    if (ordered.length) {
+      const contents = await fileContents(ordered);
+      try {
+        await gateway.upload({
+          channel: target.chatId,
+          threadTs,
+          files: contents.map((file) => ({
+            name:
+              str(ordered.find((row) => str(row.id) === file.id)?.filename) ||
+              file.id,
+            bytes: file.bytes,
+          })),
+        });
+      } catch (error) {
+        if (
+          !(error instanceof SlackApiError) ||
+          error.code === SLACK_UNREACHABLE
+        )
+          throw error;
+        refused += ordered.length;
+        this.logger.warn(
+          { code: error.code, error: error.message },
+          'Slack refused a reply’s files.',
+        );
+      }
+    }
+    if (refused) {
+      // In the language the reply is plainly written in, which is the customer's.
+      const note = await imReply(
+        this.root(),
+        this.provider,
+        'filesNotSent',
+        scriptLanguage(target.text),
+        { count: refused },
+      );
+      sent.push(
+        await gateway.post({ channel: target.chatId, threadTs, text: note }),
+      );
+    }
+    return sent[0] ?? '';
   }
 
   protected groupDetails(app: Row, chatId: string) {
@@ -258,10 +380,14 @@ export class SupportSlackService extends ImChannelService {
     message: Row,
     locale: unknown,
   ): Promise<string> {
-    const { text, fileCount } = JSON.parse(str(message.content)) as {
-      text: string;
-      fileCount: number;
-    };
+    const {
+      text,
+      fileCount,
+      files = [],
+    } = JSON.parse(str(message.content)) as SlackContent;
+    const missed = files.length
+      ? await this.download(app, message, files)
+      : fileCount;
     const botUserId = str(app.botUserId) || null;
     const names = new Map<string, string>();
     for (const user of mentionedUsers(text)) {
@@ -269,7 +395,94 @@ export class SupportSlackService extends ImChannelService {
       const name = await this.nameFor(app, user);
       if (name) names.set(user, name);
     }
-    return slackWords({ text, fileCount, botUserId, names, locale });
+    return slackWords({ text, fileCount: missed, botUserId, names, locale });
+  }
+
+  /**
+   * Downloads a message's files for its ticket, held to the upload policy, until its change stores them; answers how
+   * many did not come, which its words then say are left in the channel. A message kept before files were downloaded
+   * has none to download, only its count.
+   */
+  private async download(
+    app: Row,
+    message: Row,
+    refs: readonly StoredFileRef[],
+  ): Promise<number> {
+    const policy = (await readSetting(this.root(), 'uploads')).values;
+    const kept: File[] = [];
+    const refused: RefusedImFile[] = [];
+    for (const [index, ref] of refs.entries()) {
+      // One Slack names nowhere is named by the message and its place in it, its extension by its type.
+      const unnamed = `file-${str(message.messageId).slice(-8)}-${index + 1}`;
+      let name = ref.name ?? unnamed;
+      if (kept.length >= policy.maxFiles) {
+        refused.push({ name, reason: 'FILES_TOO_MANY' });
+        continue;
+      }
+      try {
+        const downloaded = await this.gatewayOf(app).download({
+          id: ref.id,
+          url: ref.url,
+          mimeType: ref.mimeType,
+        });
+        const { bytes, mimeType } = downloaded;
+        name =
+          ref.name ??
+          downloaded.name ??
+          (MIME_EXTENSIONS[mimeType]
+            ? `${unnamed}.${MIME_EXTENSIONS[mimeType]}`
+            : unnamed);
+        const ext = /\.([^.]+)$/u.exec(name)?.[1]?.toLowerCase() ?? '';
+        if (bytes.length > policy.maxFileSizeMb * 1024 * 1024) {
+          refused.push({ name, reason: 'FILE_TOO_LARGE' });
+          continue;
+        }
+        if (policy.blockedExtensions.includes(ext)) {
+          refused.push({ name, reason: 'FILE_TYPE_BLOCKED' });
+          continue;
+        }
+        kept.push(
+          new File([new Uint8Array(bytes)], name, {
+            type:
+              mimeType === 'application/octet-stream'
+                ? (ref.mimeType ?? servedMimeType(ext))
+                : mimeType,
+          }),
+        );
+      } catch (error) {
+        refused.push({ name, reason: 'FILE_NOT_FETCHED' });
+        this.logger.warn(
+          {
+            code: error instanceof SlackApiError ? error.code : undefined,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          'A Slack message’s file could not be downloaded.',
+        );
+      }
+    }
+    this.downloaded.set(message, kept);
+    this.notDownloaded.set(message, refused);
+    return refused.length;
+  }
+
+  protected override fetchFiles(
+    _app: Row,
+    message: Row,
+  ): Promise<readonly File[]> {
+    return Promise.resolve(this.downloaded.get(message) ?? []);
+  }
+
+  protected override refusedOf(message: Row): readonly RefusedImFile[] {
+    return this.notDownloaded.get(message) ?? [];
+  }
+
+  protected override storeFiles(
+    connection: DatabaseConnection,
+    app: Row,
+    files: readonly File[],
+    owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
+  ): Promise<StoredImFiles> {
+    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected errorCode(error: unknown): string {

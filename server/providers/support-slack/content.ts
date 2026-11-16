@@ -1,5 +1,5 @@
-// Turns Slack's `mrkdwn` text into the words a timeline keeps. What it cannot carry, files above all, is said to exist
-// rather than dropped.
+// Turns Slack's `mrkdwn` text into the words a timeline keeps. Files that could not be kept on the ticket are said to
+// exist rather than dropped.
 
 import { imCopy } from '../../support/im-outbox.js';
 
@@ -12,6 +12,7 @@ export function mentionedUsers(text: string): string[] {
 
 export function slackWords(input: {
   readonly text: string;
+  /** How many of the message's files could not be kept on the ticket, and stay in the channel. */
   readonly fileCount: number;
   readonly botUserId: string | null;
   readonly names: ReadonlyMap<string, string>;
@@ -37,6 +38,6 @@ export function slackWords(input: {
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .trim();
-  const note = input.fileCount ? imCopy(input.locale, 'attachment') : '';
+  const note = input.fileCount ? imCopy(input.locale, 'channelAttachment') : '';
   return [words, note].filter(Boolean).join('\n');
 }

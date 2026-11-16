@@ -34,6 +34,15 @@ interface Posted {
 }
 const posted: Posted[] = [];
 let postError: string | null = null;
+/** The files uploaded into threads, as `files.completeUploadExternal` was told them. */
+const uploaded: { channel_id: string; thread_ts: string; files: string }[] = [];
+let uploadError: string | null = null;
+/** A customer's file Slack serves at `files/<id>/<name>` to the bot token. */
+const FILE_BYTES = 'export failed at row 10001';
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44,
+  0x52,
+]);
 const channels = new Map<string, { name: string; external: boolean }>();
 
 beforeAll(async () => {
@@ -45,10 +54,11 @@ beforeAll(async () => {
     });
     request.on('end', () => {
       const method = (request.url ?? '').replace(/^\/api\//, '').split('?')[0];
-      const body = Object.fromEntries(new URLSearchParams(raw)) as Record<
-        string,
-        string
-      >;
+      // Some methods are asked with their arguments in the address rather than the body.
+      const body = Object.fromEntries([
+        ...new URLSearchParams((request.url ?? '').split('?')[1] ?? ''),
+        ...new URLSearchParams(raw),
+      ]) as Record<string, string>;
       const token = (request.headers.authorization ?? '').replace(
         'Bearer ',
         '',
@@ -57,6 +67,11 @@ beforeAll(async () => {
         response.setHeader('content-type', 'application/json');
         response.end(JSON.stringify(value));
       };
+      // The address a file is uploaded to, which Slack gave out and takes without a token.
+      if ((request.url ?? '').startsWith('/upload/')) {
+        response.end('OK');
+        return;
+      }
       if (method === 'apps.connections.open') {
         answer(
           token === GOOD_APP
@@ -94,6 +109,47 @@ beforeAll(async () => {
         });
         return;
       }
+      // A customer's file, fetched with the bot token as Slack serves it.
+      if (method.startsWith('files/')) {
+        const image = method.endsWith('.png');
+        response.setHeader('content-type', image ? 'image/png' : 'text/plain');
+        response.end(image ? PNG : FILE_BYTES);
+        return;
+      }
+      // A file shared from another workspace comes with its id alone: its name, type and address are looked up.
+      if (method === 'files.info') {
+        answer(
+          body.file === 'F3'
+            ? {
+                ok: true,
+                file: {
+                  id: 'F3',
+                  name: 'screen.png',
+                  mimetype: 'image/png',
+                  url_private_download: `http://127.0.0.1:${PORT}/api/files/F3/screen.png`,
+                },
+              }
+            : { ok: false, error: 'file_not_found' },
+        );
+        return;
+      }
+      if (method === 'files.getUploadURLExternal') {
+        if (uploadError) {
+          answer({ ok: false, error: uploadError });
+          return;
+        }
+        answer({
+          ok: true,
+          upload_url: `http://127.0.0.1:${PORT}/upload/${body.filename}`,
+          file_id: `F-${body.filename}`,
+        });
+        return;
+      }
+      if (method === 'files.completeUploadExternal') {
+        uploaded.push(body as unknown as (typeof uploaded)[number]);
+        answer({ ok: true, files: [] });
+        return;
+      }
       if (method === 'chat.postMessage') {
         if (postError) {
           answer({ ok: false, error: postError });
@@ -122,6 +178,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   postError = null;
+  uploadError = null;
 });
 
 const test = createAppTest({
@@ -264,7 +321,14 @@ async function world(testApp: TestApp, app: { container: any }) {
   const row = async (connection: any, ts: string) =>
     (await connection.query
       .selectFrom('supportImMessages')
-      .select(['provider', 'ticketId', 'state', 'reason', 'senderId'])
+      .select([
+        'provider',
+        'ticketId',
+        'entryId',
+        'state',
+        'reason',
+        'senderId',
+      ])
       .where('messageId', '=', `${channel}:${ts}`)
       .executeTakeFirstOrThrow()) as Body;
   return {
@@ -501,6 +565,137 @@ test('a channel renamed takes its new name; the bot removed, or the channel arch
       user_team: OWN_TEAM,
     });
   }
+});
+
+test('files cross both ways: a customer’s are kept on the ticket, a reply’s are uploaded into the thread after its words', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  await w.say('', {
+    subtype: 'channel_join',
+    user: BOT,
+    team: OWN_TEAM,
+    user_team: OWN_TEAM,
+  });
+  await w.bind();
+  // A customer's file comes with the message: downloaded with the bot token, kept on the ticket, with no note.
+  const ts = await w.say(`<@${BOT}> the export fails, log attached`, {
+    subtype: 'file_share',
+    files: [
+      {
+        id: 'F1',
+        name: 'export.log',
+        mimetype: 'text/plain',
+        size: FILE_BYTES.length,
+        url_private_download: `http://127.0.0.1:${PORT}/api/files/F1/export.log`,
+      },
+    ],
+  });
+  const { ticketId } = await w.row(connection, ts);
+  const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket.description).toBe('the export fails, log attached');
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select(['filename', 'mimeType', 'size'])
+      .where('ownerType', '=', 'ticket')
+      .where('ownerId', '=', ticketId)
+      .execute(),
+  ).toEqual([
+    {
+      filename: 'export.log',
+      mimeType: 'text/plain',
+      size: String(FILE_BYTES.length),
+    },
+  ]);
+
+  // One that cannot be fetched stays in the channel, said so in the words.
+  const lost = await w.say('one more', {
+    thread_ts: ts,
+    subtype: 'file_share',
+    files: [{ id: 'F2', name: 'gone.png', mimetype: 'image/png' }],
+  });
+  expect(
+    (
+      await connection.query
+        .selectFrom('ticketEntries')
+        .select('content')
+        .where('id', '=', (await w.row(connection, lost)).entryId)
+        .executeTakeFirstOrThrow()
+    ).content,
+  ).toBe('one more\n[附件未同步，请到频道里查看]');
+
+  // From another workspace (Slack Connect) a file comes as its id alone: looked up, kept under its own name.
+  const shared = await w.say('from our side', {
+    thread_ts: ts,
+    subtype: 'file_share',
+    files: [{ id: 'F3' }],
+  });
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select(['filename'])
+      .where('ownerType', '=', 'ticketEntry')
+      .where('ownerId', '=', (await w.row(connection, shared)).entryId)
+      .execute(),
+  ).toEqual([{ filename: 'screen.png' }]);
+
+  // A reply's file is uploaded into the thread, after its words.
+  const upload = async (name: string): Promise<string> => {
+    const form = new FormData();
+    form.append(
+      'file',
+      new File([new TextEncoder().encode('steps')], name, {
+        type: 'text/plain',
+      }),
+    );
+    const stored = await w.lead.fetch('/supportFiles/uploadOne', {
+      method: 'POST',
+      headers: { origin: 'http://localhost' },
+      body: form,
+    });
+    expect(stored.status).toBe(201);
+    return ((await stored.json()) as Body).data.record.id as string;
+  };
+  const fileId = await upload('steps.txt');
+  const before = posted.length;
+  const replied = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: `Try these steps [steps.txt](attachment://${fileId})`,
+    fileIds: [fileId],
+  });
+  expect(replied.status).toBe(201);
+  await w.service.drain();
+  expect(
+    posted.slice(before).map(({ markdown_text }) => markdown_text),
+  ).toEqual(['Try these steps steps.txt']);
+  expect(uploaded.at(-1)).toMatchObject({
+    channel_id: w.channel,
+    thread_ts: ts,
+  });
+  expect(JSON.parse(uploaded.at(-1)!.files)).toEqual([
+    expect.objectContaining({ title: 'steps.txt' }),
+  ]);
+
+  // Refused by Slack (no files:write, say): the words go, and the thread is told the file did not.
+  uploadError = 'missing_scope';
+  const after = posted.length;
+  const again = await upload('again.txt');
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: 'Here it is again',
+        fileIds: [again],
+      })
+    ).status,
+  ).toBe(201);
+  await w.service.drain();
+  const out = posted.slice(after).map(({ markdown_text }) => markdown_text);
+  expect(out[0]).toBe('Here it is again');
+  expect(out).toHaveLength(2);
 });
 
 test('a channel registered before it was shared is marked shared when someone from another workspace speaks', async ({

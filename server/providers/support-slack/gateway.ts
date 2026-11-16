@@ -44,7 +44,17 @@ export interface SlackMessageEvent {
   readonly ts?: string;
   readonly thread_ts?: string;
   readonly text?: string;
-  readonly files?: readonly unknown[];
+  readonly files?: readonly SlackFileRef[];
+}
+
+/** A file a message brought, as Slack describes it in the event. */
+export interface SlackFileRef {
+  readonly id?: string;
+  readonly name?: string;
+  readonly mimetype?: string;
+  readonly size?: number;
+  readonly url_private_download?: string;
+  readonly url_private?: string;
 }
 
 /**
@@ -155,6 +165,89 @@ export class SlackGateway {
       answer.user?.real_name ||
       answer.user?.name ||
       null
+    );
+  }
+
+  /**
+   * A file's bytes, fetched with the bot token, which needs `files:read`. A file shared from another workspace (Slack
+   * Connect) comes with its id alone: it is looked up first, its name and type with its address. Without the scope Slack
+   * answers with its sign-in page, which is refused rather than kept as the file.
+   */
+  async download(file: {
+    readonly id: string;
+    readonly url: string | null;
+    readonly mimeType: string | null;
+  }): Promise<{ bytes: Buffer; mimeType: string; name: string | null }> {
+    let url = file.url;
+    let name: string | null = null;
+    let expected = file.mimeType;
+    if (!url) {
+      const answer = await this.call(() =>
+        this.client.files.info({ file: file.id }),
+      );
+      url =
+        answer.file?.url_private_download ?? answer.file?.url_private ?? null;
+      name = answer.file?.name ?? null;
+      expected = expected ?? answer.file?.mimetype ?? null;
+    }
+    if (!url)
+      throw new SlackApiError(
+        'file_not_found',
+        'Slack gave no address for the file.',
+      );
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: { authorization: `Bearer ${this.tokens.botToken}` },
+      });
+    } catch (error) {
+      throw new SlackApiError(
+        SLACK_UNREACHABLE,
+        error instanceof Error ? error.message : 'Slack could not be reached.',
+      );
+    }
+    if (!response.ok)
+      throw new SlackApiError(
+        `http_${response.status}`,
+        'Slack refused the file.',
+      );
+    const mimeType =
+      response.headers.get('content-type')?.split(';')[0]?.trim() ||
+      'application/octet-stream';
+    if (mimeType === 'text/html' && expected !== 'text/html')
+      throw new SlackApiError(
+        'missing_scope',
+        'Slack answered with a page, not the file: the app may lack files:read.',
+      );
+    return {
+      bytes: Buffer.from(await response.arrayBuffer()),
+      // What Slack said the file is, over a download's generic type.
+      mimeType:
+        mimeType === 'application/octet-stream' && expected
+          ? expected
+          : mimeType,
+      name,
+    };
+  }
+
+  /** Uploads files into a thread (`files:write`), one message holding them all. */
+  async upload(input: {
+    readonly channel: string;
+    readonly threadTs: string;
+    readonly files: readonly {
+      readonly name: string;
+      readonly bytes: Uint8Array;
+    }[];
+  }): Promise<void> {
+    await this.call(() =>
+      this.client.filesUploadV2({
+        channel_id: input.channel,
+        thread_ts: input.threadTs,
+        file_uploads: input.files.map((file) => ({
+          file: Buffer.from(file.bytes),
+          filename: file.name,
+        })),
+      }),
     );
   }
 

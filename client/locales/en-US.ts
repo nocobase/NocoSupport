@@ -54,7 +54,7 @@ const enUS = {
       appTitle: 'Set up the app',
       channelTitle: 'Connect a customer’s channel',
       create:
-        'On Slack’s app page{link}, choose Create an App, then Paste a manifest under From scratch, clear the sample already in the box, paste the whole manifest below (JSON or YAML both take it), then pick the workspace (it cannot be changed later) and choose Next. Under Review your app, check that What it can do in Slack lists 7 and What it can respond to in Slack lists 11, then choose Create. It turns on Socket Mode and adds the scopes and events the bot needs, so a customer replying in a ticket’s thread is heard without mentioning it. The app receives every message in its channels; this application stores only those belonging to a ticket.',
+        'On Slack’s app page{link}, choose Create an App, then Paste a manifest under From scratch, clear the sample already in the box, paste the whole manifest below (JSON or YAML both take it), then pick the workspace (it cannot be changed later) and choose Next. Under Review your app, check that What it can do in Slack lists 9 and What it can respond to in Slack lists 11, then choose Create. It turns on Socket Mode and adds the scopes and events the bot needs, so a customer replying in a ticket’s thread is heard without mentioning it. The app receives every message in its channels; this application stores only those belonging to a ticket.',
       manifest: 'the manifest',
       appToken:
         'Under Basic Information → App-Level Tokens, choose Generate Token and Scopes, add this scope and generate it. The token starting with xapp- is the App-Level Token below.',

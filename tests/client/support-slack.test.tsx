@@ -116,6 +116,8 @@ it('sets the app up from one manifest pasted on Slack, with Socket Mode and ever
       'groups:history',
       'groups:read',
       'users:read',
+      'files:read',
+      'files:write',
     ].toSorted(),
   );
   expect(manifest.settings.event_subscriptions.bot_events.toSorted()).toEqual(

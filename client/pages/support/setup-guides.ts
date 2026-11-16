@@ -105,7 +105,8 @@ export function feishuGroupSteps(t: Translate): SetupGroup[] {
 /**
  * The Slack app as one manifest, pasted when it is created: Socket Mode, so no public address is needed, and the bot's
  * scopes and events. The history scopes and the message events let a customer reply in a ticket's thread without
- * mentioning the bot; the channel and user reads name the channel and who wrote. The channel events keep the list in
+ * mentioning the bot; the channel and user reads name the channel and who wrote; the file scopes keep a customer's files on
+ * the ticket and send a reply's files into the thread. The channel events keep the list in
  * step: the bot removed, or the channel archived or deleted, takes it off; a rename renames it (`SLACK_CHANNEL_EVENTS`
  * in server/providers/support-slack/gateway.ts). docs/support-slack.md lists the same.
  */
@@ -125,6 +126,8 @@ export const SLACK_MANIFEST = JSON.stringify(
           'users:read',
           'channels:history',
           'groups:history',
+          'files:read',
+          'files:write',
         ],
       },
     },

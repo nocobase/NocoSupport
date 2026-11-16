@@ -46,7 +46,7 @@ const zhCN: AppResource = {
       appTitle: '配置应用',
       channelTitle: '接入客户频道',
       create:
-        '在 Slack 的应用管理页{link}点“Create an App”，在 From scratch 下选“Paste a manifest”，清空输入框里原有的示例，把下面这段配置清单整段粘贴进去（选 JSON 或 YAML 都可以），再选好工作区（以后不能更改），点“Next”。在“Review your app”里核对：“What it can do in Slack”是 7 项权限，“What it can respond to in Slack”是 11 个事件，然后点“Create”。它会打开 Socket Mode，加好机器人要用的权限和事件：客户在工单话题里回复时不用 @机器人 也能收到。应用会收到频道里的所有消息，本系统只保存属于工单的。',
+        '在 Slack 的应用管理页{link}点“Create an App”，在 From scratch 下选“Paste a manifest”，清空输入框里原有的示例，把下面这段配置清单整段粘贴进去（选 JSON 或 YAML 都可以），再选好工作区（以后不能更改），点“Next”。在“Review your app”里核对：“What it can do in Slack”是 9 项权限，“What it can respond to in Slack”是 11 个事件，然后点“Create”。它会打开 Socket Mode，加好机器人要用的权限和事件：客户在工单话题里回复时不用 @机器人 也能收到。应用会收到频道里的所有消息，本系统只保存属于工单的。',
       manifest: '配置清单',
       appToken:
         '在“Basic Information → App-Level Tokens”里点“Generate Token and Scopes”，加上下面这个权限后生成。以 xapp- 开头的就是下面的 App-Level Token。',

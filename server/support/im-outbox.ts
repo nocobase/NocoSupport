@@ -17,6 +17,8 @@ export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
  */
 const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   feishu: 30 * 1024 * 1024,
+  // Slack takes files up to 1 GB; the upload policy holds a reply's files to far less.
+  slack: 1024 * 1024 * 1024,
 };
 
 // What lands on a ticket from a channel where the channel has no words of its own, in the team's language. What the bot
@@ -26,11 +28,14 @@ const COPY = {
     unnamedMember: '群成员 {{id}}',
     nonText: '[{{type}} 消息，内容未同步，请到群里查看]',
     attachment: '[附件未同步，请到群里查看]',
+    // Slack calls its groups channels.
+    channelAttachment: '[附件未同步，请到频道里查看]',
   },
   'en-US': {
     unnamedMember: 'Group member {{id}}',
     nonText: '[A {{type}} message whose content was not synced; see the group]',
     attachment: '[Attachment not synced; see the group]',
+    channelAttachment: '[Attachment not synced; see the channel]',
   },
 } as const;
 
