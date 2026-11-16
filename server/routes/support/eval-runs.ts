@@ -32,31 +32,24 @@ const EvalRunSummary = z
       .meta({ description: 'The eval set, as its file name without `.json`.' }),
     environment: z.string(),
     sourceCommit: z.string().nullable(),
-    model: z.string().meta({ description: 'As `service/model`.' }),
+    model: z.string().nullable().meta({
+      description: 'As `service/model`; null when none was chosen (NO_MODEL).',
+    }),
     skillVersion: z.string().nullable(),
     skillHash: z.string().nullable(),
     evalSetHash: z.string().nullable(),
     runs: z.number().int().meta({ description: 'Attempts per case.' }),
     cases: z.number().int(),
-    minPass: z
-      .number()
-      .int()
-      .meta({
-        description: 'The gate, in percent of cases passing every attempt.',
-      }),
-    passOnce: z
-      .number()
-      .nullable()
-      .meta({
-        description: 'Attempts passed over attempts; null when unverified.',
-      }),
-    passAll: z
-      .number()
-      .nullable()
-      .meta({
-        description:
-          'Cases passing every attempt over cases; null when unverified.',
-      }),
+    minPass: z.number().int().meta({
+      description: 'The gate, in percent of cases passing every attempt.',
+    }),
+    passOnce: z.number().nullable().meta({
+      description: 'Attempts passed over attempts; null when unverified.',
+    }),
+    passAll: z.number().nullable().meta({
+      description:
+        'Cases passing every attempt over cases; null when unverified.',
+    }),
     passedGate: z.boolean(),
     status: z.enum(EVAL_RUN_STATUSES),
     failureCode: z.string().nullable(),
@@ -74,37 +67,28 @@ const EvalOutcome = z.object({
     z.object({
       attempt: z.number().int(),
       problems: z.array(z.string()),
-      notRun: z
-        .literal(true)
-        .optional()
-        .meta({
-          description: 'An attempt an unverified evaluation never ran.',
-        }),
+      notRun: z.literal(true).optional().meta({
+        description: 'An attempt an unverified evaluation never ran.',
+      }),
     }),
   ),
 });
 
 const EvalComparison = z.object({
   previous: EvalRunSummary,
-  comparable: z
-    .boolean()
-    .meta({
-      description:
-        'False when the model, skill version, skill or eval set differs.',
-    }),
+  comparable: z.boolean().meta({
+    description:
+      'False when the model, skill version, skill or eval set differs.',
+  }),
   differences: z.array(z.enum(EVAL_IDENTITY)),
   passAllChange: z.number().nullable(),
   passOnceChange: z.number().nullable(),
-  newlyFailing: z
-    .array(z.string())
-    .meta({
-      description: 'Cases that passed every attempt before and fail now.',
-    }),
-  fixed: z
-    .array(z.string())
-    .meta({
-      description: 'Cases that failed before and pass every attempt now.',
-    }),
+  newlyFailing: z.array(z.string()).meta({
+    description: 'Cases that passed every attempt before and fail now.',
+  }),
+  fixed: z.array(z.string()).meta({
+    description: 'Cases that failed before and pass every attempt now.',
+  }),
 });
 
 const EvalRunDetail = EvalRunSummary.extend({
@@ -155,7 +139,7 @@ function summaryOf(row: Row): z.infer<typeof EvalRunSummary> {
     evalSet: str(row.evalSet),
     environment: str(row.environment),
     sourceCommit: nullableStr(row.sourceCommit),
-    model: str(row.model),
+    model: nullableStr(row.model),
     skillVersion: nullableStr(row.skillVersion),
     skillHash: nullableStr(row.skillHash),
     evalSetHash: nullableStr(row.evalSetHash),

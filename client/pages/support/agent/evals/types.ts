@@ -9,7 +9,7 @@ export interface EvalRunSummary {
   readonly evalSet: string;
   readonly environment: string;
   readonly sourceCommit: string | null;
-  readonly model: string;
+  readonly model: string | null;
   readonly skillVersion: string | null;
   readonly skillHash: string | null;
   readonly evalSetHash: string | null;

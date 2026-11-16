@@ -1147,6 +1147,9 @@ const enUS = {
     detail: 'Evaluation',
     detailTitle: '{{set}}, {{time}}',
     gate: '{{passAll}} of cases passed every attempt; the gate is {{minPass}}%.',
+    noModel: 'None chosen',
+    unverifiedNoModel:
+      'Unverified: no model was chosen in Agent settings or with --model, so no case ran and there is no score.',
     unverified:
       'Unverified: the model was unavailable (its configuration, key or quota), so there is no score. Attempts that never ran are marked.',
     cases: 'Cases',

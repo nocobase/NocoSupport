@@ -219,3 +219,38 @@ it('marks the attempts an unverified evaluation never ran, and the first evaluat
   expect(screen.getAllByText(copy.attempts.notRun)).toHaveLength(2);
   expect(screen.getByText(copy.first)).toBeTruthy();
 });
+
+it('says why an evaluation without a chosen model is unverified', async () => {
+  const api = vi.fn((_call: ApiCall) => ({
+    data: {
+      ...summary({
+        id: 'run-4',
+        model: null,
+        status: 'unverified',
+        failureCode: 'NO_MODEL',
+        passAll: null,
+        passOnce: null,
+      }),
+      outcomes: [
+        {
+          id: 'export-fails',
+          passed: 0,
+          runs: 3,
+          problems: [],
+          attempts: [1, 2, 3].map((attempt) => ({
+            attempt,
+            problems: [],
+            notRun: true,
+          })),
+        },
+      ],
+      comparison: null,
+    },
+  }));
+  render(api, '/agent-evals/run-4');
+  expect(await screen.findByText('export-fails')).toBeTruthy();
+  expect(screen.getByText(copy.unverifiedNoModel)).toBeTruthy();
+  expect(screen.queryByText(copy.unverified)).toBeNull();
+  expect(screen.getByText(copy.noModel)).toBeTruthy();
+  expect(screen.getAllByText(copy.attempts.notRun)).toHaveLength(3);
+});

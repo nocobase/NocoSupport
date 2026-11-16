@@ -165,7 +165,7 @@ function EvalSet({
               <TableCell className='text-right tabular-nums'>
                 {rates.rate(run.passOnce)}
               </TableCell>
-              <TableCell>{run.model}</TableCell>
+              <TableCell>{run.model ?? t('agentEvals.noModel')}</TableCell>
               <TableCell>{skillVersion(run.skillVersion)}</TableCell>
               <TableCell>{run.environment}</TableCell>
             </TableRow>

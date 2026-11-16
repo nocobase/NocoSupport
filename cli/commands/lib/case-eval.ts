@@ -21,7 +21,11 @@ import {
   type ShippedSkill,
   type Skill,
 } from '../../../server/providers/support-agents/skills.js';
-import { evalModelOf, finishEval, type EvalFlags } from './ticket-eval.js';
+import {
+  evalModelOrMissing,
+  finishEval,
+  type EvalFlags,
+} from './ticket-eval.js';
 
 export { ticketEvalFlags as caseEvalFlags } from './ticket-eval.js';
 
@@ -64,7 +68,10 @@ export abstract class CaseEvalCommand extends AppCommand {
       const connection = app.container
         .resolve(databaseManagerToken)
         .connection();
-      const model = await evalModelOf(connection, flags.model);
+      const { model, missing } = await evalModelOrMissing(
+        connection,
+        flags.model,
+      );
       // What runs follow now: the library's current version, as people edited it.
       const skill = await readSkill(options.skill, {
         library: agents.skills,
@@ -76,7 +83,7 @@ export abstract class CaseEvalCommand extends AppCommand {
           evalSet: evalSetOf(options.file),
           environment: flags.environment,
           sourceCommit: await sourceCommitOf(this.rootDir),
-          model: `${model.modelService}/${model.model}`,
+          model: model ? `${model.modelService}/${model.model}` : null,
           runs: flags.runs,
           minPass: flags['min-pass'],
         },
@@ -88,6 +95,8 @@ export abstract class CaseEvalCommand extends AppCommand {
           };
           record.metadata = metadata;
           record.caseIds = set.cases.map((item) => item.id);
+          // Without a model nothing runs; the record names every case as not run.
+          if (!model) throw missing;
           for (const item of set.cases) {
             const outcome = startCase(record, item.id, flags.runs);
             for (let attempt = 0; attempt < flags.runs; attempt += 1) {

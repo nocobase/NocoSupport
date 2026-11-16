@@ -677,3 +677,53 @@ for (const definition of caseDefinitions) {
       expect(outcome.attempts).toHaveLength(2);
   });
 }
+
+for (const definition of [
+  ...definitions,
+  ...legacyDefinitions,
+  ...caseDefinitions,
+]) {
+  test(`${definition.name}: no chosen model is kept as unverified before NO_MODEL`, async () => {
+    const { Bound, requests, contents, recorded } = await fixture(definition);
+    const run = await runAppCommand(Bound, ['--runs', '2', '--json']);
+    expect(run.exitCode).toBe(1);
+    expect(run.json()).toMatchObject({
+      ok: false,
+      error: { code: 'NO_MODEL' },
+    });
+    expect(requests).toEqual([]);
+    const [row, ...others] = await recorded();
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({
+      evalSet: definition.file.replace('.json', ''),
+      environment: 'local',
+      model: null,
+      status: 'unverified',
+      failureCode: 'NO_MODEL',
+      runs: 2,
+      cases: 2,
+      minPass: 80,
+      passAll: null,
+      passOnce: null,
+      skillVersion: expect.any(String),
+      skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      evalSetHash: createHash('sha256').update(contents).digest('hex'),
+    });
+    expect(Boolean(row!.passedGate)).toBe(false);
+    expect(row!.startedAt).toBeTruthy();
+    expect(row!.finishedAt).toBeTruthy();
+    expect(row!.outcomes).toEqual(
+      ['first', 'second'].map((id) => ({
+        id,
+        passed: 0,
+        runs: 2,
+        problems: [],
+        attempts: [1, 2].map((attempt) => ({
+          attempt,
+          problems: [],
+          notRun: true,
+        })),
+      })),
+    );
+  });
+}

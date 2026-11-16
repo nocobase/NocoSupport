@@ -26,7 +26,8 @@ describeMigration('202611161200_create_support_eval_runs', {
         evalSet: 'ticket-triage',
         environment: 'local',
         sourceCommit: null,
-        model: 'fake/model',
+        // No model was chosen: unverified, as NO_MODEL.
+        model: null,
         skillVersion: null,
         skillHash: null,
         evalSetHash: null,
@@ -38,7 +39,7 @@ describeMigration('202611161200_create_support_eval_runs', {
         passAll: null,
         passedGate: false,
         status: 'unverified',
-        failureCode: 'EVAL_MODEL_UNAVAILABLE',
+        failureCode: 'NO_MODEL',
         startedAt,
         finishedAt: startedAt,
         outcomes: '[]',

@@ -87,8 +87,8 @@ export interface RecordOptions {
   /** Where it ran: `local` by default, `startup:<id>` for a test installation's startup evaluation. */
   readonly environment: string;
   readonly sourceCommit: string | null;
-  /** As `service/model`. */
-  readonly model: string;
+  /** As `service/model`; null when none is chosen, which leaves the evaluation unverified (`NO_MODEL`). */
+  readonly model: string | null;
   readonly runs: number;
   readonly minPass: number;
 }
@@ -96,9 +96,18 @@ export interface RecordOptions {
 const percentOf = (rate: number) => Math.round(rate * 100);
 
 /**
+ * The failures that leave an evaluation unverified rather than failed: no model is chosen (`NO_MODEL`), or the chosen
+ * one cannot be used (`EVAL_MODEL_UNAVAILABLE`). Either way it says nothing about the skill's quality.
+ */
+export const EVAL_UNVERIFIED_CODES = [
+  'NO_MODEL',
+  'EVAL_MODEL_UNAVAILABLE',
+] as const;
+
+/**
  * Runs one evaluation and writes what it came to into `supportEvalRuns`, whatever that is: passed, below its gate, or
- * unverified (`EVAL_MODEL_UNAVAILABLE`, which is thrown again after it is written). Any other failure, such as an
- * invalid eval set, is not an evaluation result and is thrown without a record.
+ * unverified (`EVAL_UNVERIFIED_CODES`, thrown again after it is written). Any other failure, such as an invalid eval
+ * set, is not an evaluation result and is thrown without a record.
  */
 export async function recordEvaluation<R extends CompletedReport>(
   connection: DatabaseConnection,
@@ -121,8 +130,8 @@ export async function recordEvaluation<R extends CompletedReport>(
   try {
     report = await run(progress);
   } catch (error) {
-    if ((error as { code?: unknown } | null)?.code !== 'EVAL_MODEL_UNAVAILABLE')
-      throw error;
+    const code = (error as { code?: unknown } | null)?.code;
+    if (!EVAL_UNVERIFIED_CODES.includes(code as never)) throw error;
     const ran = new Map(progress.outcomes.map((item) => [item.id, item]));
     const ids = progress.caseIds ?? [...ran.keys()];
     const outcomes = ids.map((id) => {
@@ -154,7 +163,7 @@ export async function recordEvaluation<R extends CompletedReport>(
         passAll: null,
         passedGate: false,
         status: 'unverified',
-        failureCode: 'EVAL_MODEL_UNAVAILABLE',
+        failureCode: code as (typeof EVAL_UNVERIFIED_CODES)[number],
         finishedAt: new Date(),
         outcomes: JSON.stringify(outcomes),
       })
@@ -229,7 +238,7 @@ export function caseStateOf(outcome: {
 }
 
 interface Comparable {
-  readonly model: string;
+  readonly model: string | null;
   readonly skillVersion: string | null;
   readonly skillHash: string | null;
   readonly evalSetHash: string | null;

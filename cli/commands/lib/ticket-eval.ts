@@ -6,6 +6,7 @@ import { Flags } from '@oclif/core';
 import { readSetting } from '../../../server/support/settings.js';
 import { assertEvalModelArgument, type EvalLanguages } from './eval-context.js';
 import {
+  loadEvaluation,
   runEvaluation,
   type EvalDefinition,
 } from '../../../server/providers/support-agents/eval-runner.js';
@@ -66,6 +67,22 @@ export async function evalModelOf(
   return model;
 }
 
+/**
+ * The model as `evalModelOf` finds it, or the `NO_MODEL` error when none is chosen: an evaluation without a model is
+ * still recorded, as unverified, before that error is thrown again.
+ */
+export async function evalModelOrMissing(
+  connection: Parameters<typeof readSetting>[0],
+  flag: string | undefined,
+) {
+  try {
+    return { model: await evalModelOf(connection, flag) };
+  } catch (error) {
+    if ((error as { code?: unknown }).code !== 'NO_MODEL') throw error;
+    return { missing: error };
+  }
+}
+
 /** Prints a report as every eval command does, and fails below the gate with the whole report in its details. */
 export function finishEval<
   R extends {
@@ -114,22 +131,38 @@ export abstract class TicketEvalCommand extends AppCommand {
       const connection = app.container
         .resolve(databaseManagerToken)
         .connection();
-      const model = await evalModelOf(connection, flags.model);
+      const agents = app.container.resolve(agentsToken);
+      const { model, missing } = await evalModelOrMissing(
+        connection,
+        flags.model,
+      );
       const { report } = await recordEvaluation(
         connection,
         {
           evalSet: evalSetOf(options.file),
           environment: flags.environment,
           sourceCommit: await sourceCommitOf(this.rootDir),
-          model: `${model.modelService}/${model.model}`,
+          model: model ? `${model.modelService}/${model.model}` : null,
           runs: flags.runs,
           minPass: flags['min-pass'],
         },
-        (record) =>
-          runEvaluation(
+        async (record) => {
+          if (!model) {
+            // Nothing runs, but the record still names every case and what it would have evaluated.
+            const { set, metadata } = await loadEvaluation(
+              this.rootDir,
+              options,
+              agents,
+              connection,
+            );
+            record.metadata = metadata;
+            record.caseIds = set.cases.map((item) => item.id);
+            throw missing;
+          }
+          return runEvaluation(
             {
               rootDir: this.rootDir,
-              agents: app.container.resolve(agentsToken),
+              agents,
               connection,
               model,
               runs: flags.runs,
@@ -138,7 +171,8 @@ export abstract class TicketEvalCommand extends AppCommand {
                 this.logToStderr(`${id} ${attempt}/${flags.runs}`),
             },
             options,
-          ),
+          );
+        },
       );
       return report;
     });

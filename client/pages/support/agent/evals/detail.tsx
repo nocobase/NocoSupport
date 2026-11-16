@@ -107,7 +107,11 @@ function EvalRun({
         }
         description={
           run.status === 'unverified'
-            ? t('agentEvals.unverified')
+            ? t(
+                run.failureCode === 'NO_MODEL'
+                  ? 'agentEvals.unverifiedNoModel'
+                  : 'agentEvals.unverified',
+              )
             : t('agentEvals.gate', {
                 passAll: rates.rate(run.passAll),
                 minPass: run.minPass,
@@ -120,7 +124,9 @@ function EvalRun({
         <Fact label={t('agentEvals.size')}>
           {t('agentEvals.sizeValue', { cases: run.cases, runs: run.runs })}
         </Fact>
-        <Fact label={t('agentEvals.model')}>{run.model}</Fact>
+        <Fact label={t('agentEvals.model')}>
+          {run.model ?? t('agentEvals.noModel')}
+        </Fact>
         <Fact label={t('agentEvals.skill')}>
           {skillVersion(run.skillVersion)}
           <span className='block font-mono text-xs text-muted-foreground'>

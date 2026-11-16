@@ -1085,6 +1085,9 @@ const zhCN: AppResource = {
     detail: '评测',
     detailTitle: '{{set}}，{{time}}',
     gate: '{{passAll}} 的用例每轮都通过；门槛是 {{minPass}}%。',
+    noModel: '未选择',
+    unverifiedNoModel:
+      '未验证：Agent 设置和 --model 都没有选择模型，所有用例都没有执行，没有分数。',
     unverified:
       '未验证：模型不可用（配置、密钥或额度），因此没有分数。没有执行的轮次已标出。',
     cases: '用例',

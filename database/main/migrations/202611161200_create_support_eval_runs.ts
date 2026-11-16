@@ -1,9 +1,9 @@
 import { defineMigration } from '@nocobase/db';
 
 // One evaluation of an agent skill against its fixed eval set (ai/evals/), written when an eval command or the startup
-// evaluation ends: passed, below its gate, or unverified because the model was unavailable. Evaluations do not go
-// through tickets, so they have no supportAgentRuns row. `outcomes` is JSON text: every case with every attempt and the
-// problems it was judged to have; attempts an unverified evaluation never ran are marked `notRun`.
+// evaluation ends: passed, below its gate, or unverified because no model was chosen or it was unavailable.
+// Evaluations do not go through tickets, so they have no supportAgentRuns row. `outcomes` is JSON text: every case with
+// every attempt and the problems it was judged to have; attempts an unverified evaluation never ran are marked `notRun`.
 export default defineMigration({
   name: '202611161200_create_support_eval_runs',
   async up({ builder }) {
@@ -12,7 +12,8 @@ export default defineMigration({
       c.string('evalSet', { length: 64, nullable: false });
       c.string('environment', { length: 128, nullable: false });
       c.string('sourceCommit', { length: 64, nullable: true });
-      c.string('model', { length: 255, nullable: false });
+      // Null when no model was chosen, which leaves the evaluation unverified (NO_MODEL).
+      c.string('model', { length: 255, nullable: true });
       c.string('skillVersion', { length: 64, nullable: true });
       c.string('skillHash', { length: 64, nullable: true });
       c.string('evalSetHash', { length: 64, nullable: true });
