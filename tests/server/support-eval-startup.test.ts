@@ -78,7 +78,7 @@ test('strict parsing rejects implicit model runs and malformed options', () => {
     model: { modelService: 'deepseek', model: 'deepseek-chat' },
   });
 });
-test('probe records six original sets and the separate problem type set and actual catalog with zero generation, once per instance', async () => {
+test('probe records six original sets, the separate problem type and investigation sets and actual catalog with zero generation, once per instance', async () => {
   const deps = await fixture();
   const evaluation = new StartupEvaluation();
   await Promise.all([
@@ -89,13 +89,13 @@ test('probe records six original sets and the separate problem type set and actu
   expect(deps.catalog).toHaveBeenCalledTimes(1);
   const [data, event] = deps.log.mock.calls[0]!;
   expect(event).toBe('support-eval-catalog');
-  expect(data.evaluations).toHaveLength(7);
+  expect(data.evaluations).toHaveLength(8);
   expect(
     data.evaluations.reduce(
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(58);
+  ).toBe(65);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -113,19 +113,19 @@ test('probe records six original sets and the separate problem type set and actu
       .execute(),
   ).toEqual([]);
 });
-test('run reuses six original evaluators and the separate problem type evaluator and emits summaries and case attempts', async () => {
+test('run reuses six original evaluators and the separate problem type and investigation evaluators and emits summaries and case attempts', async () => {
   const deps = await fixture();
   await new StartupEvaluation().start(
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(58);
+  expect(deps.generate).toHaveBeenCalledTimes(65);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
-  ).toHaveLength(7);
+  ).toHaveLength(8);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(58);
+  ).toHaveLength(65);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',

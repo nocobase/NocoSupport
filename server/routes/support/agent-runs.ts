@@ -2,7 +2,12 @@ import {
   summaryOf,
   nextStepOf,
   problemTypeOf,
+  investigationOf,
 } from '../../support/ai-state.js';
+import {
+  INVESTIGATION_SOURCES,
+  SKIP_REASONS,
+} from '../../providers/support-agents/investigation.js';
 import {
   ApiError,
   apiErrorResponse,
@@ -167,6 +172,12 @@ const AgentRun = z
             'For a translation, the language the customer wrote their own words in (null for none), and `requested`, one they asked to be answered in; `text` is the translation, absent when none was needed.',
         }),
         requested: z.string().nullable().optional(),
+        summary: z.string().optional().meta({
+          description:
+            'For an investigation, its conclusion; `note` is the internal note it wrote, and `avoid` what not to do.',
+        }),
+        note: z.string().optional(),
+        avoid: z.array(z.string()).optional(),
         held: z.enum(HELD_REASONS).optional().meta({
           description:
             'Why a reply it was allowed to send waited for a person: the figures fell short (`trust`), a person had already answered (`personReplied`), or it did not rest on the help center (`notGrounded`).',
@@ -232,7 +243,43 @@ const Insights = z
       readUpTo: z.string().nullable(),
       stale: z.boolean(),
     }),
-    investigation: z.null(),
+    investigation: z
+      .object({
+        state: z.enum(['off', 'none', 'pending', 'ready', 'failed']).meta({
+          description:
+            '`off`: investigation is not on and none was made. `none`: none was made for this ticket. `pending`: one is on its way. `failed`: the latest attempt failed (see `failure`).',
+        }),
+        runId: z.string().nullable(),
+        trigger: z.string().nullable(),
+        authorizedBy: z
+          .object({ id: z.string(), name: z.string() })
+          .nullable(),
+        at: z.iso.datetime().nullable(),
+        summary: z.string().nullable(),
+        avoid: z.array(z.string()),
+        sources: z.array(
+          z.object({
+            source: z.enum(INVESTIGATION_SOURCES),
+            status: z.enum(['checked', 'skipped']),
+            reason: z.enum(SKIP_REASONS).optional(),
+            count: z.number().int().optional(),
+            syncedAt: z.string().nullable().optional(),
+          }),
+        ),
+        noteEntryId: z.string().nullable().meta({
+          description: 'The internal note it wrote on the timeline.',
+        }),
+        stale: z.boolean().meta({
+          description: 'Entries came after its note.',
+        }),
+        failure: z
+          .object({ runId: z.string(), code: z.string() })
+          .nullable(),
+      })
+      .meta({
+        description:
+          'The look into the ticket as it arrived: its conclusion, which sources it checked and why it skipped the others.',
+      }),
     summary: z.object({
       state: z
         .enum(['off', 'none', 'needed', 'pending', 'ready', 'failed'])
@@ -1017,7 +1064,7 @@ export function agentRunRoutes(
       const { ticketId } = c.req.valid('param');
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
-      const [summary, pending, triage, reply] = await Promise.all([
+      const [summary, pending, triage, reply, investigation] = await Promise.all([
         service()
           .skillVersion('ticket-summary')
           .then((version) =>
@@ -1059,6 +1106,11 @@ export function agentRunRoutes(
               .limit(1)
               .executeTakeFirst()
           : Promise.resolve(undefined),
+        investigationOf(
+          root(),
+          ticket,
+          values.enabled && values.investigation === 'on',
+        ),
       ]);
       const nextStep = await nextStepOf(
         root(),
@@ -1185,7 +1237,7 @@ export function agentRunRoutes(
         data: {
           enabled: values.enabled,
           problemType: await problemTypeOf(root(), ticket),
-          investigation: null,
+          investigation,
           summary: {
             ...summary,
             ...(summary.runId ? source(summary.runId) : { authorizedBy: null }),
@@ -1791,6 +1843,21 @@ export function agentRunRoutes(
             answerable: result.answerable === true,
             gap: str(result.gap) || null,
             citations: (result.citations ?? []) as z.infer<typeof Citation>[],
+            ...(result.basis &&
+            typeof (result.basis as Record<string, unknown>)
+              .investigationRunId === 'string'
+              ? {
+                  basis: {
+                    investigationRunId: str(
+                      (result.basis as Record<string, unknown>)
+                        .investigationRunId,
+                    ),
+                    at:
+                      str((result.basis as Record<string, unknown>).at) ||
+                      null,
+                  },
+                }
+              : {}),
           }
         : null,
     };
@@ -1826,6 +1893,16 @@ export function agentRunRoutes(
           answerable: z.boolean(),
           gap: z.string().nullable(),
           citations: z.array(Citation),
+          basis: z
+            .object({
+              investigationRunId: z.string(),
+              at: z.string().nullable(),
+            })
+            .optional()
+            .meta({
+              description:
+                'The investigation the draft was written to agree with, when one up to date was given to it.',
+            }),
         })
         .nullable(),
     })

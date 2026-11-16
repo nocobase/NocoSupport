@@ -29,13 +29,17 @@ export async function summaryOf(
   },
 ) {
   const ticketId = str(ticket.id);
-  const runs =
-    context?.runs?.filter((run) => run.capability === 'summary') ??
+  const both =
+    context?.runs?.filter(
+      (run) =>
+        run.capability === 'summary' || run.capability === 'investigation',
+    ) ??
     (await connection.query
       .selectFrom('supportAgentRuns')
       .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
       .select([
         'supportAgentRuns.id as id',
+        'capability',
         'status',
         'result',
         'user.name as authorizedByName',
@@ -46,15 +50,58 @@ export async function summaryOf(
         'authorizedById',
       ])
       .where('supportAgentRuns.ticketId', '=', ticketId)
-      .where('capability', '=', 'summary')
+      .where((eb) =>
+        eb.or(
+          ['summary', 'investigation'].map((capability) =>
+            eb(
+              'supportAgentRuns.id',
+              'in',
+              eb
+                .selectFrom('supportAgentRuns as recent')
+                .select('recent.id')
+                .where('recent.ticketId', '=', ticketId)
+                .where('recent.capability', '=', capability)
+                .orderBy('recent.id', 'desc')
+                .limit(10),
+            ),
+          ),
+        ),
+      )
       .orderBy('supportAgentRuns.id', 'desc')
-      .limit(10)
       .execute());
-  const ready = runs.find((run) => run.status === 'succeeded');
-  const text = ready ? str(resultOf(ready.result)?.text) : '';
+  const runs = both.filter((run) => run.capability !== 'investigation');
   const entries =
     context?.entries ?? (await conversationOf(connection, ticketId));
   const latest = entries.length ? str(entries.at(-1)?.id) : '';
+  const ready = runs.find((run) => run.status === 'succeeded');
+  // An investigation newer than the summary stands in its place, and opening the ticket never asks for another: a
+  // person asks again when it reads out of date.
+  const investigated = both.find(
+    (run) => run.capability === 'investigation' && run.status === 'succeeded',
+  );
+  if (investigated && (!ready || str(investigated.id) > str(ready.id))) {
+    const result = resultOf(investigated.result);
+    const shown = {
+      runId: str(investigated.id),
+      trigger: str(investigated.trigger) || null,
+      authorizedById: str(investigated.authorizedById) || null,
+      authorizedBy: investigated.authorizedById
+        ? {
+            id: str(investigated.authorizedById),
+            name: str(investigated.authorizedByName),
+          }
+        : null,
+      readUpTo: str(result?.noteEntryId) || null,
+      stale: investigationStale(result, entries),
+      text: str(result?.summary) || null,
+      at: toDate(investigated.finishedAt)?.toISOString() ?? null,
+    };
+    if (!on) return { state: 'off' as const, ...shown };
+    if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
+      return { state: 'pending' as const, ...shown };
+    return { state: 'ready' as const, ...shown };
+  }
+  const text = ready ? str(resultOf(ready.result)?.text) : '';
   const shown = {
     runId: ready ? str(ready.id) : null,
     trigger: ready ? str(ready.trigger) || null : null,
@@ -88,6 +135,92 @@ export async function summaryOf(
   if (newest?.status === 'failed' && str(newest.sourceEntryId) === latest)
     return { state: 'failed' as const, ...shown };
   return { state: 'needed' as const, ...shown };
+}
+
+/** Whether anything was said or settled on the ticket after an investigation's note. */
+function investigationStale(
+  result: Record<string, unknown> | null,
+  entries: readonly ConversationEntry[],
+): boolean {
+  const noteId = str(result?.noteEntryId);
+  return entries.some(
+    (entry) =>
+      isConversationEntry(entry) && str(entry.id) > noteId && noteId !== '',
+  );
+}
+
+/**
+ * A ticket's investigation as the page and the agents should treat it: the latest that finished, with which sources
+ * it checked, and whether newer entries came after its note. Never asked for by reading it.
+ */
+export async function investigationOf(
+  connection: DatabaseConnection,
+  ticket: Record<string, unknown>,
+  on: boolean,
+  context?: {
+    entries: readonly ConversationEntry[];
+    runs?: Record<string, unknown>[];
+  },
+) {
+  const ticketId = str(ticket.id);
+  const runs =
+    context?.runs?.filter((run) => run.capability === 'investigation') ??
+    (await connection.query
+      .selectFrom('supportAgentRuns')
+      .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+      .select([
+        'supportAgentRuns.id as id',
+        'status',
+        'result',
+        'failureCode',
+        'user.name as authorizedByName',
+        'finishedAt',
+        'trigger',
+        'authorizedById',
+      ])
+      .where('supportAgentRuns.ticketId', '=', ticketId)
+      .where('capability', '=', 'investigation')
+      .orderBy('supportAgentRuns.id', 'desc')
+      .limit(10)
+      .execute());
+  const ready = runs.find((run) => run.status === 'succeeded');
+  const result = resultOf(ready?.result);
+  // Read only when there is a note to be out of date.
+  const entries = ready
+    ? (context?.entries ?? (await conversationOf(connection, ticketId)))
+    : [];
+  const newest = runs[0];
+  const shown = {
+    runId: ready ? str(ready.id) : null,
+    trigger: ready ? str(ready.trigger) || null : null,
+    authorizedBy: ready?.authorizedById
+      ? { id: str(ready.authorizedById), name: str(ready.authorizedByName) }
+      : null,
+    at: toDate(ready?.finishedAt)?.toISOString() ?? null,
+    summary: str(result?.summary) || null,
+    avoid: Array.isArray(result?.avoid)
+      ? (result.avoid as unknown[]).map(str).filter(Boolean)
+      : [],
+    sources: Array.isArray(result?.sources)
+      ? (result.sources as Record<string, unknown>[])
+      : [],
+    noteEntryId: str(result?.noteEntryId) || null,
+    stale: ready ? investigationStale(result, entries) : false,
+    /** The latest attempt's failure, when it is newer than what is shown. */
+    failure:
+      newest?.status === 'failed'
+        ? {
+            runId: str(newest.id),
+            code: str(newest.failureCode) || 'unknown',
+          }
+        : null,
+  };
+  if (newest?.status === 'queued' || newest?.status === 'running')
+    return { state: 'pending' as const, ...shown };
+  if (ready) return { state: 'ready' as const, ...shown };
+  if (newest?.status === 'failed')
+    return { state: 'failed' as const, ...shown };
+  return { state: on ? ('none' as const) : ('off' as const), ...shown };
 }
 
 /** A ticket's next step as the page should treat it, with the actions still waiting. */
@@ -277,7 +410,7 @@ export async function ticketAiStateOf(
     .where('supportAgentRuns.ticketId', '=', ticketId)
     .where((eb) =>
       eb.or(
-        ['summary', 'nextStep'].map((capability) =>
+        ['summary', 'nextStep', 'investigation'].map((capability) =>
           eb(
             'supportAgentRuns.id',
             'in',
@@ -319,7 +452,7 @@ export async function ticketAiStateOf(
     latestEntryId: str(entries.at(-1)?.id) || null,
     resolveTasks: false,
   };
-  const [summary, nextStep, problemType] = await Promise.all([
+  const [summary, nextStep, problemType, investigation] = await Promise.all([
     summaryOf(
       connection,
       ticket,
@@ -335,8 +468,25 @@ export async function ticketAiStateOf(
       context,
     ),
     problemTypeOf(connection, ticket),
+    investigationOf(connection, ticket, true, context),
   ]);
-  return { problemType, summary, investigation: null, nextStep };
+  return {
+    problemType,
+    summary,
+    // What a model needs of it: its conclusion and what not to do, with its time and freshness.
+    investigation:
+      investigation.state === 'ready' ||
+      (investigation.state === 'pending' && investigation.runId)
+        ? {
+            runId: investigation.runId,
+            at: investigation.at,
+            stale: investigation.stale,
+            summary: investigation.summary,
+            avoid: investigation.avoid,
+          }
+        : null,
+    nextStep,
+  };
 }
 
 export function isConversationEntry(entry: ConversationEntry): boolean {

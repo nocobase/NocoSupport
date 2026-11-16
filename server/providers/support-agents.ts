@@ -1,4 +1,5 @@
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
@@ -42,6 +43,8 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           () => this.app.container.resolve(knowledgeToken),
           () => this.app.container.resolve(supportMailToken),
           () => this.app.container.resolve(agentsToken).skills,
+          () => this.app.container.resolve(authorizationToken),
+          () => this.app.publicBasePath,
         ),
     );
   }

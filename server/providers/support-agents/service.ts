@@ -3,6 +3,7 @@ import {
   traceOf,
   type AgentTrace,
 } from '../../support/agent-trace.js';
+import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
@@ -37,6 +38,7 @@ import {
   writeTicketEntry,
   type ReplyMail,
 } from '../../support/ticket-reply.js';
+import { appendEntry } from '../../support/tickets.js';
 import { sourceUrls } from '../../support/knowledge-sources/sync.js';
 import { parseJson, sortableId } from '../../support/ticket-rows.js';
 import {
@@ -80,6 +82,13 @@ import {
   nextStepSubject,
   parseNextStep,
 } from './next-step.js';
+import {
+  finishChecks,
+  investigationItems,
+  investigationMaterial,
+  investigationRequest,
+  parseInvestigation,
+} from './investigation.js';
 import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import {
   readSkill,
@@ -195,6 +204,14 @@ export class SupportAgentService {
     private readonly mail: () => AgentMail | undefined = () => undefined,
     /** The skill library, where people edit the methods; absent, each run follows the skill as shipped. */
     private readonly skills: () => SkillLibrary | undefined = () => undefined,
+    /**
+     * Whose grants an investigation reads under: the person who turned it on. Absent, it reads none of the company's
+     * tickets or the linked tasks, and says so.
+     */
+    private readonly authorization: () => AppAuthorization | undefined = () =>
+      undefined,
+    /** The application's base path, for the links an investigation's note gives to tickets and tasks. */
+    private readonly basePath: () => string = () => '',
   ) {}
 
   /** The version of a skill a run would follow now, to tell what an older one wrote. */
@@ -317,9 +334,14 @@ export class SupportAgentService {
           settingVersion: effectiveSettingVersion,
           backgroundIncluded: Boolean(
             values.background &&
-            ['triage', 'summary', 'nextStep', 'draft', 'followUp'].includes(
-              str(run.capability),
-            ),
+            [
+              'triage',
+              'summary',
+              'nextStep',
+              'draft',
+              'followUp',
+              'investigation',
+            ].includes(str(run.capability)),
           ),
         },
         steps: [],
@@ -980,6 +1002,108 @@ export class SupportAgentService {
         },
       };
     }
+    if (run.capability === 'investigation') {
+      const skill = await skillOf('ticket-investigation');
+      const subject = await draftSubject(
+        this.root(),
+        ticketId,
+        true,
+        this.skills(),
+      );
+      if (!subject) return null;
+      readEntries(subject.traceEntries, subject.traceEntryCharacters);
+      const authorizedById = str(run.authorizedById);
+      // Everything it reads, it reads as whoever turned it on: their grants, and their knowledge base.
+      const authz =
+        authorizedById && this.authorization()
+          ? this.authorization()!.for({
+              principal: { type: 'user', id: authorizedById },
+              subjects: [{ type: 'authenticated', id: '*' }],
+            })
+          : null;
+      const material = await investigationMaterial(
+        this.root(),
+        ticketId,
+        authz,
+        new Date(),
+      );
+      if (material.companyTickets.length)
+        traceRead(
+          trace,
+          'read_company_tickets',
+          material.companyTickets.map((ticket) => ({
+            type: 'ticket',
+            id: ticket.id,
+          })),
+        );
+      if (material.tasks.length)
+        traceRead(
+          trace,
+          'read_tasks',
+          material.tasks.map((task) => ({ type: 'task', id: task.id })),
+        );
+      const looked = await this.gateway().generate({
+        ...queryRequest(subject.ticket, background),
+        model,
+        source: 'nocosupport.investigation',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const queries = parseQueries(looked.text);
+      // A search that fails is a source not checked, said in the note, not a failed investigation.
+      let searchFailed = false;
+      const sources = authorizedById
+        ? await this.linked(
+            await findSources(
+              this.knowledge(),
+              { userId: authorizedById },
+              queries,
+              undefined,
+              observeSearch,
+            ).catch(() => {
+              searchFailed = true;
+              return [];
+            }),
+          )
+        : [];
+      const checks = finishChecks(material.checks, {
+        failed: searchFailed || !authorizedById,
+        found: sources.length,
+      });
+      const items = investigationItems(material, sources, this.basePath());
+      return {
+        ...investigationRequest(
+          skill.text,
+          subject.ticket,
+          material,
+          sources,
+          checks,
+        ),
+        skillVersion: skill.version,
+        sourceEntryId: subject.sourceEntryId,
+        finish: async (tx, text) => {
+          const result = parseInvestigation(text, items, checks);
+          // The note is the agent's, on the run's record; writing it starts nothing else.
+          const entry = await appendEntry(tx, {
+            ticketId,
+            at: new Date(),
+            type: 'note',
+            actorType: 'agent',
+            actorId: null,
+            content: result.note,
+            customerVisible: false,
+            agentRunId: id,
+          });
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            { ...result, noteEntryId: str(entry.id) },
+            tx,
+          );
+        },
+      };
+    }
     if (run.capability === 'draft') {
       const skill = await skillOf('reply-draft');
       const subject = await draftSubject(
@@ -1016,7 +1140,16 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: async (tx, text) => {
-          const result = parseDraft(text, sources);
+          const parsed = parseDraft(text, sources);
+          const result = subject.investigation
+            ? {
+                ...parsed,
+                basis: {
+                  investigationRunId: subject.investigation.runId,
+                  at: subject.investigation.at,
+                },
+              }
+            : parsed;
           await this.finish(id, 'succeeded', null, result, tx);
           await writeDraftOutcome(tx, { id, ticketId }, result, new Date());
         },

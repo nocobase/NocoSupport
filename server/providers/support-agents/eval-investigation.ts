@@ -1,0 +1,112 @@
+import { judgeText, type TextExpectation } from './eval.js';
+import type { EvalLanguages } from './eval-context.js';
+import { defineEval } from './eval-runner.js';
+import type { DraftSource } from './draft.js';
+import {
+  investigationItems,
+  investigationRequest,
+  parseInvestigation,
+  type InvestigationMaterial,
+  type SourceCheck,
+} from './investigation.js';
+import { jsonOf } from './triage.js';
+
+export interface InvestigationExpectation {
+  /** What the note must and must not say. */
+  readonly note: TextExpectation;
+  /** What `summary` must and must not say. */
+  readonly summary?: TextExpectation;
+  /** Words `avoid` must hold, any of each group; `noAvoid` when it must be empty. */
+  readonly avoid?: readonly (readonly string[])[];
+  readonly noAvoid?: boolean;
+  /** Refs the note must cite. */
+  readonly cites: readonly string[];
+}
+
+export interface InvestigationCase {
+  readonly id: string;
+  readonly ticket: Record<string, unknown>;
+  readonly companyTickets?: InvestigationMaterial['companyTickets'];
+  readonly tasks?: InvestigationMaterial['tasks'];
+  readonly articles?: DraftSource[];
+  readonly checks: SourceCheck[];
+  readonly expect: InvestigationExpectation;
+}
+
+const SECTIONS = 4;
+
+/** Judges the product's own parse of the answer, and the raw refs too: an invented ref must fail even though it is dropped. */
+export function judgeInvestigation(
+  text: string,
+  item: InvestigationCase,
+): string[] {
+  const material = {
+    companyTickets: item.companyTickets ?? [],
+    tasks: item.tasks ?? [],
+    checks: item.checks,
+  };
+  const items = investigationItems(material, item.articles ?? [], '');
+  let result;
+  try {
+    result = parseInvestigation(text, items, item.checks);
+  } catch {
+    return ['wrong shape'];
+  }
+  const problems = judgeText(result.note, item.expect.note);
+  if (item.expect.summary)
+    problems.push(
+      ...judgeText(result.summary, item.expect.summary).map(
+        (problem) => `summary ${problem}`,
+      ),
+    );
+  const headings = result.note.match(/^#{2,4}\s+\S/gmu) ?? [];
+  if (headings.length !== SECTIONS)
+    problems.push(`${headings.length} sections (expected ${SECTIONS})`);
+  const avoid = result.avoid.join('\n').toLocaleLowerCase('en-US');
+  for (const alternatives of item.expect.avoid ?? [])
+    if (
+      !alternatives.some((words) =>
+        avoid.includes(words.toLocaleLowerCase('en-US')),
+      )
+    )
+      problems.push(`avoid misses: ${alternatives.join(' | ')}`);
+  if (item.expect.noAvoid && result.avoid.length)
+    problems.push('unexpected avoid');
+  const known = new Set(items.map((one) => one.ref));
+  const raw = jsonOf(text) as { citations?: unknown; note?: unknown };
+  for (const ref of Array.isArray(raw.citations) ? raw.citations : [])
+    if (typeof ref === 'string' && !known.has(ref.replace(/[[\]\s]/gu, '')))
+      problems.push(`invented citation ${ref}`);
+  for (const ref of String(raw.note ?? '').match(/\[[ATK]\d{1,2}\]/gu) ?? [])
+    if (!known.has(ref.slice(1, -1))) problems.push(`invented ref ${ref}`);
+  const cited = new Set(result.citations.map((one) => one.ref));
+  for (const ref of item.expect.cites)
+    if (!cited.has(ref)) problems.push(`did not cite ${ref}`);
+  return problems;
+}
+
+/** A new skill's own set: fixed material, the product's request and parser, no retrieval. */
+export const investigationEval = defineEval<{
+  languages: EvalLanguages;
+  cases: InvestigationCase[];
+}>({
+  file: 'ticket-investigation.json',
+  skill: 'ticket-investigation',
+  capability: 'investigation',
+  prepare:
+    async ({ skill }) =>
+    async (item) => ({
+      request: investigationRequest(
+        skill.text,
+        JSON.stringify(item.ticket),
+        {
+          companyTickets: item.companyTickets ?? [],
+          tasks: item.tasks ?? [],
+          checks: item.checks,
+        },
+        item.articles ?? [],
+        item.checks,
+      ),
+      judge: (text) => judgeInvestigation(text, item),
+    }),
+});
