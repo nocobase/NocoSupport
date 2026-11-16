@@ -1914,6 +1914,33 @@ test('one problem reported by several customers is put to each owner, and the fi
   const prompt = JSON.stringify(model.requests.at(-1)?.messages);
   expect(prompt).not.toContain('近海物流');
 
+  // A run from before processes were recorded: its drawer shows the groups' visible tickets and no instruction.
+  const groupRun = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select(['id', 'trace'])
+    .where('capability', '=', 'grouping')
+    .where('status', '=', 'succeeded')
+    .executeTakeFirstOrThrow();
+  await connection.query
+    .updateTable('supportAgentRuns')
+    .set({ trace: null })
+    .where('id', '=', groupRun.id)
+    .execute();
+  const legacy = (
+    await send(agent, 'GET', `/tickets/${first}/agentRuns/${groupRun.id}`)
+  ).body.data;
+  expect(legacy).toMatchObject({ legacy: true, instruction: null, steps: [] });
+  expect(
+    legacy.conclusion.groups.flatMap((g: Body) =>
+      g.tickets.map((ref: Body) => ref.id),
+    ),
+  ).toEqual(expect.arrayContaining([first, second]));
+  await connection.query
+    .updateTable('supportAgentRuns')
+    .set({ trace: groupRun.trace })
+    .where('id', '=', groupRun.id)
+    .execute();
+
   const [group] = (await insightsOf(agent, first)).groups;
   expect(group).toMatchObject({
     theme: '报表导出超时',

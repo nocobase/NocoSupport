@@ -234,8 +234,33 @@ export function agentProcessRoutes(deps: {
           .where('runId', '=', runId)
           .where('action', '=', 'linkTask')
           .execute();
+        // A run from before processes were recorded has no steps that name its tickets: project its members
+        // directly, under the same view policy, so an old group still shows the tickets this person may see.
+        const projected = trace
+          ? steps
+          : await projectTrace(
+              database,
+              deps.knowledge(),
+              c.get('authz'),
+              userIdOf(c),
+              ticketId,
+              [
+                {
+                  seq: 1,
+                  tool: 'groupMembers',
+                  status: 'completed',
+                  refs: uniqueRefs(
+                    members.map((row) => ({
+                      type: 'ticket' as const,
+                      id: str(row.ticketId),
+                    })),
+                  ),
+                },
+              ],
+              true,
+            );
         const visibleTickets = new Map(
-          steps.flatMap((step) =>
+          projected.flatMap((step) =>
             step.refs
               .filter((ref) => ref.type === 'ticket')
               .map((ref) => [ref.id, ref] as const),
@@ -272,8 +297,9 @@ export function agentProcessRoutes(deps: {
             toDate(
               run.finishedAt ?? run.startedAt ?? run.createdAt,
             )?.toISOString() ?? null,
+          // An old run recorded no instruction: it shows only its conclusion, without a misleading "read 0 tickets".
           instruction: grouping
-            ? {
+            ? trace && {
                 readTickets: trace?.instruction.inputs?.ticketIds?.length ?? 0,
                 visibleTickets: steps.flatMap((step) =>
                   step.refs.filter((ref) => ref.type === 'ticket'),
