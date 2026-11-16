@@ -1,3 +1,4 @@
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -37,6 +38,7 @@ export default class SupportTeamsProvider extends ServiceProvider<Application> {
           this.app.container.resolve(databaseManagerToken),
           this.app.container.resolve(secretsServiceToken),
           () => this.app.container.resolve(lifecycleRuntimeToken),
+          this.app.container.resolve(serverFileRepositoryManagerToken),
           {
             loginUrl: this.app.config.get<string>('supportTeams.loginUrl'),
             keysUrl: this.app.config.get<string>('supportTeams.keysUrl'),

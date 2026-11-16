@@ -3,8 +3,10 @@ import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
+import { replyFiles } from '../support-im/files.js';
 import { imCopy } from '../../support/im-outbox.js';
-import { toDate } from '../../support/ticket-rows.js';
+import { toDate, parseJson } from '../../support/ticket-rows.js';
 import { PersonChannelService } from '../support-im/person-channel.js';
 import {
   str,
@@ -58,6 +60,18 @@ interface StoredContent {
   readonly type: string;
   readonly text?: string;
   readonly mediaId?: string;
+}
+
+interface WechatProgress {
+  readonly original: string;
+  planned: string[];
+  refused: string[];
+  done: string[];
+  textDone: number;
+  times: string[];
+  lastId: string;
+  omitted: number;
+  reserve: number;
 }
 
 const chatOf = (openKfId: string, externalUserId: string) =>
@@ -391,24 +405,29 @@ export class SupportWechatService extends PersonChannelService {
     if (!since) return 0;
     const sent = await this.root()
       .query.selectFrom('supportImDeliveries')
-      .select('content')
+      .select(['content', 'payload'])
       .where('provider', '=', this.provider)
       .where('chatId', '=', chatId)
-      .where('state', '=', 'sent')
       .where('sentAt', '>=', since)
       .limit(MOST_MESSAGES + 1)
       .execute();
-    const used = sent.reduce(
-      (total, { content }) =>
-        total + splitMessage(wechatText(str(content))).length,
-      0,
-    );
+    const used = sent.reduce((total, { content, payload }) => {
+      const progress = parseJson<{ wechatProgress?: WechatProgress }>(
+        payload,
+      )?.wechatProgress;
+      return (
+        total +
+        (progress
+          ? progress.times.filter((at) => new Date(at) >= since).length
+          : splitMessage(wechatText(str(content))).length)
+      );
+    }, 0);
     return Math.max(0, MOST_MESSAGES - used);
   }
 
   protected async send(
     app: Row,
-    target: { chatId: string; text: string },
+    target: { chatId: string; text: string; uuid: string; payload?: unknown },
   ): Promise<string> {
     const since = await this.lastInbound(target.chatId);
     if (!since || Date.now() - since.getTime() > WINDOW_MS)
@@ -416,19 +435,123 @@ export class SupportWechatService extends PersonChannelService {
         WINDOW_CLOSED,
         'Past the 48 hours since their last message.',
       );
-    const pieces = splitMessage(wechatText(target.text));
-    if (pieces.length > (await this.messagesLeft(target.chatId)))
+    const payload = (target.payload ?? {}) as {
+      wechatProgress?: WechatProgress;
+    };
+    const { files, missing } = await replyFiles(this.root(), payload);
+    const note = (count: number) =>
+      imReply(
+        this.root(),
+        this.provider,
+        'filesNotSent',
+        scriptLanguage(target.text),
+        { count },
+      );
+    let progress = payload.wechatProgress;
+    if (!progress) {
+      const original = wechatText(target.text);
+      let reserve = splitMessage(
+        [
+          original,
+          files.length + missing ? await note(files.length + missing) : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      ).length;
+      const left = await this.messagesLeft(target.chatId);
+      if (!original && !missing && files.length <= left) reserve = 0;
+      if (reserve > left)
+        throw new WechatApiError(
+          TOO_MANY_MESSAGES,
+          'WeChat takes five messages until the customer writes again.',
+        );
+      const planned = files
+        .slice(0, Math.max(0, left - reserve))
+        .map(({ id }) => id);
+      progress = {
+        original,
+        planned,
+        refused: [],
+        done: [],
+        textDone: 0,
+        times: [],
+        lastId: '',
+        omitted: missing + files.length - planned.length,
+        reserve,
+      };
+    }
+    const state = progress;
+    const save = async (content?: string) => {
+      await this.root()
+        .query.updateTable('supportImDeliveries')
+        .set({
+          payload: JSON.stringify({ ...payload, wechatProgress: state }),
+          ...(state.times.length
+            ? { sentAt: new Date(state.times.at(-1)!) }
+            : {}),
+          ...(content !== undefined ? { content } : {}),
+        })
+        .where('id', '=', target.uuid)
+        .execute();
+    };
+    await save();
+    const separator = target.chatId.indexOf(':');
+    const openKfId = target.chatId.slice(0, separator);
+    const to = target.chatId.slice(separator + 1);
+    const gateway = this.gatewayOf(app);
+    // Reserve the entire body first. Media precedes the final body so synchronous refusals fit in that body without spending another message.
+    for (const id of state.planned) {
+      if (state.done.includes(id) || state.refused.includes(id)) continue;
+      if ((await this.messagesLeft(target.chatId)) <= state.reserve) {
+        state.refused.push(id);
+        await save();
+        continue;
+      }
+      const file = files.find((file) => file.id === id);
+      if (!file) {
+        state.refused.push(id);
+        await save();
+        continue;
+      }
+      try {
+        const type =
+          ['image/jpeg', 'image/png'].includes(file.mimeType) &&
+          file.bytes.length <= 10 * 1024 * 1024
+            ? 'image'
+            : file.mimeType === 'video/mp4' &&
+                file.bytes.length <= 10 * 1024 * 1024
+              ? 'video'
+              : 'file';
+        const mediaId = await gateway.upload(type, file);
+        state.lastId = await gateway.sendMedia({ openKfId, to, type, mediaId });
+        state.done.push(id);
+        state.times.push(new Date().toISOString());
+      } catch (error) {
+        if (!(error instanceof WechatApiError) || error.transient) throw error;
+        state.refused.push(id);
+      }
+      await save();
+    }
+    const refused = state.omitted + state.refused.length;
+    const body = [state.original, refused ? await note(refused) : '']
+      .filter(Boolean)
+      .join('\n\n');
+    const pieces = body ? splitMessage(body) : [];
+    if (
+      pieces.length - state.textDone >
+      (await this.messagesLeft(target.chatId))
+    )
       throw new WechatApiError(
         TOO_MANY_MESSAGES,
         'WeChat takes five messages until the customer writes again.',
       );
-    const separator = target.chatId.indexOf(':');
-    const openKfId = target.chatId.slice(0, separator);
-    const to = target.chatId.slice(separator + 1);
-    let sent = '';
-    for (const text of pieces)
-      sent = await this.gatewayOf(app).send({ openKfId, to, text });
-    return sent;
+    for (let index = state.textDone; index < pieces.length; index++) {
+      state.lastId = await gateway.send({ openKfId, to, text: pieces[index] });
+      state.textDone = index + 1;
+      state.times.push(new Date().toISOString());
+      await save(body);
+    }
+    return state.lastId;
   }
 
   protected errorCode(error: unknown): string {

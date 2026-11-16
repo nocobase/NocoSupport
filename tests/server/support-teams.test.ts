@@ -83,6 +83,25 @@ beforeAll(async () => {
         answer({ error: { code: 'Unauthorized' } }, 401);
         return;
       }
+      if (url.startsWith('/smba/images/')) {
+        if (url.endsWith('gone.png')) {
+          answer({ error: 'gone' }, 404);
+          return;
+        }
+        if (url.endsWith('large.png')) {
+          response.setHeader('content-length', String(30 * 1024 * 1024));
+          response.end();
+          return;
+        }
+        if (url.endsWith('redirect.png')) {
+          response.writeHead(302, { location: `${origin}/outside` });
+          response.end();
+          return;
+        }
+        response.setHeader('content-type', 'image/png');
+        response.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        return;
+      }
       const api = url.replace(/^\/smba\/v3\//, '');
       const member = /^conversations\/(.+)\/members\/(.+)$/.exec(api);
       if (member) {
@@ -799,3 +818,69 @@ for (const action of [
     ).toEqual([]);
   });
 }
+
+test('Teams stores authenticated inline images, applies upload limits and never leaks its token outside serviceUrl', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const attachments = [
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/photo.png`,
+      name: 'photo.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${origin}/outside`,
+      name: 'outside.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/redirect.png`,
+      name: 'redirect.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/gone.png`,
+      name: 'gone.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/large.png`,
+      name: 'large.png',
+    },
+    {
+      contentType: 'application/vnd.microsoft.teams.file.download.info',
+      contentUrl: 'https://example.test/file',
+      name: 'document.docx',
+    },
+  ];
+  const id = await w.say('pictures', { thread: root, attachments });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .select(['entryId', 'refusedFiles'])
+    .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+    .executeTakeFirstOrThrow();
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select('filename')
+      .where('ownerId', '=', message.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'photo.png' }]);
+  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+    { name: 'outside.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'redirect.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'gone.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'large.png', reason: 'FILE_TOO_LARGE' },
+  ]);
+  const entry = await connection.query
+    .selectFrom('ticketEntries')
+    .select('content')
+    .where('id', '=', message.entryId)
+    .executeTakeFirstOrThrow();
+  expect(String(entry.content)).toMatch(/Attachment not synced|附件未同步/);
+});

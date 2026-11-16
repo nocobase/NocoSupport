@@ -5,6 +5,8 @@ import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
+import { replyFiles } from '../support-im/files.js';
 import { imCopy } from '../../support/im-outbox.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { PersonChannelService } from '../support-im/person-channel.js';
@@ -270,7 +272,7 @@ export class SupportWhatsappService extends PersonChannelService {
     };
   }
 
-  protected send(
+  protected async send(
     app: Row,
     target: { chatId: string; text: string; payload: unknown },
   ): Promise<string> {
@@ -282,12 +284,60 @@ export class SupportWhatsappService extends PersonChannelService {
         to: target.chatId,
         template,
       });
-    return this.channelOf(app)
-      .send(str(app.phoneNumberId), {
-        to: target.chatId,
-        text: whatsappText(target.text),
-      })
-      .then(({ waMessageId }) => waMessageId);
+    const channel = this.channelOf(app);
+    const number = str(app.phoneNumberId);
+    let sent = '';
+    if (target.text.trim())
+      sent = (
+        await channel.send(number, {
+          to: target.chatId,
+          text: whatsappText(target.text),
+        })
+      ).waMessageId;
+    const { files, missing } = await replyFiles(this.root(), target.payload);
+    let refused = missing;
+    for (const file of files) {
+      try {
+        sent = (
+          await channel.send(number, {
+            to: target.chatId,
+            media: {
+              kind:
+                ['image/jpeg', 'image/png'].includes(file.mimeType) &&
+                file.bytes.length <= 5 * 1024 * 1024
+                  ? 'image'
+                  : 'document',
+              data: file.bytes,
+              mimeType: file.mimeType,
+              filename: file.filename,
+            },
+          })
+        ).waMessageId;
+      } catch (error) {
+        if (
+          !(error instanceof ChannelError) ||
+          error.transient ||
+          RETRYABLE_CODES.has(error.reason) ||
+          error.reason === 'meta_131047'
+        )
+          throw error;
+        refused++;
+      }
+    }
+    if (refused)
+      sent = (
+        await channel.send(number, {
+          to: target.chatId,
+          text: await imReply(
+            this.root(),
+            this.provider,
+            'filesNotSent',
+            scriptLanguage(target.text),
+            { count: refused },
+          ),
+        })
+      ).waMessageId;
+    return sent;
   }
 
   protected errorCode(error: unknown): string {

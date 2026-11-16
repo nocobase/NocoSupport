@@ -1,5 +1,6 @@
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import {
@@ -8,6 +9,13 @@ import {
   type ImLogger,
   type Row,
 } from '../support-im/service.js';
+import {
+  fetchChatFiles,
+  storeImFiles,
+  type RefusedImFile,
+  type StoredImFiles,
+  type ChatFileRef,
+} from '../support-im/files.js';
 import { teamsWords, withoutMentions } from './content.js';
 import {
   TeamsApiError,
@@ -50,7 +58,11 @@ export interface TeamsActivity {
     readonly text?: string;
     readonly mentioned?: { readonly id?: string };
   }[];
-  readonly attachments?: readonly { readonly contentType?: string }[];
+  readonly attachments?: readonly {
+    readonly contentType?: string;
+    readonly contentUrl?: string;
+    readonly name?: string;
+  }[];
 }
 
 const messageKey = (conversationId: string, id: string) =>
@@ -65,11 +77,16 @@ export class SupportTeamsService extends ImChannelService {
     { at: number; member: TeamsMember | null }
   >();
   private lastMarkedAt = 0;
+  private readonly downloaded = new WeakMap<
+    Row,
+    { files: File[]; refused: RefusedImFile[] }
+  >();
 
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     runtime: () => LifecycleRuntime,
+    private readonly files: ServerFileRepositoryManager,
     private readonly endpoints: TeamsEndpoints,
     logger: ImLogger,
   ) {
@@ -346,9 +363,23 @@ export class SupportTeamsService extends ImChannelService {
           activity.text ?? '',
           mentions.map((mention) => mention.text ?? '').filter(Boolean),
         ),
+        serviceUrl,
+        files: (activity.attachments ?? [])
+          .filter(({ contentType }) =>
+            contentType?.toLowerCase().startsWith('image/'),
+          )
+          .map((file, index) => ({
+            url: file.contentUrl ?? '',
+            name:
+              file.name ??
+              `image-${id}-${index + 1}.${file.contentType?.split('/')[1] === 'jpeg' ? 'jpg' : (file.contentType?.split('/')[1] ?? 'png')}`,
+            mimeType: file.contentType,
+          })),
         // A message's own words can come along as an HTML attachment.
         fileCount: (activity.attachments ?? []).filter(
-          ({ contentType }) => !contentType?.startsWith('text/'),
+          ({ contentType }) =>
+            !contentType?.startsWith('text/') &&
+            !contentType?.toLowerCase().startsWith('image/'),
         ).length,
       }),
       mentions: null,
@@ -400,12 +431,62 @@ export class SupportTeamsService extends ImChannelService {
     return member?.name ?? null;
   }
 
-  protected wordsOf(_app: Row, message: Row, locale: unknown): Promise<string> {
-    const { text, fileCount } = JSON.parse(str(message.content)) as {
+  protected async wordsOf(
+    app: Row,
+    message: Row,
+    locale: unknown,
+  ): Promise<string> {
+    const {
+      text,
+      fileCount,
+      files = [],
+      serviceUrl,
+    } = JSON.parse(str(message.content)) as {
       text: string;
       fileCount: number;
+      files?: ChatFileRef[];
+      serviceUrl?: string;
     };
-    return Promise.resolve(teamsWords({ text, fileCount, locale }));
+    this.downloaded.set(
+      message,
+      await fetchChatFiles(
+        this.root(),
+        files,
+        async (ref, maxBytes) =>
+          new File(
+            [
+              new Uint8Array(
+                await this.gatewayOf(app).image(
+                  serviceUrl ?? '',
+                  ref.url,
+                  maxBytes,
+                ),
+              ),
+            ],
+            ref.name,
+            { type: ref.mimeType ?? 'image/png' },
+          ),
+      ),
+    );
+    return teamsWords({ text, fileCount, locale });
+  }
+
+  protected override fetchFiles(
+    _app: Row,
+    message: Row,
+  ): Promise<readonly File[]> {
+    return Promise.resolve(this.downloaded.get(message)?.files ?? []);
+  }
+  protected override refusedOf(message: Row): readonly RefusedImFile[] {
+    return this.downloaded.get(message)?.refused ?? [];
+  }
+  protected override storeFiles(
+    connection: DatabaseConnection,
+    app: Row,
+    files: readonly File[],
+    owner: { type: 'ticket' | 'ticketEntry'; id: string },
+  ): Promise<StoredImFiles> {
+    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected override isPermanent(error: unknown): boolean {

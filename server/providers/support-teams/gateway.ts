@@ -1,3 +1,4 @@
+import { readChatFile } from '../support-im/files.js';
 // Everything this application asks of Microsoft, in one place, over its documented REST API rather than an SDK: the Bot
 // Framework SDK is no longer maintained, its successors are built around their own web servers, and this needs four calls.
 // Microsoft has no outbound connection for Teams, so activities arrive at a public address and are proved by their token.
@@ -175,6 +176,30 @@ export class TeamsGateway {
       );
     }
     return (await response.json()) as T;
+  }
+
+  /** The bot token belongs only on a download under the signed activity's serviceUrl. Never follow redirects. */
+  async image(
+    serviceUrl: string,
+    url: string,
+    maxBytes: number,
+  ): Promise<Uint8Array> {
+    const base = new URL(`${this.assertServiceUrl(serviceUrl)}/`);
+    const target = new URL(url);
+    if (
+      target.origin !== base.origin ||
+      !target.pathname.startsWith(base.pathname) ||
+      target.username ||
+      target.password
+    )
+      throw new Error('FILE_NOT_FETCHED');
+    return readChatFile(
+      await this.request(target.href, {
+        headers: { authorization: `Bearer ${await this.signIn()}` },
+        redirect: 'error',
+      }),
+      maxBytes,
+    );
   }
 
   /**

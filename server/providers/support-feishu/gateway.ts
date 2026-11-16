@@ -75,8 +75,9 @@ export interface FeishuConnectionCallbacks {
   readonly onMessage: (event: FeishuMessageEvent) => Promise<void>;
   /** The bot was added to a group; only arrives where the app subscribed to it. */
   readonly onBotAdded: (chatId: string) => Promise<void>;
-  /** A group was disbanded; only arrives where the app subscribed to it. */
+  /** The bot was removed from a group; only arrives where the app subscribed to it. */
   readonly onBotRemoved: (chatId: string) => Promise<void>;
+  /** A group was disbanded; only arrives where the app subscribed to it. */
   readonly onDisbanded: (chatId: string) => Promise<void>;
   /**
    * A group's settings changed, its name among them, which is given when it is the name that changed; only arrives

@@ -1,7 +1,17 @@
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
+import {
+  fetchChatFiles,
+  replyFiles,
+  storeImFiles,
+  type RefusedImFile,
+  type StoredImFiles,
+  type ChatFileRef,
+} from '../support-im/files.js';
 import { ticketLabel } from '../../support/inbox.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import {
@@ -59,6 +69,11 @@ const displayName = (
 export class SupportDiscordService extends ImChannelService {
   readonly provider = 'discord';
   private gateway: { key: string; value: DiscordGateway } | null = null;
+  private readonly channelGuilds = new Map<string, string>();
+  private readonly downloaded = new WeakMap<
+    Row,
+    { files: File[]; refused: RefusedImFile[] }
+  >();
   private closeConnection: (() => void) | null = null;
   private readonly names = new Map<
     string,
@@ -69,6 +84,7 @@ export class SupportDiscordService extends ImChannelService {
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     runtime: () => LifecycleRuntime,
+    private readonly files: ServerFileRepositoryManager,
     private readonly options: DiscordOptions,
     logger: ImLogger,
   ) {
@@ -144,6 +160,7 @@ export class SupportDiscordService extends ImChannelService {
 
   disconnect(): void {
     this.closeConnection?.();
+    this.channelGuilds.clear();
     this.closeConnection = null;
     this.connection = { state: 'off', error: null };
   }
@@ -152,8 +169,14 @@ export class SupportDiscordService extends ImChannelService {
   async lifecycle(event: DiscordLifecycleEvent): Promise<void> {
     const app = await this.app();
     if (!app?.enabled) return;
+    if (event.type === 'GUILD_CREATE') {
+      for (const channel of event.channels ?? [])
+        this.channelGuilds.set(channel.id, event.id);
+      return;
+    }
     if (event.type === 'CHANNEL_DELETE') {
       await this.removeGroup(event.id);
+      this.channelGuilds.delete(event.id);
       return;
     }
     if (event.type === 'CHANNEL_UPDATE') {
@@ -179,23 +202,15 @@ export class SupportDiscordService extends ImChannelService {
       .execute();
     for (const group of groups) {
       const chatId = str(group.chatId);
-      try {
+      if (this.channelGuilds.get(chatId) !== event.id) continue;
+      if (event.type === 'GUILD_DELETE') {
+        // The event is authoritative. Unknown ownership is retained, never guessed from another guild's API errors.
+        await this.removeGroup(chatId);
+        this.channelGuilds.delete(chatId);
+      } else if (event.type === 'GUILD_UPDATE') {
         const channel = await gateway.channel(chatId);
-        if (
-          event.type === 'GUILD_UPDATE' &&
-          channel.guildId === event.id &&
-          channel.name
-        )
+        if (channel.name)
           await this.renameGroup(chatId, `${event.name} #${channel.name}`);
-      } catch (error) {
-        if (
-          event.type === 'GUILD_DELETE' &&
-          error instanceof DiscordApiError &&
-          [UNKNOWN_CHANNEL, '50001', '50013'].includes(error.code)
-        )
-          await this.removeGroup(chatId);
-        else if (!(error instanceof DiscordApiError)) throw error;
-        // An unreachable or rate-limited API is not evidence that the bot was removed.
       }
     }
   }
@@ -230,6 +245,7 @@ export class SupportDiscordService extends ImChannelService {
       chatId = threadOf ?? event.channel_id;
       root = threadOf ? event.channel_id : event.id;
     }
+    this.channelGuilds.set(chatId, event.guild_id);
     this.names.set(event.author.id, {
       at: Date.now(),
       name: displayName(event.author, event.member?.nick),
@@ -247,7 +263,12 @@ export class SupportDiscordService extends ImChannelService {
       messageType: String(event.type),
       content: JSON.stringify({
         text: event.content ?? '',
-        fileCount: event.attachments?.length ?? 0,
+        files: (event.attachments ?? []).map((file) => ({
+          url: file.url ?? '',
+          name: file.filename ?? 'attachment',
+          size: file.size,
+          mimeType: file.content_type,
+        })),
         names: Object.fromEntries(
           mentions.map((user) => [
             user.id,
@@ -275,39 +296,82 @@ export class SupportDiscordService extends ImChannelService {
 
   protected async send(
     app: Row,
-    target: { chatId: string; messageId: string; text: string; uuid: string },
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      uuid: string;
+      payload?: unknown;
+    },
   ): Promise<string> {
     const gateway = this.gatewayOf(app);
     const { text, uuid } = target;
-    // A notice answers one message where it was written; anything else belongs in the ticket's thread.
     const separator = target.messageId.indexOf(':');
-    if (separator !== -1)
-      return gateway.post({
-        channelId: target.messageId.slice(0, separator),
-        replyTo: target.messageId.slice(separator + 1),
-        text,
-        uuid,
+    const channelId =
+      separator !== -1
+        ? target.messageId.slice(0, separator)
+        : target.messageId;
+    const replyTo =
+      separator !== -1 ? target.messageId.slice(separator + 1) : undefined;
+    const post = async (
+      words: string,
+      key: string,
+      files?: readonly { filename: string; bytes: Uint8Array }[],
+    ) => {
+      const input = { channelId, text: words, uuid: key, replyTo, files };
+      try {
+        return await gateway.post(input);
+      } catch (error) {
+        if (
+          separator !== -1 ||
+          !(error instanceof DiscordApiError) ||
+          error.code !== UNKNOWN_CHANNEL
+        )
+          throw error;
+      }
+      await gateway.startThread({
+        channelId: target.chatId,
+        messageId: channelId,
+        name: await this.threadName(channelId),
       });
-    const channelId = target.messageId;
-    try {
-      return await gateway.post({ channelId, text, uuid });
-    } catch (error) {
-      if (!(error instanceof DiscordApiError) || error.code !== UNKNOWN_CHANNEL)
-        throw error;
+      return gateway.post(input);
+    };
+    const { files, missing } = await replyFiles(this.root(), target.payload);
+    let refused = missing;
+    let sent = '';
+    if (!files.length && text) sent = await post(text, uuid);
+    for (let index = 0; index < files.length; index += 10) {
+      const batch = files.slice(index, index + 10);
+      const words = index === 0 ? text : '';
+      const key = `${uuid}:${index}`;
+      try {
+        sent = await post(words, key, batch);
+      } catch (error) {
+        if (!(error instanceof DiscordApiError) || error.code === 'UNREACHABLE')
+          throw error;
+        refused += batch.length;
+        if (words) sent = await post(words, key);
+      }
     }
-    // Not a channel yet: the thread opens with the first thing said in it.
-    await gateway.startThread({
-      channelId: target.chatId,
-      messageId: channelId,
-      name: await this.threadName(channelId),
-    });
-    return gateway.post({ channelId, text, uuid });
+    if (refused)
+      sent = await post(
+        await imReply(
+          this.root(),
+          this.provider,
+          'filesNotSent',
+          scriptLanguage(text),
+          { count: refused },
+        ),
+        `${uuid}:files`,
+      );
+    return sent;
   }
 
   /** Discord has no organizations for a channel to be shared between, so every channel is external and a colleague is told by their role. */
   protected async groupDetails(app: Row, chatId: string) {
     const gateway = this.gatewayOf(app);
     const channel = await gateway.channel(chatId);
+    if (channel.guildId) this.channelGuilds.set(chatId, channel.guildId);
     const server = channel.guildId
       ? await gateway.guildName(channel.guildId).catch(() => null)
       : null;
@@ -335,21 +399,64 @@ export class SupportDiscordService extends ImChannelService {
     return name;
   }
 
-  protected wordsOf(app: Row, message: Row, locale: unknown): Promise<string> {
-    const { text, fileCount, names } = JSON.parse(str(message.content)) as {
+  protected async wordsOf(
+    app: Row,
+    message: Row,
+    locale: unknown,
+  ): Promise<string> {
+    const {
+      text,
+      fileCount,
+      names,
+      files = [],
+    } = JSON.parse(str(message.content)) as {
       text: string;
-      fileCount: number;
+      fileCount?: number;
+      files?: ChatFileRef[];
       names: Record<string, string>;
     };
-    return Promise.resolve(
-      discordWords({
-        text,
-        fileCount,
-        botUserId: str(app.botUserId) || null,
-        names,
-        locale,
-      }),
+    this.downloaded.set(
+      message,
+      await fetchChatFiles(
+        this.root(),
+        files,
+        async (ref, maxBytes) =>
+          new File(
+            [
+              new Uint8Array(
+                await this.gatewayOf(app).download(ref.url, maxBytes),
+              ),
+            ],
+            ref.name,
+            { type: ref.mimeType ?? 'application/octet-stream' },
+          ),
+      ),
     );
+    return discordWords({
+      text,
+      fileCount: fileCount ?? 0,
+      botUserId: str(app.botUserId) || null,
+      names,
+      locale,
+    });
+  }
+
+  protected override fetchFiles(
+    _app: Row,
+    message: Row,
+  ): Promise<readonly File[]> {
+    return Promise.resolve(this.downloaded.get(message)?.files ?? []);
+  }
+  protected override refusedOf(message: Row): readonly RefusedImFile[] {
+    return this.downloaded.get(message)?.refused ?? [];
+  }
+  protected override storeFiles(
+    connection: DatabaseConnection,
+    app: Row,
+    files: readonly File[],
+    owner: { type: 'ticket' | 'ticketEntry'; id: string },
+  ): Promise<StoredImFiles> {
+    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected override isPermanent(error: unknown): boolean {

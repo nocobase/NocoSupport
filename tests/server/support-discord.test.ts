@@ -1,3 +1,4 @@
+import { uploadSupportFile } from '../helpers/support-upload.js';
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
@@ -42,6 +43,7 @@ interface Posted {
   readonly nonce: string;
   readonly enforce_nonce: boolean;
   readonly allowed_mentions: unknown;
+  readonly rawFiles?: string;
   readonly message_reference?: { message_id: string };
 }
 const posted: Posted[] = [];
@@ -50,6 +52,7 @@ const channels = new Map<
   string,
   { name: string; type: number; guild_id: string; parent_id?: string }
 >();
+let rejectFiles = false;
 let postError: { status: number; code: number } | null = null;
 const channelErrors = new Map<string, { status: number; code: number }>();
 let snowflake = 200000000000000000n;
@@ -95,6 +98,7 @@ beforeAll(async () => {
         [5, 'CHANNEL_DELETE', 'deleted'],
         [6, 'GUILD_UPDATE', 'renamed'],
         [7, 'GUILD_DELETE', 'removed'],
+        [8, 'GUILD_CREATE', 'created'],
       ])
         client.send(
           JSON.stringify({
@@ -125,7 +129,18 @@ beforeAll(async () => {
       const refuse = (status: number, code: number) => {
         answer({ code, message: `refused ${code}` }, status);
       };
-      const body = (raw ? JSON.parse(raw) : {}) as Record<string, any>;
+      const multipart = request.headers['content-type']?.startsWith(
+        'multipart/form-data',
+      );
+      const encoded = multipart
+        ? /name="payload_json"[^\r]*\r\n\r\n([^\r]+)/.exec(raw)?.[1]
+        : raw;
+      const body = (encoded ? JSON.parse(encoded) : {}) as Record<string, any>;
+      if (path === 'download/photo.png') {
+        response.setHeader('content-type', 'image/png');
+        response.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        return;
+      }
       if (
         token !== GOOD_TOKEN &&
         token !== NO_INTENT_TOKEN &&
@@ -178,6 +193,10 @@ beforeAll(async () => {
         return;
       }
       if (parts[0] === 'channels' && parts[2] === 'messages') {
+        if (multipart && rejectFiles) {
+          refuse(403, 50013);
+          return;
+        }
         if (parts[4] === 'threads') {
           if (channels.has(parts[3])) {
             refuse(400, 160004);
@@ -205,7 +224,11 @@ beforeAll(async () => {
           refuse(postError.status, postError.code);
           return;
         }
-        posted.push({ ...body, channel: parts[1] } as Posted);
+        posted.push({
+          rawFiles: multipart ? raw : undefined,
+          ...body,
+          channel: parts[1],
+        } as Posted);
         answer({ id: nextId(), channel_id: parts[1] });
         return;
       }
@@ -229,6 +252,7 @@ afterAll(async () => {
 beforeEach(() => {
   postError = null;
   channelErrors.clear();
+  rejectFiles = false;
 });
 
 const test = createAppTest({
@@ -610,7 +634,7 @@ test('a thread continues its ticket both ways, safely, and a colleague by role i
     mentions: [
       { id: COLLEAGUE, username: 'pat', member: { nick: 'Pat Nick' } },
     ],
-    attachments: [{ id: 'A1' }],
+    attachments: [{ filename: 'A1' }],
   });
   const customer = (await entries()).find(
     (entry) => entry.type === 'customerMessage',
@@ -618,8 +642,13 @@ test('a thread continues its ticket both ways, safely, and a colleague by role i
   // The ticket's own contact, so unsigned.
   expect(customer.content).toMatch(/^ask @Pat Nick :wave: in #channel/u);
   expect(customer.content).toContain('ask @Pat Nick :wave: in #channel');
-  // Written for the team, in its working language (Chinese unless set otherwise).
-  expect(customer.content).toContain('附件未同步');
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .refusedFiles,
+  ).toContainEqual({
+    entryId: customer.id,
+    files: [{ name: 'A1', reason: 'FILE_NOT_FETCHED' }],
+  });
 
   // Words in the channel outside the thread are not the ticket's.
   const count = (await entries()).length;
@@ -744,12 +773,13 @@ test('the Gateway connection comes up, hands over messages and lifecycle events,
   await ready.promise;
   await expect.poll(() => events.length).toBe(1);
   expect(events[0].content).toBe('delivered');
-  await expect.poll(() => lifecycle.length).toBe(4);
+  await expect.poll(() => lifecycle.length).toBe(5);
   expect(lifecycle.map(({ type }) => type)).toEqual([
     'CHANNEL_UPDATE',
     'CHANNEL_DELETE',
     'GUILD_UPDATE',
     'GUILD_DELETE',
+    'GUILD_CREATE',
   ]);
   close();
 
@@ -790,10 +820,16 @@ test('channel and server lifecycle changes keep tickets and stop replies to remo
     unavailable: true,
   });
   expect(await w.group()).toBeDefined();
-  channelErrors.set(w.channel, { status: 503, code: 0 });
-  await w.service.lifecycle({ type: 'GUILD_DELETE', id: GUILD });
+  channelErrors.set(other, { status: 403, code: 50001 });
+  await w.service.lifecycle({ type: 'GUILD_DELETE', id: 'unrelated-server' });
   expect(await w.group()).toBeDefined();
-  channelErrors.set(w.channel, { status: 403, code: 50001 });
+  // A fresh Gateway snapshot restores ownership after a reconnect, without persisting new fields.
+  w.service.disconnect();
+  await w.service.lifecycle({
+    type: 'GUILD_CREATE',
+    id: GUILD,
+    channels: [{ id: w.channel }],
+  });
   await w.service.lifecycle({ type: 'GUILD_DELETE', id: GUILD });
   expect(await w.group()).toBeUndefined();
   const groups = (await send(w.lead, 'GET', '/supportDiscord/groups')).body
@@ -816,4 +852,87 @@ test('channel and server lifecycle changes keep tickets and stop replies to remo
     (await send(w.lead, 'GET', '/supportDiscord/groups')).body.data,
   ).toEqual(beforeDelete.filter(({ chatId }) => chatId !== other));
   await w.service.lifecycle({ type: 'CHANNEL_DELETE', id: other });
+});
+
+test('Discord stores incoming files and sends replies with attachments, counting oversized and refused files', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, w.channel, root);
+  const incoming = await w.say('screenshot', {
+    channel_id: root,
+    attachments: [
+      {
+        url: `${api}/v10/download/photo.png`,
+        filename: 'photo.png',
+        content_type: 'image/png',
+        size: 4,
+      },
+      {
+        url: 'https://evil.example.test/private',
+        filename: 'bad.png',
+        content_type: 'image/png',
+        size: 4,
+      },
+      {
+        url: `${api}/v10/download/photo.png`,
+        filename: 'large.png',
+        content_type: 'image/png',
+        size: 1024 * 1024 * 1024,
+      },
+    ],
+  });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .select(['entryId', 'refusedFiles'])
+    .where('messageId', '=', `${root}:${incoming}`)
+    .executeTakeFirstOrThrow();
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select('filename')
+      .where('ownerId', '=', message.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'photo.png' }]);
+  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+    { name: 'bad.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'large.png', reason: 'FILE_TOO_LARGE' },
+  ]);
+  const file = await uploadSupportFile(
+    w.lead,
+    'guide.txt',
+    new TextEncoder().encode('steps'),
+    'text/plain',
+  );
+  const reply = () =>
+    send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      content: 'read this',
+      fileIds: [file],
+    });
+  expect((await reply()).status).toBe(201);
+  await w.service.drain();
+  expect(posted.at(-1)?.rawFiles).toContain('guide.txt');
+  expect(posted.at(-1)?.rawFiles).toContain('steps');
+  postError = { status: 403, code: 50013 };
+  // Refuse multipart only, so the fallback words and missing-file note can still go.
+  rejectFiles = true;
+  postError = null;
+  await reply();
+  await w.service.drain();
+  expect(posted.at(-1)?.content).toContain('1');
+  expect(posted.at(-1)?.content).toMatch(/not sent|未发出/);
+  rejectFiles = false;
+  await connection.query
+    .updateTable('supportFiles')
+    .set({ size: 11 * 1024 * 1024 })
+    .where('id', '=', file)
+    .execute();
+  await reply();
+  await w.service.drain();
+  expect(posted.at(-1)?.rawFiles).toBeUndefined();
+  expect(posted.at(-1)?.content).toContain('1');
 });

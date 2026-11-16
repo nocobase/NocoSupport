@@ -1,3 +1,4 @@
+import { uploadSupportFile } from '../helpers/support-upload.js';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
@@ -28,6 +29,9 @@ interface Sent {
   readonly text: string;
 }
 const sent: Sent[] = [];
+const sentMedia: Record<string, any>[] = [];
+let mediaError = false;
+const mediaUploads: string[] = [];
 const sentTemplates: Record<string, any>[] = [];
 const WABA = '2000000002';
 const META_TEMPLATES = [
@@ -142,6 +146,15 @@ beforeAll(async () => {
         );
         return;
       }
+      if (path === `/${NUMBER}/media`) {
+        mediaUploads.push(raw);
+        if (mediaError) {
+          answer(400, { error: { code: 131053 } });
+          return;
+        }
+        answer(200, { id: 'uploaded-media' });
+        return;
+      }
       if (path === `/${NUMBER}/messages`) {
         if (sendError) {
           answer(sendError.status, { error: { code: sendError.code } });
@@ -156,6 +169,13 @@ beforeAll(async () => {
           sentTemplates.push(body);
           answer(200, {
             messages: [{ id: `wamid.tpl.${sentTemplates.length}` }],
+          });
+          return;
+        }
+        if (body.type === 'image' || body.type === 'document') {
+          sentMedia.push(body);
+          answer(200, {
+            messages: [{ id: `wamid.media.${sentMedia.length}` }],
           });
           return;
         }
@@ -184,6 +204,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   sendError = null;
+  mediaError = false;
 });
 
 const test = createAppTest({
@@ -980,4 +1001,65 @@ test('templates come from Meta; only approved utility ones go out from a ticket,
     },
   );
   expect(notHere.body.error.reason).toBe('TEMPLATE_WHATSAPP_ONLY');
+});
+
+test('WhatsApp sends images and documents, reports refused and oversized files, and respects the reply window', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const incoming = textMessage(w.waId, 'files please');
+  await w.deliver(delivery([incoming]));
+  const { ticketId } = await messageRow(connection, incoming.id);
+  const image = await uploadSupportFile(w.lead, 'photo.png', PNG, 'image/png');
+  const document = await uploadSupportFile(
+    w.lead,
+    'guide.txt',
+    new TextEncoder().encode('instructions'),
+    'text/plain',
+  );
+  const reply = (fileIds: string[]) =>
+    send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      content: 'your files',
+      fileIds,
+    });
+  expect((await reply([image, document])).status).toBe(201);
+  const before = sentMedia.length;
+  await w.service.drain();
+  expect(sentMedia.slice(before).map(({ type }) => type)).toEqual([
+    'image',
+    'document',
+  ]);
+  expect(mediaUploads.at(-1)).toContain('guide.txt');
+  mediaError = true;
+  await reply([image]);
+  await w.service.drain();
+  expect(sent.at(-1)?.text).toMatch(
+    /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
+  );
+  mediaError = false;
+  await connection.query
+    .updateTable('supportFiles')
+    .set({ size: 101 * 1024 * 1024 })
+    .where('id', '=', image)
+    .execute();
+  const uploadsBefore = mediaUploads.length;
+  await reply([image]);
+  await w.service.drain();
+  expect(mediaUploads.length).toBe(uploadsBefore);
+  expect(sent.at(-1)?.text).toContain('1');
+  sendError = { status: 400, code: 131047 };
+  await reply([document]);
+  await w.service.drain();
+  const failed = await connection.query
+    .selectFrom('supportImDeliveries')
+    .select(['state', 'lastError'])
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .orderBy('createdAt', 'desc')
+    .executeTakeFirstOrThrow();
+  expect(failed).toMatchObject({ state: 'failed', lastError: 'meta_131047' });
+  expect(mediaUploads.length).toBe(uploadsBefore);
 });

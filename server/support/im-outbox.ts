@@ -17,6 +17,9 @@ export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
  */
 const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   feishu: 30 * 1024 * 1024,
+  discord: 10 * 1024 * 1024,
+  whatsapp: 100 * 1024 * 1024,
+  wechat: 20 * 1024 * 1024,
   // Slack takes files up to 1 GB; the upload policy holds a reply's files to far less.
   slack: 1024 * 1024 * 1024,
 };

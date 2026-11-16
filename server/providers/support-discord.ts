@@ -1,3 +1,4 @@
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -38,6 +39,7 @@ export default class SupportDiscordProvider extends ServiceProvider<Application>
           this.app.container.resolve(databaseManagerToken),
           this.app.container.resolve(secretsServiceToken),
           () => this.app.container.resolve(lifecycleRuntimeToken),
+          this.app.container.resolve(serverFileRepositoryManagerToken),
           {
             apiUrl: this.app.config.get<string>('supportDiscord.apiUrl'),
             gateway:

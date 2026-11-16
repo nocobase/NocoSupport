@@ -20,6 +20,7 @@ import {
   type APIUser,
 } from 'discord-api-types/v10';
 
+import { readChatFile } from '../support-im/files.js';
 import { splitMessage } from './content.js';
 
 export const DISCORD_UNREACHABLE = 'UNREACHABLE';
@@ -39,7 +40,8 @@ const PERMISSIONS =
   PermissionFlagsBits.SendMessages |
   PermissionFlagsBits.CreatePublicThreads |
   PermissionFlagsBits.SendMessagesInThreads |
-  PermissionFlagsBits.ReadMessageHistory;
+  PermissionFlagsBits.ReadMessageHistory |
+  PermissionFlagsBits.AttachFiles;
 const THREAD_TYPES: readonly number[] = [
   ChannelType.AnnouncementThread,
   ChannelType.PublicThread,
@@ -95,10 +97,20 @@ export interface DiscordMessageEvent {
   readonly webhook_id?: string;
   readonly content?: string;
   readonly mentions?: readonly DiscordUser[];
-  readonly attachments?: readonly unknown[];
+  readonly attachments?: readonly {
+    readonly url?: string;
+    readonly filename?: string;
+    readonly content_type?: string;
+    readonly size?: number;
+  }[];
 }
 
 export type DiscordLifecycleEvent =
+  | {
+      readonly type: 'GUILD_CREATE';
+      readonly id: string;
+      readonly channels?: readonly { readonly id: string }[];
+    }
   | { readonly type: 'CHANNEL_UPDATE' | 'CHANNEL_DELETE'; readonly id: string }
   | {
       readonly type: 'GUILD_UPDATE';
@@ -123,7 +135,7 @@ export class DiscordGateway {
 
   constructor(
     private readonly token: string,
-    apiUrl: string | undefined,
+    private readonly apiUrl: string | undefined,
   ) {
     // The service retries on its own schedule, so one rate limit never holds up a whole run.
     this.rest = new REST({
@@ -234,11 +246,21 @@ export class DiscordGateway {
     readonly text: string;
     readonly uuid: string;
     readonly replyTo?: string;
+    readonly files?: readonly { filename: string; bytes: Uint8Array }[];
   }): Promise<string> {
     let sent = '';
-    for (const [index, content] of splitMessage(input.text).entries()) {
+    const parts = splitMessage(input.text);
+    for (const [index, content] of parts.entries()) {
       const message = await this.call<APIMessage>(() =>
         this.rest.post(Routes.channelMessages(input.channelId), {
+          ...(index === parts.length - 1 && input.files?.length
+            ? {
+                files: input.files.map((file) => ({
+                  name: file.filename,
+                  data: Buffer.from(file.bytes),
+                })),
+              }
+            : {}),
           body: {
             content,
             nonce: createHash('sha256')
@@ -263,6 +285,26 @@ export class DiscordGateway {
     return sent;
   }
 
+  async download(url: string, maxBytes: number): Promise<Uint8Array> {
+    const parsed = new URL(url);
+    const local = this.apiUrl && parsed.origin === new URL(this.apiUrl).origin;
+    if (
+      !local &&
+      (parsed.protocol !== 'https:' ||
+        !['cdn.discordapp.com', 'media.discordapp.net'].includes(
+          parsed.hostname,
+        ))
+    )
+      throw new Error('FILE_NOT_FETCHED');
+    return readChatFile(
+      await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      }),
+      maxBytes,
+    );
+  }
+
   /** Opens the Gateway connection; what it answers closes it. Discord does not send a missed event again. */
   connect(callbacks: DiscordConnectionCallbacks): () => void {
     const manager = new WebSocketManager({
@@ -282,6 +324,7 @@ export class DiscordGateway {
           .catch(failed);
       else if (
         [
+          GatewayDispatchEvents.GuildCreate,
           GatewayDispatchEvents.ChannelUpdate,
           GatewayDispatchEvents.ChannelDelete,
           GatewayDispatchEvents.GuildUpdate,
