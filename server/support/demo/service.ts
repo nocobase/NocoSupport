@@ -90,7 +90,7 @@ export interface SupportDemoDependencies {
   readonly studioConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
-  /** The account and connection of the demo's Feishu channel, made where there is none (`DemoImportContext`). */
+  /** The service account for the demo's Slack channel. */
   readonly slackAccount?: () => Promise<string | null>;
   readonly slackConnection?: (
     connection: DatabaseConnection,

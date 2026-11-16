@@ -158,7 +158,11 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
           });
       const botToken = input.botToken ?? service.open(str(existing?.botToken));
       const appToken = input.appToken ?? service.open(str(existing?.appToken));
-      const gateway = service.gatewayFor({ botToken, appToken });
+      const gateway = service.gatewayFor(
+        { botToken, appToken },
+        existing?.botName ? str(existing.botName) : undefined,
+        existing?.teamName ? str(existing.teamName) : undefined,
+      );
       let bot: Awaited<ReturnType<typeof gateway.bot>>;
       try {
         bot = await gateway.bot();

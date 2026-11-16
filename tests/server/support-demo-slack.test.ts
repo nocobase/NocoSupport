@@ -139,6 +139,17 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     teamName: zhCN.slack.teamName,
     connection: { state: 'connected' },
   });
+  const emptyTokenSave = await send(admin, 'PUT', '/supportSlack', {
+    enabled: true,
+  });
+  expect(emptyTokenSave.status).toBe(200);
+  expect(emptyTokenSave.body.data).toMatchObject({
+    configured: true,
+    enabled: true,
+    botName: zhCN.slack.botName,
+    teamName: zhCN.slack.teamName,
+    connection: { state: 'connected' },
+  });
   // Every demo gateway method is local; even its download refusal never asks Slack.
   const gateway = slack.gatewayFor(
     { botToken: DEMO_SLACK_BOT_TOKEN, appToken: 'unused' },
