@@ -107,9 +107,14 @@ export class TeamsGraph {
     return this.token;
   }
 
+  /** Delivery paths propagate temporary token failures instead of treating them as denied consent. */
+  async hasConsent(): Promise<boolean> {
+    return (await this.signIn()).selected;
+  }
+
   async consent(): Promise<FileConsent> {
     try {
-      return (await this.signIn()).selected ? 'consented' : 'notGranted';
+      return (await this.hasConsent()) ? 'consented' : 'notGranted';
     } catch {
       return 'unavailable';
     }

@@ -109,7 +109,7 @@ const enUS = {
       filePackage:
         'Existing apps: download this updated package, update the app in Teams and have the team owner accept File.Read.Group. Install it in the supported shared/private channel too. Test receiving and sending a file in each channel; tenant consent alone does not prove site or RSC access. To revoke, remove the site grant or withdraw Sites.Selected consent.',
       package:
-        'Download the app package below, upload it to Teams and add it to a team, then mention the bot in a channel and bind the channel to a company and a default contact.',
+        'Download the app package below, upload it to Teams and add it to a team. The selected channel appears for company binding before anyone writes; other channels appear on their first mention of the bot.',
     },
     wechat: {
       api: 'In WeCom’s admin console{link}, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect. WeCom’s own reception rules stop applying to those accounts.',
@@ -651,7 +651,7 @@ const enUS = {
       'Sites.Selected consent, a write grant on each channel’s site, and File.Read.Group in the installed app are all required. A successful file transfer verifies that operation only. See the setup steps above; shared and private channels use their own sites.',
     package: 'Teams app',
     packageHint:
-      'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time.',
+      'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time. The updated package also requests File.Read.Group to locate channel folders; selected-site file access is authorized separately in the setup steps.',
     download: 'Download the app package',
     groups: 'Channels',
     bind: 'Bind',

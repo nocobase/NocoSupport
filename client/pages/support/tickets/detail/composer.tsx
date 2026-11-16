@@ -1065,7 +1065,7 @@ export function Composer({
 /** Feishu's rich text holds an image of up to 10 MB in a type it shows; anything else follows the reply on its own. */
 const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
 /**
- * What each chat takes from a reply, as the server sends it (`server/support/im-outbox.ts`): the largest file, and for
+ * What each chat takes from a reply, as the server sends it (`server/support/im-outbox.ts`): the largest file.
  * Teams uses Graph for documents and inline activities for small images. Other chats use their own file limits.
  */
 const CHAT_FILES: Readonly<

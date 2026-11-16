@@ -48,6 +48,7 @@ let teamName = 'Acme team';
 const teamChannels = new Map<string, string>();
 
 let graphRoles: string[] = [];
+let graphTokenError = false;
 let graphDenied = false;
 let sharesDenied = false;
 let loseUploadReply = false;
@@ -108,6 +109,13 @@ beforeAll(async () => {
         signIns.push({ url, body });
         if (body.get('client_secret') !== SECRET) {
           answer({ error: 'invalid_client', error_codes: [7000215] }, 401);
+          return;
+        }
+        if (
+          graphTokenError &&
+          body.get('scope') === 'https://graph.microsoft.com/.default'
+        ) {
+          answer({ error: 'temporarily_unavailable' }, 503);
           return;
         }
         answer({
@@ -311,6 +319,7 @@ beforeEach(() => {
   teamName = 'Acme team';
   teamChannels.clear();
   graphRoles = [];
+  graphTokenError = false;
   graphDenied = false;
   sharesDenied = false;
   loseUploadReply = false;
@@ -1528,4 +1537,55 @@ test('Teams without Selected consent makes no Graph data calls and reports chann
         body.get('scope') === 'https://graph.microsoft.com/.default',
     ),
   ).toBe(true);
+});
+
+test('Teams retries a temporary Graph sign-in failure instead of counting the document as refused', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  graphTokenError = true;
+  const w = await world(testApp, app);
+  expect(
+    (await send(w.lead, 'GET', '/supportTeams')).body.data.fileConsent,
+  ).toBe('unavailable');
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const fileId = await uploadSupportFile(
+    w.lead,
+    'token-retry.txt',
+    new TextEncoder().encode('retry'),
+    'text/plain',
+  );
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'token retry body',
+    fileIds: [fileId],
+  });
+  const before = posted.length;
+  await w.service().drain();
+  const pending = await connection.query
+    .selectFrom('supportImDeliveries')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .executeTakeFirstOrThrow();
+  expect(pending).toMatchObject({
+    state: 'pending',
+    lastError: 'GRAPH_SIGN_IN_FAILED',
+  });
+  expect(JSON.parse(String(pending.payload)).teamsProgress.refused).toEqual([]);
+  graphTokenError = false;
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('id', '=', pending.id)
+    .execute();
+  await w.service().drain();
+  expect(posted.slice(before).map(({ text }) => text)).toEqual([
+    'token retry body',
+    expect.stringContaining('[token-retry.txt]('),
+  ]);
+  expect(uploadAttempts).toHaveLength(1);
 });

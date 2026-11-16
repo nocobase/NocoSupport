@@ -499,7 +499,7 @@ export class SupportTeamsService extends ImChannelService {
           });
         } else {
           const graph = this.graphOf(app);
-          if ((await graph.consent()) !== 'consented')
+          if (!(await graph.hasConsent()))
             throw new TeamsApiError(
               403,
               'SITES_SELECTED_REQUIRED',
@@ -617,7 +617,7 @@ export class SupportTeamsService extends ImChannelService {
     if (
       content.fileCount &&
       content.graph?.teamId &&
-      (await graph.consent()) === 'consented'
+      (await graph.hasConsent())
     ) {
       try {
         const teamId =
