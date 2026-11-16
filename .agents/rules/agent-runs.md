@@ -63,9 +63,14 @@ pnpm nocobase app eval-grouping --runs 3
 pnpm nocobase app eval-reply-review --runs 3
 pnpm nocobase app eval-insight --runs 3
 pnpm nocobase app eval-next-step --runs 3
+pnpm nocobase app eval-summary --runs 3
+pnpm nocobase app eval-reply-draft --runs 3
+pnpm nocobase app eval-assistant --runs 3
 ```
 
 `ai/evals/ticket-triage.json` compares the end result rather than the words, and a case passes only if every attempt does. It calls the real model and is charged, so it is not part of the test suite. Add a case for each mistake found in use.
+
+The summary, staff draft and assistant evals follow the same gate. Summary fixtures use a disposable in-memory database and the real `summaryRequest`, including settled task notes and approval decisions. Draft fixtures provide fixed knowledge sources to `draftRequest`; they do not evaluate retrieval. The assistant eval resolves the registered `support-ticket` system prompt and supplies fixed tool results in a single turn; it executes no tools and does not test tool choice, authorization or multi-turn behavior. Fixtures with `aiState` test understanding of supplied context, not whether the application loads that state. See `ai/evals/README.md` for reproducible before/after commands and report fields.
 
 ## Adding a capability
 
