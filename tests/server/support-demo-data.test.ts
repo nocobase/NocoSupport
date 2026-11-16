@@ -26,6 +26,7 @@ import {
   INTERNAL_SPACE,
 } from '../../server/support/knowledge-spaces.js';
 import { DEMO_LOGOS } from '../../server/support/demo/logos.js';
+import { demoAgentBackground } from '../../server/support/demo/content/agent-background/index.js';
 
 // Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
 const test = createAppTest({
@@ -211,6 +212,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(present.error).toBeNull();
   expect(present.status).toBe('present');
   expect(present.language).toBe('zh-CN');
+  const agentSetting = (await send(lead, 'GET', '/supportSettings/agent')).body
+    .data;
+  expect(agentSetting.values.background).toBe(demoAgentBackground['zh-CN']);
+  expect(agentSetting.updatedById).toBe(lead.user.id);
   expect(present.counts).toEqual({
     services: zhCN.services.length,
     tags: zhCN.tags.length,
@@ -1182,6 +1187,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const cleared = (await send(lead, 'GET', '/demoData')).body.data;
   expect(cleared.error).toBeNull();
   expect(cleared.status).toBe('none');
+  expect(
+    (await send(lead, 'GET', '/supportSettings/agent')).body.data.values
+      .background,
+  ).toBe('');
   expect(cleared.counts.companies).toBe(0);
   // The web form it opened is closed again, and what it brought in is gone.
   expect(

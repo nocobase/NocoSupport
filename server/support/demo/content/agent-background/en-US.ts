@@ -1,0 +1,5 @@
+export default `NocoBase's support team helps customers using NocoBase. NocoBase 3 includes Core, the application foundation, and Studio, the collaboration platform; agents build and maintain applications as code. Some customers still use NocoBase 2. Confirm the product, version, and Community, Professional, or Enterprise edition before advising, since the two generations have different development approaches.
+
+The three services in this demo are Enterprise priority support, available 24/7; Professional technical support on workdays; and Community consultation with no response or resolution targets. Check the customer's current service entitlement before making commitments about scope or timing.
+
+Prices, licensing, refunds, and other policies are governed by the official NocoBase website at https://www.nocobase.com/. Seek approval for exceptions rather than promising discounts, refunds, or extensions. Base technical advice on the official documentation for the customer's version and known facts; ask for environment details and reproduction steps when needed.`;

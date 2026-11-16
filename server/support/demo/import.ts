@@ -94,6 +94,7 @@ import {
   recordSent,
 } from './mail.js';
 import { importFormRequests, openDemoWebForm } from './web-form.js';
+import { importAgentBackground } from './agent-background.js';
 import {
   DEMO_EMAIL_DOMAIN,
   isDemoEmail,
@@ -259,6 +260,8 @@ export interface DemoAccount {
 
 export interface DemoImportContext {
   readonly database: DatabaseManager;
+  /** The person importing, named on the new Agent settings version. */
+  readonly actorId: string;
   /** The lifecycles on the story's clock (`createClockedLifecycleRuntime`); `setClock` moves it. */
   readonly runtime: LifecycleRuntime;
   readonly setClock: (at: Date) => void;
@@ -362,6 +365,16 @@ export async function importDemo(
     database: yieldingBetweenTransactions(input.database),
   };
   const { database, content } = context;
+  const background = await importAgentBackground(
+    database.connection(),
+    content.language,
+    context.actorId,
+  );
+  if (background === 'stale')
+    context.warn(
+      'The demo Agent background was not saved: settings changed.',
+      {},
+    );
   const staff = await createStaff(context);
   // Without an administrator to give them to, their tickets go to the demo's supervisor.
   const admin = await findAdministrator(context);
