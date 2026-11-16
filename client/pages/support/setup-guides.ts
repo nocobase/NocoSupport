@@ -19,6 +19,8 @@ const steps = (
         readonly copy?: readonly (
           string | { readonly value: string; readonly note: string }
         )[];
+        /** A text to paste whole, its copy button named by `setupGuide.<name>.<label>`. */
+        readonly block?: { readonly value: string; readonly label: string };
       }
   )[],
 ): SetupStep[] =>
@@ -36,6 +38,14 @@ const steps = (
       text: t(`setupGuide.${name}.${step.key}`),
       ...(step.link ? { link: step.link } : {}),
       ...(copy ? { copy } : {}),
+      ...(step.block
+        ? {
+            block: {
+              value: step.block.value,
+              label: t(`setupGuide.${name}.${step.block.label}`),
+            },
+          }
+        : {}),
     };
   });
 
@@ -92,30 +102,51 @@ export function feishuGroupSteps(t: Translate): SetupGroup[] {
   ];
 }
 
+/**
+ * The Slack app as one manifest, pasted when it is created: Socket Mode, so no public address is needed, and the bot's
+ * scopes and events. The history scopes and the message events let a customer reply in a ticket's thread without
+ * mentioning the bot; the channel and user reads name the channel and who wrote. docs/support-slack.md lists the same.
+ */
+export const SLACK_MANIFEST = JSON.stringify(
+  {
+    display_information: { name: 'NocoSupport' },
+    features: {
+      bot_user: { display_name: 'NocoSupport', always_online: true },
+    },
+    oauth_config: {
+      scopes: {
+        bot: [
+          'app_mentions:read',
+          'chat:write',
+          'channels:read',
+          'groups:read',
+          'users:read',
+          'channels:history',
+          'groups:history',
+        ],
+      },
+    },
+    settings: {
+      event_subscriptions: {
+        bot_events: ['app_mention', 'message.channels', 'message.groups'],
+      },
+      socket_mode_enabled: true,
+      org_deploy_enabled: false,
+      token_rotation_enabled: false,
+    },
+  },
+  null,
+  2,
+);
+
 export function slackSteps(t: Translate): SetupStep[] {
   return steps(t, 'slack', [
-    { key: 'create', link: 'https://api.slack.com/apps' },
-    { key: 'socket', copy: ['connections:write'] },
     {
-      key: 'scopes',
-      copy: [
-        'app_mentions:read',
-        'chat:write',
-        'channels:read',
-        'groups:read',
-        'users:read',
-      ],
+      key: 'create',
+      link: 'https://api.slack.com/apps',
+      block: { value: SLACK_MANIFEST, label: 'manifest' },
     },
-    { key: 'events', copy: ['app_mention'] },
-    {
-      key: 'threads',
-      copy: [
-        'channels:history',
-        'groups:history',
-        'message.channels',
-        'message.groups',
-      ],
-    },
+    { key: 'appToken', copy: ['connections:write'] },
     'install',
     'channel',
   ]);

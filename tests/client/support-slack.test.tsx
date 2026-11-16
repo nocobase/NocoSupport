@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketImChannel } from '../../client/pages/support/im-channel/group-name.js';
 import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
+import { SLACK_MANIFEST } from '../../client/pages/support/setup-guides.js';
 import SlackPage from '../../client/pages/support/slack/index.js';
 import {
   apiError,
@@ -95,6 +96,47 @@ it('asks for both tokens before connecting, and sends what was typed', async () 
   expect(
     api.mock.calls.find(([call]) => call.method === 'PUT')![0].json,
   ).toEqual({ botToken: 'xoxb-1', appToken: 'xapp-1', enabled: true });
+});
+
+it('sets the app up from one manifest pasted on Slack, with Socket Mode and every scope and event the bot needs', async () => {
+  const manifest = JSON.parse(SLACK_MANIFEST) as {
+    oauth_config: { scopes: { bot: string[] } };
+    settings: {
+      socket_mode_enabled: boolean;
+      event_subscriptions: { bot_events: string[] };
+    };
+  };
+  expect(manifest.settings.socket_mode_enabled).toBe(true);
+  expect(manifest.oauth_config.scopes.bot.toSorted()).toEqual(
+    [
+      'app_mentions:read',
+      'channels:history',
+      'channels:read',
+      'chat:write',
+      'groups:history',
+      'groups:read',
+      'users:read',
+    ].toSorted(),
+  );
+  expect(manifest.settings.event_subscriptions.bot_events.toSorted()).toEqual(
+    ['app_mention', 'message.channels', 'message.groups'].toSorted(),
+  );
+
+  // Not yet connected, the steps stand open with the manifest to copy, and the app-level token's one scope.
+  await setup(manager, unset, []);
+  expect(
+    await screen.findByText((_, element) =>
+      Boolean(
+        element?.tagName === 'PRE' && element.textContent === SLACK_MANIFEST,
+      ),
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Copy the manifest' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Copy connections:write' }),
+  ).toBeInTheDocument();
 });
 
 it('keeps saved tokens unless new ones are typed, and says which one Slack refused', async () => {

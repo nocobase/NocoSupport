@@ -52,16 +52,12 @@ const enUS = {
     },
     slack: {
       create:
-        'On Slack’s app page{link}, choose Create New App, then a blank app (From scratch on older screens), with a name and the workspace.',
-      socket:
-        'Under Socket Mode, enable it and generate an app-level token with this scope when asked (it is also under Basic Information → App-Level Tokens). The token starting with xapp- is the App-Level Token below.',
-      scopes: 'Under OAuth & Permissions, add these Bot Token Scopes.',
-      events:
-        'Under Event Subscriptions, turn events on and subscribe to this bot event.',
-      threads:
-        'Add these two scopes and two events too: without them Slack sends only messages that mention the bot, so a customer replying in a ticket’s thread is not heard unless they mention it. The app then receives every message in its channels; this application stores only those belonging to a ticket.',
+        'On Slack’s app page{link}, choose Create an App, then Paste a manifest under From scratch, clear the sample already in the box, paste the whole manifest below (JSON or YAML both take it), then pick the workspace (it cannot be changed later) and choose Next. Under Review your app, check that What it can do in Slack lists 7 and What it can respond to in Slack lists 3, then choose Create. It turns on Socket Mode and adds the scopes and events the bot needs, so a customer replying in a ticket’s thread is heard without mentioning it. The app receives every message in its channels; this application stores only those belonging to a ticket.',
+      manifest: 'the manifest',
+      appToken:
+        'Under Basic Information → App-Level Tokens, choose Generate Token and Scopes, add this scope and generate it. The token starting with xapp- is the App-Level Token below.',
       install:
-        'Under OAuth & Permissions, choose Install to Workspace (reinstall after changing scopes). The token starting with xoxb- under OAuth Tokens is the Bot Token below; enter it with the App-Level Token and save.',
+        'Under Install App, choose Install to Workspace and allow it (reinstall after changing scopes). The Bot User OAuth Token, starting with xoxb-, is the Bot Token below; enter it with the App-Level Token and save.',
       channel:
         'Invite the bot to a channel and mention it. The channel then appears under Service > Channels > Slack channels: bind it to a company and a default contact.',
     },

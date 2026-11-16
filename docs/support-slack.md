@@ -11,11 +11,12 @@ Customers open and follow tickets from a Slack channel, Slack Connect channels s
 
 ## Setting it up
 
-1. At api.slack.com, create an app and install it to your workspace.
-2. Turn on Socket Mode and generate an app-level token with `connections:write`.
-3. Give the bot token `app_mentions:read`, `chat:write`, `channels:read`, `groups:read` and `users:read`, and subscribe to the `app_mention` bot event.
-4. Also add `channels:history` and `groups:history`, and subscribe to `message.channels` and `message.groups`: without them Slack sends only mentions of the bot, so a customer replying in a ticket's thread is heard only when they mention it. These let the app receive every message in its channels; this application stores only those belonging to a ticket.
-5. In Settings → Slack (`/settings/slack`), enter the bot token and the app-level token. They are checked with Slack before saving and encrypted with the application's master keys (`secrets`), which must be configured.
+The settings page (Settings → Slack, `/settings/slack`) walks through these steps, with the manifest to copy.
+
+1. At api.slack.com/apps, choose Create an App, then Paste a manifest under From scratch, clear the sample in the box, paste the whole manifest the settings page shows, then pick your workspace (it cannot be changed later), check under Review your app that it can do 7 things and respond to 3, and create it (`SLACK_MANIFEST` in `client/pages/support/setup-guides.ts`). It turns on Socket Mode, gives the bot `app_mentions:read`, `chat:write`, `channels:read`, `groups:read`, `users:read`, `channels:history` and `groups:history`, and subscribes it to `app_mention`, `message.channels` and `message.groups`. The history scopes and the message events let a customer reply in a ticket's thread without mentioning the bot: without them Slack sends only mentions. They let the app receive every message in its channels; this application stores only those belonging to a ticket.
+2. Under Basic Information → App-Level Tokens, generate a token with `connections:write`. A manifest cannot make this token.
+3. Under Install App, install the app to your workspace; the Bot User OAuth Token is the bot token.
+4. In Settings → Slack, enter the bot token and the app-level token. They are checked with Slack before saving and encrypted with the application's master keys (`secrets`), which must be configured.
 
 Then invite the bot to a channel and mention it. The channel appears under Service > Channels > Slack channels; bind it to a company there, and optionally a default contact for anyone the channel cannot name. Messages from before the binding are kept and picked up then. Nothing is said in the group while it waits; whoever may bind it (the channel's settings `update`, and the administrators) gets one inbox notice for it. A new ticket's confirmation in the group shows under the ticket's creation on its timeline, and a failed one is sent again from beside it.
 

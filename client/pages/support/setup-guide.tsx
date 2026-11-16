@@ -31,6 +31,8 @@ export interface SetupStep {
   readonly link?: string;
   /** Names to enter there exactly as written (permissions, events), each copied with a click. */
   readonly copy?: readonly SetupCopy[];
+  /** A text to paste there whole, such as an app's manifest, shown as it is and copied with its button. */
+  readonly block?: { readonly value: string; readonly label: string };
 }
 
 /** A step's words with what is written between `**` in bold, the one emphasis a step's copy may carry. */
@@ -216,6 +218,26 @@ function StepList({
                   </li>
                 ))}
               </ul>
+            ) : null}
+            {step.block ? (
+              <div className='relative'>
+                <pre className='max-h-60 overflow-auto rounded-md border bg-background p-3 pr-10 font-mono text-xs leading-5'>
+                  {step.block.value}
+                </pre>
+                <button
+                  type='button'
+                  className='absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-md bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
+                  aria-label={t('setupGuide.copy', {
+                    value: step.block.label,
+                  })}
+                  onClick={() => {
+                    const { value } = step.block!;
+                    void copyText(value).then(copied, () => copied(false));
+                  }}
+                >
+                  <CopyIcon className='size-3.5' aria-hidden />
+                </button>
+              </div>
             ) : null}
           </div>
         </li>
