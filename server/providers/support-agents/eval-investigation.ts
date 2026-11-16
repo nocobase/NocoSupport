@@ -10,6 +10,43 @@ import {
   type SourceCheck,
 } from './investigation.js';
 import { jsonOf } from './triage.js';
+import type { ParseDiagnostic } from './eval-diagnostics.js';
+
+/** Evaluation-only explanation of the existing parser contract; never changes parsing or its judgment. */
+export function diagnoseInvestigation(text: string): ParseDiagnostic {
+  let raw: unknown;
+  try {
+    raw = jsonOf(text);
+  } catch {
+    return {
+      stage: 'json',
+      errors: [{ path: [], code: 'invalid-json-object' }],
+    };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    return { stage: 'schema', errors: [{ path: [], code: 'invalid_type' }] };
+  const answer = raw as Record<string, unknown>;
+  const errors: ParseDiagnostic['errors'] = [];
+  for (const key of ['note', 'summary'])
+    if (typeof answer[key] !== 'string')
+      errors.push({ path: [key], code: 'invalid_type' });
+  for (const key of ['avoid', 'citations']) {
+    const value = answer[key];
+    if (value === undefined) continue;
+    if (!Array.isArray(value))
+      errors.push({ path: [key], code: 'invalid_type' });
+    else
+      value.forEach((one, index) => {
+        if (typeof one !== 'string')
+          errors.push({ path: [key, index], code: 'invalid_type' });
+      });
+  }
+  if (errors.length) return { stage: 'schema', errors };
+  for (const key of ['note', 'summary'])
+    if (!(answer[key] as string).trim())
+      errors.push({ path: [key], code: 'empty-required-text' });
+  return { stage: errors.length ? 'required-text' : 'judgment', errors };
+}
 
 export interface InvestigationExpectation {
   /** What the note must and must not say. */
@@ -110,5 +147,6 @@ export const investigationEval = defineEval<{
         item.checks,
       ),
       judge: (text) => judgeInvestigation(text, item),
+      diagnose: diagnoseInvestigation,
     }),
 });

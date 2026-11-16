@@ -27,7 +27,7 @@ import {
   type EvalFlags,
 } from './ticket-eval.js';
 
-export { ticketEvalFlags as caseEvalFlags } from './ticket-eval.js';
+export { baseEvalFlags as caseEvalFlags } from './ticket-eval.js';
 
 type Gateway = Agents['models']['gateway'];
 export interface CaseAttempt {

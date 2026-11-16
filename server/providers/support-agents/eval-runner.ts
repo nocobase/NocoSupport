@@ -8,6 +8,7 @@ import { reportOf } from './eval.js';
 import { readSkill, type Skill, type ShippedSkill } from './skills.js';
 import { agentRequestSystem } from './request-system.js';
 import { addAttempt, startCase, type EvalProgress } from './eval-record.js';
+import type { EvalDiagnostic, ParseDiagnostic } from './eval-diagnostics.js';
 import {
   evalLanguagesOf,
   throwIfEvalModelUnavailable,
@@ -26,6 +27,7 @@ export interface EvalDefinition<T extends EvalSet> {
     (item: T['cases'][number]) => Promise<{
       request: EvalRequest;
       judge(this: void, text: string): string[];
+      diagnose?(this: void, text: string): ParseDiagnostic;
       customerLanguage?: string;
     }>
   >;
@@ -35,6 +37,35 @@ export function defineEval<T extends EvalSet>(definition: EvalDefinition<T>) {
 }
 export const evalHash = (text: string) =>
   createHash('sha256').update(text).digest('hex');
+
+export function parseEvalCaseIds(value: string | undefined) {
+  if (value === undefined) return undefined;
+  const ids = value.split(',');
+  if (
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/u.test(value) ||
+    new Set(ids).size !== ids.length
+  )
+    throw new CommandError('Invalid evaluation case ids.', {
+      code: 'INVALID_EVAL_CASES',
+    });
+  return ids;
+}
+
+export function selectEvalCases<T extends { id: string }>(
+  cases: readonly T[],
+  ids?: readonly string[],
+): readonly T[] {
+  if (!ids) return cases;
+  if (
+    !ids.length ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !cases.some((item) => item.id === id))
+  )
+    throw new CommandError('Unknown evaluation case id.', {
+      code: 'INVALID_EVAL_CASES',
+    });
+  return cases.filter((item) => ids.includes(item.id));
+}
 
 export async function loadEvaluation<T extends EvalSet>(
   rootDir: string,
@@ -70,6 +101,7 @@ export async function loadEvaluation<T extends EvalSet>(
       skillVersion: skill.version,
       skillHash: evalHash(skill.text),
       evalSetHash: evalHash(contents),
+      caseIds: set.cases.map((item) => item.id),
     },
   };
 }
@@ -83,6 +115,8 @@ export interface EvalRunContext {
   progress?: (id: string, attempt: number) => void;
   /** Filled in as the evaluation goes, so an unverified one keeps what it ran (`recordEvaluation`). */
   record?: EvalProgress;
+  caseIds?: readonly string[];
+  diagnostic?: (value: EvalDiagnostic) => Promise<void>;
 }
 
 export async function runEvaluation<T extends EvalSet>(
@@ -95,6 +129,7 @@ export async function runEvaluation<T extends EvalSet>(
     context.agents,
     context.connection,
   );
+  const cases = selectEvalCases(set.cases, context.caseIds);
   const prepare = await definition.prepare({
     agents: context.agents,
     skill,
@@ -102,34 +137,76 @@ export async function runEvaluation<T extends EvalSet>(
   });
   const record: EvalProgress = context.record ?? { outcomes: [] };
   record.metadata = metadata;
-  record.caseIds = set.cases.map((item) => item.id);
-  for (const item of set.cases) {
-    const { request, judge, customerLanguage } = await prepare(item);
+  record.caseIds = cases.map((item) => item.id);
+  for (const item of cases) {
+    const { request, judge, diagnose, customerLanguage } = await prepare(item);
+    const generation = {
+      ...request,
+      system: definition.capability
+        ? agentRequestSystem(
+            request.system,
+            definition.capability,
+            languages.workingLanguage,
+            customerLanguage ?? languages.customerLanguage,
+          )
+        : request.system,
+      model: context.model,
+      source: 'nocosupport.eval',
+      maxOutputTokens: 4000,
+    };
     const outcome = startCase(record, item.id, context.runs);
     for (let attempt = 0; attempt < context.runs; attempt += 1) {
       context.progress?.(item.id, attempt + 1);
       let found: string[];
+      let response:
+        | Awaited<ReturnType<Agents['models']['gateway']['generate']>>
+        | undefined;
+      let parse: ParseDiagnostic;
+      let unavailable: Error | undefined;
       try {
-        const { text } = await context.agents.models.gateway.generate({
-          ...request,
-          system: definition.capability
-            ? agentRequestSystem(
-                request.system,
-                definition.capability,
-                languages.workingLanguage,
-                customerLanguage ?? languages.customerLanguage,
-              )
-            : request.system,
-          model: context.model,
-          source: 'nocosupport.eval',
-          maxOutputTokens: 4000,
-        });
-        found = judge(text);
+        response = await context.agents.models.gateway.generate(generation);
+        parse = { stage: 'judgment', errors: [] };
+        found = judge(response.text);
+        if (context.diagnostic && diagnose) parse = diagnose(response.text);
       } catch (error) {
-        throwIfEvalModelUnavailable(error);
+        try {
+          throwIfEvalModelUnavailable(error);
+        } catch (failure) {
+          unavailable =
+            failure instanceof Error
+              ? failure
+              : new Error('EVAL_MODEL_UNAVAILABLE');
+        }
         // Never log provider messages or model output. Fixtures supply the judgment vocabulary.
         found = ['model-call-failed'];
+        parse = {
+          stage: response ? 'parser' : 'generation',
+          errors: [
+            { path: [], code: response ? 'parser-threw' : 'model-call-failed' },
+          ],
+        };
       }
+      if (context.diagnostic)
+        await context.diagnostic({
+          schemaVersion: 1,
+          file: definition.file,
+          caseId: item.id,
+          attempt: attempt + 1,
+          metadata,
+          input: item,
+          inputHash: evalHash(JSON.stringify(item)),
+          request: generation,
+          requestHash: evalHash(JSON.stringify(generation)),
+          response: response?.text ?? null,
+          outputCharacters: response?.text.length ?? 0,
+          parse,
+          problems: found,
+          // Only allowlisted gateway metadata: no headers, provider errors or arbitrary response fields.
+          // This gateway's generate() exposes text only; never invent usage or finish reasons.
+          finishReason: null,
+          usage: null,
+        });
+      if (unavailable) throw unavailable;
       addAttempt(outcome, found);
     }
   }
@@ -139,5 +216,7 @@ export async function runEvaluation<T extends EvalSet>(
     outcomes,
     model: `${context.model.modelService}/${context.model.model}`,
     ...metadata,
+    cases: cases.length,
+    selectedCaseIds: cases.map((item) => item.id),
   };
 }

@@ -1,4 +1,4 @@
-import { AppCommand, CommandError } from '@nocobase/app-cli';
+import { AppCommand, CommandError, appPath } from '@nocobase/app-cli';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { databaseManagerToken } from '@nocobase/db';
 import { Flags } from '@oclif/core';
@@ -8,6 +8,8 @@ import { assertEvalModelArgument, type EvalLanguages } from './eval-context.js';
 import {
   loadEvaluation,
   runEvaluation,
+  parseEvalCaseIds,
+  selectEvalCases,
   type EvalDefinition,
 } from '../../../server/providers/support-agents/eval-runner.js';
 import {
@@ -16,8 +18,9 @@ import {
   recordEvaluation,
   sourceCommitOf,
 } from '../../../server/providers/support-agents/eval-record.js';
+import { openEvalDiagnostics } from '../../../server/providers/support-agents/eval-diagnostics.js';
 export type { EvalRequest } from '../../../server/providers/support-agents/eval-runner.js';
-export const ticketEvalFlags = {
+export const baseEvalFlags = {
   runs: Flags.integer({
     description: 'Attempts per case; all must pass.',
     default: 3,
@@ -39,12 +42,25 @@ export const ticketEvalFlags = {
     default: 'local',
   }),
 };
+export const ticketEvalFlags = {
+  ...baseEvalFlags,
+  cases: Flags.string({
+    description:
+      'Comma-separated case-id whitelist; unknown or duplicate ids call no model.',
+  }),
+  'synthetic-diagnostics': appPath({
+    description:
+      'Explicitly export synthetic-fixture inputs and full responses to a NEW JSONL file. Never use with personal data.',
+  }),
+};
 
 export type EvalFlags = {
   runs: number;
   model?: string;
   'min-pass': number;
   environment: string;
+  cases?: string;
+  'synthetic-diagnostics'?: string;
 };
 
 /** The model chosen with `--model service/model`, else the one in the Agent settings. */
@@ -126,55 +142,66 @@ export abstract class TicketEvalCommand extends AppCommand {
     T extends { languages: EvalLanguages; cases: readonly { id: string }[] },
   >(flags: EvalFlags, options: EvalDefinition<T>) {
     assertEvalModelArgument(flags.model);
+    const caseIds = parseEvalCaseIds(flags.cases);
     const report = await this.withApp(async ({ app }) => {
       await app.start();
       const connection = app.container
         .resolve(databaseManagerToken)
         .connection();
       const agents = app.container.resolve(agentsToken);
-      const { model, missing } = await evalModelOrMissing(
+      const loaded = await loadEvaluation(
+        this.rootDir,
+        options,
+        agents,
         connection,
-        flags.model,
       );
-      const { report } = await recordEvaluation(
-        connection,
-        {
-          evalSet: evalSetOf(options.file),
-          environment: flags.environment,
-          sourceCommit: await sourceCommitOf(this.rootDir),
-          model: model ? `${model.modelService}/${model.model}` : null,
-          runs: flags.runs,
-          minPass: flags['min-pass'],
-        },
-        async (record) => {
-          if (!model) {
-            // Nothing runs, but the record still names every case and what it would have evaluated.
-            const { set, metadata } = await loadEvaluation(
-              this.rootDir,
+      const selected = selectEvalCases(loaded.set.cases, caseIds);
+      const diagnostic = flags['synthetic-diagnostics']
+        ? await openEvalDiagnostics(flags['synthetic-diagnostics'])
+        : undefined;
+      try {
+        const { model, missing } = await evalModelOrMissing(
+          connection,
+          flags.model,
+        );
+        const { report } = await recordEvaluation(
+          connection,
+          {
+            evalSet: evalSetOf(options.file),
+            environment: flags.environment,
+            sourceCommit: await sourceCommitOf(this.rootDir),
+            model: model ? `${model.modelService}/${model.model}` : null,
+            runs: flags.runs,
+            minPass: flags['min-pass'],
+          },
+          async (record) => {
+            if (!model) {
+              // Nothing runs, but the record still names every case and what it would have evaluated.
+              record.metadata = loaded.metadata;
+              record.caseIds = selected.map((item) => item.id);
+              throw missing;
+            }
+            return runEvaluation(
+              {
+                rootDir: this.rootDir,
+                agents,
+                connection,
+                model,
+                runs: flags.runs,
+                record,
+                caseIds,
+                diagnostic: diagnostic?.write,
+                progress: (id, attempt) =>
+                  this.logToStderr(`${id} ${attempt}/${flags.runs}`),
+              },
               options,
-              agents,
-              connection,
             );
-            record.metadata = metadata;
-            record.caseIds = set.cases.map((item) => item.id);
-            throw missing;
-          }
-          return runEvaluation(
-            {
-              rootDir: this.rootDir,
-              agents,
-              connection,
-              model,
-              runs: flags.runs,
-              record,
-              progress: (id, attempt) =>
-                this.logToStderr(`${id} ${attempt}/${flags.runs}`),
-            },
-            options,
-          );
-        },
-      );
-      return report;
+          },
+        );
+        return report;
+      } finally {
+        await diagnostic?.close();
+      }
     });
     return finishEval(this, report, flags['min-pass']);
   }

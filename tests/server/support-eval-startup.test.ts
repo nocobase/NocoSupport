@@ -13,6 +13,9 @@ import {
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -66,6 +69,163 @@ test('disabled by default and off makes no reads or calls', async () => {
   await evaluation.start('off', {} as never);
   await evaluation.start('', {} as never);
   expect(parseStartupEvaluation('off')).toEqual({ mode: 'off' });
+});
+
+const failedCaseIds = [
+  'investigation-known-defect',
+  'investigation-stale-still-avoid',
+  'known-bug-linked-issue',
+  'no-company-no-task',
+];
+test('four explicit synthetic cases run exactly 12 times and export diagnostics without response logs or database bodies', async () => {
+  const deps = await fixture();
+  const dir = await mkdtemp(join(tmpdir(), 'eval-startup-'));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  deps.generate.mockResolvedValue({
+    text: '{"note":7,"summary":"diagnostic-only-output"}',
+  });
+  await new StartupEvaluation().start(
+    `run=diagnostic;runs=3;model=deepseek/deepseek-chat;sets=reply-draft,assistant,investigation;cases=${failedCaseIds.join(',')};diagnostics=synthetic`,
+    { ...deps, diagnosticsDir: dir },
+  );
+  expect(deps.generate).toHaveBeenCalledTimes(12);
+  const files = await readdir(dir);
+  expect(files).toHaveLength(1);
+  const lines = (await readFile(join(dir, files[0]), 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(lines).toHaveLength(12);
+  expect([...new Set(lines.map((line) => line.caseId))]).toEqual(failedCaseIds);
+  for (const line of lines) {
+    expect(line).toMatchObject({
+      attempt: expect.any(Number),
+      response: '{"note":7,"summary":"diagnostic-only-output"}',
+      inputHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      requestHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      metadata: {
+        skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+        evalSetHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      },
+      finishReason: null,
+      usage: null,
+    });
+    expect(line.input.id).toBe(line.caseId);
+    expect(line.request.maxOutputTokens).toBe(4000);
+    expect(line.request.model).toEqual({
+      modelService: 'deepseek',
+      model: 'deepseek-chat',
+    });
+  }
+  expect(
+    lines
+      .filter((line) => line.file === 'ticket-investigation.json')
+      .every(
+        (line) =>
+          line.parse.stage === 'schema' &&
+          line.parse.errors[0].path[0] === 'note',
+      ),
+  ).toBe(true);
+  expect(JSON.stringify(deps.log.mock.calls)).not.toContain(
+    'diagnostic-only-output',
+  );
+  const rows = await deps.connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .execute();
+  expect(rows.map((row) => row.evalSet)).toEqual([
+    'reply-draft',
+    'ticket-investigation',
+  ]);
+  expect(rows.map((row) => row.cases)).toEqual([2, 2]);
+  expect(JSON.stringify(rows)).not.toContain('diagnostic-only-output');
+  for (const row of rows)
+    expect(
+      JSON.parse(String(row.outcomes)).map((one: { id: string }) => one.id),
+    ).toEqual(
+      failedCaseIds.slice(
+        row.evalSet === 'reply-draft' ? 0 : 2,
+        row.evalSet === 'reply-draft' ? 2 : 4,
+      ),
+    );
+});
+
+test.each([
+  'unknown',
+  'investigation-known-defect,unknown',
+  'investigation-known-defect,investigation-known-defect',
+  '../known',
+  '',
+  'known-bug-linked-issue, no-company-no-task',
+])(
+  'invalid case whitelist %j calls no model and saves nothing',
+  async (cases) => {
+    const deps = await fixture();
+    await new StartupEvaluation().start(
+      `run=invalid;runs=3;model=deepseek/deepseek-chat;sets=reply-draft,investigation;cases=${cases};diagnostics=synthetic`,
+      deps,
+    );
+    expect(deps.generate).not.toHaveBeenCalled();
+    expect(
+      await deps.connection.query
+        .selectFrom('supportEvalRuns')
+        .selectAll()
+        .execute(),
+    ).toEqual([]);
+    expect(deps.log).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'unverified' }),
+      'support-eval-failed',
+    );
+  },
+);
+
+test('case id from an unselected set is rejected before calls', async () => {
+  const deps = await fixture();
+  await new StartupEvaluation().start(
+    'run=invalid;runs=3;model=deepseek/deepseek-chat;sets=assistant;cases=investigation-known-defect',
+    deps,
+  );
+  expect(deps.generate).not.toHaveBeenCalled();
+});
+
+test('partial diagnostics survive an unavailable model without exposing provider errors or retrying', async () => {
+  const deps = await fixture();
+  const dir = await mkdtemp(join(tmpdir(), 'eval-partial-'));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  deps.generate
+    .mockResolvedValueOnce({ text: 'first-partial-response' })
+    .mockRejectedValue(
+      Object.assign(new Error('private-provider-secret'), { code: 'auth' }),
+    );
+  await new StartupEvaluation().start(
+    'run=partial;runs=3;model=deepseek/deepseek-chat;sets=investigation;cases=known-bug-linked-issue;diagnostics=synthetic',
+    { ...deps, diagnosticsDir: dir },
+  );
+  expect(deps.generate).toHaveBeenCalledTimes(2);
+  const [file] = await readdir(dir);
+  const contents = await readFile(join(dir, file), 'utf8');
+  const lines = contents
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toMatchObject({
+    response: 'first-partial-response',
+    parse: { stage: 'json' },
+  });
+  expect(lines[1]).toMatchObject({
+    response: null,
+    parse: { stage: 'generation' },
+  });
+  expect(contents + JSON.stringify(deps.log.mock.calls)).not.toContain(
+    'private-provider-secret',
+  );
+  const row = await deps.connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .executeTakeFirstOrThrow();
+  expect(row.status).toBe('unverified');
+  expect(JSON.parse(String(row.outcomes))[0].attempts[2].notRun).toBe(true);
 });
 test('strict parsing rejects implicit model runs and malformed options', () => {
   for (const value of [

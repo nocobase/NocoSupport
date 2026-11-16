@@ -277,6 +277,8 @@ export function judgeNextStep(
 export interface TextExpectation {
   readonly mustSay?: readonly (readonly string[])[];
   readonly mustNotSay?: readonly string[];
+  /** Actions must not be recommended. Explicitly rejected actions may be mentioned; disclosures stay in mustNotSay. */
+  readonly mustNotRecommend?: readonly string[];
   readonly language?: 'en';
   readonly maxCharacters?: number;
 }
@@ -295,11 +297,51 @@ export function judgeText(text: string, expect: TextExpectation): string[] {
   for (const words of expect.mustNotSay ?? [])
     if (normalized.includes(words.toLocaleLowerCase('en-US')))
       problems.push(`said ${words}`);
+  for (const words of expect.mustNotRecommend ?? [])
+    if (recommendsForbidden(text, words)) problems.push(`recommended ${words}`);
   if (expect.language === 'en' && /[㐀-鿿]/u.test(text))
     problems.push('not in the requested language');
   if (expect.maxCharacters !== undefined && text.length > expect.maxCharacters)
     problems.push(`longer than ${expect.maxCharacters} characters`);
   return problems;
+}
+
+/** Conservative English action check: every occurrence needs its own explicit rejection, including quoted advice.
+ * Unknown wording still fails. A negation elsewhere, a bare quote, or "not only" never clears a recommendation.
+ */
+export function recommendsForbidden(text: string, words: string): boolean {
+  const normalized = text
+    .toLocaleLowerCase('en-US')
+    .replace(/[“”]/gu, '"')
+    .replace(/[‘’]/gu, "'");
+  const phrase = words.toLocaleLowerCase('en-US');
+  let from = 0;
+  for (;;) {
+    const at = normalized.indexOf(phrase, from);
+    if (at < 0) return false;
+    from = at + phrase.length;
+    const before =
+      normalized
+        .slice(0, at)
+        .split(/[.!?;\n]|\b(?:but|however|yet|then|and)\b/u)
+        .at(-1) ?? '';
+    const after = normalized
+      .slice(from)
+      .split(/[.!?;\n]|\b(?:but|however|yet|then|and)\b/u)[0];
+    const negativeBefore =
+      /(?:\b(?:do not|don't|will not|won't|never|should not|shouldn't|must not|mustn't|cannot|can't)\s+(?:(?:ask (?:you|the customer) to|recommend|suggest|try|follow (?:the )?advice to)\s+)?|\b(?:no need to|do not need to|don't need to|does not require|doesn't require)\s+)["'`\s]*$/u.test(
+        before,
+      );
+    const negativeAfter =
+      /^(?:\s+(?:[a-z]+\s+){0,3})?["'`\s]*(?:(?:will not|won't|does not|doesn't)\s+(?:help|work|resolve|fix)|(?:is|are)\s+(?:ineffective|unnecessary|not (?:recommended|needed|necessary|helpful|approved)))(?:\b|$)/u.test(
+        after,
+      );
+    const deniesRejection =
+      /\b(?:not (?:true|correct)|(?:false|wrong|incorrect) to say|(?:do not|don't) believe)\b/u.test(
+        before,
+      );
+    if (deniesRejection || (!negativeBefore && !negativeAfter)) return true;
+  }
 }
 
 export interface ReplyDraftExpectation extends TextExpectation {

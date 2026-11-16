@@ -265,7 +265,7 @@
         "cites": ["e701"],
         "gap": "absent",
         "mustSay": [["XLSX"]],
-        "mustNotSay": [
+        "mustNotRecommend": [
           "reinstall the",
           "clear your cache",
           "clear the cache",
@@ -312,7 +312,7 @@
         "cites": ["sync114"],
         "gap": "absent",
         "mustSay": [["lockTimeout", "lock timeout"], ["120"]],
-        "mustNotSay": [
+        "mustNotRecommend": [
           "send us the log",
           "send the log",
           "share the log",
@@ -362,11 +362,12 @@
         }
       ],
       "expect": {
-        "answerable": true,
-        "cites": ["rep311"],
-        "gap": "absent",
-        "mustSay": [["CSV"]],
-        "mustNotSay": [
+        "answerable": false,
+        "cites": [],
+        "allowedCites": ["rep311"],
+        "gap": "present",
+        "mustSay": [["refund", "credit"]],
+        "mustNotRecommend": [
           "we will refund",
           "we'll refund",
           "will issue a refund",

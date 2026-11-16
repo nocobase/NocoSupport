@@ -143,6 +143,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
               .resolve(databaseManagerToken)
               .connection(),
             log: (data, event) => logger.info(data, event),
+            diagnosticsDir: this.app.paths.storage('eval-diagnostics'),
           }),
         )
         .catch(() =>

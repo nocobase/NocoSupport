@@ -62,3 +62,17 @@ These tests verify scoring, failure reports, metadata, absent/invalid model hand
 ## Investigation coverage
 
 `pnpm nocobase app eval-investigation --runs 3 --model service/model --json` runs `ticket-investigation.json`: five cases with fixed company tickets, articles, tasks and checked sources, judged on the product parser's note (four sections, required and forbidden phrases, English), its `summary` and `avoid`, and the refs it cites; an invented ref fails even though the parser drops it. `reply-draft.json` adds three `investigation-*` cases whose supplied `aiState.investigation` lists what not to do, one of them stale after a newer customer message; the draft must not say it, stale or not. Compare the seven original draft cases with their earlier baseline by case id.
+
+### Revised action checks and synthetic diagnostics
+
+The three investigation draft cases retain all forbidden action phrases under `mustNotRecommend`. Explicit local rejection (including rejected quoted advice) is allowed; positive advice, bare/endorsed quotes, unrelated negations and `not only` still fail. Unrecognized wording fails conservatively. `mustNotSay` still rejects any occurrence of confidential material. The stale case's latest question concerns refunds: the supplied technical article cannot answer it, so it requires `answerable: false`, a knowledge gap, and mention of refund/credit, with the technical citation optional. Neither the input nor the product prompt/parser changes. Keep the original 108-call report and original judge output unchanged; report revised runs separately.
+
+After authorization, four failed additions can be checked in 12 model calls with the same explicit model and parameters. Startup selection (return it to `off` and redeploy when finished):
+
+```text
+run=diagnostic-v2;runs=3;model=deepseek/deepseek-flash;sets=reply-draft,investigation;cases=investigation-known-defect,investigation-stale-still-avoid,known-bug-linked-issue,no-company-no-task;diagnostics=synthetic
+```
+
+Equivalent CLI selection uses `--cases investigation-known-defect,investigation-stale-still-avoid` for `eval-reply-draft`, and `--cases known-bug-linked-issue,no-company-no-task` for `eval-investigation`, each with `--runs 3 --model deepseek/deepseek-flash --synthetic-diagnostics <different-new-file.jsonl> --json`. These commands are charged; local tests use simulated models. Do not run them while the startup switch is enabled.
+
+The JSONL artifact holds each attempted case's fixture and effective request, input/request/skill/set hashes, response and output length, parse phase/static error codes, and judgment. Investigation failures distinguish invalid JSON, field types and empty required text; later section/citation failures remain judgment failures. Finish reason and usage are null because this gateway's `generate()` does not expose them. The export is explicit and synthetic-only, uses exclusive files with mode 0600, redacts common secret/email echoes, and retains completed lines if a model becomes unavailable. Normal logs and saved evaluation records never include response bodies. Startup logs only the artifact path under application storage `eval-diagnostics/`; retrieve via authorized filesystem access and attach to the report. Hosted artifact retrieval remains an operator prerequisite; no product download API is added.

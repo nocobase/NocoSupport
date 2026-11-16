@@ -262,6 +262,8 @@ logging:
 # probe logs the stored model catalog and all eight evaluation hashes without model calls.
 # A charged run requires run=<id>;runs=3;model=<service/model>;sets=all (198 calls).
 # Select fewer sets with sets=reply-draft,assistant,investigation (66 calls).
+# Optionally append ;cases=<comma-separated-case-ids> to run only a validated whitelist.
+# Append ;diagnostics=synthetic to export synthetic-only bodies to storage/eval-diagnostics, never normal logs.
 # Return to off and redeploy after use. Every restart/redeploy can repeat an enabled run.
 # supportEvals:
 #   onStart: off
