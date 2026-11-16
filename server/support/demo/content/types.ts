@@ -99,6 +99,11 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
       readonly kind: 'reply';
       readonly text: string;
       /**
+       * To a customer who writes another language: what the colleague wrote in the team's, before translating it into
+       * `text`, kept for the team beside what was sent, as the reply box keeps a translated reply's.
+       */
+      readonly original?: string;
+      /**
        * On a ticket from a group: `inChannel`, the colleague wrote it in the group itself, which the ticket took in;
        * `failed`, its send never got through, so it waits to be retried. Otherwise it was sent there.
        */

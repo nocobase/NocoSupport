@@ -3032,11 +3032,14 @@ const content: DemoContent = {
           at: 1.5,
           kind: 'reply',
           text: 'We need to cancel and reissue the original invoice. We will handle that process.',
+          original: '原发票需要先作废再重开，这个流程由我们来处理。',
         },
         {
           at: 3,
           kind: 'reply',
           text: 'Hi Emily, please send a scan of the company name change certificate. We will reissue the invoice within three business days of receiving it.',
+          original:
+            'Emily 你好，请发一份公司名称变更证明的扫描件，我们收到后三个工作日内重开发票。',
         },
         { at: 3.1, kind: 'pause', substatus: 'waitingCustomer' },
         { at: 10, kind: 'note', text: '财务确认收到扫描件后可以当天红冲。' },

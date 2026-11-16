@@ -226,6 +226,25 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
         .text,
     }),
   ]);
+  // The team's replies went out in English, translated from what the colleague wrote in Chinese, which they keep.
+  expect(
+    await query()
+      .selectFrom('ticketEntries')
+      .select(['content', 'originalContent', 'originalLanguage'])
+      .where('ticketId', '=', String(invoice.id))
+      .where('type', '=', 'reply')
+      .orderBy('at')
+      .execute(),
+  ).toEqual(
+    zhCN.tickets
+      .find((t) => t.key === 'invoiceTitle')!
+      .steps.filter((step) => step.kind === 'reply')
+      .map((step) => ({
+        content: step.text,
+        originalContent: step.original,
+        originalLanguage: 'zh-CN',
+      })),
+  );
   const invoiceThread = (
     await send(admin, 'GET', `/tickets/${invoice.id}/imThread`)
   ).body.data;

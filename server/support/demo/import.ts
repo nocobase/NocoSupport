@@ -1782,6 +1782,16 @@ async function runStep(
           : step.text,
         customerVisible: !relayed,
       });
+      // A reply translated before it went: what the colleague wrote, in the team's language, for the team only.
+      if (step.kind === 'reply' && step.original)
+        await connection.query
+          .updateTable('ticketEntries')
+          .set({
+            originalContent: step.original,
+            originalLanguage: context.content.language,
+          })
+          .where('id', '=', str(entry.id))
+          .execute();
       let row = await ticketRow(connection, ticketId);
       if (customer && row.status === 'paused') {
         await runtime.fire(TICKET_LIFECYCLE, ticketId, 'customerReplied', {
