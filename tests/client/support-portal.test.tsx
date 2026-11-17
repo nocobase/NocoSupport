@@ -31,6 +31,11 @@ import {
   PortalIdentityContext,
   type PortalIdentityState,
 } from '../../client/routing/portal-identity-context.js';
+import { invalidateUploadPolicy } from '../../client/pages/support/attachments/policy.js';
+import {
+  writeDraft,
+  writeDraftExtras,
+} from '../../client/pages/support/tickets/drafts.js';
 import { apiError, renderSupport } from '../helpers/support-client.js';
 
 // The customer portal against its contract (server/routes/support/portal.ts): the shell guard, the list, the create
@@ -110,6 +115,15 @@ const overview = {
 let overviewAnswer: () => unknown = () => ({ data: overview });
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'portal/me') return { data: me };
+  if (call.method === 'GET' && call.path === 'portal/uploadPolicy')
+    return {
+      data: {
+        maxFileSize: 20 * 1024 * 1024,
+        maxFiles: 3,
+        blockedExtensions: ['exe'],
+        unattachedRetentionHours: 24,
+      },
+    };
   if (call.method === 'GET' && call.path === 'portal/overview')
     return overviewAnswer();
   if (call.method === 'GET' && call.path === 'portal/tickets')
@@ -187,6 +201,7 @@ function render(route: string, value?: PortalMe) {
 }
 
 beforeEach(() => {
+  invalidateUploadPolicy();
   api.mockClear();
   accessEnded.mockClear();
   keys = [];
@@ -1505,5 +1520,106 @@ describe('an unknown result (5xx) on a portal write', () => {
     const creates = keys.filter((item) => item.path === 'portal/tickets');
     expect(creates).toHaveLength(2);
     expect(creates[1]?.key).toBe(creates[0]?.key);
+  });
+});
+
+describe('portal reply files', () => {
+  const posted = () =>
+    api.mock.calls
+      .map(([call]) => call)
+      .filter(
+        (call) =>
+          call.method === 'POST' && call.path === 'portal/tickets/t-1/messages',
+      )
+      .map((call) => call.json as { content: string; fileIds?: string[] });
+  const answer = (call: ApiCall) => ({
+    data: {
+      message: {
+        id: 'm-sent',
+        at: new Date().toISOString(),
+        kind: 'customer',
+        fromMe: true,
+        author: { name: 'Li Lei' },
+        content: (call.json as { content: string }).content,
+      },
+      ticket,
+    },
+  });
+  const input = () =>
+    screen.getByTestId('attach-files-input') as HTMLInputElement;
+  const file = (name: string) => new File(['x'], name, { type: 'text/plain' });
+  async function box() {
+    const found = await screen.findByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    // A draft an earlier test left for this ticket is kept while the app runs.
+    await userEvent.clear(found);
+    return found;
+  }
+
+  it('lists the files under the words, removes one, and sends the rest without words', async () => {
+    postMessage = answer;
+    const user = userEvent.setup();
+    await render('/portal/tickets/mine/t-1');
+    const text = await box();
+    await user.upload(input(), [file('log.txt'), file('trace.txt')]);
+    expect(await screen.findByText('log.txt')).toBeVisible();
+    expect(await screen.findByText('trace.txt')).toBeVisible();
+    expect(text).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Remove "log.txt"' }));
+    await waitFor(() =>
+      expect(screen.queryByText('log.txt')).not.toBeInTheDocument(),
+    );
+    const send = screen.getByRole('button', {
+      name: enUS.portal.composer.send,
+    });
+    await waitFor(() =>
+      expect(send).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await user.click(send);
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]).toEqual({
+      content: '',
+      fileIds: [expect.stringMatching(/^upload-/u)],
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('trace.txt')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('brings a draft’s files back under the words, taken out of the words that still name them', async () => {
+    postMessage = answer;
+    writeDraft(
+      'agent-1',
+      'portal:t-1',
+      'See [trace.log](attachment://f-draft) here',
+    );
+    writeDraftExtras('agent-1', 'portal:t-1', {
+      files: [
+        {
+          id: 'f-draft',
+          filename: 'trace.log',
+          ext: 'log',
+          mimeType: 'text/plain',
+          size: 10,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          contentUrl: '/files/f-draft',
+          inline: false,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    await render('/portal/tickets/mine/t-1');
+    const text = await screen.findByRole('textbox', {
+      name: enUS.portal.composer.label,
+    });
+    expect(text).toHaveValue('See here');
+    expect(await screen.findByText('trace.log')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: enUS.portal.composer.send }),
+    );
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]).toEqual({ content: 'See here', fileIds: ['f-draft'] });
   });
 });

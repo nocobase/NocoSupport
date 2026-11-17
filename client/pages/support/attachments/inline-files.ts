@@ -52,6 +52,16 @@ export function withoutFile(markdown: string, id: string): string {
   );
 }
 
+/** The text without the given files' references, in one pass: a restored draft's files, listed under it instead. */
+export function withoutFiles(markdown: string, ids: Iterable<string>): string {
+  const gone = new Set(ids);
+  if (gone.size === 0) return markdown;
+  return markdown.replace(
+    /!?\[[^\]]*\]\(attachment:\/\/([^)\s]+)\) ?/gu,
+    (reference, id: string) => (gone.has(id) ? '' : reference),
+  );
+}
+
 /** The file a URL in the text names, if it names one. */
 export const attachmentIdOf = (url: string): string | undefined =>
   ATTACHMENT.exec(url)?.[1];

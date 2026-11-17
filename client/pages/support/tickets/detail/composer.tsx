@@ -55,7 +55,7 @@ import {
   DescriptionEditor,
   type DescriptionEditorHandle,
 } from '../../attachments/description-editor.js';
-import { withoutFile } from '../../attachments/inline-files.js';
+import { withoutFiles } from '../../attachments/inline-files.js';
 import {
   freshFiles,
   usePendingFiles,
@@ -248,12 +248,10 @@ export function Composer({
   // message in the timeline, the portal and mail, as files or messages of their own in a chat. A draft's files come
   // back there too, taken out of its text should it still name them.
   const [text, setText] = useState(() =>
-    restored.files
-      .reduce(
-        (draft, file) => withoutFile(draft, file.id),
-        readDraft(userId, ticket.id),
-      )
-      .trim(),
+    withoutFiles(
+      readDraft(userId, ticket.id),
+      restored.files.map((file) => file.id),
+    ).trim(),
   );
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
