@@ -43,6 +43,15 @@ export function filesOutsideText<T extends { readonly id: string }>(
   return files?.filter((file) => !inline.has(file.id));
 }
 
+/** The file's references in a text, images and links alike, with the space inserted after them. */
+export function withoutFile(markdown: string, id: string): string {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  return markdown.replace(
+    new RegExp(`!?\\[[^\\]]*\\]\\(attachment://${escaped}\\) ?`, 'gu'),
+    '',
+  );
+}
+
 /** The file a URL in the text names, if it names one. */
 export const attachmentIdOf = (url: string): string | undefined =>
   ATTACHMENT.exec(url)?.[1];

@@ -32,7 +32,7 @@ import { cn } from 'cn';
 import { EmojiButton } from './emoji-button.js';
 import { LinkButton } from './link-button.js';
 import { inlineFileExtensions } from './inline-file-extensions.js';
-import { attachmentUrl, inlineFileIds } from './inline-files.js';
+import { attachmentUrl, inlineFileIds, withoutFile } from './inline-files.js';
 import { type AttachedFile, THUMBNAIL_TYPES } from './types.js';
 import type { PendingFiles } from './use-pending-files.js';
 
@@ -49,15 +49,6 @@ const fileContent = (file: AttachedFile): JSONContent[] => [
       },
   { type: 'text', text: ' ' },
 ];
-
-/** The file's references in a description, images and links alike, with the space inserted after them. */
-function withoutFile(markdown: string, id: string): string {
-  const escaped = id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return markdown.replace(
-    new RegExp(`!?\\[[^\\]]*\\]\\(attachment://${escaped}\\) ?`, 'gu'),
-    '',
-  );
-}
 
 /** What the editor's extensions, created once, read at the time they run. */
 class Live {
@@ -161,8 +152,8 @@ export function DescriptionEditor({
   /** Said when files are dropped or pasted on an editor that takes none, such as a new GitHub issue's. */
   readonly filesRefused?: string;
   /**
-   * Files listed under the text, as the uploads beside it, rather than written into it: for a reply to a chat that shows
-   * a message's files together under its words (Slack), so the box reads as the customer will see it.
+   * Files listed under the text, as the uploads beside it, rather than written into it: for a ticket's reply or note,
+   * whose files every channel shows under its words or after them, so the box reads as the customer will see it.
    */
   readonly filesBelow?: boolean;
   /** Colleagues for `@`, written as mention links (`rich-text-markdown.ts`); without it `@` opens nothing. */

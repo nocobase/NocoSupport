@@ -55,7 +55,7 @@ import {
   DescriptionEditor,
   type DescriptionEditorHandle,
 } from '../../attachments/description-editor.js';
-import { fileMarkdown, inlineFileIds } from '../../attachments/inline-files.js';
+import { withoutFile } from '../../attachments/inline-files.js';
 import {
   freshFiles,
   usePendingFiles,
@@ -187,10 +187,6 @@ export function Composer({
     ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
   // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
   const imSource = IM_SOURCES.has(ticket.source);
-  // A chat shows a message's files under its words (Slack, Discord), or as messages of their own after it (Teams,
-  // WhatsApp, WeChat): on its tickets the box lists them under the text the same way, rather than writing them into it,
-  // and sends them all. Feishu alone carries images inside the words, so there they are written into the text.
-  const filesBelow = imSource && ticket.source !== 'feishu';
   const imThread = useListData<{
     data: { group: unknown; closed?: boolean };
   }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
@@ -248,19 +244,17 @@ export function Composer({
   });
   const [chosenMode, setChosenMode] = useState<Mode>(restored.mode);
   const mode: Mode = canReply ? chosenMode : 'note';
-  // Files are written into the text: a draft's kept beside it, from before that, go at its end.
-  const [text, setText] = useState(() => {
-    const draft = readDraft(userId, ticket.id);
-    const inline = inlineFileIds(draft);
-    return [
-      draft,
-      ...(filesBelow ? [] : restored.files)
-        .filter((file) => !inline.has(file.id))
-        .map(fileMarkdown),
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-  });
+  // A reply's or note's files are listed under the text, never written into it, as every channel shows them: under a
+  // message in the timeline, the portal and mail, as files or messages of their own in a chat. A draft's files come
+  // back there too, taken out of its text should it still name them.
+  const [text, setText] = useState(() =>
+    restored.files
+      .reduce(
+        (draft, file) => withoutFile(draft, file.id),
+        readDraft(userId, ticket.id),
+      )
+      .trim(),
+  );
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
   // The reply was put into the customer's language: what was written before, and into which language it went.
@@ -409,7 +403,7 @@ export function Composer({
     const andThen = replyAction !== 'reply';
     if (sending || replyLanguage.translating) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
-    if (!again && (pending.blocking || empty || feishuMixed)) return;
+    if (!again && (pending.blocking || empty)) return;
     // To a customer who reads another language, untranslated: asked first, as it may have been forgotten.
     if (
       !again &&
@@ -423,9 +417,9 @@ export function Composer({
       return;
     }
     const content = text.trim();
-    // Files listed below may go without words.
+    // Files may go without words.
     const invalid =
-      again || (filesBelow && !content && pending.ids.length > 0)
+      again || (!content && pending.ids.length > 0)
         ? undefined
         : contentError(text);
     if (invalid) {
@@ -437,15 +431,11 @@ export function Composer({
     setFieldError(undefined);
     setFailure(undefined);
     setSending(true);
-    const inline = inlineFileIds(text);
-    // The files the text holds, or every one listed under it.
-    const sentFiles = filesBelow
-      ? pending.ids
-      : pending.ids.filter((id) => inline.has(id));
+    // Every file listed under the text.
+    const sentFiles = pending.ids;
     const json: EntryInput = again ?? {
       type: mode,
       content,
-      // The files the text holds: one taken out of it does not go with the entry.
       ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
       ...(mode === 'reply' && draftRunId
         ? { agentDraftRunId: draftRunId }
@@ -609,20 +599,9 @@ export function Composer({
     return found ? 'found' : 'notFound';
   }
 
-  // On Feishu a reply's words and images go as one rich text, and any other file only as a message of its own: a reply
-  // holding such a file beside words or images is not sent, so the customer never sees one answer in pieces.
-  const written = inlineFileIds(text);
-  const sentItems = pending.items.filter(
-    (item) => item.record !== undefined && written.has(item.record.id),
-  );
-  const feishuMixed =
-    mode === 'reply' &&
-    ticket.source === 'feishu' &&
-    sentItems.some((item) => !postsWithWords(item)) &&
-    (sentItems.some(postsWithWords) || hasWords(text));
   const blockedReason = sendBlockedReason(pending, t);
-  // Nothing written (a file is written into the text): the button stays grey and ⌘/Ctrl Enter does nothing.
-  const empty = text.trim() === '' && !(filesBelow && pending.ids.length > 0);
+  // Nothing written and no file: the button stays grey and ⌘/Ctrl Enter does nothing.
+  const empty = text.trim() === '' && pending.ids.length === 0;
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
   // The assistant's box, in place of the reply and note box while it is open.
@@ -794,7 +773,7 @@ export function Composer({
               value={text}
               onChange={changeText}
               pending={pending}
-              filesBelow={filesBelow}
+              filesBelow
               invalid={Boolean(shownError)}
               // Not written in while it is translated: the translation replaces it, and what was typed meanwhile would
               // be lost.
@@ -852,7 +831,6 @@ export function Composer({
                         sending ||
                         empty ||
                         blockedReason !== null ||
-                        feishuMixed ||
                         replyLanguage.translating
                       }
                       focusableWhenDisabled
@@ -947,18 +925,8 @@ export function Composer({
               {t('attachments.expiredDropped', { count: restored.expired })}
             </p>
           ) : null}
-          {/* Uploads, and with `filesBelow` the files the reply sends, each removable. */}
-          <AttachFilesField
-            pending={pending}
-            hideButton
-            hideDone={!filesBelow}
-          />
-          {/* Why such a reply is held: send the file on its own, then the words and images. */}
-          {feishuMixed ? (
-            <p className='text-sm text-destructive'>
-              {t('tickets.composer.feishuFilesAlone')}
-            </p>
-          ) : null}
+          {/* The files the reply or note sends, each removable; switching between the two keeps them. */}
+          <AttachFilesField pending={pending} hideButton />
           {/* Said before sending, rather than told the customer afterwards: what a chat does not take stays here, and the
               customer sees the words and a count of what did not come. */}
           {mode === 'reply' && pending.items.length > 0 ? (
@@ -1062,7 +1030,7 @@ export function Composer({
   );
 }
 
-/** Feishu's rich text holds an image of up to 10 MB in a type it shows; anything else follows the reply on its own. */
+/** Feishu's rich text holds an image of up to 10 MB in a type it shows; anything else follows it as a message of its own. */
 const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
 /**
  * What each chat takes from a reply, as the server sends it (`server/support/im-outbox.ts`): the largest file.
@@ -1102,9 +1070,23 @@ function ChatFileHints({
   const left = sent.some((item) => {
     return item.size > rule.max;
   });
+  // Feishu's rich text takes an image up to 10 MB; a larger one follows it as a file of its own.
+  const largeImage =
+    source === 'feishu' &&
+    sent.some(
+      (item) =>
+        FEISHU_IMAGE_TYPES.has(
+          item.record?.mimeType ?? item.file?.type ?? '',
+        ) &&
+        item.size > FEISHU_IMAGE_MAX &&
+        item.size <= rule.max,
+    );
   const hints = [
     left
       ? t('tickets.composer.chatFileTooLarge', { channel, size: rule.label })
+      : null,
+    largeImage
+      ? t('tickets.composer.feishuLargeImage', { size: '10 MB' })
       : null,
     source === 'teams'
       ? t('tickets.composer.teamsFiles', { size: '60 KB' })
@@ -1131,14 +1113,3 @@ const FEISHU_IMAGE_TYPES: ReadonlySet<string> = new Set([
   'image/tiff',
   'image/heic',
 ]);
-function postsWithWords(item: PendingFile): boolean {
-  const type = item.record?.mimeType ?? item.file?.type ?? '';
-  return FEISHU_IMAGE_TYPES.has(type) && item.size <= FEISHU_IMAGE_MAX;
-}
-
-/** Whether a reply says anything besides the files written into it. */
-function hasWords(text: string): boolean {
-  return (
-    text.replace(/!?\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu, '').trim() !== ''
-  );
-}
