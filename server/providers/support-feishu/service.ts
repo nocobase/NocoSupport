@@ -252,6 +252,7 @@ export class SupportFeishuService extends ImChannelService {
     this.closeConnection = gateway.connect({
       onMessage: (event) => this.receive(event),
       onBotAdded: (chatId) => this.addGroup(chatId),
+      onBotRemoved: (chatId) => this.botRemoved(chatId),
       onDisbanded: (chatId) => this.disbanded(chatId),
       onChatUpdated: (chatId, name) => this.chatUpdated(chatId, name),
       onReady: () => {
@@ -274,6 +275,11 @@ export class SupportFeishuService extends ImChannelService {
     this.closeConnection?.();
     this.closeConnection = null;
     this.connection = { state: 'off', error: null };
+  }
+
+  /** Removal and disbanding have the same local effect, even though the group may still exist in Feishu. */
+  async botRemoved(chatId: string): Promise<void> {
+    await this.disbanded(chatId);
   }
 
   /** A disbanded group is removed as by hand, so it leaves the list and its tickets stop replying into it. */

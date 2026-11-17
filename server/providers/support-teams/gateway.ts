@@ -1,3 +1,4 @@
+import { readChatFile } from '../support-im/files.js';
 // Everything this application asks of Microsoft, in one place, over its documented REST API rather than an SDK: the Bot
 // Framework SDK is no longer maintained, its successors are built around their own web servers, and this needs four calls.
 // Microsoft has no outbound connection for Teams, so activities arrive at a public address and are proved by their token.
@@ -44,6 +45,8 @@ export interface TeamsMember {
 export interface TeamsEndpoints {
   readonly loginUrl?: string;
   readonly keysUrl?: string;
+  /** The Graph API base, only overridden by an isolated test server. */
+  readonly graphUrl?: string;
 }
 
 export class TeamsInboundVerifier {
@@ -81,6 +84,10 @@ export class TeamsInboundVerifier {
 
 export class TeamsGateway {
   private token: { value: string; until: number } | null = null;
+  private readonly graphTeams = new Map<
+    string,
+    { id: string; until: number }
+  >();
 
   constructor(
     private readonly credentials: TeamsCredentials,
@@ -177,6 +184,30 @@ export class TeamsGateway {
     return (await response.json()) as T;
   }
 
+  /** The bot token belongs only on a download under the signed activity's serviceUrl. Never follow redirects. */
+  async image(
+    serviceUrl: string,
+    url: string,
+    maxBytes: number,
+  ): Promise<Uint8Array> {
+    const base = new URL(`${this.assertServiceUrl(serviceUrl)}/`);
+    const target = new URL(url);
+    if (
+      target.origin !== base.origin ||
+      !target.pathname.startsWith(base.pathname) ||
+      target.username ||
+      target.password
+    )
+      throw new Error('FILE_NOT_FETCHED');
+    return readChatFile(
+      await this.request(target.href, {
+        headers: { authorization: `Bearer ${await this.signIn()}` },
+        redirect: 'error',
+      }),
+      maxBytes,
+    );
+  }
+
   /**
    * Who someone is, including which organization they come from, asked of each place they may be listed in turn: someone
    * outside the team, in a channel shared with it, is on the channel's list and not the team's.
@@ -208,6 +239,29 @@ export class TeamsGateway {
     };
   }
 
+  /** Bot Framework team IDs are not the Entra group IDs Graph requires. */
+  async graphTeamId(serviceUrl: string, teamId: string): Promise<string> {
+    if (/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(teamId))
+      return teamId;
+    const known = this.graphTeams.get(teamId);
+    if (known && known.until > Date.now()) return known.id;
+    const team = await this.call<{ aadGroupId?: string }>(
+      serviceUrl,
+      `/v3/teams/${encodeURIComponent(teamId)}`,
+    );
+    if (!team.aadGroupId)
+      throw new TeamsApiError(
+        400,
+        'TEAM_GROUP_UNKNOWN',
+        'The team has no Entra group ID.',
+      );
+    this.graphTeams.set(teamId, {
+      id: team.aadGroupId,
+      until: Date.now() + 10 * 60_000,
+    });
+    return team.aadGroupId;
+  }
+
   /** What a channel is called: its team's name, and the channel's own, which General does not have. */
   async channelName(
     serviceUrl: string,
@@ -233,6 +287,11 @@ export class TeamsGateway {
     readonly serviceUrl: string;
     readonly conversationId: string;
     readonly text: string;
+    readonly image?: {
+      readonly name: string;
+      readonly mimeType: string;
+      readonly bytes: Uint8Array;
+    };
   }): Promise<string> {
     const answer = await this.call<{ id?: string }>(
       input.serviceUrl,
@@ -243,6 +302,17 @@ export class TeamsGateway {
           type: 'message',
           textFormat: 'markdown',
           text: fitMessage(input.text),
+          ...(input.image
+            ? {
+                attachments: [
+                  {
+                    contentType: input.image.mimeType,
+                    contentUrl: `data:${input.image.mimeType};base64,${Buffer.from(input.image.bytes).toString('base64')}`,
+                    name: input.image.name,
+                  },
+                ],
+              }
+            : {}),
         }),
       },
     );

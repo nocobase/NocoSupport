@@ -23,6 +23,7 @@ const unset = {
   appId: null,
   tenantId: null,
   multiTenant: false,
+  fileConsent: 'notGranted',
   lastActivityAt: null,
   messagingPath: '/main/webhooks/teams',
   packagePath: '/main/api/supportTeams/appPackage',
@@ -140,9 +141,19 @@ it('keeps the saved secret, shows the way to finish on Microsoft’s side, and s
 
 it('a reader changes nothing; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
-  expect(
-    await screen.findByRole('button', { name: 'Manage' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Manage' })).toBeTruthy();
   expect(screen.queryByText('Acme team / support')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
+});
+
+it('distinguishes tenant consent from verified site access', async () => {
+  await setup(manager, { ...connected, fileConsent: 'consented' }, []);
+  expect(
+    await screen.findByText(
+      'Tenant consent found; site access still needs verification',
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/Sites.Selected consent, a write grant/),
+  ).toBeVisible();
 });

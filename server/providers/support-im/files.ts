@@ -5,6 +5,7 @@ import {
   FILES_ACCESS_PATH,
   FILES_COLLECTION,
   FILES_DISK,
+  fileContents,
   filesRuntime,
   uploadRefusal,
 } from '../../support/files.js';
@@ -137,4 +138,96 @@ export async function storeImFiles(
     });
   }
   return { stored, refused };
+}
+
+/** Reads a remote file with a hard bound, including chunked responses without Content-Length. */
+export async function readChatFile(
+  response: Response,
+  maxBytes: number,
+): Promise<Uint8Array> {
+  if (!response.ok) throw new Error('FILE_NOT_FETCHED');
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    await response.body?.cancel();
+    throw new Error('FILE_TOO_LARGE');
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body?.getReader();
+  if (!reader) return new Uint8Array();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > maxBytes) throw new Error('FILE_TOO_LARGE');
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel();
+  }
+  return Buffer.concat(chunks);
+}
+
+export interface ChatFileRef {
+  readonly url: string;
+  readonly name: string;
+  readonly size?: number;
+  readonly mimeType?: string;
+}
+
+/** Downloads before opening the ticket transaction, under the same count/size/type policy as uploads. */
+export async function fetchChatFiles(
+  connection: DatabaseConnection,
+  refs: readonly ChatFileRef[],
+  download: (ref: ChatFileRef, maxBytes: number) => Promise<File>,
+): Promise<{ files: File[]; refused: RefusedImFile[] }> {
+  const files: File[] = [];
+  const refused: RefusedImFile[] = [];
+  if (!refs.length) return { files, refused };
+  const policy = (await readSetting(connection, 'uploads')).values;
+  for (const [index, ref] of refs.entries()) {
+    let reason =
+      index >= policy.maxFiles
+        ? 'FILES_TOO_MANY'
+        : (ref.size ?? 0) > policy.maxFileSizeMb * 1024 * 1024
+          ? 'FILE_TOO_LARGE'
+          : policy.blockedExtensions.includes(
+                ref.name.split('.').at(-1)?.toLowerCase() ?? '',
+              )
+            ? 'FILE_TYPE_BLOCKED'
+            : '';
+    if (!reason) {
+      try {
+        files.push(await download(ref, policy.maxFileSizeMb * 1024 * 1024));
+      } catch (error) {
+        reason =
+          error instanceof Error && error.message === 'FILE_TOO_LARGE'
+            ? 'FILE_TOO_LARGE'
+            : 'FILE_NOT_FETCHED';
+      }
+    }
+    if (reason) refused.push({ name: ref.name, reason });
+  }
+  return { files, refused };
+}
+
+/** The outgoing files already authorized and linked by the ticket's reply, in the reply's order. */
+export async function replyFiles(
+  connection: DatabaseConnection,
+  payload: unknown,
+) {
+  const given = (payload as { fileIds?: unknown } | null)?.fileIds;
+  const ids = Array.isArray(given) ? given.map(str).filter(Boolean) : [];
+  const rows = ids.length
+    ? await connection.query
+        .selectFrom(FILES_COLLECTION)
+        .selectAll()
+        .where('id', 'in', ids)
+        .execute()
+    : [];
+  const ordered = rows.sort(
+    (a, b) => ids.indexOf(str(a.id)) - ids.indexOf(str(b.id)),
+  );
+  const files = await fileContents(ordered);
+  return { files, missing: ids.length - files.length };
 }

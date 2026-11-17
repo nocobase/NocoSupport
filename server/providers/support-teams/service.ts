@@ -1,5 +1,6 @@
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import {
@@ -8,7 +9,19 @@ import {
   type ImLogger,
   type Row,
 } from '../support-im/service.js';
+import {
+  fetchChatFiles,
+  replyFiles,
+  storeImFiles,
+  type RefusedImFile,
+  type StoredImFiles,
+  type ChatFileRef,
+} from '../support-im/files.js';
 import { teamsWords, withoutMentions } from './content.js';
+import { TeamsGraph, type FileConsent } from './graph.js';
+import { inlineImage } from './inline-image.js';
+import { replyProgress } from '../support-im/reply-progress.js';
+import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import {
   TeamsApiError,
   TeamsGateway,
@@ -31,6 +44,8 @@ const THREAD_MARK = ';messageid=';
 
 export interface TeamsActivity {
   readonly type?: string;
+  readonly action?: string;
+  readonly membersRemoved?: readonly { readonly id?: string }[];
   readonly id?: string;
   readonly channelId?: string;
   readonly serviceUrl?: string;
@@ -39,7 +54,8 @@ export interface TeamsActivity {
   readonly recipient?: { readonly id?: string };
   readonly conversation?: { readonly id?: string };
   readonly channelData?: {
-    readonly team?: { readonly id?: string };
+    readonly eventType?: string;
+    readonly team?: { readonly id?: string; readonly aadGroupId?: string };
     readonly channel?: { readonly id?: string };
   };
   readonly entities?: readonly {
@@ -47,7 +63,12 @@ export interface TeamsActivity {
     readonly text?: string;
     readonly mentioned?: { readonly id?: string };
   }[];
-  readonly attachments?: readonly { readonly contentType?: string }[];
+  readonly attachments?: readonly {
+    readonly contentType?: string;
+    readonly contentUrl?: string;
+    readonly content?: unknown;
+    readonly name?: string;
+  }[];
 }
 
 const messageKey = (conversationId: string, id: string) =>
@@ -56,17 +77,23 @@ const messageKey = (conversationId: string, id: string) =>
 export class SupportTeamsService extends ImChannelService {
   readonly provider = 'teams';
   private gateway: { key: string; value: TeamsGateway } | null = null;
+  private graph: { key: string; value: TeamsGraph } | null = null;
   private readonly verifier: TeamsInboundVerifier;
   private readonly members = new Map<
     string,
     { at: number; member: TeamsMember | null }
   >();
   private lastMarkedAt = 0;
+  private readonly downloaded = new WeakMap<
+    Row,
+    { files: File[]; refused: RefusedImFile[] }
+  >();
 
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     runtime: () => LifecycleRuntime,
+    private readonly files: ServerFileRepositoryManager,
     private readonly endpoints: TeamsEndpoints,
     logger: ImLogger,
   ) {
@@ -120,6 +147,30 @@ export class SupportTeamsService extends ImChannelService {
         }),
       };
     return this.gateway.value;
+  }
+
+  private graphOf(app: Row): TeamsGraph {
+    const key = [str(app.appId), str(app.appSecret), str(app.tenantId)].join(
+      '|',
+    );
+    if (this.graph?.key !== key)
+      this.graph = {
+        key,
+        value: new TeamsGraph(
+          {
+            appId: str(app.appId),
+            appSecret: this.open(str(app.appSecret)),
+            tenantId: str(app.tenantId),
+            multiTenant: false,
+          },
+          this.endpoints,
+        ),
+      };
+    return this.graph.value;
+  }
+
+  async fileConsent(app: Row | undefined): Promise<FileConsent> {
+    return app ? this.graphOf(app).consent() : 'notGranted';
   }
 
   /**
@@ -224,11 +275,73 @@ export class SupportTeamsService extends ImChannelService {
     return member;
   }
 
+  private async lifecycle(activity: TeamsActivity): Promise<void> {
+    const app = await this.app();
+    if (!app?.enabled) return;
+    const teamId = activity.channelData?.team?.id;
+    const channelId = activity.channelData?.channel?.id;
+    const event = activity.channelData?.eventType;
+    if (activity.type === 'installationUpdate' && activity.action === 'add') {
+      const selected = activity.conversation?.id;
+      if (teamId && selected && activity.serviceUrl) {
+        await this.rememberChannel(selected, activity.serviceUrl, teamId);
+        await this.addGroup(selected);
+      }
+      return;
+    }
+    if (
+      activity.type === 'conversationUpdate' &&
+      event === 'channelDeleted' &&
+      channelId
+    ) {
+      // The channel id, not the event's conversation id (often General), identifies the removed channel.
+      const known = await this.channelRow(channelId);
+      if (known && (!teamId || known.teamId === teamId))
+        await this.removeGroup(channelId);
+      return;
+    }
+    const botRemoved =
+      activity.type === 'installationUpdate'
+        ? activity.action === 'remove'
+        : Boolean(
+            activity.recipient?.id &&
+            activity.membersRemoved?.some(
+              ({ id }) => id === activity.recipient?.id,
+            ),
+          );
+    const removeTeam =
+      botRemoved || event === 'teamDeleted' || event === 'teamArchived';
+    const rename = event === 'channelRenamed' || event === 'teamRenamed';
+    if (!teamId || (!removeTeam && !rename)) return;
+    const channels = await this.root()
+      .query.selectFrom('supportTeamsChannels')
+      .select('chatId')
+      .where('teamId', '=', teamId)
+      .execute();
+    for (const channel of channels) {
+      const chatId = str(channel.chatId);
+      if (removeTeam) await this.removeGroup(chatId);
+      else if (event === 'teamRenamed' || chatId === channelId)
+        await this.renameGroup(
+          chatId,
+          (await this.groupDetails(app, chatId)).name,
+        );
+    }
+  }
+
   /**
    * What Microsoft delivers. Only what concerns a ticket is written; anything else said in a channel is dropped here,
    * unread and unstored. A chat with no channel in it is a group chat or a private one, which this does not serve.
    */
   async receive(activity: TeamsActivity): Promise<void> {
+    if (activity.channelId !== 'msteams') return;
+    if (
+      activity.type === 'conversationUpdate' ||
+      activity.type === 'installationUpdate'
+    ) {
+      await this.lifecycle(activity);
+      return;
+    }
     const { id, serviceUrl, from, recipient } = activity;
     const conversationId = activity.conversation?.id;
     if (
@@ -289,10 +402,53 @@ export class SupportTeamsService extends ImChannelService {
           activity.text ?? '',
           mentions.map((mention) => mention.text ?? '').filter(Boolean),
         ),
+        serviceUrl,
+        graph: {
+          teamId,
+          graphTeamId: activity.channelData.team?.aadGroupId,
+          channelId: chatId,
+          rootId: root.split(THREAD_MARK)[1],
+          activityId: id,
+        },
+        documents: (activity.attachments ?? [])
+          .filter(
+            ({ contentType }) =>
+              contentType &&
+              !contentType.toLowerCase().startsWith('text/') &&
+              !contentType.toLowerCase().startsWith('image/'),
+          )
+          .map((file) => ({
+            url: file.contentUrl ?? '',
+            name: file.name ?? 'file',
+          })),
+        files: (activity.attachments ?? [])
+          .filter(({ contentType }) =>
+            contentType?.toLowerCase().startsWith('image/'),
+          )
+          .map((file, index) => ({
+            url: file.contentUrl ?? '',
+            name:
+              file.name ??
+              `image-${id}-${index + 1}.${file.contentType?.split('/')[1] === 'jpeg' ? 'jpg' : (file.contentType?.split('/')[1] ?? 'png')}`,
+            mimeType: file.contentType,
+          })),
         // A message's own words can come along as an HTML attachment.
-        fileCount: (activity.attachments ?? []).filter(
-          ({ contentType }) => !contentType?.startsWith('text/'),
-        ).length,
+        fileCount: Math.max(
+          /<attachment\b/i.test(activity.text ?? '') ||
+            (activity.attachments ?? []).some(
+              ({ contentType, content }) =>
+                contentType?.toLowerCase() === 'text/html' &&
+                typeof content === 'string' &&
+                /<attachment\b/i.test(content),
+            )
+            ? 1
+            : 0,
+          (activity.attachments ?? []).filter(
+            ({ contentType }) =>
+              !contentType?.toLowerCase().startsWith('text/') &&
+              !contentType?.toLowerCase().startsWith('image/'),
+          ).length,
+        ),
       }),
       mentions: null,
     });
@@ -300,17 +456,116 @@ export class SupportTeamsService extends ImChannelService {
 
   protected async send(
     app: Row,
-    target: { chatId: string; messageId: string; text: string },
+    target: {
+      chatId: string;
+      messageId: string;
+      text: string;
+      uuid: string;
+      payload: unknown;
+    },
   ): Promise<string> {
     const channel = await this.channelRow(target.chatId);
     if (!channel)
       throw new TeamsApiError(404, 'CHANNEL_UNKNOWN', target.chatId);
-    return this.gatewayOf(app).post({
+    const gateway = this.gatewayOf(app);
+    const destination = {
       serviceUrl: str(channel.serviceUrl),
       // A notice answers one message, in that message's thread.
       conversationId: target.messageId.split('|')[0],
-      text: target.text,
-    });
+    };
+    const given = (target.payload as { fileIds?: unknown } | null)?.fileIds;
+    if (!Array.isArray(given) || !given.length)
+      return gateway.post({ ...destination, text: target.text });
+    const { state, remaining, save } = replyProgress(
+      this.root(),
+      target.uuid,
+      target.payload,
+      'teamsProgress',
+    );
+    if (!state.textDone && target.text.trim()) {
+      state.lastId = await gateway.post({ ...destination, text: target.text });
+      state.textDone = true;
+      await save();
+    }
+    const { files } = await replyFiles(this.root(), { fileIds: remaining });
+    for (const id of remaining) {
+      const file = files.find((file) => file.id === id);
+      if (!file) {
+        state.refused.push(id);
+        await save();
+        continue;
+      }
+      try {
+        if (inlineImage(file.bytes, file.mimeType)) {
+          state.lastId = await gateway.post({
+            ...destination,
+            text: '',
+            image: {
+              name: file.filename,
+              mimeType: file.mimeType,
+              bytes: file.bytes,
+            },
+          });
+        } else {
+          const graph = this.graphOf(app);
+          if (!(await graph.hasConsent()))
+            throw new TeamsApiError(
+              403,
+              'SITES_SELECTED_REQUIRED',
+              'Site consent is required.',
+            );
+          state.uploaded ??= {};
+          let url = state.uploaded[id];
+          if (!url) {
+            const teamId = await gateway.graphTeamId(
+              str(channel.serviceUrl),
+              str(channel.teamId),
+            );
+            const extension = file.filename
+              .split('.')
+              .at(-1)
+              ?.replace(/[^a-z0-9]/gi, '')
+              .slice(0, 16);
+            url = await graph.upload(
+              { teamId, channelId: target.chatId },
+              `NocoSupport-${target.uuid}-${id}${extension ? '.' + extension : ''}`,
+              file.bytes,
+            );
+            state.uploaded[id] = url;
+            await save();
+          }
+          // The link uses the channel's existing membership; never create an anonymous sharing permission.
+          state.lastId = await gateway.post({
+            ...destination,
+            text: `[${file.filename.replace(/[[\]\r\n]/g, '')}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`,
+          });
+        }
+        state.done.push(id);
+      } catch (error) {
+        if (!this.isPermanent(error)) throw error;
+        state.refused.push(id);
+      }
+      await save();
+    }
+    // Those left out when the reply was queued are counted here too, so the customer is told once.
+    const left = (target.payload as { filesLeft?: unknown }).filesLeft;
+    const notSent =
+      state.refused.length + (typeof left === 'number' && left > 0 ? left : 0);
+    if (notSent && !state.noteDone) {
+      state.lastId = await gateway.post({
+        ...destination,
+        text: await imReply(
+          this.root(),
+          this.provider,
+          'filesNotSent',
+          scriptLanguage(target.text),
+          { count: notSent },
+        ),
+      });
+      state.noteDone = true;
+      await save();
+    }
+    return state.lastId;
   }
 
   /** Whether a channel is shared cannot be read from what Teams sends, so all are external and the sender's tenant decides. */
@@ -343,18 +598,111 @@ export class SupportTeamsService extends ImChannelService {
     return member?.name ?? null;
   }
 
-  protected wordsOf(_app: Row, message: Row, locale: unknown): Promise<string> {
-    const { text, fileCount } = JSON.parse(str(message.content)) as {
+  protected async wordsOf(
+    app: Row,
+    message: Row,
+    locale: unknown,
+  ): Promise<string> {
+    const content = JSON.parse(str(message.content)) as {
       text: string;
       fileCount: number;
+      files?: ChatFileRef[];
+      documents?: ChatFileRef[];
+      serviceUrl?: string;
+      graph?: {
+        teamId?: string;
+        graphTeamId?: string;
+        channelId: string;
+        rootId: string;
+        activityId: string;
+      };
     };
-    return Promise.resolve(teamsWords({ text, fileCount, locale }));
+    const refs = content.files ?? [];
+    let documents: ChatFileRef[] = [];
+    let unsupported = content.fileCount;
+    let documentError: Error | undefined;
+    const graph = this.graphOf(app);
+    let fileChannel: { teamId: string; channelId: string } | undefined;
+    if (content.fileCount && content.graph?.teamId) {
+      try {
+        if (await graph.hasConsent()) {
+          const teamId =
+            content.graph.graphTeamId ??
+            (await this.gatewayOf(app).graphTeamId(
+              content.serviceUrl ?? '',
+              content.graph.teamId,
+            ));
+          fileChannel = { teamId, channelId: content.graph.channelId };
+          documents = await graph.references(
+            fileChannel,
+            content.graph.rootId,
+            content.graph.activityId,
+          );
+        }
+      } catch (error) {
+        // An attachment outage must not keep the customer's words out of the ticket.
+        documentError =
+          error instanceof Error ? error : new Error('FILE_NOT_FETCHED');
+        documents = content.documents?.length
+          ? content.documents
+          : Array.from({ length: content.fileCount }, () => ({
+              url: '',
+              name: 'file',
+            }));
+      }
+      if (documents.length) unsupported = 0;
+    }
+    const downloaded = await fetchChatFiles(
+      this.root(),
+      [...refs, ...documents],
+      async (ref, maxBytes) => {
+        if (documents.includes(ref)) {
+          if (documentError || !fileChannel)
+            throw documentError ?? new Error('FILE_NOT_FETCHED');
+          return graph.download(ref, fileChannel, maxBytes);
+        }
+        return new File(
+          [
+            new Uint8Array(
+              await this.gatewayOf(app).image(
+                content.serviceUrl ?? '',
+                ref.url,
+                maxBytes,
+              ),
+            ),
+          ],
+          ref.name,
+          { type: ref.mimeType ?? 'image/png' },
+        );
+      },
+    );
+    this.downloaded.set(message, downloaded);
+    return teamsWords({ text: content.text, fileCount: unsupported, locale });
+  }
+
+  protected override fetchFiles(
+    _app: Row,
+    message: Row,
+  ): Promise<readonly File[]> {
+    return Promise.resolve(this.downloaded.get(message)?.files ?? []);
+  }
+  protected override refusedOf(message: Row): readonly RefusedImFile[] {
+    return this.downloaded.get(message)?.refused ?? [];
+  }
+  protected override storeFiles(
+    connection: DatabaseConnection,
+    app: Row,
+    files: readonly File[],
+    owner: { type: 'ticket' | 'ticketEntry'; id: string },
+  ): Promise<StoredImFiles> {
+    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected override isPermanent(error: unknown): boolean {
     return (
       error instanceof TeamsApiError &&
-      !RETRYABLE_STATUSES.includes(error.status)
+      !RETRYABLE_STATUSES.includes(error.status) &&
+      !(error.code.startsWith('GRAPH_') && error.status >= 500)
     );
   }
 

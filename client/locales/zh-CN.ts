@@ -26,13 +26,14 @@ const zhCN: AppResource = {
         receive: '接收消息',
         botAdded:
           '机器人进群：拉进群后群马上出现在“服务 > 渠道 > 飞书 / Lark”里',
+        botRemoved: '机器人被移出群后，自动从渠道列表移除',
         disbanded: '解散群：群解散后自动从“服务 > 渠道 > 飞书 / Lark”里移除',
         chatUpdated: '群配置修改：群改名后，这里的群名跟着更新',
       },
       credentials:
         '在“凭证与基础信息 → 应用凭证”里复制 App ID 和 App Secret，填到下面，选好版本（飞书或 Lark），点“保存并连接”。',
       events:
-        '回到开放平台，在“事件与回调 → 事件配置”里把订阅方式改为“使用长连接接收事件”并保存（要等上一步连接成功后才能保存）。再点“添加事件”，添加下面四个事件。',
+        '回到开放平台，在“事件与回调 → 事件配置”里把订阅方式改为“使用长连接接收事件”并保存（要等上一步连接成功后才能保存）。再点“添加事件”，添加下面五个事件。',
       publish:
         '在“应用发布 → 版本管理与发布”里点“创建版本”：可用范围要包含会拉机器人进群的同事；要进客户的外部群，在“对外共享”里勾选“允许机器人被添加到外部群中使用”（企业需已认证，否则是灰的）。保存后点“申请线上发布”，由管理员审核通过。权限、事件和机器人的改动都要发布新版本后才生效。',
       createGroup:
@@ -91,8 +92,14 @@ const zhCN: AppResource = {
       save: '把 Microsoft App ID、客户端密码和租户 ID 填到下面，保存。',
       endpoint:
         '保存后，把下方显示的消息终结点填到 Azure Bot 的“Configuration”→ Messaging endpoint。这个地址必须是公网 HTTPS。',
+      siteConsent:
+        '收发频道文件时，在 Entra 为机器人添加 Microsoft Graph 应用权限 Sites.Selected，并授予管理员同意。填写宿主租户 ID，不给机器人授予租户全量文件权限。',
+      siteGrant:
+        '逐个支持频道打开“文件 → 在 SharePoint 中打开”。具备 SharePoint 管理员角色且也是该站点成员的操作人，用持有 Sites.FullControl.All 的管理员工具给机器人授予该站点 write。共享及专用频道有独立站点；授权覆盖所选站点内全部文件。',
+      filePackage:
+        '已有应用需重新下载此处的应用包，在 Teams 更新应用，并由团队所有者接受 File.Read.Group；支持的共享或专用频道也要安装。逐频道试收发文件，租户已同意不代表站点及 RSC 权限已就绪。撤权可删除站点授权或撤回 Sites.Selected 同意。',
       package:
-        '从下方下载应用包，在 Teams 里上传它并添加到团队，然后在频道里 @机器人说一句话，给频道绑定公司和默认联系人。',
+        '从下方下载应用包，上传到 Teams 并添加到团队。安装时所选频道会先登记，可在发言前绑定公司；其他频道在首次 @机器人后登记。',
     },
     wechat: {
       api: '在企业微信管理后台{link}打开“应用管理 → 微信客服”，点“API”，在“可调用接口的应用”里选一个自建应用，再把要接入的客服账号绑定给它。绑定后，企业微信原有的接待规则对这些账号不再生效。',
@@ -597,9 +604,17 @@ const zhCN: AppResource = {
       '把这个地址填到 Azure Bot 的配置里。它必须能从互联网通过 HTTPS 访问。',
     lastActivity: '最近收到微软的消息：{{time}}',
     noActivity: '还没有收到微软的消息',
+    channelFiles: '频道文件',
+    fileConsent: {
+      notGranted: '尚需租户管理员同意',
+      consented: '租户已同意，站点访问仍需验证',
+      unavailable: '无法检查租户同意状态',
+    },
+    siteAccessHint:
+      '需要 Sites.Selected 管理员同意、每个频道站点的 write 授权，以及已安装应用中的 File.Read.Group。文件传输成功只代表该次操作可用。请按上方设置步骤补配；共享及专用频道各有独立站点。',
     package: 'Teams 应用',
     packageHint:
-      '把这个应用包上传到 Teams，再把应用添加到团队。团队所有者会同意它读取频道消息，这样在工单回复串里说话就不用 @。共享频道不适用这项授权，那里的人每次都要 @ 机器人。',
+      '把这个应用包上传到 Teams，再把应用添加到团队。团队所有者会同意它读取频道消息，这样在工单回复串里说话就不用 @。共享频道不适用这项授权，那里的人每次都要 @ 机器人。更新的应用包还会请求 File.Read.Group 用于定位频道文件夹，站点文件访问需按设置步骤单独授权。',
     download: '下载应用包',
     groups: '频道',
     bind: '绑定',
@@ -3065,10 +3080,12 @@ const zhCN: AppResource = {
       taskReturnedSame: '任务“{{task}}”已完成',
     },
     composer: {
-      chatTakesNoFiles:
-        '附件不会发到{{channel}}：客户只会看到文字，和一句“另有几个附件未随消息发送”。需要给客户文件的话，请换用链接或其他方式。',
-      feishuFileTooLarge:
-        '超过 30 MB 的文件发不到飞书：客户只会看到一句“另有几个附件未随消息发送”。',
+      chatFileTooLarge:
+        '超过 {{size}} 的文件发不到{{channel}}：客户只会看到一句“另有几个附件未随消息发送”。',
+      teamsFiles:
+        '{{size}} 以内、不超过 1024 × 1024 像素的 PNG、JPEG 和静态 GIF 图片可内联发送。其他文件通过 SharePoint 链接发送，需要管理员授权频道所在站点，并由团队接受更新后的应用。无法发送的附件留在这里，客户会收到未发送数量说明。',
+      wechatFileMessages:
+        '每个文件在微信里单独占一条消息，计入客户再次发言前最多 5 条的额度；放不下的文件只在回复里说明数量。',
       topicClosed:
         '这张工单的{{channel}}话题已关闭，回复发不过去。请用备注记录；在{{channel}}里重新打开话题、客户再说话后，就能继续回复。',
       feishuFilesAlone:

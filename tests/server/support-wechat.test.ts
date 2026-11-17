@@ -1,3 +1,4 @@
+import { uploadSupportFile } from '../helpers/support-upload.js';
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
@@ -33,10 +34,15 @@ interface Sent {
   readonly touser: string;
   readonly open_kfid: string;
   readonly text: { content: string };
+  readonly msgtype?: string;
 }
 const sent: Sent[] = [];
 let queue: Record<string, unknown>[] = [];
 let sendError: number | null = null;
+let uploadError = false;
+let mediaSendError = false;
+let failNextText = false;
+const mediaUploads: string[] = [];
 const syncCalls: { cursor?: string; token?: string; open_kfid: string }[] = [];
 let tokensIssued = 0;
 let expireNextCall = false;
@@ -70,6 +76,15 @@ beforeAll(async () => {
       if (expireNextCall) {
         expireNextCall = false;
         answer({ errcode: 42001, errmsg: 'expired' });
+        return;
+      }
+      if (path === '/media/upload') {
+        mediaUploads.push(raw);
+        answer(
+          uploadError
+            ? { errcode: 40007, errmsg: 'refused' }
+            : { errcode: 0, media_id: 'uploaded' },
+        );
         return;
       }
       const body = (raw ? JSON.parse(raw) : {}) as Record<string, any>;
@@ -113,6 +128,15 @@ beforeAll(async () => {
         return;
       }
       if (path === '/kf/send_msg') {
+        if (body.msgtype === 'text' && failNextText) {
+          failNextText = false;
+          answer({ errcode: -1, errmsg: 'busy' });
+          return;
+        }
+        if (body.msgtype !== 'text' && mediaSendError) {
+          answer({ errcode: 95018, errmsg: 'refused' });
+          return;
+        }
         if (sendError) {
           answer({ errcode: sendError, errmsg: 'refused' });
           return;
@@ -148,6 +172,9 @@ afterAll(async () => {
 beforeEach(() => {
   sendError = null;
   queue = [];
+  uploadError = false;
+  mediaSendError = false;
+  failNextText = false;
 });
 
 const test = createAppTest({
@@ -709,4 +736,145 @@ test('a token WeCom has dropped is asked for anew', async ({
   await w.service.drain();
   expect(tokensIssued).toBe(issued + 1);
   expect(sent.at(-1)?.text.content).toBe('after renewal');
+});
+
+test('WeChat gives the body quota priority, counts files as messages, and folds media failures into the body', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const ticketId = await w.open(connection);
+  const files = await Promise.all(
+    ['one', 'two', 'three'].map((name) =>
+      uploadSupportFile(
+        w.lead,
+        `${name}.txt`,
+        new TextEncoder().encode('guide'),
+        'text/plain',
+      ),
+    ),
+  );
+  const reply = async (ids: string[]) => {
+    expect(
+      (
+        await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+          type: 'reply',
+          content: 'read this',
+          fileIds: ids,
+        })
+      ).status,
+    ).toBe(201);
+    await w.service.drain();
+  };
+  // The waiting notice and acknowledgement left three slots. The body keeps one, so two files fit.
+  const before = sent.length;
+  await reply(files);
+  expect(sent.slice(before).map(({ msgtype }) => msgtype)).toEqual([
+    'file',
+    'file',
+    'text',
+  ]);
+  expect(sent.at(-1)?.text.content).toContain('read this');
+  expect(sent.at(-1)?.text.content).toMatch(
+    /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
+  );
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .replyMessagesLeft,
+  ).toBe(0);
+  await w.deliver(w.textMessage('again'));
+  mediaSendError = true;
+  const failedBefore = sent.length;
+  await reply([
+    await uploadSupportFile(
+      w.lead,
+      'refused.txt',
+      new TextEncoder().encode('guide'),
+      'text/plain',
+    ),
+  ]);
+  expect(sent.slice(failedBefore).map(({ msgtype }) => msgtype)).toEqual([
+    'text',
+  ]);
+  expect(sent.at(-1)?.text.content).toContain('1');
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .replyMessagesLeft,
+  ).toBe(4);
+  mediaSendError = false;
+  uploadError = true;
+  await reply([
+    await uploadSupportFile(
+      w.lead,
+      'upload-refused.txt',
+      new TextEncoder().encode('guide'),
+      'text/plain',
+    ),
+  ]);
+  expect(sent.at(-1)?.text.content).toContain('1');
+  uploadError = false;
+  const large = await uploadSupportFile(
+    w.lead,
+    'large.txt',
+    new TextEncoder().encode('guide'),
+    'text/plain',
+  );
+  await connection.query
+    .updateTable('supportFiles')
+    .set({ size: 21 * 1024 * 1024 })
+    .where('id', '=', large)
+    .execute();
+  const uploadsBefore = mediaUploads.length;
+  await reply([large]);
+  expect(mediaUploads.length).toBe(uploadsBefore);
+  expect(sent.at(-1)?.text.content).toContain('1');
+});
+
+test('WeChat retries an unsent body without repeating its already sent image or resetting quota', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const ticketId = await w.open(connection);
+  await w.deliver(w.textMessage('new window'));
+  const image = await uploadSupportFile(
+    w.lead,
+    'photo.png',
+    new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+    'image/png',
+  );
+  failNextText = true;
+  const before = sent.length;
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: 'screenshot',
+        fileIds: [image],
+      })
+    ).status,
+  ).toBe(201);
+  await w.service.drain();
+  expect(sent.slice(before).map(({ msgtype }) => msgtype)).toEqual(['image']);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .replyMessagesLeft,
+  ).toBe(4);
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('ticketId', '=', ticketId)
+    .where('state', '=', 'pending')
+    .execute();
+  await w.service.drain();
+  expect(sent.slice(before).map(({ msgtype }) => msgtype)).toEqual([
+    'image',
+    'text',
+  ]);
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .replyMessagesLeft,
+  ).toBe(3);
 });

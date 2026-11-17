@@ -31,6 +31,7 @@ const enUS = {
         receive: 'Receive messages',
         botAdded:
           'Show a group under Service > Channels > Feishu / Lark as soon as the bot is added',
+        botRemoved: 'Remove a group when the bot is removed',
         disbanded:
           'Take a disbanded group off Service > Channels > Feishu / Lark',
         chatUpdated:
@@ -39,7 +40,7 @@ const enUS = {
       credentials:
         'Copy the App ID and App Secret under Credentials & Basic Info → App Credentials, enter them below, choose the edition (Feishu or Lark) and choose Save and connect.',
       events:
-        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these four events.',
+        'Back in the console, under Events & Callbacks → Event Configuration, set the subscription mode to receive events through a persistent connection and save (it saves only once the previous step has connected). Then choose Add events and add these five events.',
       publish:
         'Under App Release → Version Management & Release, create a version whose availability includes the colleagues who will add the bot to groups. To join customers’ external groups, allow the bot to be added to external groups under external sharing (greyed out until the organization is verified). Save, submit it for release and have an administrator approve it. Permission, event and bot changes take effect only with a released version.',
       createGroup:
@@ -101,8 +102,14 @@ const enUS = {
       save: 'Enter the Microsoft App ID, the client secret and the tenant ID below, and save.',
       endpoint:
         'After saving, enter the messaging endpoint shown below as the Azure Bot’s Messaging endpoint under Configuration. It must be a public HTTPS address.',
+      siteConsent:
+        'For channel documents, add Microsoft Graph application permission Sites.Selected in Entra and grant admin consent. Use the host tenant ID; never grant tenant-wide file access to the bot.',
+      siteGrant:
+        'For every support channel, open Files → Open in SharePoint. A SharePoint administrator who is also a member of that site must grant the bot write access to that site, using an administrator tool with Sites.FullControl.All. Shared and private channels have separate sites. This grants access to all files in the selected site.',
+      filePackage:
+        'Existing apps: download this updated package, update the app in Teams and have the team owner accept File.Read.Group. Install it in the supported shared/private channel too. Test receiving and sending a file in each channel; tenant consent alone does not prove site or RSC access. To revoke, remove the site grant or withdraw Sites.Selected consent.',
       package:
-        'Download the app package below, upload it to Teams and add it to a team, then mention the bot in a channel and bind the channel to a company and a default contact.',
+        'Download the app package below, upload it to Teams and add it to a team. The selected channel appears for company binding before anyone writes; other channels appear on their first mention of the bot.',
     },
     wechat: {
       api: 'In WeCom’s admin console{link}, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect. WeCom’s own reception rules stop applying to those accounts.',
@@ -634,9 +641,17 @@ const enUS = {
       'Enter this in the Azure Bot’s configuration. It must be reachable from the internet over HTTPS.',
     lastActivity: 'Last heard from Microsoft: {{time}}',
     noActivity: 'Nothing received from Microsoft yet',
+    channelFiles: 'Channel documents',
+    fileConsent: {
+      notGranted: 'Tenant consent needed',
+      consented: 'Tenant consent found; site access still needs verification',
+      unavailable: 'Tenant consent could not be checked',
+    },
+    siteAccessHint:
+      'Sites.Selected consent, a write grant on each channel’s site, and File.Read.Group in the installed app are all required. A successful file transfer verifies that operation only. See the setup steps above; shared and private channels use their own sites.',
     package: 'Teams app',
     packageHint:
-      'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time.',
+      'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time. The updated package also requests File.Read.Group to locate channel folders; selected-site file access is authorized separately in the setup steps.',
     download: 'Download the app package',
     groups: 'Channels',
     bind: 'Bind',
@@ -3285,10 +3300,12 @@ const enUS = {
       taskReturnedSame: 'The task "{{task}}" is done',
     },
     composer: {
-      chatTakesNoFiles:
-        'Attachments do not go to {{channel}}: the customer sees the words and a note that some attachments were not sent. To give them a file, use a link or another way.',
-      feishuFileTooLarge:
-        'Files over 30 MB do not go to Feishu: the customer sees a note that some attachments were not sent.',
+      chatFileTooLarge:
+        'Files over {{size}} do not go to {{channel}}: the customer sees a note that some attachments were not sent.',
+      teamsFiles:
+        'PNG, JPEG and static GIF images up to {{size}} and 1024 × 1024 pixels can go inline. Other files are sent as SharePoint links only after an administrator grants access to the channel’s site and the team accepts the updated app. Files that cannot be sent stay here and are reported to the customer by count.',
+      wechatFileMessages:
+        'Each file goes to WeChat as a message of its own and uses one of the five messages allowed until the customer writes again. Files that do not fit are counted in the reply.',
       topicClosed:
         'The {{channel}} topic of this ticket is closed, so a reply cannot reach the customer. Record it in a note; once the topic is opened again in {{channel}} and the customer writes there, you can reply again.',
       feishuFilesAlone:

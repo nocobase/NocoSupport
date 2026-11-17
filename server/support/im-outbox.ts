@@ -7,6 +7,15 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
 
+/**
+ * The largest image this integration sends to Teams in a reply. Microsoft documents inline images up to 1 MB and keeps
+ * base64 images out of its 100 KB message limit; 60 KB is this integration's own cautious cap until larger images are
+ * tried on a real tenant, not a Teams limit.
+ */
+export const TEAMS_IMAGE_BYTES = 60 * 1024;
+/** Graph single-request upload limit; the deployment upload policy normally allows far less. */
+export const TEAMS_FILE_BYTES = 250 * 1024 * 1024;
+
 export type ImProvider =
   'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
 export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
@@ -17,6 +26,11 @@ export type ImDeliveryKind = 'reply' | 'ack' | 'notice';
  */
 const FILE_LIMITS: Partial<Record<ImProvider, number>> = {
   feishu: 30 * 1024 * 1024,
+  discord: 10 * 1024 * 1024,
+  whatsapp: 100 * 1024 * 1024,
+  wechat: 20 * 1024 * 1024,
+  // Small images go inline; other files go to the specifically authorized SharePoint site.
+  teams: TEAMS_FILE_BYTES,
   // Slack takes files up to 1 GB; the upload policy holds a reply's files to far less.
   slack: 1024 * 1024 * 1024,
 };
@@ -164,29 +178,39 @@ export async function queueImReply(
   const chatId = String(thread.chatId);
   const provider = String(thread.provider) as ImProvider;
   const limit = FILE_LIMITS[provider];
-  const sizes = new Map<string, number>();
+  const files = new Map<string, { size: number; mimeType: string }>();
   if (limit && input.fileIds.length)
     for (const row of await connection.query
       .selectFrom('supportFiles')
-      .select(['id', 'size'])
+      .select(['id', 'size', 'mimeType'])
       .where('id', 'in', [...input.fileIds])
       .execute())
-      sizes.set(String(row.id), Number(row.size));
+      files.set(String(row.id), {
+        size: Number(row.size),
+        mimeType: String(row.mimeType).toLowerCase(),
+      });
   const carried = limit
-    ? input.fileIds.filter((id) => (sizes.get(id) ?? Infinity) <= limit)
+    ? input.fileIds.filter((id) => {
+        const file = files.get(id);
+        return file !== undefined && file.size <= limit;
+      })
     : [];
   const left = input.fileIds.length - carried.length;
+  // Teams says once, after the images, how many did not come, counting those it refuses as it sends: the count of those
+  // left here goes with the files rather than into the words.
+  const leftWithFiles = provider === 'teams' && carried.length > 0 && left > 0;
   // In the customer's language: the ticket's, else the one the reply is plainly written in.
-  const note = left
-    ? await imReply(
-        connection,
-        provider,
-        'filesNotSent',
-        (await ticketLanguage(connection, input.ticketId)) ??
-          scriptLanguage(input.content),
-        { count: left },
-      )
-    : '';
+  const note =
+    left && !leftWithFiles
+      ? await imReply(
+          connection,
+          provider,
+          'filesNotSent',
+          (await ticketLanguage(connection, input.ticketId)) ??
+            scriptLanguage(input.content),
+          { count: left },
+        )
+      : '';
   // The bot posts every reply, unsigned: the ticket names who wrote it, the customer reads the team's answer.
   const payload = carried.length
     ? {
@@ -194,6 +218,7 @@ export async function queueImReply(
           ? input.payload
           : {}),
         fileIds: carried,
+        ...(leftWithFiles ? { filesLeft: left } : {}),
       }
     : input.payload;
   await queueImDelivery(connection, {

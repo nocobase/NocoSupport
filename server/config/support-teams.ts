@@ -8,6 +8,8 @@ export interface SupportTeamsConfig {
   readonly loginUrl?: string;
   /** Where the keys that sign incoming activities are, in place of Microsoft's own: for tests. */
   readonly keysUrl?: string;
+  /** Graph API base for isolated tests. */
+  readonly graphUrl?: string;
 }
 
 const supportTeams: AppConfigFactory<SupportTeamsConfig> = defineAppConfig({

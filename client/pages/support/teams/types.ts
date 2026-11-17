@@ -6,6 +6,7 @@ export interface TeamsApp {
   readonly appId: string | null;
   readonly tenantId: string | null;
   readonly multiTenant: boolean;
+  readonly fileConsent: 'notGranted' | 'consented' | 'unavailable';
   readonly lastActivityAt: string | null;
   readonly messagingPath: string;
   readonly packagePath: string;

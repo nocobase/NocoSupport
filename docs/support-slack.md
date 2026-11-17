@@ -2,6 +2,8 @@
 
 Customers open and follow tickets from a Slack channel, Slack Connect channels shared with them included, and support answers from the ticket. One deployment connects one Slack app, installed in your own workspace.
 
+How this channel compares with the other chats on files and on groups or channels that change: [What each chat channel keeps in step](support-chat-capabilities.md).
+
 ## How it works
 
 - Someone in a bound channel mentions the bot: that opens a ticket, and the bot answers in the thread with its number.

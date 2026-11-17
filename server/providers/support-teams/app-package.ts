@@ -29,7 +29,7 @@ export function teamsManifest(input: {
   return {
     $schema: `https://developer.microsoft.com/json-schemas/teams/v${MANIFEST_VERSION}/MicrosoftTeams.schema.json`,
     manifestVersion: MANIFEST_VERSION,
-    version: '1.0.0',
+    version: '1.1.0',
     id: input.appId,
     developer: {
       name: 'Support',
@@ -62,6 +62,7 @@ export function teamsManifest(input: {
       permissions: {
         resourceSpecific: [
           { name: 'ChannelMessage.Read.Group', type: 'Application' },
+          { name: 'File.Read.Group', type: 'Application' },
         ],
       },
     },

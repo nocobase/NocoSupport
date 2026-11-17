@@ -1,3 +1,4 @@
+import { uploadSupportFile } from '../helpers/support-upload.js';
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
@@ -37,9 +38,42 @@ let strangerKey: CryptoKey;
 let publicJwk: Record<string, unknown>;
 
 const posted: { conversation: string; text: string; body: any }[] = [];
+let imagePostError: { status: number; code: string; name?: string } | null =
+  null;
 let postError: { status: number; code: string } | null = null;
 const signIns: { url: string; body: URLSearchParams }[] = [];
 let memberLookups = 0;
+let outsideRequests = 0;
+let teamName = 'Acme team';
+const teamChannels = new Map<string, string>();
+
+let graphRoles: string[] = [];
+let graphTokenError = false;
+let graphTokenNonJson = false;
+let graphDownloadError = false;
+let graphFailures = 0;
+let graphDenied = false;
+let sharesDenied = false;
+let loseUploadReply = false;
+let failLink = false;
+let graphSize = 5;
+let graphRedirect = '';
+let graphDownloadCount = 0;
+let graphTokenLeaks = 0;
+let folderCalls = 0;
+let graphCalls = 0;
+const graphMessages = new Map<
+  string,
+  { contentType: string; contentUrl: string; name: string }[]
+>();
+const graphUploads = new Map<
+  string,
+  { id: string; name: string; webUrl: string; bytes: string }
+>();
+const uploadAttempts: string[] = [];
+const GRAPH_TEAM = '44444444-4444-4444-4444-444444444444';
+const graphToken = () =>
+  `e30.${Buffer.from(JSON.stringify({ roles: graphRoles })).toString('base64url')}.signature`;
 
 beforeAll(async () => {
   const pair = await generateKeyPair('RS256');
@@ -63,6 +97,12 @@ beforeAll(async () => {
         response.setHeader('content-type', 'application/json');
         response.end(JSON.stringify(value));
       };
+      if (url === '/outside') {
+        outsideRequests++;
+        response.setHeader('content-type', 'image/png');
+        response.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        return;
+      }
       if (url === '/keys') {
         answer({ keys: [publicJwk] });
         return;
@@ -74,11 +114,144 @@ beforeAll(async () => {
           answer({ error: 'invalid_client', error_codes: [7000215] }, 401);
           return;
         }
-        answer({ access_token: 'bot-token', expires_in: 3600 });
+        if (
+          graphTokenError &&
+          body.get('scope') === 'https://graph.microsoft.com/.default'
+        ) {
+          graphFailures++;
+          if (graphTokenNonJson) {
+            response.statusCode = 503;
+            response.end('Service unavailable');
+            return;
+          }
+          answer({ error: 'temporarily_unavailable' }, 503);
+          return;
+        }
+        answer({
+          access_token:
+            body.get('scope') === 'https://graph.microsoft.com/.default'
+              ? graphToken()
+              : 'bot-token',
+          expires_in: 3600,
+        });
+        return;
+      }
+      if (url.startsWith('/download/')) {
+        graphDownloadCount++;
+        if (request.headers.authorization) graphTokenLeaks++;
+        if (url.endsWith('/again')) {
+          response.writeHead(302, { location: `${origin}/outside` });
+          response.end();
+          return;
+        }
+        response.setHeader('content-type', 'text/plain');
+        response.end('hello');
+        return;
+      }
+      if (url.startsWith('/graph/')) {
+        graphCalls++;
+        if (request.headers.authorization !== `Bearer ${graphToken()}`) {
+          answer({ error: { code: 'InvalidToken' } }, 401);
+          return;
+        }
+        if (graphDenied) {
+          answer({ error: { code: 'accessDenied' } }, 403);
+          return;
+        }
+        const api = url.slice('/graph'.length);
+        if (api.endsWith('/filesFolder')) {
+          folderCalls++;
+          answer({
+            id: 'folder',
+            webUrl: `${origin}/sites/support/files`,
+            parentReference: { driveId: 'drive' },
+          });
+          return;
+        }
+        if (api.includes('/messages/')) {
+          answer({
+            attachments: graphMessages.get(api.split('/').at(-1)!) ?? [],
+          });
+          return;
+        }
+        const metadata = {
+          id: 'doc',
+          name: 'customer.txt',
+          size: graphSize,
+          webUrl: `${origin}/sites/support/files/customer.txt`,
+          file: { mimeType: 'text/plain' },
+          parentReference: { driveId: 'drive' },
+        };
+        if (api.startsWith('/shares/')) {
+          if (sharesDenied) answer({ error: { code: 'accessDenied' } }, 403);
+          else answer(metadata);
+          return;
+        }
+        if (api === '/drives/drive/items/doc/content') {
+          if (graphDownloadError) {
+            graphFailures++;
+            answer({ error: { code: 'ServiceUnavailable' } }, 503);
+            return;
+          }
+          response.writeHead(302, {
+            location: graphRedirect || `${origin}/download/doc`,
+          });
+          response.end();
+          return;
+        }
+        const filePath =
+          /^\/drives\/drive\/items\/folder:\/(.+?)(:\/content)?$/.exec(api);
+        if (filePath) {
+          const name = filePath[1]!;
+          if (name === 'customer.txt' && !filePath[2]) {
+            answer(metadata);
+            return;
+          }
+          if (filePath[2] && request.method === 'PUT') {
+            uploadAttempts.push(name);
+            graphUploads.set(name, {
+              id: name,
+              name,
+              webUrl: `${origin}/sites/support/files/${name}`,
+              bytes: raw,
+            });
+            if (loseUploadReply) {
+              loseUploadReply = false;
+              answer({ error: { code: 'ServiceUnavailable' } }, 503);
+              return;
+            }
+            answer(graphUploads.get(name), 201);
+            return;
+          }
+          const item = graphUploads.get(name);
+          if (item) answer(item);
+          else answer({ error: { code: 'itemNotFound' } }, 404);
+          return;
+        }
+        answer({ error: { code: 'notFound' } }, 404);
         return;
       }
       if (request.headers.authorization !== 'Bearer bot-token') {
         answer({ error: { code: 'Unauthorized' } }, 401);
+        return;
+      }
+      if (url.startsWith('/smba/images/')) {
+        if (url.endsWith('gone.png')) {
+          answer({ error: 'gone' }, 404);
+          return;
+        }
+        if (url.endsWith('large.png')) {
+          response.setHeader('content-length', String(30 * 1024 * 1024));
+          response.end();
+          return;
+        }
+        if (url.endsWith('redirect.png')) {
+          response.writeHead(302, { location: `${origin}/outside` });
+          response.end();
+          return;
+        }
+        response.setHeader('content-type', 'image/png');
+        response.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
         return;
       }
       const api = url.replace(/^\/smba\/v3\//, '');
@@ -103,8 +276,13 @@ beforeAll(async () => {
       if (teams) {
         answer(
           teams[2]
-            ? { conversations: [{ id: `19:ch@thread.tacv2`, name: 'support' }] }
-            : { id: teams[1], name: 'Acme team' },
+            ? {
+                conversations: [...teamChannels].map(([id, name]) => ({
+                  id,
+                  name,
+                })),
+              }
+            : { id: teams[1], name: teamName, aadGroupId: GRAPH_TEAM },
         );
         return;
       }
@@ -114,7 +292,26 @@ beforeAll(async () => {
           answer({ error: { code: postError.code } }, postError.status);
           return;
         }
-        const body = JSON.parse(raw) as { text: string };
+        const body = JSON.parse(raw) as {
+          text: string;
+          attachments?: { name: string }[];
+        };
+        if (failLink && body.text?.includes('/sites/support/files/')) {
+          failLink = false;
+          answer({ error: { code: 'ServiceUnavailable' } }, 503);
+          return;
+        }
+        if (
+          body.attachments?.length &&
+          imagePostError &&
+          (!imagePostError.name ||
+            body.attachments[0]?.name === imagePostError.name)
+        ) {
+          const error = imagePostError;
+          imagePostError = null;
+          answer({ error: { code: error.code } }, error.status);
+          return;
+        }
         posted.push({ conversation: activities[1], text: body.text, body });
         answer({ id: `${Date.now()}` }, 201);
         return;
@@ -132,6 +329,22 @@ afterAll(async () => {
 });
 beforeEach(() => {
   postError = null;
+  imagePostError = null;
+  teamName = 'Acme team';
+  teamChannels.clear();
+  graphRoles = [];
+  graphTokenError = false;
+  graphTokenNonJson = false;
+  graphDownloadError = false;
+  graphDenied = false;
+  sharesDenied = false;
+  loseUploadReply = false;
+  failLink = false;
+  graphSize = 5;
+  graphRedirect = '';
+  graphMessages.clear();
+  graphUploads.clear();
+  uploadAttempts.length = 0;
 });
 
 const test = createAppTest({
@@ -151,7 +364,11 @@ const test = createAppTest({
     supportFeishu: { longConnection: false },
     supportSlack: { socketMode: false },
     supportDiscord: { gateway: false },
-    supportTeams: { loginUrl: origin, keysUrl: `${origin}/keys` },
+    supportTeams: {
+      loginUrl: origin,
+      keysUrl: `${origin}/keys`,
+      graphUrl: `${origin}/graph`,
+    },
   },
 });
 
@@ -225,7 +442,7 @@ const sign = (
 let worlds = 0;
 let activityId = 1700000000000;
 
-async function world(testApp: TestApp, app: { container: any }) {
+async function world(testApp: TestApp, app: { container: any }, teamId = TEAM) {
   const n = ++worlds;
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const lead = await person(testApp, admin, `tmlead${n}`, [
@@ -254,6 +471,7 @@ async function world(testApp: TestApp, app: { container: any }) {
   });
   expect(saved.status).toBe(200);
   const channel = `19:ch${n}@thread.tacv2`;
+  teamChannels.set(channel, 'support');
   const routes = await teamsWebhookRoutes.createRouter(
     app as unknown as Application,
   );
@@ -286,7 +504,7 @@ async function world(testApp: TestApp, app: { container: any }) {
       recipient: { id: BOT },
       conversation: { id: `${channel};messageid=${options.thread ?? id}` },
       channelData: {
-        team: { id: TEAM },
+        team: { id: teamId },
         channel: { id: channel },
         tenant: { id: TENANT },
       },
@@ -375,7 +593,12 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
 
   // A single-tenant bot signs in through its own tenant, a multi-tenant one through Microsoft's.
   expect(signIns.at(-1)?.url).toBe(`/${TENANT}/oauth2/v2.0/token`);
-  expect(signIns.at(-1)?.body.get('scope')).toBe(
+  const botSignIns = () =>
+    signIns.filter(
+      ({ body }) =>
+        body.get('scope') === 'https://api.botframework.com/.default',
+    );
+  expect(botSignIns().at(-1)?.body.get('scope')).toBe(
     'https://api.botframework.com/.default',
   );
   const input = { appId: APP_ID, tenantId: TENANT, enabled: true };
@@ -384,7 +607,7 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
     multiTenant: true,
   });
   expect(multi.status).toBe(200);
-  expect(signIns.at(-1)?.url).toBe('/botframework.com/oauth2/v2.0/token');
+  expect(botSignIns().at(-1)?.url).toBe('/botframework.com/oauth2/v2.0/token');
 
   const bad = await send(w.lead, 'PUT', '/supportTeams', {
     ...input,
@@ -427,6 +650,13 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
       }
     ).bots[0].botId,
   ).toBe(APP_ID);
+
+  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  expect(manifest.version).toBe('1.1.0');
+  expect(manifest.authorization.permissions.resourceSpecific).toEqual([
+    { name: 'ChannelMessage.Read.Group', type: 'Application' },
+    { name: 'File.Read.Group', type: 'Application' },
+  ]);
 
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportTeams')).status).toBe(403);
@@ -536,7 +766,7 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
   ).toEqual([{ userId: w.lead.user.id, targetPath: '/channel-groups/teams' }]);
   expect(posted.length).toBe(before);
   expect(await w.group()).toMatchObject({
-    name: 'Acme team / General',
+    name: 'Acme team / support',
     waiting: 1,
   });
 
@@ -590,8 +820,15 @@ test('a thread continues its ticket both ways, and our own people who are not gu
   )!;
   // The ticket's own contact, so unsigned.
   expect(customer.content).toMatch(/^see @Pat & this\ntoo/u);
-  // Written for the team, in its working language (Chinese unless set otherwise).
-  expect(customer.content).toContain('附件未同步');
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
+      .refusedFiles,
+  ).toContainEqual({
+    entryId: customer.id,
+    files: [
+      { name: expect.stringMatching(/^image-/), reason: 'FILE_NOT_FETCHED' },
+    ],
+  });
 
   // A reply goes into the thread, in Markdown, mentioning nobody; a note stays here.
   const before = posted.length;
@@ -684,4 +921,854 @@ test('what Microsoft asks to retry is retried, and the rest tells a person at on
   expect(retried.status).toBe(204);
   await w.service().drain();
   expect((await delivery()).state).toBe('sent');
+});
+
+test('signed lifecycle events rename channels and teams, and channel deletion preserves tickets', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const teamId = randomUUID();
+  const w = await world(testApp, app, teamId);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const event = (eventType: string, channel = w.channel) => ({
+    type: 'conversationUpdate',
+    channelId: 'msteams',
+    serviceUrl,
+    channelData: { eventType, team: { id: teamId }, channel: { id: channel } },
+  });
+  teamName = 'Renamed team';
+  expect((await w.deliver(event('teamRenamed'))).status).toBe(200);
+  expect((await w.group()).name).toBe('Renamed team / support');
+  teamChannels.set(w.channel, 'new-channel');
+  await w.deliver(event('channelRenamed'));
+  expect((await w.group()).name).toBe('Renamed team / new-channel');
+  await w.deliver(event('channelDeleted', 'unknown'));
+  expect(await w.group()).toBeDefined();
+  expect((await w.deliver(event('channelDeleted'), null)).status).toBe(401);
+  expect(await w.group()).toBeDefined();
+  expect((await w.deliver(event('channelDeleted'))).status).toBe(200);
+  expect(await w.group()).toBeUndefined();
+  expect((await send(w.lead, 'GET', `/tickets/${ticketId}`)).status).toBe(200);
+  const before = posted.length;
+  const reply = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'hello',
+  });
+  expect(reply.status).toBe(400);
+  expect(reply.body.error.reason).toBe('IM_GROUP_REMOVED');
+  await w.service().drain();
+  expect(posted.length).toBe(before);
+});
+
+for (const action of [
+  'teamDeleted',
+  'teamArchived',
+  'botRemoved',
+  'uninstalled',
+]) {
+  test(`${action} removes only the affected team's registered channels`, async ({
+    app,
+    testApp,
+    connection,
+  }) => {
+    const teamId = randomUUID();
+    const w = await world(testApp, app, teamId);
+    await w.open();
+    const other = `${w.channel}-other`;
+    await w.say('hello', {
+      ...w.mention,
+      conversation: { id: other },
+      channelData: { team: { id: 'other-team' }, channel: { id: other } },
+    });
+    const sameTeam = `${w.channel}-same-team`;
+    await w.say('hello', {
+      ...w.mention,
+      conversation: { id: sameTeam },
+      channelData: { team: { id: teamId }, channel: { id: sameTeam } },
+    });
+    const beforeGroups = (await send(w.lead, 'GET', '/supportTeams/groups'))
+      .body.data as Body[];
+    const activity = {
+      type: 'conversationUpdate',
+      channelId: 'msteams',
+      serviceUrl,
+      recipient: { id: BOT },
+      channelData: { team: { id: teamId }, eventType: action },
+      membersRemoved: [{ id: CUSTOMER }],
+    };
+    await w.deliver(activity);
+    if (action === 'botRemoved' || action === 'uninstalled') {
+      expect(await w.group()).toBeDefined();
+      await w.deliver({
+        ...activity,
+        ...(action === 'botRemoved'
+          ? { membersRemoved: [{ id: BOT }] }
+          : { type: 'installationUpdate', action: 'remove' }),
+      });
+    }
+    expect(await w.group()).toBeUndefined();
+    const groups = (await send(w.lead, 'GET', '/supportTeams/groups')).body
+      .data as Body[];
+    expect(groups).toEqual(
+      beforeGroups.filter(
+        ({ chatId }) => chatId !== w.channel && chatId !== sameTeam,
+      ),
+    );
+    expect(
+      await connection.query
+        .selectFrom('supportImThreads')
+        .select('ticketId')
+        .where('provider', '=', 'teams')
+        .where('chatId', '=', w.channel)
+        .execute(),
+    ).toEqual([]);
+  });
+}
+
+test('Teams stores authenticated inline images, applies upload limits and never leaks its token outside serviceUrl', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const beforeOutside = outsideRequests;
+  const attachments = [
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/photo.png`,
+      name: 'photo.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${origin}/outside`,
+      name: 'outside.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/redirect.png`,
+      name: 'redirect.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/gone.png`,
+      name: 'gone.png',
+    },
+    {
+      contentType: 'image/png',
+      contentUrl: `${serviceUrl}images/large.png`,
+      name: 'large.png',
+    },
+    {
+      contentType: 'application/vnd.microsoft.teams.file.download.info',
+      contentUrl: 'https://example.test/file',
+      name: 'document.docx',
+    },
+  ];
+  const id = await w.say('pictures', { thread: root, attachments });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .select(['entryId', 'refusedFiles'])
+    .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+    .executeTakeFirstOrThrow();
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select('filename')
+      .where('ownerId', '=', message.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'photo.png' }]);
+  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+    { name: 'outside.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'redirect.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'gone.png', reason: 'FILE_NOT_FETCHED' },
+    { name: 'large.png', reason: 'FILE_TOO_LARGE' },
+  ]);
+  expect(outsideRequests).toBe(beforeOutside);
+  const entry = await connection.query
+    .selectFrom('ticketEntries')
+    .select('content')
+    .where('id', '=', message.entryId)
+    .executeTakeFirstOrThrow();
+  expect(String(entry.content)).toMatch(/Attachment not synced|附件未同步/);
+});
+
+test('installation registers only the selected team channel before a message and preserves an existing binding', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const install = {
+    type: 'installationUpdate',
+    action: 'add',
+    channelId: 'msteams',
+    serviceUrl,
+    conversation: { id: w.channel },
+    // This may identify General instead of the selected channel.
+    channelData: { team: { id: TEAM }, channel: { id: TEAM } },
+  };
+  expect((await w.deliver(install, null)).status).toBe(401);
+  expect(await w.group()).toBeUndefined();
+  const before = posted.length;
+  await w.deliver({ ...install, channelData: {} }); // Personal/group installs are outside this integration.
+  expect(await w.group()).toBeUndefined();
+  await w.deliver({ ...install, conversation: {} });
+  expect(await w.group()).toBeUndefined();
+  expect((await w.deliver(install)).status).toBe(200);
+  const group = await w.group();
+  expect(group).toMatchObject({ name: 'Acme team / support', company: null });
+  expect(
+    await connection.query
+      .selectFrom('supportTeamsChannels')
+      .select(['teamId', 'serviceUrl'])
+      .where('chatId', '=', w.channel)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ teamId: TEAM, serviceUrl });
+  expect(
+    await connection.query
+      .selectFrom('supportImGroups')
+      .select('id')
+      .where('provider', '=', 'teams')
+      .where('chatId', '=', TEAM)
+      .execute(),
+  ).toEqual([]);
+  expect(posted.length).toBe(before);
+  await w.bind();
+  await w.deliver(install);
+  expect(await w.group()).toMatchObject({
+    id: group.id,
+    company: { id: w.company.id },
+  });
+  const root = await w.say('<at>Bot</at> ready', w.mention);
+  expect((await w.row(connection, root, root)).state).toBe('processed');
+  // Disabled apps acknowledge but do not register installations.
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportTeams', {
+        appId: APP_ID,
+        tenantId: TENANT,
+        multiTenant: false,
+        enabled: false,
+      })
+    ).status,
+  ).toBe(200);
+  await w.deliver({ ...install, conversation: { id: '19:disabled' } });
+  expect(
+    await connection.query
+      .selectFrom('supportTeamsChannels')
+      .select('chatId')
+      .where('chatId', '=', '19:disabled')
+      .execute(),
+  ).toEqual([]);
+});
+
+const REPLY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFYkAAAAASUVORK5CYII=',
+  'base64',
+);
+
+test('Teams sends inline reply images in the ticket thread and reports unsupported, oversized and rejected files', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const image = await uploadSupportFile(
+    w.lead,
+    'reply.png',
+    REPLY_PNG,
+    'image/png',
+  );
+  const document = await uploadSupportFile(
+    w.lead,
+    'guide.txt',
+    new TextEncoder().encode('guide'),
+    'text/plain',
+  );
+  const oversized = await uploadSupportFile(
+    w.lead,
+    'large.png',
+    REPLY_PNG,
+    'image/png',
+  );
+  await connection.query
+    .updateTable('supportFiles')
+    // Just past what a message holds once base64-encoded.
+    .set({ size: 250 * 1024 * 1024 + 1 })
+    .where('id', '=', oversized)
+    .execute();
+  const reply = async (fileIds: string[], content = 'your images') => {
+    expect(
+      (
+        await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+          type: 'reply',
+          content,
+          fileIds,
+        })
+      ).status,
+    ).toBe(201);
+    await w.service().drain();
+  };
+  const before = posted.length;
+  await reply([image, document, oversized]);
+  const messages = posted.slice(before);
+  expect(
+    messages.every(
+      ({ conversation }) => conversation === `${w.channel};messageid=${root}`,
+    ),
+  ).toBe(true);
+  expect(messages[0]!.text).toContain('your images');
+  expect(messages.filter(({ body }) => body.attachments?.length)).toHaveLength(
+    1,
+  );
+  expect(messages[1]!.body.attachments).toEqual([
+    {
+      name: 'reply.png',
+      contentType: 'image/png',
+      contentUrl: `data:image/png;base64,${REPLY_PNG.toString('base64')}`,
+    },
+  ]);
+  // The document and the oversized image are told once, together, after the image.
+  expect(messages).toHaveLength(3);
+  expect(messages[0]!.text).not.toMatch(/not sent|未发出/);
+  expect(messages.at(-1)!.text).toMatch(
+    /2.*(?:not sent|未发出)|(?:not sent|未发出).*2/,
+  );
+  // With no image to send, the words carry the count, as before.
+  const wordsBefore = posted.length;
+  await reply(
+    [
+      await uploadSupportFile(
+        w.lead,
+        'notes.txt',
+        new TextEncoder().encode('notes'),
+        'text/plain',
+      ),
+    ],
+    'just words',
+  );
+  expect(posted.slice(wordsBefore).map(({ text }) => text)).toEqual([
+    'just words',
+    expect.stringMatching(/1.*(?:not sent|未发出)|(?:not sent|未发出).*1/),
+  ]);
+  // A permanent media refusal preserves the body and reports the attachment.
+  imagePostError = { status: 403, code: 'Forbidden' };
+  const refusedBefore = posted.length;
+  await reply(
+    [await uploadSupportFile(w.lead, 'denied.png', REPLY_PNG, 'image/png')],
+    'body kept',
+  );
+  expect(posted.slice(refusedBefore).map(({ text }) => text)).toEqual([
+    'body kept',
+    expect.stringMatching(/1.*(?:not sent|未发出)|(?:not sent|未发出).*1/),
+  ]);
+  // File-only replies must not emit an empty text activity.
+  const onlyBefore = posted.length;
+  await reply(
+    [await uploadSupportFile(w.lead, 'only.png', REPLY_PNG, 'image/png')],
+    '',
+  );
+  expect(posted.slice(onlyBefore)).toHaveLength(1);
+  expect(posted.at(-1)!.body.attachments[0].name).toBe('only.png');
+});
+
+test('Teams retries a later image without repeating confirmed body or earlier image', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const images = await Promise.all(
+    ['first.png', 'second.png'].map((name) =>
+      uploadSupportFile(w.lead, name, REPLY_PNG, 'image/png'),
+    ),
+  );
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+        type: 'reply',
+        content: 'retry body',
+        fileIds: images,
+      })
+    ).status,
+  ).toBe(201);
+  const before = posted.length;
+  imagePostError = {
+    status: 503,
+    code: 'ServiceUnavailable',
+    name: 'second.png',
+  };
+  await w.service().drain();
+  const pending = await connection.query
+    .selectFrom('supportImDeliveries')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .executeTakeFirstOrThrow();
+  expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('id', '=', pending.id as string)
+    .execute();
+  await w.service().drain();
+  expect(
+    posted
+      .slice(before)
+      .map(({ body }) => body.attachments?.[0]?.name ?? body.text),
+  ).toEqual(['retry body', 'first.png', 'second.png']);
+  expect(
+    await connection.query
+      .selectFrom('supportImDeliveries')
+      .select(['state', 'attempts'])
+      .where('id', '=', pending.id as string)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ state: 'sent', attempts: 2 });
+});
+
+const reference = {
+  contentType: 'reference',
+  contentUrl: `${origin}/sites/support/files/customer.txt`,
+  name: 'customer.txt',
+};
+
+test('Teams receives channel documents with selected-site access and rejects inaccessible or oversized content', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const receive = async (suffix: string) => {
+    const id = `file-${suffix}-${++activityId}`;
+    graphMessages.set(id, [reference]);
+    await w.say('a document', { id, thread: root, attachments: [reference] });
+    const row = await connection.query
+      .selectFrom('supportImMessages')
+      .selectAll()
+      .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+      .executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ state: 'processed' });
+    return row;
+  };
+  const beforeLeaks = graphTokenLeaks;
+  const row = await receive('ok');
+  expect(row.state).toBe('processed');
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select(['filename', 'mimeType'])
+      .where('ownerId', '=', row.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'customer.txt', mimeType: 'text/plain' }]);
+  expect(graphTokenLeaks).toBe(beforeLeaks);
+  // Selected scopes may deny shares resolution; use only the authorized channel folder as a fallback.
+  sharesDenied = true;
+  expect((await receive('fallback')).state).toBe('processed');
+  sharesDenied = false;
+  graphDenied = true;
+  expect(JSON.parse(String((await receive('denied')).refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
+  graphDenied = false;
+  graphSize = 1024 * 1024 * 1024;
+  const downloadsBefore = graphDownloadCount;
+  expect(JSON.parse(String((await receive('large')).refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_TOO_LARGE' },
+  ]);
+  expect(graphDownloadCount).toBe(downloadsBefore);
+  graphSize = 5;
+  graphRedirect = 'https://untrusted.example.test/file';
+  expect(JSON.parse(String((await receive('redirect')).refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
+  graphRedirect = `${origin}/download/again`;
+  const outsideBefore = outsideRequests;
+  expect(
+    JSON.parse(String((await receive('second-redirect')).refusedFiles)),
+  ).toEqual([{ name: 'customer.txt', reason: 'FILE_NOT_FETCHED' }]);
+  expect(outsideRequests).toBe(outsideBefore);
+});
+
+test('Teams sends documents to the selected channel folder without broadening access and reports site refusal', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const reply = async (name: string) => {
+    const fileId = await uploadSupportFile(
+      w.lead,
+      name,
+      new TextEncoder().encode('instructions'),
+      'text/plain',
+    );
+    expect(
+      (
+        await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+          type: 'reply',
+          content: 'your document',
+          fileIds: [fileId],
+        })
+      ).status,
+    ).toBe(201);
+    await w.service().drain();
+    return fileId;
+  };
+  const before = posted.length;
+  const first = await reply('guide.txt');
+  expect(graphUploads.size).toBe(1);
+  const [name, item] = [...graphUploads][0]!;
+  expect(name).toContain(first);
+  expect(item.bytes).toBe('instructions');
+  expect(posted.slice(before).map(({ text }) => text)).toEqual([
+    'your document',
+    `[guide.txt](${item.webUrl})`,
+  ]);
+  expect(posted.at(-1)!.conversation).toBe(`${w.channel};messageid=${root}`);
+  const folderBefore = folderCalls;
+  await reply('second.txt');
+  expect(folderCalls).toBe(folderBefore); // The folder is cached, not its authorization outcome.
+  graphDenied = true;
+  const refusedBefore = posted.length;
+  const putsBefore = uploadAttempts.length;
+  await reply('refused.txt');
+  expect(uploadAttempts.length).toBe(putsBefore);
+  expect(posted.slice(refusedBefore).map(({ text }) => text)).toEqual([
+    'your document',
+    expect.stringMatching(/1.*(?:not sent|未发出)|(?:not sent|未发出).*1/),
+  ]);
+  const state = (await send(w.lead, 'GET', '/supportTeams')).body.data;
+  expect(state.fileConsent).toBe('consented'); // Not a statement that this site's revoked grant works.
+});
+
+for (const stage of ['upload-response', 'link']) {
+  test(`Teams resumes a document after a failed ${stage} without another upload`, async ({
+    app,
+    testApp,
+    connection,
+  }) => {
+    graphRoles = ['Sites.Selected'];
+    const w = await world(testApp, app);
+    const root = await w.open();
+    const { ticketId } = await w.row(connection, root, root);
+    const fileId = await uploadSupportFile(
+      w.lead,
+      'retry.txt',
+      new TextEncoder().encode('retry'),
+      'text/plain',
+    );
+    await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      content: 'confirmed body',
+      fileIds: [fileId],
+    });
+    const before = posted.length;
+    loseUploadReply = stage === 'upload-response';
+    failLink = stage === 'link';
+    await w.service().drain();
+    const pending = await connection.query
+      .selectFrom('supportImDeliveries')
+      .selectAll()
+      .where('ticketId', '=', ticketId)
+      .where('kind', '=', 'reply')
+      .executeTakeFirstOrThrow();
+    expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
+    const progress = JSON.parse(String(pending.payload)).teamsProgress;
+    expect(progress).toMatchObject({ textDone: true, done: [] });
+    if (stage === 'link')
+      expect(progress.uploaded[fileId]).toContain(
+        '/sites/support/files/NocoSupport-',
+      );
+    expect(graphUploads.size).toBe(1);
+    expect(uploadAttempts).toHaveLength(1);
+    const callsBefore = graphCalls;
+    await connection.query
+      .updateTable('supportImDeliveries')
+      .set({ nextAttemptAt: new Date(0) })
+      .where('id', '=', pending.id)
+      .execute();
+    await w.service().drain();
+    expect(uploadAttempts).toHaveLength(1);
+    expect(graphUploads.size).toBe(1);
+    if (stage === 'link') expect(graphCalls).toBe(callsBefore);
+    expect(posted.slice(before).map(({ text }) => text)).toEqual([
+      'confirmed body',
+      expect.stringContaining('[retry.txt]('),
+    ]);
+    expect(
+      await connection.query
+        .selectFrom('supportImDeliveries')
+        .select(['state', 'attempts'])
+        .where('id', '=', pending.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ state: 'sent', attempts: 2 });
+  });
+}
+
+test('Teams without Selected consent makes no Graph data calls and reports channel documents as unsent', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  // Having a token, or unrelated/broader roles, is not this integration's configured Selected consent.
+  graphRoles = ['Files.ReadWrite.All'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const before = graphCalls;
+  const fileId = await uploadSupportFile(
+    w.lead,
+    'not-granted.txt',
+    new TextEncoder().encode('file'),
+    'text/plain',
+  );
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'body',
+    fileIds: [fileId],
+  });
+  await w.service().drain();
+  expect(graphCalls).toBe(before);
+  expect(posted.at(-1)!.text).toMatch(
+    /1.*(?:not sent|未发出)|(?:not sent|未发出).*1/,
+  );
+  expect(
+    (await send(w.lead, 'GET', '/supportTeams')).body.data.fileConsent,
+  ).toBe('notGranted');
+  expect(
+    signIns.some(
+      ({ body }) =>
+        body.get('scope') === 'https://graph.microsoft.com/.default',
+    ),
+  ).toBe(true);
+});
+
+test('Teams retries a temporary Graph sign-in failure instead of counting the document as refused', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  graphTokenError = true;
+  const w = await world(testApp, app);
+  expect(
+    (await send(w.lead, 'GET', '/supportTeams')).body.data.fileConsent,
+  ).toBe('unavailable');
+  const root = await w.open();
+  const { ticketId } = await w.row(connection, root, root);
+  const fileId = await uploadSupportFile(
+    w.lead,
+    'token-retry.txt',
+    new TextEncoder().encode('retry'),
+    'text/plain',
+  );
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'token retry body',
+    fileIds: [fileId],
+  });
+  const before = posted.length;
+  await w.service().drain();
+  const pending = await connection.query
+    .selectFrom('supportImDeliveries')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .where('kind', '=', 'reply')
+    .executeTakeFirstOrThrow();
+  expect(pending).toMatchObject({
+    state: 'pending',
+    lastError: 'GRAPH_SIGN_IN_FAILED',
+  });
+  expect(JSON.parse(String(pending.payload)).teamsProgress.refused).toEqual([]);
+  graphTokenError = false;
+  await connection.query
+    .updateTable('supportImDeliveries')
+    .set({ nextAttemptAt: new Date(0) })
+    .where('id', '=', pending.id)
+    .execute();
+  await w.service().drain();
+  expect(posted.slice(before).map(({ text }) => text)).toEqual([
+    'token retry body',
+    expect.stringContaining('[token-retry.txt]('),
+  ]);
+  expect(uploadAttempts).toHaveLength(1);
+});
+
+for (const failure of ['sign-in 503', 'non-JSON sign-in 503', 'download 503']) {
+  test(`Teams preserves customer text when Graph keeps returning ${failure}`, async ({
+    app,
+    testApp,
+    connection,
+  }) => {
+    graphRoles = ['Sites.Selected'];
+    graphTokenError = failure !== 'download 503';
+    graphTokenNonJson = failure === 'non-JSON sign-in 503';
+    graphDownloadError = failure === 'download 503';
+    const w = await world(testApp, app);
+    const root = await w.open();
+    const { ticketId } = await w.row(connection, root, root);
+    const failuresBefore = graphFailures;
+    const entries: string[] = [];
+    // Keep the upstream failure active for successive customer messages, with no timer or retry escape.
+    for (let index = 0; index < 3; index++) {
+      const id = String(++activityId);
+      const body = `Customer message during ${failure}: ${index}`;
+      graphMessages.set(id, [reference]);
+      const markerOnly = graphTokenNonJson;
+      await w.say(body, {
+        id,
+        thread: root,
+        attachments: markerOnly
+          ? [
+              {
+                contentType: 'text/html',
+                content: '<attachment id="document"></attachment>',
+              },
+            ]
+          : [reference],
+      });
+      const message = await connection.query
+        .selectFrom('supportImMessages')
+        .selectAll()
+        .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+        .executeTakeFirstOrThrow();
+      expect(message).toMatchObject({
+        state: 'processed',
+        ticketId,
+        reason: null,
+      });
+      expect(message.entryId).toBeTruthy();
+      entries.push(String(message.entryId));
+      expect(JSON.parse(String(message.refusedFiles))).toEqual([
+        {
+          name: markerOnly ? 'file' : 'customer.txt',
+          reason: 'FILE_NOT_FETCHED',
+        },
+      ]);
+      expect(
+        await connection.query
+          .selectFrom('ticketEntries')
+          .select(['type', 'content'])
+          .where('id', '=', message.entryId)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ type: 'customerMessage', content: body });
+      expect(
+        await connection.query
+          .selectFrom('supportFiles')
+          .select('id')
+          .where('ownerId', '=', message.entryId)
+          .execute(),
+      ).toEqual([]);
+    }
+    expect(graphFailures).toBeGreaterThan(failuresBefore);
+    await w.service().drain();
+    expect(
+      await connection.query
+        .selectFrom('ticketEntries')
+        .select('id')
+        .where('id', 'in', entries)
+        .execute(),
+    ).toHaveLength(3);
+  });
+}
+
+test('Teams recognizes document markers in HTML attachments without querying Graph for ordinary HTML', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  const w = await world(testApp, app);
+  const root = await w.open();
+  const before = graphCalls;
+  await w.say('Plain customer text', {
+    thread: root,
+    attachments: [
+      { contentType: 'TEXT/HTML', content: '<p>Plain customer text</p>' },
+    ],
+  });
+  await w.say('Malformed HTML content', {
+    thread: root,
+    attachments: [
+      {
+        contentType: 'text/html',
+        content: { html: '<attachment id="document"></attachment>' },
+      },
+    ],
+  });
+  expect(graphCalls).toBe(before);
+  const id = String(++activityId);
+  graphMessages.set(id, [reference]);
+  await w.say('The document marker is only in HTML', {
+    id,
+    thread: root,
+    attachments: [
+      {
+        contentType: 'TEXT/HTML',
+        content: '<p>Attached file</p><ATTACHMENT id="document"></ATTACHMENT>',
+      },
+    ],
+  });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .selectAll()
+    .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
+    .executeTakeFirstOrThrow();
+  expect(message).toMatchObject({ state: 'processed', refusedFiles: null });
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select('filename')
+      .where('ownerId', '=', message.entryId)
+      .execute(),
+  ).toEqual([{ filename: 'customer.txt' }]);
+  expect(
+    (
+      await connection.query
+        .selectFrom('ticketEntries')
+        .select('content')
+        .where('id', '=', message.entryId)
+        .executeTakeFirstOrThrow()
+    ).content,
+  ).toBe('The document marker is only in HTML');
+});
+
+test('Teams opens a new ticket from customer text even when Graph sign-in is unavailable', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  graphRoles = ['Sites.Selected'];
+  graphTokenError = true;
+  const w = await world(testApp, app);
+  const earlier = await w.open();
+  const previous = await w.row(connection, earlier, earlier);
+  const body = 'A new customer issue with a document during a Graph outage';
+  const id = await w.say(body, { ...w.mention, attachments: [reference] });
+  const message = await connection.query
+    .selectFrom('supportImMessages')
+    .selectAll()
+    .where('messageId', '=', `${w.channel};messageid=${id}|${id}`)
+    .executeTakeFirstOrThrow();
+  expect(message.state).toBe('processed');
+  expect(message.ticketId).toBeTruthy();
+  expect(message.ticketId).not.toBe(previous.ticketId);
+  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
+  const ticket = (await send(w.lead, 'GET', `/tickets/${message.ticketId}`))
+    .body.data;
+  expect(ticket.description).toBe(body);
 });

@@ -221,6 +221,58 @@ export class WechatGateway {
     return msgid ?? '';
   }
 
+  /** Temporary media used by customer-service messages; bytes stay in multipart, never in a public URL. */
+  async upload(
+    type: 'image' | 'video' | 'file',
+    file: { filename: string; mimeType: string; bytes: Uint8Array },
+    retried = false,
+  ): Promise<string> {
+    const form = new FormData();
+    form.append(
+      'media',
+      new Blob([new Uint8Array(file.bytes)], { type: file.mimeType }),
+      file.filename,
+    );
+    const query = new URLSearchParams({
+      access_token: await this.signIn(retried),
+      type,
+    });
+    const answer = await WechatGateway.read<
+      WechatAnswer & { media_id?: string }
+    >(
+      await this.fetch(`${this.base}/media/upload?${query}`, {
+        method: 'POST',
+        body: form,
+      }),
+    );
+    if (answer.errcode && TOKEN_CODES.includes(answer.errcode) && !retried)
+      return this.upload(type, file, true);
+    if (answer.errcode || !answer.media_id)
+      throw new WechatApiError(
+        String(answer.errcode ?? 'NO_MEDIA_ID'),
+        answer.errmsg ?? 'WeCom refused the file.',
+      );
+    return answer.media_id;
+  }
+
+  async sendMedia(input: {
+    openKfId: string;
+    to: string;
+    type: 'image' | 'video' | 'file';
+    mediaId: string;
+  }): Promise<string> {
+    const { msgid } = await this.post<WechatAnswer & { msgid?: string }>(
+      '/kf/send_msg',
+      {
+        touser: input.to,
+        open_kfid: input.openKfId,
+        msgtype: input.type,
+        [input.type]: { media_id: input.mediaId },
+      },
+    );
+    return msgid ?? '';
+  }
+
   /** What WeChat calls a customer. It answers only for someone who wrote within 48 hours. */
   async customerName(externalUserId: string): Promise<string | null> {
     const { customer_list: customers = [] } = await this.post<
