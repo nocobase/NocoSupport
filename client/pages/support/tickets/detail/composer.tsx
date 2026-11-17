@@ -248,10 +248,7 @@ export function Composer({
   // message in the timeline, the portal and mail, as files or messages of their own in a chat. A draft's files come
   // back there too, taken out of its text should it still name them.
   const [text, setText] = useState(() =>
-    withoutFiles(
-      readDraft(userId, ticket.id),
-      restored.files,
-    ).trim(),
+    withoutFiles(readDraft(userId, ticket.id), restored.files).trim(),
   );
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
@@ -314,11 +311,12 @@ export function Composer({
     writeDraft(userId, ticket.id, text);
   }, [userId, ticket.id, text]);
   // The tab goes with the draft (attachments design §3.2): written whenever there is a draft to keep it with, so a
-  // tab chosen before anything was typed or attached is kept once something is.
-  const hasFiles = pending.items.length > 0;
+  // tab chosen before anything was typed or attached is kept once something is. A draft of files alone exists only
+  // once an upload is done, so the tab is written again whenever the uploaded files change.
+  const uploaded = pending.ids.length;
   useEffect(() => {
     writeDraftExtras(userId, ticket.id, { mode });
-  }, [userId, ticket.id, mode, text, hasFiles]);
+  }, [userId, ticket.id, mode, text, uploaded]);
   const hasDraft = text.trim() !== '' || pending.ids.length > 0;
   useEffect(() => {
     if (!hasDraft) return;

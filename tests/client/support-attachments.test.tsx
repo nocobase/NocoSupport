@@ -329,6 +329,64 @@ describe('composer files', () => {
     },
   );
 
+  it('keeps an internal note’s tab with a draft of files alone, left and come back to', async () => {
+    // Leaving the ticket and coming back: the composer goes and comes again within the app.
+    function Toggled() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button type='button' onClick={() => setShown((value) => !value)}>
+            Toggle
+          </button>
+          {shown ? (
+            <Composer
+              ticket={ticket}
+              pausedDefault={undefined}
+              onPosted={() => undefined}
+              onStale={() => undefined}
+              onForbidden={() => undefined}
+              onNotFound={() => undefined}
+            />
+          ) : null}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    await renderSupport(
+      <Routes>
+        <Route path='/tickets/all/t-1' element={<Toggled />} />
+      </Routes>,
+      {
+        route: '/tickets/all/t-1',
+        grants: { 'composite:support.tickets': ['view', 'handle'] },
+        api,
+      },
+    );
+    await user.click(
+      await screen.findByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    );
+    await user.upload(input(), file('log.txt'));
+    await listed('log.txt');
+    const toggle = screen.getByRole('button', { name: 'Toggle' });
+    await user.click(toggle);
+    await user.click(toggle);
+    await listed('log.txt');
+    expect(
+      screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await user.click(
+      screen.getByRole('button', { name: enUS.tickets.composer.send.note }),
+    );
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.json).toMatchObject({
+      type: 'note',
+      content: '',
+      fileIds: [expect.stringMatching(/^upload-/u)],
+    });
+  });
+
   it('says before sending which files a chat will not take, as the server sends them', async () => {
     const user = userEvent.setup();
     const view = await renderComposer(undefined, false, {
