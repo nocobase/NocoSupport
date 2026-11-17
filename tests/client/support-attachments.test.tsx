@@ -21,6 +21,7 @@ import {
   fakeFileRepositories,
   renderSupport,
 } from '../helpers/support-client.js';
+import { draftFile, editorDraft } from '../helpers/legacy-draft.js';
 
 // Attachments (attachments design): the composer's files, the timeline's files, and Settings → Attachments.
 
@@ -256,63 +257,77 @@ describe('composer files', () => {
     await listed('log.txt');
   });
 
-  it('brings a draft’s files back under the text, taken out of the text that still names them', async () => {
-    const draftFile = {
-      id: 'f-draft',
-      filename: 'trace.log',
-      ext: 'log',
-      mimeType: 'text/plain',
-      size: 10,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      contentUrl: '/files/f-draft',
-      inline: false,
-    };
-    // Shown once signed in, as on the ticket page: the draft is the signed-in person's.
-    function Later() {
-      const [shown, setShown] = useState(false);
-      return shown ? (
-        <Composer
-          ticket={ticket}
-          pausedDefault={undefined}
-          onPosted={() => undefined}
-          onStale={() => undefined}
-          onForbidden={() => undefined}
-          onNotFound={() => undefined}
-        />
-      ) : (
-        <button type='button' onClick={() => setShown(true)}>
-          Open
-        </button>
+  it.each(['reply', 'note'] as const)(
+    'brings a %s draft’s files back under the text, taken out of the text the editor wrote, brackets in their names and all',
+    async (mode) => {
+      const [image, log, odd] = [
+        draftFile('f-image', 'review [prod].png', 'image/png'),
+        draftFile('f-log', 'trace [v2].log', 'text/plain'),
+        draftFile('f-odd', 'a]b.png', 'image/png'),
+      ];
+      // Shown once signed in, as on the ticket page: the draft is the signed-in person's.
+      function Later() {
+        const [shown, setShown] = useState(false);
+        return shown ? (
+          <Composer
+            ticket={ticket}
+            pausedDefault={undefined}
+            onPosted={() => undefined}
+            onStale={() => undefined}
+            onForbidden={() => undefined}
+            onNotFound={() => undefined}
+          />
+        ) : (
+          <button type='button' onClick={() => setShown(true)}>
+            Open
+          </button>
+        );
+      }
+      const user = userEvent.setup();
+      await renderSupport(
+        <Routes>
+          <Route path='/tickets/all/t-1' element={<Later />} />
+        </Routes>,
+        {
+          route: '/tickets/all/t-1',
+          grants: { 'composite:support.tickets': ['view', 'handle'] },
+          api,
+        },
       );
-    }
-    const user = userEvent.setup();
-    await renderSupport(
-      <Routes>
-        <Route path='/tickets/all/t-1' element={<Later />} />
-      </Routes>,
-      {
-        route: '/tickets/all/t-1',
-        grants: { 'composite:support.tickets': ['view', 'handle'] },
-        api,
-      },
-    );
-    const open = await screen.findByRole('button', { name: 'Open' });
-    writeDraft('agent-1', 't-1', 'See [trace.log](attachment://f-draft) here');
-    writeDraftExtras('agent-1', 't-1', { mode: 'note', files: [draftFile] });
-    await user.click(open);
-    await listed('trace.log');
-    expect(screen.getByRole('textbox')).toHaveValue('See here');
-    await user.click(
-      screen.getByRole('button', { name: enUS.tickets.composer.send.note }),
-    );
-    await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]?.json).toMatchObject({
-      type: 'note',
-      content: 'See here',
-      fileIds: ['f-draft'],
-    });
-  });
+      const open = await screen.findByRole('button', { name: 'Open' });
+      const draft = editorDraft([image, log, odd]);
+      // What the editor itself saved before files went under the text: an image's name as it is, a link's escaped.
+      expect(draft).toContain('![review [prod].png](attachment://f-image)');
+      expect(draft).toContain('[trace \\[v2\\].log](attachment://f-log)');
+      expect(draft).toContain('![a]b.png](attachment://f-odd)');
+      writeDraft('agent-1', 't-1', draft);
+      writeDraftExtras('agent-1', 't-1', { mode, files: [image, log, odd] });
+      await user.click(open);
+      await listed('review [prod].png');
+      await listed('trace [v2].log');
+      await listed('a]b.png');
+      const text = screen.getByRole('textbox') as HTMLTextAreaElement;
+      expect(text.value).toBe('See here and then');
+      await user.click(
+        screen.getByRole('button', { name: 'Remove "trace [v2].log"' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByText('trace [v2].log')).not.toBeInTheDocument(),
+      );
+      await user.click(
+        screen.getByRole('button', {
+          name: enUS.tickets.composer.send[mode],
+        }),
+      );
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]?.json).toMatchObject({
+        type: mode,
+        content: 'See here and then',
+        fileIds: ['f-image', 'f-odd'],
+      });
+      expect(JSON.stringify(posted[0]?.json)).not.toContain('attachment://');
+    },
+  );
 
   it('says before sending which files a chat will not take, as the server sends them', async () => {
     const user = userEvent.setup();

@@ -36,6 +36,7 @@ import {
   writeDraft,
   writeDraftExtras,
 } from '../../client/pages/support/tickets/drafts.js';
+import { draftFile, editorDraft } from '../helpers/legacy-draft.js';
 import { apiError, renderSupport } from '../helpers/support-client.js';
 
 // The customer portal against its contract (server/routes/support/portal.ts): the shell guard, the list, the create
@@ -1587,39 +1588,36 @@ describe('portal reply files', () => {
     );
   });
 
-  it('brings a draft’s files back under the words, taken out of the words that still name them', async () => {
+  it('brings a draft’s files back under the words, taken out of the words the editor wrote, brackets in their names and all', async () => {
     postMessage = answer;
-    writeDraft(
-      'agent-1',
-      'portal:t-1',
-      'See [trace.log](attachment://f-draft) here',
-    );
-    writeDraftExtras('agent-1', 'portal:t-1', {
-      files: [
-        {
-          id: 'f-draft',
-          filename: 'trace.log',
-          ext: 'log',
-          mimeType: 'text/plain',
-          size: 10,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          contentUrl: '/files/f-draft',
-          inline: false,
-        },
-      ],
-    });
+    const files = [
+      draftFile('f-image', 'review [prod].png', 'image/png'),
+      draftFile('f-log', 'trace [v2].log', 'text/plain'),
+      draftFile('f-odd', 'a]b.png', 'image/png'),
+    ];
+    writeDraft('agent-1', 'portal:t-1', editorDraft(files));
+    writeDraftExtras('agent-1', 'portal:t-1', { files });
     const user = userEvent.setup();
     await render('/portal/tickets/mine/t-1');
     const text = await screen.findByRole('textbox', {
       name: enUS.portal.composer.label,
     });
-    expect(text).toHaveValue('See here');
-    expect(await screen.findByText('trace.log')).toBeVisible();
+    expect(text).toHaveValue('See here and then');
+    for (const file of files)
+      expect(await screen.findByText(file.filename)).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Remove "review [prod].png"' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('review [prod].png')).not.toBeInTheDocument(),
+    );
     await user.click(
       screen.getByRole('button', { name: enUS.portal.composer.send }),
     );
     await waitFor(() => expect(posted()).toHaveLength(1));
-    expect(posted()[0]).toEqual({ content: 'See here', fileIds: ['f-draft'] });
+    expect(posted()[0]).toEqual({
+      content: 'See here and then',
+      fileIds: ['f-log', 'f-odd'],
+    });
   });
 });

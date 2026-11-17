@@ -250,7 +250,7 @@ export function Composer({
   const [text, setText] = useState(() =>
     withoutFiles(
       readDraft(userId, ticket.id),
-      restored.files.map((file) => file.id),
+      restored.files,
     ).trim(),
   );
   const [sending, setSending] = useState<boolean>(false);

@@ -253,9 +253,12 @@ export function DescriptionEditor({
       .filter((item) => item && !done.includes(item));
     previousIdsRef.current = doneIds;
     if (gone.length === 0) return;
-    const next = gone.reduce(withoutFile, valueRef.current);
+    const next = gone.reduce(
+      (text, id) => withoutFile(text, live.file(id) ?? id),
+      valueRef.current,
+    );
     if (next !== valueRef.current) onChangeRef.current(next);
-  }, [doneIds]);
+  }, [doneIds, live]);
 
   // The label and the form's focus-on-error find the rich text area by its id, as they would an input.
   useEffect(() => {

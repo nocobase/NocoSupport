@@ -12,10 +12,13 @@ import {
   filesOutsideText,
   inlineFileIds,
   withFileNames,
+  withoutFile,
+  withoutFiles,
 } from '../../client/pages/support/attachments/inline-files.js';
 import type { AttachedFile } from '../../client/pages/support/attachments/types.js';
 import type { PendingFiles } from '../../client/pages/support/attachments/use-pending-files.js';
 import enUS from '../../client/locales/en-US.js';
+import { draftFile, editorDraft } from '../helpers/legacy-draft.js';
 import { renderSupport } from '../helpers/support-client.js';
 
 // Files written into a ticket's description: they keep their place through the editor's Markdown, show from the record's
@@ -354,6 +357,30 @@ describe('a description with files in it', () => {
     expect(withFileNames(text)).toBe(
       'Look screen.png, [far](https://example.test/f-2)',
     );
+  });
+
+  it('takes a file out of the text the editor wrote, brackets in its name and all', () => {
+    const files = [
+      draftFile('f-a', 'review [prod].png', 'image/png'),
+      draftFile('f-b', 'trace [v2].log', 'text/plain'),
+      draftFile('f-c', 'a]b.png', 'image/png'),
+    ];
+    const text = editorDraft(files);
+    expect(withoutFiles(text, files)).toBe('See here and then ');
+    // Only the named file goes; by id alone a label that balances its brackets is found too.
+    expect(withoutFile(text, 'f-b')).toBe(
+      'See ![review [prod].png](attachment://f-a) here and then ![a]b.png](attachment://f-c)',
+    );
+    expect(withoutFile(text, 'f-a')).toBe(
+      'See here and [trace \\[v2\\].log](attachment://f-b) then ![a]b.png](attachment://f-c)',
+    );
+    expect(withoutFile(text, files[2] as AttachedFile)).toBe(
+      'See ![review [prod].png](attachment://f-a) here and [trace \\[v2\\].log](attachment://f-b) then ',
+    );
+    // A label that is no reference (its bracket escaped) and another file's stay as they are.
+    const plain =
+      'Keep \\[x\\](attachment://f-a) and [other](attachment://f-z)';
+    expect(withoutFiles(plain, ['f-a'])).toBe(plain);
   });
 
   it('shows its own files where they stand, and nothing from elsewhere', async () => {

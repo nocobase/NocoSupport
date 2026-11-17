@@ -814,7 +814,7 @@ function PortalComposer({
   const [text, setText] = useState(() =>
     withoutFiles(
       readDraft(userId, draftKey),
-      restored.kept.map((file) => file.id),
+      restored.kept,
     ).trim(),
   );
   const pending = usePendingFiles({
