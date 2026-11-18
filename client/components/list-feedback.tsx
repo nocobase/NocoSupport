@@ -18,7 +18,6 @@ import { PendingButton } from '#components/pending-button';
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
@@ -163,8 +162,10 @@ export function ListFeedback({
   const [key, fallback, Icon] = feedback[state];
   const isError =
     state === 'failed' || state === 'forbidden' || state === 'unauthenticated';
-  const showCustomEmpty =
-    state === 'empty' && (empty !== undefined || emptyAction !== undefined);
+  // Departure from the template, which draws a list's own empty message under "No data yet": the two said the same
+  // thing twice, so a list's own message stands in the title's place and only its action follows.
+  const ownEmpty = state === 'empty' && empty !== undefined ? empty : null;
+  const showEmptyAction = state === 'empty' && emptyAction !== undefined;
 
   return (
     <>
@@ -176,16 +177,11 @@ export function ListFeedback({
           <Icon aria-hidden='true' className='size-4' />
         </EmptyMedia>
         <EmptyTitle className='text-sm font-medium text-muted-foreground'>
-          {t(key, { defaultValue: fallback })}
+          {ownEmpty ?? t(key, { defaultValue: fallback })}
         </EmptyTitle>
       </Empty>
-      {showCustomEmpty ? (
+      {showEmptyAction ? (
         <EmptyContent className='max-w-full px-4 pb-4 text-center'>
-          {empty !== undefined ? (
-            <EmptyDescription className='max-w-md wrap-anywhere'>
-              {empty}
-            </EmptyDescription>
-          ) : null}
           {emptyAction}
         </EmptyContent>
       ) : null}

@@ -209,7 +209,8 @@ describe('shared table and card feedback', () => {
       />,
       options,
     );
-    expect(screen.getByText(enUS.listFeedback.empty)).toBeVisible();
+    // The list's own words stand in the generic title's place, so nothing is said twice.
+    expect(screen.queryByText(enUS.listFeedback.empty)).not.toBeInTheDocument();
     expect(screen.getByText('Business empty')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create record' })).toBeVisible();
   });
