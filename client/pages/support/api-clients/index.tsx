@@ -39,6 +39,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
+import { CompanyLogo } from '../companies/company-logo.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -111,7 +112,16 @@ export default function ApiClientsPage(): ReactElement {
     {
       id: 'company',
       header: t('apiClients.fields.company'),
-      cell: ({ row }) => row.original.company.name,
+      cell: ({ row }) => (
+        <span className='inline-flex items-center gap-2'>
+          <CompanyLogo
+            company={row.original.company}
+            size='sm'
+            className='size-5 [&_svg]:size-3'
+          />
+          {row.original.company.name}
+        </span>
+      ),
     },
     {
       id: 'key',

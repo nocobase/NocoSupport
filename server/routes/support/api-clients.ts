@@ -18,7 +18,7 @@ import {
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { companyLogos } from '../../support/files.js';
-import { CompanySummary } from './schemas.js';
+import { CompanyLogo, CompanySummary } from './schemas.js';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
@@ -78,7 +78,11 @@ const ApiClient = z
   .strictObject({
     id: z.string(),
     name: z.string(),
-    company: z.object({ id: z.string(), name: z.string() }),
+    company: z.object({
+      id: z.string(),
+      name: z.string(),
+      logo: CompanyLogo.nullable(),
+    }),
     keyStart: z.string().nullable().meta({
       description: 'The first characters of the key, to recognize it.',
     }),
@@ -200,7 +204,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
     const [company, key, webhook] = await Promise.all([
       root()
         .query.selectFrom('companies')
-        .select(['id', 'name'])
+        .select(['id', 'name', 'logoFileId'])
         .where('id', '=', str(row.companyId))
         .executeTakeFirst(),
       row.keyId && !row.revokedAt
@@ -213,10 +217,16 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         : null,
       webhookView(row),
     ]);
+    // With its logo, as every list that names a company shows one.
+    const logos = company ? await companyLogos(root(), [company]) : null;
     return {
       id: str(row.id),
       name: str(row.name),
-      company: { id: str(row.companyId), name: str(company?.name) },
+      company: {
+        id: str(row.companyId),
+        name: str(company?.name),
+        logo: logos?.get(str(row.companyId)) ?? null,
+      },
       keyStart: key?.start ?? null,
       lastUsedAt: key?.lastUsedAt ?? null,
       createdAt: iso(row.createdAt) ?? '',
