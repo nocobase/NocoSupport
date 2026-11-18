@@ -394,6 +394,9 @@ const Insights = z
     suggestions: z.array(
       z.object({
         id: z.string(),
+        runId: z.string().meta({
+          description: 'The run that proposed it, whose process can be read.',
+        }),
         action: z.enum(AGENT_ACTIONS),
         value: z.string(),
         tag: TagView.nullable().meta({ description: 'The tag, for `addTag`.' }),
@@ -1268,6 +1271,7 @@ export function agentRunRoutes(
                   return [
                     {
                       id: str(row.id),
+                      runId: str(row.runId),
                       action: row.action as AgentAction,
                       value: str(row.value),
                       tag: tag

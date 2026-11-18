@@ -890,7 +890,7 @@ const enUS = {
     triage: {
       line: 'Agent triage suggested {{items}}',
       lineAll: 'Agent triage ({{outcome}}) suggested {{items}}',
-      waiting: 'Agent triage suggests:',
+      title: 'Triage suggestions',
       priorityRow: 'Priority:',
       tagsRow: 'Tags:',
       none: 'Agent triage: nothing new to suggest',

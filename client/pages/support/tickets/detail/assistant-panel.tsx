@@ -35,6 +35,7 @@ import type { Named } from '../../types.js';
 import type { TagRef, TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
+import { TriageProposals } from './agent-triage.js';
 import { askComposer, useReplyAvailability } from './composer-requests.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
@@ -133,6 +134,8 @@ interface Suggestion {
     readonly color: TagRef['color'];
   } | null;
   readonly reason: string;
+  /** The triage that proposed it: absent from an older server. */
+  readonly runId?: string;
 }
 
 /** Long enough not to press on the server, short enough that what someone is waiting for appears as it is written. */
@@ -285,8 +288,8 @@ function InvestigationSources({
 /**
  * The support assistant, at the top of the ticket's side column: everything the agents say about the ticket in one
  * place, from where it stands to what waits on a person, the common actions, and a conversation that can follow up on
- * any of it. The ticket's page and its drawer show the same panel. What triage proposes stays on the timeline
- * (`TriageActivity`), and translating a reply stays beside the reply box.
+ * any of it. The ticket's page and its drawer show the same panel. What triage proposes waits here to be decided, and
+ * the timeline keeps the record of it (`TriageActivity`); translating a reply stays beside the reply box.
  */
 export function TicketAssistantPanel({
   ticket,
@@ -418,8 +421,19 @@ export function TicketAssistantPanel({
     summaryState === 'failed';
   const showsNextStep =
     stepState !== undefined && stepState !== 'off' && stepState !== 'none';
+  // Triage's proposals for the ticket's fields, for whoever may handle it; the next step's own are offered above.
+  const proposals =
+    ticket.can.handle && ticket.status !== 'done'
+      ? insights.suggestions.filter(
+          (item) => item.action === 'addTag' || item.action === 'setPriority',
+        )
+      : [];
   const waitsOnPeople =
-    handedOver || Boolean(sentReply) || groups.length > 0 || Boolean(asked);
+    handedOver ||
+    Boolean(sentReply) ||
+    groups.length > 0 ||
+    Boolean(asked) ||
+    proposals.length > 0;
   const saysWhereItStands =
     hasSummary || investigated || insights.triagePending;
   // Too short for a summary is said only above something else to read.
@@ -642,7 +656,7 @@ export function TicketAssistantPanel({
               </Button>
             </div>
           ) : null}
-          {/* What triage proposes is decided on the timeline, where it stands among what it read. */}
+          {/* A triage on its way; what it proposes then waits below, with what else waits on a person. */}
           {insights.triagePending ? (
             <p role='status' className='text-xs text-muted-foreground'>
               {t('ticketAgent.thinking')}
@@ -676,6 +690,34 @@ export function TicketAssistantPanel({
 
       {waitsOnPeople ? (
         <PanelSection title={t('ticketAgent.sections.waiting')}>
+          {proposals.length ? (
+            <div
+              role='group'
+              aria-label={t('ticketAgent.triage.title')}
+              // Where a next step to decide triage's proposals takes the reader.
+              data-triage-waiting=''
+              className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
+            >
+              <p className='font-medium'>{t('ticketAgent.triage.title')}</p>
+              <TriageProposals
+                ticket={ticket}
+                waiting={proposals}
+                onSaved={onAssisted}
+                onNotFound={onAssisted}
+              />
+              {proposals[0]?.reason ? (
+                <p className='break-words whitespace-pre-wrap text-muted-foreground'>
+                  {proposals[0].reason}
+                </p>
+              ) : null}
+              <AgentSource
+                source={{}}
+                target={
+                  proposals[0]?.runId ? { runId: proposals[0].runId } : null
+                }
+              />
+            </div>
+          ) : null}
           {insights.customerReply?.handoff ? (
             <div
               role='note'

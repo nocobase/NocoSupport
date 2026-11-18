@@ -670,8 +670,6 @@ function TicketPageContent({
                 ticket={ticket}
                 timeline={timeline}
                 customerOnly={customerOnly}
-                onSaved={onSaved}
-                onNotFound={onNotFound}
               />
             </TicketMailContext>
             <div className={cn(COMPOSER_FOOT, edges)}>

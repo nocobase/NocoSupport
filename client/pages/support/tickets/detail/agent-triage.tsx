@@ -16,36 +16,23 @@ import {
   acceptedValues,
   suggestionsChanged,
   type Triage,
-  triageItems,
   type TriageSuggestion,
   triageSentence,
 } from './agent-triage-data.js';
 
-/** What a person may do with the triage still waiting: decide its proposals where they read it, as on the Agent card. */
-export interface TriageDecisions {
-  readonly ticket: TicketDetail;
-  readonly onSaved: (ticket: TicketDetail) => void;
-  readonly onNotFound: () => void;
-}
-
 /**
- * A triage between the timeline's entries, drawn as an activity is, with its reason a click away. Staff only. The
- * latest one, while its proposals wait, offers them to accept or reject; the rest are the record of what became of them.
+ * A triage between the timeline's entries, drawn as an activity is, with its reason a click away. Staff only. It is
+ * the record of what was proposed and what became of each proposal; those still waiting are decided on the assistant
+ * panel (`TriageProposals`), with everything else that waits on a person.
  */
 export function TriageActivity({
   triage,
   format,
-  decisions,
 }: {
   readonly triage: Triage;
   readonly format: TicketFormat;
-  /** Given for the triage still waiting, to someone who may handle the ticket. */
-  readonly decisions?: TriageDecisions;
 }): ReactElement {
   const { t } = useTranslation();
-  const waiting = decisions
-    ? triage.suggestions.filter((item) => item.status === 'pending')
-    : [];
   return (
     <div className='flex items-start gap-2 text-xs text-muted-foreground'>
       <span className='relative w-8 shrink-0 self-stretch' aria-hidden='true'>
@@ -62,9 +49,7 @@ export function TriageActivity({
       <div className='min-w-0 flex-1 px-3'>
         {/* The time runs on after the words, as an activity's does. */}
         <p className='break-words'>
-          {waiting.length && decisions
-            ? t('ticketAgent.triage.waiting')
-            : triageSentence(triage, t)}
+          {triageSentence(triage, t)}
           <RelativeTime
             at={triage.at}
             full={format.fullDateTime(triage.at)}
@@ -77,13 +62,6 @@ export function TriageActivity({
           source={triage}
           target={{ runId: triage.runId }}
         />
-        {waiting.length && decisions ? (
-          <WaitingProposals
-            triage={triage}
-            waiting={waiting}
-            decisions={decisions}
-          />
-        ) : null}
         {triage.reason ? (
           <details className='group mt-0.5'>
             <summary className='w-fit cursor-pointer select-none hover:text-primary'>
@@ -99,20 +77,30 @@ export function TriageActivity({
   );
 }
 
-/** The proposals still waiting, each to accept or reject, and all of them at once; what was decided already says so. */
-function WaitingProposals({
-  triage,
+/** A proposal as it is decided: what it would set, whoever proposed it and whatever became of the others. */
+export type WaitingProposal = Pick<
+  TriageSuggestion,
+  'id' | 'action' | 'value' | 'tag'
+>;
+
+/**
+ * Triage's proposals still waiting, each to accept or reject, and all of them at once, for someone who may handle
+ * the ticket. Accepting writes the ticket's ordinary update with the proposals' ids, so it counts as accepting them.
+ */
+export function TriageProposals({
+  ticket,
   waiting,
-  decisions,
+  onSaved,
+  onNotFound,
 }: {
-  readonly triage: Triage;
-  readonly waiting: readonly TriageSuggestion[];
-  readonly decisions: TriageDecisions;
+  readonly ticket: TicketDetail;
+  readonly waiting: readonly WaitingProposal[];
+  readonly onSaved: (ticket: TicketDetail) => void;
+  readonly onNotFound: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { ticket, onSaved, onNotFound } = decisions;
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
   const { saving, errors, save } = useInlineSave<TicketDetail>({
     path,
@@ -130,7 +118,7 @@ function WaitingProposals({
   });
   const [rejecting, setRejecting] = useState<string>();
   const busy = saving !== null || rejecting !== undefined;
-  const accept = async (chosen: readonly TriageSuggestion[]): Promise<void> => {
+  const accept = async (chosen: readonly WaitingProposal[]): Promise<void> => {
     const saved = await save(
       'agent',
       null,
@@ -139,7 +127,7 @@ function WaitingProposals({
     // Refused: read what became of them again.
     if (!saved) suggestionsChanged(ticket.id);
   };
-  const reject = async (item: TriageSuggestion): Promise<void> => {
+  const reject = async (item: WaitingProposal): Promise<void> => {
     setRejecting(item.id);
     try {
       await api.request({
@@ -153,11 +141,8 @@ function WaitingProposals({
       suggestionsChanged(ticket.id);
     }
   };
-  const decided = triage.suggestions.filter(
-    (item) => item.status !== 'pending',
-  );
   // The priority first, as the card shows it.
-  const chip = (item: TriageSuggestion) => {
+  const chip = (item: WaitingProposal) => {
     const label =
       item.action === 'addTag'
         ? t('ticketAgent.addTag')
@@ -203,7 +188,7 @@ function WaitingProposals({
     waiting.filter((item) => item.action !== 'setPriority'),
   ].filter((row) => row.length > 0);
   return (
-    <div className='mt-1.5 flex flex-col gap-1.5'>
+    <div className='flex flex-col gap-1.5'>
       {rows.map((row, index) => {
         const heading =
           row[0].action === 'setPriority'
@@ -238,9 +223,6 @@ function WaitingProposals({
         <p role='alert' className='text-destructive'>
           {errors.agent}
         </p>
-      ) : null}
-      {decided.length ? (
-        <p className='break-words'>{triageItems(decided, t)}</p>
       ) : null}
     </div>
   );

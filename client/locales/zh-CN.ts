@@ -849,7 +849,7 @@ const zhCN: AppResource = {
     triage: {
       line: 'Agent 分诊：建议{{items}}',
       lineAll: 'Agent 分诊（{{outcome}}）：建议{{items}}',
-      waiting: 'Agent 分诊建议：',
+      title: '分诊建议',
       priorityRow: '优先级：',
       tagsRow: '标签：',
       none: 'Agent 分诊：没有新的建议',

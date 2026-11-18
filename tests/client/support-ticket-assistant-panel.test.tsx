@@ -12,7 +12,7 @@ import {
   usePublishReplyAvailability,
 } from '../../client/pages/support/tickets/detail/composer-requests.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
-import { renderSupport } from '../helpers/support-client.js';
+import { apiError, renderSupport } from '../helpers/support-client.js';
 
 afterEach(cleanup);
 
@@ -367,18 +367,127 @@ it('offers a failed summary again, without asking by itself', async () => {
   );
 });
 
-it('leaves what triage proposes to the timeline', async () => {
+it('offers what triage proposes among what waits on people, accepted one by one or all at once through the ticket', async () => {
+  const api = apiFor({
+    summary: { state: 'ready', text: 'Locked out.' },
+    suggestions: [
+      { ...tagSuggestion, runId: 'run-t' },
+      { ...prioritySuggestion, runId: 'run-t' },
+    ],
+  });
+  const onAssisted = vi.fn();
+  renderSupport(
+    <TicketAssistantPanel
+      ticket={ticket()}
+      revision={0}
+      onAssisted={onAssisted}
+    />,
+    { api, grants: {} },
+  );
+  const proposals = await screen.findByRole('group', {
+    name: copy.triage.title,
+  });
+  expect(
+    screen.getByRole('group', { name: copy.sections.waiting }),
+  ).toContainElement(proposals);
+  // Why it proposes them, and its process a click away.
+  expect(screen.getByText('Everyone is locked out.')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: enUS.agentSource.view, exact: true })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-t');
+
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: `${copy.accept} Outage` }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(([call]) => call.method === 'PATCH')?.[0].json,
+    ).toEqual({
+      version: 4,
+      suggestionIds: ['s-1'],
+      tagIds: ['tag-0', 'tag-1'],
+    }),
+  );
+  // The ticket is read again, as after anything else the panel changes.
+  await waitFor(() => expect(onAssisted).toHaveBeenCalled());
+
+  await user.click(screen.getByRole('button', { name: copy.acceptAll }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.filter(([call]) => call.method === 'PATCH').at(-1)?.[0]
+        .json,
+    ).toMatchObject({
+      suggestionIds: ['s-1', 's-2'],
+      tagIds: ['tag-0', 'tag-1'],
+      priority: 'urgent',
+    }),
+  );
+});
+
+it('rejects a proposal and reads what waits again', async () => {
+  const api = apiFor({ suggestions: [tagSuggestion, prioritySuggestion] });
+  render(api);
+  const insightsReads = () =>
+    api.mock.calls.filter(([call]) => call.path.endsWith('/agentInsights'))
+      .length;
+  await screen.findByRole('group', { name: copy.triage.title });
+  const before = insightsReads();
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: `${copy.reject} Outage` }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' &&
+          call.path.endsWith('/agentSuggestions/s-1/reject'),
+      ),
+    ).toBe(true),
+  );
+  await waitFor(() => expect(insightsReads()).toBeGreaterThan(before));
+});
+
+it('says a proposal was settled since it was read, by a newer message or a person, and changes nothing', async () => {
+  const onAssisted = vi.fn();
+  const api = apiFor({ suggestions: [prioritySuggestion] }, () =>
+    apiError(409, 'SUGGESTION_SETTLED'),
+  );
+  renderSupport(
+    <TicketAssistantPanel
+      ticket={ticket()}
+      revision={0}
+      onAssisted={onAssisted}
+    />,
+    { api, grants: {} },
+  );
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', {
+      name: `${copy.accept} ${copy.setPriority}`,
+    }),
+  );
+  expect(await screen.findByRole('alert')).toHaveProperty(
+    'textContent',
+    copy.settled,
+  );
+  expect(onAssisted).not.toHaveBeenCalled();
+});
+
+it('offers triage proposals only to someone who may handle the ticket; the timeline keeps their record', async () => {
   render(
     apiFor({
       summary: { state: 'ready', text: 'Locked out.' },
       suggestions: [tagSuggestion, prioritySuggestion],
     }),
+    { handle: false },
   );
   expect(await screen.findByText('Locked out.')).toBeTruthy();
-  expect(screen.queryByText(copy.suggestions)).toBeNull();
-  expect(screen.queryByText('Everyone is locked out.')).toBeNull();
+  expect(screen.queryByRole('group', { name: copy.triage.title })).toBeNull();
   expect(screen.queryByRole('button', { name: copy.acceptAll })).toBeNull();
-  expect(screen.queryByRole('button', { name: /Outage/ })).toBeNull();
 });
 
 it('says what to do next, each action doing it where the page does and counting as taken', async () => {

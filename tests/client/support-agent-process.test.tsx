@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -10,7 +10,6 @@ import { AgentSource } from '../../client/pages/support/tickets/detail/agent-sou
 import type { Triage } from '../../client/pages/support/tickets/detail/agent-triage-data.js';
 import { TriageActivity } from '../../client/pages/support/tickets/detail/agent-triage.js';
 import type { TicketFormat } from '../../client/pages/support/tickets/format.js';
-import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { apiError, renderSupport } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -296,14 +295,6 @@ const format = {
   fullDateTime: (iso: string) => iso,
 } as unknown as TicketFormat;
 
-const ticket = {
-  id: 't-1',
-  version: 4,
-  status: 'open',
-  tags: [],
-  can: { handle: true },
-} as unknown as TicketDetail;
-
 const proposed: Triage = {
   runId: 'run-2',
   trigger: 'customerMessage',
@@ -324,56 +315,25 @@ const proposed: Triage = {
   ],
 };
 
-it('accepts a suggested priority through the ticket, and says so when a newer message or a person settled it first', async () => {
-  let settled = false;
-  const api = vi.fn((call: ApiCall) =>
-    call.method === 'PATCH'
-      ? settled
-        ? apiError(409, 'SUGGESTION_SETTLED')
-        : { data: { ...ticket, priority: 'high' } }
-      : { data: {} },
-  );
-  const onSaved = vi.fn();
-  renderSupport(
-    <TriageActivity
-      triage={proposed}
-      format={format}
-      decisions={{ ticket, onSaved, onNotFound: vi.fn() }}
-    />,
-    { api, grants: {} },
-  );
-  const user = userEvent.setup();
-  expect(
-    await screen.findByText(enUS.ticketAgent.triage.priorityRow),
-  ).toBeTruthy();
-  // Where it came from, and its process a click away.
+it('records a triage on the timeline with what started it and its process a click away, deciding nothing there', async () => {
+  renderSupport(<TriageActivity triage={proposed} format={format} />, {
+    api: vi.fn(() => ({ data: {} })),
+    grants: {},
+  });
+  // What it proposed and that it still waits; it is decided on the assistant panel.
+  expect(await screen.findByText(/Agent triage/u)).toBeTruthy();
   expect(screen.getByText(source.customerMessage)).toBeTruthy();
   expect(
     screen
       .getByRole('link', { name: `${source.view}: ${source.customerMessage}` })
       .getAttribute('href'),
   ).toContain('agent-runs/run-2');
-  await user.click(
-    screen.getByRole('button', {
+  expect(
+    screen.queryByRole('button', {
       name: `${enUS.ticketAgent.accept} ${enUS.ticketAgent.setPriority}`,
     }),
-  );
-  await waitFor(() =>
-    expect(
-      api.mock.calls.find(([call]) => call.method === 'PATCH')?.[0].json,
-    ).toEqual({ version: 4, suggestionIds: ['s-9'], priority: 'high' }),
-  );
-  await waitFor(() => expect(onSaved).toHaveBeenCalled());
-
-  settled = true;
-  await user.click(
-    screen.getByRole('button', {
-      name: `${enUS.ticketAgent.accept} ${enUS.ticketAgent.setPriority}`,
-    }),
-  );
-  expect(await screen.findByRole('alert')).toHaveProperty(
-    'textContent',
-    enUS.ticketAgent.settled,
-  );
-  expect(onSaved).toHaveBeenCalledTimes(1);
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: enUS.ticketAgent.acceptAll }),
+  ).toBeNull();
 });
