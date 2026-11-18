@@ -947,7 +947,8 @@ const zhCN: AppResource = {
     view: '查看过程',
   },
   agentProcess: {
-    title: 'Agent 运行过程',
+    title: '运行过程',
+    titleOf: '{{skill}} · 运行过程',
     notFound: '这张工单上没有这条 AI 产出，或你无权查看它的过程。',
     refresh: '刷新',
     runningHint: '仍在运行。步骤保存后会显示在这里，可刷新查看。',

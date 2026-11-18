@@ -23,6 +23,9 @@ import { apiError, renderSupport } from '../helpers/support-client.js';
 afterEach(cleanup);
 
 const copy = enUS.agentProcess;
+/** The drawer names what ran in its title. */
+const titleOf = (skill: keyof typeof copy.skills) =>
+  copy.titleOf.replace('{{skill}}', copy.skills[skill]);
 const source = enUS.agentSource;
 
 const queuedRun = {
@@ -146,7 +149,9 @@ it('opens how an output came about from its source, in one click, with every ste
     }),
   );
 
-  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  const drawer = await screen.findByRole('dialog', {
+    name: titleOf('reply-draft'),
+  });
   expect(
     (await within(drawer).findAllByText(copy.status.succeeded)).length,
   ).toBe(4);
@@ -213,7 +218,9 @@ it('shows the asker their question and the answer, and a colleague only the step
       : { data: {} },
   );
   renderTicket(api, '/tickets/t-1/agent-executions/x-1');
-  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  const drawer = await screen.findByRole('dialog', {
+    name: titleOf('ticket-assistant'),
+  });
   expect(
     await within(drawer).findByText('Has this company seen this before?'),
   ).toBeTruthy();
@@ -235,7 +242,9 @@ it('shows the asker their question and the answer, and a colleague only the step
     drawerApi(() => ({ data: shared })),
     '/tickets/t-1/agent-executions/x-1',
   );
-  const other = await screen.findByRole('dialog', { name: copy.title });
+  const other = await screen.findByRole('dialog', {
+    name: titleOf('ticket-assistant'),
+  });
   expect(
     await within(other).findByText(copy.shared.replace('{{name}}', 'Kim')),
   ).toBeTruthy();
@@ -488,6 +497,7 @@ it("draws a person's change of tags or priority with their badges, in the senten
 it('concludes a triage with what it set, tags and priority as badges, its reason apart, and names a ticket it read by number', async () => {
   const triaged = {
     ...queuedRun,
+    instruction: { ...queuedRun.instruction, skill: 'ticket-triage' },
     steps: [
       {
         seq: 1,
@@ -511,7 +521,13 @@ it('concludes a triage with what it set, tags and priority as badges, its reason
     drawerApi(() => ({ data: triaged })),
     '/tickets/t-1/agent-runs/run-1',
   );
-  const dialog = await screen.findByRole('dialog');
+  // Titled with the name the timeline signs a triage with.
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.titleOf.replace(
+      '{{skill}}',
+      enUS.tickets.timeline.agents.triage,
+    ),
+  });
   expect(await within(dialog).findByText('added the tags')).toBeTruthy();
   const line = within(dialog).getByText('added the tags').closest('p')!;
   expect(line.textContent).toBe(

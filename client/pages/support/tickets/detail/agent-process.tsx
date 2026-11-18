@@ -111,6 +111,12 @@ const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {
   cancelled: 'neutral',
 };
 
+/** The skills whose work the timeline signs with a name of its own, by that name's key. */
+const TIMELINE_NAMES: Record<string, string> = {
+  'ticket-triage': 'triage',
+  'ticket-investigation': 'investigation',
+};
+
 /**
  * Routes `agent-runs/:runId` and `agent-executions/:executionId` under a ticket: how an agent's output came about, in a
  * drawer over the ticket. What it was asked, every step it took with what each read, and what it concluded — each
@@ -126,15 +132,20 @@ export default function AgentProcessDrawer(): ReactElement {
     keepPreviousData: true,
   });
   const process = data?.data;
+  const ran =
+    process?.instruction?.skill ??
+    (executionId ? 'ticket-assistant' : undefined);
+  // What the timeline calls by a name of its own goes by that name here too.
+  const skill = !ran
+    ? undefined
+    : ran in TIMELINE_NAMES
+      ? t(`tickets.timeline.agents.${TIMELINE_NAMES[ran]}`)
+      : skillName(ran, t);
   return (
     <RouteDrawer
-      title={t('agentProcess.title')}
-      description={
-        process?.instruction?.skill
-          ? skillName(process.instruction.skill, t)
-          : executionId
-            ? t('agentProcess.skills.ticket-assistant')
-            : undefined
+      // One line names what ran: the capability is the subject, not a caption a row below the title.
+      title={
+        skill ? t('agentProcess.titleOf', { skill }) : t('agentProcess.title')
       }
     >
       {error && !process ? (

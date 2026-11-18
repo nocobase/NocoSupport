@@ -23,9 +23,20 @@ const isPriority = (value: unknown): value is Priority =>
 const isState = (value: unknown): value is TicketState =>
   value === 'open' || value === 'paused' || value === 'done';
 
-/** A stretch of a sentence's own words; nothing when the sentence has none there. */
-const words = (key: string, text: string): ReactNode =>
-  text.trim() ? <span key={key}>{text.trim()}</span> : null;
+/**
+ * A stretch of a sentence's own words; nothing when the sentence has none there. A full-width colon or comma already
+ * ends in half a character of space, so words ending in one take back the row's gap rather than standing twice as
+ * far from what follows.
+ */
+const words = (key: string, text: string): ReactNode => {
+  const own = text.trim();
+  if (!own) return null;
+  return (
+    <span key={key} className={/[：，]$/u.test(own) ? '-mr-1.5' : undefined}>
+      {own}
+    </span>
+  );
+};
 
 /**
  * A change of tags, of priority or of status as the timeline tells it: the same sentence its words make, with each

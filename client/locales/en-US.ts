@@ -995,7 +995,8 @@ const enUS = {
     view: 'How it got there',
   },
   agentProcess: {
-    title: 'How the agent got there',
+    title: 'How it ran',
+    titleOf: '{{skill}} · how it ran',
     notFound:
       'This agent output does not exist on this ticket, or you cannot see how it came about.',
     refresh: 'Refresh',
