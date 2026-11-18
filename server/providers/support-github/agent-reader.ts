@@ -263,7 +263,7 @@ export class GithubAgentSession {
     );
   }
 
-  searchIssues(
+  async searchIssues(
     q: string,
     repo?: string | null,
   ): Promise<readonly GithubIssueHit[]> {
@@ -274,7 +274,7 @@ export class GithubAgentSession {
   }
 
   /** `owner/repo#12` or a link to it, in a listed repository. */
-  readIssue(ref: string): Promise<GithubThread> {
+  async readIssue(ref: string): Promise<GithubThread> {
     const found = /^(?:https?:\/\/[^/]+\/)?([\w.-]+\/[\w.-]+)(?:#|\/(?:issues|pull)\/)(\d{1,9})(?:[/?#].*)?$/u.exec(
       ref.trim(),
     );
@@ -357,7 +357,7 @@ export class GithubAgentSession {
   }
 
   /** Code on the default branch, the only branch GitHub's code search covers. */
-  searchCode(
+  async searchCode(
     q: string,
     repo?: string | readonly string[] | null,
   ): Promise<readonly GithubCodeHit[]> {

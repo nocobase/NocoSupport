@@ -254,7 +254,9 @@ const WHERE = /(^|\s)-?(?:repo|org|user|owner):(?:"[^"]*"|\S+)/giu;
  */
 export function scopedQuery(q: string, repos: readonly string[]): string {
   const words = q.replace(WHERE, ' ').replace(/\s+/gu, ' ').trim().slice(0, 200);
-  return [words, ...repos.map((repo) => `repo:${repo}`)].join(' ');
+  return [words, ...repos.map((repo) => `repo:${repo}`)]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export interface GithubGatewayOptions {

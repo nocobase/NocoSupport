@@ -113,7 +113,7 @@ export class DemoGithubGateway extends GithubGateway {
     const from = DEMO_RELEASES.findIndex((release) => release.tag === base);
     const to = DEMO_RELEASES.findIndex((release) => release.tag === head);
     const commits = DEMO_COMMITS.filter(
-      (commit) => commit.release > to && commit.release <= from,
+      (commit) => commit.release >= to && commit.release < from,
     ).map(({ release: _release, ...commit }) => commit);
     return this.demo([repo], {
       base,
