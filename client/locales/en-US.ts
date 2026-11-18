@@ -92,6 +92,22 @@ const enUS = {
       channel:
         'Mention the bot in a channel. The channel then appears under Service > Channels > Discord: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
     },
+    api: {
+      title: 'How to use it',
+      hint: "Once the customer's developers have the key, this is how their system calls",
+      key: "Choose Add access at the top right, name the system and pick a company. The key is **shown once**: give it to their developers to keep. A lost key can only be regenerated from this row's menu, and the old one stops at once.",
+      call: 'Their system sends every request to the address below, with the key in the **x-api-key** header. Creating and sending also need an **Idempotency-Key** (a millisecond timestamp, a dot and a UUID): repeating a request with the same value answers the first result, so a timeout is safe to retry.',
+      ticket:
+        "**Create a ticket** with a title, a description and the contact's address (contactEmail). When the company has no such contact yet, a name (contactName) with it creates one. Put their own number in externalId: the ticket is found by it later, and it keeps a ticket from being made twice.",
+      example: 'Example request',
+      messages:
+        "**Read replies and write more**: the conversation holds the customer's messages and support's replies, never internal notes; afterId gives only what is new. A message as the customer resumes a waiting ticket and reopens a resolved one. Nothing more can be sent once the ticket's canReply is false.",
+      files:
+        '**Send files**: upload each one first, then put the ids answered in fileIds of the ticket or the message. Every attachment in the conversation has an address to download it from with the same key.',
+      webhook:
+        "To be told at once of a new reply or a change of status, set a **Webhook** from this row's menu; without one, ask for changes on a schedule with updatedAfter and afterId.",
+      docs: 'Every field, answer and error is in the API document {link}, under “Support API”.',
+    },
     teams: {
       create:
         'In the Azure portal{link}, choose Create a resource and create an Azure Bot, with Single Tenant as the Microsoft App ID’s type (multi-tenant can no longer be created).',
@@ -1578,6 +1594,8 @@ const enUS = {
     rotate: 'Regenerate',
     revoke: 'Revoke',
     revoked: "Revoked {{name}}'s access",
+    remove: 'Delete',
+    removed: "Deleted the record of {{name}}'s access",
     fields: {
       name: 'System name',
       company: 'Company',
@@ -1594,6 +1612,9 @@ const enUS = {
       revokeTitle: "Revoke {{name}}'s access?",
       revokeDescription:
         'The key stops at once and for good. The tickets it created stay, and support can still work on them.',
+      removeTitle: "Delete the record of {{name}}'s access?",
+      removeDescription:
+        'The record and its webhook delivery log are deleted for good. The tickets it created stay, but no longer say which system they came from.',
     },
     actionsMenu: 'Actions for {{name}}',
     refusal: {

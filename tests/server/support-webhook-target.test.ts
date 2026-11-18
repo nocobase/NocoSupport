@@ -9,8 +9,24 @@ import {
   TARGET_BLOCKED,
   targetProblem,
 } from '../../server/providers/support-webhooks/target.js';
+import { isDemoWebhookTarget } from '../../server/providers/support-webhooks/service.js';
 
 describe('where a webhook may go', () => {
+  it("knows the demo dataset's made-up receivers by their reserved domain, and nothing else", () => {
+    expect(
+      isDemoWebhookTarget('https://itsm.huaxin.demo.example/hooks/x'),
+    ).toBe(true);
+    expect(isDemoWebhookTarget('https://demo.example/hook')).toBe(true);
+    for (const target of [
+      'https://hooks.example.com/in',
+      'https://demo.example.com/hook',
+      'https://notdemo.example/hook',
+      'https://example.test/demo.example',
+      'not a url',
+    ])
+      expect([target, isDemoWebhookTarget(target)]).toEqual([target, false]);
+  });
+
   it.each([
     '127.0.0.1',
     '10.1.2.3',

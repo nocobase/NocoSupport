@@ -110,6 +110,14 @@ export interface SupportDemoDependencies {
     connection: DatabaseConnection,
     input: { readonly serviceUserId: string; readonly botName: string },
   ) => Promise<string | null>;
+  /** Issues a demo API access's key and answers its id (`DemoImportContext.apiKey`). */
+  readonly apiKey?: (input: {
+    readonly serviceUserId: string;
+    readonly name: string;
+    readonly actorId: string;
+  }) => Promise<string | null>;
+  /** Seals a new webhook signing secret for a demo API access, or nothing without master keys. */
+  readonly sealWebhookSecret?: (clientId: string) => string | null;
   /** Opens the channels' connections again after an import or a removal, which may have made or removed one. */
   readonly reconnect?: () => Promise<void>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
@@ -397,6 +405,8 @@ export class SupportDemo {
         slackConnection: this.deps.slackConnection,
         feishuAccount: this.deps.feishuAccount,
         feishuConnection: this.deps.feishuConnection,
+        apiKey: this.deps.apiKey,
+        sealWebhookSecret: this.deps.sealWebhookSecret,
         content: demoContent[language],
         now,
         progress: this.progress,

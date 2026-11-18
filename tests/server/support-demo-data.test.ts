@@ -251,6 +251,63 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     hasMailThread: true,
     form: { name: quote.form!.name, company: quote.form!.company },
   });
+  // The customers' own systems: each has its access, with a key and a webhook that nothing is sent to, and the
+  // tickets it created name it and carry its own number for them.
+  const accesses = (await send(lead, 'GET', '/supportApiClients')).body
+    .data as Body[];
+  expect(accesses.map(({ name }) => name).sort()).toEqual(
+    zhCN.apiClients.map(({ name }) => name).sort(),
+  );
+  for (const client of zhCN.apiClients) {
+    const access = accesses.find(({ name }) => name === client.name)!;
+    expect(access).toMatchObject({
+      revokedAt: null,
+      webhook: { url: client.webhookUrl, enabled: true },
+    });
+    expect(access.keyStart).toBeTruthy();
+    // Its key was never used, but it created tickets: the last of them is when it last called.
+    expect(access.lastUsedAt).toBeTruthy();
+    expect(access.lastRefusal?.reason ?? null).toBe(
+      client.refusal?.reason ?? null,
+    );
+    expect(access.webhook.lastDelivery?.state === 'failed').toBe(
+      Boolean(client.lastDeliveryFailed),
+    );
+  }
+  const apiTickets = await send(
+    lead,
+    'GET',
+    '/tickets?source=api&pageSize=100',
+  );
+  // One reads as healthy and the other as needing a look, so the list does not show every integration as broken.
+  expect(
+    zhCN.apiClients.filter((c) => !c.refusal && !c.lastDeliveryFailed),
+  ).not.toHaveLength(0);
+  const fromApi = zhCN.tickets.filter((ticket) => ticket.source === 'api');
+  expect(fromApi.length).toBeGreaterThan(0);
+  expect(apiTickets.body.data).toHaveLength(fromApi.length);
+  for (const ticket of fromApi) {
+    const row = apiTickets.body.data.find(
+      (t: Body) => t.title === ticket.title,
+    );
+    expect(
+      (await send(lead, 'GET', `/tickets/${String(row.id)}`)).body.data,
+    ).toMatchObject({
+      source: 'api',
+      externalId: ticket.externalId,
+      apiClientName: zhCN.apiClients.find((c) => c.key === ticket.apiClient)!
+        .name,
+    });
+  }
+  // What their tickets did was queued for their webhooks as it was written.
+  expect(
+    (
+      await query()
+        .selectFrom('supportWebhookDeliveries')
+        .select('id')
+        .execute()
+    ).length,
+  ).toBeGreaterThan(fromApi.length);
   const viewCount = async (view: string) =>
     (await send(lead, 'GET', `/formRequests?view=${view}&page=1&pageSize=1`))
       .body.meta.total as number;
@@ -1195,6 +1252,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ).toEqual([]);
   expect(
     await query().selectFrom('supportWebhookDeliveries').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('supportApiRefusals').select('id').execute(),
   ).toEqual([]);
   expect((await viaKey()).status).toBeGreaterThanOrEqual(401);
   const cleared = (await send(lead, 'GET', '/demoData')).body.data;

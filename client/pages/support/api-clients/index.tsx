@@ -41,6 +41,8 @@ import { useListData } from '#hooks/use-list-data';
 
 import { CompanyLogo } from '../companies/company-logo.js';
 import { LoadError } from '../load-error.js';
+import { SetupGuide } from '../setup-guide.js';
+import { apiSteps } from '../setup-guides.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { SecretField } from './secret-field.js';
@@ -51,7 +53,7 @@ import type {
 } from './types.js';
 
 type Confirming = {
-  readonly kind: 'rotate' | 'revoke';
+  readonly kind: 'rotate' | 'revoke' | 'remove';
   readonly client: ApiClient;
 };
 
@@ -71,6 +73,12 @@ export default function ApiClientsPage(): ReactElement {
     action: 'update',
   });
   const request = useListData<{ data: ApiClient[] }>('supportApiClients');
+  // This application's address with its base path, which the browser's address has and the route's does not: what the
+  // guide offers to copy then works as it is.
+  const apiBase = `${window.location.origin}${window.location.pathname.slice(
+    0,
+    Math.max(0, window.location.pathname.indexOf(location.pathname)),
+  )}`;
   const [issued, setIssued] = useState<IssuedApiClient | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [pending, setPending] = useState(false);
@@ -85,6 +93,12 @@ export default function ApiClientsPage(): ReactElement {
           method: 'POST',
         });
         setIssued(result.data);
+      } else if (current.kind === 'remove') {
+        await api.request({ path: `${path}/record`, method: 'DELETE' });
+        toaster.show({
+          type: 'success',
+          title: t('apiClients.removed', { name: current.client.name }),
+        });
       } else {
         await api.request({ path, method: 'DELETE' });
         toaster.show({
@@ -219,7 +233,40 @@ export default function ApiClientsPage(): ReactElement {
         <span className='sr-only'>{t('apiClients.fields.actions')}</span>
       ),
       cell: ({ row }) =>
-        row.original.revokedAt ? null : (
+        row.original.revokedAt ? (
+          // Revoked, there is nothing left to do with it but delete its record.
+          can.can ? (
+            <div className='flex justify-end'>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                      aria-label={t('apiClients.actionsMenu', {
+                        name: row.original.name,
+                      })}
+                    />
+                  }
+                >
+                  <MoreHorizontalIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      variant='destructive'
+                      onClick={() =>
+                        setConfirming({ kind: 'remove', client: row.original })
+                      }
+                    >
+                      {t('apiClients.remove')}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ) : null
+        ) : (
           <div className='flex justify-end'>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -307,6 +354,13 @@ export default function ApiClientsPage(): ReactElement {
             ) : null
           }
         />
+        {/* How the customer's developers use a key, for whoever hands it over; closed until asked for. */}
+        <SetupGuide
+          standalone
+          title={t('setupGuide.api.title')}
+          hint={t('setupGuide.api.hint')}
+          steps={apiSteps(t, apiBase)}
+        />
         {request.error ? (
           <LoadError error={request.error} onRetry={request.reload} />
         ) : request.loading ? (
@@ -349,7 +403,7 @@ export default function ApiClientsPage(): ReactElement {
             <AlertDialogAction
               disabled={pending}
               variant={
-                confirming?.kind === 'revoke' ? 'destructive' : 'default'
+                confirming?.kind === 'rotate' ? 'default' : 'destructive'
               }
               onClick={(event) => {
                 event.preventDefault();

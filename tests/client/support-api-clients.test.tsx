@@ -141,7 +141,7 @@ it('shows a new key once and asks before regenerating', async () => {
   expect(screen.queryByDisplayValue('the-new-secret')).toBeNull();
 });
 
-it('revokes after confirming, and revoked access offers nothing more', async () => {
+it('revokes after confirming, and revoked access offers only to be deleted', async () => {
   const user = userEvent.setup();
   const api = await setup(manager, [client], (call) =>
     call.method === 'DELETE' && call.path === 'supportApiClients/client-1'
@@ -162,14 +162,42 @@ it('revokes after confirming, and revoked access offers nothing more', async () 
   );
   cleanup();
   // Revoked: its key is gone and nothing is sent for it, so the row claims neither a last use nor a live webhook.
-  await setup(manager, [{ ...hooked, revokedAt: '2026-11-05T11:00:00.000Z' }]);
+  const again = await setup(
+    manager,
+    [{ ...hooked, revokedAt: '2026-11-05T11:00:00.000Z' }],
+    (call) =>
+      call.method === 'DELETE' &&
+      call.path === 'supportApiClients/client-1/record'
+        ? new Response(null, { status: 204 })
+        : undefined,
+  );
   expect(await screen.findByText('Revoked')).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: 'Actions for Acme ERP' }),
-  ).toBeNull();
   expect(screen.queryByText('Never used')).toBeNull();
   expect(screen.queryByText('On')).toBeNull();
   expect(screen.queryByText('Last delivery failed')).toBeNull();
+  // All that is left to do with it: delete its record, after confirming.
+  await user.click(
+    screen.getByRole('button', { name: 'Actions for Acme ERP' }),
+  );
+  expect(screen.queryByRole('menuitem', { name: 'Regenerate' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Webhook' })).toBeNull();
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+  const removal = await screen.findByRole('alertdialog');
+  expect(
+    again.mock.calls.some(
+      ([call]) => call.path === 'supportApiClients/client-1/record',
+    ),
+  ).toBe(false);
+  await user.click(within(removal).getByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(
+      again.mock.calls.some(
+        ([call]) =>
+          call.method === 'DELETE' &&
+          call.path === 'supportApiClients/client-1/record',
+      ),
+    ).toBe(true),
+  );
 });
 
 it('refuses a new access without a name and a company', async () => {

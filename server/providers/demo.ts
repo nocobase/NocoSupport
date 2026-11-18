@@ -1,3 +1,4 @@
+import { scopedApiKeysToken } from '@nocobase/app-plugin-api-keys/server';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -22,6 +23,8 @@ import { supportLinearToken } from './support-linear.js';
 import { supportDiscordToken } from './support-discord.js';
 import { supportSlackToken } from './support-slack.js';
 import { supportFeishuToken } from './support-feishu.js';
+import { supportWebhooksToken } from './support-webhooks.js';
+import { newWebhookSecret } from './support-webhooks/service.js';
 
 /** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
 export const supportDemoToken: ServiceToken<SupportDemo> =
@@ -85,6 +88,22 @@ export default class DemoProvider extends ServiceProvider<Application> {
           container
             .resolve(supportFeishuToken)
             .createDemoConnection(connection, input),
+        // A demo API access's key, issued as Settings → API access issues one; its secret is dropped here.
+        apiKey: async ({ serviceUserId, name, actorId }) => {
+          const keys = container.resolve(scopedApiKeysToken);
+          const { key } = await keys.create(
+            serviceUserId,
+            { name, expiresInDays: null, scope: null },
+            await keys.identityOf(actorId),
+          );
+          return key.id;
+        },
+        sealWebhookSecret: (clientId) => {
+          const webhooks = container.resolve(supportWebhooksToken);
+          return webhooks.canSeal
+            ? webhooks.seal(clientId, newWebhookSecret())
+            : null;
+        },
         discordAccount: async () => {
           const discord = container.resolve(supportDiscordToken);
           if (!discord.canSeal || (await discord.app())) return null;

@@ -157,6 +157,43 @@ export const SLACK_MANIFEST = JSON.stringify(
   2,
 );
 
+/**
+ * How a customer's own system uses the API channel, for whoever hands its developers the key: the address and the two
+ * headers to copy, a request to try, and where every field is documented. `base` is this application's address with
+ * its base path, so what is copied works as it is.
+ */
+export function apiSteps(t: Translate, base: string): SetupStep[] {
+  const api = `${base}/api/integration`;
+  return steps(t, 'api', [
+    'key',
+    { key: 'call', copy: [api, 'x-api-key', 'Idempotency-Key'] },
+    {
+      key: 'ticket',
+      copy: [`POST ${api}/tickets`],
+      block: {
+        label: 'example',
+        value: [
+          `curl -X POST "${api}/tickets" \\`,
+          '  -H "x-api-key: $KEY" \\',
+          '  -H "Idempotency-Key: $(($(date +%s) * 1000)).$(uuidgen | tr A-Z a-z)" \\',
+          '  -H "content-type: application/json" \\',
+          `  -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","contactName":"Sam Lee","externalId":"ERP-2001"}'`,
+        ].join('\n'),
+      },
+    },
+    {
+      key: 'messages',
+      copy: [
+        `GET ${api}/tickets/{id}/messages`,
+        `POST ${api}/tickets/{id}/messages`,
+      ],
+    },
+    { key: 'files', copy: [`POST ${api}/files`] },
+    'webhook',
+    { key: 'docs', link: `${base}/api/swagger` },
+  ]);
+}
+
 /** The Slack app, then each customer's channel, as Feishu's guide goes. */
 export function slackSteps(t: Translate): SetupGroup[] {
   return [

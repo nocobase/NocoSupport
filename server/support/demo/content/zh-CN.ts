@@ -3210,7 +3210,9 @@ const content: DemoContent = {
       description:
         '今早上班发现计费系统调用工单接口全部 502。昨晚把 Studio 里合并的 Core 升级构建成新镜像换上了，我们这边没有改别的配置。',
       priority: 'high',
-      source: 'portal',
+      source: 'api',
+      apiClient: 'huaxinItsm',
+      externalId: 'INC-20418',
       tags: ['deploy', 'outage'],
       owner: null,
       createdBy: 'agentA',
@@ -3274,7 +3276,9 @@ const content: DemoContent = {
       description:
         '我们设置了每天 8 点生成前一天的工单日报，结果每天下午 4 点才生成。',
       priority: 'normal',
-      source: 'portal',
+      source: 'api',
+      apiClient: 'huaxinItsm',
+      externalId: 'INC-19873',
       tags: ['workflow'],
       owner: null,
       createdBy: 'agentA',
@@ -3304,7 +3308,9 @@ const content: DemoContent = {
       description:
         '旧系统里有五年的工单和附件，想先了解迁移要分几步、需要停机多久。',
       priority: 'low',
-      source: 'portal',
+      source: 'api',
+      apiClient: 'huaxinItsm',
+      externalId: 'INC-19102',
       tags: ['deploy'],
       owner: null,
       createdBy: 'agentA',
@@ -4091,7 +4097,9 @@ const content: DemoContent = {
       description:
         '我们想把这套门户做成标准方案，卖给更多分销商。想确认授权上是否允许，要不要每家另外买。',
       priority: 'normal',
-      source: 'portal',
+      source: 'api',
+      apiClient: 'tongdaPortal',
+      externalId: 'PRT-3391',
       tags: ['license'],
       owner: null,
       createdBy: 'supervisor',
@@ -4125,7 +4133,9 @@ const content: DemoContent = {
       description:
         '有几家客户看了演示，想自己用 Studio 维护我们交付的系统。想了解 Studio 能不能单独购买。',
       priority: 'low',
-      source: 'portal',
+      source: 'api',
+      apiClient: 'tongdaPortal',
+      externalId: 'PRT-2764',
       tags: ['license', 'studio'],
       owner: null,
       createdBy: 'supervisor',
@@ -5916,6 +5926,29 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
   ],
   slack: { botName: 'NocoBase Support', teamName: 'NocoBase Demo Workspace' },
   discord: { botName: 'NocoBase Demo Support' },
+  apiClients: [
+    {
+      key: 'huaxinItsm',
+      name: '华信 ITSM',
+      company: 'huaxin',
+      webhookUrl: 'https://itsm.huaxin.demo.example/hooks/nocobase-support',
+    },
+    {
+      key: 'tongdaPortal',
+      name: '通达经销商平台',
+      company: 'tongda',
+      webhookUrl: 'https://partner.tongda.demo.example/webhooks/support',
+      // The one whose integration needs a look: a request refused, and a receiver that stopped answering.
+      refusal: {
+        hoursAgo: 26,
+        operation: 'createTicket',
+        status: 400,
+        reason: 'CONTACT_NOT_FOUND',
+        field: 'contactEmail',
+      },
+      lastDeliveryFailed: true,
+    },
+  ],
   feishu: { botName: 'NocoBase 技术支持' },
   relayedCustomer: '客户来电：{{text}}',
   formRequests: [
