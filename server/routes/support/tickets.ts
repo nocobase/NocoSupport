@@ -1288,6 +1288,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         .select([
           'supportAgentRuns.trigger as runTrigger',
           'supportAgentRuns.authorizedById as runAuthorizedById',
+          'supportAgentRuns.capability as runCapability',
         ])
         .where('ticketEntries.ticketId', '=', ticketId);
       if (cursor) entries = entries.where('ticketEntries.id', '<', cursor);

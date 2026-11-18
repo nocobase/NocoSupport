@@ -8,8 +8,15 @@ import enUS from '../../client/locales/en-US.js';
 import AgentProcessDrawer from '../../client/pages/support/tickets/detail/agent-process.js';
 import { AgentSource } from '../../client/pages/support/tickets/detail/agent-source.js';
 import type { Triage } from '../../client/pages/support/tickets/detail/agent-triage-data.js';
-import { TriageActivity } from '../../client/pages/support/tickets/detail/agent-triage.js';
+import {
+  TriageActivity,
+  TriageRecord,
+} from '../../client/pages/support/tickets/detail/agent-triage.js';
 import type { TicketFormat } from '../../client/pages/support/tickets/format.js';
+import type {
+  Entry,
+  EntryRefs,
+} from '../../client/pages/support/tickets/types.js';
 import { apiError, renderSupport } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -336,4 +343,62 @@ it('records a triage on the timeline with what started it and its process a clic
   expect(
     screen.queryByRole('button', { name: enUS.ticketAgent.acceptAll }),
   ).toBeNull();
+});
+
+it('tells what a triage set as one line, tags and priority together, with what started it and its reason', async () => {
+  const entry = (id: string, action: string, changes: unknown) =>
+    ({
+      id,
+      at: '2026-11-18T08:00:00.000Z',
+      type: 'activity',
+      actorType: 'agent',
+      actorId: null,
+      action,
+      changes,
+      viaAgent: true,
+      agentRunId: 'run-9',
+      agentCapability: 'triage',
+      trigger: 'ticketCreated',
+      authorizedBy: null,
+    }) as unknown as Entry;
+  renderSupport(
+    <TriageRecord
+      entries={[
+        entry('e-1', 'tagsChanged', [
+          { field: 'tagIds', from: ['tag-0'], to: ['tag-0', 'tag-1', 'tag-2'] },
+        ]),
+        entry('e-2', 'priorityChanged', [
+          { field: 'priority', from: 'normal', to: 'urgent' },
+        ]),
+      ]}
+      triage={{ ...proposed, runId: 'run-9', applied: true }}
+      refs={
+        {
+          users: {},
+          tags: {
+            'tag-0': { name: 'Old', color: 'gray' },
+            'tag-1': { name: 'Workflow', color: 'blue' },
+            'tag-2': { name: 'Outage', color: 'red' },
+          },
+        } as unknown as EntryRefs
+      }
+      format={format}
+    />,
+    { api: vi.fn(() => ({ data: {} })), grants: {} },
+  );
+  // Named as AI triage; only the tags it added and the priority it moved, each as its badge.
+  const line = (await screen.findByText('AI triage:')).closest('p')!;
+  expect(line.textContent).toMatch(
+    /AI triage:added the tagsWorkflowOutagepriorityNormal→Urgent/u,
+  );
+  expect(within(line).queryByText('Old')).toBeNull();
+  expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
+  expect(
+    screen
+      .getByRole('link', { name: `${source.view}: ${source.ticketCreated}` })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-9');
+  // Why, a click away.
+  expect(screen.getByText(enUS.ticketAgent.triage.reason)).toBeTruthy();
+  expect(screen.getByText(proposed.reason)).toBeTruthy();
 });

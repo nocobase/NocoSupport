@@ -1288,8 +1288,10 @@ export interface EntryView {
   customerVisible: boolean;
   /** When its author last corrected it; only a note can change. */
   editedAt: string | null;
-  /** Whether it is a change a person accepted from an agent. */
+  /** Whether an agent run is behind it: the agent's own change or note, or a reply a person sent from its draft. */
   viaAgent: boolean;
+  /** What that run was doing, which names the agent's own entries. */
+  agentCapability: string | null;
   files: FileView[];
   /** A customer message's channel: by mail, a group or chat, the portal or the API; null when unknown. */
   channel: string | null;
@@ -1412,7 +1414,7 @@ export async function entryViews(
   const missingRuns = await byIds(
     connection,
     'supportAgentRuns',
-    ['id', 'trigger', 'authorizedById'],
+    ['id', 'trigger', 'authorizedById', 'capability'],
     rows
       .filter(
         (row) =>
@@ -1427,6 +1429,7 @@ export async function entryViews(
           ...row,
           runTrigger: run.trigger,
           runAuthorizedById: run.authorizedById,
+          runCapability: run.capability,
         }
       : row;
   });
@@ -1484,6 +1487,8 @@ export async function entryViews(
       viaAgent: Boolean(row.agentRunId),
       agentRunId: text(row.agentRunId),
       agentExecutionId: text(row.agentExecutionId),
+      // What the run behind it was doing, so an agent's own entry can be named by it: triage, an investigation.
+      agentCapability: row.agentExecutionId ? null : text(row.runCapability),
       trigger: row.agentExecutionId ? 'person' : text(row.runTrigger),
       authorizedBy: row.agentExecutionId
         ? (users.get(str(row.actorId)) ?? null)

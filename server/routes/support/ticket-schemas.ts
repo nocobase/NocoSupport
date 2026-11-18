@@ -606,11 +606,15 @@ export const Entry = z
     customerVisible: z.boolean(),
     agentRunId: z.string().nullable(),
     agentExecutionId: z.string().nullable(),
+    agentCapability: z.string().nullable().meta({
+      description:
+        'What the agent run behind it was doing (`triage`, `investigation`, …): names the agent’s own entries.',
+    }),
     trigger: z.string().nullable(),
     authorizedBy: Named.nullable(),
     viaAgent: z.boolean().meta({
       description:
-        'Whether a person made this change by accepting an agent’s suggestion.',
+        'Whether an agent run is behind it: the agent’s own change or note, or a reply a person sent from its draft.',
     }),
     editedAt: Instant.nullable().meta({
       description:

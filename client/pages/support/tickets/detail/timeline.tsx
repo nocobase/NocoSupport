@@ -61,7 +61,7 @@ import {
   type Translation,
   useTicketTranslationState,
 } from './translation-data.js';
-import { TriageActivity } from './agent-triage.js';
+import { TriageActivity, TriageRecord } from './agent-triage.js';
 import { AgentSource } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
@@ -230,6 +230,27 @@ export function Timeline({
   // How the ticket's opening words came, shown as its description: the way the ticket came, when it came from a customer.
   const openingChannel =
     opensWithDescription && ticket.source !== 'manual' ? ticket.source : null;
+  // What each triage set: its entries, a change of tags and one of priority, under the first of them.
+  const triageSets = new Map<Entry, Entry[]>();
+  const triageRest = new Set<Entry>();
+  const triageFirst = new Map<string, Entry>();
+  for (const entry of shown) {
+    if (
+      entry.type !== 'activity' ||
+      entry.actorType !== 'agent' ||
+      entry.agentCapability !== 'triage' ||
+      !entry.agentRunId
+    )
+      continue;
+    const first = triageFirst.get(entry.agentRunId);
+    if (first) {
+      triageSets.get(first)!.push(entry);
+      triageRest.add(entry);
+    } else {
+      triageFirst.set(entry.agentRunId, entry);
+      triageSets.set(entry, [entry]);
+    }
+  }
   const entryItem = (entry: Entry) => (
     <li
       key={entry.id}
@@ -322,14 +343,29 @@ export function Timeline({
         ) : null}
         {opensWithDescription ? acknowledgement : null}
         {withTriages(
-          shown.filter((entry) => !opening.includes(entry)),
-          customerOnly ? [] : triages,
+          // What a triage set reads as one line, where its first change stands: the rest of its entries follow it there.
+          shown.filter(
+            (entry) => !opening.includes(entry) && !triageRest.has(entry),
+          ),
+          // A triage that set something is told by that line; the others have a line of their own.
+          customerOnly ? [] : triages.filter((triage) => !triage.applied),
           // An earlier page not read yet holds what came before the first entry shown.
           timeline.hasMore ? entries[0]?.at : undefined,
         ).map((item) =>
           'runId' in item ? (
             <li key={`triage-${item.runId}`} data-activity=''>
               <TriageActivity triage={item} format={format} />
+            </li>
+          ) : triageSets.has(item) ? (
+            <li key={item.id} data-entry-id={item.id} data-activity=''>
+              <TriageRecord
+                entries={triageSets.get(item)!}
+                triage={triages.find(
+                  (triage) => triage.runId === item.agentRunId,
+                )}
+                refs={refs}
+                format={format}
+              />
             </li>
           ) : item === acknowledgedAfter ? (
             <Fragment key={item.id}>
@@ -394,7 +430,10 @@ function EntryItem({
     (entry.actorType === 'system'
       ? t('tickets.timeline.system')
       : entry.actorType === 'agent'
-        ? t('tickets.timeline.agent')
+        ? // Named by what did it, AI triage or AI investigation, where that says more than "Agent".
+          t(`tickets.timeline.agents.${entry.agentCapability ?? ''}`, {
+            defaultValue: t('tickets.timeline.agent'),
+          })
         : // A customer's message that came in by mail has no account behind it: it is the ticket's contact's.
           entry.actorType === 'customer'
           ? contactName

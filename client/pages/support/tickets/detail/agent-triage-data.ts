@@ -62,8 +62,7 @@ export function useTriages(
           if (controller.signal.aborted) return;
           setState((current) => ({
             ...current,
-            // One the agent carried out itself is told by the changes it wrote on the timeline, not by a line of its own.
-            triages: body.data.filter((triage) => !triage.applied),
+            triages: body.data,
             pending: body.meta.pending,
           }));
         },

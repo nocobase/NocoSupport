@@ -2200,6 +2200,8 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
       actorType: 'agent',
       actorId: null,
       viaAgent: true,
+      // Names the entry on the timeline: AI triage.
+      agentCapability: 'triage',
       trigger: 'ticketCreated',
       authorizedBy: { id: lead.user.id },
     });

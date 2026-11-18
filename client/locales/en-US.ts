@@ -894,6 +894,9 @@ const enUS = {
       item: '{{item}} ({{outcome}})',
       separator: ', ',
       reason: 'Why',
+      did: '{{actor}}:',
+      didTags: 'added the tags',
+      didPriority: 'priority',
       outcome: {
         pending: 'waiting',
         accepted: 'accepted by {{name}}',
@@ -3306,6 +3309,7 @@ const enUS = {
       note: 'Internal note',
       system: 'System',
       agent: 'Agent',
+      agents: { triage: 'AI triage', investigation: 'AI investigation' },
       customer: 'Customer',
       someone: 'Someone',
     },

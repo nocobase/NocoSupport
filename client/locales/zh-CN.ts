@@ -852,6 +852,9 @@ const zhCN: AppResource = {
       item: '{{item}}（{{outcome}}）',
       separator: '、',
       reason: '理由',
+      did: '{{actor}}：',
+      didTags: '添加了标签',
+      didPriority: '优先级',
       outcome: {
         pending: '待处理',
         accepted: '{{name}} 已接受',
@@ -3084,6 +3087,7 @@ const zhCN: AppResource = {
       note: '备注',
       system: '系统',
       agent: 'Agent',
+      agents: { triage: 'AI 分诊', investigation: 'AI 调查' },
       customer: '客户',
       someone: '有人',
     },

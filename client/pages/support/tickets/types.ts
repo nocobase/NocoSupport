@@ -262,8 +262,10 @@ export interface Entry {
   readonly customerVisible: boolean;
   /** When its author last corrected it; only an internal note can change. */
   readonly editedAt?: string | null;
-  /** Whether a person made this change by accepting an agent's suggestion. */
+  /** Whether an agent run is behind it: the agent's own change or note, or a reply a person sent from its draft. */
   readonly viaAgent?: boolean;
+  /** What that run was doing (`triage`, `investigation`, …), which names the agent's own entries. */
+  readonly agentCapability?: string | null;
   /** The queued agent run behind it: what triage proposed, the draft it was sent from, or the reply an agent sent. */
   readonly agentRunId?: string | null;
   /** The ticket assistant's answer that wrote it, on someone's question: its process opens from here. */
