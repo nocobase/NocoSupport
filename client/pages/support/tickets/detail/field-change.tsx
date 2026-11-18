@@ -25,7 +25,8 @@ const words = (key: string, text: string): ReactNode =>
 /**
  * A change of tags or of priority as the timeline tells it: the same sentence its words make, with each tag and
  * priority drawn as its badge, mark and name, as they show on the ticket and its lists. The pieces are siblings for a
- * wrapping row; null for any other entry, which stays plain words.
+ * wrapping row; null for any other entry, which stays plain words. A badge's wrapper is a flex box: an inline one
+ * would bring a line box that lifts its text off the words beside it.
  */
 export function fieldChangeParts(
   entry: Entry,
@@ -49,7 +50,10 @@ export function fieldChangeParts(
         words(`${key}-lead`, lead),
         ...ids.map((id) => (
           // A tag taken off stays quiet; one put on stands out as the ticket's tags do.
-          <span key={`${key}-${id}`} className={kept ? 'text-foreground' : ''}>
+          <span
+            key={`${key}-${id}`}
+            className={kept ? 'flex text-foreground' : 'flex'}
+          >
             <TagBadge tag={refs.tags[id] ?? { name: '—', color: 'gray' }} />
           </span>
         )),
@@ -79,7 +83,7 @@ export function fieldChangeParts(
     ).split(new RegExp(`${FIRST}|${SECOND}`, 'u'));
     const badge = (key: string, value: unknown, now: boolean) =>
       isPriority(value) ? (
-        <span key={key} className={now ? 'text-foreground' : ''}>
+        <span key={key} className={now ? 'flex text-foreground' : 'flex'}>
           <PriorityBadge priority={value} />
         </span>
       ) : (

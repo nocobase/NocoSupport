@@ -118,7 +118,8 @@ export function TriageRecord({
         </span>
       </span>
       <div className='min-w-0 flex-1 px-3'>
-        {/* Tags and the priority as they show everywhere else, with their marks, so they read at a glance. */}
+        {/* Tags and the priority as they show everywhere else, with their marks, so they read at a glance. Each badge's
+            wrapper is a flex box: an inline one would bring a line box that lifts its text off the words beside it. */}
         <p className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words'>
           {/* The name runs straight into what it did first, as one phrase: no gap after its colon. */}
           <span>
@@ -134,7 +135,7 @@ export function TriageRecord({
           {added.length ? (
             <>
               {added.map((id) => (
-                <span key={id} className='text-foreground'>
+                <span key={id} className='flex text-foreground'>
                   <TagBadge
                     tag={refs.tags[id] ?? { name: '—', color: 'gray' }}
                   />
@@ -154,7 +155,7 @@ export function TriageRecord({
               )}
               <span aria-hidden='true'>→</span>
               {isPriority(priority.to) ? (
-                <span className='text-foreground'>
+                <span className='flex text-foreground'>
                   <PriorityBadge priority={priority.to} />
                 </span>
               ) : (
