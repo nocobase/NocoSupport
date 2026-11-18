@@ -10,14 +10,7 @@ import {
   ReplyIcon,
   XIcon,
 } from 'lucide-react';
-import {
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -47,7 +40,10 @@ import {
   useReplyLanguage,
   writtenIn,
 } from './reply-language-data.js';
-import { useComposerRequests } from './composer-requests.js';
+import {
+  useComposerRequests,
+  usePublishReplyAvailability,
+} from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -154,14 +150,6 @@ export interface ComposerProps {
   readonly onStale: () => void;
   readonly onForbidden: () => void;
   readonly onNotFound: () => void;
-  /**
-   * The ticket assistant beside Reply and Note: its button joins theirs, and its box opens where theirs does, one open
-   * at a time, what was written in either kept.
-   */
-  readonly assistant?: {
-    readonly button: (open: boolean, toggle: () => void) => ReactNode;
-    readonly panel: (close: () => void) => ReactNode;
-  };
 }
 
 /**
@@ -178,7 +166,6 @@ export function Composer({
   onStale,
   onForbidden,
   onNotFound,
-  assistant,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
@@ -226,6 +213,15 @@ export function Composer({
       ticket.source === 'api' ||
       (imSource && !chatGone)) &&
     !ticket.mergedIntoId;
+  // Why Reply is unavailable, said on its tab and on the assistant panel's Draft a reply.
+  const replyUnavailable = canReply
+    ? null
+    : mailboxOff
+      ? t('tickets.composer.mailboxDisabled', {
+          name: replyMailbox?.name ?? '',
+        })
+      : (channelOff ?? chatGone ?? t('tickets.composer.replyUnavailable'));
+  usePublishReplyAvailability(ticket.id, canReply, replyUnavailable);
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();
@@ -600,9 +596,8 @@ export function Composer({
   const empty = text.trim() === '' && pending.ids.length === 0;
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
-  // The assistant's box, in place of the reply and note box while it is open.
-  const [asking, setAsking] = useState(false);
-  const asked = asking && assistant !== undefined;
+  // Something on the page asked for a draft: the draft below the box asks for one as it shows.
+  const [draftWanted, setDraftWanted] = useState(false);
   // A box opened by choosing an action takes the caret; one opened by a restored draft leaves the page's focus alone.
   useEffect(() => {
     if (!open || !focusOnOpenRef.current) return;
@@ -623,8 +618,10 @@ export function Composer({
 
   // Opened from elsewhere on the page, as by a next step on the Agent card: the box it asks for, words beside any kept.
   useComposerRequests(ticket.id, (request) => {
-    setAsking(false);
+    // A draft is of a reply: with none possible there is nothing to draft, and no note is opened in its place.
+    if (request.draft && !canReply) return;
     const next: Mode = request.mode === 'reply' && canReply ? 'reply' : 'note';
+    if (request.draft && next === 'reply') setDraftWanted(true);
     changeMode(next);
     if (request.text)
       changeText(text.trim() ? `${text}\n\n${request.text}` : request.text);
@@ -685,8 +682,7 @@ export function Composer({
         }
       }}
     >
-      {asked ? assistant.panel(() => setAsking(false)) : null}
-      {open && !asked ? (
+      {open ? (
         <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'>
           <div className='flex items-center justify-between gap-2'>
             {/* What is being written, and to whom. */}
@@ -753,6 +749,8 @@ export function Composer({
           {mode === 'reply' ? (
             <AgentDraft
               ticketId={ticket.id}
+              askNow={draftWanted}
+              onAsked={() => setDraftWanted(false)}
               onUse={(words, runId) => {
                 setDraftRunId(runId);
                 // Beside what is already written, never over it.
@@ -931,7 +929,7 @@ export function Composer({
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
-      {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
+      {/* Reply and Note in one row: the things to do here. The assistant is in the side column's panel. */}
       <div className='flex items-center justify-center gap-2'>
         <div
           ref={restingRef}
@@ -942,7 +940,7 @@ export function Composer({
         >
           {MODES.map((item) => {
             const Icon = MODE_ICONS[item];
-            const selected = open && !asked && item === mode;
+            const selected = open && item === mode;
             const unavailable = item === 'reply' && !canReply;
             const button = (
               <Button
@@ -955,7 +953,6 @@ export function Composer({
                 // In one row however narrow: the words give way before the icons do.
                 className='min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
                 onClick={() => {
-                  setAsking(false);
                   changeMode(item);
                   if (open) {
                     requestAnimationFrame(() => focusBox());
@@ -978,13 +975,7 @@ export function Composer({
                   {button}
                 </TooltipTrigger>
                 <TooltipContent className='max-w-64'>
-                  {mailboxOff
-                    ? t('tickets.composer.mailboxDisabled', {
-                        name: replyMailbox?.name ?? '',
-                      })
-                    : (channelOff ??
-                      chatGone ??
-                      t('tickets.composer.replyUnavailable'))}
+                  {replyUnavailable}
                 </TooltipContent>
               </Tooltip>
             ) : (
@@ -992,15 +983,6 @@ export function Composer({
             );
           })}
         </div>
-        {assistant?.button(asked, () => {
-          if (asked) {
-            setAsking(false);
-            return;
-          }
-          // Set aside, what was written kept, unless a send is still to settle.
-          if (!mustStayOpen) setOpened(false);
-          setAsking(true);
-        })}
       </div>
       {replyLanguage.customer ? (
         <UntranslatedReplyQuestion

@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
 
 import { Markdown } from '#components/markdown';
 import { Button } from '#components/ui/button';
@@ -10,6 +10,10 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { Named } from '../../types.js';
 import { AgentSource } from './agent-source.js';
+import {
+  basisOutOfDate,
+  useInvestigationFreshness,
+} from './investigation-freshness.js';
 
 interface Citation {
   readonly docId: string;
@@ -38,6 +42,11 @@ interface DraftRun {
     readonly answerable: boolean;
     readonly gap: string | null;
     readonly citations: readonly Citation[];
+    /** The investigation it was written to agree with, up to date or not: absent when it was given none. */
+    readonly basis?: {
+      readonly investigationRunId: string;
+      readonly at: string | null;
+    };
   } | null;
 }
 
@@ -50,10 +59,16 @@ const POLL_MS = 1500;
 export function AgentDraft({
   ticketId,
   onUse,
+  askNow = false,
+  onAsked,
 }: {
   readonly ticketId: string;
   /** The draft's words, and the run they came from, to send with the reply. */
   readonly onUse: (text: string, runId: string) => void;
+  /** Something else on the page asked for a draft: it is asked for as soon as it can be, as by its own button. */
+  readonly askNow?: boolean;
+  /** That ask has been taken up. */
+  readonly onAsked?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -80,6 +95,8 @@ export function AgentDraft({
   const runId = asked ?? waiting;
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
+  const investigationShown = useInvestigationFreshness(ticketId);
   const run = useListData<{ data: DraftRun }>(
     `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
     { active: Boolean(runId) },
@@ -95,9 +112,8 @@ export function AgentDraft({
     return () => window.clearTimeout(timer);
   }, [working, reload, run.data]);
 
-  if (!insights.data?.data.enabled) return null;
-
-  const ask = async (): Promise<void> => {
+  const enabled = insights.data?.data.enabled;
+  const ask = useCallback(async (): Promise<void> => {
     setAsking(true);
     setDismissed(false);
     try {
@@ -111,7 +127,20 @@ export function AgentDraft({
     } finally {
       setAsking(false);
     }
-  };
+  }, [api, path, toaster, t]);
+  // Asked for from elsewhere on the page, as its own button asks.
+  useEffect(() => {
+    if (!askNow || !enabled) return;
+    // After this render, as a click would: the ask is taken up once it has gone.
+    const timer = window.setTimeout(() => {
+      onAsked?.();
+      void ask();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [askNow, enabled, onAsked, ask]);
+
+  if (!enabled) return null;
+
   const reject = async (id: string): Promise<void> => {
     setDismissed(true);
     await api
@@ -135,6 +164,9 @@ export function AgentDraft({
     </Button>
   );
   const draft = current?.draft;
+  const basisStale = draft?.basis
+    ? basisOutOfDate(draft.basis.investigationRunId, investigationShown)
+    : false;
   if (!current || working || dismissed)
     return <div className='flex justify-start'>{askButton}</div>;
   if (current.status !== 'succeeded' || !draft)
@@ -177,6 +209,20 @@ export function AgentDraft({
         <div className='max-h-48 overflow-y-auto text-sm'>
           <Markdown>{draft.text}</Markdown>
         </div>
+      ) : null}
+      {draft.basis ? (
+        <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+          <span>{t('ticketAgent.draftBasis')}</span>
+          <AgentSource
+            source={{}}
+            target={{ runId: draft.basis.investigationRunId }}
+          />
+          {basisStale ? (
+            <span className='basis-full text-(--status-warning)'>
+              {t('ticketAgent.draftBasisStale')}
+            </span>
+          ) : null}
+        </p>
       ) : null}
       {draft.citations.length ? (
         <ul className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>

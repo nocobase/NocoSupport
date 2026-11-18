@@ -14,8 +14,10 @@ import { z } from 'zod';
 
 import {
   ASSISTANT_SCOPE,
+  ASSISTANT_SKILLS,
   ASSISTANT_SOURCE,
 } from '../../providers/support-agents/assistant.js';
+import { parseJson } from '../../support/ticket-rows.js';
 import { answerText } from '../../support/assistant-answer.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
@@ -125,14 +127,39 @@ export function ticketAssistantRoutes(
   );
 
   // The ticket is the server's to say, here and in every tool: the model is never asked which one.
-  const actor = (c: Context<SupportEnv>, ticketId: string) => {
+  const actor = (
+    c: Context<SupportEnv>,
+    ticketId: string,
+    turn: { runId?: string; skill?: string } = {},
+  ) => {
     const userId = userIdOf(c);
     return {
       user: { id: userId },
       authorization: c.get('authz'),
       credentials: { issuer: 'nocosupport', userId },
-      business: { ticketId },
+      business: { ticketId, ...turn },
     };
+  };
+  /** A run on this ticket the asker may follow up on: the same rule as opening its process. */
+  const requireRun = async (ticketId: string, runId: string) => {
+    const run = await root()
+      .query.selectFrom('supportAgentRuns')
+      .select(['ticketId', 'capability', 'result'])
+      .where('id', '=', runId)
+      .executeTakeFirst();
+    const result = parseJson<Record<string, unknown>>(run?.result) ?? null;
+    if (
+      !run ||
+      run.ticketId !== ticketId ||
+      result?.mode === 'test' ||
+      (run.capability === 'reply' && !result)
+    )
+      throw new ApiError({
+        status: 'NOT_FOUND',
+        reason: 'AGENT_RUN_NOT_FOUND',
+        domain: SUPPORT_DOMAIN,
+        message: `Agent run ${runId} was not found on this ticket.`,
+      });
   };
   const sessionOf = async (ticketId: string, userId: string) => {
     const row = await root()
@@ -204,7 +231,10 @@ export function ticketAssistantRoutes(
         '200': dataResponse(View),
         ...apiErrorResponses,
         '400': apiErrorResponse(400, 'The agents are off (`AGENT_OFF`).'),
-        '404': NotFound,
+        '404': apiErrorResponse(
+          404,
+          'The ticket (`TICKET_NOT_FOUND`), or the run followed up on (`AGENT_RUN_NOT_FOUND`), does not exist.',
+        ),
         '409': apiErrorResponse(
           409,
           'It is still answering (`ASSISTANT_BUSY`).',
@@ -214,12 +244,23 @@ export function ticketAssistantRoutes(
     apiValidator('param', Params),
     apiValidator(
       'json',
-      z.strictObject({ text: z.string().trim().min(1).max(4000) }),
+      z.strictObject({
+        text: z.string().trim().min(1).max(4000),
+        runId: z.string().min(1).max(36).optional().meta({
+          description:
+            'An earlier agent output on this ticket the question follows up on; its conclusion joins this one question.',
+        }),
+        skill: z.enum(ASSISTANT_SKILLS).optional().meta({
+          description:
+            'A method to follow for this one question, chosen as `/name`.',
+        }),
+      }),
     ),
     async (c) => {
       const { ticketId } = c.req.valid('param');
-      const { text } = c.req.valid('json');
+      const { text, runId, skill } = c.req.valid('json');
       await requireTicket(c, ticketId);
+      if (runId) await requireRun(ticketId, runId);
       const { values } = await readSetting(root(), 'agent');
       if (!values.enabled)
         throw new ApiError({
@@ -231,7 +272,10 @@ export function ticketAssistantRoutes(
       const userId = userIdOf(c);
       const known = await sessionOf(ticketId, userId);
       const chat = await online().realtime(
-        actor(c, ticketId),
+        actor(c, ticketId, {
+          ...(runId ? { runId } : {}),
+          ...(skill ? { skill } : {}),
+        }),
         known
           ? { sessionId: known }
           : {

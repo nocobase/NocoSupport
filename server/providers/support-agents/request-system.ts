@@ -8,6 +8,7 @@ const FOR_THE_TEAM = new Set([
   'grouping',
   'insight',
   'review',
+  'investigation',
 ]);
 
 /** What the queued agent writes to the customer, once their language is known. */
@@ -29,7 +30,14 @@ export function agentRequestSystem(
 ): string | undefined {
   const contextual =
     system &&
-    ['triage', 'summary', 'nextStep', 'draft', 'followUp'].includes(capability)
+    [
+      'triage',
+      'summary',
+      'nextStep',
+      'draft',
+      'followUp',
+      'investigation',
+    ].includes(capability)
       ? system + backgroundContext(background)
       : system;
   return contextual && FOR_THE_TEAM.has(capability)

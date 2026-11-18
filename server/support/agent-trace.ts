@@ -3,11 +3,12 @@ const str = (value: unknown): string =>
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseManager } from '@nocobase/db';
+import { taskPolicy } from '../routes/support/task-access.js';
 import { ticketPolicy } from '../routes/support/ticket-access.js';
 import { parseJson } from './ticket-rows.js';
 
 export interface TraceRef {
-  type: 'doc' | 'ticket' | 'entry';
+  type: 'doc' | 'ticket' | 'entry' | 'task';
   id: string;
   /** Number of timeline characters actually supplied when only a prefix was read. */
   readCharacters?: number;
@@ -135,6 +136,25 @@ export async function projectTrace(
     for (const row of rows)
       visible.set(`ticket:${str(row.id)}`, {
         type: 'ticket',
+        id: str(row.id),
+        title: str(row.title),
+      });
+  }
+  // An investigation's linked tasks, under the viewer's own task policy.
+  const tasks = refs.filter((ref) => ref.type === 'task').map((ref) => ref.id);
+  const tasksPolicy = tasks.length
+    ? await taskPolicy(authz, 'view')
+    : undefined;
+  if (tasksPolicy) {
+    const rows = await database
+      .repository('tasks')
+      .withPolicy(tasksPolicy)
+      .findMany({
+        filter: (f) => f.or(tasks.map((id) => f.string('id').eq(id))),
+      });
+    for (const row of rows)
+      visible.set(`task:${str(row.id)}`, {
+        type: 'task',
         id: str(row.id),
         title: str(row.title),
       });

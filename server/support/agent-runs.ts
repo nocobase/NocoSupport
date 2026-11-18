@@ -28,6 +28,7 @@ export const AGENT_CAPABILITIES = [
   'translate',
   'translateReply',
   'translateAck',
+  'investigation',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
@@ -136,13 +137,16 @@ async function contained(
   }
 }
 
+type AgentSettingRecord = Awaited<ReturnType<typeof readSetting<'agent'>>>;
+
 async function queueTriage(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
   trigger: AgentTrigger = 'ticketCreated',
+  read?: AgentSettingRecord,
 ): Promise<void> {
-  const setting = await readSetting(connection, 'agent');
+  const setting = read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.triage === 'off') return;
   await insertRun(connection, {
     capability: 'triage',
@@ -173,8 +177,9 @@ async function queueCustomerReply(
   ticketId: string,
   now: Date,
   trigger: AgentTrigger = 'customerMessage',
+  read?: AgentSettingRecord,
 ): Promise<void> {
-  const setting = await readSetting(connection, 'agent');
+  const setting = read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
   const waiting = await connection.query
     .selectFrom('supportAgentRuns')
@@ -196,8 +201,8 @@ async function queueCustomerReply(
 }
 
 /**
- * Queues the work a new ticket owes the agents, if they are on: triage, and a reply when it came from a customer rather
- * than from a colleague entering it.
+ * Queues the work a new ticket owes the agents, if they are on: triage, and, when it came from a customer rather than
+ * from a colleague entering it, a reply and an investigation.
  */
 export async function queueTicketAgentRuns(
   connection: DatabaseConnection,
@@ -206,10 +211,42 @@ export async function queueTicketAgentRuns(
   source = 'manual',
 ): Promise<void> {
   await contained(connection, ticketId, async (savepoint) => {
-    await queueTriage(savepoint, ticketId, now);
-    await queueTranslation(savepoint, ticketId, null, now);
-    if (source !== 'manual')
-      await queueCustomerReply(savepoint, ticketId, now, 'ticketCreated');
+    // Read once for all of them: a new ticket pays one settings read whatever the agents owe it.
+    const setting = await readSetting(savepoint, 'agent');
+    await queueTriage(savepoint, ticketId, now, 'ticketCreated', setting);
+    await queueTranslation(savepoint, ticketId, null, now, undefined, setting);
+    if (source !== 'manual') {
+      await queueCustomerReply(
+        savepoint,
+        ticketId,
+        now,
+        'ticketCreated',
+        setting,
+      );
+      await queueInvestigation(savepoint, ticketId, now, setting);
+    }
+  });
+}
+
+/**
+ * Queues the look into a new ticket a customer sent, while investigation is on and a model is chosen: one queued row,
+ * in the ticket's own transaction. It runs on the word of whoever turned it on, and reads only what they may.
+ */
+async function queueInvestigation(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+  setting: AgentSettingRecord,
+): Promise<void> {
+  const { enabled, investigation, model } = setting.values;
+  if (!enabled || investigation !== 'on' || !model) return;
+  await insertRun(connection, {
+    capability: 'investigation',
+    trigger: 'ticketCreated',
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    now,
   });
 }
 
@@ -223,8 +260,9 @@ async function queueTranslation(
   entryId: string | null,
   now: Date,
   personId?: string,
+  read?: AgentSettingRecord,
 ): Promise<void> {
-  const setting = await readSetting(connection, 'agent');
+  const setting = read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.translate === 'off') return;
   await insertRun(connection, {
     capability: 'translate',

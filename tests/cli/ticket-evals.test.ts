@@ -195,8 +195,83 @@ async function fixture(
     (
       await connection.query.selectFrom('supportEvalRuns').selectAll().execute()
     ).map((row) => ({ ...row, outcomes: JSON.parse(String(row.outcomes)) }));
-  return { Bound, requests, contents, database, recorded };
+  return { Bound, requests, contents, database, recorded, rootDir };
 }
+
+test('case selection and explicit synthetic diagnostics run only three selected attempts', async () => {
+  const { Bound, requests, recorded, rootDir } = await fixture(
+    definitions[1],
+    -1,
+  );
+  const file = join(rootDir, 'diagnostics.jsonl');
+  const result = await runAppCommand(Bound, [
+    '--runs',
+    '3',
+    '--model',
+    'test/model',
+    '--cases',
+    'second',
+    '--synthetic-diagnostics',
+    file,
+    '--json',
+  ]);
+  expect(result.error).toBeUndefined();
+  expect(result.json()).toMatchObject({ ok: true, status: 'success' });
+  expect(requests).toHaveLength(3);
+  expect(result.result).toMatchObject({
+    cases: 1,
+    selectedCaseIds: ['second'],
+  });
+  const lines = (await readFile(file, 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(lines.map((line) => line.caseId)).toEqual([
+    'second',
+    'second',
+    'second',
+  ]);
+  expect(lines[0]).toMatchObject({
+    input: { id: 'second' },
+    response: definitions[1].good,
+    parse: { stage: 'judgment' },
+  });
+  expect(result.stdout + result.stderr).not.toContain(definitions[1].good);
+  const [row] = await recorded();
+  expect(row.cases).toBe(1);
+  expect(row.outcomes.map((one: { id: string }) => one.id)).toEqual(['second']);
+});
+test.each([
+  'unknown',
+  'first,unknown',
+  'first,first',
+  'first, second',
+  '../first',
+  '',
+])('invalid CLI cases %j make zero calls and save no result', async (cases) => {
+  const { Bound, requests, recorded } = await fixture(definitions[1], -1);
+  const result = await runAppCommand(Bound, [
+    '--model',
+    'test/model',
+    '--cases',
+    cases,
+    '--json',
+  ]);
+  expect(result.exitCode).not.toBe(0);
+  expect(requests).toHaveLength(0);
+  expect(await recorded()).toEqual([]);
+});
+
+test('independent case evaluators reject unsupported filters instead of silently running the whole set', async () => {
+  const { Bound, requests } = await fixture({
+    ...definitions[1],
+    name: 'customer-reply',
+    command: EvalCustomerReply,
+  });
+  const result = await runAppCommand(Bound, ['--cases', 'unknown', '--json']);
+  expect(result.exitCode).not.toBe(0);
+  expect(requests).toEqual([]);
+});
 
 for (const definition of definitions) {
   test(`${definition.name}: three attempts, strict case scoring and a complete JSON failure report`, async () => {

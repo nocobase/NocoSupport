@@ -18,7 +18,7 @@ import { agentSourceText } from './agent-source-data.js';
 
 /** One reference a step read, as far as the viewer may see it now. */
 export interface ProcessRef {
-  /** `doc`, `ticket` or `entry`. */
+  /** `doc`, `ticket`, `entry` or `task`. */
   readonly type: string;
   readonly id: string;
   readonly title?: string;
@@ -79,12 +79,15 @@ const SKILLS = [
   'next-step',
   'message-translation',
   'reply-translation',
+  'ticket-investigation',
 ] as const;
 const QUEUED_TOOLS = [
   'read_ticket',
   'read_timeline',
   'search_knowledge',
   'read_open_tickets',
+  'read_company_tickets',
+  'read_tasks',
 ] as const;
 const ASSISTANT_TOOLS = [
   'support_get_ticket',
@@ -386,7 +389,8 @@ function RefView({
   const kind =
     reference.type === 'doc' ||
     reference.type === 'ticket' ||
-    reference.type === 'entry'
+    reference.type === 'entry' ||
+    reference.type === 'task'
       ? t(`agentProcess.refTypes.${reference.type}`)
       : reference.type;
   const body = reference.excerpt ?? reference.content;
@@ -481,6 +485,8 @@ function ResultView({
 }): ReactElement {
   const { t } = useTranslation();
   const text = typeof value.text === 'string' ? value.text : null;
+  // An investigation's internal note, as the timeline shows it.
+  const note = typeof value.note === 'string' ? value.note : null;
   const reason = typeof value.reason === 'string' ? value.reason : null;
   const actions = Array.isArray(value.actions)
     ? (value.actions as Record<string, unknown>[])
@@ -488,7 +494,7 @@ function ResultView({
   const rest = Object.fromEntries(
     Object.entries(value).filter(
       ([key, item]) =>
-        !['text', 'reason', 'actions'].includes(key) &&
+        !['text', 'note', 'reason', 'actions'].includes(key) &&
         item !== null &&
         item !== undefined,
     ),
@@ -496,6 +502,7 @@ function ResultView({
   return (
     <div className='flex flex-col gap-2'>
       {text ? <Markdown>{text}</Markdown> : null}
+      {note ? <Markdown>{note}</Markdown> : null}
       {reason ? (
         <p className='break-words whitespace-pre-wrap'>{reason}</p>
       ) : null}

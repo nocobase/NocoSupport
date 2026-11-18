@@ -9,12 +9,17 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   StartupEvaluation,
   parseStartupEvaluation,
+  startupEvaluations,
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 async function fixture() {
@@ -31,7 +36,11 @@ async function fixture() {
     table.string('updatedById', { nullable: true });
   });
   await createEvalRuns.up({ builder: connection.builder } as never);
-  const generate = vi.fn(async () => ({ text: '{}' }));
+  const generate = vi.fn<
+    (
+      request: Parameters<Agents['models']['gateway']['generate']>[0],
+    ) => Promise<{ text: string }>
+  >(async () => ({ text: '{}' }));
   const catalog = vi.fn(async () => ({
     services: [
       {
@@ -61,6 +70,163 @@ test('disabled by default and off makes no reads or calls', async () => {
   await evaluation.start('', {} as never);
   expect(parseStartupEvaluation('off')).toEqual({ mode: 'off' });
 });
+
+const failedCaseIds = [
+  'investigation-known-defect',
+  'investigation-stale-still-avoid',
+  'known-bug-linked-issue',
+  'no-company-no-task',
+];
+test('four explicit synthetic cases run exactly 12 times and export diagnostics without response logs or database bodies', async () => {
+  const deps = await fixture();
+  const dir = await mkdtemp(join(tmpdir(), 'eval-startup-'));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  deps.generate.mockResolvedValue({
+    text: '{"note":7,"summary":"diagnostic-only-output"}',
+  });
+  await new StartupEvaluation().start(
+    `run=diagnostic;runs=3;model=deepseek/deepseek-chat;sets=reply-draft,assistant,investigation;cases=${failedCaseIds.join(',')};diagnostics=synthetic`,
+    { ...deps, diagnosticsDir: dir },
+  );
+  expect(deps.generate).toHaveBeenCalledTimes(12);
+  const files = await readdir(dir);
+  expect(files).toHaveLength(1);
+  const lines = (await readFile(join(dir, files[0]), 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(lines).toHaveLength(12);
+  expect([...new Set(lines.map((line) => line.caseId))]).toEqual(failedCaseIds);
+  for (const line of lines) {
+    expect(line).toMatchObject({
+      attempt: expect.any(Number),
+      response: '{"note":7,"summary":"diagnostic-only-output"}',
+      inputHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      requestHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      metadata: {
+        skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+        evalSetHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      },
+      finishReason: null,
+      usage: null,
+    });
+    expect(line.input.id).toBe(line.caseId);
+    expect(line.request.maxOutputTokens).toBe(4000);
+    expect(line.request.model).toEqual({
+      modelService: 'deepseek',
+      model: 'deepseek-chat',
+    });
+  }
+  expect(
+    lines
+      .filter((line) => line.file === 'ticket-investigation.json')
+      .every(
+        (line) =>
+          line.parse.stage === 'schema' &&
+          line.parse.errors[0].path[0] === 'note',
+      ),
+  ).toBe(true);
+  expect(JSON.stringify(deps.log.mock.calls)).not.toContain(
+    'diagnostic-only-output',
+  );
+  const rows = await deps.connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .execute();
+  expect(rows.map((row) => row.evalSet)).toEqual([
+    'reply-draft',
+    'ticket-investigation',
+  ]);
+  expect(rows.map((row) => row.cases)).toEqual([2, 2]);
+  expect(JSON.stringify(rows)).not.toContain('diagnostic-only-output');
+  for (const row of rows)
+    expect(
+      JSON.parse(String(row.outcomes)).map((one: { id: string }) => one.id),
+    ).toEqual(
+      failedCaseIds.slice(
+        row.evalSet === 'reply-draft' ? 0 : 2,
+        row.evalSet === 'reply-draft' ? 2 : 4,
+      ),
+    );
+});
+
+test.each([
+  'unknown',
+  'investigation-known-defect,unknown',
+  'investigation-known-defect,investigation-known-defect',
+  '../known',
+  '',
+  'known-bug-linked-issue, no-company-no-task',
+])(
+  'invalid case whitelist %j calls no model and saves nothing',
+  async (cases) => {
+    const deps = await fixture();
+    await new StartupEvaluation().start(
+      `run=invalid;runs=3;model=deepseek/deepseek-chat;sets=reply-draft,investigation;cases=${cases};diagnostics=synthetic`,
+      deps,
+    );
+    expect(deps.generate).not.toHaveBeenCalled();
+    expect(
+      await deps.connection.query
+        .selectFrom('supportEvalRuns')
+        .selectAll()
+        .execute(),
+    ).toEqual([]);
+    expect(deps.log).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'unverified' }),
+      'support-eval-failed',
+    );
+  },
+);
+
+test('case id from an unselected set is rejected before calls', async () => {
+  const deps = await fixture();
+  await new StartupEvaluation().start(
+    'run=invalid;runs=3;model=deepseek/deepseek-chat;sets=assistant;cases=investigation-known-defect',
+    deps,
+  );
+  expect(deps.generate).not.toHaveBeenCalled();
+});
+
+test('partial diagnostics survive an unavailable model without exposing provider errors or retrying', async () => {
+  const deps = await fixture();
+  const dir = await mkdtemp(join(tmpdir(), 'eval-partial-'));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  deps.generate
+    .mockResolvedValueOnce({ text: 'first-partial-response' })
+    .mockRejectedValue(
+      Object.assign(new Error('private-provider-secret'), { code: 'auth' }),
+    );
+  await new StartupEvaluation().start(
+    'run=partial;runs=3;model=deepseek/deepseek-chat;sets=investigation;cases=known-bug-linked-issue;diagnostics=synthetic',
+    { ...deps, diagnosticsDir: dir },
+  );
+  expect(deps.generate).toHaveBeenCalledTimes(2);
+  const [file] = await readdir(dir);
+  const contents = await readFile(join(dir, file), 'utf8');
+  const lines = contents
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toMatchObject({
+    response: 'first-partial-response',
+    parse: { stage: 'json' },
+  });
+  expect(lines[1]).toMatchObject({
+    response: null,
+    parse: { stage: 'generation' },
+  });
+  expect(contents + JSON.stringify(deps.log.mock.calls)).not.toContain(
+    'private-provider-secret',
+  );
+  const row = await deps.connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .executeTakeFirstOrThrow();
+  expect(row.status).toBe('unverified');
+  expect(JSON.parse(String(row.outcomes))[0].attempts[2].notRun).toBe(true);
+});
 test('strict parsing rejects implicit model runs and malformed options', () => {
   for (const value of [
     'true',
@@ -78,9 +244,121 @@ test('strict parsing rejects implicit model runs and malformed options', () => {
     mode: 'run',
     runs: 3,
     model: { modelService: 'deepseek', model: 'deepseek-chat' },
+    sets: 'all',
   });
+  for (const { name } of startupEvaluations)
+    expect(
+      parseStartupEvaluation(`run=single;runs=1;model=x/y;sets=${name}`),
+    ).toMatchObject({ sets: [name] });
 });
-test('probe records six original sets and the separate problem type set and actual catalog with zero generation, once per instance', async () => {
+test.each([
+  '',
+  'none',
+  'all,assistant',
+  'assistant,all',
+  'assistant,assistant',
+  'assistant,unknown',
+  'Assistant',
+  'reply-draft, assistant',
+  ',assistant',
+  'assistant,',
+  'assistant,,reply-draft',
+  '../assistant',
+])('invalid selection %j fails before reads or model calls', async (sets) => {
+  const value = `run=invalid;runs=3;model=deepseek/deepseek-chat;sets=${sets}`;
+  expect(() => parseStartupEvaluation(value)).toThrow('INVALID_EVAL_STARTUP');
+  const deps = await fixture();
+  const read = vi.spyOn(deps.connection, 'query', 'get');
+  await new StartupEvaluation().start(value, deps);
+  expect(deps.catalog).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(deps.generate).not.toHaveBeenCalled();
+  expect(deps.log).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ phase: 'configuration', status: 'unverified' }),
+    'support-eval-failed',
+  );
+});
+test.each([
+  ['assistant', ['assistant'], 7],
+  ['reply-draft,assistant', ['reply-draft', 'assistant'], 17],
+  [
+    'assistant,investigation,reply-draft',
+    ['reply-draft', 'assistant', 'investigation'],
+    22,
+  ],
+])(
+  'selection %s loads and runs only the requested sets',
+  async (sets, names, cases) => {
+    const deps = await fixture();
+    expect(
+      parseStartupEvaluation(
+        `run=selected;runs=3;model=deepseek/deepseek-chat;sets=${sets}`,
+      ),
+    ).toMatchObject({ sets: sets.split(',') });
+    const excluded = startupEvaluations.filter(
+      (item) => !names.includes(item.name),
+    );
+    const loads = excluded.map((item) =>
+      vi
+        .spyOn(item, 'load')
+        .mockRejectedValue(new Error('Unselected fixture read')),
+    );
+    const runs = excluded.map((item) =>
+      vi
+        .spyOn(item, 'run')
+        .mockRejectedValue(new Error('Unselected evaluator run')),
+    );
+    await new StartupEvaluation().start(
+      `run=selected;runs=3;model=deepseek/deepseek-chat;sets=${sets}`,
+      deps,
+    );
+    for (const spy of [...loads, ...runs]) expect(spy).not.toHaveBeenCalled();
+    expect(deps.generate).toHaveBeenCalledTimes(cases * 3);
+    expect(
+      deps.generate.mock.calls.every(
+        ([request]) =>
+          request.model.modelService === 'deepseek' &&
+          request.model.model === 'deepseek-chat' &&
+          request.maxOutputTokens === 4000 &&
+          request.source === 'nocosupport.eval',
+      ),
+    ).toBe(true);
+    const catalog = deps.log.mock.calls.find(
+      ([, event]) => event === 'support-eval-catalog',
+    )![0];
+    expect(
+      catalog.evaluations.map((item: { name: string }) => item.name),
+    ).toEqual(names);
+    const reports = deps.log.mock.calls.filter(
+      ([, event]) => event === 'support-eval-report',
+    );
+    expect(reports.map(([data]) => data.evaluation)).toEqual(names);
+    expect(reports.every(([data]) => data.report.runs === 3)).toBe(true);
+    const records = await deps.connection.query
+      .selectFrom('supportEvalRuns')
+      .select(['evalSet', 'environment', 'runs'])
+      .execute();
+    expect(records.map((row) => row.evalSet).sort()).toEqual(
+      startupEvaluations
+        .filter((item) => names.includes(item.name))
+        .map((item) => item.evalSet)
+        .sort(),
+    );
+    for (const record of records)
+      expect(record).toMatchObject({
+        environment: 'startup:selected',
+        runs: 3,
+      });
+    expect(
+      deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
+    ).toHaveLength(cases);
+    expect(deps.log).toHaveBeenLastCalledWith(
+      { id: 'selected', mode: 'run' },
+      'support-eval-done',
+    );
+  },
+);
+test('probe records six original sets, the separate problem type and investigation sets and actual catalog with zero generation, once per instance', async () => {
   const deps = await fixture();
   const evaluation = new StartupEvaluation();
   await Promise.all([
@@ -91,13 +369,13 @@ test('probe records six original sets and the separate problem type set and actu
   expect(deps.catalog).toHaveBeenCalledTimes(1);
   const [data, event] = deps.log.mock.calls[0]!;
   expect(event).toBe('support-eval-catalog');
-  expect(data.evaluations).toHaveLength(7);
+  expect(data.evaluations).toHaveLength(8);
   expect(
     data.evaluations.reduce(
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(58);
+  ).toBe(66);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -115,19 +393,19 @@ test('probe records six original sets and the separate problem type set and actu
       .execute(),
   ).toEqual([]);
 });
-test('run reuses six original evaluators and the separate problem type evaluator and emits summaries and case attempts', async () => {
+test('run reuses six original evaluators and the separate problem type and investigation evaluators and emits summaries and case attempts', async () => {
   const deps = await fixture();
   await new StartupEvaluation().start(
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(58);
+  expect(deps.generate).toHaveBeenCalledTimes(66);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
-  ).toHaveLength(7);
+  ).toHaveLength(8);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(58);
+  ).toHaveLength(66);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',
@@ -143,6 +421,7 @@ test('run reuses six original evaluators and the separate problem type evaluator
     'problem-type',
     'reply-draft',
     'ticket-assistant',
+    'ticket-investigation',
     'ticket-summary',
     'ticket-triage',
   ]);

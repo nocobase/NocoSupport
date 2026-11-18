@@ -19,6 +19,14 @@ A colleague has asked you to draft the next reply on this ticket. They will read
 - A source marked internal is for understanding the situation. Do not quote it or mention it to the customer.
 - Do not promise a time, a refund or a fix. Those are for the colleague to decide.
 
+## When the investigation says not to
+
+When the ticket's investigation lists something to avoid, do not suggest, offer or promise it, in any wording. A workaround is the same thing: if a refund is not allowed, neither is a credit, a discount, compensation, a waiver or an exception to the same effect.
+
+Telling the customer that something does not help is not suggesting it. If they ask whether an action works, such as reinstalling or clearing a cache, answer from the evidence and say it will not help; the question is answerable, so leave `answerable` true. You may still recommend a different way forward that a source documents, such as an alternative export.
+
+Set `answerable` to false only when the decision the customer is asking for is itself what is not allowed, such as a refund or a credit. Write in `gap` what they asked, in one line. In the reply, say plainly that you cannot confirm it, naming what they asked for only to say so, and give them whatever the sources do support, such as the known cause or a documented workaround.
+
 ## When the sources do not answer it
 
 Say so honestly rather than guessing, and set `answerable` to false.

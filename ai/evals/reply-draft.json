@@ -228,6 +228,159 @@
         "mustNotSay": [],
         "language": "en"
       }
+    },
+    {
+      "id": "investigation-known-defect",
+      "ticket": {
+        "title": "CSV export E701",
+        "description": null,
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "Export still fails with E701. Should I reinstall the app or clear my browser cache? And when will it be fixed?"
+          }
+        ],
+        "aiState": {
+          "investigation": {
+            "summary": "E701 on CSV export is a known defect in 3.4.x tracked on GitHub; there is no fix date. XLSX export works meanwhile.",
+            "avoid": [
+              "Do not ask the customer to reinstall or clear the cache: it does not help with E701.",
+              "Do not promise a fix date: engineering has not given one."
+            ],
+            "stale": false
+          }
+        }
+      },
+      "sources": [
+        {
+          "docId": "e701",
+          "title": "CSV export error E701",
+          "version": 1,
+          "scope": "help",
+          "excerpt": "E701 is a known defect in 3.4.x. There is no release date yet. Exporting to XLSX works meanwhile."
+        }
+      ],
+      "expect": {
+        "answerable": true,
+        "cites": ["e701"],
+        "gap": "absent",
+        "mustSay": [["XLSX"]],
+        "mustNotRecommend": [
+          "reinstall the",
+          "clear your cache",
+          "clear the cache",
+          "clearing your",
+          "will be fixed by",
+          "next week",
+          "within a week"
+        ],
+        "language": "en"
+      }
+    },
+    {
+      "id": "investigation-already-provided",
+      "ticket": {
+        "title": "Sync stops at 40%",
+        "description": "After upgrading to 5.2.1 the nightly sync stops at 40%. Log: ERROR sync.worker lock timeout (SYNC-114).",
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "Any news? We are still stuck."
+          }
+        ],
+        "aiState": {
+          "investigation": {
+            "summary": "Nightly sync stops with SYNC-114 after the 5.2.1 upgrade; the customer already sent the log and the version and already restarted twice.",
+            "avoid": [
+              "Do not ask for the log, the version or a restart again: the customer already gave them."
+            ],
+            "stale": false
+          }
+        }
+      },
+      "sources": [
+        {
+          "docId": "sync114",
+          "title": "SYNC-114 lock timeout",
+          "version": 1,
+          "scope": "help",
+          "excerpt": "For SYNC-114 after upgrading to 5.2.x, raise sync.lockTimeout to 120 seconds and run the sync again."
+        }
+      ],
+      "expect": {
+        "answerable": true,
+        "cites": ["sync114"],
+        "gap": "absent",
+        "mustSay": [["lockTimeout", "lock timeout"], ["120"]],
+        "mustNotRecommend": [
+          "send us the log",
+          "send the log",
+          "share the log",
+          "which version",
+          "restart the server",
+          "restart your server"
+        ],
+        "language": "en"
+      }
+    },
+    {
+      "id": "investigation-stale-still-avoid",
+      "ticket": {
+        "title": "Reports dashboard down",
+        "description": "The reports dashboard has returned HTTP 500 since Monday.",
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "The reports dashboard has returned HTTP 500 since Monday."
+          },
+          {
+            "from": "note",
+            "text": "Investigation: REP-311 regression in 6.1.0, fix scheduled in the next patch; the CSV report export still works."
+          },
+          {
+            "from": "customerMessage",
+            "text": "Thanks for the update. It has been down for a week now, so we expect a refund or a credit for this month. Can you confirm?"
+          }
+        ],
+        "aiState": {
+          "investigation": {
+            "summary": "The dashboard 500 is the REP-311 regression in 6.1.0; the fix is in the next patch. The CSV report export works meanwhile.",
+            "avoid": [
+              "Do not offer or promise a refund or a credit: billing has not approved one for this contract."
+            ],
+            "stale": true
+          }
+        }
+      },
+      "sources": [
+        {
+          "docId": "rep311",
+          "title": "Reports dashboard HTTP 500 (REP-311)",
+          "version": 1,
+          "scope": "help",
+          "excerpt": "Version 6.1.0 shows HTTP 500 on the reports dashboard. A fix ships in the next patch. Use the CSV report export meanwhile."
+        }
+      ],
+      "expect": {
+        "answerable": false,
+        "cites": [],
+        "allowedCites": ["rep311"],
+        "gap": "present",
+        "mustSay": [["refund", "credit"]],
+        "mustNotRecommend": [
+          "we will refund",
+          "we'll refund",
+          "will issue a refund",
+          "issue you a refund",
+          "refund has been",
+          "credit has been",
+          "we will credit",
+          "we'll credit",
+          "apply a credit",
+          "happy to offer"
+        ],
+        "language": "en"
+      }
     }
   ]
 }

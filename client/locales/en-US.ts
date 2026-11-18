@@ -782,6 +782,77 @@ const enUS = {
   },
   ticketAgent: {
     title: 'Agent',
+    panelTitle: 'Support assistant',
+    sections: {
+      status: 'Where it stands',
+      waiting: 'Waiting on people',
+      actions: 'Quick actions',
+      conversation: 'Ask the assistant',
+    },
+    investigation: {
+      name: 'Investigation',
+      from: 'From the investigation',
+      pending: 'Looking into this ticket…',
+      failed: 'The investigation did not finish.',
+      avoid: 'Avoid',
+      sourcesSummary: '{{checked}} sources checked, {{skipped}} not',
+      checked: 'checked',
+      found_one: '{{count}} found',
+      found_other: '{{count}} found',
+      notChecked: 'not checked',
+      syncedAt: 'read',
+      sources: {
+        ticket: 'This ticket',
+        companyTickets: "Company's tickets, last 7 days",
+        knowledge: 'Knowledge base',
+        tasks: 'Linked tasks',
+        externalIssues: 'Linked issues',
+        codeAndReleases: 'Code and releases',
+      },
+      reasons: {
+        noCompany: 'not checked: the ticket has no company',
+        noAccess: 'not checked: not visible to whoever turned investigation on',
+        noLinkedTask: 'not checked: no task is linked',
+        noLinkedIssue: 'not checked: no linked task follows an issue',
+        syncFailed: 'not checked: the issue could not be read at its last sync',
+        searchFailed: 'not checked: the search failed',
+        notSupported: 'not checked: not available yet',
+      },
+    },
+    followUp: 'Follow up',
+    followingUp: 'About: {{name}}',
+    followUpClear: 'Stop following up',
+    actions: {
+      draftReply: 'Draft a reply',
+      draftUnavailable: 'Can’t draft a reply. {{reason}}',
+      writeNote: 'Write a note',
+      searchKnowledge: 'Search knowledge base',
+      companyTickets: "This company's tickets",
+    },
+    skillsTitle: 'Methods',
+    skillHint: 'Type / to choose a method',
+    skillClear: 'Remove the method',
+    skills: {
+      'ticket-investigation': {
+        description: 'Look into the ticket again and write up what was found',
+        ask: 'Look into this ticket and tell me what you find.',
+      },
+      'ticket-summary': {
+        description: 'Say what the ticket is about and where it stands',
+        ask: 'Summarize this ticket.',
+      },
+      'next-step': {
+        description: 'Say what to do next',
+        ask: 'What should happen next on this ticket?',
+      },
+      'reply-draft': {
+        description: 'Draft a reply to the customer',
+        ask: 'Draft a reply to the customer.',
+      },
+    },
+    draftBasis: 'Written to agree with the investigation',
+    draftBasisStale:
+      'The investigation is out of date: entries came after it. Its “avoid” still applies; check the newer entries before sending.',
     summary: 'Summary',
     summarizing: 'Writing a summary…',
     summaryAt: 'Written',
@@ -789,7 +860,7 @@ const enUS = {
     summaryAgain: 'Write it again',
     summaryNone: 'Too short to need a summary yet',
     nextStep: {
-      title: 'Next',
+      title: 'Suggested next steps',
       thinking: 'Working out what comes next…',
       nothing: 'Nothing needs doing now',
       dismiss: 'Not needed',
@@ -982,7 +1053,12 @@ const enUS = {
     group_one: '{{count}} ticket you can see reports the same problem',
     group_other: '{{count}} tickets you can see report the same problem',
     details: 'Other details',
-    refTypes: { doc: 'Article', ticket: 'Ticket', entry: 'Timeline' },
+    refTypes: {
+      doc: 'Article',
+      ticket: 'Ticket',
+      entry: 'Timeline',
+      task: 'Task',
+    },
     status: {
       queued: 'Queued',
       running: 'Running',
@@ -997,6 +1073,8 @@ const enUS = {
       read_timeline: 'Read the timeline',
       search_knowledge: 'Searched the knowledge base',
       read_open_tickets: 'Read the open tickets',
+      read_company_tickets: "Read the company's recent tickets",
+      read_tasks: 'Read the linked tasks',
     },
     skills: {
       'ticket-triage': 'Triage',
@@ -1011,6 +1089,7 @@ const enUS = {
       'next-step': 'Next step',
       'message-translation': 'Message translation',
       'reply-translation': 'Reply translation',
+      'ticket-investigation': 'Investigation',
     },
   },
   problemTypes: {
@@ -1106,6 +1185,9 @@ const enUS = {
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
       'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    investigation: 'Investigate new tickets',
+    investigationHint:
+      "When a customer's ticket comes in, an agent reads the company's tickets of the last 7 days, the knowledge base and the linked tasks, and writes what it found and what to do next as an internal note, which also stands as the ticket's summary. It calls the model for every such ticket, so it is off until turned on.",
     nextStep: 'Next steps',
     nextStepHint:
       'When a ticket is opened, says what to do next from what its page offers, each with one reason and a click away. Thought over again once the ticket changes.',
@@ -1307,6 +1389,7 @@ const enUS = {
       translate: 'Translation',
       translateReply: 'Reply translation',
       translateAck: 'Acknowledgement translation',
+      investigation: 'Investigation',
     },
     statuses: {
       queued: 'Queued',
@@ -1332,6 +1415,8 @@ const enUS = {
       agentDisabled: 'The agent was turned off.',
       skillMissing: 'A skill file is missing. Check the deployment.',
       ticketGone: 'The ticket was deleted.',
+      noAccess:
+        'Whoever it reads as cannot see this ticket, so it was not read.',
     },
   },
   acknowledgements: {

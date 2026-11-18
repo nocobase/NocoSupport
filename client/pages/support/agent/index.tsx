@@ -54,6 +54,8 @@ interface Setting {
     readonly review: 'on' | 'off';
     readonly insights: 'on' | 'off';
     readonly nextStep: 'on' | 'off';
+    /** Absent from an older server, which does not investigate. */
+    readonly investigation?: 'on' | 'off';
     readonly translate: 'on' | 'off';
     readonly workingLanguage: string;
     readonly customerTrust: Bar;
@@ -206,6 +208,9 @@ function Form({
   const [review, setReview] = useState(setting.values.review);
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
+  const [investigation, setInvestigation] = useState(
+    setting.values.investigation ?? 'off',
+  );
   const [translate, setTranslate] = useState(setting.values.translate);
   const [workingLanguage, setWorkingLanguage] = useState(
     setting.values.workingLanguage,
@@ -257,7 +262,7 @@ function Form({
   // What each card holds, as it would be saved.
   const cards = {
     basics: { enabled, model, workingLanguage, translate, background },
-    team: { triage, summary, nextStep, followUp, grouping },
+    team: { triage, summary, nextStep, investigation, followUp, grouping },
     customer: {
       customerAgent,
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
@@ -270,8 +275,12 @@ function Form({
         JSON.stringify(value) !==
         JSON.stringify(
           saved.values[key as keyof Setting['values']] ??
-            // Saved before there was a background: none.
-            (key === 'background' ? '' : undefined),
+            // Saved before there was a background or an investigation: none, and off.
+            (key === 'background'
+              ? ''
+              : key === 'investigation'
+                ? 'off'
+                : undefined),
         ),
     );
   const failed = (card: Card, message: string | undefined) =>
@@ -512,6 +521,14 @@ function Form({
             checked={nextStep === 'on'}
             disabled={!editable}
             onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
+          />
+          <SwitchField
+            id='agent-investigation'
+            label={t('agentSettings.investigation')}
+            hint={t('agentSettings.investigationHint')}
+            checked={investigation === 'on'}
+            disabled={!editable}
+            onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
           />
           <SwitchField
             id='agent-follow-up'

@@ -3511,7 +3511,7 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the assistant where a reply is written, one box at a time, while the agents are on', async () => {
+  it('puts the assistant in the side column, whose Draft a reply opens the reply box and asks for a draft', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
       if (call.path === 'tickets/t-1/agentInsights')
@@ -3526,40 +3526,58 @@ describe('ticket page', () => {
         };
       if (call.path === 'tickets/t-1/assistant')
         return { data: { enabled: true, running: false, messages: [] } };
+      if (call.path === 'tickets/t-1/agentDrafts' && call.method === 'POST')
+        return { data: { id: 'd-1', status: 'queued' } };
+      if (call.path === 'tickets/t-1/agentDrafts/d-1')
+        return {
+          data: {
+            id: 'd-1',
+            kind: 'draft',
+            status: 'queued',
+            stale: false,
+            draft: null,
+            taskTitle: null,
+            approval: null,
+          },
+        };
       return answer(call);
     });
     try {
       await render('/tickets/all/t-1');
+      const panel = await screen.findByRole('region', {
+        name: enUS.ticketAgent.panelTitle,
+      });
       const composer = await screen.findByRole('region', {
         name: enUS.tickets.composer.label,
       });
-      const ask = await within(composer).findByRole('button', {
-        name: enUS.ticketAgent.ask,
-      });
-      await userEvent.click(ask);
+      // One way into the assistant: the panel, not a button beside Reply and Note.
       expect(
-        within(composer).getByRole('region', {
-          name: enUS.ticketAgent.assistantTitle,
+        within(composer).queryByRole('button', { name: enUS.ticketAgent.ask }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(panel).getByRole('textbox', {
+          name: enUS.ticketAgent.assistantPlaceholder,
         }),
       ).toBeInTheDocument();
-      expect(ask).toHaveAttribute('aria-expanded', 'true');
 
-      // Choosing Reply puts its box in the assistant's place.
       await userEvent.click(
-        within(composer).getByRole('tab', {
-          name: enUS.tickets.composer.modes.reply,
+        within(panel).getByRole('button', {
+          name: enUS.ticketAgent.actions.draftReply,
         }),
       );
       expect(
-        within(composer).queryByRole('region', {
-          name: enUS.ticketAgent.assistantTitle,
-        }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(composer).getByRole('textbox', {
+        await within(composer).findByRole('textbox', {
           name: enUS.tickets.composer.modes.reply,
         }),
       ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          api.mock.calls.some(
+            ([call]) =>
+              call.path === 'tickets/t-1/agentDrafts' && call.method === 'POST',
+          ),
+        ).toBe(true),
+      );
     } finally {
       api.mockImplementation(answer);
     }

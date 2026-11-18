@@ -83,12 +83,7 @@ import {
   TICKET_TASKS_TITLE_ID,
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
-import { TicketAgentCard } from './agent-card.js';
-import {
-  AskAssistantButton,
-  TicketAssistant,
-  TicketAssistantPanel,
-} from './ticket-assistant.js';
+import { TicketAssistantPanel } from './assistant-panel.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -252,9 +247,7 @@ function TicketPageContent({
       if (document.activeElement === document.body) focus();
     }, 400);
   }, []);
-  // The ticket assistant, beside the composer's actions while the agents are on, as the Agent card reads it.
-  const [agentsOn, setAgentsOn] = useState(false);
-  // The side column waits for the agents' card's first read (or a moment at most), so nothing in it jumps.
+  // The side column waits for the assistant panel's first read (or a moment at most), so nothing in it jumps.
   const [asideReady, setAsideReady] = useState(false);
   const showAside = useCallback(() => setAsideReady(true), []);
   const ticketLoaded = request.data !== undefined;
@@ -263,24 +256,6 @@ function TicketPageContent({
     const timer = window.setTimeout(showAside, 1500);
     return () => window.clearTimeout(timer);
   }, [ticketLoaded, asideReady, showAside]);
-  const assistant = agentsOn ? (
-    <TicketAssistant ticketId={ticketId} onChanged={refreshAll} />
-  ) : null;
-  // Within the composer, its box opening where a reply's or a note's does.
-  const composerAssistant = agentsOn
-    ? {
-        button: (open: boolean, toggle: () => void) => (
-          <AskAssistantButton open={open} onClick={toggle} />
-        ),
-        panel: (close: () => void) => (
-          <TicketAssistantPanel
-            ticketId={ticketId}
-            onChanged={refreshAll}
-            onClose={close}
-          />
-        ),
-      }
-    : undefined;
 
   const onSaved = useCallback(
     (saved: TicketDetail) => {
@@ -717,7 +692,6 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
-                  assistant={composerAssistant}
                 />
               ) : (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
@@ -733,7 +707,6 @@ function TicketPageContent({
                       onStale={refreshAll}
                     />
                   ) : null}
-                  {assistant}
                 </div>
               )}
             </div>
@@ -750,12 +723,12 @@ function TicketPageContent({
               meanwhile, so that read is under way. */}
           {asideReady ? null : <DetailSkeleton />}
           <div className={asideReady ? 'contents' : 'hidden'}>
-            <TicketAgentCard
+            <TicketAssistantPanel
               ticket={ticket}
               revision={request.revision}
               onAssisted={refreshAll}
-              onAgentsOn={setAgentsOn}
               onSettled={showAside}
+              drawers={customerDrawers}
             />
             <PropertiesCard
               ticket={ticket}
