@@ -214,7 +214,7 @@ export function parseTranslation(
  */
 export async function writeTranslation(
   connection: DatabaseConnection,
-  run: { readonly id: string },
+  run: { readonly id: string | null },
   subject: TranslationSubject,
   team: string,
   result: TranslationResult,

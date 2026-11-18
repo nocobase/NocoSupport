@@ -278,9 +278,11 @@ export async function reconsiderAfterCustomerMessage(
   ticketId: string,
   now: Date,
   entryId?: string,
+  options: { readonly translate?: boolean } = {},
 ): Promise<void> {
   await contained(connection, ticketId, async (savepoint) => {
-    if (entryId) await queueTranslation(savepoint, ticketId, entryId, now);
+    if (entryId && options.translate !== false)
+      await queueTranslation(savepoint, ticketId, entryId, now);
     const { updatedCount } = await savepoint.query
       .updateTable('supportAgentSuggestions')
       .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })

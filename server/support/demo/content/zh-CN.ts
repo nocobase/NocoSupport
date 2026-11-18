@@ -1,4 +1,5 @@
 import type { DemoContent } from './types.js';
+import { multilingualTickets } from './multilingual.js';
 
 // The demo dataset in Simplified Chinese. The vendor is NocoBase: an open-source platform for developing and running
 // business systems with AI, sold as the free Core and Community edition and the one-time Professional and Enterprise
@@ -3027,6 +3028,7 @@ const content: DemoContent = {
           at: 1,
           kind: 'customer',
           text: 'The new company name is already registered. Can you update last month’s invoice directly?',
+          translation: '新的公司名称已登记完成，可以直接更新上月发票吗？',
         },
         {
           at: 1.5,
@@ -4562,6 +4564,7 @@ const content: DemoContent = {
         { at: 12.2, kind: 'pause', substatus: 'waitingCustomer' },
       ],
     },
+    ...multilingualTickets,
   ],
   tasks: [
     {

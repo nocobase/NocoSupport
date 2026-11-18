@@ -620,6 +620,8 @@ export interface TimelineEntryValues {
 export async function appendEntry(
   connection: DatabaseConnection,
   entry: TimelineEntryValues,
+  // Historical demo messages already carry translations; all other agent reconsideration still runs.
+  options: { readonly translate?: boolean } = {},
 ): Promise<Row> {
   const { record } = await connection.repository('ticketEntries').createOne({
     values: {
@@ -664,6 +666,7 @@ export async function appendEntry(
       entry.ticketId,
       entry.at,
       str(record.id),
+      options,
     );
   // What the customer sees moved: the portal lists by it. It is not an edit, so the version stays.
   if (entry.customerVisible)
