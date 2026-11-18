@@ -170,7 +170,9 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
         ReturnType<ReturnType<typeof service.gatewayFor>['bot']>
       >;
       try {
-        bot = await service.gatewayFor(botToken).bot();
+        bot = await service
+          .gatewayFor(botToken, str(existing?.botName) || undefined)
+          .bot();
       } catch (error) {
         throw refused(error);
       }
