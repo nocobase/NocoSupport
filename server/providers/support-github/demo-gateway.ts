@@ -2,8 +2,16 @@ import {
   GITHUB_NOT_FOUND,
   GithubApiError,
   GithubGateway,
+  type GithubCodeHit,
+  type GithubComparison,
+  type GithubFile,
+  type GithubGatewayOptions,
   type GithubIssue,
+  type GithubIssueHit,
   type GithubRef,
+  type GithubRelease,
+  type GithubRepository,
+  type GithubThread,
 } from './gateway.js';
 import {
   DEMO_ASSIGNEES,
@@ -38,19 +46,108 @@ const notFound = (): GithubApiError =>
  * Every other repository is one the token cannot see.
  */
 export class DemoGithubGateway extends GithubGateway {
-  constructor(private readonly nextNumber: () => Promise<number>) {
-    super(DEMO_GITHUB_TOKEN);
+  constructor(
+    private readonly nextNumber: () => Promise<number>,
+    options: GithubGatewayOptions = {},
+  ) {
+    super(DEMO_GITHUB_TOKEN, undefined, options);
   }
 
   override viewer(): Promise<{ login: string }> {
     return Promise.resolve({ login: DEMO_GITHUB_LOGIN });
   }
 
-  override repository(
-    repo: string,
-  ): Promise<{ readonly fullName: string; readonly hasIssues: boolean }> {
+  override repository(repo: string): Promise<GithubRepository> {
     if (!isDemoRepo(repo)) return Promise.reject(notFound());
     return Promise.resolve({ fullName: DEMO_GITHUB_REPO, hasIssues: true });
+  }
+
+  override readsContents(repo: string): Promise<boolean> {
+    return Promise.resolve(isDemoRepo(repo));
+  }
+
+  // What the agents read: the same fixed answers whatever is asked, from the made-up repository only.
+
+  /** The fixed answer, counted as a request; anything outside the made-up repository is not found. */
+  private demo<T>(repos: readonly string[], value: T): Promise<T> {
+    this.spend();
+    if (!repos.length || !repos.every(isDemoRepo))
+      return Promise.reject(notFound());
+    return Promise.resolve(value);
+  }
+
+  override searchIssues(
+    _q: string,
+    repos: readonly string[],
+  ): Promise<readonly GithubIssueHit[]> {
+    return this.demo(repos, DEMO_ISSUE_HITS);
+  }
+
+  override issueThread({ repo, number }: GithubRef): Promise<GithubThread> {
+    const thread = DEMO_THREADS.find(
+      (one) => one.ref === `${DEMO_GITHUB_REPO}#${number}`,
+    );
+    if (!thread) {
+      this.spend();
+      return Promise.reject(notFound());
+    }
+    return this.demo([repo], thread);
+  }
+
+  override releases(repo: string): Promise<readonly GithubRelease[]> {
+    return this.demo([repo], DEMO_RELEASES);
+  }
+
+  override hasTag(repo: string, tag: string): Promise<boolean> {
+    return this.demo(
+      [repo],
+      DEMO_RELEASES.some((release) => release.tag === tag),
+    );
+  }
+
+  override compare(
+    repo: string,
+    base: string,
+    head: string,
+  ): Promise<GithubComparison> {
+    const from = DEMO_RELEASES.findIndex((release) => release.tag === base);
+    const to = DEMO_RELEASES.findIndex((release) => release.tag === head);
+    const commits = DEMO_COMMITS.filter(
+      (commit) => commit.release > to && commit.release <= from,
+    ).map(({ release: _release, ...commit }) => commit);
+    return this.demo([repo], {
+      base,
+      head,
+      total: commits.length,
+      url: `${WEB_URL}/${DEMO_GITHUB_REPO}/compare/${base}...${head}`,
+      commits,
+    });
+  }
+
+  override searchCode(
+    _q: string,
+    repos: readonly string[],
+  ): Promise<readonly GithubCodeHit[]> {
+    return this.demo(repos, [DEMO_CODE_HIT]);
+  }
+
+  override file(
+    repo: string,
+    path: string,
+    ref: string | null,
+  ): Promise<GithubFile> {
+    if (path.replace(/^\/+/u, '') !== DEMO_CODE_HIT.path) {
+      this.spend();
+      return Promise.reject(notFound());
+    }
+    return this.demo([repo], {
+      path: DEMO_CODE_HIT.path,
+      ref,
+      url: `${WEB_URL}/${DEMO_GITHUB_REPO}/blob/${ref ?? 'main'}/${DEMO_CODE_HIT.path}`,
+      entries: null,
+      content: DEMO_FILE,
+      truncated: false,
+    });
   }
 
   override repositories(): Promise<
@@ -101,3 +198,154 @@ export function demoIssue(
     updatedAt: options.updatedAt ?? new Date(),
   };
 }
+
+// The made-up repository's history, as the agents find it: a scheduler bug fixed by a pull request and released in
+// v3.2.4, a location issue still open, three releases and the file the fix changed.
+
+const demoUrl = (path: string): string =>
+  `${WEB_URL}/${DEMO_GITHUB_REPO}/${path}`;
+
+const DEMO_ISSUE_HITS: readonly GithubIssueHit[] = [
+  {
+    ref: `${DEMO_GITHUB_REPO}#4821`,
+    number: 4821,
+    title: 'Scheduled jobs fire twice after upgrading to 3.2.3',
+    state: 'closed',
+    pull: false,
+    merged: false,
+    url: demoUrl('issues/4821'),
+    updatedAt: '2026-11-12T09:30:00Z',
+    excerpt:
+      'Since 3.2.3 every cron trigger runs twice at its scheduled time, also on a single instance.',
+  },
+  {
+    ref: `${DEMO_GITHUB_REPO}#4808`,
+    number: 4808,
+    title: 'Location is hundreds of meters off on some Android devices',
+    state: 'open',
+    pull: false,
+    merged: false,
+    url: demoUrl('issues/4808'),
+    updatedAt: '2026-11-10T03:00:00Z',
+    excerpt:
+      'Some Android devices return the cell tower location instead of GPS.',
+  },
+];
+
+const DEMO_THREADS: readonly GithubThread[] = [
+  {
+    ref: `${DEMO_GITHUB_REPO}#4821`,
+    title: DEMO_ISSUE_HITS[0]!.title,
+    state: 'closed',
+    pull: false,
+    merged: false,
+    url: demoUrl('issues/4821'),
+    body: 'Since 3.2.3 every cron trigger runs twice at its scheduled time, also on a single instance. Restarting does not help.',
+    labels: ['bug', 'scheduler'],
+    comments: [
+      {
+        author: 'zhou-yan',
+        at: '2026-11-11T02:00:00Z',
+        body: 'Reproduced: the triggers are registered once at boot and again when the plugin loads.',
+      },
+      {
+        author: 'zhou-yan',
+        at: '2026-11-12T09:30:00Z',
+        body: 'Fixed by #4824, released in v3.2.4.',
+      },
+    ],
+    linkedPulls: [
+      {
+        ref: `${DEMO_GITHUB_REPO}#4824`,
+        title: 'fix(scheduler): register cron triggers once',
+        state: 'closed',
+        merged: true,
+        url: demoUrl('pull/4824'),
+      },
+    ],
+    closedBy: { sha: '9f3c2a1b7d4e', url: demoUrl('commit/9f3c2a1b7d4e') },
+  },
+  {
+    ref: `${DEMO_GITHUB_REPO}#4808`,
+    title: DEMO_ISSUE_HITS[1]!.title,
+    state: 'open',
+    pull: false,
+    merged: false,
+    url: demoUrl('issues/4808'),
+    body: 'Some Android devices return the cell tower location instead of GPS, so check-in fails.',
+    labels: ['bug', 'mobile'],
+    comments: [],
+    linkedPulls: [],
+    closedBy: null,
+  },
+];
+
+const DEMO_RELEASES: readonly GithubRelease[] = [
+  {
+    tag: 'v3.2.5',
+    name: 'v3.2.5',
+    prerelease: false,
+    publishedAt: '2026-11-15T08:00:00Z',
+    url: demoUrl('releases/tag/v3.2.5'),
+    notes:
+      '### Bug fixes\n- List API no longer returns duplicate records across pages when sorting by a non-unique field (#4836)',
+  },
+  {
+    tag: 'v3.2.4',
+    name: 'v3.2.4',
+    prerelease: false,
+    publishedAt: '2026-11-12T10:00:00Z',
+    url: demoUrl('releases/tag/v3.2.4'),
+    notes:
+      '### Bug fixes\n- Scheduled jobs no longer fire twice after an upgrade (#4824)\n- Export writes a UTF-8 BOM so Excel shows Chinese column names (#4790)',
+  },
+  {
+    tag: 'v3.2.3',
+    name: 'v3.2.3',
+    prerelease: false,
+    publishedAt: '2026-11-05T10:00:00Z',
+    url: demoUrl('releases/tag/v3.2.3'),
+    notes: '### Features\n- Workflow HTTP requests take a retry count',
+  },
+];
+
+/** Each commit with the index of the release that shipped it in `DEMO_RELEASES`. */
+const DEMO_COMMITS = [
+  {
+    release: 1,
+    sha: '9f3c2a1b7d4e',
+    title: 'fix(scheduler): register cron triggers once (#4824)',
+    url: demoUrl('commit/9f3c2a1b7d4e'),
+  },
+  {
+    release: 1,
+    sha: '3b8e1f0c2a9d',
+    title: 'fix(export): write a UTF-8 BOM (#4790)',
+    url: demoUrl('commit/3b8e1f0c2a9d'),
+  },
+  {
+    release: 0,
+    sha: 'c41d7e9a0b25',
+    title: 'fix(list): sort by primary key after a non-unique field (#4836)',
+    url: demoUrl('commit/c41d7e9a0b25'),
+  },
+] as const;
+
+const DEMO_CODE_HIT: GithubCodeHit = {
+  repo: DEMO_GITHUB_REPO,
+  path: 'packages/core/server/src/scheduler/register.ts',
+  url: demoUrl('blob/main/packages/core/server/src/scheduler/register.ts'),
+  fragments: [
+    'export function registerTriggers(app) {\n  if (registered.has(app)) return;\n  registered.add(app);',
+  ],
+};
+
+const DEMO_FILE = `// Registers the cron triggers of every schedule once per application.
+const registered = new WeakSet();
+
+export function registerTriggers(app) {
+  if (registered.has(app)) return;
+  registered.add(app);
+  for (const schedule of app.schedules) app.cron.add(schedule.expression, schedule.run);
+}
+`;

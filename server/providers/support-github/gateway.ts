@@ -16,6 +16,8 @@ export const GITHUB_UNAUTHORIZED = 'GITHUB_UNAUTHORIZED';
 export const GITHUB_FORBIDDEN = 'GITHUB_FORBIDDEN';
 export const GITHUB_UNREACHABLE = 'GITHUB_UNREACHABLE';
 export const GITHUB_REFUSED = 'GITHUB_REFUSED';
+/** GitHub's rate limit is spent for now: a 429, or a 403 that says none is left. */
+export const GITHUB_RATE_LIMITED = 'GITHUB_RATE_LIMITED';
 
 export class GithubApiError extends ExternalApiError {
   constructor(code: string, status: number) {
@@ -121,26 +123,175 @@ function repoOf(body: Payload, asked: string): string {
   return found?.[1] ?? asked;
 }
 
+// What the agents read.
+
+const MOST_SEARCH_HITS = 10;
+const HIT_CHARACTERS = 500;
+const BODY_CHARACTERS = 4000;
+const COMMENT_CHARACTERS = 1500;
+const MOST_COMMENTS = 20;
+const MOST_LINKED = 10;
+const MOST_RELEASES = 50;
+const RELEASE_CHARACTERS = 3000;
+const MOST_COMMITS = 50;
+const FRAGMENT_CHARACTERS = 600;
+const MOST_FILE_LINES = 2000;
+const FILE_CHARACTERS = 60_000;
+
+export interface GithubRepository {
+  readonly fullName: string;
+  readonly hasIssues: boolean;
+}
+
+export interface GithubIssueHit {
+  /** `owner/repo#12`, as GitHub spells it. */
+  readonly ref: string;
+  readonly number: number;
+  readonly title: string;
+  readonly state: string;
+  readonly pull: boolean;
+  readonly merged: boolean;
+  readonly url: string;
+  readonly updatedAt: string;
+  readonly excerpt: string | null;
+}
+
+export interface GithubLinkedPull {
+  readonly ref: string;
+  readonly title: string;
+  readonly state: string;
+  readonly merged: boolean;
+  readonly url: string;
+}
+
+export interface GithubThread {
+  readonly ref: string;
+  readonly title: string;
+  readonly state: string;
+  readonly pull: boolean;
+  readonly merged: boolean;
+  readonly url: string;
+  readonly body: string | null;
+  readonly labels: readonly string[];
+  readonly comments: readonly {
+    readonly author: string;
+    readonly at: string;
+    readonly body: string | null;
+  }[];
+  /** Pull requests that mention it, which is how GitHub links a fix. */
+  readonly linkedPulls: readonly GithubLinkedPull[];
+  /** The commit that closed it, when a commit did. */
+  readonly closedBy: { readonly sha: string; readonly url: string } | null;
+}
+
+export interface GithubRelease {
+  readonly tag: string;
+  readonly name: string;
+  readonly prerelease: boolean;
+  readonly publishedAt: string;
+  readonly url: string;
+  readonly notes: string | null;
+}
+
+export interface GithubComparison {
+  readonly base: string;
+  readonly head: string;
+  readonly total: number;
+  readonly url: string;
+  readonly commits: readonly {
+    readonly sha: string;
+    readonly title: string;
+    readonly url: string;
+  }[];
+}
+
+export interface GithubCodeHit {
+  readonly repo: string;
+  readonly path: string;
+  readonly url: string;
+  readonly fragments: readonly string[];
+}
+
+export interface GithubFile {
+  readonly path: string;
+  /** The tag read, or null for the default branch. */
+  readonly ref: string | null;
+  readonly url: string;
+  /** A directory's entries; null for a file. */
+  readonly entries: readonly string[] | null;
+  readonly content: string | null;
+  readonly truncated: boolean;
+}
+
+const rowsOf = (value: unknown): Payload[] =>
+  Array.isArray(value)
+    ? (value as unknown[]).filter(
+        (row): row is Payload => typeof row === 'object' && row !== null,
+      )
+    : [];
+
+const excerptOf = (value: unknown, most: number): string | null =>
+  typeof value === 'string' && value.trim() ? value.slice(0, most) : null;
+
+/** `owner/repo#12` from an API's `repository_url`. */
+const refOfUrl = (repositoryUrl: string, number: number): string =>
+  `${/\/repos\/([\w.-]+\/[\w.-]+)$/u.exec(repositoryUrl)?.[1] ?? ''}#${number}`;
+
+/** A commit's page from its API address (`…/repos/o/r/commits/sha`). */
+const commitUrlOf = (apiUrl: string): string => {
+  const found = /\/repos\/([\w.-]+\/[\w.-]+)\/commits\/([0-9a-f]+)$/u.exec(
+    apiUrl,
+  );
+  return found ? `${DEFAULT_WEB_URL}/${found[1]}/commit/${found[2]}` : '';
+};
+
+/** A qualifier that names where to search: a model or a ticket's words may not widen a search with one. */
+const WHERE = /(^|\s)-?(?:repo|org|user|owner):(?:"[^"]*"|\S+)/giu;
+
+/**
+ * A search over exactly `repos`: whatever `q` says of repositories, owners or organisations is dropped, and each
+ * repository is added as GitHub's own `repo:` qualifier, so a search reaches no repository it was not given.
+ */
+export function scopedQuery(q: string, repos: readonly string[]): string {
+  const words = q.replace(WHERE, ' ').replace(/\s+/gu, ' ').trim().slice(0, 200);
+  return [words, ...repos.map((repo) => `repo:${repo}`)].join(' ');
+}
+
+export interface GithubGatewayOptions {
+  /**
+   * Called before each request GitHub is sent; it may throw to stop it. The agents' reader counts what a run asks with
+   * it (`agent-reader.ts`).
+   */
+  readonly beforeRequest?: () => void;
+}
+
 export class GithubGateway {
   private readonly apiUrl: string;
 
   constructor(
     private readonly token: string,
     apiUrl: string = DEFAULT_API_URL,
+    protected readonly options: GithubGatewayOptions = {},
   ) {
     this.apiUrl = apiUrl.replace(/\/+$/u, '');
   }
 
+  /** One request is about to be asked of GitHub. */
+  protected spend(): void {
+    this.options.beforeRequest?.();
+  }
+
   private async request(
     path: string,
-    init: { method?: string; json?: unknown } = {},
+    init: { method?: string; json?: unknown; accept?: string } = {},
   ): Promise<Payload> {
+    this.spend();
     let response: Response;
     try {
       response = await fetch(`${this.apiUrl}${path}`, {
         method: init.method ?? 'GET',
         headers: {
-          accept: 'application/vnd.github+json',
+          accept: init.accept ?? 'application/vnd.github+json',
           authorization: `Bearer ${this.token}`,
           'user-agent': 'NocoSupport',
           'x-github-api-version': '2022-11-28',
@@ -160,8 +311,13 @@ export class GithubGateway {
     // A repository the token cannot see answers 404 too: GitHub does not say which it is.
     if (status === 404 || status === 410)
       throw new GithubApiError(GITHUB_NOT_FOUND, status);
-    if (status === 403 || status === 429)
-      throw new GithubApiError(GITHUB_FORBIDDEN, status);
+    if (
+      status === 429 ||
+      (status === 403 &&
+        response.headers.get('x-ratelimit-remaining') === '0')
+    )
+      throw new GithubApiError(GITHUB_RATE_LIMITED, status);
+    if (status === 403) throw new GithubApiError(GITHUB_FORBIDDEN, status);
     if (status >= 500) throw new GithubApiError(GITHUB_UNREACHABLE, status);
     throw new GithubApiError(GITHUB_REFUSED, status);
   }
@@ -173,14 +329,32 @@ export class GithubGateway {
   }
 
   /** A repository as GitHub names it, and whether it takes issues: what a default repository has to be. */
-  async repository(
-    repo: string,
-  ): Promise<{ readonly fullName: string; readonly hasIssues: boolean }> {
+  async repository(repo: string): Promise<GithubRepository> {
     const body = await this.request(`/repos/${repo}`);
     return {
       fullName: text(body.full_name) || repo,
       hasIssues: body.has_issues !== false,
     };
+  }
+
+  /**
+   * Whether the token reads the repository's contents: its commits, releases and files. A fine-grained token without
+   * Contents read is refused there while the repository itself still answers.
+   */
+  async readsContents(repo: string): Promise<boolean> {
+    try {
+      await this.request(`/repos/${repo}/commits?per_page=1`);
+      return true;
+    } catch (error) {
+      // An empty repository has no commits to list, which is not a refusal.
+      if (error instanceof GithubApiError && error.status === 409) return true;
+      if (
+        error instanceof GithubApiError &&
+        (error.code === GITHUB_FORBIDDEN || error.code === GITHUB_NOT_FOUND)
+      )
+        return false;
+      throw error;
+    }
   }
 
   /**
@@ -229,4 +403,212 @@ export class GithubGateway {
       .filter((user) => text(user.login))
       .map((user) => ({ id: text(user.login), name: text(user.login) }));
   }
+  // What the agents read: searches, a discussion, releases and files. Each answer is cut to what a model needs.
+
+  /** Issues and pull requests in `repos` matching `q`, best match first. */
+  async searchIssues(
+    q: string,
+    repos: readonly string[],
+    limit = MOST_SEARCH_HITS,
+  ): Promise<readonly GithubIssueHit[]> {
+    const body = await this.request(
+      `/search/issues?q=${encodeURIComponent(scopedQuery(q, repos))}&per_page=${limit}`,
+    );
+    return rowsOf(body.items).map((item) => ({
+      ref: refOfUrl(text(item.repository_url), Number(item.number)),
+      number: Number(item.number),
+      title: text(item.title).slice(0, 255),
+      state: text(item.state),
+      pull: typeof item.pull_request === 'object' && item.pull_request !== null,
+      merged: Boolean((item.pull_request as Payload | null)?.merged_at),
+      url: text(item.html_url),
+      updatedAt: text(item.updated_at),
+      excerpt: excerptOf(item.body, HIT_CHARACTERS),
+    }));
+  }
+
+  /**
+   * An issue or a pull request with its latest comments, the pull requests that mention it and the commit that closed
+   * it: three requests.
+   */
+  async issueThread({ repo, number }: GithubRef): Promise<GithubThread> {
+    const body = await this.request(`/repos/${repo}/issues/${number}`);
+    const count = Number(body.comments) || 0;
+    const page = Math.max(1, Math.ceil(count / MOST_COMMENTS));
+    const [comments, timeline] = await Promise.all([
+      count
+        ? this.request(
+            `/repos/${repo}/issues/${number}/comments?per_page=${MOST_COMMENTS}&page=${page}`,
+          )
+        : Promise.resolve([] as unknown as Payload),
+      this.request(`/repos/${repo}/issues/${number}/timeline?per_page=100`),
+    ]);
+    const events = rowsOf(timeline);
+    const linked = new Map<string, GithubLinkedPull>();
+    for (const event of events) {
+      if (event.event !== 'cross-referenced') continue;
+      const source = (event.source as Payload | undefined)?.issue as
+        | Payload
+        | undefined;
+      if (!source || typeof source.pull_request !== 'object') continue;
+      const ref = refOfUrl(text(source.repository_url), Number(source.number));
+      linked.set(ref, {
+        ref,
+        title: text(source.title).slice(0, 255),
+        state: text(source.state),
+        merged: Boolean((source.pull_request as Payload | null)?.merged_at),
+        url: text(source.html_url),
+      });
+    }
+    const closing = events
+      .filter((event) => event.event === 'closed' && text(event.commit_id))
+      .map((event) => ({
+        sha: text(event.commit_id).slice(0, 12),
+        url: commitUrlOf(text(event.commit_url)),
+      }));
+    return {
+      ref: `${repoOf(body, repo)}#${number}`,
+      title: text(body.title).slice(0, 255),
+      state: text(body.state),
+      pull: typeof body.pull_request === 'object' && body.pull_request !== null,
+      merged: Boolean((body.pull_request as Payload | null)?.merged_at),
+      url: text(body.html_url),
+      body: excerptOf(body.body, BODY_CHARACTERS),
+      labels: rowsOf(body.labels)
+        .map((label) => text(label.name))
+        .filter(Boolean),
+      comments: rowsOf(comments).map((comment) => ({
+        author: text((comment.user as Payload | undefined)?.login),
+        at: text(comment.created_at),
+        body: excerptOf(comment.body, COMMENT_CHARACTERS),
+      })),
+      linkedPulls: [...linked.values()].slice(0, MOST_LINKED),
+      closedBy: closing.at(-1) ?? null,
+    };
+  }
+
+  /** The repository's releases, newest first, drafts left out. */
+  async releases(
+    repo: string,
+    limit = MOST_RELEASES,
+  ): Promise<readonly GithubRelease[]> {
+    const body = await this.request(`/repos/${repo}/releases?per_page=${limit}`);
+    return rowsOf(body)
+      .filter((release) => release.draft !== true && text(release.tag_name))
+      .map((release) => ({
+        tag: text(release.tag_name),
+        name: text(release.name).slice(0, 255),
+        prerelease: release.prerelease === true,
+        publishedAt: text(release.published_at),
+        url: text(release.html_url),
+        notes: excerptOf(release.body, RELEASE_CHARACTERS),
+      }));
+  }
+
+  /** Whether `tag` is a tag of the repository. */
+  async hasTag(repo: string, tag: string): Promise<boolean> {
+    try {
+      await this.request(
+        `/repos/${repo}/git/ref/tags/${encodeURIComponent(tag)}`,
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof GithubApiError && error.code === GITHUB_NOT_FOUND)
+        return false;
+      throw error;
+    }
+  }
+
+  /** The commits from `base` to `head`, newest last, at most `MOST_COMMITS` of the latest. */
+  async compare(
+    repo: string,
+    base: string,
+    head: string,
+  ): Promise<GithubComparison> {
+    const body = await this.request(
+      `/repos/${repo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`,
+    );
+    const commits = rowsOf(body.commits);
+    return {
+      base,
+      head,
+      total: Number(body.total_commits) || commits.length,
+      url: text(body.html_url),
+      commits: commits.slice(-MOST_COMMITS).map((commit) => ({
+        sha: text(commit.sha).slice(0, 12),
+        title: text((commit.commit as Payload | undefined)?.message)
+          .split('\n')[0]!
+          .slice(0, 200),
+        url: text(commit.html_url),
+      })),
+    };
+  }
+
+  /**
+   * Code in `repos` matching `q`. GitHub searches only the default branch; a file at another version is read with
+   * `file`.
+   */
+  async searchCode(
+    q: string,
+    repos: readonly string[],
+    limit = MOST_SEARCH_HITS,
+  ): Promise<readonly GithubCodeHit[]> {
+    const body = await this.request(
+      `/search/code?q=${encodeURIComponent(scopedQuery(q, repos))}&per_page=${limit}`,
+      { accept: 'application/vnd.github.text-match+json' },
+    );
+    return rowsOf(body.items).map((item) => ({
+      repo: text((item.repository as Payload | undefined)?.full_name),
+      path: text(item.path),
+      url: text(item.html_url),
+      fragments: rowsOf(item.text_matches)
+        .map((match) => text(match.fragment).slice(0, FRAGMENT_CHARACTERS))
+        .filter(Boolean)
+        .slice(0, 2),
+    }));
+  }
+
+  /** A file at `ref`, or at the default branch when there is none; a directory lists its entries. */
+  async file(
+    repo: string,
+    path: string,
+    ref: string | null,
+  ): Promise<GithubFile> {
+    const encoded = path
+      .split('/')
+      .filter(Boolean)
+      .map((part) => encodeURIComponent(part))
+      .join('/');
+    const body = (await this.request(
+      `/repos/${repo}/contents/${encoded}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`,
+    )) as unknown;
+    if (Array.isArray(body))
+      return {
+        path,
+        ref,
+        url: '',
+        entries: (body as Payload[]).map((entry) => text(entry.path)),
+        content: null,
+        truncated: false,
+      };
+    const one = body as Payload;
+    const decoded =
+      one.encoding === 'base64'
+        ? Buffer.from(text(one.content), 'base64').toString('utf8')
+        : text(one.content);
+    const lines = decoded.split('\n');
+    const kept = lines
+      .slice(0, MOST_FILE_LINES)
+      .join('\n')
+      .slice(0, FILE_CHARACTERS);
+    return {
+      path: text(one.path) || path,
+      ref,
+      url: text(one.html_url),
+      entries: null,
+      content: kept,
+      truncated: kept.length < decoded.length,
+    };
+  }
 }
+
