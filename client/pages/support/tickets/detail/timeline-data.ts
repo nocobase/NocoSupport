@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILT_IN_ITEMS } from '../../approvals/types.js';
 import type { TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketState } from '../types.js';
+import type { MergedEntry } from './activity-merge.js';
 
 const PAGE = 50;
 const EMPTY_REFS: EntryRefs = {
@@ -264,6 +265,20 @@ export function activitySentences(
     };
   };
 
+  // A run of changes told as one (`mergeFieldChanges`): each value in turn, the first as it was before them.
+  const run = (entry as MergedEntry).merged;
+  const changeIn = (one: Entry, field: string) =>
+    one.changes?.find((item) => item.field === field);
+  const turns = (
+    valueOf: (one: Entry, side: 'from' | 'to') => string,
+  ): { from: string; to: string } | null =>
+    run && run.length > 1
+      ? {
+          from: valueOf(run[0], 'from'),
+          to: run.map((one) => valueOf(one, 'to')).join(' → '),
+        }
+      : null;
+
   /** Why it was postponed, if someone said. */
   const reasonLine = (): string[] => {
     const reason = change('pausedReason')?.to;
@@ -278,11 +293,19 @@ export function activitySentences(
     case 'statusChanged': {
       const status = change('status');
       const sub = change('substatusId');
+      const each = turns((one, side) =>
+        state(
+          changeIn(one, 'status')?.[side],
+          changeIn(one, 'substatusId')?.[side],
+        ),
+      );
       return [
         t('tickets.activity.statusChanged', {
           actor,
-          from: state(status?.from, sub?.from),
-          to: state(status?.to, sub?.to),
+          ...(each ?? {
+            from: state(status?.from, sub?.from),
+            to: state(status?.to, sub?.to),
+          }),
         }),
         ...reasonLine(),
       ];
@@ -307,8 +330,12 @@ export function activitySentences(
       return [
         t('tickets.activity.priorityChanged', {
           actor,
-          from: label(priority?.from),
-          to: label(priority?.to),
+          ...(turns((one, side) =>
+            label(changeIn(one, 'priority')?.[side]),
+          ) ?? {
+            from: label(priority?.from),
+            to: label(priority?.to),
+          }),
         }),
       ];
     }
@@ -327,6 +354,10 @@ export function activitySentences(
                 to: user(owner?.to ?? null),
               }),
         ];
+      const each = turns((one, side) =>
+        user(changeIn(one, 'ownerId')?.[side] ?? null),
+      );
+      if (each) return [t('tickets.activity.assigned', { actor, ...each })];
       if (owner && owner.to === null && owner.from)
         return [
           t('tickets.activity.unassigned', { actor, from: user(owner.from) }),
@@ -399,8 +430,12 @@ export function activitySentences(
       return [
         t('tickets.activity.serviceChanged', {
           actor,
-          from: name(service?.from),
-          to: name(service?.to),
+          ...(turns((one, side) =>
+            name(changeIn(one, 'serviceId')?.[side]),
+          ) ?? {
+            from: name(service?.from),
+            to: name(service?.to),
+          }),
         }),
       ];
     }
