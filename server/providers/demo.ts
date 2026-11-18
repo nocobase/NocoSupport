@@ -19,6 +19,7 @@ import { supportGithubToken } from './support-github.js';
 import { supportJiraToken } from './support-jira.js';
 import { supportStudioToken } from './support-studio.js';
 import { supportLinearToken } from './support-linear.js';
+import { supportDiscordToken } from './support-discord.js';
 import { supportSlackToken } from './support-slack.js';
 import { supportFeishuToken } from './support-feishu.js';
 
@@ -84,6 +85,19 @@ export default class DemoProvider extends ServiceProvider<Application> {
           container
             .resolve(supportFeishuToken)
             .createDemoConnection(connection, input),
+        discordAccount: async () => {
+          const discord = container.resolve(supportDiscordToken);
+          if (!discord.canSeal || (await discord.app())) return null;
+          return (
+            await container
+              .resolve(userAdministrationServiceToken)
+              .createServiceAccount({ name: 'Discord' })
+          ).id;
+        },
+        discordConnection: (connection, input) =>
+          container
+            .resolve(supportDiscordToken)
+            .createDemoConnection(connection, input),
         slackAccount: async () => {
           const slack = container.resolve(supportSlackToken);
           if (!slack.canSeal || (await slack.app())) return null;
@@ -99,6 +113,14 @@ export default class DemoProvider extends ServiceProvider<Application> {
             .createDemoConnection(connection, input),
         // Only the demo's own connection is opened or closed: a real one is left as it is.
         reconnect: async () => {
+          const discord = container.resolve(supportDiscordToken);
+          const discordApp = await discord.app();
+          if (
+            discordApp
+              ? discord.isDemoApp(discordApp)
+              : discord.connectionStatus.state !== 'off'
+          )
+            await discord.connect();
           const slack = container.resolve(supportSlackToken);
           const slackApp = await slack.app();
           if (

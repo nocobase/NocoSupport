@@ -258,7 +258,7 @@ for (const configured of [false, true]) {
             }),
           );
         }
-        if (story.source === 'slack' || story.source === 'feishu') {
+        if (['slack', 'feishu', 'discord'].includes(story.source)) {
           const ack = await query
             .selectFrom('supportImDeliveries')
             .select('content')

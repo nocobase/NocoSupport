@@ -4,6 +4,8 @@
 // it creates is tracked (`supportDemoRecords`) in the transaction that creates it, so removal finds exactly them.
 
 import { randomUUID } from 'node:crypto';
+import { DEMO_DISCORD_BOT_ID } from '../../providers/support-discord/demo-gateway.js';
+import { DISCORD_APP_ID } from '../../providers/support-discord/service.js';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
@@ -296,9 +298,15 @@ export interface DemoImportContext {
     connection: DatabaseConnection,
   ) => Promise<string | null>;
   /**
-   * The channel's own account the demo's Slack connection needs, made outside any transaction; its id, or nothing when
-   * the installation has a Slack connection already or could not keep the demo's secret.
+   * The channel's own account the demo's Discord connection needs, made outside any transaction; absent when there
+   * is already a connection or no master key.
    */
+  readonly discordAccount?: () => Promise<string | null>;
+  readonly discordConnection?: (
+    connection: DatabaseConnection,
+    input: { readonly serviceUserId: string; readonly botName: string },
+  ) => Promise<string | null>;
+  /** The corresponding Slack service account and connection. */
   readonly slackAccount?: () => Promise<string | null>;
   readonly slackConnection?: (
     connection: DatabaseConnection,
@@ -423,6 +431,21 @@ export async function importDemo(
     .select(['serviceUserId', 'botOpenId', 'botName'])
     .where('id', '=', FEISHU_APP_ID)
     .executeTakeFirst();
+  const discordAccount = await context.discordAccount?.();
+  if (discordAccount && context.discordConnection)
+    await database.transaction(async (connection) => {
+      const id = await context.discordConnection!(connection, {
+        serviceUserId: discordAccount,
+        ...content.discord,
+      });
+      if (id) await track(connection, 'supportDiscordApps', [id]);
+    });
+  const discordApp = await database
+    .connection()
+    .query.selectFrom('supportDiscordApps')
+    .select(['serviceUserId', 'botUserId', 'botName'])
+    .where('id', '=', DISCORD_APP_ID)
+    .executeTakeFirst();
   const slackAccount = await context.slackAccount?.();
   if (slackAccount && context.slackConnection)
     await database.transaction(async (connection) => {
@@ -445,6 +468,10 @@ export async function importDemo(
       contacts,
       now: context.now,
       bots: {
+        discord: {
+          openId: str(discordApp?.botUserId) || DEMO_DISCORD_BOT_ID,
+          name: str(discordApp?.botName) || content.discord.botName,
+        },
         slack: {
           openId: str(slackApp?.botUserId) || DEMO_SLACK_BOT_ID,
           name: str(slackApp?.botName) || content.slack.botName,
@@ -459,6 +486,7 @@ export async function importDemo(
   // A ticket from a group is created by the channel's account, as the channel creates one; without a connection, by
   // the demo's supervisor.
   const chatActor = {
+    discord: str(discordApp?.serviceUserId) || staff.get('supervisor')!.userId,
     feishu: str(feishuApp?.serviceUserId) || staff.get('supervisor')!.userId,
     slack: str(slackApp?.serviceUserId) || staff.get('supervisor')!.userId,
   };
@@ -1343,7 +1371,7 @@ async function createDemoTicket(
   const tags = refs.tags;
   const group = ticket.group ? refs.groups.get(ticket.group) : undefined;
   const inChat =
-    (ticket.source === 'feishu' || ticket.source === 'slack') && Boolean(group);
+    ['feishu', 'slack', 'discord'].includes(ticket.source) && Boolean(group);
   const chatActor = group
     ? refs.chatActor[group.provider]
     : userOf(ticket.createdBy);
@@ -1362,6 +1390,7 @@ async function createDemoTicket(
         ticket.source === 'email' ||
         ticket.source === 'feishu' ||
         ticket.source === 'slack' ||
+        ticket.source === 'discord' ||
         ticket.source === 'form'
           ? ticket.source
           : portalUser
@@ -1577,7 +1606,7 @@ async function createDemoTicket(
       await connection.repository('ticketEntries').updateOne({
         filter: { id: entryId },
         values: {
-          content: `${step.text}
+          content: `${writer ? `${str(writer.name)}：` : ''}${step.text}
 
 ${attachments.markdown}`,
         },

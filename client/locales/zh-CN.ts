@@ -552,7 +552,7 @@ const zhCN: AppResource = {
     tokenRequired: '请填写 Bot Token',
     staffRoles: '同事的身份组',
     staffRolesHint:
-      '填身份组 ID，用逗号分隔。持有这些身份组的人在工单子区里说的话记为内部备注。Discord 本身分不出同事和客户，留空时所有人都算客户。要复制 ID，在 Discord 里打开开发者模式，再右键点身份组。',
+      '填身份组 ID，用逗号分隔。持有这些身份组的人在工单子区里说的话记为客服回复。Discord 本身分不出同事和客户，留空时所有人都算客户。要复制 ID，在 Discord 里打开开发者模式，再右键点身份组。',
     staffRolesInvalid: '身份组 ID 是 17 到 20 位数字',
     disconnect: '断开连接',
     disconnectTitle: '断开 Discord 连接？',
@@ -4903,7 +4903,7 @@ const zhCN: AppResource = {
     },
     presentSince: '导入于 {{date}}。',
     contents:
-      '包含十五家客户公司及其联系人和服务期，约 90 张来自客户门户、邮件、飞书群、网页表单和手动录入的工单，覆盖各种状态，含沟通记录和 SLA 计时；还有任务、审批、知识库文章、三个同事账号和二十多个客户门户账号。',
+      '包含十五家客户公司及其联系人和服务期，99 张来自客户门户、邮件、飞书群、Slack 和 Discord 频道、网页表单和手动录入的工单，覆盖各种状态，含沟通记录和 SLA 计时；还有任务、审批、知识库文章、三个同事账号和二十多个客户门户账号。',
     importing: '正在导入…',
     removing: '正在清除…',
     failedHint: '请先清除演示数据，清理掉这次留下的内容，再重新导入。',

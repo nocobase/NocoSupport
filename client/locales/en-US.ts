@@ -584,7 +584,7 @@ const enUS = {
     tokenRequired: 'Enter the bot token',
     staffRoles: 'Roles your colleagues hold',
     staffRolesHint:
-      'Role IDs, separated by commas. Someone with one of these roles writing in a ticket’s thread is recorded as an internal note. Discord does not otherwise tell your colleagues from customers, so left empty everyone counts as the customer. To copy an ID, turn on Developer Mode in Discord and right-click the role.',
+      'Role IDs, separated by commas. Someone with one of these roles writing in a ticket’s thread is recorded as a support reply. Discord does not otherwise tell your colleagues from customers, so left empty everyone counts as the customer. To copy an ID, turn on Developer Mode in Discord and right-click the role.',
     staffRolesInvalid: 'A role ID is 17 to 20 digits',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect Discord?',
@@ -5235,7 +5235,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Fifteen customer companies with their contacts and service terms; about 90 tickets from the customer portal, email, Feishu groups, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
+      'Fifteen customer companies with their contacts and service terms; 99 tickets from the customer portal, email, Feishu groups, Slack and Discord channels, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:

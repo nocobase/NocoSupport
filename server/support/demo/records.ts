@@ -50,6 +50,7 @@ export const DEMO_COLLECTIONS = [
   // The demo's Feishu connection, made only when there was none; removal leaves it if an app of one's own replaced it.
   'supportFeishuApps',
   'supportSlackApps',
+  'supportDiscordApps',
   // The demo's chat groups, with what was said in them and sent to them, found by their chat ids.
   'supportImGroups',
   'approvals',

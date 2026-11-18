@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { demoDiscordId } from '../../providers/support-discord/demo-gateway.js';
 import { demoSlackTimestamp } from '../../providers/support-slack/demo-gateway.js';
 import { demoMessageId } from '../../providers/support-feishu/demo-gateway.js';
 import type { AckLanguage } from '../acknowledgements.js';
@@ -53,18 +54,24 @@ export interface DemoChatThread {
 
 /** A made-up id in the channel's shape for a person. */
 const demoOpenId = (provider: DemoGroup['provider']): string =>
-  provider === 'slack'
-    ? `UDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
-    : `ou_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+  provider === 'discord'
+    ? demoDiscordId()
+    : provider === 'slack'
+      ? `UDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
+      : `ou_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
 const messageIdFor = (group: DemoGroup): string =>
   group.provider === 'slack'
     ? `${group.chatId}:${demoSlackTimestamp()}`
-    : demoMessageId();
+    : group.provider === 'discord'
+      ? demoDiscordId()
+      : demoMessageId();
 
 /** A text message as Feishu stores it. */
 const textContent = (group: DemoGroup, text: string): string =>
   JSON.stringify(
-    group.provider === 'slack' ? { text, fileCount: 0, files: [] } : { text },
+    group.provider === 'feishu'
+      ? { text }
+      : { text, fileCount: 0, files: [], names: {} },
   );
 
 /**
@@ -91,9 +98,11 @@ export async function createDemoGroups(
   const ago = (hours: number) => new Date(now.getTime() - hours * HOUR);
   for (const group of content.imGroups) {
     const chatId =
-      group.provider === 'slack'
-        ? `CDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
-        : `oc_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+      group.provider === 'discord'
+        ? demoDiscordId()
+        : group.provider === 'slack'
+          ? `CDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
+          : `oc_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
     const bot = input.bots[group.provider];
     // The bot was added a day before anything was asked in the group.
     const asked = [
@@ -150,7 +159,7 @@ export async function createDemoGroups(
       chatId,
       senders,
       mention:
-        group.provider === 'slack'
+        group.provider !== 'feishu'
           ? { key: `<@${bot.openId}>`, openId: bot.openId, name: bot.name }
           : group.topic
             ? null
@@ -185,14 +194,22 @@ async function keptUnbound(
     .values({
       id: randomUUID(),
       provider: group.provider,
-      messageId,
+      messageId:
+        group.provider === 'discord'
+          ? `${group.chatId}:${messageId}`
+          : messageId,
       chatId: group.chatId,
       rootMessageId: messageId,
       senderId: demoOpenId(group.provider),
       senderName: said.name,
       fromOwnTenant: false,
       mentionsBot: Boolean(mention),
-      messageType: group.provider === 'slack' ? 'message' : 'text',
+      messageType:
+        group.provider === 'discord'
+          ? '0'
+          : group.provider === 'slack'
+            ? 'message'
+            : 'text',
       content: textContent(
         group,
         mention ? `${mention.key} ${said.text}` : said.text,
@@ -206,7 +223,8 @@ async function keptUnbound(
     .execute();
   await sentDelivery(connection, group, {
     kind: 'notice',
-    targetMessageId: messageId,
+    targetMessageId:
+      group.provider === 'discord' ? `${group.chatId}:${messageId}` : messageId,
     content: await imReply(
       connection,
       group.provider,
@@ -393,20 +411,29 @@ async function processedMessage(
     .values({
       id: randomUUID(),
       provider: group.provider,
-      messageId: message.messageId,
+      messageId:
+        group.provider === 'discord'
+          ? `${message.entryId ? message.rootMessageId : group.chatId}:${message.messageId}`
+          : message.messageId,
       chatId: group.chatId,
       rootMessageId: message.rootMessageId,
       senderId: message.senderId,
       senderName: message.senderName,
       fromOwnTenant: message.fromOwnTenant,
       mentionsBot: Boolean(message.mention),
-      messageType: group.provider === 'slack' ? 'message' : 'text',
+      messageType:
+        group.provider === 'discord'
+          ? '0'
+          : group.provider === 'slack'
+            ? 'message'
+            : 'text',
       content:
-        group.provider === 'slack'
+        group.provider !== 'feishu'
           ? JSON.stringify({
               text: message.mention
                 ? `${message.mention.key} ${message.text}`
                 : message.text,
+              names: {},
               fileCount: message.files?.length ?? 0,
               files: message.files ?? [],
             })
