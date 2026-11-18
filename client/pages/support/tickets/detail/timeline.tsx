@@ -453,7 +453,7 @@ function EntryItem({
       : activitySentences(entry, refs, actorName, t, format);
     const badges = resolvedByCustomer
       ? null
-      : fieldChangeParts(entry, refs, actorName, t);
+      : fieldChangeParts(entry, refs, actorName, t, format);
     const via = entry.agentExecutionId
       ? t('ticketAgent.viaAssistant')
       : // The agent's own change is named by its actor; a person's, taken from its proposal, says so.

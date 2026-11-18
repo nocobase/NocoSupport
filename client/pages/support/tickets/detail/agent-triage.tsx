@@ -11,7 +11,8 @@ import { AgentSource } from './agent-source.js';
 import { type Triage, triageSentence } from './agent-triage-data.js';
 
 /**
- * A triage between the timeline's entries, drawn as an activity is, with its reason a click away. Staff only. A
+ * A triage between the timeline's entries, drawn as an activity is, with its process, where its reason is, a click
+ * away. Staff only. A
  * triage that set tags or a priority is told by those changes, written as the agent's own entries, and has no line
  * here (`useTriages` leaves it out): this is the triage that found nothing to set, and those from when a person
  * decided what triage proposed.
@@ -53,16 +54,6 @@ export function TriageActivity({
           source={triage}
           target={{ runId: triage.runId }}
         />
-        {triage.reason ? (
-          <details className='group mt-0.5'>
-            <summary className='w-fit cursor-pointer select-none hover:text-primary'>
-              {t('ticketAgent.triage.reason')}
-            </summary>
-            <p className='mt-1 break-words whitespace-pre-wrap'>
-              {triage.reason}
-            </p>
-          </details>
-        ) : null}
       </div>
     </div>
   );

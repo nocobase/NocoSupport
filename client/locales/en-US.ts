@@ -881,11 +881,11 @@ const enUS = {
     suggestions: 'Suggestions',
     reject: 'Reject',
     triage: {
-      line: 'Agent triage suggested {{items}}',
-      lineAll: 'Agent triage ({{outcome}}) suggested {{items}}',
-      none: 'Agent triage: nothing new to suggest',
+      line: 'AI triage suggested {{items}}',
+      lineAll: 'AI triage ({{outcome}}) suggested {{items}}',
+      none: 'AI triage: nothing to change',
       noneWithPriority:
-        'Agent triage judged the priority {{priority}}, nothing new to suggest',
+        'AI triage: judged the priority {{priority}}, nothing to change',
       priority: 'priority {{priority}}',
       tag: 'tag {{name}}',
       item: '{{item}} ({{outcome}})',

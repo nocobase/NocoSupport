@@ -1694,12 +1694,14 @@ describe('ticket page', () => {
     expect(
       await screen.findByRole('heading', { name: summary.title }),
     ).toBeInTheDocument();
-    // The activity reads in words: who moved it, and an arrow from where to where.
-    expect(
-      await screen.findByText(
-        /Agent One changed the status: Waiting on customer → New/u,
-      ),
-    ).toBeInTheDocument();
+    // The activity reads in words: who moved it, and an arrow from where to where, each status with its mark.
+    const moved = (
+      await screen.findByText('Agent One changed the status:')
+    ).closest('p')!;
+    expect(moved.textContent).toMatch(
+      /Agent One changed the status:Waiting on customer→New/u,
+    );
+    expect(moved.querySelectorAll('svg')).toHaveLength(2);
     // The description comes first, labelled as such.
     expect(
       screen.getAllByRole('article', {

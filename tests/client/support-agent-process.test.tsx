@@ -329,7 +329,7 @@ it('records a triage on the timeline with what started it and its process a clic
     grants: {},
   });
   // What it proposed and that it still waits; it is decided on the assistant panel.
-  expect(await screen.findByText(/Agent triage/u)).toBeTruthy();
+  expect(await screen.findByText(/AI triage/u)).toBeTruthy();
   expect(screen.getByText(source.customerMessage)).toBeTruthy();
   expect(
     screen
@@ -464,6 +464,23 @@ it("draws a person's change of tags or priority with their badges, in the senten
   expect(screen.getByTestId('priority').textContent).toBe(
     'Lee changed the priority:Normal→High',
   );
+  // A status as its mark and name, whichever of the two a change names.
+  const moved = fieldChangeParts(
+    entry('statusChanged', [
+      { field: 'status', from: 'open', to: 'paused' },
+      { field: 'substatusId', from: 's-1', to: 's-2' },
+    ]),
+    {
+      ...refs,
+      substatuses: {
+        's-1': { key: 'inProgress', name: null, status: 'open' },
+        's-2': { key: 'waitingCustomer', name: null, status: 'paused' },
+      },
+    } as unknown as EntryRefs,
+    'Lee',
+    t,
+  )!;
+  expect(moved.filter(Boolean)).toHaveLength(4);
   // Any other entry stays plain words.
   expect(fieldChangeParts(entry('assigned', []), refs, 'Lee', t)).toBeNull();
 });
