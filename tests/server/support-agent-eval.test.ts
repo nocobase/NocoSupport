@@ -26,7 +26,7 @@ import { parseReview } from '../../server/providers/support-agents/review.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
-  notBelowImpact,
+  heldToChoice,
   parseTriage,
   triagePrompt,
 } from '../../server/providers/support-agents/triage.js';
@@ -255,28 +255,33 @@ test('what a model invents stops at the parser', () => {
   ).toThrow(InvalidModelOutput);
 });
 
-test('an answer below what the customer said of the impact is held to the ticket, and one above it stands', () => {
+test("an answer is held to the priority somebody chose: a colleague's as it is, a customer's impact as a floor", () => {
   const answer = (priority: 'urgent' | 'high' | 'normal' | 'low') => ({
     tagIds: [],
     priority,
     reason: 'x',
   });
-  const chosen = { impact: 'team', priority: 'high' } as const;
-  expect(notBelowImpact(answer('low'), chosen).priority).toBe('high');
-  expect(notBelowImpact(answer('high'), chosen).priority).toBe('high');
-  expect(notBelowImpact(answer('urgent'), chosen).priority).toBe('urgent');
-  // Nobody chose an impact: the answer is the model's own.
-  expect(notBelowImpact(answer('low'), {}).priority).toBe('low');
+  const byImpact = { impact: 'team', priority: 'high' } as const;
+  expect(heldToChoice(answer('low'), byImpact).priority).toBe('high');
+  expect(heldToChoice(answer('high'), byImpact).priority).toBe('high');
+  expect(heldToChoice(answer('urgent'), byImpact).priority).toBe('urgent');
+  // A colleague picked it on entering the ticket: neither down nor up.
+  const byColleague = { chosen: true, priority: 'high' } as const;
+  expect(heldToChoice(answer('low'), byColleague).priority).toBe('high');
+  expect(heldToChoice(answer('urgent'), byColleague).priority).toBe('high');
+  // Nobody chose: the answer is the model's own.
+  expect(heldToChoice(answer('low'), {}).priority).toBe('low');
 
   // The model is told the choice and the priority it gave, beside the ticket's own words.
   const { prompt, system } = triagePrompt('skill', [], {
     title: 't',
     description: 'd',
     messages: [],
-    ...chosen,
+    ...byImpact,
   });
-  expect(JSON.parse(String(prompt)).ticket).toMatchObject(chosen);
+  expect(JSON.parse(String(prompt)).ticket).toMatchObject(byImpact);
   expect(system).toContain('never a lower one');
+  expect(system).toContain('marked chosen');
 });
 
 test('the skills and the eval set ship and agree on their vocabulary', async () => {

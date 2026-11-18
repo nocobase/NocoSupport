@@ -234,6 +234,18 @@
         "tags": ["performance"],
         "allowedTags": ["performance"]
       }
+    },
+    {
+      "id": "colleague-chose-priority",
+      "title": "客户来电：报表导出有点慢",
+      "description": "客户电话里说月度报表导出比以前慢，想了解一下原因。",
+      "priority": "urgent",
+      "chosen": true,
+      "expect": {
+        "priority": ["urgent"],
+        "tags": ["performance"],
+        "allowedTags": ["performance"]
+      }
     }
   ]
 }

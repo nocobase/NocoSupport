@@ -50,6 +50,19 @@ export const lowerPriority = (one: string, than: string): boolean => {
     PRIORITIES.findIndex((known) => known === value);
   return rank(one) >= 0 && rank(than) >= 0 && rank(one) > rank(than);
 };
+/** The priority a ticket has when the colleague entering it chooses none. */
+export const DEFAULT_PRIORITY = 'normal' satisfies (typeof PRIORITIES)[number];
+/**
+ * Whether a colleague chose the ticket's priority on entering it: one they moved off the default is theirs, as one
+ * a person sets later is. A ticket left at the default says nothing of what they thought.
+ */
+export const priorityChosenOnEntry = (ticket: {
+  readonly source?: unknown;
+  readonly priority?: unknown;
+}): boolean =>
+  ticket.source === 'manual' &&
+  typeof ticket.priority === 'string' &&
+  ticket.priority !== DEFAULT_PRIORITY;
 /** How far a problem reaches, as the customer says when submitting a ticket in the portal. */
 export const TICKET_IMPACTS = ['self', 'team', 'business'] as const;
 export const TARGET_KINDS = [

@@ -20,9 +20,13 @@ export interface TriageCase {
   readonly title: string;
   readonly description: string;
   readonly messages?: readonly string[];
-  /** What the customer chose in the portal, with the priority that gave the ticket; both or neither. */
-  readonly impact?: TicketImpact;
+  /**
+   * A priority somebody chose for the ticket, with whose it is: the customer's by the `impact` they chose in the
+   * portal, or a colleague's, `chosen` on entering the ticket.
+   */
   readonly priority?: Priority;
+  readonly impact?: TicketImpact;
+  readonly chosen?: true;
   readonly expect: TriageExpectation;
 }
 

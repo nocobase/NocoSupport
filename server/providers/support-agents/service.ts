@@ -130,7 +130,7 @@ import {
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   InvalidModelOutput,
-  notBelowImpact,
+  heldToChoice,
   parseTriage,
   triagePrompt,
   triageSubject,
@@ -1269,7 +1269,7 @@ export class SupportAgentService {
       sourceEntryId: subject.sourceEntryId,
       skillVersion: skill.version,
       finish: async (tx, text) => {
-        const result = notBelowImpact(
+        const result = heldToChoice(
           parseTriage(
             text,
             subject.tags.map((tag) => str(tag.id)),

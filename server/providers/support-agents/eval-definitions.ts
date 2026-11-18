@@ -120,12 +120,16 @@ export const triageEval = defineEval<TriageEvalSet>({
         title: item.title,
         description: item.description,
         messages: item.messages ?? [],
-        ...(item.impact && item.priority
-          ? { impact: item.impact, priority: item.priority }
-          : {}),
+        ...(!item.priority
+          ? {}
+          : item.impact
+            ? { priority: item.priority, impact: item.impact }
+            : item.chosen
+              ? { priority: item.priority, chosen: true as const }
+              : {}),
       }),
-      // The model's own answer, before the code holds it to the impact: whether the skill is followed is what is
-      // measured here.
+      // The model's own answer, before the code holds it to what somebody chose: whether the skill is followed is
+      // what is measured here.
       judge: (text) =>
         judgeTriage(
           parseTriage(
