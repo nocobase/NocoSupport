@@ -313,7 +313,10 @@ async function ticketsOnly(app: any): Promise<string> {
     grants: (grants as Body[]).filter(
       (grant) =>
         grant.resource?.id !== 'support.tasks' &&
-        !(grant.resource?.type === 'page' && grant.resource?.id === 'support.tasks'),
+        !(
+          grant.resource?.type === 'page' &&
+          grant.resource?.id === 'support.tasks'
+        ),
     ),
   });
   return key;
@@ -425,7 +428,10 @@ test('a search reaches only the repositories it was given, whatever its words sa
   ).toBe('E701 fails repo:noco/app repo:noco/docs');
   expect(scopedQuery('REPO:Evil/X', ['noco/app'])).toBe('repo:noco/app');
   expect(tagCandidates('NocoBase 3.2.3')).toEqual(['v3.2.3', '3.2.3']);
-  expect(tagCandidates('v2.0.0-beta.4')).toEqual(['v2.0.0-beta.4', '2.0.0-beta.4']);
+  expect(tagCandidates('v2.0.0-beta.4')).toEqual([
+    'v2.0.0-beta.4',
+    '2.0.0-beta.4',
+  ]);
   expect(tagCandidates('latest')).toEqual([]);
 });
 
@@ -520,10 +526,18 @@ test('reading is refused outside the agents’ repositories, and to whoever may 
 
   // The ticket first, then the tasks: GitHub holds the team's engineering work.
   await expect(
-    reader.open(await authzOf(app, nobody.user.id), ticketId, new CallBudget(20)),
+    reader.open(
+      await authzOf(app, nobody.user.id),
+      ticketId,
+      new CallBudget(20),
+    ),
   ).rejects.toMatchObject({ code: 'NO_TICKET_ACCESS' });
   await expect(
-    reader.open(await authzOf(app, noTasks.user.id), ticketId, new CallBudget(20)),
+    reader.open(
+      await authzOf(app, noTasks.user.id),
+      ticketId,
+      new CallBudget(20),
+    ),
   ).rejects.toMatchObject({ code: 'NO_TASK_ACCESS' });
 
   // No repositories for the agents is no GitHub for them.
@@ -627,7 +641,11 @@ test("an issue's discussion and fix, the changes since the customer's version, a
   ]);
 
   // The file at the customer's version; a version matching no tag reads the default branch, and says so.
-  const atVersion = await session.readFile('noco/app', 'src/export.ts', '3.2.3');
+  const atVersion = await session.readFile(
+    'noco/app',
+    'src/export.ts',
+    '3.2.3',
+  );
   expect(atVersion.version.tag).toBe('v3.2.3');
   expect(atVersion.file.content).toContain('at v3.2.3');
   const unknown = await session.readFile('noco/app', 'src/export.ts', '9.9.9');
@@ -815,9 +833,8 @@ test('the customer agent never reads GitHub', async ({ app, testApp }) => {
 });
 
 test("the demo's connection answers the agents with its made-up repository's fixed history, and nothing else", async () => {
-  const { DemoGithubGateway, DEMO_GITHUB_REPO } = await import(
-    '../../server/providers/support-github/demo-gateway.js'
-  );
+  const { DemoGithubGateway, DEMO_GITHUB_REPO } =
+    await import('../../server/providers/support-github/demo-gateway.js');
   let spent = 0;
   const demo = new DemoGithubGateway(() => Promise.resolve(1), {
     beforeRequest: () => {

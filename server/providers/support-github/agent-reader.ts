@@ -118,7 +118,7 @@ export interface ResolvedVersion {
 export function tagCandidates(version: string): string[] {
   const found = /v?(\d+(?:\.\d+){1,3}(?:[-+][\w.-]+)?)/iu.exec(version.trim());
   if (!found) return [];
-  return [`v${found[1]}`, found[1]!];
+  return [`v${found[1]}`, found[1]];
 }
 
 export interface ChangesSince {
@@ -257,10 +257,7 @@ export class GithubAgentSession {
   }
 
   private cached<T>(parts: readonly unknown[], ask: () => Promise<T>) {
-    return this.reader.cached(
-      JSON.stringify([this.version, ...parts]),
-      ask,
-    );
+    return this.reader.cached(JSON.stringify([this.version, ...parts]), ask);
   }
 
   async searchIssues(
@@ -275,14 +272,15 @@ export class GithubAgentSession {
 
   /** `owner/repo#12` or a link to it, in a listed repository. */
   async readIssue(ref: string): Promise<GithubThread> {
-    const found = /^(?:https?:\/\/[^/]+\/)?([\w.-]+\/[\w.-]+)(?:#|\/(?:issues|pull)\/)(\d{1,9})(?:[/?#].*)?$/u.exec(
-      ref.trim(),
-    );
+    const found =
+      /^(?:https?:\/\/[^/]+\/)?([\w.-]+\/[\w.-]+)(?:#|\/(?:issues|pull)\/)(\d{1,9})(?:[/?#].*)?$/u.exec(
+        ref.trim(),
+      );
     if (!found) throw new GithubAgentRefusal('INVALID_REF');
     const [repo] = this.allowed(found[1]);
     const number = Number(found[2]);
     return this.cached(['thread', repo, number], () =>
-      this.gateway.issueThread({ repo: repo!, number }),
+      this.gateway.issueThread({ repo: repo, number }),
     );
   }
 
@@ -295,13 +293,13 @@ export class GithubAgentSession {
     const asked = version?.trim() ? version.trim().slice(0, 64) : null;
     const candidates = asked ? tagCandidates(asked) : [];
     if (!candidates.length) return { asked, tag: null };
-    const releases = await this.releases(name!);
+    const releases = await this.releases(name);
     const release = releases.find((one) => candidates.includes(one.tag));
     if (release) return { asked, tag: release.tag };
     for (const tag of candidates)
       if (
         await this.cached(['tag', name, tag], () =>
-          this.gateway.hasTag(name!, tag),
+          this.gateway.hasTag(name, tag),
         )
       )
         return { asked, tag };
@@ -321,23 +319,23 @@ export class GithubAgentSession {
     version: string | null | undefined,
   ): Promise<ChangesSince> {
     const [name] = this.allowed(repo);
-    const resolved = await this.resolveVersion(name!, version);
-    const releases = await this.releases(name!);
+    const resolved = await this.resolveVersion(name, version);
+    const releases = await this.releases(name);
     if (!resolved.tag)
       return {
-        repo: name!,
+        repo: name,
         version: resolved,
         releases: releases.slice(0, 3),
         commits: null,
       };
     const at = releases.findIndex((one) => one.tag === resolved.tag);
     const newer = at < 0 ? releases : releases.slice(0, at);
-    const prerelease = at >= 0 && releases[at]!.prerelease;
+    const prerelease = at >= 0 && releases[at].prerelease;
     const since = newer.filter((one) => prerelease || !one.prerelease);
     const head = since[0]?.tag;
     const commits = head
       ? await this.cached(['compare', name, resolved.tag, head], () =>
-          this.gateway.compare(name!, resolved.tag!, head),
+          this.gateway.compare(name, resolved.tag!, head),
         ).catch((error: unknown) => {
           // Tags on different lines share no history; the releases still say what changed.
           if (
@@ -349,7 +347,7 @@ export class GithubAgentSession {
         })
       : null;
     return {
-      repo: name!,
+      repo: name,
       version: resolved,
       releases: since.slice(0, MOST_RELEASES_SINCE),
       commits,
@@ -374,9 +372,9 @@ export class GithubAgentSession {
     version?: string | null,
   ): Promise<{ readonly version: ResolvedVersion; readonly file: GithubFile }> {
     const [name] = this.allowed(repo);
-    const resolved = await this.resolveVersion(name!, version);
+    const resolved = await this.resolveVersion(name, version);
     const file = await this.cached(['file', name, path, resolved.tag], () =>
-      this.gateway.file(name!, path, resolved.tag),
+      this.gateway.file(name, path, resolved.tag),
     );
     return { version: resolved, file };
   }

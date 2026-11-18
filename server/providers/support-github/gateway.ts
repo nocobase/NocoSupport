@@ -253,7 +253,11 @@ const WHERE = /(^|\s)-?(?:repo|org|user|owner):(?:"[^"]*"|\S+)/giu;
  * repository is added as GitHub's own `repo:` qualifier, so a search reaches no repository it was not given.
  */
 export function scopedQuery(q: string, repos: readonly string[]): string {
-  const words = q.replace(WHERE, ' ').replace(/\s+/gu, ' ').trim().slice(0, 200);
+  const words = q
+    .replace(WHERE, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 200);
   return [words, ...repos.map((repo) => `repo:${repo}`)]
     .filter(Boolean)
     .join(' ');
@@ -315,8 +319,7 @@ export class GithubGateway {
       throw new GithubApiError(GITHUB_NOT_FOUND, status);
     if (
       status === 429 ||
-      (status === 403 &&
-        response.headers.get('x-ratelimit-remaining') === '0')
+      (status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
     )
       throw new GithubApiError(GITHUB_RATE_LIMITED, status);
     if (status === 403) throw new GithubApiError(GITHUB_FORBIDDEN, status);
@@ -450,8 +453,7 @@ export class GithubGateway {
     for (const event of events) {
       if (event.event !== 'cross-referenced') continue;
       const source = (event.source as Payload | undefined)?.issue as
-        | Payload
-        | undefined;
+        Payload | undefined;
       if (!source || typeof source.pull_request !== 'object') continue;
       const ref = refOfUrl(text(source.repository_url), Number(source.number));
       linked.set(ref, {
@@ -494,7 +496,9 @@ export class GithubGateway {
     repo: string,
     limit = MOST_RELEASES,
   ): Promise<readonly GithubRelease[]> {
-    const body = await this.request(`/repos/${repo}/releases?per_page=${limit}`);
+    const body = await this.request(
+      `/repos/${repo}/releases?per_page=${limit}`,
+    );
     return rowsOf(body)
       .filter((release) => release.draft !== true && text(release.tag_name))
       .map((release) => ({
@@ -539,7 +543,7 @@ export class GithubGateway {
       commits: commits.slice(-MOST_COMMITS).map((commit) => ({
         sha: text(commit.sha).slice(0, 12),
         title: text((commit.commit as Payload | undefined)?.message)
-          .split('\n')[0]!
+          .split('\n')[0]
           .slice(0, 200),
         url: text(commit.html_url),
       })),
@@ -613,4 +617,3 @@ export class GithubGateway {
     };
   }
 }
-

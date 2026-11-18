@@ -399,6 +399,18 @@ const enUS = {
     repoUnlisted:
       'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
     defaultRepo: 'Default repository for new issues',
+    agentRepos: 'Repositories the agents may read',
+    agentReposHint:
+      'The ticket assistant and the investigation of a bug read issues, pull requests, releases and code here, and in no other repository. Only people who can see the ticket and tasks get what they read. Up to 10.',
+    agentReposNone: 'None yet: the agents read nothing on GitHub.',
+    agentReposFull: 'At most {{count}} repositories.',
+    agentRepoAdd: 'Add',
+    agentRepoRemove: 'Remove {{name}}',
+    agentRepoNotFound:
+      'GitHub has no repository {{name}}, or the token cannot reach it.',
+    agentRepoNoContents: 'Can’t read contents',
+    agentRepoNoContentsHint:
+      'The token cannot read this repository’s contents, so its releases, commits and code are out of reach; issues and pull requests still are. For a fine-grained token, add the Contents read-only permission.',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect GitHub?',
     disconnectDescription:
@@ -807,6 +819,7 @@ const enUS = {
         knowledge: 'Knowledge base',
         tasks: 'Linked tasks',
         externalIssues: 'Linked issues',
+        githubIssues: 'GitHub issues and pull requests',
         codeAndReleases: 'Code and releases',
       },
       reasons: {
@@ -817,6 +830,11 @@ const enUS = {
         syncFailed: 'not checked: the issue could not be read at its last sync',
         searchFailed: 'not checked: the search failed',
         notSupported: 'not checked: not available yet',
+        noAgentRepos:
+          'not checked: GitHub is not connected, or has no repositories the agents may read',
+        notBug: 'not checked: not a bug report',
+        noContents: 'not checked: the GitHub token cannot read the code',
+        limitReached: 'not checked: the run asked GitHub all it may',
       },
     },
     followUp: 'Follow up',
@@ -939,6 +957,11 @@ const enUS = {
       support_read_article: 'Read an article',
       support_add_note: 'Wrote an internal note',
       support_add_tags: 'Added tags',
+      support_github_search_issues: 'Searched GitHub issues',
+      support_github_read_issue: 'Read a GitHub issue',
+      support_github_changes_since: 'Read the releases since a version',
+      support_github_search_code: 'Searched the code',
+      support_github_read_file: 'Read a file',
     },
     draft: 'Draft a reply',
     drafting: 'Drafting…',
@@ -1064,6 +1087,10 @@ const enUS = {
       read_open_tickets: 'Read the open tickets',
       read_company_tickets: "Read the company's recent tickets",
       read_tasks: 'Read the linked tasks',
+      search_github_issues: 'Searched GitHub issues',
+      read_github_issue: 'Read a GitHub issue',
+      read_github_releases: 'Read the releases since the version',
+      search_github_code: 'Searched the code',
     },
     skills: {
       'ticket-triage': 'Triage',

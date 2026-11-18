@@ -235,7 +235,7 @@ const DEMO_ISSUE_HITS: readonly GithubIssueHit[] = [
 const DEMO_THREADS: readonly GithubThread[] = [
   {
     ref: `${DEMO_GITHUB_REPO}#4821`,
-    title: DEMO_ISSUE_HITS[0]!.title,
+    title: DEMO_ISSUE_HITS[0].title,
     state: 'closed',
     pull: false,
     merged: false,
@@ -267,7 +267,7 @@ const DEMO_THREADS: readonly GithubThread[] = [
   },
   {
     ref: `${DEMO_GITHUB_REPO}#4808`,
-    title: DEMO_ISSUE_HITS[1]!.title,
+    title: DEMO_ISSUE_HITS[1].title,
     state: 'open',
     pull: false,
     merged: false,

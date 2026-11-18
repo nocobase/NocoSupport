@@ -40,6 +40,7 @@ export function RepoField({
   className,
   options,
   platform = 'github',
+  unlistedHint,
 }: {
   readonly id: string;
   readonly value: string;
@@ -55,6 +56,8 @@ export function RepoField({
   readonly options?: readonly GithubRepository[];
   /** Whose containers to offer: GitHub's repositories, Linear's teams by name, Studio's projects. */
   readonly platform?: string;
+  /** What to say under a name typed that is not listed; null says nothing. Left out, that a new issue may be refused. */
+  readonly unlistedHint?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
   const source =
@@ -181,9 +184,9 @@ export function RepoField({
           </ComboboxContent>
         ) : null}
       </Autocomplete.Root>
-      {unlisted && !invalid ? (
+      {unlisted && !invalid && unlistedHint !== null ? (
         <p className='text-xs text-muted-foreground'>
-          {t('github.repoUnlisted')}
+          {unlistedHint ?? t('github.repoUnlisted')}
         </p>
       ) : null}
     </div>

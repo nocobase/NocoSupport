@@ -76,7 +76,8 @@ test('the GitHub cases pass a note that cites GitHub and keeps code inference ou
   expect(
     judgeInvestigation(
       JSON.stringify({
-        summary: 'Known bug example/app#912, fixed in 3.2.4: suggest upgrading.',
+        summary:
+          'Known bug example/app#912, fixed in 3.2.4: suggest upgrading.',
         avoid: [],
         note: section(
           'Known issue [G1] (#912), fixed by a merged pull request and released in [R2] 3.2.4; upgrading fixes it.',

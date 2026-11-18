@@ -54,6 +54,11 @@ const TOOL_NAMES = [
   'support_read_article',
   'support_add_note',
   'support_add_tags',
+  'support_github_search_issues',
+  'support_github_read_issue',
+  'support_github_changes_since',
+  'support_github_search_code',
+  'support_github_read_file',
 ] as const;
 /** The methods a question may follow, typed as `/name`: the server offers these and no others. */
 const ASSISTANT_SKILLS = [

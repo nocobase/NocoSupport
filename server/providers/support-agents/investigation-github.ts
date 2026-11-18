@@ -241,7 +241,11 @@ export async function gatherGithub(
         if (!found.has(hit.ref.toLowerCase()))
           found.set(hit.ref.toLowerCase(), hit);
     } catch (error) {
-      onStep({ tool: 'search_github_issues', q: term, failureCode: codeOf(error) });
+      onStep({
+        tool: 'search_github_issues',
+        q: term,
+        failureCode: codeOf(error),
+      });
       issuesFailed = error;
       break;
     }
@@ -293,7 +297,7 @@ export async function gatherGithub(
   let contentsFailed: unknown = null;
   if (readable.length) {
     try {
-      changes = await reads.changesSince(readable[0]!.fullName, ask.version);
+      changes = await reads.changesSince(readable[0].fullName, ask.version);
       onStep({ tool: 'read_github_releases' });
     } catch (error) {
       onStep({ tool: 'read_github_releases', failureCode: codeOf(error) });
@@ -350,7 +354,9 @@ export async function gatherGithub(
   );
   return {
     repos: reads.repos.map((repo) => repo.fullName),
-    version: changes?.version ?? (ask.version ? { asked: ask.version, tag: null } : null),
+    version:
+      changes?.version ??
+      (ask.version ? { asked: ask.version, tag: null } : null),
     issues,
     releases,
     commits: changes?.commits
@@ -369,9 +375,11 @@ export async function gatherGithub(
 }
 
 /** The items GitHub gives the note to link, by their refs. */
-export function githubItems(
-  material: GithubMaterial | null | undefined,
-): { readonly ref: string; readonly title: string; readonly url: string | null }[] {
+export function githubItems(material: GithubMaterial | null | undefined): {
+  readonly ref: string;
+  readonly title: string;
+  readonly url: string | null;
+}[] {
   if (!material) return [];
   return [
     ...material.issues.map((issue) => ({
@@ -393,7 +401,9 @@ export function githubItems(
 }
 
 /** What the model is given of GitHub: everything but the checks, which it reads with the others. */
-export function githubPrompt(material: GithubMaterial): Record<string, unknown> {
+export function githubPrompt(
+  material: GithubMaterial,
+): Record<string, unknown> {
   const { checks: _checks, ...rest } = material;
   return {
     ...rest,

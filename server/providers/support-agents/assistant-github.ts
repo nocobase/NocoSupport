@@ -69,7 +69,9 @@ const Repo = z
   .string()
   .max(255)
   .optional()
-  .describe('owner/repo, one of the repositories you may read; left out, all of them.');
+  .describe(
+    'owner/repo, one of the repositories you may read; left out, all of them.',
+  );
 
 export function registerGithubTools(
   online: OnlineAgentService,
@@ -138,27 +140,27 @@ export function registerGithubTools(
     },
   );
 
-  configurator.registerTool<{ repo: string; version?: string }, OnlineAgentJson>(
-    'support_github_changes_since',
-    {
-      version: '1',
-      definition: {
-        description:
-          "Lists the releases after the customer's version, with their notes, and the commits from that version to the newest release.",
-        inputSchema: z.object({
-          repo: z.string().min(3).max(255),
-          version: z
-            .string()
-            .max(64)
-            .optional()
-            .describe('The version the customer uses, as they wrote it.'),
-        }),
-        public: projection,
-        execute: ({ repo, version }, { context }) =>
-          read(context, (session) => session.changesSince(repo, version)),
-      },
+  configurator.registerTool<
+    { repo: string; version?: string },
+    OnlineAgentJson
+  >('support_github_changes_since', {
+    version: '1',
+    definition: {
+      description:
+        "Lists the releases after the customer's version, with their notes, and the commits from that version to the newest release.",
+      inputSchema: z.object({
+        repo: z.string().min(3).max(255),
+        version: z
+          .string()
+          .max(64)
+          .optional()
+          .describe('The version the customer uses, as they wrote it.'),
+      }),
+      public: projection,
+      execute: ({ repo, version }, { context }) =>
+        read(context, (session) => session.changesSince(repo, version)),
     },
-  );
+  });
 
   configurator.registerTool<{ q: string; repo?: string }, OnlineAgentJson>(
     'support_github_search_code',
