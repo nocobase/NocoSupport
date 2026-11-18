@@ -4,6 +4,11 @@ import { type ReactElement, useState } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import { statusOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
@@ -51,21 +56,29 @@ export function ClaimButton({
     }
   }
 
+  // Says under the pointer what claiming does: the person becomes its owner.
   return (
-    <Button
-      type='button'
-      variant={variant}
-      size={variant === 'link' ? 'xs' : 'sm'}
-      className={
-        variant === 'link'
-          ? 'h-auto p-0 text-xs font-normal text-foreground'
-          : undefined
-      }
-      disabled={claiming}
-      onClick={() => void claim()}
-    >
-      {claiming ? <Spinner data-icon='inline-start' /> : null}
-      {t('tickets.claim.action')}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant={variant}
+            size={variant === 'link' ? 'xs' : 'sm'}
+            className={
+              variant === 'link'
+                ? 'h-auto p-0 text-xs font-normal text-primary hover:no-underline'
+                : undefined
+            }
+            disabled={claiming}
+            onClick={() => void claim()}
+          />
+        }
+      >
+        {claiming ? <Spinner data-icon='inline-start' /> : null}
+        {t('tickets.claim.action')}
+      </TooltipTrigger>
+      <TooltipContent>{t('tickets.claim.hint')}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -3244,6 +3244,7 @@ const enUS = {
     },
     claim: {
       action: 'Claim',
+      hint: 'Make yourself this ticket’s owner',
       readOnly: 'Nobody owns this ticket yet. Claim it to work on it.',
       done: 'Claimed: you own this ticket now',
       taken: 'This ticket just changed; showing the latest',

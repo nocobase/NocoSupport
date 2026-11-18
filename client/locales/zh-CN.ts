@@ -3023,6 +3023,7 @@ const zhCN: AppResource = {
     },
     claim: {
       action: '认领',
+      hint: '把自己设为这张工单的负责人',
       readOnly: '这张工单还没有负责人，认领后就可以处理。',
       done: '已认领，你现在是负责人',
       taken: '这张工单刚被处理过，已显示最新内容',
