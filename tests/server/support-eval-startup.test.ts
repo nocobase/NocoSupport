@@ -375,7 +375,7 @@ test('probe records six original sets, the separate investigation set and actual
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(70);
+  ).toBe(71);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -399,13 +399,13 @@ test('run reuses six original evaluators and the separate investigation evaluato
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(70);
+  expect(deps.generate).toHaveBeenCalledTimes(71);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
   ).toHaveLength(7);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(70);
+  ).toHaveLength(71);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',
