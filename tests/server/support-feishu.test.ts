@@ -1378,8 +1378,8 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     },
   ]);
 
-  // Words and images go as one rich text, the image where it was written; a file other than an image only as a message
-  // of its own, so a reply holding one beside words or images is refused rather than shown to the customer in pieces.
+  // Words, images and other files go in one reply: the words with the images after them as one rich text, then each
+  // other file as a message of its own.
   const shot = await upload(w.lead, 'shot.png', PNG, 'image/png');
   const notes = await upload(
     w.lead,
@@ -1387,29 +1387,15 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     new TextEncoder().encode('steps'),
     'text/plain',
   );
-  const mixed = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'reply',
-    content: `请看附件\n\n![shot.png](attachment://${shot})\n\n日志见 [notes.txt](attachment://${notes})`,
-    fileIds: [shot, notes],
-  });
-  expect(mixed.status).toBe(400);
-  expect(mixed.body.error.reason).toBe('FEISHU_FILE_NOT_ALONE');
   const before = sent.length;
   const replied = await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'reply',
-    // The image written into the words: ours alone, which Feishu cannot load, so it goes into the rich text.
-    content: `请看附件\n\n![shot.png](attachment://${shot})\n\n日志稍后发`,
-    fileIds: [shot],
+    content: '请看附件',
+    fileIds: [shot, notes],
   });
   expect(replied.status).toBe(201);
-  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'reply',
-    content: `[notes.txt](attachment://${notes})`,
-    fileIds: [notes],
-  });
   await w.service.drain();
   const out = sent.slice(before);
-  // One rich text of the words with the image where it was written, then the log on its own.
   expect(out.map((message) => message.body.msg_type)).toEqual(['post', 'file']);
   expect(
     out.every(
@@ -1421,7 +1407,6 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
       content: [
         [{ tag: 'md', text: '请看附件' }],
         [{ tag: 'img', image_key: expect.stringMatching(/^img_up_/u) }],
-        [{ tag: 'md', text: '日志稍后发' }],
       ],
     },
   });
@@ -1430,6 +1415,28 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   });
   expect(uploads.at(-1)!.raw).toContain('notes.txt');
   expect(uploads.at(-1)!.raw).toContain('stream');
+
+  // A reply whose text still names an image, as one written before files were listed under the text, keeps it where it
+  // was written.
+  const inline = await upload(w.lead, 'inline.png', PNG, 'image/png');
+  const old = sent.length;
+  await send(w.lead, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: `请看附件\n\n![inline.png](attachment://${inline})\n\n日志稍后发`,
+    fileIds: [inline],
+  });
+  await w.service.drain();
+  const written = sent.slice(old);
+  expect(written.map((message) => message.body.msg_type)).toEqual(['post']);
+  expect(JSON.parse(written[0].body.content as string)).toEqual({
+    zh_cn: {
+      content: [
+        [{ tag: 'md', text: '请看附件' }],
+        [{ tag: 'img', image_key: expect.stringMatching(/^img_up_/u) }],
+        [{ tag: 'md', text: '日志稍后发' }],
+      ],
+    },
+  });
 
   // An image attached rather than written in comes after the words, in the same rich text.
   const attached = await upload(w.lead, 'after.png', PNG, 'image/png');

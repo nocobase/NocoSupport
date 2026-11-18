@@ -60,7 +60,7 @@ import {
   type DescriptionEditorHandle,
 } from '../../support/attachments/description-editor.js';
 import { sendBlockedReason } from '../../support/attachments/drop.js';
-import { inlineFileIds } from '../../support/attachments/inline-files.js';
+import { withoutFiles } from '../../support/attachments/inline-files.js';
 import {
   freshFiles,
   usePendingFiles,
@@ -783,7 +783,6 @@ function PortalComposer({
   const { session } = useAuthentication();
   const userId = session?.user.id;
   const draftKey = `portal:${ticket.id}`;
-  const [text, setText] = useState(() => readDraft(userId, draftKey));
   const [sending, setSending] = useState(false);
   const [fieldError, setFieldError] = useState<string>();
   const [checking, setChecking] = useState(false);
@@ -809,6 +808,11 @@ function PortalComposer({
   );
   const [restored] = useState(() =>
     freshFiles(readDraftExtras(userId, draftKey).files ?? [], RETENTION_HOURS),
+  );
+  // A reply's files are listed under its words, as the conversation shows them, never written into them; a draft's
+  // come back there too, taken out of its text should it still name them.
+  const [text, setText] = useState(() =>
+    withoutFiles(readDraft(userId, draftKey), restored.kept).trim(),
   );
   const pending = usePendingFiles({
     kind: 'portal',
@@ -856,9 +860,8 @@ function PortalComposer({
     setFieldError(undefined);
     setFailure(undefined);
     setSending(true);
-    // The files the text holds: one taken out of it does not go with the reply.
-    const inline = inlineFileIds(text);
-    const sentFiles = pending.ids.filter((id) => inline.has(id));
+    // Every file listed under the words, with or without them.
+    const sentFiles = pending.ids;
     const json: ReplyInput = again ?? {
       content: text.trim(),
       ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
@@ -989,6 +992,7 @@ function PortalComposer({
           invalid={Boolean(shownError)}
           disabled={sending}
           onSubmit={() => void send()}
+          filesBelow
           compact
           oneLine
         />
@@ -999,7 +1003,8 @@ function PortalComposer({
           {t('attachments.expiredDropped', { count: restored.expired })}
         </p>
       ) : null}
-      <AttachFilesField pending={pending} hideButton hideDone />
+      {/* The files the reply sends, each removable. */}
+      <AttachFilesField pending={pending} hideButton />
       <div className='flex flex-wrap items-center justify-end gap-2'>
         {blockedReason ? (
           <span className='text-sm text-muted-foreground'>{blockedReason}</span>

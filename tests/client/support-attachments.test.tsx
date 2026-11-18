@@ -1,6 +1,7 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,12 +11,17 @@ import AttachmentFilesTab from '../../client/pages/support/attachment-settings/f
 import { invalidateUploadPolicy } from '../../client/pages/support/attachments/policy.js';
 import { Composer } from '../../client/pages/support/tickets/detail/composer.js';
 import { MessageCard } from '../../client/pages/support/tickets/detail/timeline.js';
+import {
+  writeDraft,
+  writeDraftExtras,
+} from '../../client/pages/support/tickets/drafts.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import {
   apiError,
   fakeFileRepositories,
   renderSupport,
 } from '../helpers/support-client.js';
+import { draftFile, editorDraft } from '../helpers/legacy-draft.js';
 
 // Attachments (attachments design): the composer's files, the timeline's files, and Settings → Attachments.
 
@@ -110,13 +116,13 @@ async function renderComposer(
 const input = () =>
   screen.getByTestId('attach-files-input') as HTMLInputElement;
 
-/** A file goes in the text once uploaded. */
-const textHolds = (name: string) =>
-  waitFor(() =>
-    expect(
-      (screen.getByRole('textbox') as HTMLTextAreaElement).value,
-    ).toContain(`[${name}](attachment://`),
-  );
+/** A file is listed under the text once uploaded, never written into it. */
+const listed = async (name: string) => {
+  await waitFor(() => expect(screen.getByText(name)).toBeVisible());
+  expect(
+    (screen.getByRole('textbox') as HTMLTextAreaElement).value,
+  ).not.toContain('attachment://');
+};
 
 /** Chooses what the send button does, answering the button. */
 async function chooseReplyAndPause(
@@ -158,67 +164,28 @@ beforeEach(() => {
 });
 
 describe('composer files', () => {
-  it('holds a Feishu reply that puts a file other than an image beside words or images, and says why', async () => {
-    const user = userEvent.setup();
-    await renderComposer(undefined, false, {
-      ...ticket,
-      source: 'feishu',
-    } as TicketDetail);
-    const hint = () =>
-      screen.queryByText(enUS.tickets.composer.feishuFilesAlone);
-    const sendButton = () =>
-      screen.getByRole('button', { name: enUS.tickets.composer.send.reply });
-    // A file alone goes as a message of its own: it may go.
-    await user.upload(input(), file('log.txt'));
-    await textHolds('log.txt');
-    expect(hint()).not.toBeInTheDocument();
-    expect(sendButton()).toBeEnabled();
-    // With an image beside it, the customer would see the reply in pieces: it is held until they are sent apart.
-    await user.upload(input(), file('screen.png', 10, 'image/png'));
-    await textHolds('screen.png');
-    expect(hint()).toBeVisible();
-    expect(sendButton()).toHaveAttribute('aria-disabled', 'true');
-    // A note stays here, so it says nothing of Feishu.
-    await user.click(
-      screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
-    );
-    expect(hint()).not.toBeInTheDocument();
-  });
-
-  it('lists a Slack reply’s files under its text, as Slack shows them, and sends them with or without words', async () => {
-    const user = userEvent.setup();
-    await renderComposer(undefined, false, {
-      ...ticket,
-      source: 'slack',
-    } as TicketDetail);
-    await user.upload(input(), file('log.txt'));
-    // Listed under the text, not written into it, and nothing said of files not going.
-    await waitFor(() => expect(screen.getByText('log.txt')).toBeVisible());
-    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
-    expect(screen.queryByText(/were not sent/u)).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
-    );
-    await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]?.json).toMatchObject({
-      type: 'reply',
-      content: '',
-      fileIds: [expect.stringMatching(/^upload-/u)],
-    });
-  });
-
-  it('lists a Discord, Teams, WhatsApp or WeChat reply’s files under its text and sends them all', async () => {
-    for (const source of ['discord', 'teams', 'whatsapp', 'wechat']) {
+  it('lists a reply’s files under its text on every ticket and sends them with or without words', async () => {
+    // Portal and mail tickets (no chat source) and each chat alike.
+    for (const source of [
+      undefined,
+      'slack',
+      'feishu',
+      'discord',
+      'teams',
+      'whatsapp',
+      'wechat',
+    ]) {
       const user = userEvent.setup();
       const view = await renderComposer(undefined, false, {
         ...ticket,
-        source,
+        ...(source ? { source } : {}),
       } as TicketDetail);
       await user.upload(input(), file('screen.png', 10, 'image/png'));
-      await waitFor(() => expect(screen.getByText('screen.png')).toBeVisible());
+      await listed('screen.png');
       expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
         '',
       );
+      expect(screen.queryByText(/were not sent/u)).not.toBeInTheDocument();
       const sent = posted.length;
       await user.click(
         screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
@@ -231,6 +198,193 @@ describe('composer files', () => {
       });
       view.unmount();
     }
+  });
+
+  it('sends a Feishu reply’s words, images and other files together, and says an image over 10 MB follows as a file', async () => {
+    const user = userEvent.setup();
+    await renderComposer(undefined, false, {
+      ...ticket,
+      source: 'feishu',
+    } as TicketDetail);
+    const largeImage = () =>
+      screen.queryByText(
+        enUS.tickets.composer.feishuLargeImage.replace('{{size}}', '10 MB'),
+      );
+    await user.type(screen.getByRole('textbox'), '日志和截图在这里');
+    await user.upload(input(), [
+      file('screen.png', 10, 'image/png'),
+      file('log.txt'),
+    ]);
+    await listed('screen.png');
+    await listed('log.txt');
+    expect(largeImage()).not.toBeInTheDocument();
+    await user.upload(
+      input(),
+      file('photo.jpg', 11 * 1024 * 1024, 'image/jpeg'),
+    );
+    await waitFor(() => expect(largeImage()).toBeVisible());
+    const sendButton = screen.getByRole('button', {
+      name: enUS.tickets.composer.send.reply,
+    });
+    await waitFor(() =>
+      expect(sendButton).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await user.click(sendButton);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.json).toMatchObject({
+      type: 'reply',
+      content: '日志和截图在这里',
+      fileIds: [
+        expect.stringMatching(/^upload-/u),
+        expect.stringMatching(/^upload-/u),
+        expect.stringMatching(/^upload-/u),
+      ],
+    });
+  });
+
+  it('keeps the files under the text when switching between reply and note', async () => {
+    const user = userEvent.setup();
+    await renderComposer();
+    await user.upload(input(), file('log.txt'));
+    await listed('log.txt');
+    await user.click(
+      screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
+    );
+    await listed('log.txt');
+    await user.click(
+      screen.getByRole('tab', { name: enUS.tickets.composer.modes.reply }),
+    );
+    await listed('log.txt');
+  });
+
+  it.each(['reply', 'note'] as const)(
+    'brings a %s draft’s files back under the text, taken out of the text the editor wrote, brackets in their names and all',
+    async (mode) => {
+      const [image, log, odd] = [
+        draftFile('f-image', 'review [prod].png', 'image/png'),
+        draftFile('f-log', 'trace [v2].log', 'text/plain'),
+        draftFile('f-odd', 'a]b.png', 'image/png'),
+      ];
+      // Shown once signed in, as on the ticket page: the draft is the signed-in person's.
+      function Later() {
+        const [shown, setShown] = useState(false);
+        return shown ? (
+          <Composer
+            ticket={ticket}
+            pausedDefault={undefined}
+            onPosted={() => undefined}
+            onStale={() => undefined}
+            onForbidden={() => undefined}
+            onNotFound={() => undefined}
+          />
+        ) : (
+          <button type='button' onClick={() => setShown(true)}>
+            Open
+          </button>
+        );
+      }
+      const user = userEvent.setup();
+      await renderSupport(
+        <Routes>
+          <Route path='/tickets/all/t-1' element={<Later />} />
+        </Routes>,
+        {
+          route: '/tickets/all/t-1',
+          grants: { 'composite:support.tickets': ['view', 'handle'] },
+          api,
+        },
+      );
+      const open = await screen.findByRole('button', { name: 'Open' });
+      const draft = editorDraft([image, log, odd]);
+      // What the editor itself saved before files went under the text: an image's name as it is, a link's escaped.
+      expect(draft).toContain('![review [prod].png](attachment://f-image)');
+      expect(draft).toContain('[trace \\[v2\\].log](attachment://f-log)');
+      expect(draft).toContain('![a]b.png](attachment://f-odd)');
+      writeDraft('agent-1', 't-1', draft);
+      writeDraftExtras('agent-1', 't-1', { mode, files: [image, log, odd] });
+      await user.click(open);
+      await listed('review [prod].png');
+      await listed('trace [v2].log');
+      await listed('a]b.png');
+      const text = screen.getByRole('textbox') as HTMLTextAreaElement;
+      expect(text.value).toBe('See here and then');
+      await user.click(
+        screen.getByRole('button', { name: 'Remove "trace [v2].log"' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByText('trace [v2].log')).not.toBeInTheDocument(),
+      );
+      await user.click(
+        screen.getByRole('button', {
+          name: enUS.tickets.composer.send[mode],
+        }),
+      );
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]?.json).toMatchObject({
+        type: mode,
+        content: 'See here and then',
+        fileIds: ['f-image', 'f-odd'],
+      });
+      expect(JSON.stringify(posted[0]?.json)).not.toContain('attachment://');
+    },
+  );
+
+  it('keeps an internal note’s tab with a draft of files alone, left and come back to', async () => {
+    // Leaving the ticket and coming back: the composer goes and comes again within the app.
+    function Toggled() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button type='button' onClick={() => setShown((value) => !value)}>
+            Toggle
+          </button>
+          {shown ? (
+            <Composer
+              ticket={ticket}
+              pausedDefault={undefined}
+              onPosted={() => undefined}
+              onStale={() => undefined}
+              onForbidden={() => undefined}
+              onNotFound={() => undefined}
+            />
+          ) : null}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    await renderSupport(
+      <Routes>
+        <Route path='/tickets/all/t-1' element={<Toggled />} />
+      </Routes>,
+      {
+        route: '/tickets/all/t-1',
+        grants: { 'composite:support.tickets': ['view', 'handle'] },
+        api,
+      },
+    );
+    await user.click(
+      await screen.findByRole('tab', {
+        name: enUS.tickets.composer.modes.note,
+      }),
+    );
+    await user.upload(input(), file('log.txt'));
+    await listed('log.txt');
+    const toggle = screen.getByRole('button', { name: 'Toggle' });
+    await user.click(toggle);
+    await user.click(toggle);
+    await listed('log.txt');
+    expect(
+      screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await user.click(
+      screen.getByRole('button', { name: enUS.tickets.composer.send.note }),
+    );
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.json).toMatchObject({
+      type: 'note',
+      content: '',
+      fileIds: [expect.stringMatching(/^upload-/u)],
+    });
   });
 
   it('says before sending which files a chat will not take, as the server sends them', async () => {
@@ -286,25 +440,11 @@ describe('composer files', () => {
     await waitFor(() => expect(hint()).toBeVisible());
   });
 
-  it('holds it too when a file goes beside words', async () => {
-    const user = userEvent.setup();
-    await renderComposer(undefined, false, {
-      ...ticket,
-      source: 'feishu',
-    } as TicketDetail);
-    await user.type(screen.getByRole('textbox'), '日志在这里');
-    await user.upload(input(), file('log.txt'));
-    await textHolds('log.txt');
-    expect(
-      screen.getByText(enUS.tickets.composer.feishuFilesAlone),
-    ).toBeVisible();
-  });
-
-  it('uploads a file into the text, says who sees it, and sends it with the note even without words', async () => {
+  it('lists a note’s file under its text, says who sees it, and sends it even without words', async () => {
     const user = userEvent.setup();
     await renderComposer();
     await user.upload(input(), file('screen.png', 10, 'image/png'));
-    await textHolds('screen.png');
+    await listed('screen.png');
     // As a note, it says they stay internal.
     await user.click(
       screen.getByRole('tab', { name: enUS.tickets.composer.modes.note }),
@@ -316,7 +456,7 @@ describe('composer files', () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]?.json).toMatchObject({
       type: 'note',
-      content: expect.stringContaining('[screen.png](attachment://'),
+      content: '',
       fileIds: [expect.stringMatching(/^upload-/u)],
     });
   });
@@ -347,10 +487,8 @@ describe('composer files', () => {
       '"setup.exe" wasn\'t attached: This type of file isn\'t allowed.',
     );
     expect(alert).toHaveTextContent("Up to 3 files; 1 more wasn't attached.");
-    await textHolds('c.txt');
-    expect(
-      (screen.getByRole('textbox') as HTMLTextAreaElement).value,
-    ).not.toContain('d.txt');
+    await listed('c.txt');
+    expect(screen.queryByText('d.txt')).not.toBeInTheDocument();
   });
 
   it('shows a failed upload with its reason and a retry, and holds the send', async () => {
@@ -378,7 +516,7 @@ describe('composer files', () => {
     await renderComposer();
     await user.type(screen.getByRole('textbox'), 'See attached');
     await user.upload(input(), file('log.txt'));
-    await textHolds('log.txt');
+    await listed('log.txt');
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: enUS.tickets.composer.send.reply }),
@@ -402,7 +540,7 @@ describe('reply and pause with files', () => {
     await renderComposer(undefined, true);
     await user.type(screen.getByRole('textbox'), 'With a log');
     await user.upload(input(), file('log.txt'));
-    await textHolds('log.txt');
+    await listed('log.txt');
     const pause = await chooseReplyAndPause(user);
     await waitFor(() =>
       expect(pause).not.toHaveAttribute('aria-disabled', 'true'),
@@ -424,7 +562,7 @@ describe('reply and pause with files', () => {
     entryAnswer = () => apiError(400, 'TOO_MANY_ATTACHMENTS');
     await renderComposer(undefined, true);
     await user.upload(input(), file('a.txt'));
-    await textHolds('a.txt');
+    await listed('a.txt');
     const pause = await chooseReplyAndPause(user);
     await waitFor(() =>
       expect(pause).not.toHaveAttribute('aria-disabled', 'true'),

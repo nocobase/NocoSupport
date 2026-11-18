@@ -3308,8 +3308,8 @@ const enUS = {
         'Each file goes to WeChat as a message of its own and uses one of the five messages allowed until the customer writes again. Files that do not fit are counted in the reply.',
       topicClosed:
         'The {{channel}} topic of this ticket is closed, so a reply cannot reach the customer. Record it in a note; once the topic is opened again in {{channel}} and the customer writes there, you can reply again.',
-      feishuFilesAlone:
-        'In a Feishu topic a file cannot go in one reply with anything else. Send the file on its own.',
+      feishuLargeImage:
+        'Images over {{size}} do not fit in a Feishu message: they follow it as files of their own.',
       replyUnavailable:
         'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
       groupRemoved:
