@@ -369,7 +369,7 @@ export interface TriageProposal {
 /**
  * What a triage's result would set on its ticket, leaving out what the ticket already has, what a person has turned
  * down on this ticket (a value the agent set and they took back), a priority a person has already set, by hand since or
- * by choosing one on entering the ticket, and a priority below the one the customer's own word on its impact gave it:
+ * by raising it on entering the ticket, and a priority below the one the customer's own word on its impact gave it:
  * with an impact, triage only raises.
  * Null when the result is itself overtaken: the customer has written since it read the ticket.
  */
