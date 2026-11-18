@@ -161,11 +161,15 @@ it('revokes after confirming, and revoked access offers nothing more', async () 
     ).toBe(true),
   );
   cleanup();
-  await setup(manager, [{ ...client, revokedAt: '2026-11-05T11:00:00.000Z' }]);
+  // Revoked: its key is gone and nothing is sent for it, so the row claims neither a last use nor a live webhook.
+  await setup(manager, [{ ...hooked, revokedAt: '2026-11-05T11:00:00.000Z' }]);
   expect(await screen.findByText('Revoked')).toBeTruthy();
   expect(
     screen.queryByRole('button', { name: 'Actions for Acme ERP' }),
   ).toBeNull();
+  expect(screen.queryByText('Never used')).toBeNull();
+  expect(screen.queryByText('On')).toBeNull();
+  expect(screen.queryByText('Last delivery failed')).toBeNull();
 });
 
 it('refuses a new access without a name and a company', async () => {

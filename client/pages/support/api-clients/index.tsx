@@ -136,10 +136,13 @@ export default function ApiClientsPage(): ReactElement {
     {
       id: 'lastUsedAt',
       header: t('apiClients.fields.lastUsedAt'),
+      // A revoked access's key is gone and its last use with it: not known, which is not "never used".
       cell: ({ row }) =>
-        row.original.lastUsedAt
-          ? format.dateTime(row.original.lastUsedAt)
-          : t('apiClients.neverUsed'),
+        row.original.revokedAt
+          ? '—'
+          : row.original.lastUsedAt
+            ? format.dateTime(row.original.lastUsedAt)
+            : t('apiClients.neverUsed'),
     },
     {
       // So a customer's system that calls and fails is seen here, not only in its own logs.
@@ -191,6 +194,8 @@ export default function ApiClientsPage(): ReactElement {
       header: t('apiClients.webhookColumn'),
       cell: ({ row }) => {
         const { webhook } = row.original;
+        // Nothing is sent for a revoked access, whatever its webhook was set to.
+        if (row.original.revokedAt) return '—';
         if (!webhook) return t('apiClients.webhookNone');
         if (!webhook.enabled) return t('apiClients.webhookOff');
         return (

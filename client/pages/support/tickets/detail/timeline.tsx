@@ -63,6 +63,7 @@ import {
 } from './translation-data.js';
 import { TriageActivity, TriageRecord } from './agent-triage.js';
 import { fieldChangeParts } from './field-change.js';
+import { mergeFieldChanges } from './activity-merge.js';
 import { AgentSource } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
@@ -195,13 +196,15 @@ export function Timeline({
       ticket.source !== 'wechat' &&
       !ticket.portalVisible &&
       !ticket.hasMailThread);
-  const shown = (
-    opensWithDescription
+  // A person's changes of one field one right after another read as one (`mergeFieldChanges`).
+  const shown = mergeFieldChanges(
+    (opensWithDescription
       ? entries.filter(
           (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
         )
       : entries
-  ).filter((entry) => !customerOnly || withCustomer(entry));
+    ).filter((entry) => !customerOnly || withCustomer(entry)),
+  );
   // They share a moment, and the ticket has to exist before it can say anything: its creation comes first.
   const opening = opensWithDescription ? shown.filter(isCreated) : [];
   // The confirmation the customer was sent answers what they asked: it follows their opening words, by mail or in
