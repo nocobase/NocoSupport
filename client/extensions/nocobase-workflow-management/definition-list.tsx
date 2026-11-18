@@ -7,7 +7,6 @@ import type {
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Button } from '#components/ui/button';
-import { Empty, EmptyDescription } from '#components/ui/empty';
 import { DataTable } from '#components/data-table/data-table';
 
 export interface WorkflowDefinitionRow {
@@ -80,11 +79,8 @@ export function WorkflowDefinitionList({
               }
               onRetry={onRefresh}
               onClearFilters={onClearFilters}
-              emptyMessage={
-                <Empty>
-                  <EmptyDescription>{empty}</EmptyDescription>
-                </Empty>
-              }
+              // Application change: the words alone, which the list's feedback draws in place of its "No data yet".
+              emptyMessage={empty}
               getRowId={(row) => row.id}
               pagination={false}
               manualSorting

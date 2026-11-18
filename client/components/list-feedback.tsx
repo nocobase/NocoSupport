@@ -164,7 +164,7 @@ export function ListFeedback({
     state === 'failed' || state === 'forbidden' || state === 'unauthenticated';
   // Departure from the template, which draws a list's own empty message under "No data yet": the two said the same
   // thing twice, so a list's own message stands in the title's place and only its action follows.
-  const ownEmpty = state === 'empty' && empty !== undefined ? empty : null;
+  const ownEmpty = state === 'empty' && empty ? empty : null;
   const showEmptyAction = state === 'empty' && emptyAction !== undefined;
 
   return (
