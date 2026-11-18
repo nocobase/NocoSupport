@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 import { useOutletContext } from 'react-router';
 
+import { markFormSaved } from '#components/discard-guard';
 import { RouteDialog } from '#components/route-dialog';
 import {
   AlertDialog,
@@ -160,6 +161,8 @@ function RunEvalForm(): ReactElement {
       });
       reloadJobs();
       setConfirming(false);
+      // Started: nothing left unsaved to ask about on the way out.
+      markFormSaved(document.forms.namedItem(FORM_ID));
       void close();
     } catch (failure: unknown) {
       setConfirming(false);

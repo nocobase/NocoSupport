@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -256,6 +256,13 @@ it('lets whoever may evaluate choose sets, a model and attempts, confirm the cal
     within(confirm).getByRole('button', { name: copy.runDialog.start }),
   );
   expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
+  // Started: the dialog closes without asking to discard what was chosen.
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: copy.runDialog.title }),
+    ).toBeNull(),
+  );
+  expect(screen.queryByRole('alertdialog')).toBeNull();
   const post = api.mock.calls.find(([call]) => call.method === 'POST')![0];
   expect(post.path).toBe('supportEvalJobs');
   expect(post.json).toEqual({

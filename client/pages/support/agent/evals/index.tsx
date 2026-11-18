@@ -129,7 +129,7 @@ export default function AgentEvalsPage(): ReactElement {
           <DetailSkeleton />
         ) : (
           <>
-            {evaluated ? null : (
+            {evaluated || jobs.jobs.length ? null : (
               <Empty className='border'>
                 <EmptyHeader>
                   <EmptyTitle>{t('agentEvals.emptyTitle')}</EmptyTitle>
