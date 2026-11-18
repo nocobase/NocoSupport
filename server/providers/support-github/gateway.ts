@@ -130,6 +130,7 @@ const HIT_CHARACTERS = 500;
 const BODY_CHARACTERS = 4000;
 const COMMENT_CHARACTERS = 1500;
 const MOST_COMMENTS = 20;
+const COMMENTS_PAGE = 100;
 const MOST_LINKED = 10;
 const MOST_RELEASES = 50;
 const RELEASE_CHARACTERS = 3000;
@@ -181,7 +182,12 @@ export interface GithubThread {
   /** Pull requests that mention it, which is how GitHub links a fix. */
   readonly linkedPulls: readonly GithubLinkedPull[];
   /** The commit that closed it, when a commit did. */
-  readonly closedBy: { readonly sha: string; readonly url: string } | null;
+  readonly closedBy: {
+    /** The repository the commit is in, which need not be the issue's. */
+    readonly repo: string;
+    readonly sha: string;
+    readonly url: string;
+  } | null;
 }
 
 export interface GithubRelease {
@@ -237,27 +243,39 @@ const excerptOf = (value: unknown, most: number): string | null =>
 const refOfUrl = (repositoryUrl: string, number: number): string =>
   `${/\/repos\/([\w.-]+\/[\w.-]+)$/u.exec(repositoryUrl)?.[1] ?? ''}#${number}`;
 
-/** A commit's page from its API address (`…/repos/o/r/commits/sha`). */
-const commitUrlOf = (apiUrl: string): string => {
+/** A commit's repository and page from its API address (`…/repos/o/r/commits/sha`). */
+const commitOf = (apiUrl: string): { repo: string; url: string } => {
   const found = /\/repos\/([\w.-]+\/[\w.-]+)\/commits\/([0-9a-f]+)$/u.exec(
     apiUrl,
   );
-  return found ? `${DEFAULT_WEB_URL}/${found[1]}/commit/${found[2]}` : '';
+  return found
+    ? {
+        repo: found[1],
+        url: `${DEFAULT_WEB_URL}/${found[1]}/commit/${found[2]}`,
+      }
+    : { repo: '', url: '' };
 };
 
-/** A qualifier that names where to search: a model or a ticket's words may not widen a search with one. */
-const WHERE = /(^|\s)-?(?:repo|org|user|owner):(?:"[^"]*"|\S+)/giu;
+/** A qualifier that names where to search, wherever it stands: a model or a ticket's words may not widen a search. */
+const WHERE = /(?<![\w.-])-?(?:repo|org|user|owner):(?:"[^"]*"?|[^\s()]+)/giu;
 
 /**
- * A search over exactly `repos`: whatever `q` says of repositories, owners or organisations is dropped, and each
- * repository is added as GitHub's own `repo:` qualifier, so a search reaches no repository it was not given.
+ * A search over exactly `repos`. What `q` says is text to match, never GitHub's search syntax: a qualifier naming
+ * where to search is dropped, then colons, parentheses, quotes and the words AND, OR and NOT, so no qualifier
+ * (`(repo:x)`, `user:"a b"`) and no grouping can survive to widen it. Each repository is then added as GitHub's own `repo:` qualifier. The reader still
+ * drops any answer from elsewhere (`agent-reader.ts`).
  */
 export function scopedQuery(q: string, repos: readonly string[]): string {
   const words = q
     .replace(WHERE, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim()
-    .slice(0, 200);
+    .replace(/[:()"\\]/gu, ' ')
+    .split(/\s+/u)
+    .filter((word) => word && !/^-?(?:AND|OR|NOT)$/u.test(word))
+    .map((word) => word.replace(/^-+/u, ''))
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 200)
+    .trim();
   return [words, ...repos.map((repo) => `repo:${repo}`)]
     .filter(Boolean)
     .join(' ');
@@ -433,19 +451,35 @@ export class GithubGateway {
   }
 
   /**
+   * The latest `MOST_COMMENTS` comments, oldest first. GitHub lists them oldest first with no other order, so the last
+   * page of a hundred is read, and the one before it only when the last holds fewer than are wanted.
+   */
+  private async latestComments(
+    repo: string,
+    number: number,
+    count: number,
+  ): Promise<Payload[]> {
+    if (!count) return [];
+    const last = Math.max(1, Math.ceil(count / COMMENTS_PAGE));
+    const page = (n: number) =>
+      this.request(
+        `/repos/${repo}/issues/${number}/comments?per_page=${COMMENTS_PAGE}&page=${n}`,
+      ).then(rowsOf);
+    const tail = await page(last);
+    const before =
+      tail.length < MOST_COMMENTS && last > 1 ? await page(last - 1) : [];
+    return [...before, ...tail].slice(-MOST_COMMENTS);
+  }
+
+  /**
    * An issue or a pull request with its latest comments, the pull requests that mention it and the commit that closed
-   * it: three requests.
+   * it: three requests, four when the latest comments straddle two pages.
    */
   async issueThread({ repo, number }: GithubRef): Promise<GithubThread> {
     const body = await this.request(`/repos/${repo}/issues/${number}`);
     const count = Number(body.comments) || 0;
-    const page = Math.max(1, Math.ceil(count / MOST_COMMENTS));
     const [comments, timeline] = await Promise.all([
-      count
-        ? this.request(
-            `/repos/${repo}/issues/${number}/comments?per_page=${MOST_COMMENTS}&page=${page}`,
-          )
-        : Promise.resolve([] as unknown as Payload),
+      this.latestComments(repo, number, count),
       this.request(`/repos/${repo}/issues/${number}/timeline?per_page=100`),
     ]);
     const events = rowsOf(timeline);
@@ -468,7 +502,7 @@ export class GithubGateway {
       .filter((event) => event.event === 'closed' && text(event.commit_id))
       .map((event) => ({
         sha: text(event.commit_id).slice(0, 12),
-        url: commitUrlOf(text(event.commit_url)),
+        ...commitOf(text(event.commit_url)),
       }));
     return {
       ref: `${repoOf(body, repo)}#${number}`,
@@ -481,7 +515,7 @@ export class GithubGateway {
       labels: rowsOf(body.labels)
         .map((label) => text(label.name))
         .filter(Boolean),
-      comments: rowsOf(comments).map((comment) => ({
+      comments: comments.map((comment) => ({
         author: text((comment.user as Payload | undefined)?.login),
         at: text(comment.created_at),
         body: excerptOf(comment.body, COMMENT_CHARACTERS),

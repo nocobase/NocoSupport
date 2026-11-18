@@ -263,7 +263,11 @@ const DEMO_THREADS: readonly GithubThread[] = [
         url: demoUrl('pull/4824'),
       },
     ],
-    closedBy: { sha: '9f3c2a1b7d4e', url: demoUrl('commit/9f3c2a1b7d4e') },
+    closedBy: {
+      repo: DEMO_GITHUB_REPO,
+      sha: '9f3c2a1b7d4e',
+      url: demoUrl('commit/9f3c2a1b7d4e'),
+    },
   },
   {
     ref: `${DEMO_GITHUB_REPO}#4808`,

@@ -5,17 +5,26 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
+import { ASSISTANT_SCOPE } from '../../server/providers/support-agents/assistant.js';
+import { GITHUB_TOOLS } from '../../server/providers/support-agents/assistant-github.js';
+import {
+  excerptOf,
+  gatherGithub,
+  type GithubReads,
+} from '../../server/providers/support-agents/investigation-github.js';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import { supportGithubToken } from '../../server/providers/support-github.js';
 import {
   CallBudget,
   GithubAgentReader,
+  GithubAgentRefusal,
   GITHUB_CACHE_MS,
   INVESTIGATION_GITHUB_CALLS,
   tagCandidates,
@@ -83,6 +92,24 @@ beforeAll(async () => {
                 updated_at: '2026-11-10T00:00:00Z',
                 body: 'Exporting a CSV fails with E701.',
               },
+              // GitHub answering from elsewhere, or naming no repository, is never shown.
+              {
+                number: 7,
+                title: 'SECRET-ISSUE-TITLE',
+                state: 'open',
+                html_url: `${WEB}/noco/secret/issues/7`,
+                repository_url: repoUrl('noco/secret'),
+                updated_at: '2026-11-10T00:00:00Z',
+                body: 'SECRET-ISSUE-BODY',
+              },
+              {
+                number: 8,
+                title: 'NAMELESS-ISSUE-TITLE',
+                state: 'open',
+                html_url: `${WEB}/x/issues/8`,
+                updated_at: '2026-11-10T00:00:00Z',
+                body: null,
+              },
             ]
           : [],
       });
@@ -98,6 +125,23 @@ beforeAll(async () => {
             html_url: `${WEB}/noco/app/blob/main/src/export.ts`,
             repository: { full_name: 'noco/app' },
             text_matches: [{ fragment: "throw new Error('E701')" }],
+          },
+          {
+            path: 'src/new-export.ts',
+            html_url: `${WEB}/noco/app/blob/main/src/new-export.ts`,
+            repository: { full_name: 'noco/app' },
+            text_matches: [{ fragment: "reportE701('E701')" }],
+          },
+          {
+            path: 'SECRET-CODE-PATH.ts',
+            html_url: `${WEB}/noco/secret/blob/main/SECRET-CODE-PATH.ts`,
+            repository: { full_name: 'noco/secret' },
+            text_matches: [{ fragment: 'SECRET-CODE-FRAGMENT' }],
+          },
+          {
+            path: 'NAMELESS-CODE-PATH.ts',
+            html_url: `${WEB}/x/blob/main/NAMELESS-CODE-PATH.ts`,
+            text_matches: [{ fragment: 'NAMELESS-CODE-FRAGMENT' }],
           },
         ],
       });
@@ -158,6 +202,39 @@ beforeAll(async () => {
         body: 'Exporting a CSV fails with E701.',
         labels: [{ name: 'bug' }],
       });
+    if (rest === '/issues/14')
+      return send200(response, {
+        number: 14,
+        title: 'Import is slow',
+        state: 'closed',
+        comments: 105,
+        html_url: `${WEB}/noco/app/issues/14`,
+        repository_url: repoUrl('noco/app'),
+        body: 'Slow.',
+        labels: [],
+      });
+    if (rest === '/issues/14/comments') {
+      // GitHub lists comments oldest first, a page at a time.
+      const per = Number(searchParams.get('per_page'));
+      const page = Number(searchParams.get('page'));
+      const all = Array.from({ length: 105 }, (_, i) => `comment ${i + 1}`);
+      return send200(
+        response,
+        all.slice((page - 1) * per, page * per).map((body) => ({
+          user: { login: 'someone' },
+          created_at: '2026-11-09T00:00:00Z',
+          body,
+        })),
+      );
+    }
+    if (rest === '/issues/14/timeline')
+      return send200(response, [
+        {
+          event: 'closed',
+          commit_id: '3333333333333333',
+          commit_url: `${API}/repos/noco/secret/commits/3333333333333333`,
+        },
+      ]);
     if (rest === '/issues/12/comments')
       return send200(response, [
         {
@@ -204,13 +281,25 @@ beforeAll(async () => {
       ]);
     if (rest.startsWith('/contents/')) {
       if (NO_CONTENTS.has(name)) return refuse(response, 403);
+      const path = rest.slice('/contents/'.length);
+      const ref = searchParams.get('ref');
+      // Added after v3.2.3: not in the customer's version.
+      if (path === 'src/new-export.ts' && ref === 'v3.2.3')
+        return refuse(response, 404);
+      const content =
+        path === 'src/export.ts' && ref === 'v3.2.3'
+          ? [
+              '// at v3.2.3',
+              ...Array.from({ length: 30 }, (_, i) => `// line ${i + 2}`),
+              "if (!cell) throw new Error('E701 OLD-VERSION-LINE')",
+              'export {};',
+            ].join('\n')
+          : `// at ${ref ?? 'default'}\nexport {};\n`;
       return send200(response, {
-        path: rest.slice('/contents/'.length),
-        html_url: `${WEB}/noco/app/blob/x/${rest.slice('/contents/'.length)}`,
+        path,
+        html_url: `${WEB}/noco/app/blob/${ref ?? 'main'}/${path}`,
         encoding: 'base64',
-        content: Buffer.from(
-          `// at ${searchParams.get('ref') ?? 'default'}\nexport {};\n`,
-        ).toString('base64'),
+        content: Buffer.from(content).toString('base64'),
       });
     }
     return refuse(response, 404);
@@ -441,6 +530,16 @@ test('a search reaches only the repositories it was given, whatever its words sa
     ]),
   ).toBe('E701 fails repo:noco/app repo:noco/docs');
   expect(scopedQuery('REPO:Evil/X', ['noco/app'])).toBe('repo:noco/app');
+  // The words are text: no qualifier survives inside brackets, and no grouping or operator joins it to the rest.
+  expect(
+    scopedQuery('E701 (repo:evil/x OR org:evil) NOT -user:me "a:b"', [
+      'noco/app',
+    ]),
+  ).toBe('E701 a b repo:noco/app');
+  // An error's own colons are kept as words.
+  expect(scopedQuery('TypeError: x.map 127.0.0.1:5432', ['noco/app'])).toBe(
+    'TypeError x.map 127.0.0.1 5432 repo:noco/app',
+  );
   expect(tagCandidates('NocoBase 3.2.3')).toEqual(['v3.2.3', '3.2.3']);
   expect(tagCandidates('v2.0.0-beta.4')).toEqual([
     'v2.0.0-beta.4',
@@ -519,10 +618,25 @@ test('reading is refused outside the agents’ repositories, and to whoever may 
   );
   // What a search says of other repositories is dropped; the agents' own are added.
   asked.length = 0;
-  await session.searchIssues('E701 repo:noco/secret org:noco');
+  const issues = await session.searchIssues(
+    'E701 (repo:noco/secret OR org:noco)',
+  );
   expect(asked).toEqual([
     '/search/issues?q=E701 repo:noco/app repo:Noco/Docs&per_page=10',
   ]);
+  // Whatever GitHub answers from elsewhere, or without naming a repository, is dropped before it is kept.
+  expect(issues.map((hit) => hit.ref)).toEqual(['noco/app#12']);
+  asked.length = 0;
+  const code = await session.searchCode('E701', 'noco/app');
+  expect(code.map((hit) => `${hit.repo}/${hit.path}`)).toEqual([
+    'noco/app/src/export.ts',
+    'noco/app/src/new-export.ts',
+  ]);
+  // Kept as filtered: asked again, nothing else comes back.
+  expect(
+    (await session.searchCode('E701', 'noco/app')).map((hit) => hit.repo),
+  ).toEqual(['noco/app', 'noco/app']);
+  expect(asked).toHaveLength(1);
   for (const read of [
     () => session.searchIssues('E701', 'noco/secret'),
     () => session.searchCode('E701', ['noco/app', 'noco/secret']),
@@ -639,6 +753,18 @@ test("an issue's discussion and fix, the changes since the customer's version, a
   });
   expect(thread.linkedPulls).toHaveLength(1);
 
+  // The latest twenty comments, across GitHub's pages; a commit elsewhere that closed it is not named.
+  asked.length = 0;
+  const long = await session.readIssue('noco/app#14');
+  expect(long.comments.map((comment) => comment.body)).toEqual(
+    Array.from({ length: 20 }, (_, i) => `comment ${i + 86}`),
+  );
+  expect(asked.filter((one) => one.includes('/comments'))).toEqual([
+    '/repos/noco/app/issues/14/comments?per_page=100&page=2',
+    '/repos/noco/app/issues/14/comments?per_page=100&page=1',
+  ]);
+  expect(long.closedBy).toBeNull();
+
   asked.length = 0;
   const changes = await session.changesSince('noco/app', 'NocoBase 3.2.3');
   expect(changes.version).toEqual({ asked: 'NocoBase 3.2.3', tag: 'v3.2.3' });
@@ -733,12 +859,17 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
     ),
   ).toEqual([
     { source: 'githubIssues', status: 'checked', count: 1 },
-    { source: 'codeAndReleases', status: 'checked', count: 3 },
+    { source: 'codeAndReleases', status: 'checked', count: 4 },
   ]);
+  // The code is cited at the customer's version, not the default branch it was found on.
   expect(result.citations.map((item: Body) => item.url)).toEqual([
     `${WEB}/noco/app/issues/12`,
     `${WEB}/noco/app/releases/tag/v3.2.5`,
-    `${WEB}/noco/app/blob/main/src/export.ts`,
+    `${WEB}/noco/app/blob/v3.2.3/src/export.ts`,
+  ]);
+  expect(asked.filter((one) => one.includes('/contents/'))).toEqual([
+    '/repos/noco/app/contents/src/export.ts?ref=v3.2.3',
+    '/repos/noco/app/contents/src/new-export.ts?ref=v3.2.3',
   ]);
   // Within the run's limit, and code searched only where the token reads contents.
   expect(asked.length).toBeLessThanOrEqual(INVESTIGATION_GITHUB_CALLS);
@@ -752,6 +883,19 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
   expect(prompt).not.toContain('SECRET-PULL-TITLE');
   expect(prompt).toContain('Code inference (unverified)');
   expect(prompt).toContain('fix(export): E701 on empty cells');
+  // What the file says at the customer's version, and which file is not in it; not what the default branch says.
+  expect(prompt).toContain('OLD-VERSION-LINE');
+  expect(prompt).toContain('missingAtVersion');
+  expect(prompt).not.toContain("throw new Error('E701')");
+  expect(prompt).not.toContain("reportE701('E701')");
+  // Nothing GitHub answered from outside the agents' repositories.
+  for (const word of [
+    'SECRET-ISSUE-TITLE',
+    'SECRET-ISSUE-BODY',
+    'SECRET-CODE',
+    'NAMELESS-',
+  ])
+    expect(prompt).not.toContain(word);
   const note = await db(app)
     .query.selectFrom('ticketEntries')
     .select(['content'])
@@ -827,6 +971,157 @@ test('an investigation asks GitHub nothing for a ticket that is not a bug, nor w
   // Asked as before: nothing about GitHub.
   expect(JSON.stringify(model.requests[0]?.messages)).not.toContain('github');
   expect(asked).toEqual([]);
+});
+
+test('the assistant names the repositories and has the tools only for whoever may view the ticket and tasks, and sees nothing from elsewhere', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, noTasks, nobody, fromCustomer } = await world(app, testApp);
+  const ticketId = await fromCustomer('导出报错', 'E701');
+  const online = app.container.resolve(agentsToken).onlineAgent;
+  const contextOf = async (userId: string) => ({
+    user: { id: userId },
+    authorization: await authzOf(app, userId),
+    credentials: null,
+    business: { ticketId },
+  });
+  const scopeFor = async (userId: string) =>
+    online.configurator.resolve(await contextOf(userId), {
+      scope: [ASSISTANT_SCOPE],
+    });
+
+  asked.length = 0;
+  const allowed = await scopeFor(lead.user.id);
+  expect(allowed.tool).toEqual(expect.arrayContaining([...GITHUB_TOOLS]));
+  expect(allowed.systemPrompt).toContain('noco/app, Noco/Docs');
+  for (const userId of [noTasks.user.id, nobody.user.id]) {
+    const refused = await scopeFor(userId);
+    expect(
+      refused.tool.filter((tool: string) => tool.includes('github')),
+    ).toEqual([]);
+    expect(refused.systemPrompt).not.toContain('noco/app');
+    expect(refused.systemPrompt).not.toContain('Noco/Docs');
+  }
+  // Working out who may read costs GitHub nothing.
+  expect(asked).toEqual([]);
+
+  // A tool's answer holds only the agents' repositories, whatever GitHub sent.
+  const call = async (name: string, input: Record<string, unknown>) =>
+    online.configurator.toolDefinition(name)!.execute(input, {
+      context: {
+        ...(await contextOf(lead.user.id)),
+        execution: { id: randomUUID() },
+      },
+    } as never);
+  const issues = JSON.stringify(
+    await call('support_github_search_issues', { q: 'E701' }),
+  );
+  const code = JSON.stringify(
+    await call('support_github_search_code', { q: 'E701 repo:noco/secret' }),
+  );
+  expect(issues).toContain('noco/app#12');
+  expect(code).toContain('src/export.ts');
+  for (const word of ['SECRET-', 'NAMELESS-']) {
+    expect(issues).not.toContain(word);
+    expect(code).not.toContain(word);
+  }
+});
+
+const hit = (repo: string, path: string) => ({
+  repo,
+  path,
+  url: `${WEB}/${repo}/blob/main/${path}`,
+  fragments: [`${path} on main`],
+});
+
+/** Reads with a fixed answer each, to see which the investigation asks for code. */
+function stubReads(tag: string | null): GithubReads & { files: string[] } {
+  const files: string[] = [];
+  return {
+    files,
+    repos: [{ fullName: 'noco/app', contents: true }],
+    searchIssues: () => Promise.resolve([]),
+    readIssue: () => Promise.reject(new Error('unused')),
+    changesSince: (repo, version) =>
+      Promise.resolve({
+        repo,
+        version: { asked: version, tag },
+        releases: [],
+        commits: null,
+      }),
+    searchCode: () =>
+      Promise.resolve([
+        hit('noco/app', 'a.ts'),
+        hit('noco/app', 'b.ts'),
+        hit('noco/app', 'c.ts'),
+      ]),
+    resolveVersion: (_repo, version) =>
+      Promise.resolve({ asked: version ?? null, tag }),
+    readFile: (repo, path) => {
+      files.push(path);
+      return Promise.resolve({
+        version: { asked: null, tag },
+        file: {
+          path,
+          ref: tag,
+          url: `${WEB}/${repo}/blob/${tag}/${path}`,
+          entries: null,
+          content: `${path} at ${tag}`,
+          truncated: false,
+        },
+      });
+    },
+  };
+}
+
+test("an investigation gives code at the customer's version when it is a tag, and says when it read the default branch", async () => {
+  const ask = (version: string | null) => ({
+    bug: true,
+    terms: ['E701'],
+    version,
+  });
+  // A version matching a tag: the best two read again there, the rest not given.
+  const tagged = stubReads('v3.2.3');
+  const atTag = await gatherGithub(tagged, ask('3.2.3'), '', WEB);
+  expect(tagged.files).toEqual(['a.ts', 'b.ts']);
+  expect(atTag.code).toMatchObject([
+    {
+      ref: 'C1',
+      read: 'v3.2.3',
+      url: `${WEB}/noco/app/blob/v3.2.3/a.ts`,
+      fragments: [],
+      excerpt: { text: 'a.ts at v3.2.3' },
+    },
+    { ref: 'C2', read: 'v3.2.3' },
+  ]);
+  // No version, or one matching no tag: the default branch's fragments, saying so, and no file read.
+  for (const version of [null, '9.9.9']) {
+    const reads = stubReads(null);
+    const material = await gatherGithub(reads, ask(version), '', WEB);
+    expect(reads.files).toEqual([]);
+    expect(material.code.map((item) => [item.read, item.url])).toEqual([
+      ['default branch', `${WEB}/noco/app/blob/main/a.ts`],
+      ['default branch', `${WEB}/noco/app/blob/main/b.ts`],
+      ['default branch', `${WEB}/noco/app/blob/main/c.ts`],
+    ]);
+    expect(material.code[0]!.fragments).toEqual(['a.ts on main']);
+  }
+  // Past the limit, nothing from the default branch stands in for the version.
+  const limited = stubReads('v3.2.3');
+  limited.readFile = () => Promise.reject(new GithubAgentRefusal('CALL_LIMIT'));
+  expect((await gatherGithub(limited, ask('3.2.3'), '', WEB)).code).toEqual([]);
+
+  const lines = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`);
+  lines[59] = "throw new Error('E701')";
+  const around = excerptOf(lines.join('\n'), 'e701', []);
+  expect(around).toMatchObject({ startLine: 40, matched: true });
+  expect(around.text.split('\n')).toHaveLength(41);
+  expect(excerptOf('a\nb', 'zzz', [])).toEqual({
+    startLine: 1,
+    matched: false,
+    text: 'a\nb',
+  });
 });
 
 test('the customer agent never reads GitHub', async ({ app, testApp }) => {

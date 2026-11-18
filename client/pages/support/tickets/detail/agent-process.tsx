@@ -95,6 +95,7 @@ const QUEUED_TOOLS = [
   'read_github_issue',
   'read_github_releases',
   'search_github_code',
+  'read_github_file',
 ] as const;
 const ASSISTANT_TOOLS = [
   'support_get_ticket',

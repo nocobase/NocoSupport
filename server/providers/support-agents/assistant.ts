@@ -35,7 +35,6 @@ import {
   githubToolsContext,
   registerGithubTools,
 } from './assistant-github.js';
-import { agentReposOf } from '../support-github/agent-reader.js';
 import type { SupportGithubService } from '../support-github/service.js';
 
 export const ASSISTANT_SCOPE = 'support-ticket';
@@ -474,15 +473,21 @@ export function configureAssistant(
   };
 
   configurator.registerOnlineAgentScope(ASSISTANT_SCOPE, async (context) => {
-    const [setting, skill, turn, githubApp] = await Promise.all([
+    const reader = github()?.agentReader();
+    const ticketId = (context.business as { ticketId?: unknown } | undefined)
+      ?.ticketId;
+    const [setting, skill, turn, readable] = await Promise.all([
       readSetting(root(), 'agent'),
       readSkill('ticket-assistant', { library: skills(), connection: root() }),
       turnContext(context.business),
-      github()?.enabledApp(),
+      reader && typeof ticketId === 'string'
+        ? reader.reposFor(context.authorization, ticketId)
+        : [],
     ]);
     const { model } = setting.values;
-    // The GitHub tools only once there are repositories to read: otherwise each would only say so.
-    const githubRepos = agentReposOf(githubApp).map((repo) => repo.fullName);
+    // The GitHub tools, and the repositories' names, only for whoever may read them on this ticket (the ticket and
+    // tasks), and only once there are repositories: otherwise each tool would only refuse. Each call checks again.
+    const githubRepos = readable.map((repo) => repo.fullName);
     return {
       agentId: 'online',
       tool: [

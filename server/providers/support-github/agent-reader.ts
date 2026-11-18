@@ -185,6 +185,22 @@ export class GithubAgentReader {
   }
 
   /**
+   * The agent-readable repositories `authz` may read on `ticketId`, under the same checks as `open`; empty when any
+   * fails. What the assistant is told and given: their names are as much the team's as what they hold.
+   */
+  async reposFor(
+    authz: AuthorizationContext,
+    ticketId: string,
+  ): Promise<AgentRepo[]> {
+    const repos = await this.repos();
+    if (!repos.length || !ticketId) return [];
+    if (!(await reachesTicket(this.database, authz, 'view', ticketId)))
+      return [];
+    if (!(await taskPolicy(authz, 'view'))) return [];
+    return repos;
+  }
+
+  /**
    * Reads for `authz` on `ticketId`: refused unless GitHub is connected with repositories for the agents, the person
    * may view the ticket, and they may view tasks, since what GitHub holds is the team's engineering work.
    */
@@ -260,13 +276,25 @@ export class GithubAgentSession {
     return this.reader.cached(JSON.stringify([this.version, ...parts]), ask);
   }
 
+  /** Whether `repo` is one of `repos`, as GitHub may spell it in another case; no repository is in none. */
+  private static within(repo: string, repos: readonly string[]): boolean {
+    const name = repo.trim().toLowerCase();
+    return Boolean(name) && repos.some((one) => one.toLowerCase() === name);
+  }
+
+  /**
+   * Issues and pull requests matching `q`. The query only asks GitHub for `repos`; each answer is checked again by the
+   * repository it names, before it is kept or shown, and one naming none is dropped.
+   */
   async searchIssues(
     q: string,
     repo?: string | null,
   ): Promise<readonly GithubIssueHit[]> {
     const repos = this.allowed(repo);
-    return this.cached(['issues', repos, q.trim()], () =>
-      this.gateway.searchIssues(q, repos),
+    return this.cached(['issues', repos, q.trim()], async () =>
+      (await this.gateway.searchIssues(q, repos)).filter((hit) =>
+        GithubAgentSession.within(hit.ref.split('#')[0] ?? '', repos),
+      ),
     );
   }
 
@@ -282,14 +310,19 @@ export class GithubAgentSession {
     const thread = await this.cached(['thread', repo, number], () =>
       this.gateway.issueThread({ repo: repo, number }),
     );
-    // A pull request elsewhere that mentions it is named only when it is in a listed repository too: its title is
-    // as much that repository's as its code.
-    const listed = new Set(this.repos.map((one) => one.fullName.toLowerCase()));
+    // A pull request or a commit elsewhere that mentions or closed it is named only when it is in a listed repository
+    // too: its title is as much that repository's as its code.
+    const listed = this.repos.map((one) => one.fullName);
     return {
       ...thread,
       linkedPulls: thread.linkedPulls.filter((pull) =>
-        listed.has(pull.ref.split('#')[0].toLowerCase()),
+        GithubAgentSession.within(pull.ref.split('#')[0] ?? '', listed),
       ),
+      closedBy:
+        thread.closedBy &&
+        GithubAgentSession.within(thread.closedBy.repo, listed)
+          ? thread.closedBy
+          : null,
     };
   }
 
@@ -369,8 +402,10 @@ export class GithubAgentSession {
     repo?: string | readonly string[] | null,
   ): Promise<readonly GithubCodeHit[]> {
     const repos = this.allowed(repo);
-    return this.cached(['code', repos, q.trim()], () =>
-      this.gateway.searchCode(q, repos),
+    return this.cached(['code', repos, q.trim()], async () =>
+      (await this.gateway.searchCode(q, repos)).filter((hit) =>
+        GithubAgentSession.within(hit.repo, repos),
+      ),
     );
   }
 

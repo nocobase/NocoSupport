@@ -1028,6 +1028,7 @@ const zhCN: AppResource = {
       read_github_issue: '读取 GitHub Issue',
       read_github_releases: '读取该版本以来的发布',
       search_github_code: '搜索代码',
+      read_github_file: '按客户版本读取文件',
     },
     skills: {
       'ticket-triage': '分诊',

@@ -15,6 +15,7 @@ import type {
 import { GithubAgentRefusal } from '../support-github/agent-reader.js';
 import type {
   GithubCodeHit,
+  GithubFile,
   GithubIssueHit,
   GithubThread,
 } from '../support-github/gateway.js';
@@ -29,6 +30,11 @@ const ISSUES_PER_TERM = 5;
 const MOST_ISSUES = 6;
 const MOST_RELEASES = 5;
 const MOST_CODE = 5;
+/** The most code hits read again at the customer's version, best first. */
+const MOST_CODE_FILES = 2;
+/** Lines kept either side of the matching line of a file read at the customer's version. */
+const EXCERPT_LINES = 20;
+const EXCERPT_CHARACTERS = 4000;
 const MOST_COMMIT_TITLES = 30;
 const TERM_CHARACTERS = 120;
 
@@ -137,6 +143,35 @@ export interface GithubReads {
     q: string,
     repo?: string | readonly string[] | null,
   ): Promise<readonly GithubCodeHit[]>;
+  resolveVersion(
+    repo: string,
+    version: string | null | undefined,
+  ): Promise<ResolvedVersion>;
+  readFile(
+    repo: string,
+    path: string,
+    version?: string | null,
+  ): Promise<{ readonly version: ResolvedVersion; readonly file: GithubFile }>;
+}
+
+/** A code hit as the model reads it. */
+export interface GithubCodeItem {
+  readonly ref: string;
+  readonly repo: string;
+  readonly path: string;
+  /** Where its words were read: the customer's tag, or `default branch` when they gave no version or it matched none. */
+  readonly read: string;
+  readonly url: string;
+  /** The search's fragments, on the default branch; only when that is what was read. */
+  readonly fragments: readonly string[];
+  /** The file at the customer's tag around the matching line; the first lines when nothing matched there. */
+  readonly excerpt?: {
+    readonly startLine: number;
+    readonly matched: boolean;
+    readonly text: string;
+  };
+  /** The file is not at the customer's version: it was added, moved or removed since. */
+  readonly missingAtVersion?: true;
 }
 
 /** What the model reads of GitHub, with refs the note may use. */
@@ -166,13 +201,7 @@ export interface GithubMaterial {
     readonly total: number;
     readonly titles: readonly string[];
   } | null;
-  readonly code: readonly {
-    readonly ref: string;
-    readonly repo: string;
-    readonly path: string;
-    readonly url: string;
-    readonly fragments: readonly string[];
-  }[];
+  readonly code: readonly GithubCodeItem[];
   readonly checks: readonly GithubCheck[];
 }
 
@@ -182,7 +211,8 @@ export interface GithubStep {
     | 'search_github_issues'
     | 'read_github_issue'
     | 'read_github_releases'
-    | 'search_github_code';
+    | 'search_github_code'
+    | 'read_github_file';
   readonly q?: string;
   readonly failureCode?: string;
 }
@@ -213,6 +243,119 @@ const codeOf = (error: unknown): string =>
 /** A link only when it is GitHub's own page, so nothing GitHub's answer holds becomes a link elsewhere. */
 const linkOf = (url: string, webUrl: string): string =>
   url.startsWith(`${webUrl}/`) ? url : '';
+
+/**
+ * The lines of `content` around the first that holds the term or a line of the search's fragments, as found on the
+ * default branch; the first lines when none is at this version.
+ */
+export function excerptOf(
+  content: string,
+  term: string,
+  fragments: readonly string[],
+): { startLine: number; matched: boolean; text: string } {
+  const lines = content.split('\n');
+  const needles = [
+    term,
+    ...fragments.flatMap((fragment) =>
+      fragment
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length >= 8),
+    ),
+  ]
+    .map((needle) => needle.trim().toLowerCase())
+    .filter(Boolean);
+  const at = lines.findIndex((line) => {
+    const lower = line.toLowerCase();
+    return needles.some((needle) => lower.includes(needle));
+  });
+  const from = at < 0 ? 0 : Math.max(0, at - EXCERPT_LINES);
+  const to = at < 0 ? EXCERPT_LINES * 2 : at + EXCERPT_LINES + 1;
+  return {
+    startLine: from + 1,
+    matched: at >= 0,
+    text: lines.slice(from, to).join('\n').slice(0, EXCERPT_CHARACTERS),
+  };
+}
+
+/**
+ * Code hits as evidence. GitHub searches only the default branch, so when the customer named a version that matches a
+ * tag, the best hits are read again at that tag and only those are given, with the tag's words and link: a hit not read
+ * there could differ from what the customer runs. Without a version, or with one matching no tag, the default
+ * branch's fragments are given and say so.
+ */
+async function codeAtVersion(
+  reads: GithubReads,
+  hits: readonly GithubCodeHit[],
+  term: string,
+  version: string | null,
+  webUrl: string,
+  onStep: (step: GithubStep) => void,
+): Promise<{ items: GithubCodeItem[]; failed: unknown }> {
+  const items: Omit<GithubCodeItem, 'ref'>[] = [];
+  let failed: unknown = null;
+  let read = 0;
+  for (const hit of hits) {
+    if (items.length >= MOST_CODE) break;
+    const onDefault = {
+      repo: hit.repo,
+      path: hit.path,
+      read: 'default branch',
+      url: linkOf(hit.url, webUrl),
+      fragments: hit.fragments,
+    };
+    if (!version) {
+      items.push(onDefault);
+      continue;
+    }
+    if (read >= MOST_CODE_FILES || failed) continue;
+    try {
+      const resolved = await reads.resolveVersion(hit.repo, version);
+      if (!resolved.tag) {
+        items.push(onDefault);
+        continue;
+      }
+      read += 1;
+      try {
+        const { file } = await reads.readFile(hit.repo, hit.path, version);
+        onStep({ tool: 'read_github_file' });
+        items.push({
+          repo: hit.repo,
+          path: hit.path,
+          read: resolved.tag,
+          url: linkOf(file.url, webUrl),
+          fragments: [],
+          excerpt: excerptOf(file.content ?? '', term, hit.fragments),
+        });
+      } catch (error) {
+        if (
+          error instanceof GithubAgentRefusal &&
+          error.code === 'GITHUB_NOT_FOUND'
+        ) {
+          onStep({ tool: 'read_github_file' });
+          items.push({
+            repo: hit.repo,
+            path: hit.path,
+            read: resolved.tag,
+            url: '',
+            fragments: [],
+            missingAtVersion: true,
+          });
+          continue;
+        }
+        throw error;
+      }
+    } catch (error) {
+      // Past the limit or refused: what the default branch says is not given in its place.
+      onStep({ tool: 'read_github_file', failureCode: codeOf(error) });
+      failed = error;
+    }
+  }
+  return {
+    items: items.map((item, index) => ({ ...item, ref: `C${index + 1}` })),
+    failed,
+  };
+}
 
 /**
  * Reads GitHub for a bug: the issues matching each term, the discussion of the best match, the changes since the
@@ -334,13 +477,15 @@ export async function gatherGithub(
       url: linkOf(release.url, webUrl),
       notes: release.notes,
     }));
-  const codeItems = code.slice(0, MOST_CODE).map((hit, index) => ({
-    ref: `C${index + 1}`,
-    repo: hit.repo,
-    path: hit.path,
-    url: linkOf(hit.url, webUrl),
-    fragments: hit.fragments,
-  }));
+  const { items: codeItems, failed: fileFailed } = await codeAtVersion(
+    reads,
+    code,
+    terms[0] ?? '',
+    ask.version,
+    webUrl,
+    onStep,
+  );
+  contentsFailed ??= fileFailed;
   checks.push(
     !readable.length
       ? skipped('codeAndReleases', 'noContents')
@@ -394,7 +539,7 @@ export function githubItems(material: GithubMaterial | null | undefined): {
     })),
     ...material.code.map((hit) => ({
       ref: hit.ref,
-      title: `${hit.repo}/${hit.path}`,
+      title: `${hit.repo}/${hit.path}${hit.read === 'default branch' ? '' : `@${hit.read}`}`,
       url: hit.url || null,
     })),
   ];
@@ -413,6 +558,5 @@ export function githubPrompt(
           read: material.version.tag ?? 'default branch',
         }
       : { asked: null, read: 'default branch' },
-    codeSearchedOn: 'default branch',
   };
 }

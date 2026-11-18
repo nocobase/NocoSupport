@@ -1091,6 +1091,7 @@ const enUS = {
       read_github_issue: 'Read a GitHub issue',
       read_github_releases: 'Read the releases since the version',
       search_github_code: 'Searched the code',
+      read_github_file: "Read a file at the customer's version",
     },
     skills: {
       'ticket-triage': 'Triage',
