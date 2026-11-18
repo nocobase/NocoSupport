@@ -57,7 +57,7 @@ These tests verify scoring, failure reports, metadata, absent/invalid model hand
 
 ## Startup evaluation and local integration
 
-Startup `sets=all` runs all seven sets, the investigation set below included: 66 cases, 198 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
+Startup `sets=all` runs all seven sets, the investigation set below included: 70 cases, 210 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
 
 ## Investigation coverage
 
