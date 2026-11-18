@@ -49,12 +49,16 @@ const STATUS_TONE = {
   connectionFailed: 'warning',
 } as const satisfies Record<ChannelStatus, string>;
 
-/** Every channel's card: its mark, name and status, one paragraph on what it is and how it stands, and at the foot the one thing to do with it. */
+/**
+ * Every channel's card: its mark, name and status, one sentence on what it is, under it how it stands in a few
+ * figures, and at the foot the one thing to do with it.
+ */
 function ChannelCard({
   source,
   status,
   actions,
   description,
+  facts,
   children,
 }: {
   readonly source: TicketSource;
@@ -62,6 +66,8 @@ function ChannelCard({
   /** Beside the status: what changes it from here. */
   readonly actions?: ReactNode;
   readonly description: ReactNode;
+  /** How it stands: its count, and what is wrong with it, on a line of their own rather than as more sentences. */
+  readonly facts?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -85,6 +91,7 @@ function ChannelCard({
           </span>
         </div>
         <p className='text-sm text-muted-foreground'>{description}</p>
+        {facts}
         {children}
       </Card>
     </li>
@@ -92,9 +99,6 @@ function ChannelCard({
 }
 
 /** A channel with a page of its own: a button opens it, saying what there is to do there for this viewer. */
-/** The space before a sentence that follows on: none after Chinese or Japanese punctuation, which carries its own. */
-const gapAfter = (text: string): string =>
-  /[\u3000-\u303f\uff00-\uffef]$/u.test(text) ? '' : ' ';
 
 function ManagedChannel({
   source,
@@ -142,19 +146,22 @@ function ManagedChannel({
               </Button>
             </>
           ) : null}
-          {!failed && summary ? (
-            <span>
-              {gapAfter(description)}
-              {summary}
-            </span>
-          ) : null}
-          {!failed && problem ? (
-            <span className='text-(--status-warning)'>
-              {gapAfter(summary || description)}
-              {problem}
-            </span>
-          ) : null}
         </>
+      }
+      facts={
+        !failed && (summary || problem) ? (
+          <p className='flex flex-wrap items-center gap-x-1.5 text-sm'>
+            {summary ? <span>{summary}</span> : null}
+            {summary && problem ? (
+              <span aria-hidden='true' className='text-muted-foreground'>
+                ·
+              </span>
+            ) : null}
+            {problem ? (
+              <span className='text-(--status-warning)'>{problem}</span>
+            ) : null}
+          </p>
+        ) : null
       }
     >
       <Button
