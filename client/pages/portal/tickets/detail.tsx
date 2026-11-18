@@ -812,10 +812,7 @@ function PortalComposer({
   // A reply's files are listed under its words, as the conversation shows them, never written into them; a draft's
   // come back there too, taken out of its text should it still name them.
   const [text, setText] = useState(() =>
-    withoutFiles(
-      readDraft(userId, draftKey),
-      restored.kept,
-    ).trim(),
+    withoutFiles(readDraft(userId, draftKey), restored.kept).trim(),
   );
   const pending = usePendingFiles({
     kind: 'portal',
