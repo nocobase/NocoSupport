@@ -951,3 +951,68 @@ test('an unknown address with a name makes the contact, and what is refused is k
     reason: 'INVALID_INPUT',
   });
 });
+
+test('past the reopen period a finished ticket takes no more messages', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret, client } = await w.issue(w.company.id);
+  const ticket = (
+    await w.call(secret, 'POST', '/integration/tickets', {
+      title: '已经结束',
+      description: '很久以前的问题。',
+      contactId: w.alice.id,
+    })
+  ).body.data as Body;
+  const path = `/integration/tickets/${ticket.id as string}`;
+  const state = (await send(w.lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  expect(
+    (
+      await send(w.lead, 'POST', `/lifecycles/tickets/${ticket.id}/fire`, {
+        transition: 'complete',
+        requestId: randomUUID(),
+        expectVersion: state.version,
+      })
+    ).status,
+  ).toBe(200);
+  // Finished a moment ago: the customer may still write, and writing reopens it.
+  expect((await w.call(secret, 'GET', path)).body.data).toMatchObject({
+    status: 'resolved',
+    canReply: true,
+    reopensOnReply: true,
+  });
+
+  // Finished eight days ago, past the seven of the reopen period.
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 8 * 24 * 3600_000) })
+    .where('id', '=', ticket.id as string)
+    .execute();
+  expect((await w.call(secret, 'GET', path)).body.data).toMatchObject({
+    status: 'resolved',
+    canReply: false,
+    reopensOnReply: false,
+  });
+  const late = await w.call(secret, 'POST', `${path}/messages`, {
+    content: '过了八天，问题还在。',
+  });
+  expect(late.status).toBe(409);
+  expect(late.body.error.reason).toBe('STATE_CHANGED');
+  // Nothing was written, the ticket stays finished, and the refusal is there for whoever manages the access.
+  expect((await w.call(secret, 'GET', `${path}/messages`)).body.data).toEqual(
+    [],
+  );
+  expect((await w.call(secret, 'GET', path)).body.data.status).toBe('resolved');
+  const access = (
+    (await send(w.lead, 'GET', '/supportApiClients')).body.data as Body[]
+  ).find((row) => row.id === client.id)!;
+  expect(access.lastRefusal).toMatchObject({
+    operation: 'createMessage',
+    status: 409,
+    reason: 'STATE_CHANGED',
+  });
+});
