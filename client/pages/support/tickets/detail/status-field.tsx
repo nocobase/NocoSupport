@@ -134,7 +134,7 @@ export function TicketStatusField({
   async function fire(
     transition: AvailableTransition,
     input: Record<string, string>,
-    target: TicketState,
+    chosen: OptionSubstatus,
     inDialog = false,
   ): Promise<FireResult> {
     setBusy(true);
@@ -145,8 +145,9 @@ export function TicketStatusField({
       });
       toaster.show({
         type: 'success',
+        // The status as it was chosen ("Waiting on customer"), not the kind it belongs to ("Paused").
         title: t('tickets.lifecycle.moved', {
-          status: t(`tickets.status.${target}`),
+          status: format.substatusName(chosen),
         }),
       });
       onChanged();
@@ -245,7 +246,7 @@ export function TicketStatusField({
           if (!transition?.allowed) return;
           if (item.needsPausedUntil)
             setScheduling({ transition, substatus: item });
-          else void fire(transition, { substatusId: item.id }, item.status);
+          else void fire(transition, { substatusId: item.id }, item);
         }}
       />
       {optionsError ? (
@@ -276,7 +277,7 @@ export function TicketStatusField({
                 pausedUntil: until,
                 ...(reason ? { pausedReason: reason } : {}),
               },
-              scheduling.substatus.status,
+              scheduling.substatus,
               true,
             );
             if ('ok' in result) setScheduling(null);
