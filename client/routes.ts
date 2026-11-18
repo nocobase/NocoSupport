@@ -970,8 +970,9 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/support/agent/insights.js'),
       },
       {
-        // The agents' evaluations by eval set, read only: they are run from the command line, which records them
-        // (ai/evals/README.md). Read like the runs, with the Agent settings' `read`; its endpoints check the same.
+        // The agents' evaluations by eval set: how they work, what each set checks, and every result. Read like the
+        // runs, with the Agent settings' `read`; starting one here (`run`) takes its `evaluate`. Its endpoints check the
+        // same (ai/evals/README.md).
         name: 'agentEvals',
         path: '/agent-evals',
         auth: 'required',
@@ -982,6 +983,24 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.agentEvals', icon: FlaskConical },
         componentLoader: () => import('./pages/support/agent/evals/index.js'),
         children: [
+          {
+            // Start evaluations on a model, in a dialog over the list; they run in the background.
+            name: 'agentEvalRun',
+            path: 'run',
+            authz: {
+              resource: { type: 'settings', id: 'support.agent' },
+              action: 'evaluate',
+            },
+            componentLoader: () => import('./pages/support/agent/evals/run.js'),
+          },
+          {
+            // A set's cases, covering the list: each case's input, what is expected and its latest results.
+            name: 'agentEvalSet',
+            path: 'sets/:evalSet',
+            authz: 'skip',
+            breadcrumb: { title: 'agentEvals.viewCases' },
+            componentLoader: () => import('./pages/support/agent/evals/set.js'),
+          },
           {
             // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
             name: 'agentEval',

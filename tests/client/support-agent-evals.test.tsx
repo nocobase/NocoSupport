@@ -7,12 +7,26 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import AgentEvalsPage from '../../client/pages/support/agent/evals/index.js';
 import AgentEvalPage from '../../client/pages/support/agent/evals/detail.js';
+import RunEvalDialog from '../../client/pages/support/agent/evals/run.js';
+import EvalSetPage from '../../client/pages/support/agent/evals/set.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
 
 afterEach(cleanup);
 
 const copy = enUS.agentEvals;
 const reader: Grants = { 'settings:support.agent': ['read'] };
+const evaluator: Grants = { 'settings:support.agent': ['read', 'evaluate'] };
+
+const setInfo = (evalSet: string, cases: number) => ({
+  evalSet,
+  file: `${evalSet}.json`,
+  skill: evalSet,
+  cases,
+  evalSetHash: 'c'.repeat(64),
+  skillHash: 'd'.repeat(64),
+  skillVersion: 'shipped',
+});
+const catalog = [setInfo('ticket-triage', 10), setInfo('follow-up', 4)];
 
 const summary = (overrides: Record<string, unknown>) => ({
   id: 'run-2',
@@ -105,39 +119,264 @@ const detail = {
   },
 };
 
-function render(api: (call: ApiCall) => unknown, route = '/agent-evals') {
+function render(
+  api: (call: ApiCall) => unknown,
+  route = '/agent-evals',
+  grants: Grants = reader,
+) {
   return renderSupport(
     <Routes>
       <Route path='/agent-evals' element={<AgentEvalsPage />}>
+        <Route path='run' element={<RunEvalDialog />} />
+        <Route path='sets/:evalSet' element={<EvalSetPage />} />
         <Route path=':runId' element={<AgentEvalPage />} />
       </Route>
     </Routes>,
-    { api, grants: reader, route },
+    { api, grants, route },
   );
 }
 
-it('without any evaluation says they are run from the command line, and offers no way to start one', async () => {
-  const api = vi.fn((_call: ApiCall) => ({ data: [] }));
+/** The page's own reads: the sets, nothing under way and the given history. */
+function page(
+  runs: unknown[],
+  more: (call: ApiCall) => unknown = () => new Response(null, { status: 404 }),
+) {
+  return (call: ApiCall) =>
+    call.method === 'GET' && call.path === 'supportEvalRuns'
+      ? { data: runs }
+      : call.method === 'GET' && call.path === 'supportEvalSets'
+        ? { data: catalog }
+        : call.method === 'GET' && call.path === 'supportEvalJobs'
+          ? { data: [] }
+          : more(call);
+}
+
+it('explains how evaluations work and what each set checks, and offers a reader no way to start one', async () => {
+  const api = vi.fn(page([]));
   render(api);
   expect(await screen.findByText(copy.emptyTitle)).toBeTruthy();
   expect(screen.getByText(copy.empty)).toBeTruthy();
   expect(
     screen.getByText('pnpm nocobase app eval-triage --runs 3'),
   ).toBeTruthy();
-  // Refresh is the page's only button: evaluations are never started here.
+  // The guide: what an evaluation is, when to run one, how it passes, its cost and when results compare.
+  expect(screen.getByText(copy.guide.title)).toBeTruthy();
+  for (const key of [
+    'whatText',
+    'whenText',
+    'passText',
+    'costText',
+    'compareText',
+  ] as const)
+    expect(screen.getByText(copy.guide[key])).toBeTruthy();
+  // Every set the application ships, evaluated or not, with what it evaluates and checks.
+  const triage = screen.getByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  expect(
+    within(triage).getByText(copy.setTexts['ticket-triage'].capability),
+  ).toBeTruthy();
+  expect(
+    within(triage).getByText(copy.setTexts['ticket-triage'].checks),
+  ).toBeTruthy();
+  expect(within(triage).getByText('10 cases')).toBeTruthy();
+  expect(within(triage).getByText(copy.notEvaluated)).toBeTruthy();
+  expect(
+    within(triage).getByRole('link', { name: copy.viewCases }),
+  ).toBeTruthy();
+  // Refresh is the page's only button: only whoever may evaluate starts one.
   expect(
     screen.getAllByRole('button').map((button) => button.textContent),
   ).toEqual([enUS.agentRuns.refresh]);
   expect(api.mock.calls.every(([call]) => call.method === 'GET')).toBe(true);
 });
 
+it('lets whoever may evaluate choose sets, a model and attempts, confirm the calls, and start them', async () => {
+  const user = userEvent.setup();
+  const api = vi.fn(
+    page([], (call) =>
+      call.path.startsWith('agents/models')
+        ? {
+            data: [
+              {
+                name: 'fake',
+                title: 'Fake service',
+                models: [{ value: 'fake-chat', label: 'Fake chat' }],
+              },
+            ],
+          }
+        : call.method === 'POST' && call.path === 'supportEvalJobs'
+          ? { data: [] }
+          : new Response(null, { status: 404 }),
+    ),
+  );
+  render(api, '/agent-evals', evaluator);
+  expect(await screen.findByText(copy.emptyCanRun)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: copy.run }));
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.runDialog.title,
+  });
+  // Nothing chosen: each part says what it needs.
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.next }),
+  );
+  expect(within(dialog).getByText(copy.runDialog.setsRequired)).toBeTruthy();
+  expect(within(dialog).getByText(copy.runDialog.modelRequired)).toBeTruthy();
+  expect(within(dialog).getByLabelText(copy.runDialog.runs)).toHaveProperty(
+    'value',
+    '3',
+  );
+
+  await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
+  await user.click(
+    within(dialog).getByRole('checkbox', { name: /Follow-up/u }),
+  );
+  await user.click(
+    within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.next }),
+  );
+  const confirm = await screen.findByRole('alertdialog', {
+    name: copy.runDialog.confirmTitle,
+  });
+  // 14 cases × 3 attempts, on the real model, charged.
+  expect(
+    within(confirm).getByText(
+      copy.runDialog.confirm
+        .replace('{{calls}}', '42')
+        .replace('{{model}}', 'Fake service · Fake chat')
+        .replace('{{cases}}', '14')
+        .replace('{{runs}}', '3'),
+    ),
+  ).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
+  await user.click(
+    within(confirm).getByRole('button', { name: copy.runDialog.start }),
+  );
+  expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
+  const post = api.mock.calls.find(([call]) => call.method === 'POST')![0];
+  expect(post.path).toBe('supportEvalJobs');
+  expect(post.json).toEqual({
+    sets: ['ticket-triage', 'follow-up'],
+    model: 'fake/fake-chat',
+    runs: 3,
+  });
+});
+
+it('shows the evaluations under way with their progress, and lets only whoever may evaluate cancel one', async () => {
+  const job = {
+    evalSet: 'ticket-triage',
+    id: 'job-1',
+    batchId: 'batch-1',
+    model: 'fake/fake-chat',
+    runs: 3,
+    startedBy: { id: 'u1', name: 'Ada' },
+    createdAt: '2026-11-18T10:00:00.000Z',
+    startedAt: '2026-11-18T10:00:01.000Z',
+    done: 6,
+    total: 30,
+    state: 'running',
+  };
+  const respond = (call: ApiCall) =>
+    call.path === 'supportEvalJobs'
+      ? { data: [job] }
+      : call.method === 'POST'
+        ? { data: { cancelled: true } }
+        : page([])(call);
+  const api = vi.fn(respond);
+  render(api, '/agent-evals', evaluator);
+  const panel = await screen.findByLabelText(copy.jobs.title);
+  expect(within(panel).getByText('Triage on fake/fake-chat')).toBeTruthy();
+  expect(within(panel).getByText(copy.jobs.running)).toBeTruthy();
+  expect(within(panel).getByText(/6 of 30/u)).toBeTruthy();
+  expect(
+    within(panel).getByText('3 attempts per case · started by Ada'),
+  ).toBeTruthy();
+  await userEvent.click(
+    within(panel).getByRole('button', { name: copy.jobs.cancel }),
+  );
+  expect(await screen.findByText(copy.jobs.cancelled)).toBeTruthy();
+  expect(api.mock.calls.find(([call]) => call.method === 'POST')![0].path).toBe(
+    'supportEvalJobs/ticket-triage/cancel',
+  );
+  cleanup();
+
+  // A reader sees the progress, without Cancel or Run evaluation.
+  render(vi.fn(respond), '/agent-evals', reader);
+  const seen = await screen.findByLabelText(copy.jobs.title);
+  expect(within(seen).getByText(/6 of 30/u)).toBeTruthy();
+  expect(within(seen).queryByRole('button')).toBeNull();
+  expect(screen.queryByText(copy.run)).toBeNull();
+});
+
+it('shows a set’s cases: a summary of each input, what is expected, and its latest results', async () => {
+  const api = vi.fn((call: ApiCall) =>
+    call.path === 'supportEvalSets/ticket-triage'
+      ? {
+          data: {
+            ...setInfo('ticket-triage', 2),
+            shared: { tags: ['performance', 'billing'] },
+            recentRuns: [summary({})],
+            items: [
+              {
+                id: 'export-fails',
+                input: {
+                  title: 'Export fails for every user',
+                  description: 'All exports time out.',
+                },
+                expect: {
+                  priority: ['urgent', 'high'],
+                  mustSay: [['export', 'timeout']],
+                  answerable: false,
+                },
+                results: ['failed'],
+              },
+              {
+                id: 'new-case',
+                input: { title: 'A case added since' },
+                expect: {},
+                results: [null],
+              },
+            ],
+          },
+        }
+      : page([])(call),
+  );
+  render(api, '/agent-evals/sets/ticket-triage');
+  const first = await screen.findByRole('listitem', { name: 'export-fails' });
+  expect(within(first).getByText('Export fails for every user')).toBeTruthy();
+  expect(
+    within(first).getByText(copy.setPage.expectKeys.priority),
+  ).toBeTruthy();
+  expect(within(first).getByText('“urgent”; “high”')).toBeTruthy();
+  expect(within(first).getByText('“export” or “timeout”')).toBeTruthy();
+  expect(within(first).getByText(copy.setPage.no)).toBeTruthy();
+  expect(within(first).getByRole('link', { name: /Failed$/u })).toBeTruthy();
+  const added = screen.getByRole('listitem', { name: 'new-case' });
+  expect(within(added).getByText(copy.setPage.noExpect)).toBeTruthy();
+  expect(
+    within(added).getByRole('link', {
+      name: new RegExp(`${copy.setPage.notInRun}$`, 'u'),
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText(copy.setPage.shared)).toBeTruthy();
+  // What the set checks heads its page, as it does its card on the list behind it.
+  expect(
+    screen.getAllByText(copy.setTexts['ticket-triage'].checks),
+  ).toHaveLength(2);
+});
+
 it('lists each set’s latest evaluation and history, and opens one with its cases, attempts and the comparison', async () => {
   const user = userEvent.setup();
-  const api = vi.fn((call: ApiCall) => {
-    if (call.path === 'supportEvalRuns') return { data: history };
-    if (call.path === 'supportEvalRuns/run-2') return { data: detail };
-    return new Response(null, { status: 404 });
-  });
+  const api = vi.fn(
+    page(history, (call) =>
+      call.path === 'supportEvalRuns/run-2'
+        ? { data: detail }
+        : new Response(null, { status: 404 }),
+    ),
+  );
   render(api);
 
   const triage = await screen.findByRole('region', {
@@ -187,32 +426,34 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
 });
 
 it('marks the attempts an unverified evaluation never ran, and the first evaluation of a set', async () => {
-  const api = vi.fn((_call: ApiCall) => ({
-    data: {
-      ...summary({
-        id: 'run-3',
-        evalSet: 'follow-up',
-        status: 'unverified',
-        failureCode: 'EVAL_MODEL_UNAVAILABLE',
-        passAll: null,
-        passOnce: null,
-      }),
-      outcomes: [
-        {
-          id: 'shipped-fix',
-          passed: 1,
-          runs: 3,
-          problems: [],
-          attempts: [
-            { attempt: 1, problems: [] },
-            { attempt: 2, problems: [], notRun: true },
-            { attempt: 3, problems: [], notRun: true },
-          ],
-        },
-      ],
-      comparison: null,
-    },
-  }));
+  const api = vi.fn(
+    page([], () => ({
+      data: {
+        ...summary({
+          id: 'run-3',
+          evalSet: 'follow-up',
+          status: 'unverified',
+          failureCode: 'EVAL_MODEL_UNAVAILABLE',
+          passAll: null,
+          passOnce: null,
+        }),
+        outcomes: [
+          {
+            id: 'shipped-fix',
+            passed: 1,
+            runs: 3,
+            problems: [],
+            attempts: [
+              { attempt: 1, problems: [] },
+              { attempt: 2, problems: [], notRun: true },
+              { attempt: 3, problems: [], notRun: true },
+            ],
+          },
+        ],
+        comparison: null,
+      },
+    })),
+  );
   render(api, '/agent-evals/run-3');
   expect(await screen.findByText('shipped-fix')).toBeTruthy();
   expect(screen.getByText(copy.unverified)).toBeTruthy();
@@ -221,32 +462,34 @@ it('marks the attempts an unverified evaluation never ran, and the first evaluat
 });
 
 it('says why an evaluation without a chosen model is unverified', async () => {
-  const api = vi.fn((_call: ApiCall) => ({
-    data: {
-      ...summary({
-        id: 'run-4',
-        model: null,
-        status: 'unverified',
-        failureCode: 'NO_MODEL',
-        passAll: null,
-        passOnce: null,
-      }),
-      outcomes: [
-        {
-          id: 'export-fails',
-          passed: 0,
-          runs: 3,
-          problems: [],
-          attempts: [1, 2, 3].map((attempt) => ({
-            attempt,
+  const api = vi.fn(
+    page([], () => ({
+      data: {
+        ...summary({
+          id: 'run-4',
+          model: null,
+          status: 'unverified',
+          failureCode: 'NO_MODEL',
+          passAll: null,
+          passOnce: null,
+        }),
+        outcomes: [
+          {
+            id: 'export-fails',
+            passed: 0,
+            runs: 3,
             problems: [],
-            notRun: true,
-          })),
-        },
-      ],
-      comparison: null,
-    },
-  }));
+            attempts: [1, 2, 3].map((attempt) => ({
+              attempt,
+              problems: [],
+              notRun: true,
+            })),
+          },
+        ],
+        comparison: null,
+      },
+    })),
+  );
   render(api, '/agent-evals/run-4');
   expect(await screen.findByText('export-fails')).toBeTruthy();
   expect(screen.getByText(copy.unverifiedNoModel)).toBeTruthy();

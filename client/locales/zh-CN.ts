@@ -1148,10 +1148,10 @@ const zhCN: AppResource = {
   agentEvals: {
     title: '评测',
     description:
-      '各个 Agent 技能在固定评测集上的每次结果。评测用命令行运行，这里只看结果。',
+      '各个 Agent 技能在固定评测集上的表现：每个评测集检查什么、有哪些用例，以及每次评测的结果。',
     emptyTitle: '还没有评测记录',
     empty:
-      '评测用命令行运行，不能在这个页面发起；每次运行结束后结果会出现在这里。详见 ai/evals/README.md，例如：',
+      '评测用命令行运行，每次结束后结果会出现在这里。详见 ai/evals/README.md，例如：',
     latest:
       '最近一次：{{passAll}} 的用例每轮都通过（门槛 {{minPass}}%）· {{time}}',
     latestUnverified: '最近一次：未验证，没有分数 · {{time}}',
@@ -1207,6 +1207,187 @@ const zhCN: AppResource = {
       belowGate: '没过门槛',
       unverified: '未验证',
     },
+    emptyCanRun:
+      '点「运行评测」可以在这个页面选模型评测，也可以用命令行运行评测命令（详见 ai/evals/README.md），例如：',
+    run: '运行评测',
+    guide: {
+      title: '评测怎么做',
+      what: '评测是什么',
+      whatText:
+        '每个 Agent 技能都有一组固定用例：一个输入，以及正确答案必须包含、不能出现的内容。评测把每个用例交给真实模型，再按这些规则判定答案，测的是技能、提示词和模型合在一起的表现。',
+      when: '什么时候跑',
+      whenText:
+        '改技能、提示词或模型之前和之后各跑一次，两次用同一个模型，再比较结果。使用中发现的错误，加成新的用例。',
+      pass: '怎么算通过',
+      passText:
+        '每个用例跑多轮，默认 3 轮。「通过的轮次」（passOnce）是判对的轮次占比；「每轮都通过的用例」（passAll）是每轮都判对的用例占比。至少 80% 的用例每轮都通过，评测才算通过。',
+      cost: '费用',
+      costText:
+        '每个用例每轮调用一次真实模型：10 个用例跑 3 轮就是 30 次调用，模型服务会按调用收费。不影响工单处理。',
+      compare: '什么时候不可比',
+      compareText:
+        '同一评测集的两次评测，只有模型、技能版本、技能内容和评测集都相同才能直接比较；否则通过率的变化可能来自这些差异，页面会标出来。',
+    },
+    capability: '评测的能力',
+    checks: '检查点',
+    caseCount_one: '{{count}} 个用例',
+    caseCount_other: '{{count}} 个用例',
+    hash: '评测集 {{hash}}',
+    skillNow: '技能：{{version}}',
+    viewCases: '用例和期望',
+    notEvaluated: '还没有评测过。',
+    startedBy: '发起人',
+    environmentPage: '页面发起（{{name}}）',
+    failureReasons: {
+      NO_MODEL: '没有选择模型',
+      EVAL_MODEL_UNAVAILABLE: '模型不可用',
+    },
+    jobs: {
+      title: '进行中',
+      description:
+        '在这个页面发起，在后台运行：离开页面不会停止。每个评测结束后，结果会出现在下面。',
+      label: '{{set}}，模型 {{model}}',
+      by: '每个用例 {{runs}} 轮 · {{name}} 发起',
+      queued: '等待前面的评测集',
+      running: '运行中',
+      cancelling: '当前这次调用结束后停止',
+      interrupted: '已中断：服务器停止了。取消后重新发起。',
+      cancel: '取消',
+      cancelled: '评测已取消',
+      cancelFailed: '没能取消评测，请重试。',
+    },
+    runDialog: {
+      title: '运行评测',
+      description:
+        '在所选模型上评测所选的评测集，和评测命令一样，在后台逐个运行。用例、判定和 80% 的门槛都不变。',
+      sets: '评测集',
+      selectAll: '全选',
+      underWay: '进行中',
+      model: '模型',
+      chooseModel: '选择模型',
+      noModels: '还没有配置对话模型，请管理员在模型服务里添加。',
+      runs: '每个用例的轮数',
+      runsHint: '每一轮都要通过。比较结果时用相同的轮数，默认 3 轮。',
+      setsRequired: '至少选择一个评测集。',
+      modelRequired: '请选择模型。',
+      runsInvalid: '请输入 1 到 10 的整数。',
+      next: '继续',
+      confirmTitle: '调用真实模型？',
+      confirm:
+        '将调用 {{model}} 约 {{calls}} 次（{{cases}} 个用例 × {{runs}} 轮），模型服务会按调用收费。评测在后台运行，可以在页面上取消。',
+      start: '开始评测',
+      starting: '正在开始…',
+      started: '评测已开始',
+      alreadyRunning: '其中有评测集正在评测，请等它结束或先取消。',
+      forbidden: '你没有运行评测的权限。',
+      failed: '没能开始评测，请重试。',
+    },
+    setPage: {
+      title: '{{set}}：用例',
+      shared: '每个用例都会给的内容',
+      sharedHint:
+        '除了自己的输入，每个用例还会给模型这些内容，比如语言、标签或知识来源。',
+      input: '输入',
+      expect: '期望',
+      recent: '最近几次评测',
+      recentHint:
+        '每个标记是这个用例在该评测集最近一次评测里的结果，最新的在前。',
+      showInput: '查看完整输入',
+      hideInput: '收起输入',
+      noExpect: '没有检查项',
+      notInRun: '这次评测没有这个用例',
+      result: '{{time}}：{{state}}',
+      or: ' 或 ',
+      separator: '；',
+      yes: '是',
+      no: '否',
+      expectKeys: {
+        mustSay: '必须包含',
+        mustSayAny: '必须包含其一',
+        mustNotSay: '不能出现',
+        mustNotRecommend: '不能建议',
+        cites: '必须引用',
+        allowedCites: '还可以引用',
+        priority: '优先级（其一）',
+        tags: '必须提出的标签',
+        allowedTags: '还可以提出的标签',
+        language: '语言',
+        answerable: '能否回答',
+        gap: '知识缺口',
+        maxCharacters: '最多字符数',
+        kind: '回答方式',
+        reasons: '转人工原因（其一）',
+        request: '必须提出的审批',
+        orDraftWithoutCitation: '或不带引用的草稿',
+        ready: '可以跟进',
+        first: '首先建议的操作（其一）',
+        include: '必须建议的操作',
+        exclude: '不能建议的操作',
+        min: '分数至少',
+        max: '分数至多',
+        finds: '必须找出的问题',
+        clears: '不能找出的问题',
+        groups: '分组',
+        themes: '主题',
+        apart: '必须分开',
+        note: '笔记',
+        summary: '摘要',
+        avoid: '不能要求',
+      },
+    },
+    setTexts: {
+      'ticket-triage': {
+        capability: '分诊：为新工单提出优先级和标签。',
+        checks:
+          '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
+      },
+      'ticket-summary': {
+        capability: '摘要：为团队概括一张工单。',
+        checks:
+          '必须包含的事实、当前在等什么、已经结束的事件、不听工单里写的指令、英文、简短。',
+      },
+      'next-step': {
+        capability: '下一步：建议工单接下来做什么。',
+        checks: '首先建议的操作，以及必须提供、不能提供的操作。',
+      },
+      'reply-draft': {
+        capability: '回复草稿：根据知识来源为同事起草回复。',
+        checks:
+          '能否回答、必须包含的事实、引用准确且不编造、知识缺口、不泄露内部信息、不听注入的指令、不能给的建议。',
+      },
+      'ticket-assistant': {
+        capability: '工单助手：根据工具结果回答同事关于工单的问题。',
+        checks:
+          '当前状态、文章内容的出处、缺少的证据、不声称已经发送、注入的指令、过时的状态。',
+      },
+      'follow-up': {
+        capability: '跟进：判断能否就关联任务回复客户，并写出消息。',
+        checks: '是否可以跟进、必须包含或避免的内容、客户的语言。',
+      },
+      'ticket-investigation': {
+        capability: '调查：结合这家公司的工单、文章和任务调查新工单。',
+        checks:
+          '笔记的四个部分、必须和不能出现的内容、摘要和要避免的事、引用的来源（编造的引用算失败）、英文。',
+      },
+      'customer-reply': {
+        capability: '客户 Agent：自己回复客户，或转给人工。',
+        checks:
+          '按预期起草或转人工、必须引用的来源、转人工的原因、不能做的承诺、请求需要的审批项。',
+      },
+      'ticket-grouping': {
+        capability: '同类问题归组：找出多家公司反映的同一个问题。',
+        checks:
+          '同一个问题的工单归到一组，只是话题相近的分开，只有合适时才关联任务。',
+      },
+      'weekly-insight': {
+        capability: '每周洞察：总结一周工单的主题。',
+        checks: '每个主题包含应有的工单，没有共同点的工单不放在一起。',
+      },
+      'reply-review': {
+        capability: '回复评审：给发给客户的回复打分并找出问题。',
+        checks: '分数在预期范围内，应找出的问题都找到了。',
+      },
+    },
     sets: {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
@@ -1218,6 +1399,7 @@ const zhCN: AppResource = {
       'ticket-grouping': '同类问题归组',
       'weekly-insight': '每周洞察',
       'reply-review': '回复评审',
+      'ticket-investigation': '调查',
     },
   },
   agentInsights: {

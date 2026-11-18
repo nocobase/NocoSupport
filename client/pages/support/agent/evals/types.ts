@@ -1,5 +1,8 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+
+import { useListData } from '#hooks/use-list-data';
 
 export type EvalStatus = 'passed' | 'belowGate' | 'unverified';
 
@@ -23,6 +26,86 @@ export interface EvalRunSummary {
   readonly failureCode: string | null;
   readonly startedAt: string;
   readonly finishedAt: string;
+  /** Who started it on this page; null for the command line and the startup evaluation. */
+  readonly startedBy: { readonly id: string; readonly name: string } | null;
+}
+
+/** One eval set as `GET /supportEvalSets` lists it: what an evaluation started now would be recorded with. */
+export interface EvalSetInfo {
+  readonly evalSet: string;
+  readonly file: string;
+  readonly skill: string;
+  readonly cases: number;
+  readonly evalSetHash: string;
+  readonly skillHash: string;
+  readonly skillVersion: string;
+}
+
+export type EvalCaseState = 'passed' | 'failed' | 'notRun';
+
+/** `GET /supportEvalSets/:evalSet`. */
+export interface EvalSetDetail extends EvalSetInfo {
+  readonly shared: Readonly<Record<string, unknown>>;
+  readonly recentRuns: readonly EvalRunSummary[];
+  readonly items: readonly {
+    readonly id: string;
+    readonly input: Readonly<Record<string, unknown>>;
+    readonly expect: Readonly<Record<string, unknown>>;
+    /** In `recentRuns`' order; null where that evaluation did not have the case. */
+    readonly results: readonly (EvalCaseState | null)[];
+  }[];
+}
+
+export type EvalJobState = 'queued' | 'running' | 'cancelling' | 'interrupted';
+
+/** An evaluation started on this page, queued or running (`GET /supportEvalJobs`). */
+export interface EvalJob {
+  readonly evalSet: string;
+  readonly id: string;
+  readonly batchId: string;
+  readonly model: string;
+  readonly runs: number;
+  readonly startedBy: { readonly id: string; readonly name: string } | null;
+  readonly createdAt: string;
+  readonly startedAt: string | null;
+  readonly done: number;
+  readonly total: number;
+  readonly state: EvalJobState;
+}
+
+/** How often the page reads what is under way, only while something is. */
+export const JOBS_POLL_MS = 3000;
+
+/** Whether this person may start and cancel evaluations: the Agent settings' `evaluate`, as the server checks. */
+export function useCanEvaluate(): boolean {
+  return useCan({
+    resource: { type: 'settings', id: 'support.agent' },
+    action: 'evaluate',
+  }).can;
+}
+
+/**
+ * The evaluations under way, read again every few seconds while there are any. `onSettled` is told when one leaves the
+ * list, which is when its result is among the evaluations.
+ */
+export function useEvalJobs(onSettled?: () => void) {
+  const request = useListData<{ data: EvalJob[] }>('supportEvalJobs', true);
+  const jobs = request.data?.data ?? [];
+  const active = jobs.some((job) => job.state !== 'interrupted');
+  const { reload } = request;
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(reload, JOBS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [active, reload]);
+  const ids = jobs.map((job) => job.id).join();
+  const previousRef = useRef('');
+  useEffect(() => {
+    const before = previousRef.current.split(',').filter(Boolean);
+    previousRef.current = ids;
+    if (before.some((id) => !ids.split(',').includes(id))) onSettled?.();
+  }, [ids, onSettled]);
+  return { jobs, reload, error: request.error };
 }
 
 export interface EvalAttempt {
@@ -103,4 +186,15 @@ export function useSkillVersionLabel(): (version: string | null) => string {
       : /^v\d+$/u.test(version)
         ? t('agentRuns.skillVersion', { version: version.slice(1) })
         : t('agentRuns.skillShipped');
+}
+
+/** Where an evaluation ran, and who started it when that was this page. */
+export function useEnvironmentLabel(): (
+  run: Pick<EvalRunSummary, 'environment' | 'startedBy'>,
+) => string {
+  const { t } = useTranslation();
+  return (run) =>
+    run.environment === 'page'
+      ? t('agentEvals.environmentPage', { name: run.startedBy?.name ?? '—' })
+      : run.environment;
 }

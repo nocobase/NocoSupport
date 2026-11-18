@@ -26,6 +26,7 @@ import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import {
   STATUS_TONES,
+  useEnvironmentLabel,
   useEvalSetName,
   useRateFormat,
   useSkillVersionLabel,
@@ -95,6 +96,7 @@ function EvalRun({
   const format = useTicketFormat();
   const rates = useRateFormat();
   const skillVersion = useSkillVersionLabel();
+  const environment = useEnvironmentLabel();
   const short = (value: string | null) => (value ? value.slice(0, 12) : '—');
   return (
     <div className='flex flex-col gap-6'>
@@ -136,7 +138,7 @@ function EvalRun({
         <Fact label={t('agentEvals.evalSetHash')}>
           <span className='font-mono'>{short(run.evalSetHash)}</span>
         </Fact>
-        <Fact label={t('agentEvals.environment')}>{run.environment}</Fact>
+        <Fact label={t('agentEvals.environment')}>{environment(run)}</Fact>
         <Fact label={t('agentEvals.sourceCommit')}>
           <span className='font-mono'>{short(run.sourceCommit)}</span>
         </Fact>

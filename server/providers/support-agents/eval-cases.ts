@@ -139,7 +139,7 @@ export const customerReplyEval = defineCaseEval<{
   skill: 'customer-reply',
   async attempt(item, { gateway, model, skill }, { sources }) {
     const ticket = JSON.stringify({
-      title: item.conversation[0]!.slice(0, 40),
+      title: item.conversation[0].slice(0, 40),
       description: null,
       conversation: item.conversation.map((text) => ({
         from: 'customerMessage',
@@ -261,7 +261,7 @@ export const replyReviewEval = defineCaseEval<{
     const subject = {
       prompt: JSON.stringify({
         ticket: {
-          title: item.conversation[0]!.slice(0, 40),
+          title: item.conversation[0].slice(0, 40),
           description: null,
         },
         conversation: item.conversation.map((text) => ({
