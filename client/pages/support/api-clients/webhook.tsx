@@ -19,7 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -59,6 +59,17 @@ const EVENT_NAMES: Readonly<Record<string, string>> = {
   'ticket.statusChanged': 'apiClients.webhook.eventNames.ticketStatusChanged',
   'message.created': 'apiClients.webhook.eventNames.messageCreated',
   ping: 'apiClients.webhook.eventNames.ping',
+};
+
+/** How a delivery's state reads at a glance: what arrived, what failed, and what is still on its way or was dropped. */
+const DELIVERY_TONE: Readonly<
+  Record<WebhookDelivery['state'], 'neutral' | 'info' | 'success' | 'danger'>
+> = {
+  pending: 'neutral',
+  delivering: 'info',
+  delivered: 'success',
+  failed: 'danger',
+  cancelled: 'neutral',
 };
 
 const ERROR_KEYS = new Set([
@@ -489,11 +500,9 @@ function DeliveryLog({
       id: 'state',
       header: t('apiClients.webhook.fields.state'),
       cell: ({ row }) => (
-        <Badge
-          variant={row.original.state === 'failed' ? 'destructive' : 'outline'}
-        >
+        <StatusBadge tone={DELIVERY_TONE[row.original.state]}>
           {t(`apiClients.webhook.states.${row.original.state}`)}
-        </Badge>
+        </StatusBadge>
       ),
     },
     {

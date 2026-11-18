@@ -19,7 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -135,13 +135,13 @@ export default function ApiClientsPage(): ReactElement {
       id: 'status',
       header: t('apiClients.fields.status'),
       cell: ({ row }) => (
-        <Badge variant='outline'>
+        <StatusBadge tone={row.original.revokedAt ? 'neutral' : 'success'}>
           {t(
             row.original.revokedAt
               ? 'apiClients.status.revoked'
               : 'apiClients.status.active',
           )}
-        </Badge>
+        </StatusBadge>
       ),
     },
     {
@@ -152,11 +152,9 @@ export default function ApiClientsPage(): ReactElement {
         if (!webhook) return t('apiClients.webhookNone');
         if (!webhook.enabled) return t('apiClients.webhookOff');
         return (
-          <Badge
-            variant={
-              webhook.lastDelivery?.state === 'failed'
-                ? 'destructive'
-                : 'outline'
+          <StatusBadge
+            tone={
+              webhook.lastDelivery?.state === 'failed' ? 'danger' : 'success'
             }
           >
             {t(
@@ -164,7 +162,7 @@ export default function ApiClientsPage(): ReactElement {
                 ? 'apiClients.webhookFailing'
                 : 'apiClients.webhookOn',
             )}
-          </Badge>
+          </StatusBadge>
         );
       },
     },
