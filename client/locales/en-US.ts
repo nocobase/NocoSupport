@@ -896,7 +896,8 @@ const enUS = {
       reason: 'Why',
       did: '{{actor}}: ',
       didTags: 'added the tags',
-      didPriority: 'priority',
+      didPriority: 'changed the priority',
+      didSeparator: ', ',
       outcome: {
         pending: 'waiting',
         accepted: 'accepted by {{name}}',

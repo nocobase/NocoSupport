@@ -854,7 +854,8 @@ const zhCN: AppResource = {
       reason: '理由',
       did: '{{actor}}：',
       didTags: '添加了标签',
-      didPriority: '优先级',
+      didPriority: '修改了优先级',
+      didSeparator: '，',
       outcome: {
         pending: '待处理',
         accepted: '{{name}} 已接受',

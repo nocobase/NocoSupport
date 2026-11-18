@@ -146,7 +146,11 @@ export function TriageRecord({
           {priority ? (
             <>
               {added.length ? (
-                <span>{t('ticketAgent.triage.didPriority')}</span>
+                // The comma closes the tags, hugging the last of them, and runs straight into the next words.
+                <span className='-ml-1.5'>
+                  {t('ticketAgent.triage.didSeparator')}
+                  {t('ticketAgent.triage.didPriority')}
+                </span>
               ) : null}
               {isPriority(priority.from) ? (
                 <PriorityBadge priority={priority.from} />

@@ -393,7 +393,7 @@ it('tells what a triage set as one line, tags and priority together, with what s
     'p',
   )!;
   expect(line.textContent).toMatch(
-    /AI triage: added the tagsWorkflowOutagepriorityNormal→Urgent/u,
+    /AI triage: added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
   );
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
