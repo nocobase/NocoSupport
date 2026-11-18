@@ -48,7 +48,6 @@ import {
   queueTranslationAgain,
   REPLY_ACTIONS,
   SUGGESTION_STATUSES,
-  type AgentAction,
   type SuggestionStatus,
 } from '../../support/agent-runs.js';
 import {
@@ -202,6 +201,10 @@ const Triage = z.object({
     .optional(),
   at: z.string().meta({ description: 'When it finished.' }),
   sourceEntryId: z.string().nullable(),
+  applied: z.boolean().meta({
+    description:
+      'It set the tags and priority itself: the timeline holds those changes as the agent’s entries.',
+  }),
   priority: z.enum(PRIORITIES).nullable().meta({
     description: 'The priority it judged, whether or not that was proposed.',
   }),
@@ -391,19 +394,6 @@ const Insights = z
         description:
           'The same problem reported by other customers, waiting for this ticket’s owner to link it to one task.',
       }),
-    suggestions: z.array(
-      z.object({
-        id: z.string(),
-        runId: z.string().meta({
-          description: 'The run that proposed it, whose process can be read.',
-        }),
-        action: z.enum(AGENT_ACTIONS),
-        value: z.string(),
-        tag: TagView.nullable().meta({ description: 'The tag, for `addTag`.' }),
-        reason: z.string(),
-        createdAt: z.iso.datetime(),
-      }),
-    ),
   })
   .meta({ ref: 'SupportTicketAgentInsights' });
 
@@ -1041,7 +1031,7 @@ export function agentRunRoutes(
       summary: 'What the agents say about a ticket',
       operationId: 'getTicketAgentInsights',
       description:
-        'Its summary and what is waiting for a person to decide. Requires `support.tickets` `view` on this ticket. Accept a suggestion by updating the ticket with `suggestionIds`.',
+        'Its summary and what is waiting for a person to decide. Requires `support.tickets` `view` on this ticket.',
       responses: {
         '200': dataResponse(Insights),
         ...apiErrorResponses,
@@ -1053,56 +1043,42 @@ export function agentRunRoutes(
       const { ticketId } = c.req.valid('param');
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
-      const [summary, pending, triage, reply, investigation] =
-        await Promise.all([
-          service()
-            .skillVersion('ticket-summary')
-            .then((version) =>
-              summaryOf(
-                root(),
-                ticket,
-                values.enabled && values.summary === 'on',
-                version,
-              ),
+      const [summary, triage, reply, investigation] = await Promise.all([
+        service()
+          .skillVersion('ticket-summary')
+          .then((version) =>
+            summaryOf(
+              root(),
+              ticket,
+              values.enabled && values.summary === 'on',
+              version,
             ),
-          root()
-            .query.selectFrom('supportAgentSuggestions')
-            .selectAll()
-            .where('ticketId', '=', ticketId)
-            .where('status', '=', 'pending')
-            .where('action', 'not in', [
-              ...REPLY_ACTIONS,
-              'linkTask',
-              'requestApproval',
-            ])
-            .orderBy('id')
-            .execute(),
-          root()
-            .query.selectFrom('supportAgentRuns')
-            .select('id')
-            .where('ticketId', '=', ticketId)
-            .where('capability', '=', 'triage')
-            .where('status', 'in', ['queued', 'running'])
-            .limit(1)
-            .execute(),
-          values.enabled &&
-          (values.customerAgent === 'suggest' ||
-            values.customerAgent === 'auto')
-            ? root()
-                .query.selectFrom('supportAgentRuns')
-                .select(['id', 'status', 'result'])
-                .where('ticketId', '=', ticketId)
-                .where('capability', '=', 'reply')
-                .orderBy('supportAgentRuns.id', 'desc')
-                .limit(1)
-                .executeTakeFirst()
-            : Promise.resolve(undefined),
-          investigationOf(
-            root(),
-            ticket,
-            values.enabled && values.investigation === 'on',
           ),
-        ]);
+        root()
+          .query.selectFrom('supportAgentRuns')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .where('capability', '=', 'triage')
+          .where('status', 'in', ['queued', 'running'])
+          .limit(1)
+          .execute(),
+        values.enabled &&
+        (values.customerAgent === 'suggest' || values.customerAgent === 'auto')
+          ? root()
+              .query.selectFrom('supportAgentRuns')
+              .select(['id', 'status', 'result'])
+              .where('ticketId', '=', ticketId)
+              .where('capability', '=', 'reply')
+              .orderBy('supportAgentRuns.id', 'desc')
+              .limit(1)
+              .executeTakeFirst()
+          : Promise.resolve(undefined),
+        investigationOf(
+          root(),
+          ticket,
+          values.enabled && values.investigation === 'on',
+        ),
+      ]);
       const nextStep = await nextStepOf(
         root(),
         ticket,
@@ -1195,14 +1171,6 @@ export function agentRunRoutes(
         agentRunResult(askedRun?.result)?.request as
           { amount?: unknown } | undefined
       )?.amount;
-      const tagRows = await byIds(
-        root(),
-        'tags',
-        ['id', 'name', 'color'],
-        pending
-          .filter((row) => row.action === 'addTag')
-          .map((row) => row.value),
-      );
       const source = (runId: string) => {
         const known = [summary, nextStep, ...groups].find(
           (one) => one.runId === runId,
@@ -1261,31 +1229,6 @@ export function agentRunRoutes(
                   summary: str(asked.reason),
                 }
               : null,
-          // Nothing is left to decide on a finished ticket, and a tag deleted since is nothing to offer.
-          suggestions:
-            ticket.status === 'done'
-              ? []
-              : pending.flatMap((row) => {
-                  const tag = tagRows.get(str(row.value));
-                  if (row.action === 'addTag' && !tag) return [];
-                  return [
-                    {
-                      id: str(row.id),
-                      runId: str(row.runId),
-                      action: row.action as AgentAction,
-                      value: str(row.value),
-                      tag: tag
-                        ? {
-                            id: str(tag.id),
-                            name: str(tag.name),
-                            color: str(tag.color),
-                          }
-                        : null,
-                      reason: str(row.reason),
-                      createdAt: toDate(row.createdAt)!.toISOString(),
-                    },
-                  ];
-                }),
         },
       });
     },
@@ -1534,6 +1477,7 @@ export function agentRunRoutes(
             trigger: str(run.trigger) || null,
             sourceEntryId: str(run.sourceEntryId) || null,
             authorizedBy: people.get(str(run.authorizedById)) ?? null,
+            applied: result?.applied === true,
             priority: (PRIORITIES as readonly unknown[]).includes(priority)
               ? (priority as (typeof PRIORITIES)[number])
               : null,

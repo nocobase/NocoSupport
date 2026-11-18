@@ -1,29 +1,17 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, SparklesIcon, XIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { SparklesIcon } from 'lucide-react';
+import type { ReactElement } from 'react';
 
-import { Button } from '#components/ui/button';
-
-import { PriorityBadge, TagBadge } from '../../badges.js';
 import { RelativeTime } from '../../relative-time.js';
-import { useInlineSave } from '../../use-inline-save.js';
-import type { Priority } from '../../values.js';
 import type { TicketFormat } from '../format.js';
-import type { TicketDetail } from '../types.js';
 import { AgentSource } from './agent-source.js';
-import {
-  acceptedValues,
-  suggestionsChanged,
-  type Triage,
-  type TriageSuggestion,
-  triageSentence,
-} from './agent-triage-data.js';
+import { type Triage, triageSentence } from './agent-triage-data.js';
 
 /**
- * A triage between the timeline's entries, drawn as an activity is, with its reason a click away. Staff only. It is
- * the record of what was proposed and what became of each proposal; those still waiting are decided on the assistant
- * panel (`TriageProposals`), with everything else that waits on a person.
+ * A triage between the timeline's entries, drawn as an activity is, with its reason a click away. Staff only. A
+ * triage that set tags or a priority is told by those changes, written as the agent's own entries, and has no line
+ * here (`useTriages` leaves it out): this is the triage that found nothing to set, and those from when a person
+ * decided what triage proposed.
  */
 export function TriageActivity({
   triage,
@@ -73,157 +61,6 @@ export function TriageActivity({
           </details>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-/** A proposal as it is decided: what it would set, whoever proposed it and whatever became of the others. */
-export type WaitingProposal = Pick<
-  TriageSuggestion,
-  'id' | 'action' | 'value' | 'tag'
->;
-
-/**
- * Triage's proposals still waiting, each to accept or reject, and all of them at once, for someone who may handle
- * the ticket. Accepting writes the ticket's ordinary update with the proposals' ids, so it counts as accepting them.
- */
-export function TriageProposals({
-  ticket,
-  waiting,
-  onSaved,
-  onNotFound,
-}: {
-  readonly ticket: TicketDetail;
-  readonly waiting: readonly WaitingProposal[];
-  readonly onSaved: (ticket: TicketDetail) => void;
-  readonly onNotFound: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const path = `tickets/${encodeURIComponent(ticket.id)}`;
-  const { saving, errors, save } = useInlineSave<TicketDetail>({
-    path,
-    record: ticket,
-    onSaved: (saved) => {
-      onSaved(saved);
-      suggestionsChanged(ticket.id);
-    },
-    onNotFound,
-    // Decided by someone else, or overtaken by a newer message, since it was read: nothing was changed.
-    fieldMessage: (_, reason) =>
-      reason === 'SUGGESTION_SETTLED'
-        ? t('ticketAgent.settled')
-        : t('supportEdit.saveFailed'),
-  });
-  const [rejecting, setRejecting] = useState<string>();
-  const busy = saving !== null || rejecting !== undefined;
-  const accept = async (chosen: readonly WaitingProposal[]): Promise<void> => {
-    const saved = await save(
-      'agent',
-      null,
-      acceptedValues(ticket.tags, chosen),
-    );
-    // Refused: read what became of them again.
-    if (!saved) suggestionsChanged(ticket.id);
-  };
-  const reject = async (item: WaitingProposal): Promise<void> => {
-    setRejecting(item.id);
-    try {
-      await api.request({
-        path: `${path}/agentSuggestions/${encodeURIComponent(item.id)}/reject`,
-        method: 'POST',
-      });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.rejectFailed') });
-    } finally {
-      setRejecting(undefined);
-      suggestionsChanged(ticket.id);
-    }
-  };
-  // The priority first, as the card shows it.
-  const chip = (item: WaitingProposal) => {
-    const label =
-      item.action === 'addTag'
-        ? t('ticketAgent.addTag')
-        : t('ticketAgent.setPriority');
-    const name = item.tag?.name ?? label;
-    return (
-      <li
-        key={item.id}
-        className='flex items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-1.5 text-sm text-foreground'
-      >
-        <span className='sr-only'>{label}</span>
-        {item.tag ? (
-          <TagBadge tag={item.tag} />
-        ) : (
-          <PriorityBadge priority={item.value as Priority} />
-        )}
-        <Button
-          variant='ghost'
-          size='icon-xs'
-          disabled={busy}
-          aria-label={`${t('ticketAgent.accept')} ${name}`}
-          title={t('ticketAgent.accept')}
-          onClick={() => void accept([item])}
-        >
-          <CheckIcon />
-        </Button>
-        <Button
-          variant='ghost'
-          size='icon-xs'
-          disabled={busy}
-          aria-label={`${t('ticketAgent.reject')} ${name}`}
-          title={t('ticketAgent.reject')}
-          onClick={() => void reject(item)}
-        >
-          <XIcon />
-        </Button>
-      </li>
-    );
-  };
-  // The priority on a row of its own, the tags on the next; accepting them all closes the last row.
-  const rows = [
-    waiting.filter((item) => item.action === 'setPriority'),
-    waiting.filter((item) => item.action !== 'setPriority'),
-  ].filter((row) => row.length > 0);
-  return (
-    <div className='flex flex-col gap-1.5'>
-      {rows.map((row, index) => {
-        const heading =
-          row[0].action === 'setPriority'
-            ? t('ticketAgent.triage.priorityRow')
-            : t('ticketAgent.triage.tagsRow');
-        return (
-          // Each row named, its chips beside the name and wrapping under one another rather than under it.
-          <div key={row[0].action} className='flex items-start gap-2'>
-            <span className='w-14 shrink-0 leading-7'>{heading}</span>
-            <ul
-              aria-label={heading}
-              className='flex min-w-0 flex-wrap items-center gap-1.5'
-            >
-              {row.map(chip)}
-              {index === rows.length - 1 && waiting.length > 1 ? (
-                <li>
-                  <Button
-                    variant='outline'
-                    size='xs'
-                    disabled={busy}
-                    onClick={() => void accept(waiting)}
-                  >
-                    {t('ticketAgent.acceptAll')}
-                  </Button>
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        );
-      })}
-      {errors.agent ? (
-        <p role='alert' className='text-destructive'>
-          {errors.agent}
-        </p>
-      ) : null}
     </div>
   );
 }

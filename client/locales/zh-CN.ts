@@ -841,17 +841,10 @@ const zhCN: AppResource = {
     retry: '重试',
     thinking: '正在分析这张工单…',
     suggestions: '建议',
-    addTag: '加标签',
-    setPriority: '设优先级',
-    accept: '接受',
     reject: '驳回',
-    acceptAll: '全部接受',
     triage: {
       line: 'Agent 分诊：建议{{items}}',
       lineAll: 'Agent 分诊（{{outcome}}）：建议{{items}}',
-      title: '分诊建议',
-      priorityRow: '优先级：',
-      tagsRow: '标签：',
       none: 'Agent 分诊：没有新的建议',
       noneWithPriority: 'Agent 分诊：判断优先级为“{{priority}}”，没有新的建议',
       priority: '优先级“{{priority}}”',
@@ -870,7 +863,6 @@ const zhCN: AppResource = {
         expired: '已失效',
       },
     },
-    settled: '这条建议已有人处理，或因新消息已过期。',
     stale: '已过期',
     staleHint: '生成后时间线又有新记录',
     viaAssistant: '（由工单助手完成）',
@@ -1049,8 +1041,6 @@ const zhCN: AppResource = {
     manageModels: '管理模型服务',
     modelRequired: '开启前请先选择模型。',
     boundary: '边界',
-    boundaryHint:
-      '每类动作现在能做到哪一步。第一版只提建议，由人决定；接受率稳定后才开放直接执行。',
     action: '动作',
     level: '档位',
     acceptance: '接受率',
@@ -1060,6 +1050,7 @@ const zhCN: AppResource = {
       detailTitle: '技能详情',
     },
     sent: '直接发送 {{count}} 条',
+    applied: '直接执行 {{count}} 条',
     trust: {
       met: '数据已达标，可以让客户 Agent 直接发送。',
       notYet: '数据还没达标，暂时不能直接发送。',
@@ -1087,12 +1078,9 @@ const zhCN: AppResource = {
       requestApproval: '发起审批',
       nextStep: '下一步建议',
     },
-    levels: {
-      suggest: '需确认',
-      off: '关闭',
-      auto: '直接执行（数据达标后开放）',
-    },
-    triage: '分诊（标签和优先级）',
+    triage: '分诊（自动加标签、设优先级）',
+    triageHint:
+      'Agent 自己给新工单加标签、设优先级，每项改动写在工单的时间线上。只补人没填过的值；人改回去后，不再重设。',
     summary: '工单摘要',
     customerAgent: '客户 Agent',
     customerAgentHint:

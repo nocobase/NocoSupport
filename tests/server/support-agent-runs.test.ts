@@ -186,7 +186,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     enabled: false,
     background: '',
     model: null,
-    triage: 'suggest',
+    triage: 'auto',
     summary: 'on',
     customerAgent: 'off',
     followUp: 'suggest',
@@ -216,7 +216,7 @@ test('with the agents off a new ticket owes them nothing', async ({
   expect(await runsOf(app, await newTicket())).toEqual([]);
 });
 
-test('a new ticket is triaged on the word of whoever turned the agents on, and stays as it was', async ({
+test('a new ticket is triaged on the word of whoever turned the agents on, which sets its tags and priority', async ({
   app,
   testApp,
 }) => {
@@ -252,7 +252,7 @@ test('a new ticket is triaged on the word of whoever turned the agents on, and s
     failureCode: null,
   });
 
-  // The invented tag stops here. The answer changes nothing on the ticket yet.
+  // The invented tag stops here.
   const listed = await send(lead, 'GET', '/supportAgentRuns?pageSize=50');
   expect(listed.status).toBe(200);
   expect(
@@ -267,9 +267,10 @@ test('a new ticket is triaged on the word of whoever turned the agents on, and s
       tags: [{ id: tag.id, name: tag.name, color: 'red' }],
     },
   });
+  // Triage sets them itself; nobody is told of a change nobody needs to act on.
   const ticket = await send(lead, 'GET', `/tickets/${ticketId}`);
-  expect(ticket.body.data.priority).toBe('normal');
-  expect(ticket.body.data.tags).toEqual([]);
+  expect(ticket.body.data.priority).toBe('high');
+  expect(ticket.body.data.tags).toMatchObject([{ id: tag.id }]);
   expect(await noticesOf(app, ticketId)).toEqual([]);
 });
 
@@ -398,125 +399,7 @@ const triageAnswer = (tagIds: string[], priority = 'high') => ({
 const insightsOf = async (session: Session, ticketId: string) =>
   (await send(session, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data;
 
-test('what triage finds waits for a person, who accepts it through the ticket and is recorded as having done so', async ({
-  app,
-  testApp,
-}) => {
-  const { lead, agent, tag, newTicket, turn } = await world(testApp);
-  await turn(true);
-  const ticketId = await newTicket();
-  model.answer = triageAnswer([tag.id]);
-  await app.container.resolve(supportAgentsToken).drain(later(1));
-
-  const before = await send(agent, 'GET', `/tickets/${ticketId}`);
-  expect(before.body.data.priority).toBe('normal');
-  const insights = await insightsOf(agent, ticketId);
-  expect(insights.suggestions).toMatchObject([
-    { action: 'addTag', value: tag.id, tag: { name: tag.name } },
-    { action: 'setPriority', value: 'high', tag: null },
-  ]);
-
-  const accepted = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: before.body.data.version,
-    tagIds: [tag.id],
-    priority: 'high',
-    suggestionIds: insights.suggestions.map((row: Body) => row.id),
-  });
-  expect(accepted.status).toBe(200);
-  expect(accepted.body.data.priority).toBe('high');
-  expect(accepted.body.data.tags).toMatchObject([{ id: tag.id }]);
-  expect((await insightsOf(agent, ticketId)).suggestions).toEqual([]);
-
-  const timeline = await send(agent, 'GET', `/tickets/${ticketId}/entries`);
-  const changes = timeline.body.data.filter((entry: Body) =>
-    ['tagsChanged', 'priorityChanged'].includes(entry.action),
-  );
-  expect(changes).toHaveLength(2);
-  for (const entry of changes)
-    expect(entry).toMatchObject({
-      actorType: 'person',
-      actorId: agent.user.id,
-      viaAgent: true,
-    });
-
-  const stats = await send(lead, 'GET', '/supportAgentStats');
-  expect(
-    stats.body.data.find((row: Body) => row.action === 'setPriority').accepted,
-  ).toBeGreaterThan(0);
-});
-
-test('accepting counts only what the update carries out', async ({
-  app,
-  testApp,
-}) => {
-  const { agent, tag, newTicket, turn } = await world(testApp);
-  await turn(true);
-  const ticketId = await newTicket();
-  model.answer = triageAnswer([tag.id]);
-  await app.container.resolve(supportAgentsToken).drain(later(1));
-  const { suggestions } = await insightsOf(agent, ticketId);
-  const before = await send(agent, 'GET', `/tickets/${ticketId}`);
-
-  // Names both suggestions but carries out neither: a low priority set by hand makes that one moot, and the tag stands.
-  const saved = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: before.body.data.version,
-    priority: 'low',
-    suggestionIds: suggestions.map((row: Body) => row.id),
-  });
-  expect(saved.status).toBe(200);
-  const rows: Body[] = await app.container
-    .resolve(databaseManagerToken)
-    .connection()
-    .query.selectFrom('supportAgentSuggestions')
-    .selectAll()
-    .where('ticketId', '=', ticketId)
-    .execute();
-  expect(rows.find((row) => row.action === 'setPriority')?.status).toBe(
-    'expired',
-  );
-  expect(rows.find((row) => row.action === 'addTag')?.status).toBe('pending');
-  const timeline = await send(agent, 'GET', `/tickets/${ticketId}/entries`);
-  expect(
-    timeline.body.data.find((entry: Body) => entry.action === 'priorityChanged')
-      .viaAgent,
-  ).toBe(false);
-});
-
-test('a rejected value is not proposed again, and rejecting needs the ticket in hand', async ({
-  app,
-  testApp,
-}) => {
-  const { admin, agent, tag, newTicket, turn } = await world(testApp);
-  const outsider = await person(testApp, admin, `viewer${worlds}`, []);
-  await turn(true);
-  const ticketId = await newTicket();
-  model.answer = triageAnswer([tag.id], 'normal');
-  const service = app.container.resolve(supportAgentsToken);
-  await service.drain(later(1));
-  const [suggestion] = (await insightsOf(agent, ticketId)).suggestions;
-  const path = `/tickets/${ticketId}/agentSuggestions/${suggestion.id}/reject`;
-
-  expect((await send(outsider, 'POST', path)).status).toBe(403);
-  expect(
-    (await send(outsider, 'GET', `/tickets/${ticketId}/agentInsights`)).status,
-  ).toBe(403);
-  const rejected = await send(agent, 'POST', path);
-  expect(rejected.body.data).toEqual({ rejected: true });
-  expect((await insightsOf(agent, ticketId)).suggestions).toEqual([]);
-
-  // The customer writes, nothing was pending, so nothing is read again; a second triage still leaves the value out.
-  await app.container
-    .resolve(databaseManagerToken)
-    .connection()
-    .query.updateTable('supportAgentRuns')
-    .set({ status: 'queued', attempts: 0, nextAttemptAt: new Date(0) })
-    .where('ticketId', '=', ticketId)
-    .execute();
-  await service.drain(later(1));
-  expect((await insightsOf(agent, ticketId)).suggestions).toEqual([]);
-});
-
-test('the timeline lists each triage with what became of every proposal, for staff who may see the ticket', async ({
+test("the ticket's triages are listed for staff who may see it, each saying whether it set anything", async ({
   app,
   testApp,
   request,
@@ -534,30 +417,13 @@ test('the timeline lists each triage with what became of every proposal, for sta
 
   model.answer = triageAnswer([tag.id]);
   await app.container.resolve(supportAgentsToken).drain(later(1));
-  const { suggestions } = await insightsOf(agent, ticketId);
-  const priority = suggestions.find(
-    (row: Body) => row.action === 'setPriority',
-  );
-  const before = await send(agent, 'GET', `/tickets/${ticketId}`);
-  await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: before.body.data.version,
-    priority: 'high',
-    suggestionIds: [priority.id],
-  });
-  const tagSuggestion = suggestions.find(
-    (row: Body) => row.action === 'addTag',
-  );
-  await send(
-    agent,
-    'POST',
-    `/tickets/${ticketId}/agentSuggestions/${tagSuggestion.id}/reject`,
-  );
 
   const listed = await send(agent, 'GET', path);
   expect(listed.status).toBe(200);
   expect(listed.body.meta).toEqual({ pending: false });
   expect(listed.body.data).toHaveLength(1);
   expect(listed.body.data[0]).toMatchObject({
+    applied: true,
     priority: 'high',
     reason: '客户无法登录。',
   });
@@ -567,15 +433,15 @@ test('the timeline lists each triage with what became of every proposal, for sta
       expect.objectContaining({
         action: 'setPriority',
         value: 'high',
-        status: 'accepted',
-        decidedBy: { id: agent.user.id, name: expect.any(String) },
+        status: 'sent',
+        decidedBy: null,
       }),
       expect.objectContaining({
         action: 'addTag',
         value: tag.id,
         tag: expect.objectContaining({ id: tag.id, name: tag.name }),
-        status: 'rejected',
-        decidedBy: { id: agent.user.id, name: expect.any(String) },
+        status: 'sent',
+        decidedBy: null,
       }),
     ]),
   );
@@ -587,7 +453,7 @@ test('the timeline lists each triage with what became of every proposal, for sta
   ).toBe(404);
 });
 
-test('a customer writing again overtakes what was undecided, and triage reads the ticket afresh', async ({
+test('a customer writing again does not triage the ticket again', async ({
   app,
   testApp,
 }) => {
@@ -597,7 +463,6 @@ test('a customer writing again overtakes what was undecided, and triage reads th
   model.answer = triageAnswer([tag.id]);
   const service = app.container.resolve(supportAgentsToken);
   await service.drain(later(1));
-  expect((await insightsOf(agent, ticketId)).suggestions).toHaveLength(2);
 
   await appendEntry(app.container.resolve(databaseManagerToken).connection(), {
     ticketId,
@@ -608,16 +473,11 @@ test('a customer writing again overtakes what was undecided, and triage reads th
     content: '现在全公司都不行了。',
     customerVisible: true,
   });
-  const after = await insightsOf(agent, ticketId);
-  expect(after.suggestions).toEqual([]);
-  expect(after.triagePending).toBe(true);
-
-  model.requests.length = 0;
-  await service.drain(later(1));
-  expect(JSON.stringify(model.requests[0]?.messages)).toContain(
-    '现在全公司都不行了',
-  );
-  expect((await insightsOf(agent, ticketId)).suggestions).toHaveLength(2);
+  // Triage set the tags and priority as the ticket came in; people keep them from there.
+  expect((await insightsOf(agent, ticketId)).triagePending).toBe(false);
+  expect(
+    (await runsOf(app, ticketId)).filter((run) => run.capability === 'triage'),
+  ).toHaveLength(1);
 });
 
 test('a summary is written on the word of whoever opens the ticket, and only when it would say something new', async ({
@@ -909,7 +769,7 @@ test('with triage off a new ticket owes the agents nothing, and summaries can be
   const restored = await send(lead, 'GET', '/supportSettings/agent');
   await send(lead, 'PUT', '/supportSettings/agent', {
     version: restored.body.data.version,
-    values: { ...restored.body.data.values, triage: 'suggest', summary: 'on' },
+    values: { ...restored.body.data.values, triage: 'auto', summary: 'on' },
   });
 });
 
@@ -2310,7 +2170,7 @@ test('a request only an approval grants is prepared for the owner to start, and 
   });
 });
 
-test('an accepted suggestion keeps where it came from, one settled since is refused, and a customer message expires what waits', async ({
+test("triage sets the tags and priority itself, on the timeline as the agent's, and leaves alone what a person took back", async ({
   app,
   testApp,
 }) => {
@@ -2319,76 +2179,89 @@ test('an accepted suggestion keeps where it came from, one settled since is refu
   await setAsideOtherRuns(app);
   const ticketId = await newTicket();
   const service = app.container.resolve(supportAgentsToken);
+  const before = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(before.priority).toBe('normal');
   model.answer = triageAnswer([tag.id]);
   await service.drain(later(1));
-  const insights = await insightsOf(agent, ticketId);
-  const tagSuggestion = insights.suggestions.find(
-    (row: Body) => row.action === 'addTag',
-  );
-  let ticket = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
-  const accepted = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: ticket.version,
-    tagIds: [tag.id],
-    suggestionIds: [tagSuggestion.id],
-  });
-  expect(accepted.status).toBe(200);
+
+  const ticket = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(ticket.priority).toBe('high');
+  expect(ticket.tags).toMatchObject([{ id: tag.id }]);
+  expect(ticket.version).toBe(before.version + 1);
+  // The timeline holds each change as the agent's, with what started it; the triage has no line of its own.
   const timeline = (await send(agent, 'GET', `/tickets/${ticketId}/entries`))
     .body.data;
-  expect(
-    timeline.find((entry: Body) => entry.action === 'tagsChanged'),
-  ).toMatchObject({
-    trigger: 'ticketCreated',
-    authorizedBy: { id: lead.user.id },
-  });
-  // A second ticket: a manual edit invalidates an old page's suggestion, even with a fresh ticket version.
-  const other = await newTicket();
-  await service.drain(later(1));
-  const old = (await insightsOf(agent, other)).suggestions.find(
-    (row: Body) => row.action === 'setPriority',
+  const changes = timeline.filter((entry: Body) =>
+    ['tagsChanged', 'priorityChanged'].includes(entry.action),
   );
-  ticket = (await send(agent, 'GET', `/tickets/${other}`)).body.data;
-  const manual = await send(agent, 'PATCH', `/tickets/${other}`, {
-    version: ticket.version,
-    priority: 'urgent',
-  });
-  const stale = await send(agent, 'PATCH', `/tickets/${other}`, {
-    version: manual.body.data.version,
-    priority: old.value,
-    suggestionIds: [old.id],
-  });
-  expect(stale.status).toBe(409);
-  expect(stale.body.error.reason).toBe('SUGGESTION_SETTLED');
-  expect(
-    (await send(agent, 'GET', `/tickets/${other}`)).body.data.priority,
-  ).toBe('urgent');
-  // Customer messages invalidate pending field suggestions and requeue triage with their trigger.
-  const fresh = await newTicket();
-  await service.drain(later(1));
-  const pending = (await insightsOf(agent, fresh)).suggestions.find(
-    (row: Body) => row.action === 'setPriority',
-  );
-  const database = app.container.resolve(databaseManagerToken);
-  await database.transaction((tx) =>
-    appendEntry(tx, {
-      ticketId: fresh,
-      at: new Date(),
-      type: 'customerMessage',
-      actorType: 'customer',
+  expect(changes).toHaveLength(2);
+  for (const entry of changes)
+    expect(entry).toMatchObject({
+      actorType: 'agent',
       actorId: null,
-      content: 'More detail',
-      customerVisible: true,
-    }),
-  );
-  const rows = await database
-    .connection()
-    .query.selectFrom('supportAgentSuggestions')
-    .select(['id', 'status'])
-    .where('id', '=', pending.id)
+      viaAgent: true,
+      trigger: 'ticketCreated',
+      authorizedBy: { id: lead.user.id },
+    });
+  const triages = (
+    await send(agent, 'GET', `/tickets/${ticketId}/agentTriages`)
+  ).body.data;
+  expect(triages).toMatchObject([
+    {
+      applied: true,
+      suggestions: [
+        { action: 'addTag', status: 'sent' },
+        { action: 'setPriority', status: 'sent' },
+      ],
+    },
+  ]);
+
+  // A person takes the tag off and sets another priority: both count as turned down.
+  const undone = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
+    version: ticket.version,
+    tagIds: [],
+    priority: 'low',
+  });
+  expect(undone.status).toBe(200);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const rows = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['action', 'status', 'decidedById'])
+    .where('ticketId', '=', ticketId)
+    .orderBy('id')
     .execute();
-  expect(rows[0].status).toBe('expired');
-  expect(
-    (await runsOf(app, fresh)).some((run) => run.trigger === 'customerMessage'),
-  ).toBe(true);
+  expect(rows).toMatchObject([
+    { action: 'addTag', status: 'rejected', decidedById: agent.user.id },
+    { action: 'setPriority', status: 'rejected', decidedById: agent.user.id },
+  ]);
+
+  // Triage runs again and judges the same: it sets neither again.
+  const first = (await runsOf(app, ticketId)).find(
+    (run) => run.capability === 'triage',
+  )!;
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: `z${randomUUID().slice(0, 34)}`,
+      capability: 'triage',
+      ticketId,
+      status: 'queued',
+      settingVersion: first.settingVersion,
+      authorizedById: first.authorizedById,
+      trigger: 'person',
+      attempts: 0,
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+    })
+    .execute();
+  await service.drain(later(2));
+  const after = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
+  expect(after.priority).toBe('low');
+  expect(after.tags).toEqual([]);
+  const again = (await send(agent, 'GET', `/tickets/${ticketId}/agentTriages`))
+    .body.data;
+  expect(again).toHaveLength(2);
+  expect(again.at(-1)).toMatchObject({ applied: false, suggestions: [] });
 });
 
 test('process endpoints enforce ticket visibility, binding and customer test isolation', async ({

@@ -119,10 +119,6 @@ export function NextSteps({
       askComposer(ticket.id, { mode: 'reply', action: 'wait' });
     if (action.kind === 'resolve')
       askComposer(ticket.id, { mode: 'reply', action: 'done' });
-    if (action.kind === 'triage')
-      document
-        .querySelector('[data-triage-waiting]')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   // Those that open a page over the ticket go there as a link, so the address says where they are.
   const linkOf = (action: NextStepAction) =>

@@ -62,8 +62,17 @@ export const AgentSettings = z.strictObject({
       model: z.string().min(1).max(255),
     })
     .nullable(),
-  /** The boundary: whether triage proposes tags and a priority for a person to decide, or does nothing. */
-  triage: z.enum(['suggest', 'off']).default('suggest'),
+  /**
+   * Whether triage sets a new ticket's tags and priority, itself: each change is written on the timeline as the
+   * agent's and a person is free to take it back. It has no level that waits for a person; a record saved while it
+   * had one (`suggest`) reads as on.
+   */
+  triage: z
+    .preprocess(
+      (value) => (value === 'suggest' ? 'auto' : value),
+      z.enum(['auto', 'off']),
+    )
+    .default('auto'),
   /** Whether a ticket's page offers a summary of it. */
   summary: z.enum(['on', 'off']).default('on'),
   /**
@@ -213,7 +222,7 @@ export const SETTINGS = {
     defaults: {
       enabled: false,
       model: null,
-      triage: 'suggest',
+      triage: 'auto',
       summary: 'on',
       customerAgent: 'off',
       followUp: 'suggest',

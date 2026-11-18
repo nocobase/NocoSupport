@@ -901,42 +901,55 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     staffName('agentA'),
     staffName('supervisor'),
   ]);
-  // A ticket as its customer submitted it carries each triage real runs found on it as it stood: each customer message
-  // left the one before expired, and the last waits for a person.
+  // A ticket as its customer submitted it was triaged as it came in: the agent set its priority and tags itself, and
+  // the timeline holds those changes as the agent's.
   const triaged = zhCN.tickets.find((one) => one.key === 'udiUpload')!;
   const triagedRow = listed.body.data.find(
     (t: Body) => t.title === triaged.title,
+  );
+  const [triage] = triaged.triages!;
+  const tagName = (key: string) =>
+    zhCN.tags.find((tag) => tag.key === key)!.name;
+  const triagedTicket = (
+    await send(demoLead, 'GET', `/tickets/${triagedRow.id}`)
+  ).body.data;
+  expect(triagedTicket.priority).toBe(triage.priority);
+  expect(triagedTicket.tags.map((tag: Body) => tag.name).sort()).toEqual(
+    triage.tags.map(tagName).sort(),
   );
   const triages = await send(
     demoLead,
     'GET',
     `/tickets/${triagedRow.id}/agentTriages`,
   );
-  const tagName = (key: string) =>
-    zhCN.tags.find((tag) => tag.key === key)!.name;
   expect(
-    triages.body.data.map((triage: Body) => ({
-      priority: triage.priority,
-      reason: triage.reason,
-      suggestions: triage.suggestions.map((one: Body) => [
-        one.action === 'addTag' ? one.tag.name : one.value,
-        one.status,
+    triages.body.data.map((one: Body) => ({
+      applied: one.applied,
+      priority: one.priority,
+      reason: one.reason,
+      suggestions: one.suggestions.map((item: Body) => [
+        item.action === 'addTag' ? item.tag.name : item.value,
+        item.status,
       ]),
     })),
-  ).toEqual(
-    triaged.triages!.map((triage, index) => {
-      const status =
-        index === triaged.triages!.length - 1 ? 'pending' : 'expired';
-      return {
-        priority: triage.priority,
-        reason: triage.reason,
-        suggestions: [
-          ...triage.tags.map((key) => [tagName(key), status]),
-          [triage.priority, status],
-        ],
-      };
-    }),
-  );
+  ).toEqual([
+    {
+      applied: true,
+      priority: triage.priority,
+      reason: triage.reason,
+      suggestions: [
+        ...triage.tags.map((key) => [tagName(key), 'sent']),
+        [triage.priority, 'sent'],
+      ],
+    },
+  ]);
+  const triagedEntries = (
+    await send(demoLead, 'GET', `/tickets/${triagedRow.id}/entries`)
+  ).body.data.filter((entry: Body) => entry.actorType === 'agent');
+  expect(triagedEntries.map((entry: Body) => entry.action).sort()).toEqual([
+    'priorityChanged',
+    'tagsChanged',
+  ]);
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(
     demoLead,

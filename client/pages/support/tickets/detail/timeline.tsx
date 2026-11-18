@@ -439,7 +439,8 @@ function EntryItem({
             </TitleChange>
             {entry.agentExecutionId
               ? ` ${t('ticketAgent.viaAssistant')}`
-              : entry.viaAgent
+              : // The agent's own change is named by its actor; a person's, taken from its proposal, says so.
+                entry.viaAgent && entry.actorType !== 'agent'
                 ? ` ${t('tickets.activity.viaAgent')}`
                 : ''}
             <RelativeTime

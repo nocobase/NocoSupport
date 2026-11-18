@@ -40,13 +40,13 @@ import { LINEAR_NOT_FOUND } from '../../providers/support-linear/gateway.js';
 import { LINEAR_PLATFORM } from '../../providers/support-linear/service.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import { writeTriageSuggestions } from '../agent-runs.js';
 import { createApproval, submitApproval } from '../approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
+import { applyTriage } from '../triage-apply.js';
 import {
   slaPolicyOfRow,
   slaRecordOf,
@@ -1711,10 +1711,11 @@ async function createDemoTicket(
 }
 
 /**
- * A triage that ran on a demo ticket, as a finished run with what it proposed waiting for a person: through the same
- * write a real run's suggestions go through, so what the ticket already has is left out and what the run before it
- * proposed, still undecided, expires. On the word of whoever turned the agents on, as a real run is. Written after the
- * story's steps, since a customer message written through the domain would queue a real triage on a demo ticket.
+ * A triage that ran on a demo ticket, as a finished run that set the ticket's tags and priority itself: through the
+ * same write a real run's result goes through (`applyTriage`), so the timeline holds the agent's changes with the
+ * run behind them and what the ticket already has is left out. On the word of whoever turned the agents on, as a
+ * real run is. Written after the story's steps, since a customer message written through the domain would queue a
+ * real triage on a demo ticket.
  */
 async function recordTriage(
   connection: DatabaseConnection,
@@ -1740,13 +1741,24 @@ async function recordTriage(
       skillVersion: 'v1',
       attempts: 1,
       nextAttemptAt: at,
+      trigger: 'ticketCreated',
       result: JSON.stringify(result),
       createdAt: at,
       startedAt: at,
       finishedAt: at,
     })
     .execute();
-  await writeTriageSuggestions(connection, { id: runId, ticketId }, result, at);
+  const applied = await applyTriage(
+    connection,
+    { id: runId, ticketId },
+    result,
+    at,
+  );
+  await connection.query
+    .updateTable('supportAgentRuns')
+    .set({ result: JSON.stringify({ ...result, applied }) })
+    .where('id', '=', runId)
+    .execute();
 }
 
 /** One step of a ticket's story, written as the entries route and the lifecycle routes write it. */

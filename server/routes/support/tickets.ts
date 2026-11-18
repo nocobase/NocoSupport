@@ -24,8 +24,7 @@ import { z } from 'zod';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import {
   settleDraftOnReply,
-  suggestionSettled,
-  settleSuggestionsOnUpdate,
+  settleTriageTakenBack,
 } from '../../support/agent-runs.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { writeTicketEntry } from '../../support/ticket-reply.js';
@@ -869,7 +868,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         ),
         '409': apiErrorResponse(
           409,
-          'A suggestion was settled (`SUGGESTION_SETTLED`), or someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
+          'Someone changed the ticket since it was read (`RECORD_CHANGED`); `metadata.record` is the latest version.',
         ),
       },
     }),
@@ -914,18 +913,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               .findOne({ filter: { id: ticketId } })) ?? current,
           ),
         );
-      if (input.suggestionIds?.length) {
-        const pending = await database
-          .connection()
-          .query.selectFrom('supportAgentSuggestions')
-          .select('id')
-          .where('ticketId', '=', ticketId)
-          .where('id', 'in', input.suggestionIds)
-          .where('status', '=', 'pending')
-          .execute();
-        if (pending.length !== new Set(input.suggestionIds).size)
-          throw suggestionSettled();
-      }
       if (Number(current.lifecycleVersion) !== input.version)
         throw await stale();
 
@@ -1056,12 +1043,14 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           });
         }
 
+        let removedTagIds: string[] = [];
         if (input.tagIds !== undefined) {
           const before = await tagIdsOf(connection, ticketId);
           const after = [...new Set(input.tagIds)];
           if (!sameIds(before, after)) {
             await checkTags(connection, after, before);
             const removed = before.filter((id) => !after.includes(id));
+            removedTagIds = removed;
             if (removed.length)
               await connection.query
                 .deleteFrom('ticketTags')
@@ -1111,13 +1100,15 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
-        const { runId } = await settleSuggestionsOnUpdate(
+        // Taking back what triage set turns it down, so it is not set again.
+        await settleTriageTakenBack(
           connection,
           ticketId,
           {
-            suggestionIds: input.suggestionIds ?? [],
-            ...(input.tagIds ? { tagIds: input.tagIds } : {}),
-            ...(input.priority ? { priority: input.priority } : {}),
+            removedTagIds,
+            ...(values.priority !== undefined
+              ? { priorityBefore: str(row.priority) }
+              : {}),
           },
           me,
           now,
@@ -1142,11 +1133,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             type: 'activity',
             actorType: 'person',
             actorId: me,
-            agentRunId:
-              activity.action === 'tagsChanged' ||
-              activity.action === 'priorityChanged'
-                ? runId
-                : null,
             ...activity,
           });
         return 'saved' as const;

@@ -1,5 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Entry, TagRef } from '../types.js';
 
@@ -28,64 +28,11 @@ export interface Triage {
   readonly trigger?: string | null;
   readonly authorizedBy?: { readonly id: string; readonly name: string } | null;
   readonly at: string;
+  /** It set the tags and priority itself: the timeline's entries are its record. Absent from an older server. */
+  readonly applied?: boolean;
   readonly priority: string | null;
   readonly reason: string;
   readonly suggestions: readonly TriageSuggestion[];
-}
-
-const listeners = new Set<(ticketId: string) => void>();
-
-/**
- * Says that a ticket's suggestions were decided, so the Agent card and the timeline, which each offer them, read them
- * again: whichever a person used, the other shows what became of them.
- */
-export function suggestionsChanged(ticketId: string): void {
-  for (const listener of [...listeners]) listener(ticketId);
-}
-
-/** Calls `onChange` whenever this ticket's suggestions were decided, here or in the other place that offers them. */
-export function useSuggestionsChanged(
-  ticketId: string,
-  onChange: () => void,
-): void {
-  const latestRef = useRef(onChange);
-  useEffect(() => {
-    latestRef.current = onChange;
-  });
-  useEffect(() => {
-    const listener = (id: string) => {
-      if (id === ticketId) latestRef.current();
-    };
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, [ticketId]);
-}
-
-/**
- * What accepting suggestions writes: the ticket's ordinary update carrying them out, with their ids, so it counts as
- * accepting them (`settleSuggestionsOnUpdate`). Tags are added to those the ticket has.
- */
-export function acceptedValues(
-  tags: readonly { readonly id: string }[],
-  chosen: readonly {
-    readonly id: string;
-    readonly action: string;
-    readonly value: string;
-  }[],
-): Record<string, unknown> {
-  const tagIds = chosen.flatMap((item) =>
-    item.action === 'addTag' ? [item.value] : [],
-  );
-  const priority = chosen.find((item) => item.action === 'setPriority');
-  return {
-    suggestionIds: chosen.map((item) => item.id),
-    ...(tagIds.length
-      ? { tagIds: [...tags.map((tag) => tag.id), ...tagIds] }
-      : {}),
-    ...(priority ? { priority: priority.value } : {}),
-  };
 }
 
 /**
@@ -102,9 +49,6 @@ export function useTriages(
     readonly pending: boolean;
     readonly reads: number;
   }>({ triages: [], pending: false, reads: 0 });
-  useSuggestionsChanged(ticketId, () =>
-    setState((current) => ({ ...current, reads: current.reads + 1 })),
-  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,7 +62,8 @@ export function useTriages(
           if (controller.signal.aborted) return;
           setState((current) => ({
             ...current,
-            triages: body.data,
+            // One the agent carried out itself is told by the changes it wrote on the timeline, not by a line of its own.
+            triages: body.data.filter((triage) => !triage.applied),
             pending: body.meta.pending,
           }));
         },

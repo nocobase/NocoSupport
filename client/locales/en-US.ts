@@ -882,17 +882,10 @@ const enUS = {
     retry: 'Retry',
     thinking: 'Reading this ticket…',
     suggestions: 'Suggestions',
-    addTag: 'Add tag',
-    setPriority: 'Set priority',
-    accept: 'Accept',
     reject: 'Reject',
-    acceptAll: 'Accept all',
     triage: {
       line: 'Agent triage suggested {{items}}',
       lineAll: 'Agent triage ({{outcome}}) suggested {{items}}',
-      title: 'Triage suggestions',
-      priorityRow: 'Priority:',
-      tagsRow: 'Tags:',
       none: 'Agent triage: nothing new to suggest',
       noneWithPriority:
         'Agent triage judged the priority {{priority}}, nothing new to suggest',
@@ -912,8 +905,6 @@ const enUS = {
         expired: 'expired',
       },
     },
-    settled:
-      'Someone already decided this, or a newer message made it out of date.',
     stale: 'Out of date',
     staleHint: 'Written before the latest timeline entries',
     viaAssistant: '(by the ticket assistant)',
@@ -1113,8 +1104,6 @@ const enUS = {
     manageModels: 'Manage model services',
     modelRequired: 'Choose a model before turning the agent on.',
     boundary: 'Boundary',
-    boundaryHint:
-      'How far each kind of action may go now. For now it only proposes and a person decides; acting directly opens once acceptance holds up.',
     action: 'Action',
     level: 'Level',
     acceptance: 'Acceptance',
@@ -1124,6 +1113,7 @@ const enUS = {
       detailTitle: 'Skill',
     },
     sent: '{{count}} sent directly',
+    applied: '{{count}} set directly',
     trust: {
       met: 'The figures are there: the customer agent may send directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
@@ -1153,12 +1143,9 @@ const enUS = {
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
     },
-    levels: {
-      suggest: 'Needs confirmation',
-      off: 'Off',
-      auto: 'Act directly (opens once the data supports it)',
-    },
-    triage: 'Triage (tags and priority)',
+    triage: 'Triage (sets tags and priority)',
+    triageHint:
+      'The agent adds tags to a new ticket and sets its priority itself, each change written on the ticket’s timeline. It fills only what nobody has set, and does not set again what a person took back.',
     summary: 'Ticket summary',
     customerAgent: 'Customer agent',
     customerAgentHint:

@@ -127,6 +127,24 @@ it('asks for a model before the agent can be turned on, and says where ticket co
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
 });
 
+it('turns triage on or off with one switch, saying that it sets tags and priority itself', async () => {
+  const api = settingsApi({ triage: 'auto' });
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  const triage = await screen.findByRole('switch', { name: copy.triage });
+  expect(triage.getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText(copy.triageHint)).toBeTruthy();
+  const user = userEvent.setup();
+  await user.click(triage);
+  await user.click(
+    card(copy.sections.team).getByRole('button', { name: copy.save }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(([call]) => call.method === 'PUT')?.[0].json,
+    ).toMatchObject({ values: { triage: 'off' } }),
+  );
+});
+
 it('saves the switch with the model and the version it read', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const api = settingsApi({

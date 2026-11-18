@@ -1681,7 +1681,7 @@ const content: DemoContent = {
       title: '上报 UDI 追溯数据的工作流今天一直签名校验失败，下班前必须报送',
       description:
         '我们用工作流调用监管平台接口上报本周的 UDI 数据，执行记录里只返回一个错误码 SIGN_VERIFY_FAILED，自动重试了三次都一样。昨天还是好的，今天早上我们在监管平台换过一次证书。这是监管要求的定期报送，不能延期。',
-      // As the customer submitted it: nobody has set its priority or tags yet, and triage's proposal waits for a person.
+      // As the customer submitted it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
       tags: [],
@@ -1705,8 +1705,8 @@ const content: DemoContent = {
           text: '监管平台 17 点截止，麻烦优先处理。',
         },
       ],
-      // What real runs of the shipped triage skill found on this ticket as it stood each time (deepseek-flash,
-      // 2026-11-08): when it came in, and after the deadline, the last waiting for a person.
+      // What a real run of the shipped triage skill found on this ticket when it came in (deepseek-flash,
+      // 2026-11-08), set on it by the agent itself: triage runs once, as the ticket is created.
       triages: [
         {
           at: 0.005,
@@ -1714,14 +1714,6 @@ const content: DemoContent = {
           tags: ['workflow', 'datasource'],
           reason:
             '客户说“我们用工作流调用监管平台接口上报本周的 UDI 数据”，执行只返回 SIGN_VERIFY_FAILED 且重试无效，且这是监管要求、不能延期的定期报送。',
-          model: 'deepseek/deepseek-flash',
-        },
-        {
-          at: 0.385,
-          priority: 'high',
-          tags: ['workflow', 'datasource'],
-          reason:
-            '客户称工作流调用监管平台接口上报 UDI 数据持续返回 SIGN_VERIFY_FAILED，且监管平台 17 点截止、不能延期，属于重要报送流程故障且无可用绕过方式。',
           model: 'deepseek/deepseek-flash',
         },
       ],

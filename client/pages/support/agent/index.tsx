@@ -46,7 +46,8 @@ interface Setting {
     /** What the team's agents should know of the company, products and policies; absent from an older server. */
     readonly background?: string;
     readonly model: ModelRef | null;
-    readonly triage: 'suggest' | 'off';
+    /** On, it sets a new ticket's tags and priority itself. A server from before that may still say `suggest`. */
+    readonly triage: 'auto' | 'suggest' | 'off';
     readonly summary: 'on' | 'off';
     readonly customerAgent: CustomerLevel;
     readonly followUp: 'suggest' | 'off';
@@ -469,42 +470,14 @@ function Form({
         hint={t('agentSettings.sections.teamHint')}
       >
         <FieldGroup className={twoColumnFields}>
-          <Field>
-            <FieldLabel htmlFor='agent-triage'>
-              {t('agentSettings.triage')}
-            </FieldLabel>
-            <Select
-              value={triage}
-              disabled={!editable}
-              items={{
-                suggest: t('agentSettings.levels.suggest'),
-                off: t('agentSettings.levels.off'),
-              }}
-              onValueChange={(value) => {
-                if (value === 'suggest' || value === 'off') setTriage(value);
-              }}
-            >
-              <SelectTrigger id='agent-triage' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value='suggest'>
-                    {t('agentSettings.levels.suggest')}
-                  </SelectItem>
-                  <SelectItem value='auto' disabled>
-                    {t('agentSettings.levels.auto')}
-                  </SelectItem>
-                  <SelectItem value='off'>
-                    {t('agentSettings.levels.off')}
-                  </SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              {t('agentSettings.boundaryHint')}
-            </FieldDescription>
-          </Field>
+          <SwitchField
+            id='agent-triage'
+            label={t('agentSettings.triage')}
+            hint={t('agentSettings.triageHint')}
+            checked={triage !== 'off'}
+            disabled={!editable}
+            onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
+          />
           <SwitchField
             id='agent-summary'
             label={t('agentSettings.summary')}
@@ -683,7 +656,13 @@ function Form({
                       )}`
                     : t('agentSettings.noDecisions')}
                   {row.sent
-                    ? ` · ${t('agentSettings.sent', { count: row.sent })}`
+                    ? ` · ${t(
+                        // A reply is sent; a tag or a priority is set.
+                        row.action === 'customerReply'
+                          ? 'agentSettings.sent'
+                          : 'agentSettings.applied',
+                        { count: row.sent },
+                      )}`
                     : null}
                 </dd>
               </div>

@@ -20,7 +20,6 @@ import {
   viewableTicket,
   ticketPolicy,
 } from '../../routes/support/ticket-access.js';
-import { settleSuggestionsOnUpdate } from '../../support/agent-runs.js';
 import {
   EXTERNAL_SPACE,
   HELP_SPACE,
@@ -402,13 +401,6 @@ export function configureAssistant(
                 .values({ id: randomUUID(), ticketId, tagId, createdAt: now })
                 .execute();
             const after = [...before, ...added];
-            await settleSuggestionsOnUpdate(
-              tx,
-              ticketId,
-              { suggestionIds: [], tagIds: after },
-              context.user.id,
-              now,
-            );
             const entry = await appendEntry(tx, {
               ticketId,
               at: now,

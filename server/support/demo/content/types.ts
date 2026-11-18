@@ -183,16 +183,14 @@ export interface DemoTicket {
    */
   readonly claimedBy?: StaffKey;
   /**
-   * Each triage that ran on it, in order, as real runs of the shipped skill found them on the ticket as it stood then:
-   * the first just after it came in, another after each customer message that found the last one undecided. Each
-   * leaves the one before it expired, as a real run does; the last waits for a person. Its proposals are only what the
-   * ticket does not already have.
+   * The triage that ran on it as it came in, as a real run of the shipped skill found it: the agent sets the tags and
+   * priority itself, and the timeline holds those changes. It sets only what the ticket does not already have.
    */
   readonly triages?: readonly DemoTriage[];
 }
 
 export interface DemoTriage {
-  /** Hours after the ticket was created, just after the customer message it read last. */
+  /** Hours after the ticket was created. */
   readonly at: number;
   readonly priority: Priority;
   /** Tag keys. */

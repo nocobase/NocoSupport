@@ -10,7 +10,6 @@ import {
   recordNotices,
   ticketLabel,
 } from './inbox.js';
-import { ApiError } from '@nocobase/app-server/router';
 import type { AgentTrigger } from './ai-values.js';
 import { readSetting } from './settings.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
@@ -66,8 +65,6 @@ export const REPLY_ACTIONS = [
   'customerReply',
   'followUpReply',
 ] as const satisfies readonly AgentAction[];
-/** What a person decides on the ticket's side column, against the reply drafts they decide in the composer. */
-const FIELD_ACTIONS: readonly AgentAction[] = ['addTag', 'setPriority'];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
 
 export const SUGGESTION_STATUSES = [
@@ -76,8 +73,9 @@ export const SUGGESTION_STATUSES = [
   'edited',
   'rejected',
   'expired',
-  // A reply the customer agent sent itself. It stands until a person marks it wrong or the customer asks for a person,
-  // either of which makes it `rejected`.
+  // What the agent carried out itself: a reply the customer agent sent, or a tag or priority triage set. A reply
+  // stands until a person marks it wrong or the customer asks for a person; a tag or priority until a person takes it
+  // back. Either makes it `rejected`.
   'sent',
 ] as const;
 export type SuggestionStatus = (typeof SUGGESTION_STATUSES)[number];
@@ -303,8 +301,8 @@ export async function queueTranslationAgain(
 }
 
 /**
- * The customer wrote again: what was proposed was proposed without it, so it no longer stands, and triage reads the
- * ticket afresh. Only a ticket with something undecided is read again, so an ordinary conversation costs nothing.
+ * The customer wrote again: what was prepared for them was prepared without it, so it no longer stands. Triage is
+ * not asked again: it set the ticket's tags and priority as the ticket came in, and people keep them from there.
  */
 export async function reconsiderAfterCustomerMessage(
   connection: DatabaseConnection,
@@ -316,15 +314,6 @@ export async function reconsiderAfterCustomerMessage(
   await contained(connection, ticketId, async (savepoint) => {
     if (entryId && options.translate !== false)
       await queueTranslation(savepoint, ticketId, entryId, now);
-    const { updatedCount } = await savepoint.query
-      .updateTable('supportAgentSuggestions')
-      .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
-      .where('ticketId', '=', ticketId)
-      .where('status', '=', 'pending')
-      .where('action', 'in', [...FIELD_ACTIONS])
-      .execute();
-    if (updatedCount)
-      await queueTriage(savepoint, ticketId, now, 'customerMessage');
     // A reply prepared before this message answers the wrong thing.
     await savepoint.query
       .updateTable('supportAgentSuggestions')
@@ -370,25 +359,29 @@ export async function writeNextSteps(
       .execute();
 }
 
+/** What a triage proposes for a ticket's fields. */
+export interface TriageProposal {
+  readonly action: 'addTag' | 'setPriority';
+  readonly value: string;
+}
+
 /**
- * Records what a triage found as suggestions, leaving out what the ticket already has, what a person has already
- * rejected on this ticket, and a priority a person has already set by hand. Replaces what was still undecided.
+ * What a triage's result would set on its ticket, leaving out what the ticket already has, what a person has turned
+ * down on this ticket (a value the agent set and they took back), and a priority a person has already set by hand.
+ * Null when the result is itself overtaken: the customer has written since it read the ticket.
  */
-export async function writeTriageSuggestions(
+export async function triageProposals(
   connection: DatabaseConnection,
   run: {
-    readonly id: string;
     readonly ticketId: string;
     readonly sourceEntryId?: string | null;
   },
   result: {
     readonly tagIds: readonly string[];
     readonly priority: string;
-    readonly reason: string;
   },
-  now: Date,
-): Promise<void> {
-  const { id: runId, ticketId } = run;
+): Promise<TriageProposal[] | null> {
+  const { ticketId } = run;
   const ticket = await connection.query
     .selectFrom('tickets')
     .select(['priority'])
@@ -404,19 +397,12 @@ export async function writeTriageSuggestions(
     ])
     .where('id', '=', ticketId)
     .executeTakeFirst();
-  if (!ticket) return;
+  if (!ticket) return null;
   if (
     'sourceEntryId' in run &&
     str(run.sourceEntryId) !== str(ticket.latestCustomerEntryId)
   )
-    return;
-  await connection.query
-    .updateTable('supportAgentSuggestions')
-    .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
-    .where('ticketId', '=', ticketId)
-    .where('status', '=', 'pending')
-    .where('action', 'in', [...FIELD_ACTIONS])
-    .execute();
+    return null;
   const [tags, rejected, setByHand] = await Promise.all([
     connection.query
       .selectFrom('ticketTags')
@@ -441,7 +427,7 @@ export async function writeTriageSuggestions(
   const has = new Set(tags.map((tag) => str(tag.tagId)));
   const refused = (action: AgentAction, value: string) =>
     rejected.some((row) => row.action === action && row.value === value);
-  const wanted: { action: AgentAction; value: string }[] = [
+  return [
     ...result.tagIds
       .filter((id) => !has.has(id) && !refused('addTag', id))
       .map((value) => ({ action: 'addTag' as const, value })),
@@ -451,82 +437,70 @@ export async function writeTriageSuggestions(
       ? [{ action: 'setPriority' as const, value: result.priority }]
       : []),
   ];
-  for (const { action, value } of wanted)
+}
+
+/** Records what a triage set on its ticket, each as the agent's own doing (`sent`), decided when it was done. */
+export async function recordTriageProposals(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  proposals: readonly TriageProposal[],
+  reason: string,
+  now: Date,
+): Promise<void> {
+  for (const { action, value } of proposals)
     await connection.query
       .insertInto('supportAgentSuggestions')
       .values({
         id: sortableId(),
-        runId,
-        ticketId,
+        runId: run.id,
+        ticketId: run.ticketId,
         action,
         value,
-        reason: result.reason,
-        status: 'pending' satisfies SuggestionStatus,
+        reason,
+        status: 'sent' satisfies SuggestionStatus,
+        decidedAt: now,
         createdAt: now,
       })
       .execute();
 }
 
 /**
- * Settles what an update of a ticket means for what was suggested. Suggestions it names and carries out are accepted, and
- * the run behind them answered for the timeline. Anything else it changes by hand makes a suggestion for that field moot.
+ * A person taking back what triage set on a ticket, a tag off or the priority moved away, turns that down: it counts
+ * against the agent in the acceptance figures, and triage does not set it again (`triageProposals`).
  */
-export async function settleSuggestionsOnUpdate(
+export async function settleTriageTakenBack(
   connection: DatabaseConnection,
   ticketId: string,
   update: {
-    readonly suggestionIds: readonly string[];
-    readonly tagIds?: readonly string[];
-    readonly priority?: string;
+    /** Tags the update takes off the ticket, and the priority it moves away from. */
+    readonly removedTagIds?: readonly string[];
+    readonly priorityBefore?: string;
   },
   actorId: string,
   now: Date,
-): Promise<{ readonly runId: string | null }> {
-  const pending = await connection.query
-    .selectFrom('supportAgentSuggestions')
-    .select(['id', 'runId', 'action', 'value'])
-    .where('ticketId', '=', ticketId)
-    .where('status', '=', 'pending')
-    .where('action', 'in', [...FIELD_ACTIONS])
-    .execute();
-  if (update.suggestionIds.some((id) => !pending.some((row) => row.id === id)))
-    throw suggestionSettled();
-  const carriedOut = (row: Record<string, unknown>) =>
-    row.action === 'addTag'
-      ? update.tagIds?.includes(str(row.value))
-      : update.priority === row.value;
-  const accepted = pending.filter(
-    (row) => update.suggestionIds.includes(str(row.id)) && carriedOut(row),
-  );
-  const moot = pending.filter(
-    (row) =>
-      !accepted.includes(row) &&
-      (row.action === 'addTag'
-        ? update.tagIds?.includes(str(row.value))
-        : update.priority !== undefined),
-  );
-  const settle = async (
-    rows: readonly Record<string, unknown>[],
-    status: SuggestionStatus,
-    decidedById: string | null,
-  ) => {
-    if (!rows.length) return;
-    const result = await connection.query
+): Promise<void> {
+  const undone = [
+    ...(update.removedTagIds ?? []).map((value) => ({
+      action: 'addTag' as const,
+      value,
+    })),
+    ...(update.priorityBefore !== undefined
+      ? [{ action: 'setPriority' as const, value: update.priorityBefore }]
+      : []),
+  ];
+  for (const { action, value } of undone)
+    await connection.query
       .updateTable('supportAgentSuggestions')
-      .set({ status, decidedById, decidedAt: now })
-      .where(
-        'id',
-        'in',
-        rows.map((row) => str(row.id)),
-      )
-      .where('status', '=', 'pending')
+      .set({
+        status: 'rejected' satisfies SuggestionStatus,
+        decidedById: actorId,
+        decidedAt: now,
+      })
+      .where('ticketId', '=', ticketId)
+      .where('status', '=', 'sent' satisfies SuggestionStatus)
+      .where('action', '=', action)
+      .where('value', '=', value)
       .execute();
-    if (status === 'accepted' && result.updatedCount !== rows.length)
-      throw suggestionSettled();
-  };
-  await settle(accepted, 'accepted', actorId);
-  await settle(moot, 'expired', null);
-  return { runId: accepted.length ? str(accepted[0]?.runId) : null };
 }
 
 /** Records a finished draft as waiting for the person who asked, and what it could not answer as a gap to fill. */
@@ -1245,11 +1219,3 @@ export async function writeInsightOutcome(
     ),
   );
 }
-
-export const suggestionSettled = () =>
-  new ApiError({
-    status: 'ABORTED',
-    domain: 'support',
-    reason: 'SUGGESTION_SETTLED',
-    message: 'This suggestion is no longer pending.',
-  });

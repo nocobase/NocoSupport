@@ -21,7 +21,6 @@ import {
   writeInsightOutcome,
   writeReviewOutcome,
   writeNextSteps,
-  writeTriageSuggestions,
   type AgentAction,
   type AgentRunStatus,
   type HeldReason,
@@ -34,6 +33,7 @@ import {
   ticketLabel,
 } from '../../support/inbox.js';
 import { readSetting, type AgentSettings } from '../../support/settings.js';
+import { applyTriage } from '../../support/triage-apply.js';
 import {
   writeTicketEntry,
   type ReplyMail,
@@ -1185,13 +1185,14 @@ export class SupportAgentService {
           text,
           subject.tags.map((tag) => str(tag.id)),
         );
-        await this.finish(id, 'succeeded', null, result, tx);
-        await writeTriageSuggestions(
+        // Carried out by the agent itself: the timeline's entries are its record, not a triage line.
+        const applied = await applyTriage(
           tx,
           { id, ticketId, sourceEntryId: subject.sourceEntryId },
           result,
           new Date(),
         );
+        await this.finish(id, 'succeeded', null, { ...result, applied }, tx);
       },
     };
   }

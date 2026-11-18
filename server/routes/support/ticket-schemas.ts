@@ -563,10 +563,6 @@ export const UpdateTicketInput = z
     ownerId: Id.nullable().optional(),
     participantIds: z.array(Id).max(50).optional(),
     serviceId: Id.optional(),
-    suggestionIds: z.array(Id).max(10).optional().meta({
-      description:
-        'An agent’s suggestions this update accepts; each counts as accepted only if the update carries it out.',
-    }),
   })
   .refine((input) => Object.keys(input).length > 1, {
     message: 'Send at least one field to change.',
