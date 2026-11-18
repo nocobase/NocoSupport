@@ -5235,7 +5235,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Fifteen customer companies with their contacts and service terms; about 90 tickets from the customer portal, email, Feishu groups, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
+      'Fifteen customer companies with their contacts and service terms; 99 tickets from the customer portal, email, Feishu groups, Slack and Discord channels, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:
