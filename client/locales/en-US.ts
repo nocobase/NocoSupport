@@ -823,9 +823,6 @@ const enUS = {
     followingUp: 'About: {{name}}',
     followUpClear: 'Stop following up',
     actions: {
-      draftReply: 'Draft a reply',
-      draftUnavailable: 'Can’t draft a reply. {{reason}}',
-      writeNote: 'Write a note',
       searchKnowledge: 'Search knowledge base',
       companyTickets: "This company's tickets",
     },

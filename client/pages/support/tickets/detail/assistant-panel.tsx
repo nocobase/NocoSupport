@@ -7,9 +7,7 @@ import {
   CircleMinusIcon,
   CornerDownRightIcon,
   HistoryIcon,
-  NotebookPenIcon,
   RefreshCwIcon,
-  ReplyIcon,
   SparklesIcon,
 } from 'lucide-react';
 import {
@@ -34,7 +32,6 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import type { TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
-import { askComposer, useReplyAvailability } from './composer-requests.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 import type { FollowUpTarget } from './ticket-assistant.js';
@@ -155,45 +152,6 @@ function FollowUpButton({
       <CornerDownRightIcon data-icon='inline-start' />
       {t('ticketAgent.followUp')}
     </Button>
-  );
-}
-
-/**
- * Draft a reply: asks the composer for a reply drafted as it opens. When the ticket takes no reply now, it stays grey
- * and says why, in the words the composer's Reply tab uses, rather than opening a note in its place.
- */
-function DraftReplyAction({
-  ticketId,
-}: {
-  readonly ticketId: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const reply = useReplyAvailability(ticketId);
-  const reasonId = useId();
-  const unavailable = reply !== undefined && !reply.canReply;
-  return (
-    <>
-      <Button
-        variant='outline'
-        size='xs'
-        disabled={unavailable}
-        aria-describedby={unavailable ? reasonId : undefined}
-        onClick={() => askComposer(ticketId, { mode: 'reply', draft: true })}
-      >
-        <ReplyIcon data-icon='inline-start' />
-        {t('ticketAgent.actions.draftReply')}
-      </Button>
-      {unavailable ? (
-        <p
-          id={reasonId}
-          className='order-last basis-full text-xs text-muted-foreground'
-        >
-          {t('ticketAgent.actions.draftUnavailable', {
-            reason: reply.reason ?? t('tickets.composer.replyUnavailable'),
-          })}
-        </p>
-      ) : null}
-    </>
   );
 }
 
@@ -820,19 +778,6 @@ export function TicketAssistantPanel({
       {insights.enabled ? (
         <PanelSection title={t('ticketAgent.sections.actions')}>
           <div className='flex flex-wrap gap-1.5'>
-            {ticket.can.handle ? (
-              <DraftReplyAction ticketId={ticket.id} />
-            ) : null}
-            {ticket.can.handle ? (
-              <Button
-                variant='outline'
-                size='xs'
-                onClick={() => askComposer(ticket.id, { mode: 'note' })}
-              >
-                <NotebookPenIcon data-icon='inline-start' />
-                {t('ticketAgent.actions.writeNote')}
-              </Button>
-            ) : null}
             <Button
               variant='outline'
               size='xs'

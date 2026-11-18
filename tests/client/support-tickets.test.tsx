@@ -3511,7 +3511,7 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks the assistant beside Reply and Note, and Draft a reply in the side panel opens the reply box and asks for a draft', async () => {
+  it('asks the assistant beside Reply and Note, not in the side panel', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
       if (call.path === 'tickets/t-1/agentInsights')
@@ -3566,25 +3566,6 @@ describe('ticket page', () => {
           name: enUS.ticketAgent.assistantPlaceholder,
         }),
       ).toHaveFocus();
-
-      await userEvent.click(
-        within(panel).getByRole('button', {
-          name: enUS.ticketAgent.actions.draftReply,
-        }),
-      );
-      expect(
-        await within(composer).findByRole('textbox', {
-          name: enUS.tickets.composer.modes.reply,
-        }),
-      ).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          api.mock.calls.some(
-            ([call]) =>
-              call.path === 'tickets/t-1/agentDrafts' && call.method === 'POST',
-          ),
-        ).toBe(true),
-      );
     } finally {
       api.mockImplementation(answer);
     }

@@ -47,10 +47,7 @@ import {
   useReplyLanguage,
   writtenIn,
 } from './reply-language-data.js';
-import {
-  useComposerRequests,
-  usePublishReplyAvailability,
-} from './composer-requests.js';
+import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
@@ -232,7 +229,7 @@ export function Composer({
       ticket.source === 'api' ||
       (imSource && !chatGone)) &&
     !ticket.mergedIntoId;
-  // Why Reply is unavailable, said on its tab and on the assistant panel's Draft a reply.
+  // Why Reply is unavailable, said on its tab.
   const replyUnavailable = canReply
     ? null
     : mailboxOff
@@ -240,7 +237,6 @@ export function Composer({
           name: replyMailbox?.name ?? '',
         })
       : (channelOff ?? chatGone ?? t('tickets.composer.replyUnavailable'));
-  usePublishReplyAvailability(ticket.id, canReply, replyUnavailable);
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();

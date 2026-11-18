@@ -782,9 +782,6 @@ const zhCN: AppResource = {
     followingUp: '追问：{{name}}',
     followUpClear: '取消追问',
     actions: {
-      draftReply: '起草回复',
-      draftUnavailable: '无法起草回复。{{reason}}',
-      writeNote: '写备注',
       searchKnowledge: '查知识库',
       companyTickets: '这家公司的历史工单',
     },
