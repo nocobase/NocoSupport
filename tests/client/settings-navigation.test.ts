@@ -236,7 +236,7 @@ describe('System settings navigation', () => {
     ]);
     expect(
       buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
-    ).toEqual(['home', 'inbox', 'support', 'agentTeam', 'settingsHome']);
+    ).toEqual(['inbox', 'support', 'agentTeam', 'settingsHome']);
   });
 });
 

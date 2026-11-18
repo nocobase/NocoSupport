@@ -13,7 +13,6 @@ import {
   FileClock,
   Globe,
   History,
-  Home,
   Inbox,
   KeyRound,
   LifeBuoy,
@@ -487,17 +486,17 @@ function companyTabRoutes(owner: string): AppClientRouteDefinition[] {
 
 const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
-    // Every signed-in user reaches the landing page. `authz: 'skip'` takes it out of page authorization entirely, so
-    // no permission change can leave a user signed in with nowhere to land.
+    // Where signing in lands: straight on to My tickets, or, for an account without a role yet, a notice saying so.
+    // There is no home page and no sidebar entry. `authz: 'skip'` takes it out of page authorization entirely, so no
+    // permission change can leave a user signed in with nowhere to land.
     authz: 'skip',
     auth: 'required',
     componentLoader: () => import('./pages/home/index.js'),
     name: 'home',
-    navigation: { title: 'navigation.home', icon: Home },
     path: '/',
   },
   {
-    // Inbox (inbox design §3): right after Home, the first business entry, with the count of decisions waiting on the
+    // Inbox (inbox design §3): the first entry, with the count of decisions waiting on the
     // viewer (`AppLayout` passes it as the entry's badge). The plugin's API answers each person's own messages only, so
     // the page needs no authorization of its own.
     authz: 'skip',

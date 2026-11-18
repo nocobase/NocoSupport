@@ -77,7 +77,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 items={extendMenu(menuItems)}
                 label={navigationLabel}
                 selectedKey={selectedKey}
-                after={{ home: <SearchNavButton /> }}
+                after={{ inbox: <SearchNavButton /> }}
                 badges={badges}
               />
             </AppSidebar>

@@ -7,6 +7,13 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  landing: {
+    noRole: {
+      title: 'You have no role yet',
+      description:
+        'Ask an administrator to give you the agent or supervisor role in User management, then sign in again.',
+    },
+  },
   setupGuide: {
     title: 'Setup steps',
     hint: 'Start here: what to do on the platform, and where to find what the form below asks for',

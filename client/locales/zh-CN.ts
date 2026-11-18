@@ -4,6 +4,12 @@ import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  landing: {
+    noRole: {
+      title: '你还没有被分配角色',
+      description: '请联系管理员，在用户管理里给你分配客服或主管角色后再登录。',
+    },
+  },
   setupGuide: {
     title: '设置步骤',
     hint: '从这里开始：每一步要在平台上做什么，下面要填的内容去哪里拿',
