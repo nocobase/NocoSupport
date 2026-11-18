@@ -88,7 +88,7 @@ it('asks for the token the first time and says when GitHub refuses it', async ()
   expect(api).toHaveBeenCalledWith(
     expect.objectContaining({
       method: 'PUT',
-      json: { token: 'nope', defaultRepo: 'noco/app' },
+      json: { token: 'nope', defaultRepo: 'noco/app', agentRepos: [] },
     }),
   );
   // The webhook has nothing to say before there is a connection.
@@ -111,7 +111,7 @@ it('says under the default repository when GitHub has no such repository', async
 it('picks the default repository from those the token reaches, or takes one typed, saying when it is not among them', async () => {
   settings(manager, connected);
   const repo = await screen.findByLabelText(copy.defaultRepo);
-  await screen.findByRole('button', { name: copy.pickRepo });
+  await screen.findAllByRole('button', { name: copy.pickRepo });
   // Clicking the field opens the list; typing narrows it.
   await userEvent.clear(repo);
   await userEvent.click(repo);
@@ -124,6 +124,68 @@ it('picks the default repository from those the token reaches, or takes one type
   await userEvent.clear(repo);
   await userEvent.type(repo, 'nocobase/nocobase');
   expect(screen.getByText(copy.repoUnlisted)).toBeInTheDocument();
+});
+
+it('lists the repositories the agents may read apart from the default one, says which the token cannot read, and saves them', async () => {
+  const api = settings(
+    manager,
+    {
+      ...connected,
+      agentRepos: [
+        { fullName: 'noco/app', contents: true },
+        { fullName: 'noco/docs', contents: false },
+      ],
+    },
+    (call) => {
+      const names = (call.json as { agentRepos: string[] }).agentRepos;
+      if (names.includes('noco/gone'))
+        return apiError(400, 'GITHUB_AGENT_REPO_NOT_FOUND', {
+          metadata: { repo: 'noco/gone' },
+        });
+      return {
+        data: {
+          ...connected,
+          agentRepos: names.map((fullName) => ({ fullName, contents: true })),
+        },
+      };
+    },
+  );
+  expect(await screen.findByText(copy.agentRepos)).toBeInTheDocument();
+  // The repository whose contents the token cannot read says what that costs.
+  expect(screen.getAllByText(copy.agentRepoNoContents)).toHaveLength(1);
+  expect(screen.getByText(copy.agentRepoNoContentsHint)).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', {
+      name: copy.agentRepoRemove.replace('{{name}}', 'noco/docs'),
+    }),
+  );
+  expect(screen.queryByText(copy.agentRepoNoContents)).toBeNull();
+  const add = screen.getByLabelText(copy.agentRepos);
+  await userEvent.type(add, 'noco/gone');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(
+    screen.getByRole('button', { name: copy.agentRepoAdd }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: copy.save }));
+  expect(
+    await screen.findByText(
+      copy.agentRepoNotFound.replace('{{name}}', 'noco/gone'),
+    ),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', {
+      name: copy.agentRepoRemove.replace('{{name}}', 'noco/gone'),
+    }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: copy.save }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PUT',
+        json: { defaultRepo: 'noco/app', agentRepos: ['noco/app'] },
+      }),
+    ),
+  );
 });
 
 it('shows the webhook to who may change it, and keeps a saved token out of the form', async () => {
@@ -165,7 +227,7 @@ it('offers the repositories of a token as soon as it is typed, before it is save
     'github_pat_new',
   );
   await userEvent.click(
-    await screen.findByRole('button', { name: copy.pickRepo }),
+    (await screen.findAllByRole('button', { name: copy.pickRepo }))[0]!,
   );
   expect(await screen.findAllByRole('option')).toHaveLength(2);
   expect(api).toHaveBeenCalledWith(

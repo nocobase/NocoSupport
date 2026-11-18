@@ -42,6 +42,8 @@ export function AgentReposField({
 }): ReactElement {
   const { t } = useTranslation();
   const [adding, setAdding] = useState('');
+  // A fresh field after each addition, so its list does not open again on the emptied name.
+  const [round, setRound] = useState(0);
   const full = value.length >= MOST_AGENT_REPOS;
   const listed = (name: string) =>
     value.some((repo) => repo.fullName.toLowerCase() === name.toLowerCase());
@@ -50,6 +52,7 @@ export function AgentReposField({
     if (!isRepo(name) || full) return;
     if (!listed(name)) onChange([...value, { fullName: name }]);
     setAdding('');
+    setRound((n) => n + 1);
   };
   return (
     <div className='flex flex-col gap-2'>
@@ -101,6 +104,7 @@ export function AgentReposField({
         <div className='flex items-start gap-2'>
           <div className='min-w-0 flex-1'>
             <RepoField
+              key={round}
               id={id}
               value={adding}
               placeholder='owner/repository'
