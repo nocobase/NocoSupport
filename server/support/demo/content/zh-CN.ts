@@ -1772,7 +1772,8 @@ const content: DemoContent = {
       description:
         '内审组要检查一年内所有关键数据的修改记录。审计日志在页面上只能逐页看，想按时间段导出成文件交给审计。',
       priority: 'low',
-      source: 'portal',
+      source: 'discord',
+      group: 'kangruiDiscord',
       tags: ['feature'],
       owner: null,
       createdBy: 'agentA',
@@ -3130,7 +3131,8 @@ const content: DemoContent = {
       description:
         '3 上的工单系统已经建好，历史数据的导入任务提交后前两天进度正常，之后就一直停着，日志里也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
       priority: 'normal',
-      source: 'portal',
+      source: 'discord',
+      group: 'huaxinDiscord',
       tags: ['deploy'],
       owner: null,
       createdBy: 'agentA',
@@ -3150,6 +3152,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
+          chat: 'inChannel',
           text: '明白。目前卡在附件导入，附件量比预估大很多，我们在调整分批策略。',
         },
         {
@@ -3161,6 +3164,8 @@ const content: DemoContent = {
         {
           at: 70,
           kind: 'customer',
+          from: 'fangjunjie',
+          attachments: ['image', 'csv'],
           text: '进度还是 60%，能给个明确的完成时间吗？',
         },
         {
@@ -3176,6 +3181,7 @@ const content: DemoContent = {
         {
           at: 119.5,
           kind: 'reply',
+          chat: 'failed',
           text: '抱歉，机器今天才到位，已经开始导入，今晚把进度发给您。',
         },
       ],
@@ -3813,7 +3819,8 @@ const content: DemoContent = {
       description:
         '集团今年想统一会员权益，前台办理入住时希望能直接查到会员卡信息。会员卡系统是第三方的，想先了解有没有做过类似的对接，需要我们提供什么资料。',
       priority: 'low',
-      source: 'portal',
+      source: 'discord',
+      group: 'yuelaiDiscord',
       tags: ['datasource'],
       owner: null,
       createdBy: 'agentA',
@@ -3881,7 +3888,8 @@ const content: DemoContent = {
       description:
         '财务拿到导出的日报要再求和，结果金额列全是文本，要一列列转成数字。',
       priority: 'low',
-      source: 'portal',
+      source: 'discord',
+      group: 'yuelaiDiscord',
       tags: ['modeling'],
       owner: null,
       createdBy: 'agentA',
@@ -5893,6 +5901,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     },
   ],
   slack: { botName: 'NocoBase Support', teamName: 'NocoBase Demo Workspace' },
+  discord: { botName: 'NocoBase Demo Support' },
   feishu: { botName: 'NocoBase 技术支持' },
   relayedCustomer: '客户来电：{{text}}',
   formRequests: [
@@ -5927,6 +5936,48 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     },
   ],
   imGroups: [
+    {
+      key: 'kangruiDiscord',
+      provider: 'discord',
+      name: 'Kangrui Medical #support',
+      external: true,
+      topic: false,
+      company: 'kangrui',
+      members: ['zhaoxue'],
+    },
+    {
+      key: 'huaxinDiscord',
+      provider: 'discord',
+      name: 'NocoBase Community #huaxin-support',
+      external: true,
+      topic: false,
+      company: 'huaxin',
+      members: ['caizhiqiang', 'fangjunjie'],
+    },
+    {
+      key: 'yuelaiDiscord',
+      provider: 'discord',
+      name: 'NocoBase Community #yuelai-support',
+      external: true,
+      topic: false,
+      company: 'yuelai',
+      members: ['weiqiming'],
+    },
+    {
+      key: 'prospectDiscord',
+      provider: 'discord',
+      name: 'Harbourline Logistics #support',
+      external: true,
+      topic: false,
+      members: [],
+      waiting: [
+        {
+          name: 'Alex Chen',
+          text: 'Hello! Can you help us import our historical shipment data?',
+          hoursAgo: 3,
+        },
+      ],
+    },
     {
       key: 'haichuanSlack',
       provider: 'slack',

@@ -22,6 +22,12 @@ import {
 } from '../support-im/service.js';
 import { discordWords } from './content.js';
 import {
+  DEMO_DISCORD_TOKEN,
+  DEMO_DISCORD_BOT_ID,
+  DEMO_DISCORD_STAFF_ROLE_ID,
+  DemoDiscordGateway,
+} from './demo-gateway.js';
+import {
   DiscordApiError,
   DiscordGateway,
   UNKNOWN_CHANNEL,
@@ -107,8 +113,48 @@ export class SupportDiscordService extends ImChannelService {
     return this.secrets.open(sealed, this.sealOptions());
   }
 
-  gatewayFor(token: string): DiscordGateway {
+  gatewayFor(token: string, botName = 'NocoBase Support'): DiscordGateway {
+    if (token === DEMO_DISCORD_TOKEN) return new DemoDiscordGateway(botName);
     return new DiscordGateway(token, this.options.apiUrl);
+  }
+
+  isDemoApp(app: Row): boolean {
+    try {
+      return this.open(str(app.botToken)) === DEMO_DISCORD_TOKEN;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A disconnected Discord app has no row; an existing connection is always preserved. */
+  async createDemoConnection(
+    connection: DatabaseConnection,
+    input: { readonly serviceUserId: string; readonly botName: string },
+  ): Promise<string | null> {
+    if (!this.canSeal) return null;
+    const existing = await connection.query
+      .selectFrom('supportDiscordApps')
+      .select('id')
+      .where('id', '=', DISCORD_APP_ID)
+      .executeTakeFirst();
+    if (existing) return null;
+    const now = new Date();
+    await connection.query
+      .insertInto('supportDiscordApps')
+      .values({
+        id: DISCORD_APP_ID,
+        botToken: this.seal(DEMO_DISCORD_TOKEN),
+        botUserId: DEMO_DISCORD_BOT_ID,
+        applicationId: DEMO_DISCORD_BOT_ID,
+        botName: input.botName,
+        staffRoleIds: [DEMO_DISCORD_STAFF_ROLE_ID],
+        serviceUserId: input.serviceUserId,
+        enabled: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    return DISCORD_APP_ID;
   }
 
   async app(): Promise<Row | undefined> {
@@ -122,7 +168,10 @@ export class SupportDiscordService extends ImChannelService {
   private gatewayOf(app: Row): DiscordGateway {
     const key = str(app.botToken);
     if (this.gateway?.key !== key)
-      this.gateway = { key, value: this.gatewayFor(this.open(key)) };
+      this.gateway = {
+        key,
+        value: this.gatewayFor(this.open(key), str(app.botName)),
+      };
     return this.gateway.value;
   }
 

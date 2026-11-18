@@ -91,6 +91,11 @@ export interface SupportDemoDependencies {
     connection: DatabaseConnection,
   ) => Promise<string | null>;
   /** The service account for the demo's Slack channel. */
+  readonly discordAccount?: () => Promise<string | null>;
+  readonly discordConnection?: (
+    connection: DatabaseConnection,
+    input: { readonly serviceUserId: string; readonly botName: string },
+  ) => Promise<string | null>;
   readonly slackAccount?: () => Promise<string | null>;
   readonly slackConnection?: (
     connection: DatabaseConnection,
@@ -386,6 +391,8 @@ export class SupportDemo {
         linearConnection: this.deps.linearConnection,
         jiraConnection: this.deps.jiraConnection,
         studioConnection: this.deps.studioConnection,
+        discordAccount: this.deps.discordAccount,
+        discordConnection: this.deps.discordConnection,
         slackAccount: this.deps.slackAccount,
         slackConnection: this.deps.slackConnection,
         feishuAccount: this.deps.feishuAccount,

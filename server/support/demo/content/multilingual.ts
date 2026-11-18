@@ -306,7 +306,8 @@ export const multilingualTickets: readonly DemoTicket[] = [
     company: 'yuelai',
     contact: 'weiqiming',
     language: 'en-US',
-    source: 'portal',
+    source: 'discord',
+    group: 'yuelaiDiscord',
     title: 'The bookings list takes over ten seconds to open',
     description:
       'Our bookings list now holds about 200,000 records, and opening it or changing the date filter takes more than ten seconds at the front desk. How can we make it faster?',

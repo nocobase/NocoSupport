@@ -145,7 +145,8 @@ export interface DemoTicket {
    * contact opened a topic in `group`, which every customer message after it was written in. `form`: the contact filled
    * in the web form (`form` says what they typed), answered by mail from the demo mailbox, as the form is.
    */
-  readonly source: 'manual' | 'portal' | 'email' | 'feishu' | 'slack' | 'form';
+  readonly source:
+    'manual' | 'portal' | 'email' | 'feishu' | 'slack' | 'discord' | 'form';
   /**
    * What a `form` ticket's person filled in besides its title and description, as they wrote it: the address is the
    * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
@@ -251,7 +252,7 @@ export interface DemoMail {
  */
 export interface DemoImGroup {
   readonly key: string;
-  readonly provider: 'feishu' | 'slack';
+  readonly provider: 'feishu' | 'slack' | 'discord';
   readonly name: string;
   /** Its customers are of another organization than the team: the team's colleagues there answer in it. */
   readonly external: boolean;
@@ -386,6 +387,7 @@ export interface DemoContent {
   readonly sources: readonly DemoSource[];
   readonly mailbox: DemoMailbox;
   readonly mails: readonly DemoMail[];
+  readonly discord: DemoChannel;
   readonly feishu: DemoChannel;
   readonly slack: DemoChannel & { readonly teamName: string };
   readonly imGroups: readonly DemoImGroup[];
