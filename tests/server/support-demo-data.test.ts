@@ -215,7 +215,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const agentSetting = (await send(lead, 'GET', '/supportSettings/agent')).body
     .data;
   expect(agentSetting.values.background).toBe(demoAgentBackground['zh-CN']);
-  expect(agentSetting.updatedById).toBe(lead.user.id);
+  expect(agentSetting.updatedBy?.id).toBe(lead.user.id);
   expect(present.counts).toEqual({
     services: zhCN.services.length,
     tags: zhCN.tags.length,
