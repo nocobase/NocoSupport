@@ -19,6 +19,8 @@ Send the key in the `x-api-key` header. Every write also needs an `Idempotency-K
 | `GET /api/integration/tickets/:id`           | Read one ticket                                                                         |
 | `GET /api/integration/tickets/:id/messages`  | The conversation, oldest first; `afterId` gives only what is new                        |
 | `POST /api/integration/tickets/:id/messages` | Write as the ticket's contact                                                           |
+| `POST /api/integration/files`                | Upload a file to send with a ticket or a message                                        |
+| `GET /api/integration/files/:id`             | Download a file of a ticket or of its conversation                                      |
 
 ## Rules
 
@@ -27,7 +29,7 @@ Send the key in the `x-api-key` header. Every write also needs an `Idempotency-K
 - `externalId` is unique within the company. A second ticket with it answers 409 `EXTERNAL_ID_TAKEN`, and `error.metadata.ticketId` names the existing ticket.
 - A message behaves like one from the portal: it resumes a paused ticket, reopens a finished one within the reopen period, is refused with `STATE_CHANGED` after it, and moves the SLA timers the same way. Messages are always recorded as the ticket's contact.
 - `status` is what the customer is told (`inProgress`, `waitingForYou`, `resolved`, `closed`). Only customer messages and support replies are answered: internal notes, owners, SLA data and tasks never leave.
-- Files are not transferred. A message lists the names and sizes of its attachments so a caller can tell they exist.
+- Files go both ways with the same key; see [Files](#files).
 - A caller that cannot receive webhooks polls: `updatedAfter` with the last `updatedAt` seen for tickets, and `afterId` with the last message id seen for a conversation.
 - A company that is no longer active gets 403 `API_ACCESS_DENIED`. A company with access that still stands cannot be deleted; revoked access goes with the company.
 
@@ -40,6 +42,24 @@ curl -X POST "$APP/api/integration/tickets" \
   -H 'content-type: application/json' \
   -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","externalId":"ERP-2001"}'
 ```
+
+## Files
+
+Upload a file first, then name it. `POST /api/integration/files` takes a `multipart/form-data` body with the file in the field `file` and answers its `id`; put that in `fileIds` of `POST /api/integration/tickets` or of `POST /api/integration/tickets/:id/messages`. A message may be files alone.
+
+```bash
+FILE=$(curl -s -X POST "$APP/api/integration/files" -H "x-api-key: $KEY" -F "file=@screenshot.png" | jq -r .data.id)
+curl -X POST "$APP/api/integration/tickets/$TICKET/messages" \
+  -H "x-api-key: $KEY" \
+  -H "Idempotency-Key: $(($(date +%s) * 1000)).$(uuidgen | tr A-Z a-z)" \
+  -H 'content-type: application/json' \
+  -d "{\"content\":\"See the screenshot.\",\"fileIds\":[\"$FILE\"]}"
+```
+
+- An upload belongs to the key that made it and is sent once. One that nothing names within 24 hours is deleted; naming one that is another key's, already sent or expired is refused with `FILE_NOT_ATTACHABLE`, and nothing is written.
+- The limits are the ones administrators set for attachments (Settings → Attachments): the size of a file (413 `FILE_TOO_LARGE`), the types that are blocked (`FILE_TYPE_BLOCKED`), bytes that are not what the name says (`FILE_TYPE_MISMATCH`) and how many files one ticket or message may hold (`TOO_MANY_ATTACHMENTS`). Uploading takes no `Idempotency-Key`.
+- A ticket answers the files it was created with in `attachments`, and so does each message, support's replies included. Each has `id`, `filename`, `mimeType`, `size` and `url`; `GET` the `url` with the same `x-api-key` to read the bytes. They are always served as a download.
+- A key reads only the files of its own company's API tickets and of their customer-visible conversation. A file of an internal note, of another company or of a ticket from another channel answers 404.
 
 ## Webhooks
 

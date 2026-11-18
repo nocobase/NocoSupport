@@ -1,3 +1,4 @@
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import { agentProcessRoutes } from './agent-process.js';
 import {
   authenticationToken,
@@ -277,6 +278,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authenticate: app.container
           .resolve(authenticationToken)
           .required({ scopedKeys: true }),
+        files: () => app.container.resolve(serverFileRepositoryManagerToken),
       }),
     );
     router.route(

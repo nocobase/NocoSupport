@@ -23,6 +23,8 @@ export interface CustomerMessage {
   readonly authorId: string | null;
   readonly content: string | null;
   readonly fileIds?: readonly string[];
+  /** Whose uploads `fileIds` are, when not the author's own (`TimelineEntryValues.filesUploadedById`). */
+  readonly filesUploadedById?: string | null;
   /** Keeps a repeated request from firing the transitions twice. */
   readonly requestKey: string;
   readonly refusal: (message: string) => ApiError;
@@ -53,6 +55,7 @@ export async function recordCustomerMessage(
     content: message.content,
     customerVisible: true,
     fileIds: message.fileIds,
+    filesUploadedById: message.filesUploadedById,
   });
   if (row.status === 'paused') {
     await runtime.fire(TICKET_LIFECYCLE, ticketId, 'customerReplied', {

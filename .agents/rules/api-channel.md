@@ -14,6 +14,8 @@ Service-account keys are refused by `auth.required()` with `SCOPED_KEY_FORBIDDEN
 
 Responses list every field by name, as the portal's do. Do not spread a row into a response.
 
+Files go through the same three routes of `integration.ts`, with the same key. An upload is stored as the service account's own unattached upload and attached by `attachFiles`, as a person's is, so the 24-hour expiry, the upload policy and `maxFiles` are one rule; a message's files are the service account's while its author is the contact, which is what `filesUploadedById` on `appendEntry` and `recordCustomerMessage` is for. `reachesFile` decides a download: the key's own waiting upload, a file of a ticket in `companyTickets`, or one of a customer-visible `customerMessage` or `reply` on such a ticket. Keep it that narrow: a note's file must answer 404, and so must anything of a ticket that did not come through the API.
+
 ## A customer's message
 
 `recordCustomerMessage` in `server/support/customer-message.ts` is shared with the portal, so resuming, reopening and the SLA stay one rule. The mail channel has its own path because it decides differently about closed tickets.
