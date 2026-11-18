@@ -2198,33 +2198,33 @@ const enUS = {
     },
     email: {
       description: 'Mail sent to a support mailbox becomes a ticket.',
-      summary_one: '{{count}} mailbox receiving.',
-      summary_other: '{{count}} mailboxes receiving.',
-      problem_one: '{{count}} failing to sync.',
-      problem_other: '{{count}} failing to sync.',
+      summary_one: '{{count}} mailbox receiving',
+      summary_other: '{{count}} mailboxes receiving',
+      problem_one: '{{count}} failing to sync',
+      problem_other: '{{count}} failing to sync',
     },
     feishu: {
       description:
         'Start a topic in a Lark or Feishu topic group bound to a company to open a ticket, or mention the bot in a chat group.',
-      summary_one: '{{count}} group bound to a company.',
-      summary_other: '{{count}} groups bound to a company.',
+      summary_one: '{{count}} group bound to a company',
+      summary_other: '{{count}} groups bound to a company',
     },
     whatsapp: {
       description: 'A customer writing to your WhatsApp number opens a ticket.',
-      summary_one: '{{count}} customer matched to a contact.',
-      summary_other: '{{count}} customers matched to contacts.',
+      summary_one: '{{count}} customer matched to a contact',
+      summary_other: '{{count}} customers matched to contacts',
     },
     discord: {
       description:
         'Mention the bot in a Discord channel bound to a company to open a ticket.',
-      summary_one: '{{count}} channel bound to a company.',
-      summary_other: '{{count}} channels bound to a company.',
+      summary_one: '{{count}} channel bound to a company',
+      summary_other: '{{count}} channels bound to a company',
     },
     teams: {
       description:
         'Mention the bot in a Teams channel bound to a company to open a ticket.',
-      summary_one: '{{count}} channel bound to a company.',
-      summary_other: '{{count}} channels bound to a company.',
+      summary_one: '{{count}} channel bound to a company',
+      summary_other: '{{count}} channels bound to a company',
     },
     form: {
       description:
@@ -2233,22 +2233,22 @@ const enUS = {
     wechat: {
       description:
         'A customer writing to your customer service account from WeChat opens a ticket.',
-      summary_one: '{{count}} customer bound to a contact.',
-      summary_other: '{{count}} customers bound to contacts.',
+      summary_one: '{{count}} customer bound to a contact',
+      summary_other: '{{count}} customers bound to contacts',
     },
     slack: {
       description:
         'Mention the bot in a Slack channel bound to a company to open a ticket.',
-      summary_one: '{{count}} channel bound to a company.',
-      summary_other: '{{count}} channels bound to a company.',
+      summary_one: '{{count}} channel bound to a company',
+      summary_other: '{{count}} channels bound to a company',
     },
     api: {
       description:
         "A customer's system creates tickets and exchanges messages.",
-      summary_one: '{{count}} access.',
-      summary_other: '{{count}} accesses.',
-      problem_one: '{{count}} webhook failing.',
-      problem_other: '{{count}} webhooks failing.',
+      summary_one: '{{count}} access',
+      summary_other: '{{count}} accesses',
+      problem_one: '{{count}} webhook failing',
+      problem_other: '{{count}} webhooks failing',
     },
   },
   navigation: {
