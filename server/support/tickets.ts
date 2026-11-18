@@ -1175,7 +1175,6 @@ export async function ticketDetail(
     portalAudience,
     ...summary,
     description: text(row.description),
-    problemType: text(row.problemType),
     company: companyRow
       ? {
           id: str(companyRow.id),

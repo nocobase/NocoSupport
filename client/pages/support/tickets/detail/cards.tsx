@@ -34,7 +34,7 @@ import type { Named } from '../../types.js';
 import { useAssigneeOptions } from '../../use-assignee-options.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
-import { PRIORITIES, PROBLEM_TYPES } from '../../values.js';
+import { PRIORITIES } from '../../values.js';
 import { useTicketFormat } from '../format.js';
 import { TicketChannelIcon } from '../channel.js';
 import {
@@ -201,31 +201,6 @@ export function PropertiesCard({
           }}
         />
       </PropertyRow>
-      {/* Absent from an older server's ticket: not offered then. */}
-      {ticket.problemType !== undefined ? (
-        <PropertyRow
-          htmlFor={`${ID}-problem-type`}
-          label={
-            <RowLabel saving={saving === 'problemType'}>
-              {t('tickets.fields.problemType')}
-            </RowLabel>
-          }
-        >
-          <PropertySelect
-            id={`${ID}-problem-type`}
-            aria-label={t('tickets.fields.problemType')}
-            options={PROBLEM_TYPES.map((value) => ({
-              value,
-              label: t(`problemTypes.${value}`),
-            }))}
-            noneLabel={t('problemTypes.none')}
-            value={ticket.problemType ?? null}
-            disabled={!handle}
-            onChange={(value) => void save('problemType', value ?? null)}
-          />
-          <RowError message={errors.problemType} />
-        </PropertyRow>
-      ) : null}
       <PropertyRow
         htmlFor={`${ID}-tags`}
         label={

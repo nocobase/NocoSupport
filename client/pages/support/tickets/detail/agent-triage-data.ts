@@ -8,7 +8,7 @@ const POLL_MS = 4000;
 
 export interface TriageSuggestion {
   readonly id: string;
-  readonly action: 'addTag' | 'setPriority' | 'setProblemType';
+  readonly action: 'addTag' | 'setPriority';
   readonly value: string;
   readonly tag: {
     readonly id: string;
@@ -79,14 +79,12 @@ export function acceptedValues(
     item.action === 'addTag' ? [item.value] : [],
   );
   const priority = chosen.find((item) => item.action === 'setPriority');
-  const problemType = chosen.find((item) => item.action === 'setProblemType');
   return {
     suggestionIds: chosen.map((item) => item.id),
     ...(tagIds.length
       ? { tagIds: [...tags.map((tag) => tag.id), ...tagIds] }
       : {}),
     ...(priority ? { priority: priority.value } : {}),
-    ...(problemType ? { problemType: problemType.value } : {}),
   };
 }
 
@@ -186,13 +184,6 @@ function outcomeOf(suggestion: TriageSuggestion, t: Translate): string {
   );
 }
 
-/** The order proposals are listed in: the priority, then the problem type, then tags. */
-export const ORDER: Record<TriageSuggestion['action'], number> = {
-  setPriority: 0,
-  setProblemType: 1,
-  addTag: 2,
-};
-
 /** Proposals listed, the priority first as the card shows it, each with what became of it. */
 export function triageItems(
   suggestions: readonly TriageSuggestion[],
@@ -201,7 +192,8 @@ export function triageItems(
   withOutcomes = true,
 ): string {
   const ordered = [...suggestions].sort(
-    (a, b) => ORDER[a.action] - ORDER[b.action],
+    (a, b) =>
+      Number(a.action !== 'setPriority') - Number(b.action !== 'setPriority'),
   );
   return ordered
     .map((suggestion) => {
@@ -210,13 +202,9 @@ export function triageItems(
           ? t('ticketAgent.triage.priority', {
               priority: priorityName(suggestion.value, t),
             })
-          : suggestion.action === 'setProblemType'
-            ? t('ticketAgent.triage.problemType', {
-                type: t(`problemTypes.${suggestion.value}`),
-              })
-            : t('ticketAgent.triage.tag', {
-                name: suggestion.tag?.name ?? '—',
-              });
+          : t('ticketAgent.triage.tag', {
+              name: suggestion.tag?.name ?? '—',
+            });
       return withOutcomes
         ? t('ticketAgent.triage.item', {
             item,

@@ -104,14 +104,6 @@ function settingsApi(
             rejected: 0,
             expired: 0,
           },
-          {
-            action: 'setProblemType',
-            pending: 0,
-            accepted: 1,
-            edited: 0,
-            rejected: 1,
-            expired: 0,
-          },
         ],
       };
     if (call.path.startsWith('agents/models'))
@@ -309,9 +301,6 @@ it('shows acceptance per action, counting only what was decided', async () => {
   renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
   expect(await screen.findByText(/75%/)).toBeTruthy();
   expect(screen.getByText(copy.noDecisions)).toBeTruthy();
-  // Each action by its name, the problem type's included.
-  expect(screen.getByText(copy.actions.setProblemType)).toBeTruthy();
-  expect(screen.getByText(/50%/)).toBeTruthy();
 });
 
 it('offers sending directly only once the figures meet the bar, and says how far they are', async () => {

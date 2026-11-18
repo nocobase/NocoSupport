@@ -328,7 +328,6 @@ const ticketFields = [
   'impact',
   'externalId',
   'priority',
-  'problemType',
   'ownerId',
   'createdById',
   'status',
@@ -359,7 +358,6 @@ const ticketHandled = [
   'title',
   'description',
   'priority',
-  'problemType',
   'serviceId',
   'slaPolicy',
   'firstResponseDueAt',
@@ -391,8 +389,7 @@ const ticketCreated = ticketFields.filter(
   (field) =>
     field !== 'status' &&
     field !== 'statusChangedAt' &&
-    field !== 'lifecycleVersion' &&
-    field !== 'problemType',
+    field !== 'lifecycleVersion',
 );
 
 const ticketRead = defineDatabasePermission((p) =>

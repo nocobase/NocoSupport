@@ -352,38 +352,6 @@ export async function nextStepOf(
   return { state: 'needed' as const, ...shown };
 }
 
-/** A human's value stays current. Acceptance keeps the generating run's reading position. */
-export async function problemTypeOf(
-  connection: DatabaseConnection,
-  ticket: Record<string, unknown>,
-) {
-  const last = await connection.query
-    .selectFrom('ticketEntries')
-    .leftJoin(
-      'supportAgentRuns',
-      'supportAgentRuns.id',
-      'ticketEntries.agentRunId',
-    )
-    .select([
-      'ticketEntries.at',
-      'ticketEntries.agentRunId',
-      'supportAgentRuns.sourceEntryId',
-      'supportAgentRuns.finishedAt',
-    ])
-    .where('ticketEntries.ticketId', '=', str(ticket.id))
-    .where('ticketEntries.action', '=', 'problemTypeChanged')
-    .orderBy('ticketEntries.id', 'desc')
-    .executeTakeFirst();
-  return {
-    value: str(ticket.problemType) || null,
-    at: toDate(last?.at)?.toISOString() ?? null,
-    generatedAt: toDate(last?.finishedAt)?.toISOString() ?? null,
-    runId: str(last?.agentRunId) || null,
-    readUpTo: str(last?.sourceEntryId) || null,
-    stale: false,
-  };
-}
-
 /** Shared snapshot for model consumers; reads only, never refreshes or writes. Business snapshot data uses at most three reads; current skill metadata is read through the plugin. */
 export async function ticketAiStateOf(
   connection: DatabaseConnection,
@@ -452,7 +420,7 @@ export async function ticketAiStateOf(
     latestEntryId: str(entries.at(-1)?.id) || null,
     resolveTasks: false,
   };
-  const [summary, nextStep, problemType, investigation] = await Promise.all([
+  const [summary, nextStep, investigation] = await Promise.all([
     summaryOf(
       connection,
       ticket,
@@ -467,11 +435,9 @@ export async function ticketAiStateOf(
       version('nextSkillId', nextSkill.version),
       context,
     ),
-    problemTypeOf(connection, ticket),
     investigationOf(connection, ticket, true, context),
   ]);
   return {
-    problemType,
     summary,
     // What a model needs of it: its conclusion and what not to do, with its time and freshness.
     investigation:

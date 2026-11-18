@@ -4,12 +4,7 @@ import type { ApprovalsOutletContext } from '../approvals/types.js';
 import type { AttachedFile } from '../attachments/types.js';
 import type { TasksOutletContext } from '../tasks/types.js';
 import type { CompanyLogo, Named } from '../types.js';
-import type {
-  AgentTrigger,
-  Priority,
-  ProblemType,
-  ServiceTermStatus,
-} from '../values.js';
+import type { AgentTrigger, Priority, ServiceTermStatus } from '../values.js';
 import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 
 // The shapes the tickets endpoints answer (server/routes/support/ticket-schemas.ts). `version` is the ticket's
@@ -182,8 +177,6 @@ export interface TicketDetail extends Omit<
 > {
   readonly mergedIntoId?: string | null;
   readonly description: string | null;
-  /** One place for it: a person sets it, or accepts what triage suggested. Absent from an older server. */
-  readonly problemType?: ProblemType | null;
   /** The files sent with the ticket when it was created (attachments design §3.3). */
   readonly descriptionFiles?: readonly AttachedFile[];
   readonly company:

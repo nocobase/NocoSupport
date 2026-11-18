@@ -161,14 +161,8 @@ function WaitingProposals({
     const label =
       item.action === 'addTag'
         ? t('ticketAgent.addTag')
-        : item.action === 'setProblemType'
-          ? t('ticketAgent.setProblemType')
-          : t('ticketAgent.setPriority');
-    const name =
-      item.tag?.name ??
-      (item.action === 'setProblemType'
-        ? t(`problemTypes.${item.value}`)
-        : label);
+        : t('ticketAgent.setPriority');
+    const name = item.tag?.name ?? label;
     return (
       <li
         key={item.id}
@@ -177,8 +171,6 @@ function WaitingProposals({
         <span className='sr-only'>{label}</span>
         {item.tag ? (
           <TagBadge tag={item.tag} />
-        ) : item.action === 'setProblemType' ? (
-          <span className='px-0.5 text-xs'>{name}</span>
         ) : (
           <PriorityBadge priority={item.value as Priority} />
         )}
@@ -205,11 +197,10 @@ function WaitingProposals({
       </li>
     );
   };
-  // The priority on a row of its own, the problem type on the next, then the tags; accepting them all closes the last row.
+  // The priority on a row of its own, the tags on the next; accepting them all closes the last row.
   const rows = [
     waiting.filter((item) => item.action === 'setPriority'),
-    waiting.filter((item) => item.action === 'setProblemType'),
-    waiting.filter((item) => item.action === 'addTag'),
+    waiting.filter((item) => item.action !== 'setPriority'),
   ].filter((row) => row.length > 0);
   return (
     <div className='mt-1.5 flex flex-col gap-1.5'>
@@ -217,9 +208,7 @@ function WaitingProposals({
         const heading =
           row[0].action === 'setPriority'
             ? t('ticketAgent.triage.priorityRow')
-            : row[0].action === 'setProblemType'
-              ? t('ticketAgent.triage.problemTypeRow')
-              : t('ticketAgent.triage.tagsRow');
+            : t('ticketAgent.triage.tagsRow');
         return (
           // Each row named, its chips beside the name and wrapping under one another rather than under it.
           <div key={row[0].action} className='flex items-start gap-2'>

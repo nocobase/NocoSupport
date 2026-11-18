@@ -358,7 +358,7 @@ test.each([
     );
   },
 );
-test('probe records six original sets, the separate problem type and investigation sets and actual catalog with zero generation, once per instance', async () => {
+test('probe records six original sets, the separate investigation set and actual catalog with zero generation, once per instance', async () => {
   const deps = await fixture();
   const evaluation = new StartupEvaluation();
   await Promise.all([
@@ -369,13 +369,13 @@ test('probe records six original sets, the separate problem type and investigati
   expect(deps.catalog).toHaveBeenCalledTimes(1);
   const [data, event] = deps.log.mock.calls[0]!;
   expect(event).toBe('support-eval-catalog');
-  expect(data.evaluations).toHaveLength(8);
+  expect(data.evaluations).toHaveLength(7);
   expect(
     data.evaluations.reduce(
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(66);
+  ).toBe(62);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -393,19 +393,19 @@ test('probe records six original sets, the separate problem type and investigati
       .execute(),
   ).toEqual([]);
 });
-test('run reuses six original evaluators and the separate problem type and investigation evaluators and emits summaries and case attempts', async () => {
+test('run reuses six original evaluators and the separate investigation evaluator and emits summaries and case attempts', async () => {
   const deps = await fixture();
   await new StartupEvaluation().start(
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(66);
+  expect(deps.generate).toHaveBeenCalledTimes(62);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
-  ).toHaveLength(8);
+  ).toHaveLength(7);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(66);
+  ).toHaveLength(62);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',
@@ -418,7 +418,6 @@ test('run reuses six original evaluators and the separate problem type and inves
   expect(rows.map((row) => row.evalSet).sort()).toEqual([
     'follow-up',
     'next-step',
-    'problem-type',
     'reply-draft',
     'ticket-assistant',
     'ticket-investigation',

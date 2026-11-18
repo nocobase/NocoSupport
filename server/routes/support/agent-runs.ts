@@ -1,7 +1,6 @@
 import {
   summaryOf,
   nextStepOf,
-  problemTypeOf,
   investigationOf,
 } from '../../support/ai-state.js';
 import {
@@ -22,7 +21,7 @@ import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import { AGENT_TRIGGERS, PROBLEM_TYPES } from '../../support/ai-values.js';
+import { AGENT_TRIGGERS } from '../../support/ai-values.js';
 
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
 import {
@@ -203,7 +202,6 @@ const Triage = z.object({
     .optional(),
   at: z.string().meta({ description: 'When it finished.' }),
   sourceEntryId: z.string().nullable(),
-  problemType: z.enum(PROBLEM_TYPES).nullable(),
   priority: z.enum(PRIORITIES).nullable().meta({
     description: 'The priority it judged, whether or not that was proposed.',
   }),
@@ -212,7 +210,7 @@ const Triage = z.object({
     .array(
       z.object({
         id: z.string(),
-        action: z.enum(['addTag', 'setPriority', 'setProblemType']),
+        action: z.enum(['addTag', 'setPriority']),
         value: z.string(),
         tag: TagView.nullable(),
         status: z.enum(SUGGESTION_STATUSES),
@@ -235,14 +233,6 @@ const Source = z.object({
 const Insights = z
   .object({
     enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
-    problemType: z.object({
-      value: z.enum(PROBLEM_TYPES).nullable(),
-      at: z.string().nullable(),
-      generatedAt: z.string().nullable(),
-      runId: z.string().nullable(),
-      readUpTo: z.string().nullable(),
-      stale: z.boolean(),
-    }),
     investigation: z
       .object({
         state: z.enum(['off', 'none', 'pending', 'ready', 'failed']).meta({
@@ -1234,7 +1224,6 @@ export function agentRunRoutes(
       return c.json({
         data: {
           enabled: values.enabled,
-          problemType: await problemTypeOf(root(), ticket),
           investigation,
           summary: {
             ...summary,
@@ -1509,7 +1498,7 @@ export function agentRunRoutes(
               'in',
               done.map((run) => str(run.id)),
             )
-            .where('action', 'in', ['addTag', 'setPriority', 'setProblemType'])
+            .where('action', 'in', ['addTag', 'setPriority'])
             .orderBy('id')
             .execute()
         : [];
@@ -1541,11 +1530,6 @@ export function agentRunRoutes(
             trigger: str(run.trigger) || null,
             sourceEntryId: str(run.sourceEntryId) || null,
             authorizedBy: people.get(str(run.authorizedById)) ?? null,
-            problemType: (PROBLEM_TYPES as readonly unknown[]).includes(
-              result?.problemType,
-            )
-              ? result!.problemType
-              : null,
             priority: (PRIORITIES as readonly unknown[]).includes(priority)
               ? (priority as (typeof PRIORITIES)[number])
               : null,
@@ -1560,8 +1544,7 @@ export function agentRunRoutes(
                 return [
                   {
                     id: str(row.id),
-                    action: row.action as
-                      'addTag' | 'setPriority' | 'setProblemType',
+                    action: row.action as 'addTag' | 'setPriority',
                     value: str(row.value),
                     tag: tag
                       ? {

@@ -2310,7 +2310,7 @@ test('a request only an approval grants is prepared for the owner to start, and 
   });
 });
 
-test('problem types are suggestions, preserve human values, expire on customer input and keep acceptance provenance', async ({
+test('an accepted suggestion keeps where it came from, one settled since is refused, and a customer message expires what waits', async ({
   app,
   testApp,
 }) => {
@@ -2319,84 +2319,53 @@ test('problem types are suggestions, preserve human values, expire on customer i
   await setAsideOtherRuns(app);
   const ticketId = await newTicket();
   const service = app.container.resolve(supportAgentsToken);
-  model.answer = {
-    text: JSON.stringify({
-      tagIds: [tag.id],
-      priority: 'normal',
-      problemType: 'bug',
-      reason: 'Reproducible defect',
-    }),
-  };
+  model.answer = triageAnswer([tag.id]);
   await service.drain(later(1));
-  let insights = await insightsOf(agent, ticketId);
-  const suggestion = insights.suggestions.find(
-    (row: Body) => row.action === 'setProblemType',
-  );
-  expect(suggestion.value).toBe('bug');
-  let ticket = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
-  expect(ticket.problemType).toBeNull();
-  const accepted = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: ticket.version,
-    problemType: 'bug',
-    suggestionIds: [suggestion.id],
-  });
-  expect(accepted.status).toBe(200);
-  insights = await insightsOf(agent, ticketId);
-  expect(insights.problemType).toMatchObject({ value: 'bug', stale: false });
-  expect(insights.problemType.runId).toBeTruthy();
-  expect(insights.problemType.generatedAt).toBeTruthy();
-  const timeline = (await send(agent, 'GET', `/tickets/${ticketId}/entries`))
-    .body.data;
-  expect(
-    timeline.find((entry: Body) => entry.action === 'problemTypeChanged'),
-  ).toMatchObject({
-    agentRunId: insights.problemType.runId,
-    trigger: 'ticketCreated',
-    authorizedBy: { id: lead.user.id },
-  });
-  // Accepting another field does not turn a simultaneous manual type change into an AI write.
+  const insights = await insightsOf(agent, ticketId);
   const tagSuggestion = insights.suggestions.find(
     (row: Body) => row.action === 'addTag',
   );
-  const manualWithTag = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: accepted.body.data.version,
-    problemType: 'question',
+  let ticket = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
+  const accepted = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
+    version: ticket.version,
     tagIds: [tag.id],
     suggestionIds: [tagSuggestion.id],
   });
-  expect(manualWithTag.status).toBe(200);
-  const manualType = (await insightsOf(agent, ticketId)).problemType;
-  expect(manualType).toMatchObject({
-    value: 'question',
-    runId: null,
-    generatedAt: null,
+  expect(accepted.status).toBe(200);
+  const timeline = (await send(agent, 'GET', `/tickets/${ticketId}/entries`))
+    .body.data;
+  expect(
+    timeline.find((entry: Body) => entry.action === 'tagsChanged'),
+  ).toMatchObject({
+    trigger: 'ticketCreated',
+    authorizedBy: { id: lead.user.id },
   });
   // A second ticket: a manual edit invalidates an old page's suggestion, even with a fresh ticket version.
   const other = await newTicket();
   await service.drain(later(1));
   const old = (await insightsOf(agent, other)).suggestions.find(
-    (row: Body) => row.action === 'setProblemType',
+    (row: Body) => row.action === 'setPriority',
   );
   ticket = (await send(agent, 'GET', `/tickets/${other}`)).body.data;
   const manual = await send(agent, 'PATCH', `/tickets/${other}`, {
     version: ticket.version,
-    problemType: 'question',
+    priority: 'urgent',
   });
   const stale = await send(agent, 'PATCH', `/tickets/${other}`, {
     version: manual.body.data.version,
-    problemType: 'bug',
+    priority: old.value,
     suggestionIds: [old.id],
   });
   expect(stale.status).toBe(409);
   expect(stale.body.error.reason).toBe('SUGGESTION_SETTLED');
   expect(
-    (await send(agent, 'GET', `/tickets/${other}`)).body.data.problemType,
-  ).toBe('question');
+    (await send(agent, 'GET', `/tickets/${other}`)).body.data.priority,
+  ).toBe('urgent');
   // Customer messages invalidate pending field suggestions and requeue triage with their trigger.
   const fresh = await newTicket();
   await service.drain(later(1));
   const pending = (await insightsOf(agent, fresh)).suggestions.find(
-    (row: Body) => row.action === 'setProblemType',
+    (row: Body) => row.action === 'setPriority',
   );
   const database = app.container.resolve(databaseManagerToken);
   await database.transaction((tx) =>
@@ -2437,7 +2406,6 @@ test('process endpoints enforce ticket visibility, binding and customer test iso
     text: JSON.stringify({
       tagIds: [],
       priority: 'normal',
-      problemType: 'incident',
       reason: 'service interruption',
     }),
   };
@@ -2570,7 +2538,6 @@ test('background reaches all six skills and refreshes the same assistant session
     text: JSON.stringify({
       tagIds: [],
       priority: 'normal',
-      problemType: 'question',
       reason: 'usage',
     }),
   };
@@ -2671,88 +2638,6 @@ test('background reaches all six skills and refreshes the same assistant session
   expect(JSON.stringify(model.requests.at(-1)?.messages)).not.toContain(
     'Company version 3.4.6',
   );
-});
-
-test('problem type rejected values are not proposed again and assigned values are never overwritten', async ({
-  app,
-  testApp,
-}) => {
-  const { agent, newTicket, turn } = await world(testApp);
-  await turn(true);
-  await setAsideOtherRuns(app);
-  const ticketId = await newTicket();
-  const service = app.container.resolve(supportAgentsToken);
-  model.answer = {
-    text: JSON.stringify({
-      tagIds: [],
-      priority: 'normal',
-      problemType: 'featureRequest',
-      reason: 'new capability',
-    }),
-  };
-  await service.drain(later(1));
-  const suggestion = (await insightsOf(agent, ticketId)).suggestions.find(
-    (row: Body) => row.action === 'setProblemType',
-  );
-  expect(
-    (
-      await send(
-        agent,
-        'POST',
-        `/tickets/${ticketId}/agentSuggestions/${suggestion.id}/reject`,
-      )
-    ).status,
-  ).toBe(200);
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  const rerun = async () => {
-    const original = (await runsOf(app, ticketId)).find(
-      (run) => run.capability === 'triage',
-    )!;
-    await connection.query
-      .insertInto('supportAgentRuns')
-      .values({
-        id: `z${randomUUID().slice(0, 34)}`,
-        capability: 'triage',
-        ticketId,
-        status: 'queued',
-        settingVersion: original.settingVersion,
-        authorizedById: original.authorizedById,
-        trigger: 'person',
-        attempts: 0,
-        nextAttemptAt: new Date(),
-        createdAt: new Date(),
-      })
-      .execute();
-    await service.drain(later(1));
-  };
-  await rerun();
-  expect(
-    (await insightsOf(agent, ticketId)).suggestions.some(
-      (row: Body) => row.action === 'setProblemType',
-    ),
-  ).toBe(false);
-  const ticket = (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data;
-  await send(agent, 'PATCH', `/tickets/${ticketId}`, {
-    version: ticket.version,
-    problemType: 'incident',
-  });
-  model.answer = {
-    text: JSON.stringify({
-      tagIds: [],
-      priority: 'normal',
-      problemType: 'bug',
-      reason: 'changed AI opinion',
-    }),
-  };
-  await rerun();
-  expect(
-    (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data.problemType,
-  ).toBe('incident');
-  expect(
-    (await insightsOf(agent, ticketId)).suggestions.some(
-      (row: Body) => row.action === 'setProblemType',
-    ),
-  ).toBe(false);
 });
 
 test('assistant process stays running before completion and preserves cancellation and streaming failure', async ({

@@ -304,18 +304,18 @@ const ticket = {
   can: { handle: true },
 } as unknown as TicketDetail;
 
-const typed: Triage = {
+const proposed: Triage = {
   runId: 'run-2',
   trigger: 'customerMessage',
   authorizedBy: null,
   at: '2026-11-16T08:00:00.000Z',
-  priority: 'normal',
+  priority: 'high',
   reason: 'It stopped working after the upgrade.',
   suggestions: [
     {
       id: 's-9',
-      action: 'setProblemType',
-      value: 'bug',
+      action: 'setPriority',
+      value: 'high',
       tag: null,
       status: 'pending',
       decidedBy: null,
@@ -324,19 +324,19 @@ const typed: Triage = {
   ],
 };
 
-it('accepts a suggested problem type through the ticket, and says so when a newer message or a person settled it first', async () => {
+it('accepts a suggested priority through the ticket, and says so when a newer message or a person settled it first', async () => {
   let settled = false;
   const api = vi.fn((call: ApiCall) =>
     call.method === 'PATCH'
       ? settled
         ? apiError(409, 'SUGGESTION_SETTLED')
-        : { data: { ...ticket, problemType: 'bug' } }
+        : { data: { ...ticket, priority: 'high' } }
       : { data: {} },
   );
   const onSaved = vi.fn();
   renderSupport(
     <TriageActivity
-      triage={typed}
+      triage={proposed}
       format={format}
       decisions={{ ticket, onSaved, onNotFound: vi.fn() }}
     />,
@@ -344,7 +344,7 @@ it('accepts a suggested problem type through the ticket, and says so when a newe
   );
   const user = userEvent.setup();
   expect(
-    await screen.findByText(enUS.ticketAgent.triage.problemTypeRow),
+    await screen.findByText(enUS.ticketAgent.triage.priorityRow),
   ).toBeTruthy();
   // Where it came from, and its process a click away.
   expect(screen.getByText(source.customerMessage)).toBeTruthy();
@@ -354,18 +354,22 @@ it('accepts a suggested problem type through the ticket, and says so when a newe
       .getAttribute('href'),
   ).toContain('agent-runs/run-2');
   await user.click(
-    screen.getByRole('button', { name: `${enUS.ticketAgent.accept} Bug` }),
+    screen.getByRole('button', {
+      name: `${enUS.ticketAgent.accept} ${enUS.ticketAgent.setPriority}`,
+    }),
   );
   await waitFor(() =>
     expect(
       api.mock.calls.find(([call]) => call.method === 'PATCH')?.[0].json,
-    ).toEqual({ version: 4, suggestionIds: ['s-9'], problemType: 'bug' }),
+    ).toEqual({ version: 4, suggestionIds: ['s-9'], priority: 'high' }),
   );
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
 
   settled = true;
   await user.click(
-    screen.getByRole('button', { name: `${enUS.ticketAgent.accept} Bug` }),
+    screen.getByRole('button', {
+      name: `${enUS.ticketAgent.accept} ${enUS.ticketAgent.setPriority}`,
+    }),
   );
   expect(await screen.findByRole('alert')).toHaveProperty(
     'textContent',

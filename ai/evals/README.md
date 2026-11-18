@@ -55,9 +55,9 @@ pnpm exec vitest run tests/cli/ticket-evals.test.ts tests/server/support-agent-e
 
 These tests verify scoring, failure reports, metadata, absent/invalid model handling, immediate installation-error exit across all six commands, real summary eligibility and settled events, the assistant's registered invariant rules and exact preservation of the service's system suffixes. They also verify that every command, the four with their own judgment included, writes its evaluation record in each outcome, and the Evaluations page's endpoints, permissions and display. They call no paid model service.
 
-## Separate problem type coverage
+## Startup evaluation and local integration
 
-`pnpm nocobase app eval-problem-type --runs 3` runs `problem-type.json`: four cases for incident, bug, feature request and product question, with the product triage request/parser and a separate classification judge. Its 12 calls are reported separately from the frozen six-set 162-call comparison. Startup `sets=all` includes all seven reports, 174 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
+Startup `sets=all` runs all seven sets, the investigation set below included: 62 cases, 186 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
 
 ## Investigation coverage
 

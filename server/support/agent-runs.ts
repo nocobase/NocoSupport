@@ -11,7 +11,7 @@ import {
   ticketLabel,
 } from './inbox.js';
 import { ApiError } from '@nocobase/app-server/router';
-import { PROBLEM_TYPES, type AgentTrigger } from './ai-values.js';
+import type { AgentTrigger } from './ai-values.js';
 import { readSetting } from './settings.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 
@@ -45,7 +45,6 @@ export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 export const AGENT_ACTIONS = [
   'addTag',
   'setPriority',
-  'setProblemType',
   'draftReply',
   'customerReply',
   'followUpReply',
@@ -68,11 +67,7 @@ export const REPLY_ACTIONS = [
   'followUpReply',
 ] as const satisfies readonly AgentAction[];
 /** What a person decides on the ticket's side column, against the reply drafts they decide in the composer. */
-const FIELD_ACTIONS: readonly AgentAction[] = [
-  'addTag',
-  'setPriority',
-  'setProblemType',
-];
+const FIELD_ACTIONS: readonly AgentAction[] = ['addTag', 'setPriority'];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
 
 export const SUGGESTION_STATUSES = [
@@ -390,14 +385,13 @@ export async function writeTriageSuggestions(
     readonly tagIds: readonly string[];
     readonly priority: string;
     readonly reason: string;
-    readonly problemType?: string;
   },
   now: Date,
 ): Promise<void> {
   const { id: runId, ticketId } = run;
   const ticket = await connection.query
     .selectFrom('tickets')
-    .select(['priority', 'problemType'])
+    .select(['priority'])
     .select((eb) => [
       eb
         .selectFrom('ticketEntries')
@@ -448,12 +442,6 @@ export async function writeTriageSuggestions(
   const refused = (action: AgentAction, value: string) =>
     rejected.some((row) => row.action === action && row.value === value);
   const wanted: { action: AgentAction; value: string }[] = [
-    ...(!ticket.problemType &&
-    result.problemType &&
-    (PROBLEM_TYPES as readonly string[]).includes(result.problemType) &&
-    !refused('setProblemType', result.problemType)
-      ? [{ action: 'setProblemType' as const, value: result.problemType }]
-      : []),
     ...result.tagIds
       .filter((id) => !has.has(id) && !refused('addTag', id))
       .map((value) => ({ action: 'addTag' as const, value })),
@@ -490,15 +478,10 @@ export async function settleSuggestionsOnUpdate(
     readonly suggestionIds: readonly string[];
     readonly tagIds?: readonly string[];
     readonly priority?: string;
-    readonly problemType?: string | null;
-    readonly problemTypeBefore?: string | null;
   },
   actorId: string,
   now: Date,
-): Promise<{
-  readonly runId: string | null;
-  readonly problemTypeRunId: string | null;
-}> {
+): Promise<{ readonly runId: string | null }> {
   const pending = await connection.query
     .selectFrom('supportAgentSuggestions')
     .select(['id', 'runId', 'action', 'value'])
@@ -511,25 +494,16 @@ export async function settleSuggestionsOnUpdate(
   const carriedOut = (row: Record<string, unknown>) =>
     row.action === 'addTag'
       ? update.tagIds?.includes(str(row.value))
-      : row.action === 'setProblemType'
-        ? update.problemType === row.value
-        : update.priority === row.value;
+      : update.priority === row.value;
   const accepted = pending.filter(
     (row) => update.suggestionIds.includes(str(row.id)) && carriedOut(row),
   );
-  if (
-    update.problemTypeBefore &&
-    accepted.some((row) => row.action === 'setProblemType')
-  )
-    throw suggestionSettled();
   const moot = pending.filter(
     (row) =>
       !accepted.includes(row) &&
       (row.action === 'addTag'
         ? update.tagIds?.includes(str(row.value))
-        : row.action === 'setProblemType'
-          ? update.problemType !== undefined
-          : update.priority !== undefined),
+        : update.priority !== undefined),
   );
   const settle = async (
     rows: readonly Record<string, unknown>[],
@@ -552,12 +526,7 @@ export async function settleSuggestionsOnUpdate(
   };
   await settle(accepted, 'accepted', actorId);
   await settle(moot, 'expired', null);
-  return {
-    runId: accepted.length ? str(accepted[0]?.runId) : null,
-    problemTypeRunId:
-      str(accepted.find((row) => row.action === 'setProblemType')?.runId) ||
-      null,
-  };
+  return { runId: accepted.length ? str(accepted[0]?.runId) : null };
 }
 
 /** Records a finished draft as waiting for the person who asked, and what it could not answer as a gap to fill. */

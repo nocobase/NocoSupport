@@ -886,7 +886,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         input.title !== undefined ||
         input.description !== undefined ||
         input.priority !== undefined ||
-        input.problemType !== undefined ||
         input.tagIds !== undefined ||
         input.participantIds !== undefined ||
         input.serviceId !== undefined;
@@ -1006,22 +1005,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           });
         }
 
-        if (
-          input.problemType !== undefined &&
-          input.problemType !== (row.problemType ?? null)
-        ) {
-          values.problemType = input.problemType;
-          activities.push({
-            action: 'problemTypeChanged',
-            changes: [
-              {
-                field: 'problemType',
-                from: row.problemType ?? null,
-                to: input.problemType,
-              },
-            ],
-          });
-        }
         let priority = str(row.priority) as Priority;
         let serviceId = str(row.serviceId);
         if (input.priority !== undefined && input.priority !== priority) {
@@ -1128,18 +1111,13 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           }
         }
 
-        const { runId, problemTypeRunId } = await settleSuggestionsOnUpdate(
+        const { runId } = await settleSuggestionsOnUpdate(
           connection,
           ticketId,
           {
             suggestionIds: input.suggestionIds ?? [],
-            problemTypeBefore:
-              typeof row.problemType === 'string' ? row.problemType : null,
             ...(input.tagIds ? { tagIds: input.tagIds } : {}),
             ...(input.priority ? { priority: input.priority } : {}),
-            ...(input.problemType !== undefined
-              ? { problemType: input.problemType }
-              : {}),
           },
           me,
           now,
@@ -1165,12 +1143,10 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             actorType: 'person',
             actorId: me,
             agentRunId:
-              activity.action === 'problemTypeChanged'
-                ? problemTypeRunId
-                : activity.action === 'tagsChanged' ||
-                    activity.action === 'priorityChanged'
-                  ? runId
-                  : null,
+              activity.action === 'tagsChanged' ||
+              activity.action === 'priorityChanged'
+                ? runId
+                : null,
             ...activity,
           });
         return 'saved' as const;

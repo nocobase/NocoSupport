@@ -706,7 +706,6 @@ it('says what started the summary and the next step, links each to its process, 
   const at = new Date(Date.now() - 60 * 60_000).toISOString();
   render(
     apiFor({
-      problemType: { value: 'bug', runId: 'run-t' },
       summary: {
         state: 'ready',
         text: 'Uploads fail over 10 MB.',
@@ -742,13 +741,6 @@ it('says what started the summary and the next step, links each to its process, 
   // Only the summary read less than the timeline has now; it can be written again.
   expect(screen.getAllByText(copy.stale)).toHaveLength(1);
   expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
-  // The ticket's problem type, accepted from triage, with that triage a click away.
-  expect(screen.getByText(enUS.problemTypes.bug)).toBeTruthy();
-  expect(
-    screen
-      .getByRole('link', { name: source.view, exact: true })
-      .getAttribute('href'),
-  ).toContain('agent-runs/run-t');
 });
 
 it('keeps an out-of-date next step marked while a newer one is being written', async () => {

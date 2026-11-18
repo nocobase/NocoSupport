@@ -893,8 +893,6 @@ const enUS = {
       waiting: 'Agent triage suggests:',
       priorityRow: 'Priority:',
       tagsRow: 'Tags:',
-      problemTypeRow: 'Type:',
-      problemType: 'problem type {{type}}',
       none: 'Agent triage: nothing new to suggest',
       noneWithPriority:
         'Agent triage judged the priority {{priority}}, nothing new to suggest',
@@ -914,13 +912,10 @@ const enUS = {
         expired: 'expired',
       },
     },
-    setProblemType: 'Set problem type',
     settled:
       'Someone already decided this, or a newer message made it out of date.',
     stale: 'Out of date',
     staleHint: 'Written before the latest timeline entries',
-    problemType: 'Problem type',
-    problemTypeBy: 'Confirmed by {{name}}',
     viaAssistant: '(by the ticket assistant)',
     rejectFailed: 'Could not reject it. Try again.',
     source: 'Written by AI. Check it before relying on it.',
@@ -1092,13 +1087,6 @@ const enUS = {
       'ticket-investigation': 'Investigation',
     },
   },
-  problemTypes: {
-    incident: 'Incident',
-    bug: 'Bug',
-    featureRequest: 'Feature request',
-    question: 'Product question',
-    none: 'Not set',
-  },
   agentSettings: {
     title: 'Agent settings',
     description:
@@ -1158,7 +1146,6 @@ const enUS = {
     actions: {
       addTag: 'Add tag',
       setPriority: 'Set priority',
-      setProblemType: 'Set problem type',
       draftReply: 'Draft a reply',
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
@@ -1283,7 +1270,6 @@ const enUS = {
     },
     sets: {
       'ticket-triage': 'Triage',
-      'problem-type': 'Problem type',
       'ticket-summary': 'Summary',
       'next-step': 'Next step',
       'reply-draft': 'Reply draft',
@@ -3085,7 +3071,6 @@ const enUS = {
       source: 'Channel',
       impact: 'Impact',
       externalId: 'External ID',
-      problemType: 'Problem type',
       priority: 'Priority',
       status: 'Status',
       substatus: 'Status',
@@ -3343,8 +3328,6 @@ const enUS = {
       statusChanged: '{{actor}} changed the status: {{from}} → {{to}}',
       substatusChanged: '{{actor}} changed the status: {{from}} → {{to}}',
       priorityChanged: '{{actor}} changed the priority: {{from}} → {{to}}',
-      problemTypeChanged:
-        '{{actor}} changed the problem type: {{from}} → {{to}}',
       assigned: '{{actor}} changed the owner: {{from}} → {{to}}',
       unassigned: '{{actor}} removed owner {{from}}',
       tagsAdded: '{{actor}} added tags {{names}}',

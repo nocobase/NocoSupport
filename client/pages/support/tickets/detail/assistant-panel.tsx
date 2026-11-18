@@ -32,7 +32,6 @@ import { RelativeTime } from '../../relative-time.js';
 import { useTicketFormat } from '../format.js';
 
 import type { Named } from '../../types.js';
-import type { ProblemType } from '../../values.js';
 import type { TagRef, TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { useSuggestionsChanged } from './agent-triage-data.js';
@@ -70,11 +69,6 @@ interface InvestigationView {
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
   readonly enabled: boolean;
-  /** The ticket's one problem type, as a person set or accepted it, with the triage it came from. */
-  readonly problemType?: {
-    readonly value: ProblemType | null;
-    readonly runId: string | null;
-  };
   /** Absent, or null, from a server that does not investigate. */
   readonly investigation?: InvestigationView | null;
   readonly summary: {
@@ -409,7 +403,6 @@ export function TicketAssistantPanel({
   const sentReply = insights.customerReply?.sent
     ? insights.customerReply
     : null;
-  const problemType = insights.problemType;
   const investigated =
     investigation?.state === 'ready' ||
     investigation?.state === 'pending' ||
@@ -428,10 +421,7 @@ export function TicketAssistantPanel({
   const waitsOnPeople =
     handedOver || Boolean(sentReply) || groups.length > 0 || Boolean(asked);
   const saysWhereItStands =
-    hasSummary ||
-    investigated ||
-    Boolean(problemType?.value) ||
-    insights.triagePending;
+    hasSummary || investigated || insights.triagePending;
   // Too short for a summary is said only above something else to read.
   const hasStatus =
     saysWhereItStands || (summaryState === 'none' && showsNextStep);
@@ -642,22 +632,6 @@ export function TicketAssistantPanel({
                 source={{}}
                 target={{ runId: investigation.failure.runId }}
               />
-            </div>
-          ) : null}
-          {problemType?.value ? (
-            <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs'>
-              <span className='text-muted-foreground'>
-                {t('ticketAgent.problemType')}
-              </span>
-              <span className='font-medium'>
-                {t(`problemTypes.${problemType.value}`)}
-              </span>
-              {problemType.runId ? (
-                <AgentSource
-                  source={{}}
-                  target={{ runId: problemType.runId }}
-                />
-              ) : null}
             </div>
           ) : null}
           {summaryState === 'failed' ? (

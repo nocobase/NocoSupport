@@ -107,7 +107,7 @@ export async function draftSubject(
 } | null> {
   const ticket = await connection.query
     .selectFrom('tickets')
-    .select(['id', 'title', 'description', 'status', 'problemType'])
+    .select(['id', 'title', 'description', 'status'])
     .where('id', '=', ticketId)
     .executeTakeFirst();
   if (!ticket) return null;

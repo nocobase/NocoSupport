@@ -1,9 +1,3 @@
-export const PROBLEM_TYPES = [
-  'incident',
-  'bug',
-  'featureRequest',
-  'question',
-] as const;
 export const AGENT_TRIGGERS = [
   'ticketCreated',
   'customerMessage',
