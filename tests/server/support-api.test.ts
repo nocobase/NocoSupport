@@ -557,6 +557,21 @@ test('regenerating stops the old key, revoking stops it for good, and an inactiv
   expect((await w.call(secret, 'GET', '/integration/tickets')).status).toBe(
     200,
   );
+  const made = (
+    await w.call(secret, 'POST', '/integration/tickets', {
+      title: '撤销前建的',
+      description: '留给客服的工单。',
+      contactId: w.alice.id,
+    })
+  ).body.data as Body;
+  // Access that stands is not deleted: it is revoked first.
+  const standing = await send(
+    w.lead,
+    'DELETE',
+    `/supportApiClients/${client.id as string}/record`,
+  );
+  expect(standing.status).toBe(400);
+  expect(standing.body.error.reason).toBe('API_CLIENT_NOT_REVOKED');
   const used = await send(w.lead, 'GET', '/supportApiClients');
   expect(
     (used.body.data as Body[]).find(({ id }) => id === client.id)!.lastUsedAt,
@@ -609,6 +624,47 @@ test('regenerating stops the old key, revoking stops it for good, and an inactiv
   ).find(({ id }) => id === client.id)!;
   expect(row.revokedAt).toBeTruthy();
   expect(row.keyStart).toBeNull();
+
+  // Revoked, its record can be deleted, by who manages access only; its ticket stays, no longer naming it.
+  expect(
+    (await send(w.lead, 'GET', `/tickets/${made.id as string}`)).body.data
+      .apiClientName,
+  ).toBe('ERP');
+  expect(
+    (
+      await send(
+        w.agent,
+        'DELETE',
+        `/supportApiClients/${client.id as string}/record`,
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await send(
+        w.lead,
+        'DELETE',
+        `/supportApiClients/${client.id as string}/record`,
+      )
+    ).status,
+  ).toBe(204);
+  expect(
+    (
+      (await send(w.lead, 'GET', '/supportApiClients')).body.data as Body[]
+    ).some(({ id }) => id === client.id),
+  ).toBe(false);
+  const kept = (await send(w.lead, 'GET', `/tickets/${made.id as string}`)).body
+    .data as Body;
+  expect(kept).toMatchObject({ source: 'api', apiClientName: null });
+  expect(
+    (
+      await send(
+        w.lead,
+        'DELETE',
+        `/supportApiClients/${client.id as string}/record`,
+      )
+    ).status,
+  ).toBe(404);
 
   // Access that stands holds a company back; revoked, it no longer does, and goes with it.
   const bare = (

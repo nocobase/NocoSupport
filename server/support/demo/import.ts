@@ -97,6 +97,7 @@ import {
 } from './mail.js';
 import { importFormRequests, openDemoWebForm } from './web-form.js';
 import { importAgentBackground } from './agent-background.js';
+import { WEBHOOK_EVENTS } from '../webhook-events.js';
 import {
   DEMO_EMAIL_DOMAIN,
   isDemoEmail,
@@ -323,6 +324,20 @@ export interface DemoImportContext {
     connection: DatabaseConnection,
     input: { readonly serviceUserId: string; readonly botName: string },
   ) => Promise<string | null>;
+  /**
+   * Issues the key of a demo API access for its service account and answers the key's id; its secret is never kept, so
+   * the access is used by regenerating its key. Absent, the access stands without a key.
+   */
+  readonly apiKey?: (input: {
+    readonly serviceUserId: string;
+    readonly name: string;
+    readonly actorId: string;
+  }) => Promise<string | null>;
+  /**
+   * A new webhook signing secret for an access, sealed as a saved one is; nothing when the application has no master
+   * keys, and the access then has no webhook.
+   */
+  readonly sealWebhookSecret?: (clientId: string) => string | null;
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
@@ -490,6 +505,8 @@ export async function importDemo(
     feishu: str(feishuApp?.serviceUserId) || staff.get('supervisor')!.userId,
     slack: str(slackApp?.serviceUserId) || staff.get('supervisor')!.userId,
   };
+  // The customers' own systems, before the tickets some of them created.
+  const apiClients = await createDemoApiClients(context, companies, staff);
   await context.progress(25);
 
   const tickets = new Map<string, string>();
@@ -506,6 +523,7 @@ export async function importDemo(
         threads,
         groups,
         chatActor,
+        apiClients,
       }),
     );
     tickets.set(ticket.key, id);
@@ -514,6 +532,9 @@ export async function importDemo(
     );
   }
 
+  await database.transaction((connection) =>
+    writeDemoApiHistory(connection, context, apiClients),
+  );
   await database.transaction((connection) =>
     leaveFewUnread(connection, context, contacts, portalUsers, [
       ...tickets.values(),
@@ -1325,6 +1346,126 @@ interface TicketRefs {
   /** The demo's chat groups, and the account a group's tickets are created and taken in by. */
   groups: Map<string, DemoGroup>;
   chatActor: Record<DemoGroup['provider'], string>;
+  /** The demo's API accesses by key: an `api` ticket is created by its access's service account. */
+  apiClients: Map<string, DemoApiAccess>;
+}
+
+interface DemoApiAccess {
+  readonly id: string;
+  readonly serviceUserId: string;
+}
+
+/**
+ * The customers' systems the dataset gives API access: for each a service account, the access and its key, as
+ * Settings → API access makes them, and a webhook to a made-up receiver that nothing is sent to
+ * (`isDemoWebhookTarget`). The key's secret is not kept: regenerating it gives one to try the API with. Removal takes
+ * them with their companies, as it takes any access someone gave a demo company.
+ */
+async function createDemoApiClients(
+  context: DemoImportContext,
+  companies: Map<string, Row>,
+  staff: Map<StaffKey, DemoAccount>,
+): Promise<Map<string, DemoApiAccess>> {
+  const result = new Map<string, DemoApiAccess>();
+  const actorId = staff.get('supervisor')!.userId;
+  for (const client of context.content.apiClients) {
+    const company = companies.get(client.company);
+    if (!company) continue;
+    // Outside any transaction, as a channel's account is made.
+    const account = await context.accounts.createServiceAccount({
+      name: client.name,
+    });
+    const id = randomUUID();
+    const sealed = context.sealWebhookSecret?.(id) ?? null;
+    // Given a week before the oldest thing it did would be forgotten: long enough ago to have a history.
+    const at = hoursAgo(context, 24 * 60);
+    await context.database.transaction(async (connection) => {
+      await connection.query
+        .insertInto('supportApiClients')
+        .values({
+          id,
+          name: client.name,
+          companyId: str(company.id),
+          serviceUserId: account.id,
+          keyId: null,
+          revokedAt: null,
+          createdById: actorId,
+          createdAt: at,
+          updatedAt: at,
+          webhookUrl: sealed ? client.webhookUrl : null,
+          webhookSecret: sealed,
+          webhookEvents: sealed ? JSON.stringify([...WEBHOOK_EVENTS]) : null,
+          webhookEnabled: Boolean(sealed),
+        })
+        .execute();
+    });
+    const keyId = await context.apiKey?.({
+      serviceUserId: account.id,
+      name: client.name,
+      actorId,
+    });
+    if (keyId)
+      await context.database
+        .connection()
+        .query.updateTable('supportApiClients')
+        .set({ keyId })
+        .where('id', '=', id)
+        .execute();
+    result.set(client.key, { id, serviceUserId: account.id });
+  }
+  return result;
+}
+
+/**
+ * What the story says of an access beyond what its tickets left behind: a request the API refused, and a last notice
+ * that failed for good. The notices of its tickets were queued as the tickets were written, and count as delivered.
+ */
+async function writeDemoApiHistory(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  apiClients: Map<string, DemoApiAccess>,
+): Promise<void> {
+  for (const client of context.content.apiClients) {
+    const access = apiClients.get(client.key);
+    if (!access) continue;
+    if (client.refusal)
+      await connection.query
+        .insertInto('supportApiRefusals')
+        .values({
+          id: randomUUID(),
+          clientId: access.id,
+          at: hoursAgo(context, client.refusal.hoursAgo),
+          operation: client.refusal.operation,
+          status: client.refusal.status,
+          reason: client.refusal.reason,
+          field: client.refusal.field ?? null,
+        })
+        .execute();
+    if (!client.lastDeliveryFailed) continue;
+    // Its latest notice, queued as its ticket was written: the receiver answered 503 every time it was tried, so it
+    // stays failed until someone sends it again from the delivery log, which then counts as delivered.
+    const latest = await connection.query
+      .selectFrom('supportWebhookDeliveries')
+      .select('id')
+      .where('clientId', '=', access.id)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .executeTakeFirst();
+    if (latest)
+      await connection.query
+        .updateTable('supportWebhookDeliveries')
+        .set({
+          state: 'failed',
+          attempts: 8,
+          nextAttemptAt: null,
+          claimedUntil: null,
+          lastStatusCode: 503,
+          lastError: 'BAD_STATUS',
+          deliveredAt: null,
+        })
+        .where('id', '=', str(latest.id))
+        .execute();
+  }
 }
 
 async function substatusId(
@@ -1372,9 +1513,14 @@ async function createDemoTicket(
   const group = ticket.group ? refs.groups.get(ticket.group) : undefined;
   const inChat =
     ['feishu', 'slack', 'discord'].includes(ticket.source) && Boolean(group);
+  // A ticket a customer's system created is that access's: its service account creates it and stores its files.
+  const api =
+    ticket.source === 'api' && ticket.apiClient
+      ? refs.apiClients.get(ticket.apiClient)
+      : undefined;
   const chatActor = group
     ? refs.chatActor[group.provider]
-    : userOf(ticket.createdBy);
+    : (api?.serviceUserId ?? userOf(ticket.createdBy));
   const { id } = await createTicket(
     connection,
     context.runtime,
@@ -1393,11 +1539,14 @@ async function createDemoTicket(
         ticket.source === 'discord' ||
         ticket.source === 'form'
           ? ticket.source
-          : portalUser
-            ? 'portal'
-            : 'manual',
+          : api
+            ? 'api'
+            : portalUser
+              ? 'portal'
+              : 'manual',
+      ...(api ? { externalId: ticket.externalId ?? null } : {}),
     },
-    portalUser ?? (inChat ? chatActor : userOf(ticket.createdBy)),
+    portalUser ?? (inChat || api ? chatActor : userOf(ticket.createdBy)),
     {
       now: created,
       // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
@@ -1572,8 +1721,11 @@ async function createDemoTicket(
         contactUser: refs.portalUsers.get(
           step.kind === 'customer' && step.from ? step.from : ticket.contact,
         ),
-        viaMail: viaMail || Boolean(chat && step.kind === 'customer'),
-        inChat: Boolean(chat),
+        // What a customer's system writes for them is theirs too, as what came by mail or in a group is.
+        viaMail: viaMail || Boolean((chat || api) && step.kind === 'customer'),
+        // A ticket a customer's system created is answered through the API, as one from a group is in the group: a
+        // note on it is no response.
+        inChat: Boolean(chat || api),
       },
     );
     if (entryId && step.kind === 'customer' && step.translation)

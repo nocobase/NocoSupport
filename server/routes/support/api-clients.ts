@@ -217,7 +217,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
   };
 
   const view = async (row: Row) => {
-    const [company, key, webhook, refusal] = await Promise.all([
+    const [company, key, webhook, refusal, created] = await Promise.all([
       root()
         .query.selectFrom('companies')
         .select(['id', 'name', 'logoFileId'])
@@ -239,7 +239,22 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         .orderBy('at', 'desc')
         .orderBy('id', 'desc')
         .executeTakeFirst(),
+      // The last ticket it created: it called then, whatever its key remembers.
+      root()
+        .query.selectFrom('tickets')
+        .select('createdAt')
+        .where('createdById', '=', str(row.serviceUserId))
+        .where('source', '=', 'api')
+        .orderBy('createdAt', 'desc')
+        .executeTakeFirst(),
     ]);
+    // When it last called: what its key recorded, or the last ticket it created when that is later or the key has no
+    // record, as with a key issued anew and an access the demo dataset wrote.
+    const lastUsedAt =
+      [key?.lastUsedAt ?? null, iso(created?.createdAt)]
+        .filter((at): at is string => Boolean(at))
+        .sort()
+        .at(-1) ?? null;
     // With its logo, as every list that names a company shows one.
     const logos = company ? await companyLogos(root(), [company]) : null;
     return {
@@ -251,7 +266,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         logo: logos?.get(str(row.companyId)) ?? null,
       },
       keyStart: key?.start ?? null,
-      lastUsedAt: key?.lastUsedAt ?? null,
+      lastUsedAt,
       createdAt: iso(row.createdAt) ?? '',
       revokedAt: iso(row.revokedAt),
       webhook,
@@ -538,6 +553,56 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         .execute();
       await accounts.disable(str(row.serviceUserId));
       await webhooks().cancelPending(str(row.id));
+      return c.body(null, 204);
+    },
+  );
+
+  routes.delete(
+    '/supportApiClients/:clientId/record',
+    authenticate,
+    authorization,
+    requireSettings(API_CLIENTS_SETTINGS, 'update'),
+    describeRoute({
+      tags,
+      summary: 'Delete a revoked access',
+      operationId: 'deleteSupportApiClient',
+      description:
+        'Deletes the record of access that was revoked, with its delivery log and what the API refused of it. The tickets it created stay, no longer naming it. Access that stands is revoked first. Requires `support.apiClients` `update`.',
+      responses: {
+        '204': emptyResponse('The record is deleted.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The access still stands (`API_CLIENT_NOT_REVOKED`): revoke it first.',
+        ),
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const row = await read(c.req.valid('param').clientId);
+      if (!row.revokedAt)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'API_CLIENT_NOT_REVOKED',
+          domain: SUPPORT_DOMAIN,
+          message: 'Revoke the API access before deleting it.',
+        });
+      // What refers to it first; its service account stays, disabled, since its tickets name it as who created them.
+      await root().transaction(async (connection) => {
+        for (const table of [
+          'supportWebhookDeliveries',
+          'supportApiRefusals',
+        ] as const)
+          await connection.query
+            .deleteFrom(table)
+            .where('clientId', '=', str(row.id))
+            .execute();
+        await connection.query
+          .deleteFrom('supportApiClients')
+          .where('id', '=', str(row.id))
+          .execute();
+      });
       return c.body(null, 204);
     },
   );

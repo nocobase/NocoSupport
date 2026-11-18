@@ -82,6 +82,22 @@ const zhCN: AppResource = {
       channel:
         '在频道里 @机器人说一句话。频道会出现在“服务 > 渠道 > Discord”里，给它绑定公司和默认联系人。同事和客户在同一个服务器时，再填上同事所在的角色。',
     },
+    api: {
+      title: '使用方法',
+      hint: '把密钥交给客户的开发后，对方的系统这样调用',
+      key: '点右上角“添加接入”，填系统名称并选一家公司。密钥**只显示一次**，交给对方的开发保存；丢了只能在这一行的菜单里重新生成，旧的随即失效。',
+      call: '对方的系统每次请求都发到下面的地址，并在 **x-api-key** 请求头里带上密钥。新建和发送这类写入还要带 **Idempotency-Key**（毫秒时间戳、一个点、一个 UUID）：同一个值重发只会得到第一次的结果，所以超时后可以放心重试。',
+      ticket:
+        '**建工单**：带标题、描述和联系人邮箱（contactEmail）。这家公司还没有这位联系人时，再带上姓名（contactName）就会自动新建。externalId 填对方系统里的编号，之后可以用它查到这张工单，也能防止重复建单。',
+      example: '请求示例',
+      messages:
+        '**读回复、补充说明**：读对话能看到客户的消息和客服的回复，看不到内部备注；带上 afterId 只取新的。以客户身份发消息会让等待中的工单恢复处理、让已解决的工单重新打开。工单的 canReply 为 false 时不能再发。',
+      files:
+        '**带文件**：先逐个上传，再把返回的 id 放进建单或发消息时的 fileIds。对话里的每个附件都带一个下载地址，用同一把密钥读取。',
+      webhook:
+        '想在有新回复或状态变化时立刻知道，在这一行的菜单里设置 **Webhook**；不设置的话，定时用 updatedAfter 和 afterId 查询新变化。',
+      docs: '每个字段、返回值和错误原因，见接口文档{link}里的“Support API”。',
+    },
     teams: {
       create:
         '在 Azure 门户{link}点“Create a resource”，搜索并创建“Azure Bot”，Microsoft App ID 的类型选“Single Tenant”（多租户已不能新建）。',
@@ -1517,6 +1533,8 @@ const zhCN: AppResource = {
     rotate: '重新生成',
     revoke: '撤销',
     revoked: '已撤销 {{name}} 的接入',
+    remove: '删除',
+    removed: '已删除 {{name}} 的接入记录',
     fields: {
       name: '系统名称',
       company: '公司',
@@ -1532,6 +1550,9 @@ const zhCN: AppResource = {
       revokeTitle: '撤销 {{name}} 的接入？',
       revokeDescription:
         '密钥会立即失效且无法恢复。它建的工单都会保留，客服仍可处理。',
+      removeTitle: '删除 {{name}} 的接入记录？',
+      removeDescription:
+        '这条记录和它的 Webhook 投递记录会一起删除，无法恢复。它建的工单都会保留，只是不再显示是哪个系统报的。',
     },
     actionsMenu: '{{name}} 的操作',
     refusal: {

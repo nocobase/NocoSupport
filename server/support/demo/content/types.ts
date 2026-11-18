@@ -156,10 +156,21 @@ export interface DemoTicket {
   /**
    * `portal`: the contact submitted it and writes their messages themselves; it must be a portal contact. `feishu`: the
    * contact opened a topic in `group`, which every customer message after it was written in. `form`: the contact filled
-   * in the web form (`form` says what they typed), answered by mail from the demo mailbox, as the form is.
+   * in the web form (`form` says what they typed), answered by mail from the demo mailbox, as the form is. `api`: the
+   * company's own system (`apiClient`) created it for the contact and writes their messages, under its `externalId`.
    */
   readonly source:
-    'manual' | 'portal' | 'email' | 'feishu' | 'slack' | 'discord' | 'form';
+    | 'manual'
+    | 'portal'
+    | 'email'
+    | 'feishu'
+    | 'slack'
+    | 'discord'
+    | 'form'
+    | 'api';
+  /** The API access an `api` ticket came through, by key, and that system's own number for it. */
+  readonly apiClient?: string;
+  readonly externalId?: string;
   /**
    * What a `form` ticket's person filled in besides its title and description, as they wrote it: the address is the
    * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
@@ -383,6 +394,25 @@ export interface DemoSource {
   readonly frequency: 'daily' | 'weekly';
 }
 
+/** A customer's system given API access: its tickets are the ones with `source: 'api'` naming it. */
+export interface DemoApiClient {
+  readonly key: string;
+  readonly name: string;
+  readonly company: string;
+  /** Where its webhook goes: under `*.demo.example`, which nothing is ever sent to. */
+  readonly webhookUrl: string;
+  /** Its last notice failed for good, so the list says so and the delivery log offers to send it again. */
+  readonly lastDeliveryFailed?: boolean;
+  /** A request of its that the API refused, so the list shows one. */
+  readonly refusal?: {
+    readonly hoursAgo: number;
+    readonly operation: 'createTicket' | 'createMessage' | 'uploadFile';
+    readonly status: number;
+    readonly reason: string;
+    readonly field?: string;
+  };
+}
+
 export interface DemoContent {
   readonly language: DemoLanguage;
   readonly staff: readonly DemoStaff[];
@@ -399,6 +429,8 @@ export interface DemoContent {
   readonly mailbox: DemoMailbox;
   readonly mails: readonly DemoMail[];
   readonly discord: DemoChannel;
+  /** The customers' own systems that reach support through the API. */
+  readonly apiClients: readonly DemoApiClient[];
   readonly feishu: DemoChannel;
   readonly slack: DemoChannel & { readonly teamName: string };
   readonly imGroups: readonly DemoImGroup[];

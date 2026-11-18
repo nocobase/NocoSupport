@@ -70,4 +70,4 @@ WeChat customer service sits on WeCom's API and has no message in its callback, 
 
 ## Deleting
 
-A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows go with it, their delivery logs and refusals first. Demo removal revokes the keys and deletes the rows, delivery logs and refusals of demo companies in `server/support/demo/clear.ts`. A new table that refers to `supportApiClients` must be deleted in both places.
+Revoked access keeps its row as a record until someone deletes it (`DELETE /supportApiClients/:clientId/record`, refused while it stands): the row, its delivery log and its refusals go, and its service account stays, disabled, because its tickets name it as who created them. Those tickets then no longer say which system they came from (`apiClientName` is read through the row). A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows go with it, their delivery logs and refusals first. Demo removal revokes the keys and deletes the rows, delivery logs and refusals of demo companies in `server/support/demo/clear.ts`. A new table that refers to `supportApiClients` must be deleted in both places.

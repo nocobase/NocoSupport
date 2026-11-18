@@ -49,6 +49,22 @@ export interface WebhookLogger {
   warn(bindings: Record<string, unknown>, message: string): void;
 }
 
+/** The domain the demo dataset's webhook receivers are under: `.example` is reserved, so no real receiver is there. */
+export const DEMO_WEBHOOK_DOMAIN = 'demo.example';
+
+/** Whether an address is one of the demo dataset's made-up receivers. */
+export function isDemoWebhookTarget(target: string): boolean {
+  try {
+    const { hostname } = new URL(target);
+    return (
+      hostname === DEMO_WEBHOOK_DOMAIN ||
+      hostname.endsWith(`.${DEMO_WEBHOOK_DOMAIN}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function newWebhookSecret(): string {
   return `whsec_${randomBytes(32).toString('base64url')}`;
 }
@@ -251,6 +267,10 @@ export class SupportWebhookService {
       readonly body: string;
     },
   ): Promise<AttemptResult> {
+    // The demo dataset's receivers are made up, under a domain nobody can hold: nothing is sent to one and it counts
+    // as delivered, as what is owed to the demo's chat connections counts as sent.
+    if (isDemoWebhookTarget(target))
+      return Promise.resolve({ delivered: true, statusCode: 204, error: null });
     if (targetProblem(target, this.allowPrivateTargets))
       return Promise.resolve({
         delivered: false,
