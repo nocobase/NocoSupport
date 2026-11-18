@@ -215,6 +215,8 @@ export interface TicketDetail extends Omit<
   };
   /** The API caller's own reference to it. */
   readonly externalId?: string | null;
+  /** For a ticket that came through the API: the name of the access that created it, the customer's system. */
+  readonly apiClientName?: string | null;
   /** An associated email thread carries public replies, regardless of the ticket's original source. */
   readonly hasMailThread: boolean;
   /** For a ticket made from the web form: what the person filled in, as they wrote it. */

@@ -7,9 +7,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import { TicketAssistantPanel } from '../../client/pages/support/tickets/detail/assistant-panel.js';
 import {
+  type FollowUpTarget,
+  TicketAssistantBox,
+} from '../../client/pages/support/tickets/detail/ticket-assistant.js';
+import {
   type ComposerRequest,
   useComposerRequests,
-  usePublishReplyAvailability,
 } from '../../client/pages/support/tickets/detail/composer-requests.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { renderSupport } from '../helpers/support-client.js';
@@ -48,18 +51,38 @@ function apiFor(
   });
 }
 
+/** The panel as the page holds it: Follow up opens the assistant's box, about the output chosen. */
+function Page({ handle }: { readonly handle: boolean }): ReactElement {
+  const [followUp, setFollowUp] = useState<FollowUpTarget | null>(null);
+  return (
+    <>
+      <TicketAssistantPanel
+        ticket={ticket(handle)}
+        revision={0}
+        onAssisted={vi.fn()}
+        onFollowUp={setFollowUp}
+      />
+      {followUp ? (
+        <TicketAssistantBox
+          ticketId='t-1'
+          onChanged={vi.fn()}
+          onClose={() => setFollowUp(null)}
+          followUp={followUp}
+          onFollowUpDone={() => setFollowUp(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 const render = (
   api: ReturnType<typeof apiFor>,
   options: { handle?: boolean } = {},
 ) =>
-  renderSupport(
-    <TicketAssistantPanel
-      ticket={ticket(options.handle ?? true)}
-      revision={0}
-      onAssisted={vi.fn()}
-    />,
-    { api, grants: {} },
-  );
+  renderSupport(<Page handle={options.handle ?? true} />, {
+    api,
+    grants: {},
+  });
 
 it('shows nothing while the agents are off and have nothing to say', async () => {
   const api = apiFor({ enabled: false });
@@ -68,106 +91,28 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   expect(screen.queryByRole('region', { name: copy.panelTitle })).toBeNull();
 });
 
-it('with nothing said yet, offers the common actions and the conversation in one panel', async () => {
-  const asked: ComposerRequest[] = [];
-  function Composer(): null {
-    useComposerRequests('t-1', (request) => asked.push(request));
-    return null;
-  }
-  const api = apiFor({});
-  renderSupport(
-    <>
-      <TicketAssistantPanel
-        ticket={ticket()}
-        revision={0}
-        onAssisted={vi.fn()}
-      />
-      <Composer />
-    </>,
-    { api, grants: {} },
-  );
+it('with nothing said yet, offers the common actions, the conversation being at the composer', async () => {
+  render(apiFor({}));
   const panel = await screen.findByRole('region', { name: copy.panelTitle });
+  const actions = screen.getByRole('group', { name: copy.sections.actions });
+  // Replying and noting are the composer's own buttons: the panel offers what is elsewhere on the page.
   expect(
-    screen.getByRole('group', { name: copy.sections.actions }),
-  ).toBeTruthy();
+    [...actions.querySelectorAll('button, a')].map((item) => item.textContent),
+  ).toEqual([copy.actions.searchKnowledge]);
+  // Asking the assistant is beside Reply and Note, at the conversation's foot.
   expect(
-    screen.getByRole('group', { name: copy.sections.conversation }),
-  ).toBeTruthy();
+    screen.queryByRole('group', { name: copy.sections.conversation }),
+  ).toBeNull();
   expect(
     screen.queryByRole('group', { name: copy.sections.status }),
   ).toBeNull();
-  const user = userEvent.setup();
-  await user.click(
-    screen.getByRole('button', { name: copy.actions.draftReply }),
-  );
-  await user.click(
-    screen.getByRole('button', { name: copy.actions.writeNote }),
-  );
-  expect(asked).toEqual([{ mode: 'reply', draft: true }, { mode: 'note' }]);
   expect(
     screen
       .getByRole('button', { name: copy.actions.searchKnowledge })
       .closest('a')
       ?.getAttribute('href'),
   ).toContain('/knowledge');
-  expect(panel.textContent).toContain(copy.skillHint);
-});
-
-it('keeps Draft a reply grey, saying why, while the ticket takes no reply, and opens no note in its place', async () => {
-  const asked: ComposerRequest[] = [];
-  const reason = 'The customer can’t see this ticket.';
-  function Composer(): ReactElement {
-    const [canReply, setCanReply] = useState(false);
-    usePublishReplyAvailability('t-1', canReply, canReply ? null : reason);
-    useComposerRequests('t-1', (request) => asked.push(request));
-    return (
-      <button type='button' onClick={() => setCanReply(true)}>
-        portal on
-      </button>
-    );
-  }
-  const api = apiFor({});
-  renderSupport(
-    <>
-      <TicketAssistantPanel
-        ticket={ticket()}
-        revision={0}
-        onAssisted={vi.fn()}
-      />
-      <Composer />
-    </>,
-    { api, grants: {} },
-  );
-  await screen.findByRole('region', { name: copy.panelTitle });
-  const draft = () =>
-    screen.getByRole('button', {
-      name: copy.actions.draftReply,
-    }) as HTMLButtonElement;
-  expect(draft().disabled).toBe(true);
-  const explained = copy.actions.draftUnavailable.replace('{{reason}}', reason);
-  expect(draft().getAttribute('aria-describedby')).toBe(
-    screen.getByText(explained).id,
-  );
-  const user = userEvent.setup();
-  await user.click(draft());
-  expect(asked).toEqual([]);
-  // A reply possible again: it asks for one.
-  await user.click(screen.getByRole('button', { name: 'portal on' }));
-  await waitFor(() => expect(draft().disabled).toBe(false));
-  expect(screen.queryByText(explained)).toBeNull();
-  await user.click(draft());
-  expect(asked).toEqual([{ mode: 'reply', draft: true }]);
-});
-
-it('offers no writing to whoever cannot handle the ticket', async () => {
-  render(apiFor({}), { handle: false });
-  await screen.findByRole('region', { name: copy.panelTitle });
-  expect(
-    screen.queryByRole('button', { name: copy.actions.draftReply }),
-  ).toBeNull();
-  expect(
-    screen.queryByRole('button', { name: copy.actions.writeNote }),
-  ).toBeNull();
+  expect(panel.textContent).not.toContain(copy.skillHint);
 });
 
 it('shows the investigation as where the ticket stands, with what it checked, what to avoid, and a follow-up', async () => {
@@ -385,6 +330,7 @@ it('says what to do next, each action doing it where the page does and counting 
         ticket={ticket()}
         revision={0}
         onAssisted={vi.fn()}
+        onFollowUp={vi.fn()}
       />
       <Composer />
     </>,
@@ -586,6 +532,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
       ticket={ticket()}
       revision={0}
       onAssisted={onAssisted}
+      onFollowUp={vi.fn()}
     />,
     { api, grants: {} },
   );

@@ -1,4 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+
 import type { AuthEnv } from '@nocobase/app-plugin-authentication';
+import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import {
   ApiError,
   apiErrorResponse,
@@ -12,6 +16,7 @@ import {
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { reopenUntil } from '../../lifecycles/tickets.js';
@@ -20,7 +25,17 @@ import {
   CUSTOMER_STATUSES,
   customerStatus,
 } from '../../support/customer-status.js';
-import { filesOf } from '../../support/files.js';
+import {
+  attachFiles,
+  FILES_ACCESS_PATH,
+  FILES_COLLECTION,
+  FILES_DISK,
+  filesOf,
+  filesRuntime,
+  servedMimeType,
+  uploadRefusal,
+  type FileView,
+} from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
 import { toDate } from '../../support/ticket-rows.js';
 import {
@@ -38,6 +53,11 @@ import { IdempotencyHeader } from './ticket-schemas.js';
 // an `x-api-key` from Settings → API access. The key is a service account's, and the company that account was given
 // access for is all it reaches, and of that only the tickets that came in through the API and their customer-visible
 // conversation. Like the portal, it answers each field by name, so nothing internal can leave by accident.
+//
+// Files travel both ways with the same key. One is uploaded first (`POST /integration/files`), as the service account's
+// own unattached upload, and then named in `fileIds` by the ticket or message it goes with, exactly as a person's upload
+// is; what the conversation holds is downloaded from `GET /integration/files/:fileId`, which answers only a file of a
+// ticket the key reaches or of a customer-visible message on one, so an internal note's file never leaves.
 
 type Row = Record<string, unknown>;
 
@@ -61,6 +81,30 @@ const PageToken = z.string().max(500).optional().meta({
   description: 'The `nextPageToken` of the previous page.',
 });
 
+/** How many refusals are kept per access: enough to see a pattern, not a log of everything. */
+const REFUSALS_KEPT = 20;
+
+/** The largest multipart body any policy may allow; the policy itself is checked on every upload. */
+const UPLOAD_BODY_CAP = 101 * 1024 * 1024;
+
+const ApiFile = z
+  .strictObject({
+    id: z.string(),
+    filename: z.string(),
+    mimeType: z.string(),
+    size: z.number().int(),
+    url: z.string().meta({
+      description:
+        'Where its bytes are read, with the application’s base path: `GET` it with the same `x-api-key`.',
+    }),
+  })
+  .meta({ ref: 'SupportApiFile' });
+
+const FileIds = z.array(Id).max(100).optional().meta({
+  description:
+    'Ids of this key’s own uploads (`POST /api/integration/files`) to send with it. Each can be sent once, within 24 hours of its upload.',
+});
+
 const ApiTicket = z
   .strictObject({
     id: z.string(),
@@ -70,6 +114,9 @@ const ApiTicket = z
     }),
     title: z.string(),
     description: z.string().nullable(),
+    attachments: z.array(ApiFile).meta({
+      description: 'The files the ticket was created with.',
+    }),
     status: z.enum(CUSTOMER_STATUSES).meta({
       description:
         'What the customer is told: `inProgress`, `waitingForYou`, `resolved` or `closed`.',
@@ -113,18 +160,9 @@ const ApiMessage = z
         'A reply an agent sent itself, which its content also says; `author.name` is empty.',
     }),
     content: z.string(),
-    attachments: z
-      .array(
-        z.object({
-          filename: z.string(),
-          mimeType: z.string(),
-          size: z.number().int(),
-        }),
-      )
-      .meta({
-        description:
-          'The files sent with it, for telling they exist: this API does not transfer files.',
-      }),
+    attachments: z.array(ApiFile).meta({
+      description: 'The files sent with the message.',
+    }),
   })
   .meta({ ref: 'SupportApiMessage' });
 
@@ -159,6 +197,10 @@ const CreateTicketInput = z
       description:
         'Who the ticket is for, in place of `contactId`: a contact of the company with this address.',
     }),
+    contactName: z.string().trim().min(1).max(100).optional().meta({
+      description:
+        'With `contactEmail` only: when the company has no contact with that address yet, one is created with this name. Left out, an unknown address is refused.',
+    }),
     externalId: z.string().trim().min(1).max(255).optional().meta({
       description:
         'Your own reference to the ticket, unique within the company. A second ticket with it is refused with `EXTERNAL_ID_TAKEN`, whose metadata names the existing ticket.',
@@ -167,14 +209,23 @@ const CreateTicketInput = z
       description:
         'How far the problem reaches; leave it out when unsure. Sets the priority, as in the portal.',
     }),
+    fileIds: FileIds,
   })
   .refine((input) => Boolean(input.contactId) !== Boolean(input.contactEmail), {
     path: ['contactId'],
     message: 'Give exactly one of contactId and contactEmail.',
+  })
+  .refine((input) => !input.contactName || Boolean(input.contactEmail), {
+    path: ['contactName'],
+    message: 'A name goes with contactEmail, not with contactId.',
   });
 const CreateMessageInput = z.strictObject({
-  content: z.string().trim().min(1).max(30000),
+  content: z.string().trim().max(30000).default('').meta({
+    description: 'May be empty when files are sent.',
+  }),
+  fileIds: FileIds,
 });
+const FileParams = z.object({ fileId: Id });
 
 const denied = () =>
   new ApiError({
@@ -189,6 +240,24 @@ const ticketNotFound = () =>
     reason: 'TICKET_NOT_FOUND',
     domain: SUPPORT_DOMAIN,
     message: 'The ticket does not exist.',
+  });
+const fileNotFound = () =>
+  new ApiError({
+    status: 'NOT_FOUND',
+    reason: 'FILE_NOT_FOUND',
+    domain: SUPPORT_DOMAIN,
+    message: 'The file does not exist.',
+  });
+/** An upload that is refused as it is: too large answers 413, the rest 400. */
+const uploadError = (reason: string, message: string) =>
+  new ApiError({
+    status: 'INVALID_ARGUMENT',
+    reason,
+    domain: SUPPORT_DOMAIN,
+    message,
+    ...(reason === 'FILE_TOO_LARGE' ? { httpStatus: 413 } : {}),
+    fieldViolations: [{ field: 'file', reason, description: message }],
+    metadata: { retryable: false },
   });
 const stateChanged = (message: string) =>
   new ApiError({
@@ -248,6 +317,8 @@ export interface IntegrationRouteDeps {
   runtime: () => LifecycleRuntime;
   appName: string;
   authenticate: MiddlewareHandler;
+  /** The File Repository uploads are stored through. */
+  files: () => ServerFileRepositoryManager;
 }
 
 export function integrationRoutes(
@@ -261,6 +332,60 @@ export function integrationRoutes(
     const auth = c.get('auth');
     if (!auth) throw new Error('The route runs without a session.');
     return auth.user.id;
+  };
+
+  /** What a request was trying to do, for the refusal log: the four things the API does. */
+  const operationOf = (c: Context<IntegrationEnv>): string => {
+    if (c.req.method !== 'POST') return 'read';
+    if (c.req.path.endsWith('/files')) return 'uploadFile';
+    return c.req.path.endsWith('/messages') ? 'createMessage' : 'createTicket';
+  };
+
+  /**
+   * Keeps a refusal of an access's request: the reason and the field, never what was sent. The newest
+   * `REFUSALS_KEPT` are kept per access. Failing to keep one never changes what the caller is answered.
+   */
+  const noteRefusal = async (
+    c: Context<IntegrationEnv>,
+    clientId: string,
+    status: number,
+    reason: string,
+    field: string | null,
+  ): Promise<void> => {
+    try {
+      await root()
+        .query.insertInto('supportApiRefusals')
+        .values({
+          id: randomUUID(),
+          clientId,
+          at: new Date(),
+          operation: operationOf(c),
+          status,
+          reason: reason.slice(0, 64),
+          field: field ? field.slice(0, 64) : null,
+        })
+        .execute();
+      const kept = await root()
+        .query.selectFrom('supportApiRefusals')
+        .select('id')
+        .where('clientId', '=', clientId)
+        .orderBy('at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(REFUSALS_KEPT)
+        .execute();
+      if (kept.length === REFUSALS_KEPT)
+        await root()
+          .query.deleteFrom('supportApiRefusals')
+          .where('clientId', '=', clientId)
+          .where(
+            'id',
+            'not in',
+            kept.map((row) => str(row.id)),
+          )
+          .execute();
+    } catch {
+      // The log is a courtesy to the administrators; the request's own answer stands.
+    }
   };
 
   /** The caller must be the service account of API access that stands, for a company that is active. */
@@ -277,9 +402,32 @@ export function integrationRoutes(
       .selectAll()
       .where('id', '=', str(client.companyId))
       .executeTakeFirst();
-    if (company?.status !== 'active') throw denied();
+    if (company?.status !== 'active') {
+      await noteRefusal(c, str(client.id), 403, 'API_ACCESS_DENIED', null);
+      throw denied();
+    }
     c.set('apiCaller', { client, company });
-    return next();
+    await next();
+    // What the route answered, once it has: a refusal is kept for the people who manage this access.
+    const { status } = c.res;
+    if (status < 400 || status >= 500) return;
+    // Asking for what is not there is how a caller looks: not a failure worth showing.
+    if (status === 404 && c.req.method === 'GET') return;
+    let reason = '';
+    let field: string | null = null;
+    try {
+      const body = (await c.res.clone().json()) as {
+        error?: {
+          reason?: unknown;
+          fieldViolations?: readonly { field?: unknown }[];
+        };
+      };
+      reason = str(body.error?.reason);
+      field = str(body.error?.fieldViolations?.[0]?.field) || null;
+    } catch {
+      // Not the usual error body: the status alone is kept.
+    }
+    await noteRefusal(c, str(client.id), status, reason || 'UNKNOWN', field);
   };
 
   const companyTickets = (caller: ApiCaller) =>
@@ -298,9 +446,20 @@ export function integrationRoutes(
     return row;
   };
 
+  /** A file as the API answers it: what it is and where the same key reads it. */
+  const apiFile = (
+    file: Pick<FileView, 'id' | 'filename' | 'mimeType' | 'size'>,
+  ) => ({
+    id: file.id,
+    filename: file.filename,
+    mimeType: file.mimeType,
+    size: file.size,
+    url: `${(filesRuntime.current?.basePath ?? '').replace(/\/$/u, '')}/api/integration/files/${file.id}`,
+  });
+
   const views = async (rows: readonly Row[]) => {
     if (!rows.length) return [];
-    const [substatuses, contacts] = await Promise.all([
+    const [substatuses, contacts, files] = await Promise.all([
       root()
         .query.selectFrom('ticketSubstatuses')
         .select(['id', 'key'])
@@ -313,6 +472,11 @@ export function integrationRoutes(
         .select(['id', 'name', 'email'])
         .where('id', 'in', [...new Set(rows.map((row) => str(row.contactId)))])
         .execute(),
+      filesOf(
+        root(),
+        'ticket',
+        rows.map((row) => str(row.id)),
+      ),
     ]);
     const keys = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
     const people = new Map(contacts.map((row) => [str(row.id), row]));
@@ -338,6 +502,7 @@ export function integrationRoutes(
             row.description === null || row.description === undefined
               ? null
               : str(row.description),
+          attachments: (files.get(str(row.id)) ?? []).map(apiFile),
           status: customerStatus(row.status, keys.get(str(row.substatusId))),
           contact: {
             id: str(row.contactId),
@@ -400,46 +565,74 @@ export function integrationRoutes(
         },
         byAgent: support && row.actorType === 'agent',
         content: str(row.content),
-        attachments: (files.get(str(row.id)) ?? []).map((file) => ({
-          filename: file.filename,
-          mimeType: file.mimeType,
-          size: file.size,
-        })),
+        attachments: (files.get(str(row.id)) ?? []).map(apiFile),
       };
     });
   };
 
-  /** The contact a new ticket is for, who must work at the caller's company. */
+  /**
+   * The contact a new ticket is for, who must work at the caller's company. An address the company has no contact
+   * for yet makes one when a name came with it: the key speaks for this company alone, so the person can only land
+   * there, with no portal access and under the company's owner, as one made from an email is.
+   */
   const contactOf = async (
     connection: DatabaseConnection,
-    companyId: string,
-    input: { contactId?: string; contactEmail?: string },
+    company: Row,
+    input: { contactId?: string; contactEmail?: string; contactName?: string },
   ): Promise<Row> => {
+    const companyId = str(company.id);
     const field = input.contactId ? 'contactId' : 'contactEmail';
+    const email = input.contactEmail?.toLowerCase();
     let query = connection.query
       .selectFrom('contacts')
       .selectAll()
-      .where('companyId', '=', companyId)
-      .where('employed', '=', true);
+      .where('companyId', '=', companyId);
     query = input.contactId
       ? query.where('id', '=', input.contactId)
-      : query.where((eb) =>
-          eb(eb.fn.lower('email'), '=', input.contactEmail!.toLowerCase()),
-        );
-    const rows = await query.limit(2).execute();
-    if (!rows.length)
-      throw contactRefused(
-        'CONTACT_NOT_FOUND',
-        'The company has no such contact.',
-        field,
-      );
+      : query.where((eb) => eb(eb.fn.lower('email'), '=', email!));
+    const known = await query.limit(3).execute();
+    const rows = known.filter((row) => Boolean(row.employed));
     if (rows.length > 1)
       throw contactRefused(
         'CONTACT_AMBIGUOUS',
         'Several contacts of the company have this address; use contactId.',
         field,
       );
-    return rows[0];
+    if (rows.length) return rows[0];
+    // Someone who left is not written for, and not made a second time: a person at support decides which it is.
+    if (known.length)
+      throw contactRefused(
+        'CONTACT_NOT_EMPLOYED',
+        'The contact has left the company.',
+        field,
+      );
+    if (!email || !input.contactName)
+      throw contactRefused(
+        'CONTACT_NOT_FOUND',
+        email
+          ? 'The company has no contact with this address; send contactName to create one.'
+          : 'The company has no such contact.',
+        field,
+      );
+    const now = new Date();
+    const { record } = await connection.repository('contacts').createOne({
+      values: {
+        id: randomUUID(),
+        name: input.contactName,
+        companyId,
+        email,
+        phone: null,
+        jobTitle: null,
+        employed: true,
+        primary: false,
+        portalAccess: false,
+        ownerId: str(company.ownerId),
+        createdById: str(company.ownerId),
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    return record;
   };
 
   routes.get(
@@ -504,13 +697,13 @@ export function integrationRoutes(
       summary: 'Create a ticket',
       operationId: 'createApiTicket',
       description:
-        'A ticket for a contact of the key’s company. Send an `Idempotency-Key`: repeating a request with the same key answers the first result. Service and SLA are chosen as for any new ticket.',
+        'A ticket for a contact of the key’s company; with `contactEmail` and `contactName`, someone the company has no contact for yet is added to it. Send an `Idempotency-Key`: repeating a request with the same key answers the first result. Service and SLA are chosen as for any new ticket.',
       responses: {
         '201': dataResponse(ApiTicket, 'The new ticket.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The input is invalid, or the contact is unknown or ambiguous (`CONTACT_NOT_FOUND`, `CONTACT_AMBIGUOUS`).',
+          'The input is invalid, or the contact is unknown with no name to create one by, has left, or is ambiguous (`CONTACT_NOT_FOUND`, `CONTACT_NOT_EMPLOYED`, `CONTACT_AMBIGUOUS`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -547,8 +740,8 @@ export function integrationRoutes(
           execute: async (transaction) => {
             const taken = await existing(transaction);
             if (taken) throw externalIdTaken(str(taken.id));
-            const contact = await contactOf(transaction, companyId, input);
-            return createTicket(
+            const contact = await contactOf(transaction, caller.company, input);
+            const created = await createTicket(
               transaction,
               deps.runtime(),
               {
@@ -566,6 +759,14 @@ export function integrationRoutes(
               },
               actorId,
             );
+            // The key's own uploads become the ticket's; one that cannot be attached fails the whole request.
+            await attachFiles(transaction, {
+              fileIds: input.fileIds,
+              ownerType: 'ticket',
+              ownerId: created.id,
+              actorId,
+            });
+            return created;
           },
         });
       } catch (error) {
@@ -673,7 +874,20 @@ export function integrationRoutes(
     apiValidator('json', CreateMessageInput),
     async (c) => {
       const { ticketId } = c.req.valid('param');
-      const { content } = c.req.valid('json');
+      const { content, fileIds } = c.req.valid('json');
+      if (!content && !fileIds?.length)
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'INVALID_INPUT',
+          domain: SUPPORT_DOMAIN,
+          message: 'Write something or send a file.',
+          fieldViolations: [
+            {
+              field: 'content',
+              description: 'Write something or send a file.',
+            },
+          ],
+        });
       const key = c.req.valid('header')['idempotency-key'];
       const actorId = serviceUserOf(c);
       const ticket = await readTicket(c, ticketId);
@@ -693,7 +907,7 @@ export function integrationRoutes(
           key,
           principal: `${deps.appName}:${actorId}`,
           operation: `integration/tickets/${ticketId}/messages`,
-          input: { content },
+          input: { content, fileIds },
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: (transaction) =>
@@ -702,7 +916,10 @@ export function integrationRoutes(
               reopenDays,
               actorId,
               authorId: contact?.userId ? str(contact.userId) : null,
-              content,
+              content: content || null,
+              fileIds,
+              // Uploaded by the key's service account, for the customer it writes as.
+              filesUploadedById: actorId,
               requestKey: key,
               refusal: stateChanged,
               notFound: ticketNotFound,
@@ -718,6 +935,171 @@ export function integrationRoutes(
         .executeTakeFirst();
       const [message] = await messageViews(current, entry ? [entry] : []);
       return c.json({ data: { message, ticket: await view(current) } }, 201);
+    },
+  );
+
+  routes.post(
+    '/integration/files',
+    authenticate,
+    clientsOnly,
+    describeRoute({
+      tags,
+      summary: 'Upload a file',
+      operationId: 'uploadApiFile',
+      description:
+        'A `multipart/form-data` body with the file in the field `file`. The answer’s `id` goes in `fileIds` of the ticket or message the file is for; an upload nothing names within 24 hours is deleted. The attachment settings’ limits apply: size, blocked types, and bytes that are what the name says. No `Idempotency-Key`: an upload repeated by mistake is simply never named.',
+      responses: {
+        '201': dataResponse(ApiFile, 'The stored file, not yet sent.'),
+        ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'No file was sent (`FILE_REQUIRED`), or the type is not accepted (`FILE_TYPE_BLOCKED`, `FILE_TYPE_MISMATCH`).',
+        ),
+        '413': apiErrorResponse(
+          413,
+          'The file is too large (`FILE_TOO_LARGE`).',
+        ),
+      },
+    }),
+    bodyLimit({
+      maxSize: UPLOAD_BODY_CAP,
+      onError: () => {
+        throw uploadError('FILE_TOO_LARGE', 'The file is too large.');
+      },
+    }),
+    async (c) => {
+      const form: Record<string, unknown> = await c.req
+        .parseBody()
+        .catch(() => ({}));
+      const file = form.file;
+      if (!(file instanceof File) || !file.name)
+        throw uploadError(
+          'FILE_REQUIRED',
+          'Send the file as the multipart field `file`.',
+        );
+      const policy = (await readSetting(root(), 'uploads')).values;
+      // Refused by its size before anything is stored; the rest is told from the stored bytes.
+      if (file.size > policy.maxFileSizeMb * 1024 * 1024)
+        throw uploadError(
+          'FILE_TOO_LARGE',
+          `A file can be at most ${policy.maxFileSizeMb} MB.`,
+        );
+      const { record } = await deps
+        .files()
+        .repository(FILES_COLLECTION, {
+          disk: FILES_DISK,
+          accessPath: FILES_ACCESS_PATH,
+          policy: {
+            read: true,
+            create: {
+              scope: true,
+              defaults: { uploadedById: serviceUserOf(c) },
+            },
+            update: false,
+            delete: false,
+          },
+        })
+        .uploadOne({ file });
+      const stored = record as unknown as Row;
+      const refusal = await uploadRefusal(stored, policy);
+      if (refusal) {
+        await root()
+          .query.deleteFrom(FILES_COLLECTION)
+          .where('id', '=', str(stored.id))
+          .execute();
+        await filesRuntime.current
+          ?.disk()
+          .delete(str(stored.key))
+          .catch(() => undefined);
+        throw uploadError(refusal.reason, refusal.message);
+      }
+      return c.json(
+        {
+          data: apiFile({
+            id: str(stored.id),
+            filename: str(stored.filename),
+            mimeType: str(stored.mimeType),
+            size: Number(stored.size),
+          }),
+        },
+        201,
+      );
+    },
+  );
+
+  /**
+   * Whether the key reaches a file: its own upload while it waits; afterwards one of a ticket it reaches, or of a
+   * customer-visible message on one. A note's file, another company's and another channel's are not there.
+   */
+  const reachesFile = async (
+    c: Context<IntegrationEnv>,
+    file: Row,
+  ): Promise<boolean> => {
+    if (!file.ownerType) return str(file.uploadedById) === serviceUserOf(c);
+    let ticketId = '';
+    if (file.ownerType === 'ticket') ticketId = str(file.ownerId);
+    else if (file.ownerType === 'ticketEntry') {
+      const entry = await root()
+        .query.selectFrom('ticketEntries')
+        .select('ticketId')
+        .where('id', '=', str(file.ownerId))
+        .where('customerVisible', '=', true)
+        .where('type', 'in', ['customerMessage', 'reply'])
+        .executeTakeFirst();
+      ticketId = str(entry?.ticketId);
+    }
+    if (!ticketId) return false;
+    return Boolean(
+      await companyTickets(c.get('apiCaller'))
+        .where('id', '=', ticketId)
+        .executeTakeFirst(),
+    );
+  };
+
+  routes.get(
+    '/integration/files/:fileId',
+    authenticate,
+    clientsOnly,
+    describeRoute({
+      tags,
+      summary: 'Download a file',
+      operationId: 'downloadApiFile',
+      description:
+        'The bytes of a file of one of the key’s tickets or of its conversation, as an attachment. A file of an internal note, of another company or of a ticket from another channel answers 404.',
+      responses: {
+        '200': {
+          description: 'The file.',
+          content: {
+            'application/octet-stream': {
+              schema: { type: 'string', format: 'binary' },
+            },
+          },
+        },
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404, 'Not there, or not this company’s.'),
+      },
+    }),
+    apiValidator('param', FileParams),
+    async (c) => {
+      const file = await root()
+        .query.selectFrom(FILES_COLLECTION)
+        .selectAll()
+        .where('id', '=', c.req.valid('param').fileId)
+        .executeTakeFirst();
+      const disk = filesRuntime.current?.disk();
+      if (!file || !disk || !(await reachesFile(c, file))) throw fileNotFound();
+      const stream = await disk.getStream(str(file.key));
+      return new Response(Readable.toWeb(stream) as ReadableStream, {
+        headers: {
+          'content-type': servedMimeType(str(file.ext)),
+          'content-length': String(Number(file.size)),
+          // Always a download, never rendered where it is served from.
+          'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(str(file.filename))}`,
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; sandbox",
+          'cache-control': 'private, no-store',
+        },
+      });
     },
   );
 

@@ -62,6 +62,7 @@ import {
   useTicketTranslationState,
 } from './translation-data.js';
 import { TriageActivity, TriageRecord } from './agent-triage.js';
+import { fieldChangeParts } from './field-change.js';
 import { AgentSource } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
@@ -360,9 +361,6 @@ export function Timeline({
             <li key={item.id} data-entry-id={item.id} data-activity=''>
               <TriageRecord
                 entries={triageSets.get(item)!}
-                triage={triages.find(
-                  (triage) => triage.runId === item.agentRunId,
-                )}
                 refs={refs}
                 format={format}
               />
@@ -453,6 +451,15 @@ function EntryItem({
     const sentences = resolvedByCustomer
       ? [t('tickets.activity.customerResolved', { actor: actorName })]
       : activitySentences(entry, refs, actorName, t, format);
+    const badges = resolvedByCustomer
+      ? null
+      : fieldChangeParts(entry, refs, actorName, t, format);
+    const via = entry.agentExecutionId
+      ? t('ticketAgent.viaAssistant')
+      : // The agent's own change is named by its actor; a person's, taken from its proposal, says so.
+        entry.viaAgent && entry.actorType !== 'agent'
+        ? t('tickets.activity.viaAgent')
+        : '';
     const row = (
       // What happened to the ticket, between the messages rather than said by either side: its dot down the avatars'
       // column, its words under the speakers' names, its time after them as a message's is.
@@ -472,20 +479,23 @@ function EntryItem({
         {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
             as text instead of being squeezed beside it. */}
         <div className='min-w-0 flex-1 px-3'>
-          <p className='break-words'>
-            <TitleChange action={entry.action} changes={entry.changes}>
-              {sentences.join(t('tickets.activity.separator'))}
-            </TitleChange>
-            {entry.agentExecutionId
-              ? ` ${t('ticketAgent.viaAssistant')}`
-              : // The agent's own change is named by its actor; a person's, taken from its proposal, says so.
-                entry.viaAgent && entry.actorType !== 'agent'
-                ? ` ${t('tickets.activity.viaAgent')}`
-                : ''}
+          {/* A change of tags or priority draws them as their badges, in a row that wraps; any other is words. */}
+          <p
+            className={cn(
+              'break-words',
+              badges && 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5',
+            )}
+          >
+            {badges ?? (
+              <TitleChange action={entry.action} changes={entry.changes}>
+                {sentences.join(t('tickets.activity.separator'))}
+              </TitleChange>
+            )}
+            {via ? <span>{badges ? via : ` ${via}`}</span> : null}
             <RelativeTime
               at={entry.at}
               full={format.fullDateTime(entry.at)}
-              className='ml-2.5 whitespace-nowrap'
+              className={cn('whitespace-nowrap', !badges && 'ml-2.5')}
             />
           </p>
           {/* What started it, on its own line so a wrapped sentence above keeps its edge. */}

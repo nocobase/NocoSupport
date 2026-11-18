@@ -455,7 +455,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           .where('companyId', 'in', companies)
           .execute()
       : [];
-    if (demoClients.length)
+    if (demoClients.length) {
       await connection.query
         .deleteFrom('supportWebhookDeliveries')
         .where(
@@ -464,6 +464,15 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           demoClients.map(({ id }) => String(id)),
         )
         .execute();
+      await connection.query
+        .deleteFrom('supportApiRefusals')
+        .where(
+          'clientId',
+          'in',
+          demoClients.map(({ id }) => String(id)),
+        )
+        .execute();
+    }
     await deleteWhere(connection, 'supportApiClients', 'companyId', companies);
     await deleteWhere(connection, 'contacts', 'id', contacts);
     await deleteWhere(connection, 'companies', 'id', companies);

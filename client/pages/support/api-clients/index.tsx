@@ -39,6 +39,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
+import { CompanyLogo } from '../companies/company-logo.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -111,7 +112,16 @@ export default function ApiClientsPage(): ReactElement {
     {
       id: 'company',
       header: t('apiClients.fields.company'),
-      cell: ({ row }) => row.original.company.name,
+      cell: ({ row }) => (
+        <span className='inline-flex items-center gap-2'>
+          <CompanyLogo
+            company={row.original.company}
+            size='sm'
+            className='size-5 [&_svg]:size-3'
+          />
+          {row.original.company.name}
+        </span>
+      ),
     },
     {
       id: 'key',
@@ -130,6 +140,38 @@ export default function ApiClientsPage(): ReactElement {
         row.original.lastUsedAt
           ? format.dateTime(row.original.lastUsedAt)
           : t('apiClients.neverUsed'),
+    },
+    {
+      // So a customer's system that calls and fails is seen here, not only in its own logs.
+      id: 'lastRefusal',
+      header: t('apiClients.refusal.column'),
+      cell: ({ row }) => {
+        const refusal = row.original.lastRefusal;
+        if (!refusal) return '—';
+        const values = {
+          operation: t(`apiClients.refusal.operations.${refusal.operation}`, {
+            defaultValue: refusal.operation,
+          }),
+          // A reason with no words of its own is shown as the API answers it, which the caller's log also holds.
+          reason: t(`apiClients.refusal.reasons.${refusal.reason}`, {
+            defaultValue: refusal.reason,
+          }),
+          field: refusal.field,
+        };
+        return (
+          <span className='flex flex-col'>
+            <span>{format.dateTime(refusal.at)}</span>
+            <span className='text-xs text-muted-foreground'>
+              {t(
+                refusal.field
+                  ? 'apiClients.refusal.lineWithField'
+                  : 'apiClients.refusal.line',
+                values,
+              )}
+            </span>
+          </span>
+        );
+      },
     },
     {
       id: 'status',

@@ -6,8 +6,12 @@ import {
   triageSentence,
   withTriages,
 } from '../../client/pages/support/tickets/detail/agent-triage-data.js';
+import { fieldChangeParts } from '../../client/pages/support/tickets/detail/field-change.js';
 import { ordered } from '../../client/pages/support/tickets/detail/timeline-data.js';
-import type { Entry } from '../../client/pages/support/tickets/types.js';
+import type {
+  Entry,
+  EntryRefs,
+} from '../../client/pages/support/tickets/types.js';
 
 /** The application's own Chinese copy, looked up and filled in as i18next does. */
 const t = (key: string, options: Record<string, unknown> = {}): string => {
@@ -99,7 +103,7 @@ describe('the ticket timeline', () => {
         t,
       ),
     ).toBe(
-      'Agent 分诊：建议优先级“紧急”（Super Admin 已接受）、标签“数据同步”（待处理）',
+      'AI 分诊：建议优先级“紧急”（Super Admin 已接受）、标签“数据同步”（待处理）',
     );
     // One outcome for them all is said once.
     expect(
@@ -120,9 +124,27 @@ describe('the ticket timeline', () => {
         }),
         t,
       ),
-    ).toBe('Agent 分诊（已失效）：建议优先级“紧急”、标签“数据同步”');
+    ).toBe('AI 分诊（已失效）：建议优先级“紧急”、标签“数据同步”');
     expect(triageSentence(triage('2026-11-08T10:00:00.000Z'), t)).toBe(
-      'Agent 分诊：判断优先级为“低”，没有新的建议',
+      'AI 分诊：判断优先级为“低”，没有需要调整的',
     );
+  });
+
+  it('keeps the words before a status one space from it, the full-width colon bringing its own', () => {
+    const parts = fieldChangeParts(
+      entry('e-1', '2026-11-08T10:00:00.000Z', {
+        action: 'statusChanged',
+        changes: [{ field: 'status', from: 'open', to: 'done' }],
+      }),
+      { tags: {}, substatuses: {} } as unknown as EntryRefs,
+      'Kim',
+      t,
+    );
+    const lead = parts?.[0] as {
+      props: { className?: string; children: string };
+    };
+    expect(lead.props.children).toBe('Kim 修改了状态：');
+    // The colon's own half space stands in for the row's gap.
+    expect(lead.props.className).toBe('-mr-1.5');
   });
 });

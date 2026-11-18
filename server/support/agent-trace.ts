@@ -97,6 +97,8 @@ export async function projectTrace(
     {
       type: string;
       id: string;
+      /** A ticket's or a task's number, as people name it. */
+      number?: number;
       title?: string;
       excerpt?: string;
       excerptTruncated?: boolean;
@@ -137,6 +139,7 @@ export async function projectTrace(
       visible.set(`ticket:${str(row.id)}`, {
         type: 'ticket',
         id: str(row.id),
+        number: Number(row.number),
         title: str(row.title),
       });
   }
@@ -156,6 +159,7 @@ export async function projectTrace(
       visible.set(`task:${str(row.id)}`, {
         type: 'task',
         id: str(row.id),
+        number: Number(row.number),
         title: str(row.title),
       });
   }

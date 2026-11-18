@@ -630,3 +630,392 @@ test('regenerating stops the old key, revoking stops it for good, and an inactiv
     (await send(w.lead, 'DELETE', `/companies/${bare.id as string}`)).status,
   ).toBe(204);
 });
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44,
+  0x52,
+]);
+
+test('files go both ways with the key, and only those of its own conversation', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret } = await w.issue(w.company.id);
+  const theirs = await w.issue(w.other.id, 'Other');
+
+  /** An upload the way an external system makes it: multipart, only the key. */
+  const upload = async (
+    key: string | null,
+    name: string,
+    content: Uint8Array | string = PNG,
+    type = 'image/png',
+  ) => {
+    const form = new FormData();
+    form.append('file', new File([content], name, { type }));
+    const response = await request('/integration/files', {
+      method: 'POST',
+      headers: key ? { 'x-api-key': key } : {},
+      body: form,
+    });
+    return { status: response.status, body: (await response.json()) as Body };
+  };
+  const download = async (key: string, fileId: string) => {
+    const response = await request(`/integration/files/${fileId}`, {
+      headers: { 'x-api-key': key },
+    });
+    return {
+      status: response.status,
+      headers: response.headers,
+      bytes: new Uint8Array(await response.arrayBuffer()),
+    };
+  };
+
+  // Uploading needs the key, a file, and one the attachment settings accept.
+  expect((await upload(null, 'shot.png')).status).toBe(401);
+  const program = await upload(
+    secret,
+    'tool.bin',
+    new Uint8Array([0x4d, 0x5a, 0x90, 0x00]),
+    'application/octet-stream',
+  );
+  expect(program.status).toBe(400);
+  expect(program.body.error.reason).toBe('FILE_TYPE_BLOCKED');
+  const nothing = await request('/integration/files', {
+    method: 'POST',
+    headers: { 'x-api-key': secret },
+    body: new FormData(),
+  });
+  expect(nothing.status).toBe(400);
+  expect(((await nothing.json()) as Body).error.reason).toBe('FILE_REQUIRED');
+
+  // A ticket is created with its files, and answers where each is read.
+  const shot = await upload(secret, '截图.png');
+  expect(shot.status).toBe(201);
+  expect(shot.body.data).toMatchObject({
+    filename: '截图.png',
+    mimeType: 'image/png',
+    size: PNG.length,
+  });
+  const created = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '带附件',
+    description: '见截图。',
+    contactId: w.alice.id,
+    fileIds: [shot.body.data.id],
+  });
+  expect(created.status).toBe(201);
+  const ticket = created.body.data as Body;
+  expect(ticket.attachments).toHaveLength(1);
+  expect(ticket.attachments[0]).toMatchObject({
+    id: shot.body.data.id,
+    filename: '截图.png',
+  });
+  expect(ticket.attachments[0].url).toMatch(
+    new RegExp(`/api/integration/files/${shot.body.data.id as string}$`),
+  );
+  const path = `/integration/tickets/${ticket.id as string}`;
+  const read = await download(secret, shot.body.data.id as string);
+  expect(read.status).toBe(200);
+  expect([...read.bytes]).toEqual([...PNG]);
+  expect(read.headers.get('content-disposition')).toContain('attachment');
+  expect(read.headers.get('x-content-type-options')).toBe('nosniff');
+
+  // A file is sent once: the same upload cannot go with a second message.
+  const again = await w.call(secret, 'POST', `${path}/messages`, {
+    content: '再发一次',
+    fileIds: [shot.body.data.id],
+  });
+  expect(again.status).toBe(400);
+  expect(again.body.error.reason).toBe('FILE_NOT_ATTACHABLE');
+
+  // A message may be files alone, and the people handling the ticket see them under it.
+  const log = await upload(
+    secret,
+    'export.log',
+    'timeout after 30s',
+    'text/plain',
+  );
+  const sent = await w.call(secret, 'POST', `${path}/messages`, {
+    fileIds: [log.body.data.id],
+  });
+  expect(sent.status).toBe(201);
+  expect(sent.body.data.message).toMatchObject({
+    kind: 'customer',
+    content: '',
+    attachments: [{ id: log.body.data.id, filename: 'export.log' }],
+  });
+  expect((await w.call(secret, 'POST', `${path}/messages`, {})).status).toBe(
+    400,
+  );
+  const staffView = await send(w.lead, 'GET', `/tickets/${ticket.id}/entries`);
+  expect(JSON.stringify(staffView.body)).toContain('export.log');
+
+  // Another company's key attaches none of this one's uploads and reads none of its files.
+  const mine = await upload(secret, 'mine.png');
+  const theirTicket = await w.call(
+    theirs.secret,
+    'POST',
+    '/integration/tickets',
+    {
+      title: '别家',
+      description: '别家的工单。',
+      contactId: w.carol.id,
+      fileIds: [mine.body.data.id],
+    },
+  );
+  expect(theirTicket.status).toBe(400);
+  expect(theirTicket.body.error.reason).toBe('FILE_NOT_ATTACHABLE');
+  expect(
+    (await download(theirs.secret, shot.body.data.id as string)).status,
+  ).toBe(404);
+  expect(
+    (await download(theirs.secret, mine.body.data.id as string)).status,
+  ).toBe(404);
+  // Its own upload is readable while it waits.
+  expect((await download(secret, mine.body.data.id as string)).status).toBe(
+    200,
+  );
+
+  // Support's reply brings its file out; an internal note's never leaves.
+  const staffUpload = async (name: string) => {
+    const form = new FormData();
+    form.append('file', new File([PNG], name, { type: 'image/png' }));
+    const response = await w.lead.fetch('/supportFiles/uploadOne', {
+      method: 'POST',
+      headers: { origin: 'http://localhost' },
+      body: form,
+    });
+    return ((await response.json()) as Body).data.record as Body;
+  };
+  const forCustomer = await staffUpload('steps.png');
+  const internal = await staffUpload('internal.png');
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticket.id}/entries`, {
+        type: 'reply',
+        content: '步骤见图。',
+        fileIds: [forCustomer.id],
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    (
+      await send(w.lead, 'POST', `/tickets/${ticket.id}/entries`, {
+        type: 'note',
+        content: '内部图',
+        fileIds: [internal.id],
+      })
+    ).status,
+  ).toBe(201);
+  const conversation = (await w.call(secret, 'GET', `${path}/messages`)).body
+    .data as Body[];
+  const reply = conversation.at(-1)!;
+  expect(reply).toMatchObject({
+    kind: 'support',
+    attachments: [{ id: forCustomer.id, filename: 'steps.png' }],
+  });
+  expect(JSON.stringify(conversation)).not.toContain('internal.png');
+  expect((await download(secret, forCustomer.id as string)).status).toBe(200);
+  expect((await download(secret, internal.id as string)).status).toBe(404);
+  expect((await download(secret, 'no-such-file')).status).toBe(404);
+
+  // A ticket that did not come through the API keeps its files to itself.
+  const staffTicket = (
+    await send(w.lead, 'POST', '/tickets', {
+      title: '客服建的',
+      description: '带图',
+      companyId: w.company.id,
+      contactId: w.alice.id,
+      fileIds: [(await staffUpload('staff.png')).id],
+    })
+  ).body.data as Body;
+  expect(staffTicket?.id).toBeTruthy();
+  const staffFiles = (await send(w.lead, 'GET', `/tickets/${staffTicket.id}`))
+    .body.data as Body;
+  expect(staffFiles.apiClientName).toBeNull();
+  const staffFileId = (staffFiles.files?.[0]?.id ??
+    staffFiles.descriptionFiles?.[0]?.id) as string | undefined;
+  expect(staffFileId).toBeTruthy();
+  expect((await download(secret, staffFileId!)).status).toBe(404);
+});
+
+test('an unknown address with a name makes the contact, and what is refused is kept for whoever manages the access', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret, client } = await w.issue(w.company.id);
+  const access = async () =>
+    (
+      (await send(w.lead, 'GET', '/supportApiClients')).body.data as Body[]
+    ).find((row) => row.id === client.id)!;
+  expect((await access()).lastRefusal).toBeNull();
+
+  // An address nobody has, with no name to make a contact by: refused, and the refusal is kept without what was sent.
+  const unknown = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '机密标题',
+    description: '机密内容',
+    contactEmail: 'new.person@customer.test',
+  });
+  expect(unknown.status).toBe(400);
+  expect(unknown.body.error.reason).toBe('CONTACT_NOT_FOUND');
+  const refused = (await access()).lastRefusal as Body;
+  expect(refused).toMatchObject({
+    operation: 'createTicket',
+    status: 400,
+    reason: 'CONTACT_NOT_FOUND',
+    field: 'contactEmail',
+  });
+  expect(JSON.stringify(refused)).not.toContain('机密');
+
+  // With a name the contact is made in the key's company, without portal access, and the ticket is theirs.
+  const created = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '新人的问题',
+    description: '第一次报。',
+    contactEmail: 'New.Person@customer.test',
+    contactName: '新来的',
+  });
+  expect(created.status).toBe(201);
+  expect(created.body.data.contact).toMatchObject({
+    name: '新来的',
+    email: 'new.person@customer.test',
+  });
+  const contact = (
+    await send(
+      w.lead,
+      'GET',
+      `/contacts/${created.body.data.contact.id as string}`,
+    )
+  ).body.data as Body;
+  expect(contact).toMatchObject({
+    companyId: w.company.id,
+    employed: true,
+    portalAccess: false,
+  });
+  // The same address again finds the same person, whatever name comes with it.
+  const second = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '又一个问题',
+    description: '第二次报。',
+    contactEmail: 'new.person@customer.test',
+    contactName: '别的名字',
+  });
+  expect(second.body.data.contact).toMatchObject({
+    id: created.body.data.contact.id,
+    name: '新来的',
+  });
+
+  // A name goes with an address, never with an id; and someone who left is neither written for nor made again.
+  expect(
+    (
+      await w.call(secret, 'POST', '/integration/tickets', {
+        title: 't',
+        description: 'd',
+        contactId: w.alice.id,
+        contactName: 'x',
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await send(w.lead, 'PATCH', `/contacts/${w.alice.id as string}`, {
+        version: w.alice.version,
+        employed: false,
+      })
+    ).status,
+  ).toBeLessThan(300);
+  const left = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '离职的人',
+    description: 'd',
+    contactEmail: w.alice.email,
+    contactName: 'Alice again',
+  });
+  expect(left.status).toBe(400);
+  expect(left.body.error.reason).toBe('CONTACT_NOT_EMPLOYED');
+  expect((await access()).lastRefusal).toMatchObject({
+    reason: 'CONTACT_NOT_EMPLOYED',
+  });
+
+  // Looking for a ticket that is not there is not a refusal worth showing; a write that fails is.
+  await w.call(secret, 'GET', '/integration/tickets/no-such-ticket');
+  expect((await access()).lastRefusal).toMatchObject({
+    reason: 'CONTACT_NOT_EMPLOYED',
+  });
+  const blank = await w.call(
+    secret,
+    'POST',
+    `/integration/tickets/${created.body.data.id as string}/messages`,
+    {},
+  );
+  expect(blank.status).toBe(400);
+  expect((await access()).lastRefusal).toMatchObject({
+    operation: 'createMessage',
+    reason: 'INVALID_INPUT',
+  });
+});
+
+test('past the reopen period a finished ticket takes no more messages', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret, client } = await w.issue(w.company.id);
+  const ticket = (
+    await w.call(secret, 'POST', '/integration/tickets', {
+      title: '已经结束',
+      description: '很久以前的问题。',
+      contactId: w.alice.id,
+    })
+  ).body.data as Body;
+  const path = `/integration/tickets/${ticket.id as string}`;
+  const state = (await send(w.lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  // The people handling it are told which of the company's systems it came from.
+  expect(state.apiClientName).toBe('ERP');
+  expect(
+    (
+      await send(w.lead, 'POST', `/lifecycles/tickets/${ticket.id}/fire`, {
+        transition: 'complete',
+        requestId: randomUUID(),
+        expectVersion: state.version,
+      })
+    ).status,
+  ).toBe(200);
+  // Finished a moment ago: the customer may still write, and writing reopens it.
+  expect((await w.call(secret, 'GET', path)).body.data).toMatchObject({
+    status: 'resolved',
+    canReply: true,
+    reopensOnReply: true,
+  });
+
+  // Finished eight days ago, past the seven of the reopen period.
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 8 * 24 * 3600_000) })
+    .where('id', '=', ticket.id as string)
+    .execute();
+  expect((await w.call(secret, 'GET', path)).body.data).toMatchObject({
+    status: 'resolved',
+    canReply: false,
+    reopensOnReply: false,
+  });
+  const late = await w.call(secret, 'POST', `${path}/messages`, {
+    content: '过了八天，问题还在。',
+  });
+  expect(late.status).toBe(409);
+  expect(late.body.error.reason).toBe('STATE_CHANGED');
+  // Nothing was written, the ticket stays finished, and the refusal is there for whoever manages the access.
+  expect((await w.call(secret, 'GET', `${path}/messages`)).body.data).toEqual(
+    [],
+  );
+  expect((await w.call(secret, 'GET', path)).body.data.status).toBe('resolved');
+  const access = (
+    (await send(w.lead, 'GET', '/supportApiClients')).body.data as Body[]
+  ).find((row) => row.id === client.id)!;
+  expect(access.lastRefusal).toMatchObject({
+    operation: 'createMessage',
+    status: 409,
+    reason: 'STATE_CHANGED',
+  });
+});

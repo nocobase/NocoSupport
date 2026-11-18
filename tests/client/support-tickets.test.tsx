@@ -1694,12 +1694,14 @@ describe('ticket page', () => {
     expect(
       await screen.findByRole('heading', { name: summary.title }),
     ).toBeInTheDocument();
-    // The activity reads in words: who moved it, and an arrow from where to where.
-    expect(
-      await screen.findByText(
-        /Agent One changed the status: Waiting on customer → New/u,
-      ),
-    ).toBeInTheDocument();
+    // The activity reads in words: who moved it, and an arrow from where to where, each status with its mark.
+    const moved = (
+      await screen.findByText('Agent One changed the status:')
+    ).closest('p')!;
+    expect(moved.textContent).toMatch(
+      /Agent One changed the status:Waiting on customer→New/u,
+    );
+    expect(moved.querySelectorAll('svg')).toHaveLength(2);
     // The description comes first, labelled as such.
     expect(
       screen.getAllByRole('article', {
@@ -3511,7 +3513,7 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('puts the assistant in the side column, whose Draft a reply opens the reply box and asks for a draft', async () => {
+  it('asks the assistant beside Reply and Note, not in the side panel', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
       if (call.path === 'tickets/t-1/agentInsights')
@@ -3550,34 +3552,22 @@ describe('ticket page', () => {
       const composer = await screen.findByRole('region', {
         name: enUS.tickets.composer.label,
       });
-      // One way into the assistant: the panel, not a button beside Reply and Note.
+      // The conversation is at the conversation's foot, beside Reply and Note, not in the side panel.
       expect(
-        within(composer).queryByRole('button', { name: enUS.ticketAgent.ask }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(panel).getByRole('textbox', {
+        within(panel).queryByRole('textbox', {
           name: enUS.ticketAgent.assistantPlaceholder,
         }),
-      ).toBeInTheDocument();
-
+      ).not.toBeInTheDocument();
       await userEvent.click(
-        within(panel).getByRole('button', {
-          name: enUS.ticketAgent.actions.draftReply,
+        await within(composer).findByRole('button', {
+          name: enUS.ticketAgent.ask,
         }),
       );
       expect(
         await within(composer).findByRole('textbox', {
-          name: enUS.tickets.composer.modes.reply,
+          name: enUS.ticketAgent.assistantPlaceholder,
         }),
-      ).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          api.mock.calls.some(
-            ([call]) =>
-              call.path === 'tickets/t-1/agentDrafts' && call.method === 'POST',
-          ),
-        ).toBe(true),
-      );
+      ).toHaveFocus();
     } finally {
       api.mockImplementation(answer);
     }

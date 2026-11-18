@@ -11,7 +11,7 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import {
@@ -37,6 +37,7 @@ const Step = z.object({
     z.object({
       type: z.string(),
       id: z.string(),
+      number: z.number().optional(),
       title: z.string().optional(),
       excerpt: z.string().optional(),
       excerptTruncated: z.boolean().optional(),
@@ -147,6 +148,57 @@ export function assistantExecutionOf(
   };
 }
 
+/** What a triage set on its ticket: the tags it added and the priority it moved, from its own entries. */
+async function triageSet(
+  connection: DatabaseConnection,
+  ticketId: string,
+  runId: string,
+) {
+  const entries = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['action', 'changes'])
+    .where('ticketId', '=', ticketId)
+    .where('agentRunId', '=', runId)
+    .where('actorType', '=', 'agent')
+    .where('action', 'in', ['tagsChanged', 'priorityChanged'])
+    .orderBy('id')
+    .execute();
+  const change = (field: string) =>
+    entries
+      .flatMap(
+        (entry) =>
+          parseJson<{ field: string; from: unknown; to: unknown }[]>(
+            entry.changes,
+          ) ?? [],
+      )
+      .find((item) => item.field === field);
+  const ids = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.filter((id): id is string => typeof id === 'string')
+      : [];
+  const tags = change('tagIds');
+  const before = ids(tags?.from);
+  const added = ids(tags?.to).filter((id) => !before.includes(id));
+  const rows = added.length
+    ? await connection.query
+        .selectFrom('tags')
+        .select(['id', 'name', 'color'])
+        .where('id', 'in', added)
+        .execute()
+    : [];
+  const priority = change('priority');
+  return {
+    // In the order it added them; one deleted since has no name left to show.
+    tags: added.flatMap((id) => {
+      const tag = rows.find((row) => row.id === id);
+      return tag ? [{ id, name: str(tag.name), color: str(tag.color) }] : [];
+    }),
+    priority: priority
+      ? { from: str(priority.from) || null, to: str(priority.to) || null }
+      : null,
+  };
+}
+
 export function agentProcessRoutes(deps: {
   database: DatabaseManager;
   authenticate: MiddlewareHandler;
@@ -228,6 +280,13 @@ export function agentProcessRoutes(deps: {
         step.refs.some((ref) => ref.type === 'doc' && !visibleDocs.has(ref.id)),
       );
       let conclusion: unknown = hiddenDocs ? { redacted: true } : result;
+      // A triage that says whether it set anything (`applied`) concluded with what it set, read from the changes it
+      // wrote on the timeline, and why; one from before that keeps its result as it stands.
+      if (run.capability === 'triage' && typeof result?.applied === 'boolean')
+        conclusion = {
+          triage: await triageSet(root(), ticketId, runId),
+          reason: str(result.reason),
+        };
       if (grouping) {
         const members = await root()
           .query.selectFrom('supportAgentSuggestions')

@@ -84,6 +84,11 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { TicketAssistantPanel } from './assistant-panel.js';
+import {
+  AskAssistantButton,
+  type FollowUpTarget,
+  TicketAssistantBox,
+} from './ticket-assistant.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -250,6 +255,19 @@ function TicketPageContent({
   // The side column waits for the assistant panel's first read (or a moment at most), so nothing in it jumps.
   const [asideReady, setAsideReady] = useState(false);
   const showAside = useCallback(() => setAsideReady(true), []);
+  // The assistant's conversation, at the conversation's foot beside Reply and Note while the agents are on (as the
+  // assistant panel reads it); the panel's Follow up opens it about the output chosen.
+  const [assistantOn, setAssistantOn] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [followUp, setFollowUp] = useState<FollowUpTarget | null>(null);
+  const clearFollowUp = useCallback(() => setFollowUp(null), []);
+  const followUpOn = useCallback(
+    (target: FollowUpTarget) => {
+      setFollowUp(target);
+      setAsking(true);
+    },
+    [setAsking],
+  );
   const ticketLoaded = request.data !== undefined;
   useEffect(() => {
     if (!ticketLoaded || asideReady) return;
@@ -690,6 +708,26 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
+                  assistant={
+                    assistantOn
+                      ? {
+                          open: asking,
+                          onOpenChange: setAsking,
+                          button: (open, toggle) => (
+                            <AskAssistantButton open={open} onClick={toggle} />
+                          ),
+                          box: (close) => (
+                            <TicketAssistantBox
+                              ticketId={ticket.id}
+                              onChanged={refreshAll}
+                              onClose={close}
+                              followUp={followUp}
+                              onFollowUpDone={clearFollowUp}
+                            />
+                          ),
+                        }
+                      : undefined
+                  }
                 />
               ) : (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
@@ -707,6 +745,26 @@ function TicketPageContent({
                   ) : null}
                 </div>
               )}
+              {/* Whoever cannot write here may still ask the assistant: its box above its button. */}
+              {!ticket.can.handle && assistantOn ? (
+                <div className='flex flex-col items-center gap-3'>
+                  {asking ? (
+                    <div className='w-full'>
+                      <TicketAssistantBox
+                        ticketId={ticket.id}
+                        onChanged={refreshAll}
+                        onClose={() => setAsking(false)}
+                        followUp={followUp}
+                        onFollowUpDone={clearFollowUp}
+                      />
+                    </div>
+                  ) : null}
+                  <AskAssistantButton
+                    open={asking}
+                    onClick={() => setAsking(!asking)}
+                  />
+                </div>
+              ) : null}
             </div>
             {/* After the foot, at the very end of the scrolling: scrolling here shows the newest entry above it. */}
             <div ref={conversationEndRef} className='lg:-mt-4' />
@@ -727,6 +785,8 @@ function TicketPageContent({
               onAssisted={refreshAll}
               onSettled={showAside}
               drawers={customerDrawers}
+              onFollowUp={followUpOn}
+              onEnabledChange={setAssistantOn}
             />
             <PropertiesCard
               ticket={ticket}

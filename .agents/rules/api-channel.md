@@ -8,11 +8,19 @@ An external system is one row of `supportApiClients`: a name, one company, and a
 
 Service-account keys are refused by `auth.required()` with `SCOPED_KEY_FORBIDDEN`. Only `integrationRoutes` opt in with `{ scopedKeys: true }`, and its `clientsOnly` middleware then turns the session into a client and an active company. Do not pass `scopedKeys: true` to any route that does not hold the caller to its company the same way.
 
+## Contacts and refusals
+
+`contactOf` in `integration.ts` finds whom a new ticket is for and, given `contactName` with an address the company has no contact for, creates them: in the key's company only, with `portalAccess: false`, under the company's owner, as the mail channel's `newContact` does. Keep it from creating anything when the address matches someone who left (`CONTACT_NOT_EMPLOYED`) or several people, and from taking a company other than the caller's.
+
+`clientsOnly` keeps what the API refused of an access in `supportApiRefusals` (`noteRefusal`): the status, the reason, the first field and which of four operations it was, the newest `REFUSALS_KEPT` per access. It reads them off the response after `next()`, so a new route under `clientsOnly` is covered without doing anything. Never store what was sent. A `GET` answering 404 is left out. The list in settings shows the latest (`lastRefusal`), and a reason gets its words in the `apiClients.refusal.reasons` locale group, falling back to the code.
+
 ## What a key reaches
 
 `companyTickets` is the one query behind every read: the key's company and `source = 'api'`. Portal, email and staff tickets stay out, because a company's contacts may not share tickets with each other. Widening this needs the same decision the portal makes with `shareTickets`.
 
 Responses list every field by name, as the portal's do. Do not spread a row into a response.
+
+Files go through the same three routes of `integration.ts`, with the same key. An upload is stored as the service account's own unattached upload and attached by `attachFiles`, as a person's is, so the 24-hour expiry, the upload policy and `maxFiles` are one rule; a message's files are the service account's while its author is the contact, which is what `filesUploadedById` on `appendEntry` and `recordCustomerMessage` is for. `reachesFile` decides a download: the key's own waiting upload, a file of a ticket in `companyTickets`, or one of a customer-visible `customerMessage` or `reply` on such a ticket. Keep it that narrow: a note's file must answer 404, and so must anything of a ticket that did not come through the API.
 
 ## A customer's message
 
@@ -62,4 +70,4 @@ WeChat customer service sits on WeCom's API and has no message in its callback, 
 
 ## Deleting
 
-A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows and their delivery logs go with it. Demo removal revokes the keys and deletes the rows and delivery logs of demo companies in `server/support/demo/clear.ts`.
+A company with access that stands cannot be deleted (`COMPANY_IN_USE`); revoked rows go with it, their delivery logs and refusals first. Demo removal revokes the keys and deletes the rows, delivery logs and refusals of demo companies in `server/support/demo/clear.ts`. A new table that refers to `supportApiClients` must be deleted in both places.

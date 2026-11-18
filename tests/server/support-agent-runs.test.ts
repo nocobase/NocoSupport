@@ -2218,6 +2218,28 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
     },
   ]);
 
+  // Its process concludes with what it set, tags by name and the priority it moved, and why apart from that; the
+  // ticket it read is named with its number.
+  const process = (
+    await send(
+      agent,
+      'GET',
+      `/tickets/${ticketId}/agentRuns/${triages[0].runId}`,
+    )
+  ).body.data;
+  expect(process.conclusion).toEqual({
+    triage: {
+      tags: [{ id: tag.id, name: tag.name, color: 'red' }],
+      priority: { from: 'normal', to: 'high' },
+    },
+    reason: '客户无法登录。',
+  });
+  expect(process.steps[0].refs[0]).toMatchObject({
+    type: 'ticket',
+    id: ticketId,
+    number: ticket.number,
+  });
+
   // A person takes the tag off and sets another priority: both count as turned down.
   const undone = await send(agent, 'PATCH', `/tickets/${ticketId}`, {
     version: ticket.version,

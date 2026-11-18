@@ -4,7 +4,7 @@ A customer's own system can create tickets, write as the customer and read the s
 
 ## Getting a key
 
-An administrator or supervisor opens Settings → API access (`/settings/api-access`), names the system and chooses its company. The key is shown once; only its first characters and when it was last used stay visible afterwards. Regenerate replaces the value at once; Revoke ends the access for good, and the tickets stay.
+An administrator or supervisor opens Settings → API access (`/settings/api-access`), names the system and chooses its company. The key is shown once; only its first characters and when it was last used stay visible afterwards. The list also shows the latest request of each access that was refused, with when, what it tried and why, so a system that calls and fails is noticed on this side too; the reason and the field are kept, never what was sent. Regenerate replaces the value at once; Revoke ends the access for good, and the tickets stay.
 
 Each access owns a dedicated service account. The Authentication plugin refuses a service account's key on every route that does not opt in with `auth.required({ scopedKeys: true })`, and only the `/integration/*` routes do, so a key cannot reach staff routes, API key management or another account. `support.apiClients` (`read`, `update`) governs the settings page; supervisors receive it through a seed, and agents do not.
 
@@ -19,15 +19,17 @@ Send the key in the `x-api-key` header. Every write also needs an `Idempotency-K
 | `GET /api/integration/tickets/:id`           | Read one ticket                                                                         |
 | `GET /api/integration/tickets/:id/messages`  | The conversation, oldest first; `afterId` gives only what is new                        |
 | `POST /api/integration/tickets/:id/messages` | Write as the ticket's contact                                                           |
+| `POST /api/integration/files`                | Upload a file to send with a ticket or a message                                        |
+| `GET /api/integration/files/:id`             | Download a file of a ticket or of its conversation                                      |
 
 ## Rules
 
 - A key reaches only its company's tickets whose source is `api`. Tickets from the portal, email or staff are not visible through it, and a ticket that is not reachable answers 404 whether or not it exists.
-- The contact must work at the company. An address shared by several of its contacts is refused with `CONTACT_AMBIGUOUS`; use `contactId`. Contacts are not created by the API.
+- The contact must work at the company. Name them by `contactId`, or by `contactEmail`. An address the company has no contact for yet is refused with `CONTACT_NOT_FOUND`, unless `contactName` comes with it: then the contact is created in the key's company with that name, without access to the customer portal, and later tickets for the same address find the same person. Someone who has left the company is refused with `CONTACT_NOT_EMPLOYED` and is not created a second time; an address shared by several contacts is refused with `CONTACT_AMBIGUOUS`, so use `contactId`.
 - `externalId` is unique within the company. A second ticket with it answers 409 `EXTERNAL_ID_TAKEN`, and `error.metadata.ticketId` names the existing ticket.
 - A message behaves like one from the portal: it resumes a paused ticket, reopens a finished one within the reopen period, is refused with `STATE_CHANGED` after it, and moves the SLA timers the same way. Messages are always recorded as the ticket's contact.
 - `status` is what the customer is told (`inProgress`, `waitingForYou`, `resolved`, `closed`). Only customer messages and support replies are answered: internal notes, owners, SLA data and tasks never leave.
-- Files are not transferred. A message lists the names and sizes of its attachments so a caller can tell they exist.
+- Files go both ways with the same key; see [Files](#files).
 - A caller that cannot receive webhooks polls: `updatedAfter` with the last `updatedAt` seen for tickets, and `afterId` with the last message id seen for a conversation.
 - A company that is no longer active gets 403 `API_ACCESS_DENIED`. A company with access that still stands cannot be deleted; revoked access goes with the company.
 
@@ -38,8 +40,26 @@ curl -X POST "$APP/api/integration/tickets" \
   -H "x-api-key: $KEY" \
   -H "Idempotency-Key: $(($(date +%s) * 1000)).$(uuidgen | tr A-Z a-z)" \
   -H 'content-type: application/json' \
-  -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","externalId":"ERP-2001"}'
+  -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","contactName":"Sam Lee","externalId":"ERP-2001"}'
 ```
+
+## Files
+
+Upload a file first, then name it. `POST /api/integration/files` takes a `multipart/form-data` body with the file in the field `file` and answers its `id`; put that in `fileIds` of `POST /api/integration/tickets` or of `POST /api/integration/tickets/:id/messages`. A message may be files alone.
+
+```bash
+FILE=$(curl -s -X POST "$APP/api/integration/files" -H "x-api-key: $KEY" -F "file=@screenshot.png" | jq -r .data.id)
+curl -X POST "$APP/api/integration/tickets/$TICKET/messages" \
+  -H "x-api-key: $KEY" \
+  -H "Idempotency-Key: $(($(date +%s) * 1000)).$(uuidgen | tr A-Z a-z)" \
+  -H 'content-type: application/json' \
+  -d "{\"content\":\"See the screenshot.\",\"fileIds\":[\"$FILE\"]}"
+```
+
+- An upload belongs to the key that made it and is sent once. One that nothing names within 24 hours is deleted; naming one that is another key's, already sent or expired is refused with `FILE_NOT_ATTACHABLE`, and nothing is written.
+- The limits are the ones administrators set for attachments (Settings → Attachments): the size of a file (413 `FILE_TOO_LARGE`), the types that are blocked (`FILE_TYPE_BLOCKED`), bytes that are not what the name says (`FILE_TYPE_MISMATCH`) and how many files one ticket or message may hold (`TOO_MANY_ATTACHMENTS`). Uploading takes no `Idempotency-Key`.
+- A ticket answers the files it was created with in `attachments`, and so does each message, support's replies included. Each has `id`, `filename`, `mimeType`, `size` and `url`; `GET` the `url` with the same `x-api-key` to read the bytes. They are always served as a download.
+- A key reads only the files of its own company's API tickets and of their customer-visible conversation. A file of an internal note, of another company or of a ticket from another channel answers 404.
 
 ## Webhooks
 

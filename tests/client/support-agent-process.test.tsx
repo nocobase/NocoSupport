@@ -12,6 +12,7 @@ import {
   TriageActivity,
   TriageRecord,
 } from '../../client/pages/support/tickets/detail/agent-triage.js';
+import { fieldChangeParts } from '../../client/pages/support/tickets/detail/field-change.js';
 import type { TicketFormat } from '../../client/pages/support/tickets/format.js';
 import type {
   Entry,
@@ -22,6 +23,9 @@ import { apiError, renderSupport } from '../helpers/support-client.js';
 afterEach(cleanup);
 
 const copy = enUS.agentProcess;
+/** The drawer names what ran in its title. */
+const titleOf = (skill: keyof typeof copy.skills) =>
+  copy.titleOf.replace('{{skill}}', copy.skills[skill]);
 const source = enUS.agentSource;
 
 const queuedRun = {
@@ -145,7 +149,9 @@ it('opens how an output came about from its source, in one click, with every ste
     }),
   );
 
-  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  const drawer = await screen.findByRole('dialog', {
+    name: titleOf('reply-draft'),
+  });
   expect(
     (await within(drawer).findAllByText(copy.status.succeeded)).length,
   ).toBe(4);
@@ -212,7 +218,9 @@ it('shows the asker their question and the answer, and a colleague only the step
       : { data: {} },
   );
   renderTicket(api, '/tickets/t-1/agent-executions/x-1');
-  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  const drawer = await screen.findByRole('dialog', {
+    name: titleOf('ticket-assistant'),
+  });
   expect(
     await within(drawer).findByText('Has this company seen this before?'),
   ).toBeTruthy();
@@ -234,7 +242,9 @@ it('shows the asker their question and the answer, and a colleague only the step
     drawerApi(() => ({ data: shared })),
     '/tickets/t-1/agent-executions/x-1',
   );
-  const other = await screen.findByRole('dialog', { name: copy.title });
+  const other = await screen.findByRole('dialog', {
+    name: titleOf('ticket-assistant'),
+  });
   expect(
     await within(other).findByText(copy.shared.replace('{{name}}', 'Kim')),
   ).toBeTruthy();
@@ -328,7 +338,7 @@ it('records a triage on the timeline with what started it and its process a clic
     grants: {},
   });
   // What it proposed and that it still waits; it is decided on the assistant panel.
-  expect(await screen.findByText(/Agent triage/u)).toBeTruthy();
+  expect(await screen.findByText(/AI triage/u)).toBeTruthy();
   expect(screen.getByText(source.customerMessage)).toBeTruthy();
   expect(
     screen
@@ -345,7 +355,7 @@ it('records a triage on the timeline with what started it and its process a clic
   ).toBeNull();
 });
 
-it('tells what a triage set as one line, tags and priority together, with what started it and its reason', async () => {
+it('tells what a triage set as one line, tags and priority together, with what started it and its process', async () => {
   const entry = (id: string, action: string, changes: unknown) =>
     ({
       id,
@@ -371,7 +381,6 @@ it('tells what a triage set as one line, tags and priority together, with what s
           { field: 'priority', from: 'normal', to: 'urgent' },
         ]),
       ]}
-      triage={{ ...proposed, runId: 'run-9', applied: true }}
       refs={
         {
           users: {},
@@ -387,9 +396,12 @@ it('tells what a triage set as one line, tags and priority together, with what s
     { api: vi.fn(() => ({ data: {} })), grants: {} },
   );
   // Named as AI triage; only the tags it added and the priority it moved, each as its badge.
-  const line = (await screen.findByText('AI triage:')).closest('p')!;
+  // The name runs straight into what it did, as one phrase.
+  const line = (await screen.findByText('AI triage: added the tags')).closest(
+    'p',
+  )!;
   expect(line.textContent).toMatch(
-    /AI triage:added the tagsWorkflowOutagepriorityNormal→Urgent/u,
+    /AI triage: added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
   );
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
@@ -398,7 +410,135 @@ it('tells what a triage set as one line, tags and priority together, with what s
       .getByRole('link', { name: `${source.view}: ${source.ticketCreated}` })
       .getAttribute('href'),
   ).toContain('agent-runs/run-9');
-  // Why, a click away.
-  expect(screen.getByText(enUS.ticketAgent.triage.reason)).toBeTruthy();
-  expect(screen.getByText(proposed.reason)).toBeTruthy();
+  // Why is in its process, a click away: the line itself stays one line.
+  expect(screen.queryByText(enUS.ticketAgent.triage.reason)).toBeNull();
+});
+
+it("draws a person's change of tags or priority with their badges, in the sentence its words make", async () => {
+  const entry = (action: string, changes: unknown) =>
+    ({
+      id: 'e-1',
+      at: '2026-11-18T08:00:00.000Z',
+      type: 'activity',
+      actorType: 'person',
+      actorId: 'u-1',
+      action,
+      changes,
+    }) as unknown as Entry;
+  const refs = {
+    users: {},
+    tags: {
+      'tag-0': { name: 'Old', color: 'gray' },
+      'tag-1': { name: 'Workflow', color: 'blue' },
+    },
+  } as unknown as EntryRefs;
+  const t = (key: string, options?: Record<string, unknown>) =>
+    key
+      .split('.')
+      .reduce<unknown>(
+        (group, part) => (group as Record<string, unknown>)[part],
+        enUS,
+      )!
+      .toString()
+      .replace(/\{\{(\w+)\}\}/gu, (_, name: string) => String(options?.[name]));
+  renderSupport(
+    <>
+      {/* One tag put on and one taken off: each sentence with its tag as a badge. */}
+      <p data-testid='tags'>
+        {fieldChangeParts(
+          entry('tagsChanged', [
+            { field: 'tagIds', from: ['tag-0'], to: ['tag-1'] },
+          ]),
+          refs,
+          'Lee',
+          t,
+        )}
+      </p>
+      <p data-testid='priority'>
+        {fieldChangeParts(
+          entry('priorityChanged', [
+            { field: 'priority', from: 'normal', to: 'high' },
+          ]),
+          refs,
+          'Lee',
+          t,
+        )}
+      </p>
+    </>,
+    { api: vi.fn(() => ({ data: {} })), grants: {} },
+  );
+  expect((await screen.findByTestId('tags')).textContent).toBe(
+    'Lee added tagsWorkflowLee removed tagsOld',
+  );
+  expect(screen.getByTestId('priority').textContent).toBe(
+    'Lee changed the priority:Normal→High',
+  );
+  // A status as its mark and name, whichever of the two a change names.
+  const moved = fieldChangeParts(
+    entry('statusChanged', [
+      { field: 'status', from: 'open', to: 'paused' },
+      { field: 'substatusId', from: 's-1', to: 's-2' },
+    ]),
+    {
+      ...refs,
+      substatuses: {
+        's-1': { key: 'inProgress', name: null, status: 'open' },
+        's-2': { key: 'waitingCustomer', name: null, status: 'paused' },
+      },
+    } as unknown as EntryRefs,
+    'Lee',
+    t,
+  )!;
+  expect(moved.filter(Boolean)).toHaveLength(4);
+  // Any other entry stays plain words.
+  expect(fieldChangeParts(entry('assigned', []), refs, 'Lee', t)).toBeNull();
+});
+
+it('concludes a triage with what it set, tags and priority as badges, its reason apart, and names a ticket it read by number', async () => {
+  const triaged = {
+    ...queuedRun,
+    instruction: { ...queuedRun.instruction, skill: 'ticket-triage' },
+    steps: [
+      {
+        seq: 1,
+        tool: 'read_ticket',
+        status: 'completed',
+        refs: [
+          { type: 'ticket', id: 't-1', number: 100, title: 'Export fails' },
+        ],
+        hidden: 0,
+      },
+    ],
+    conclusion: {
+      triage: {
+        tags: [{ id: 'tag-1', name: 'Workflow', color: 'blue' }],
+        priority: { from: 'normal', to: 'urgent' },
+      },
+      reason: 'It stopped working after the upgrade.',
+    },
+  };
+  renderTicket(
+    drawerApi(() => ({ data: triaged })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  // Titled with the name the timeline signs a triage with.
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.titleOf.replace(
+      '{{skill}}',
+      enUS.tickets.timeline.agents.triage,
+    ),
+  });
+  expect(await within(dialog).findByText('added the tags')).toBeTruthy();
+  const line = within(dialog).getByText('added the tags').closest('p')!;
+  expect(line.textContent).toBe(
+    'added the tagsWorkflow, changed the priorityNormal→Urgent',
+  );
+  // Why it did, as a part of its own rather than as the conclusion.
+  expect(within(dialog).getByText(enUS.ticketAgent.triage.reason)).toBeTruthy();
+  expect(
+    within(dialog).getByText('It stopped working after the upgrade.'),
+  ).toBeTruthy();
+  // No raw ids or values left to open.
+  expect(within(dialog).queryByText(enUS.agentProcess.details)).toBeNull();
+  expect(within(dialog).getByText(/Ticket #100/u)).toBeTruthy();
 });

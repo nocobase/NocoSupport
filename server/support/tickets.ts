@@ -612,6 +612,11 @@ export interface TimelineEntryValues {
   customerVisible?: boolean;
   /** The writer's own unattached uploads to send with it (`attachFiles`): a refusal fails the whole write. */
   fileIds?: readonly string[];
+  /**
+   * Whose uploads `fileIds` are when they are not the writer's own: an API access's service account, which uploads for
+   * the customer it writes as.
+   */
+  filesUploadedById?: string | null;
   /** The agent's run behind a change a person accepted from it. */
   agentRunId?: string | null;
   agentExecutionId?: string | null;
@@ -644,7 +649,7 @@ export async function appendEntry(
         fileIds: entry.fileIds,
         ownerType: 'ticketEntry',
         ownerId: str(record.id),
-        actorId: str(entry.actorId),
+        actorId: str(entry.filesUploadedById ?? entry.actorId),
       })
     : 0;
   // Tells the new owner, or the owner and participants of a customer's message; never fails the write.
@@ -1159,6 +1164,15 @@ export async function ticketDetail(
           .where('ticketId', '=', str(row.id))
           .executeTakeFirst()
       : undefined;
+  // Which system an API ticket came from: the access whose service account created it. A company may have several.
+  const apiClient =
+    row.source === 'api' && createdById
+      ? await connection.query
+          .selectFrom('supportApiClients')
+          .select('name')
+          .where('serviceUserId', '=', createdById)
+          .executeTakeFirst()
+      : undefined;
   return {
     form: formRequest
       ? {
@@ -1167,6 +1181,7 @@ export async function ticketDetail(
           company: text(formRequest.company),
         }
       : null,
+    apiClientName: apiClient ? str(apiClient.name) : null,
     portalVisible: portalAudience !== null,
     hasMailThread: mailLinked,
     replyChannelOff: await replyChannelOff(connection, row),

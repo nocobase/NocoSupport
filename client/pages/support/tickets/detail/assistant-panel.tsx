@@ -7,9 +7,7 @@ import {
   CircleMinusIcon,
   CornerDownRightIcon,
   HistoryIcon,
-  NotebookPenIcon,
   RefreshCwIcon,
-  ReplyIcon,
   SparklesIcon,
 } from 'lucide-react';
 import {
@@ -34,13 +32,9 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import type { TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
-import { askComposer, useReplyAvailability } from './composer-requests.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
-import {
-  AssistantConversation,
-  type FollowUpTarget,
-} from './ticket-assistant.js';
+import type { FollowUpTarget } from './ticket-assistant.js';
 
 /** A source an investigation accounts for, checked or not, and why not. */
 interface SourceCheck {
@@ -161,45 +155,6 @@ function FollowUpButton({
   );
 }
 
-/**
- * Draft a reply: asks the composer for a reply drafted as it opens. When the ticket takes no reply now, it stays grey
- * and says why, in the words the composer's Reply tab uses, rather than opening a note in its place.
- */
-function DraftReplyAction({
-  ticketId,
-}: {
-  readonly ticketId: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const reply = useReplyAvailability(ticketId);
-  const reasonId = useId();
-  const unavailable = reply !== undefined && !reply.canReply;
-  return (
-    <>
-      <Button
-        variant='outline'
-        size='xs'
-        disabled={unavailable}
-        aria-describedby={unavailable ? reasonId : undefined}
-        onClick={() => askComposer(ticketId, { mode: 'reply', draft: true })}
-      >
-        <ReplyIcon data-icon='inline-start' />
-        {t('ticketAgent.actions.draftReply')}
-      </Button>
-      {unavailable ? (
-        <p
-          id={reasonId}
-          className='order-last basis-full text-xs text-muted-foreground'
-        >
-          {t('ticketAgent.actions.draftUnavailable', {
-            reason: reply.reason ?? t('tickets.composer.replyUnavailable'),
-          })}
-        </p>
-      ) : null}
-    </>
-  );
-}
-
 /** Which sources an investigation checked, and why it did not check the others. */
 function InvestigationSources({
   sources,
@@ -280,6 +235,8 @@ export function TicketAssistantPanel({
   onAssisted,
   onSettled,
   drawers = false,
+  onFollowUp,
+  onEnabledChange,
 }: {
   readonly ticket: TicketDetail;
   /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
@@ -290,6 +247,10 @@ export function TicketAssistantPanel({
   readonly onAssisted: () => void;
   /** The company's tickets open in a drawer over the ticket, as its name does in the customer card. */
   readonly drawers?: boolean;
+  /** Follow up on an output: the page opens the assistant's box at the conversation's foot, about it. */
+  readonly onFollowUp: (target: FollowUpTarget) => void;
+  /** Whether the agents are on, so the composer offers the assistant beside Reply and Note. */
+  readonly onEnabledChange?: (enabled: boolean) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -309,8 +270,12 @@ export function TicketAssistantPanel({
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const [dismissing, setDismissing] = useState(false);
-  const [followUp, setFollowUp] = useState<FollowUpTarget | null>(null);
-  const clearFollowUp = useCallback(() => setFollowUp(null), []);
+  // The conversation is the composer's (`TicketAssistantBox`): Follow up opens it there, about the output chosen.
+  const setFollowUp = onFollowUp;
+  const enabled = insights?.enabled ?? false;
+  useEffect(() => {
+    onEnabledChange?.(enabled);
+  }, [enabled, onEnabledChange]);
 
   const settled = data !== undefined || error !== undefined;
   useEffect(() => {
@@ -813,19 +778,6 @@ export function TicketAssistantPanel({
       {insights.enabled ? (
         <PanelSection title={t('ticketAgent.sections.actions')}>
           <div className='flex flex-wrap gap-1.5'>
-            {ticket.can.handle ? (
-              <DraftReplyAction ticketId={ticket.id} />
-            ) : null}
-            {ticket.can.handle ? (
-              <Button
-                variant='outline'
-                size='xs'
-                onClick={() => askComposer(ticket.id, { mode: 'note' })}
-              >
-                <NotebookPenIcon data-icon='inline-start' />
-                {t('ticketAgent.actions.writeNote')}
-              </Button>
-            ) : null}
             <Button
               variant='outline'
               size='xs'
@@ -855,17 +807,6 @@ export function TicketAssistantPanel({
               </Button>
             ) : null}
           </div>
-        </PanelSection>
-      ) : null}
-
-      {insights.enabled ? (
-        <PanelSection title={t('ticketAgent.sections.conversation')}>
-          <AssistantConversation
-            ticketId={ticket.id}
-            onChanged={onAssisted}
-            followUp={followUp}
-            onFollowUpDone={clearFollowUp}
-          />
         </PanelSection>
       ) : null}
     </section>

@@ -471,6 +471,10 @@ export const TicketDetail = TicketSummary.extend({
   externalId: z.string().nullable().meta({
     description: 'The API caller’s own reference to this ticket.',
   }),
+  apiClientName: z.string().nullable().meta({
+    description:
+      'For a ticket that came through the API: the name of the access that created it, the customer’s system.',
+  }),
   hasMailThread: z.boolean().meta({
     description:
       'Whether an email thread is associated with this ticket, independently of its original source.',

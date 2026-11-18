@@ -14,7 +14,7 @@ const sources: readonly MigrationSource[] = [
   },
 ];
 
-describeMigration('202611180300_add_github_agent_repos', {
+describeMigration('202611190200_add_github_agent_repos', {
   sources,
   up: async ({ expectCollection }) => {
     await expectCollection('supportGithubApps').toHaveField('agentRepos', {

@@ -18,7 +18,7 @@ import {
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { companyLogos } from '../../support/files.js';
-import { CompanySummary } from './schemas.js';
+import { CompanyLogo, CompanySummary } from './schemas.js';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
@@ -78,7 +78,11 @@ const ApiClient = z
   .strictObject({
     id: z.string(),
     name: z.string(),
-    company: z.object({ id: z.string(), name: z.string() }),
+    company: z.object({
+      id: z.string(),
+      name: z.string(),
+      logo: CompanyLogo.nullable(),
+    }),
     keyStart: z.string().nullable().meta({
       description: 'The first characters of the key, to recognize it.',
     }),
@@ -86,6 +90,22 @@ const ApiClient = z
     createdAt: z.string(),
     revokedAt: z.string().nullable(),
     webhook: WebhookView.nullable(),
+    lastRefusal: z
+      .object({
+        at: z.string(),
+        operation: z.string().meta({
+          description:
+            'What the request tried: `createTicket`, `createMessage`, `uploadFile` or `read`.',
+        }),
+        status: z.number().int(),
+        reason: z.string(),
+        field: z.string().nullable(),
+      })
+      .nullable()
+      .meta({
+        description:
+          'The latest request of this access the API refused: why, and the field it concerned. Never what was sent.',
+      }),
   })
   .meta({ ref: 'SupportApiClient' });
 const WebhookParams = z.object({
@@ -197,10 +217,10 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
   };
 
   const view = async (row: Row) => {
-    const [company, key, webhook] = await Promise.all([
+    const [company, key, webhook, refusal] = await Promise.all([
       root()
         .query.selectFrom('companies')
-        .select(['id', 'name'])
+        .select(['id', 'name', 'logoFileId'])
         .where('id', '=', str(row.companyId))
         .executeTakeFirst(),
       row.keyId && !row.revokedAt
@@ -212,16 +232,38 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
             })
         : null,
       webhookView(row),
+      root()
+        .query.selectFrom('supportApiRefusals')
+        .selectAll()
+        .where('clientId', '=', str(row.id))
+        .orderBy('at', 'desc')
+        .orderBy('id', 'desc')
+        .executeTakeFirst(),
     ]);
+    // With its logo, as every list that names a company shows one.
+    const logos = company ? await companyLogos(root(), [company]) : null;
     return {
       id: str(row.id),
       name: str(row.name),
-      company: { id: str(row.companyId), name: str(company?.name) },
+      company: {
+        id: str(row.companyId),
+        name: str(company?.name),
+        logo: logos?.get(str(row.companyId)) ?? null,
+      },
       keyStart: key?.start ?? null,
       lastUsedAt: key?.lastUsedAt ?? null,
       createdAt: iso(row.createdAt) ?? '',
       revokedAt: iso(row.revokedAt),
       webhook,
+      lastRefusal: refusal
+        ? {
+            at: iso(refusal.at) ?? '',
+            operation: str(refusal.operation),
+            status: Number(refusal.status),
+            reason: str(refusal.reason),
+            field: refusal.field ? str(refusal.field) : null,
+          }
+        : null,
     };
   };
 
