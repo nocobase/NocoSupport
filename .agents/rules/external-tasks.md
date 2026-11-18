@@ -43,9 +43,18 @@ An external task has no task page: GitHub shows what it says and keeps its discu
 
 Only what a person chose to send: opening an issue sends the task's title and description, with the application's own `attachment://` links reduced to the file's name. Ticket content is never sent. Comments are not synced in either direction.
 
+## What the agents read on GitHub
+
+The same connection serves the agents, read-only (`.agents/rules/agent-runs.md`, "Reading GitHub"). Its settings list "Repositories the agents may read" apart from the default repository: `agentRepos` on `PUT /supportGithub`, at most ten, each checked with `repository` and kept as GitHub spells it (`GITHUB_AGENT_REPO_NOT_FOUND` with `metadata.repo` otherwise); left out, the saved list stays. Saving also asks `GET /repos/{repo}/commits?per_page=1` (`readsContents`) and keeps `contents: false` where GitHub refuses it: such a repository is kept, its issues and pull requests can be read, and the page says that its releases, commits and code cannot, and that a fine-grained token needs Contents read. The flag is what the token could do when saved; a token changed without saving the list again keeps the old flags.
+
+- Checked with a GitHub App installation token, which uses the fine-grained permission model, on 2026-11-18: code search (`/search/code`) answers; releases, commits, compare, tags and contents each say `X-Accepted-GitHub-Permissions: contents=read`; issue search needs no permission on public repositories; an issue's timeline asks for issues and pull requests read. A fine-grained personal token was not tried.
+- The answers are kept in the process for ten minutes (`GITHUB_CACHE_MS`), keyed by the connection's `updatedAt`, so saving the connection asks afresh. A 429, or a 403 with no rate left, is `GITHUB_RATE_LIMITED`; a task's read failing that way shows it as `lastError`, as any connection trouble does.
+- The demo connection lists `nocobase-demo/nocobase` for the agents, and `DemoGithubGateway` answers fixed history there: two issues (one fixed by a merged pull request), three releases, their commits and one file.
+- Nothing about a ticket is sent to GitHub except the search words the model chose from it; those go only to the listed repositories.
+
 ## Testing
 
-`tests/server/support-github.test.ts` plays GitHub with a local server, so the gateway's real requests are tested. `supportGithub.apiUrl` and `supportGithub.webUrl` in `config.yml` point the application at a stand-in, or at GitHub Enterprise. It has not yet run against the real GitHub.
+`tests/server/support-github.test.ts` plays GitHub with a local server, so the gateway's real requests are tested. `tests/server/support-github-agent.test.ts` does the same for the agents' reads, the allow-list, the permissions, the cache and the call limit. `supportGithub.apiUrl` and `supportGithub.webUrl` in `config.yml` point the application at a stand-in, or at GitHub Enterprise. It has not yet run against the real GitHub.
 
 ## Agent evidence on linked tickets
 

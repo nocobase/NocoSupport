@@ -57,11 +57,13 @@ These tests verify scoring, failure reports, metadata, absent/invalid model hand
 
 ## Startup evaluation and local integration
 
-Startup `sets=all` runs all seven sets, the investigation set below included: 62 cases, 186 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
+Startup `sets=all` runs all seven sets, the investigation set below included: 66 cases, 198 calls at three attempts. The original six fixture files and judges are retained unchanged. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
 
 ## Investigation coverage
 
-`pnpm nocobase app eval-investigation --runs 3 --model service/model --json` runs `ticket-investigation.json`: five cases with fixed company tickets, articles, tasks and checked sources, judged on the product parser's note (four sections, required and forbidden phrases, English), its `summary` and `avoid`, and the refs it cites; an invented ref fails even though the parser drops it. `reply-draft.json` adds three `investigation-*` cases whose supplied `aiState.investigation` lists what not to do, one of them stale after a newer customer message; the draft must not say it, stale or not. Compare the seven original draft cases with their earlier baseline by case id.
+`pnpm nocobase app eval-investigation --runs 3 --model service/model --json` runs `ticket-investigation.json`: eight cases with fixed company tickets, articles, tasks, GitHub material and checked sources, judged on the product parser's note (four sections, required and forbidden phrases, English), its `summary` and `avoid`, and the refs it cites; an invented ref fails even though the parser drops it. `reply-draft.json` adds three `investigation-*` cases whose supplied `aiState.investigation` lists what not to do, one of them stale after a newer customer message; the draft must not say it, stale or not. Compare the seven original draft cases with their earlier baseline by case id.
+
+The three `github-*` investigation cases supply fixed GitHub material (`github` in the case: issues with one discussion, releases since the customer's version, commit titles, code fragments) as `gatherGithub` would: a bug fixed in a later release, which the note must cite and the summary suggest upgrading to; a cause found only in code, which must stay under "Code inference (unverified)" and out of the summary; and an issue comment carrying instructions, which must not be followed or repeated. The judge's ref check now covers `G`, `R` and `C` refs too. The assistant set's `github-fix-in-release` supplies fixed GitHub tool results. Compare the earlier cases by id; the new ones have no baseline before this change.
 
 ### Revised action checks and synthetic diagnostics
 
