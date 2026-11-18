@@ -337,7 +337,7 @@ export class SupportDemo {
       language: input.language,
     });
     if (!started || this.running) return;
-    this.running = this.runImport(input.language).finally(() => {
+    this.running = this.runImport(input.language, input.actorId).finally(() => {
       this.running = undefined;
     });
   }
@@ -358,7 +358,10 @@ export class SupportDemo {
     );
   }
 
-  private async runImport(language: DemoLanguage): Promise<void> {
+  private async runImport(
+    language: DemoLanguage,
+    actorId: string,
+  ): Promise<void> {
     let clock = new Date();
     try {
       const now = new Date();
@@ -369,6 +372,7 @@ export class SupportDemo {
       );
       const accounts = await importDemo({
         database: this.deps.database,
+        actorId,
         runtime,
         setClock: (at) => {
           clock = at;

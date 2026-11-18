@@ -37,6 +37,7 @@ import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { FEISHU_DISCONNECTED } from '../../providers/support-feishu/service.js';
 import { readSetting, saveSetting } from '../settings.js';
+import { clearAgentBackground } from './agent-background.js';
 
 type Row = Record<string, unknown>;
 
@@ -98,6 +99,15 @@ const union = (...lists: readonly (readonly string[])[]): string[] => [
 
 export async function clearDemo(context: DemoClearContext): Promise<void> {
   const { database } = context;
+  const background = await clearAgentBackground(
+    database.connection(),
+    context.actorId,
+  );
+  if (background === 'stale')
+    context.warn(
+      'The demo Agent background was not cleared: settings changed.',
+      {},
+    );
   const tracked = await trackedIds(database.connection());
   const root = database.connection();
 
