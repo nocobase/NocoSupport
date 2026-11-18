@@ -279,12 +279,12 @@ test.each([
   );
 });
 test.each([
-  ['assistant', ['assistant'], 7],
-  ['reply-draft,assistant', ['reply-draft', 'assistant'], 17],
+  ['assistant', ['assistant'], 8],
+  ['reply-draft,assistant', ['reply-draft', 'assistant'], 18],
   [
     'assistant,investigation,reply-draft',
     ['reply-draft', 'assistant', 'investigation'],
-    22,
+    26,
   ],
 ])(
   'selection %s loads and runs only the requested sets',
@@ -375,7 +375,7 @@ test('probe records six original sets, the separate investigation set and actual
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(62);
+  ).toBe(66);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -399,13 +399,13 @@ test('run reuses six original evaluators and the separate investigation evaluato
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(62);
+  expect(deps.generate).toHaveBeenCalledTimes(66);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
   ).toHaveLength(7);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(62);
+  ).toHaveLength(66);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',
