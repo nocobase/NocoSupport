@@ -1,6 +1,7 @@
 // Judges what triage answered against what a person says is right. It compares the end result, not the words, and a case
 // passes only if every one of its attempts does: an agent that is right two times in three is not yet reliable.
 
+import type { Priority, TicketImpact } from '../../support/values.js';
 import type { TriageResult } from './triage.js';
 import { jsonOf } from './triage.js';
 import { parseDraft, type DraftSource } from './draft.js';
@@ -19,6 +20,9 @@ export interface TriageCase {
   readonly title: string;
   readonly description: string;
   readonly messages?: readonly string[];
+  /** What the customer chose in the portal, with the priority that gave the ticket; both or neither. */
+  readonly impact?: TicketImpact;
+  readonly priority?: Priority;
   readonly expect: TriageExpectation;
 }
 

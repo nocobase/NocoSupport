@@ -13,6 +13,7 @@ import {
 import type { AgentTrigger } from './ai-values.js';
 import { readSetting } from './settings.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
+import { lowerPriority } from './values.js';
 
 export const AGENT_CAPABILITIES = [
   'triage',
@@ -367,7 +368,8 @@ export interface TriageProposal {
 
 /**
  * What a triage's result would set on its ticket, leaving out what the ticket already has, what a person has turned
- * down on this ticket (a value the agent set and they took back), and a priority a person has already set by hand.
+ * down on this ticket (a value the agent set and they took back), a priority a person has already set by hand, and a
+ * priority below the one the customer's own word on its impact gave it: with an impact, triage only raises.
  * Null when the result is itself overtaken: the customer has written since it read the ticket.
  */
 export async function triageProposals(
@@ -384,7 +386,7 @@ export async function triageProposals(
   const { ticketId } = run;
   const ticket = await connection.query
     .selectFrom('tickets')
-    .select(['priority'])
+    .select(['priority', 'impact'])
     .select((eb) => [
       eb
         .selectFrom('ticketEntries')
@@ -433,6 +435,8 @@ export async function triageProposals(
       .map((value) => ({ action: 'addTag' as const, value })),
     ...(result.priority !== ticket.priority &&
     !setByHand.length &&
+    // The customer said how far it reaches: what that gave the ticket is not argued down.
+    !(ticket.impact && lowerPriority(result.priority, str(ticket.priority))) &&
     !refused('setPriority', result.priority)
       ? [{ action: 'setPriority' as const, value: result.priority }]
       : []),

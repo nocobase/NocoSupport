@@ -26,7 +26,9 @@ import { parseReview } from '../../server/providers/support-agents/review.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
+  notBelowImpact,
   parseTriage,
+  triagePrompt,
 } from '../../server/providers/support-agents/triage.js';
 
 const expect1 = {
@@ -251,6 +253,30 @@ test('what a model invents stops at the parser', () => {
       [],
     ),
   ).toThrow(InvalidModelOutput);
+});
+
+test('an answer below what the customer said of the impact is held to the ticket, and one above it stands', () => {
+  const answer = (priority: 'urgent' | 'high' | 'normal' | 'low') => ({
+    tagIds: [],
+    priority,
+    reason: 'x',
+  });
+  const chosen = { impact: 'team', priority: 'high' } as const;
+  expect(notBelowImpact(answer('low'), chosen).priority).toBe('high');
+  expect(notBelowImpact(answer('high'), chosen).priority).toBe('high');
+  expect(notBelowImpact(answer('urgent'), chosen).priority).toBe('urgent');
+  // Nobody chose an impact: the answer is the model's own.
+  expect(notBelowImpact(answer('low'), {}).priority).toBe('low');
+
+  // The model is told the choice and the priority it gave, beside the ticket's own words.
+  const { prompt, system } = triagePrompt('skill', [], {
+    title: 't',
+    description: 'd',
+    messages: [],
+    ...chosen,
+  });
+  expect(JSON.parse(String(prompt)).ticket).toMatchObject(chosen);
+  expect(system).toContain('never a lower one');
 });
 
 test('the skills and the eval set ship and agree on their vocabulary', async () => {

@@ -44,6 +44,12 @@ export const SERVICE_TERM_STATUSES = [
   'expired',
 ] as const;
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+/** Whether one priority is less pressing than another; false for a value that is no priority. */
+export const lowerPriority = (one: string, than: string): boolean => {
+  const rank = (value: string) =>
+    PRIORITIES.findIndex((known) => known === value);
+  return rank(one) >= 0 && rank(than) >= 0 && rank(one) > rank(than);
+};
 /** How far a problem reaches, as the customer says when submitting a ticket in the portal. */
 export const TICKET_IMPACTS = ['self', 'team', 'business'] as const;
 export const TARGET_KINDS = [

@@ -130,6 +130,7 @@ import {
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   InvalidModelOutput,
+  notBelowImpact,
   parseTriage,
   triagePrompt,
   triageSubject,
@@ -1268,9 +1269,12 @@ export class SupportAgentService {
       sourceEntryId: subject.sourceEntryId,
       skillVersion: skill.version,
       finish: async (tx, text) => {
-        const result = parseTriage(
-          text,
-          subject.tags.map((tag) => str(tag.id)),
+        const result = notBelowImpact(
+          parseTriage(
+            text,
+            subject.tags.map((tag) => str(tag.id)),
+          ),
+          subject.ticket,
         );
         // Carried out by the agent itself: the timeline's entries are its record, not a triage line.
         const applied = await applyTriage(
