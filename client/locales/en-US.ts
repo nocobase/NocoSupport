@@ -894,7 +894,7 @@ const enUS = {
       item: '{{item}} ({{outcome}})',
       separator: ', ',
       reason: 'Why',
-      did: '{{actor}}:',
+      did: '{{actor}}: ',
       didTags: 'added the tags',
       didPriority: 'priority',
       outcome: {

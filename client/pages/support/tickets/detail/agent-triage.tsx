@@ -120,14 +120,19 @@ export function TriageRecord({
       <div className='min-w-0 flex-1 px-3'>
         {/* Tags and the priority as they show everywhere else, with their marks, so they read at a glance. */}
         <p className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words'>
+          {/* The name runs straight into what it did first, as one phrase: no gap after its colon. */}
           <span>
             {t('ticketAgent.triage.did', {
               actor: t('tickets.timeline.agents.triage'),
             })}
+            {t(
+              added.length
+                ? 'ticketAgent.triage.didTags'
+                : 'ticketAgent.triage.didPriority',
+            )}
           </span>
           {added.length ? (
             <>
-              <span>{t('ticketAgent.triage.didTags')}</span>
               {added.map((id) => (
                 <span key={id} className='text-foreground'>
                   <TagBadge
@@ -139,7 +144,9 @@ export function TriageRecord({
           ) : null}
           {priority ? (
             <>
-              <span>{t('ticketAgent.triage.didPriority')}</span>
+              {added.length ? (
+                <span>{t('ticketAgent.triage.didPriority')}</span>
+              ) : null}
               {isPriority(priority.from) ? (
                 <PriorityBadge priority={priority.from} />
               ) : (
@@ -158,7 +165,7 @@ export function TriageRecord({
           <RelativeTime
             at={first.at}
             full={format.fullDateTime(first.at)}
-            className='ml-1 whitespace-nowrap'
+            className='whitespace-nowrap'
           />
         </p>
         <AgentSource

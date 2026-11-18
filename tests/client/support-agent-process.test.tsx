@@ -12,6 +12,7 @@ import {
   TriageActivity,
   TriageRecord,
 } from '../../client/pages/support/tickets/detail/agent-triage.js';
+import { fieldChangeParts } from '../../client/pages/support/tickets/detail/field-change.js';
 import type { TicketFormat } from '../../client/pages/support/tickets/format.js';
 import type {
   Entry,
@@ -387,9 +388,12 @@ it('tells what a triage set as one line, tags and priority together, with what s
     { api: vi.fn(() => ({ data: {} })), grants: {} },
   );
   // Named as AI triage; only the tags it added and the priority it moved, each as its badge.
-  const line = (await screen.findByText('AI triage:')).closest('p')!;
+  // The name runs straight into what it did, as one phrase.
+  const line = (await screen.findByText('AI triage: added the tags')).closest(
+    'p',
+  )!;
   expect(line.textContent).toMatch(
-    /AI triage:added the tagsWorkflowOutagepriorityNormal→Urgent/u,
+    /AI triage: added the tagsWorkflowOutagepriorityNormal→Urgent/u,
   );
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
@@ -401,4 +405,67 @@ it('tells what a triage set as one line, tags and priority together, with what s
   // Why, a click away.
   expect(screen.getByText(enUS.ticketAgent.triage.reason)).toBeTruthy();
   expect(screen.getByText(proposed.reason)).toBeTruthy();
+});
+
+it("draws a person's change of tags or priority with their badges, in the sentence its words make", async () => {
+  const entry = (action: string, changes: unknown) =>
+    ({
+      id: 'e-1',
+      at: '2026-11-18T08:00:00.000Z',
+      type: 'activity',
+      actorType: 'person',
+      actorId: 'u-1',
+      action,
+      changes,
+    }) as unknown as Entry;
+  const refs = {
+    users: {},
+    tags: {
+      'tag-0': { name: 'Old', color: 'gray' },
+      'tag-1': { name: 'Workflow', color: 'blue' },
+    },
+  } as unknown as EntryRefs;
+  const t = (key: string, options?: Record<string, unknown>) =>
+    key
+      .split('.')
+      .reduce<unknown>(
+        (group, part) => (group as Record<string, unknown>)[part],
+        enUS,
+      )!
+      .toString()
+      .replace(/\{\{(\w+)\}\}/gu, (_, name: string) => String(options?.[name]));
+  renderSupport(
+    <>
+      {/* One tag put on and one taken off: each sentence with its tag as a badge. */}
+      <p data-testid='tags'>
+        {fieldChangeParts(
+          entry('tagsChanged', [
+            { field: 'tagIds', from: ['tag-0'], to: ['tag-1'] },
+          ]),
+          refs,
+          'Lee',
+          t,
+        )}
+      </p>
+      <p data-testid='priority'>
+        {fieldChangeParts(
+          entry('priorityChanged', [
+            { field: 'priority', from: 'normal', to: 'high' },
+          ]),
+          refs,
+          'Lee',
+          t,
+        )}
+      </p>
+    </>,
+    { api: vi.fn(() => ({ data: {} })), grants: {} },
+  );
+  expect((await screen.findByTestId('tags')).textContent).toBe(
+    'Lee added tagsWorkflowLee removed tagsOld',
+  );
+  expect(screen.getByTestId('priority').textContent).toBe(
+    'Lee changed the priority:Normal→High',
+  );
+  // Any other entry stays plain words.
+  expect(fieldChangeParts(entry('assigned', []), refs, 'Lee', t)).toBeNull();
 });
