@@ -53,8 +53,9 @@ export const lowerPriority = (one: string, than: string): boolean => {
 /** The priority a ticket has when the colleague entering it chooses none. */
 export const DEFAULT_PRIORITY = 'normal' satisfies (typeof PRIORITIES)[number];
 /**
- * Whether a colleague chose the ticket's priority on entering it: one they moved off the default is theirs, as one
- * a person sets later is. A ticket left at the default says nothing of what they thought.
+ * Whether a colleague marked the ticket as pressing on entering it: a priority they raised above the default is
+ * theirs, as one a person sets later is. One left at the default says nothing of what they thought, and one put below
+ * it is not held either: a ticket is not kept from attention on the word of whoever entered it.
  */
 export const priorityChosenOnEntry = (ticket: {
   readonly source?: unknown;
@@ -62,7 +63,7 @@ export const priorityChosenOnEntry = (ticket: {
 }): boolean =>
   ticket.source === 'manual' &&
   typeof ticket.priority === 'string' &&
-  ticket.priority !== DEFAULT_PRIORITY;
+  lowerPriority(DEFAULT_PRIORITY, ticket.priority);
 /** How far a problem reaches, as the customer says when submitting a ticket in the portal. */
 export const TICKET_IMPACTS = ['self', 'team', 'business'] as const;
 export const TARGET_KINDS = [

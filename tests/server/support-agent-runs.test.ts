@@ -2288,7 +2288,7 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
   expect(again.at(-1)).toMatchObject({ applied: false, suggestions: [] });
 });
 
-test("triage reads a priority somebody chose and keeps to it whatever the model says: a customer's impact only raised, a colleague's pick left alone", async ({
+test("triage reads a priority somebody chose and keeps to it whatever the model says: a customer's impact only raised, a priority a colleague raised left alone", async ({
   app,
   testApp,
 }) => {
@@ -2338,7 +2338,7 @@ test("triage reads a priority somebody chose and keeps to it whatever the model 
   await service.drain(later(2));
   expect(await priorityOf(mine)).toBe('urgent');
 
-  // A colleague picked a priority on entering the ticket: it is theirs, and triage sets only the tag.
+  // A colleague raised the priority on entering the ticket: it is theirs, and triage sets only the tag.
   const entered = (
     await send(lead, 'POST', '/tickets', {
       title: '客户来电',
@@ -2361,11 +2361,30 @@ test("triage reads a priority somebody chose and keeps to it whatever the model 
       .data[0].suggestions,
   ).toMatchObject([{ action: 'addTag', status: 'sent' }]);
 
+  // One a colleague put below the default is not held: triage reads it as any other and raises it.
+  const quiet = (
+    await send(lead, 'POST', '/tickets', {
+      title: '客户来电',
+      description: '全公司登录不了。',
+      companyId: company.id,
+      contactId: contact.id,
+      priority: 'low',
+    })
+  ).body.data;
+  const quietId = quiet.ticket?.id ?? quiet.id;
+  model.requests.length = 0;
+  model.answer = triageAnswer([], 'urgent');
+  await service.drain(later(4));
+  expect(JSON.stringify(model.requests[0]?.messages)).not.toContain(
+    '\\"chosen\\":',
+  );
+  expect(await priorityOf(quietId)).toBe('urgent');
+
   // Left at the default, with no impact, the ticket is judged from what it says alone, down as well as up.
   const plain = await newTicket();
   model.requests.length = 0;
   model.answer = triageAnswer([], 'low');
-  await service.drain(later(4));
+  await service.drain(later(5));
   // The skill speaks of impacts; the ticket put before the model carries none.
   expect(JSON.stringify(model.requests[0]?.messages)).not.toContain(
     '\\"impact\\":',

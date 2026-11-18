@@ -32,7 +32,7 @@ Some tickets already carry a `priority` that a person chose. Say which tags fit 
 - Raise it only when the description clearly shows something more serious than the customer chose, such as "only me" on a ticket that says the whole company has stopped.
 - Never answer with a lower priority than the ticket's.
 
-**With `chosen`**, a colleague picked the priority when entering the ticket, often knowing more than they wrote down. Answer that same priority.
+**With `chosen`**, a colleague marked the ticket as pressing when entering it, often knowing more than they wrote down. Answer that same priority.
 
 A ticket with neither is judged from what it describes alone.
 
