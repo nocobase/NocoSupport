@@ -43,6 +43,14 @@ export interface ApiClient {
   readonly createdAt: string;
   readonly revokedAt: string | null;
   readonly webhook: ApiClientWebhook | null;
+  /** The latest request of this access the API refused; never what was sent. */
+  readonly lastRefusal: {
+    readonly at: string;
+    readonly operation: string;
+    readonly status: number;
+    readonly reason: string;
+    readonly field: string | null;
+  } | null;
 }
 
 export interface IssuedApiClient {

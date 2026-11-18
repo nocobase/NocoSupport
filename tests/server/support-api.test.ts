@@ -837,3 +837,117 @@ test('files go both ways with the key, and only those of its own conversation', 
   expect(staffFileId).toBeTruthy();
   expect((await download(secret, staffFileId!)).status).toBe(404);
 });
+
+test('an unknown address with a name makes the contact, and what is refused is kept for whoever manages the access', async ({
+  testApp,
+  request,
+}) => {
+  const w = await world(testApp, request);
+  const { secret, client } = await w.issue(w.company.id);
+  const access = async () =>
+    (
+      (await send(w.lead, 'GET', '/supportApiClients')).body.data as Body[]
+    ).find((row) => row.id === client.id)!;
+  expect((await access()).lastRefusal).toBeNull();
+
+  // An address nobody has, with no name to make a contact by: refused, and the refusal is kept without what was sent.
+  const unknown = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '机密标题',
+    description: '机密内容',
+    contactEmail: 'new.person@customer.test',
+  });
+  expect(unknown.status).toBe(400);
+  expect(unknown.body.error.reason).toBe('CONTACT_NOT_FOUND');
+  const refused = (await access()).lastRefusal as Body;
+  expect(refused).toMatchObject({
+    operation: 'createTicket',
+    status: 400,
+    reason: 'CONTACT_NOT_FOUND',
+    field: 'contactEmail',
+  });
+  expect(JSON.stringify(refused)).not.toContain('机密');
+
+  // With a name the contact is made in the key's company, without portal access, and the ticket is theirs.
+  const created = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '新人的问题',
+    description: '第一次报。',
+    contactEmail: 'New.Person@customer.test',
+    contactName: '新来的',
+  });
+  expect(created.status).toBe(201);
+  expect(created.body.data.contact).toMatchObject({
+    name: '新来的',
+    email: 'new.person@customer.test',
+  });
+  const contact = (
+    await send(
+      w.lead,
+      'GET',
+      `/contacts/${created.body.data.contact.id as string}`,
+    )
+  ).body.data as Body;
+  expect(contact).toMatchObject({
+    companyId: w.company.id,
+    employed: true,
+    portalAccess: false,
+  });
+  // The same address again finds the same person, whatever name comes with it.
+  const second = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '又一个问题',
+    description: '第二次报。',
+    contactEmail: 'new.person@customer.test',
+    contactName: '别的名字',
+  });
+  expect(second.body.data.contact).toMatchObject({
+    id: created.body.data.contact.id,
+    name: '新来的',
+  });
+
+  // A name goes with an address, never with an id; and someone who left is neither written for nor made again.
+  expect(
+    (
+      await w.call(secret, 'POST', '/integration/tickets', {
+        title: 't',
+        description: 'd',
+        contactId: w.alice.id,
+        contactName: 'x',
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await send(w.lead, 'PATCH', `/contacts/${w.alice.id as string}`, {
+        version: w.alice.version,
+        employed: false,
+      })
+    ).status,
+  ).toBeLessThan(300);
+  const left = await w.call(secret, 'POST', '/integration/tickets', {
+    title: '离职的人',
+    description: 'd',
+    contactEmail: w.alice.email,
+    contactName: 'Alice again',
+  });
+  expect(left.status).toBe(400);
+  expect(left.body.error.reason).toBe('CONTACT_NOT_EMPLOYED');
+  expect((await access()).lastRefusal).toMatchObject({
+    reason: 'CONTACT_NOT_EMPLOYED',
+  });
+
+  // Looking for a ticket that is not there is not a refusal worth showing; a write that fails is.
+  await w.call(secret, 'GET', '/integration/tickets/no-such-ticket');
+  expect((await access()).lastRefusal).toMatchObject({
+    reason: 'CONTACT_NOT_EMPLOYED',
+  });
+  const blank = await w.call(
+    secret,
+    'POST',
+    `/integration/tickets/${created.body.data.id as string}/messages`,
+    {},
+  );
+  expect(blank.status).toBe(400);
+  expect((await access()).lastRefusal).toMatchObject({
+    operation: 'createMessage',
+    reason: 'INVALID_INPUT',
+  });
+});

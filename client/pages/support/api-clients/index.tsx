@@ -142,6 +142,38 @@ export default function ApiClientsPage(): ReactElement {
           : t('apiClients.neverUsed'),
     },
     {
+      // So a customer's system that calls and fails is seen here, not only in its own logs.
+      id: 'lastRefusal',
+      header: t('apiClients.refusal.column'),
+      cell: ({ row }) => {
+        const refusal = row.original.lastRefusal;
+        if (!refusal) return '—';
+        const values = {
+          operation: t(`apiClients.refusal.operations.${refusal.operation}`, {
+            defaultValue: refusal.operation,
+          }),
+          // A reason with no words of its own is shown as the API answers it, which the caller's log also holds.
+          reason: t(`apiClients.refusal.reasons.${refusal.reason}`, {
+            defaultValue: refusal.reason,
+          }),
+          field: refusal.field,
+        };
+        return (
+          <span className='flex flex-col'>
+            <span>{format.dateTime(refusal.at)}</span>
+            <span className='text-xs text-muted-foreground'>
+              {t(
+                refusal.field
+                  ? 'apiClients.refusal.lineWithField'
+                  : 'apiClients.refusal.line',
+                values,
+              )}
+            </span>
+          </span>
+        );
+      },
+    },
+    {
       id: 'status',
       header: t('apiClients.fields.status'),
       cell: ({ row }) => (

@@ -629,7 +629,7 @@ export function companyRoutes(
           .select('id')
           .where('companyId', '=', companyId)
           .execute();
-        if (revoked.length)
+        if (revoked.length) {
           await connection.query
             .deleteFrom('supportWebhookDeliveries')
             .where(
@@ -638,6 +638,15 @@ export function companyRoutes(
               revoked.map(({ id }) => String(id)),
             )
             .execute();
+          await connection.query
+            .deleteFrom('supportApiRefusals')
+            .where(
+              'clientId',
+              'in',
+              revoked.map(({ id }) => String(id)),
+            )
+            .execute();
+        }
         await connection.query
           .deleteFrom('supportApiClients')
           .where('companyId', '=', companyId)

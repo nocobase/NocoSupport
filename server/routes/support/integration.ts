@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import type { AuthEnv } from '@nocobase/app-plugin-authentication';
@@ -79,6 +80,9 @@ const PageSize = z.coerce.number().int().min(1).max(100).default(20);
 const PageToken = z.string().max(500).optional().meta({
   description: 'The `nextPageToken` of the previous page.',
 });
+
+/** How many refusals are kept per access: enough to see a pattern, not a log of everything. */
+const REFUSALS_KEPT = 20;
 
 /** The largest multipart body any policy may allow; the policy itself is checked on every upload. */
 const UPLOAD_BODY_CAP = 101 * 1024 * 1024;
@@ -193,6 +197,10 @@ const CreateTicketInput = z
       description:
         'Who the ticket is for, in place of `contactId`: a contact of the company with this address.',
     }),
+    contactName: z.string().trim().min(1).max(100).optional().meta({
+      description:
+        'With `contactEmail` only: when the company has no contact with that address yet, one is created with this name. Left out, an unknown address is refused.',
+    }),
     externalId: z.string().trim().min(1).max(255).optional().meta({
       description:
         'Your own reference to the ticket, unique within the company. A second ticket with it is refused with `EXTERNAL_ID_TAKEN`, whose metadata names the existing ticket.',
@@ -206,6 +214,10 @@ const CreateTicketInput = z
   .refine((input) => Boolean(input.contactId) !== Boolean(input.contactEmail), {
     path: ['contactId'],
     message: 'Give exactly one of contactId and contactEmail.',
+  })
+  .refine((input) => !input.contactName || Boolean(input.contactEmail), {
+    path: ['contactName'],
+    message: 'A name goes with contactEmail, not with contactId.',
   });
 const CreateMessageInput = z.strictObject({
   content: z.string().trim().max(30000).default('').meta({
@@ -322,6 +334,60 @@ export function integrationRoutes(
     return auth.user.id;
   };
 
+  /** What a request was trying to do, for the refusal log: the four things the API does. */
+  const operationOf = (c: Context<IntegrationEnv>): string => {
+    if (c.req.method !== 'POST') return 'read';
+    if (c.req.path.endsWith('/files')) return 'uploadFile';
+    return c.req.path.endsWith('/messages') ? 'createMessage' : 'createTicket';
+  };
+
+  /**
+   * Keeps a refusal of an access's request: the reason and the field, never what was sent. The newest
+   * `REFUSALS_KEPT` are kept per access. Failing to keep one never changes what the caller is answered.
+   */
+  const noteRefusal = async (
+    c: Context<IntegrationEnv>,
+    clientId: string,
+    status: number,
+    reason: string,
+    field: string | null,
+  ): Promise<void> => {
+    try {
+      await root()
+        .query.insertInto('supportApiRefusals')
+        .values({
+          id: randomUUID(),
+          clientId,
+          at: new Date(),
+          operation: operationOf(c),
+          status,
+          reason: reason.slice(0, 64),
+          field: field ? field.slice(0, 64) : null,
+        })
+        .execute();
+      const kept = await root()
+        .query.selectFrom('supportApiRefusals')
+        .select('id')
+        .where('clientId', '=', clientId)
+        .orderBy('at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(REFUSALS_KEPT)
+        .execute();
+      if (kept.length === REFUSALS_KEPT)
+        await root()
+          .query.deleteFrom('supportApiRefusals')
+          .where('clientId', '=', clientId)
+          .where(
+            'id',
+            'not in',
+            kept.map((row) => str(row.id)),
+          )
+          .execute();
+    } catch {
+      // The log is a courtesy to the administrators; the request's own answer stands.
+    }
+  };
+
   /** The caller must be the service account of API access that stands, for a company that is active. */
   const clientsOnly: MiddlewareHandler<IntegrationEnv> = async (c, next) => {
     const client = await root()
@@ -336,9 +402,32 @@ export function integrationRoutes(
       .selectAll()
       .where('id', '=', str(client.companyId))
       .executeTakeFirst();
-    if (company?.status !== 'active') throw denied();
+    if (company?.status !== 'active') {
+      await noteRefusal(c, str(client.id), 403, 'API_ACCESS_DENIED', null);
+      throw denied();
+    }
     c.set('apiCaller', { client, company });
-    return next();
+    await next();
+    // What the route answered, once it has: a refusal is kept for the people who manage this access.
+    const { status } = c.res;
+    if (status < 400 || status >= 500) return;
+    // Asking for what is not there is how a caller looks: not a failure worth showing.
+    if (status === 404 && c.req.method === 'GET') return;
+    let reason = '';
+    let field: string | null = null;
+    try {
+      const body = (await c.res.clone().json()) as {
+        error?: {
+          reason?: unknown;
+          fieldViolations?: readonly { field?: unknown }[];
+        };
+      };
+      reason = str(body.error?.reason);
+      field = str(body.error?.fieldViolations?.[0]?.field) || null;
+    } catch {
+      // Not the usual error body: the status alone is kept.
+    }
+    await noteRefusal(c, str(client.id), status, reason || 'UNKNOWN', field);
   };
 
   const companyTickets = (caller: ApiCaller) =>
@@ -481,37 +570,69 @@ export function integrationRoutes(
     });
   };
 
-  /** The contact a new ticket is for, who must work at the caller's company. */
+  /**
+   * The contact a new ticket is for, who must work at the caller's company. An address the company has no contact
+   * for yet makes one when a name came with it: the key speaks for this company alone, so the person can only land
+   * there, with no portal access and under the company's owner, as one made from an email is.
+   */
   const contactOf = async (
     connection: DatabaseConnection,
-    companyId: string,
-    input: { contactId?: string; contactEmail?: string },
+    company: Row,
+    input: { contactId?: string; contactEmail?: string; contactName?: string },
   ): Promise<Row> => {
+    const companyId = str(company.id);
     const field = input.contactId ? 'contactId' : 'contactEmail';
+    const email = input.contactEmail?.toLowerCase();
     let query = connection.query
       .selectFrom('contacts')
       .selectAll()
-      .where('companyId', '=', companyId)
-      .where('employed', '=', true);
+      .where('companyId', '=', companyId);
     query = input.contactId
       ? query.where('id', '=', input.contactId)
-      : query.where((eb) =>
-          eb(eb.fn.lower('email'), '=', input.contactEmail!.toLowerCase()),
-        );
-    const rows = await query.limit(2).execute();
-    if (!rows.length)
-      throw contactRefused(
-        'CONTACT_NOT_FOUND',
-        'The company has no such contact.',
-        field,
-      );
+      : query.where((eb) => eb(eb.fn.lower('email'), '=', email!));
+    const known = await query.limit(3).execute();
+    const rows = known.filter((row) => Boolean(row.employed));
     if (rows.length > 1)
       throw contactRefused(
         'CONTACT_AMBIGUOUS',
         'Several contacts of the company have this address; use contactId.',
         field,
       );
-    return rows[0];
+    if (rows.length) return rows[0];
+    // Someone who left is not written for, and not made a second time: a person at support decides which it is.
+    if (known.length)
+      throw contactRefused(
+        'CONTACT_NOT_EMPLOYED',
+        'The contact has left the company.',
+        field,
+      );
+    if (!email || !input.contactName)
+      throw contactRefused(
+        'CONTACT_NOT_FOUND',
+        email
+          ? 'The company has no contact with this address; send contactName to create one.'
+          : 'The company has no such contact.',
+        field,
+      );
+    const now = new Date();
+    const { record } = await connection.repository('contacts').createOne({
+      values: {
+        id: randomUUID(),
+        name: input.contactName,
+        companyId,
+        email,
+        phone: null,
+        jobTitle: null,
+        employed: true,
+        primary: false,
+        portalAccess: false,
+        ownerId: str(company.ownerId),
+        createdById: str(company.ownerId),
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    return record;
   };
 
   routes.get(
@@ -576,13 +697,13 @@ export function integrationRoutes(
       summary: 'Create a ticket',
       operationId: 'createApiTicket',
       description:
-        'A ticket for a contact of the key’s company. Send an `Idempotency-Key`: repeating a request with the same key answers the first result. Service and SLA are chosen as for any new ticket.',
+        'A ticket for a contact of the key’s company; with `contactEmail` and `contactName`, someone the company has no contact for yet is added to it. Send an `Idempotency-Key`: repeating a request with the same key answers the first result. Service and SLA are chosen as for any new ticket.',
       responses: {
         '201': dataResponse(ApiTicket, 'The new ticket.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The input is invalid, or the contact is unknown or ambiguous (`CONTACT_NOT_FOUND`, `CONTACT_AMBIGUOUS`).',
+          'The input is invalid, or the contact is unknown with no name to create one by, has left, or is ambiguous (`CONTACT_NOT_FOUND`, `CONTACT_NOT_EMPLOYED`, `CONTACT_AMBIGUOUS`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -619,7 +740,7 @@ export function integrationRoutes(
           execute: async (transaction) => {
             const taken = await existing(transaction);
             if (taken) throw externalIdTaken(str(taken.id));
-            const contact = await contactOf(transaction, companyId, input);
+            const contact = await contactOf(transaction, caller.company, input);
             const created = await createTicket(
               transaction,
               deps.runtime(),

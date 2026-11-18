@@ -4,7 +4,7 @@ A customer's own system can create tickets, write as the customer and read the s
 
 ## Getting a key
 
-An administrator or supervisor opens Settings → API access (`/settings/api-access`), names the system and chooses its company. The key is shown once; only its first characters and when it was last used stay visible afterwards. Regenerate replaces the value at once; Revoke ends the access for good, and the tickets stay.
+An administrator or supervisor opens Settings → API access (`/settings/api-access`), names the system and chooses its company. The key is shown once; only its first characters and when it was last used stay visible afterwards. The list also shows the latest request of each access that was refused, with when, what it tried and why, so a system that calls and fails is noticed on this side too; the reason and the field are kept, never what was sent. Regenerate replaces the value at once; Revoke ends the access for good, and the tickets stay.
 
 Each access owns a dedicated service account. The Authentication plugin refuses a service account's key on every route that does not opt in with `auth.required({ scopedKeys: true })`, and only the `/integration/*` routes do, so a key cannot reach staff routes, API key management or another account. `support.apiClients` (`read`, `update`) governs the settings page; supervisors receive it through a seed, and agents do not.
 
@@ -25,7 +25,7 @@ Send the key in the `x-api-key` header. Every write also needs an `Idempotency-K
 ## Rules
 
 - A key reaches only its company's tickets whose source is `api`. Tickets from the portal, email or staff are not visible through it, and a ticket that is not reachable answers 404 whether or not it exists.
-- The contact must work at the company. An address shared by several of its contacts is refused with `CONTACT_AMBIGUOUS`; use `contactId`. Contacts are not created by the API.
+- The contact must work at the company. Name them by `contactId`, or by `contactEmail`. An address the company has no contact for yet is refused with `CONTACT_NOT_FOUND`, unless `contactName` comes with it: then the contact is created in the key's company with that name, without access to the customer portal, and later tickets for the same address find the same person. Someone who has left the company is refused with `CONTACT_NOT_EMPLOYED` and is not created a second time; an address shared by several contacts is refused with `CONTACT_AMBIGUOUS`, so use `contactId`.
 - `externalId` is unique within the company. A second ticket with it answers 409 `EXTERNAL_ID_TAKEN`, and `error.metadata.ticketId` names the existing ticket.
 - A message behaves like one from the portal: it resumes a paused ticket, reopens a finished one within the reopen period, is refused with `STATE_CHANGED` after it, and moves the SLA timers the same way. Messages are always recorded as the ticket's contact.
 - `status` is what the customer is told (`inProgress`, `waitingForYou`, `resolved`, `closed`). Only customer messages and support replies are answered: internal notes, owners, SLA data and tasks never leave.
@@ -40,7 +40,7 @@ curl -X POST "$APP/api/integration/tickets" \
   -H "x-api-key: $KEY" \
   -H "Idempotency-Key: $(($(date +%s) * 1000)).$(uuidgen | tr A-Z a-z)" \
   -H 'content-type: application/json' \
-  -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","externalId":"ERP-2001"}'
+  -d '{"title":"Printer is down","description":"Third floor","contactEmail":"sam@example.com","contactName":"Sam Lee","externalId":"ERP-2001"}'
 ```
 
 ## Files
