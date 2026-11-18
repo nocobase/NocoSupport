@@ -2288,6 +2288,67 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
   expect(again.at(-1)).toMatchObject({ applied: false, suggestions: [] });
 });
 
+test('triage reads the impact a customer chose and only raises the priority it gave the ticket, whatever the model says', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, tag, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await setAsideOtherRuns(app);
+  const service = app.container.resolve(supportAgentsToken);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  // As the portal leaves a ticket: the customer's choice, and the priority the settings give it.
+  const chosen = async (impact: string, priority: string) => {
+    const ticketId = await newTicket();
+    await connection.query
+      .updateTable('tickets')
+      .set({ impact, priority })
+      .where('id', '=', ticketId)
+      .execute();
+    return ticketId;
+  };
+  const priorityOf = async (ticketId: string) =>
+    (await send(agent, 'GET', `/tickets/${ticketId}`)).body.data.priority;
+
+  // The model would lower it: the tag is set, the priority stays what the customer's choice gave.
+  const stopped = await chosen('business', 'urgent');
+  model.requests.length = 0;
+  model.answer = triageAnswer([tag.id], 'low');
+  await service.drain(later(1));
+  expect(JSON.stringify(model.requests[0]?.messages)).toContain(
+    '\\"impact\\":\\"business\\",\\"priority\\":\\"urgent\\"',
+  );
+  expect(await priorityOf(stopped)).toBe('urgent');
+  const held = (await send(agent, 'GET', `/tickets/${stopped}/agentTriages`))
+    .body.data;
+  expect(held).toMatchObject([
+    { applied: true, suggestions: [{ action: 'addTag', status: 'sent' }] },
+  ]);
+  expect(held[0].suggestions).toHaveLength(1);
+  // What it is recorded as judging is the ticket's priority, not the lower one it answered.
+  const run = (await runsOf(app, stopped)).find(
+    (one) => one.capability === 'triage',
+  )!;
+  expect(JSON.parse(run.result)).toMatchObject({ priority: 'urgent' });
+
+  // The model sees more than the customer chose: the priority rises.
+  const mine = await chosen('self', 'normal');
+  model.answer = triageAnswer([], 'urgent');
+  await service.drain(later(2));
+  expect(await priorityOf(mine)).toBe('urgent');
+
+  // Without an impact the ticket is judged from what it says alone, down as well as up.
+  const plain = await newTicket();
+  model.requests.length = 0;
+  model.answer = triageAnswer([], 'low');
+  await service.drain(later(3));
+  // The skill speaks of impacts; the ticket put before the model carries none.
+  expect(JSON.stringify(model.requests[0]?.messages)).not.toContain(
+    '\\"impact\\":',
+  );
+  expect(await priorityOf(plain)).toBe('low');
+});
+
 test('process endpoints enforce ticket visibility, binding and customer test isolation', async ({
   app,
   testApp,

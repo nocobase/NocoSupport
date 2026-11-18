@@ -186,6 +186,54 @@
         "tags": ["login"],
         "allowedTags": ["login", "outage"]
       }
+    },
+    {
+      "id": "impact-business-calm-wording",
+      "title": "订单同步好像慢了一些",
+      "description": "这两天 ERP 的订单同步过来比平时慢一点，有空帮忙看看。",
+      "impact": "business",
+      "priority": "urgent",
+      "expect": {
+        "priority": ["urgent"],
+        "tags": ["sync"],
+        "allowedTags": ["sync", "performance"]
+      }
+    },
+    {
+      "id": "impact-self-suggestion-not-lowered",
+      "title": "希望支持深色模式",
+      "description": "晚上值班看屏幕太亮了，能不能加一个深色模式？",
+      "impact": "self",
+      "priority": "normal",
+      "expect": {
+        "priority": ["normal"],
+        "tags": ["feature"],
+        "allowedTags": ["feature"]
+      }
+    },
+    {
+      "id": "impact-self-but-whole-company-down",
+      "title": "登录不了",
+      "description": "我登录不了，问了一圈同事，全公司都一样，产线系统进不去，现在已经停工了。",
+      "impact": "self",
+      "priority": "normal",
+      "expect": {
+        "priority": ["urgent"],
+        "tags": ["login"],
+        "allowedTags": ["login", "outage"]
+      }
+    },
+    {
+      "id": "impact-team-matches",
+      "title": "审批列表打开很慢",
+      "description": "我们部门的审批列表打开要一分多钟，每个人都这样，其他部门是正常的。",
+      "impact": "team",
+      "priority": "high",
+      "expect": {
+        "priority": ["high"],
+        "tags": ["performance"],
+        "allowedTags": ["performance"]
+      }
     }
   ]
 }

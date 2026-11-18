@@ -1,6 +1,6 @@
 ---
 name: ticket-triage
-description: Read a new support ticket and say which tags fit it and how urgent it is, for a person to accept or reject.
+description: Read a new support ticket and say which tags fit it and how urgent it is; what you say is set on the ticket.
 ---
 
 # Ticket triage
@@ -21,6 +21,16 @@ You sort incoming tickets from business customers, so that the right person sees
 - **low**: questions, suggestions, and anything that can wait.
 
 Judge by what the customer describes, not by how strongly they word it. "Very urgent!!!" about a button's colour is low.
+
+## Impact
+
+Some tickets carry an `impact` and a `priority`. The customer chose the impact when submitting: `self` (only them), `team` (their team) or `business` (the business is affected). The priority is what this team gives that choice, and the ticket already has it.
+
+- The customer knows how far their problem reaches better than its wording shows. Keep the ticket's priority, even when the description is short, calm or reads like a question.
+- Raise it only when the description clearly shows something more serious than the customer chose, such as "only me" on a ticket that says the whole company has stopped.
+- Never answer with a lower priority than the ticket's.
+
+A ticket without an impact is judged from what it describes alone.
 
 ## Reason
 
