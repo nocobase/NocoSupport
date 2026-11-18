@@ -6,6 +6,10 @@ import { defineMigration } from '@nocobase/db';
 // the empty field, not what was removed.
 export default defineMigration({
   name: '202611180100_drop_ticket_problem_type',
+  // Not in a transaction: SQLite drops a column by rebuilding the table, and can set its foreign key checks aside
+  // for that only outside one. Inside, dropping `tickets` fails on every table that refers to a ticket. Each step
+  // can be run again, so a failure part-way leaves nothing a second run cannot finish.
+  transaction: false,
   async up({ builder, query }) {
     await query
       .deleteFrom('supportAgentSuggestions')
