@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   ACTOR_TYPES,
+  DEFAULT_PRIORITY,
   ENTRY_TYPES,
   PRIORITIES,
   SERVICE_TERM_STATUSES,
@@ -541,7 +542,7 @@ export const CreateTicketInput = z.strictObject({
   fileIds: FileIds,
   companyId: Id,
   contactId: Id,
-  priority: Priority.default('normal'),
+  priority: Priority.default(DEFAULT_PRIORITY),
   tagIds: z.array(Id).max(20).optional(),
   ownerId: Id.nullable().optional().meta({
     description:
