@@ -11,7 +11,7 @@ Write an internal note for colleagues with exactly these four sections, each und
 
 1. **Summary and status**: what the customer needs, what is affecting them, and where it stands.
 2. **What has been done**: what the customer already tried, and what the team or a linked task has already done. Say "nothing yet" when that is so.
-3. **Related information**: the company's related tickets, the articles that bear on it, and linked tasks with their issue's state and when it was read. Refer to each item only by its `ref` in square brackets, such as `[A1]` or `[T2]`, which becomes its link; never write a link or an address yourself. End this section with the sources that were not checked, each with its reason.
+3. **Related information**: the company's related tickets, the articles that bear on it, and linked tasks with their issue's state and when it was read. Include only records relevant to this ticket's problem. Omit records that were checked but are unrelated; do not list them even to say they are unrelated. Refer to each item only by its `ref` in square brackets, such as `[A1]` or `[T2]`, which becomes its link; never write a link or an address yourself. End this section with the sources that were not checked, each with its reason.
 4. **Suggested next step**: one to three things to do, the most useful first. Say plainly what should not be done, such as asking the customer again for something they already gave, or promising a fix date nobody gave.
 
 Keep it short enough to read in a minute. Say only what the material says; when something is unknown, say it is unknown rather than guessing. A related ticket is related only if it is about the same problem, not merely from the same company.

@@ -137,6 +137,8 @@ Drafting may add at most nine database reads for this snapshot (a real SQLite co
 
 ### Investigation evaluation and cost
 
+The investigation skill's Related information section includes only records relevant to the ticket's problem. Records checked but found unrelated are omitted, including explanations that they are unrelated; unchecked sources still keep their reason. This is a skill instruction, not a parser filter or a relaxed evaluation judgment.
+
 `pnpm nocobase app eval-investigation --runs 3` runs `ai/evals/ticket-investigation.json` (five cases, 15 calls) with the product request and parser on fixed material; retrieval and permissions are covered by `tests/server/support-agent-investigation.test.ts`. `reply-draft.json` gained three cases where the investigation says what not to do (`investigation-*`, one of them stale after the customer wrote again); the seven before them are unchanged. Startup `sets=all` now has eight reports, 66 cases / 198 calls at three attempts.
 
 Creating a ticket reads the `agent` setting once (it read it up to three times before) and, with investigation on and a source other than `manual`, inserts one queued row in the same transaction. Each investigation makes two model calls, about four business reads and up to three knowledge searches, and one note and the run update when it ends. `agentInsights` adds one bounded run read, plus one conversation read once there is an investigation to be out of date. A question with `runId` or `skill` adds one run or skill read to that turn. Claims, leases and polling are unchanged.
