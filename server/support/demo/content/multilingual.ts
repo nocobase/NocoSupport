@@ -215,4 +215,220 @@ export const multilingualTickets: readonly DemoTicket[] = [
       { at: 3.1, kind: 'complete', substatus: 'closed' },
     ],
   },
+  {
+    key: 'englishCurrencyExport',
+    company: 'haichuan',
+    contact: 'emily',
+    language: 'en-US',
+    source: 'slack',
+    group: 'haichuanSlack',
+    title: 'Purchase order export leaves out the currency of SGD orders',
+    description:
+      'When we export purchase orders to Excel, the amount column is there but the currency is empty for every order placed in SGD. Our finance team in Singapore needs it to reconcile. Is a setting missing?',
+    translation: {
+      title: '采购订单导出缺少新元订单的币种',
+      text: '把采购订单导出到 Excel 时，金额列有数据，但所有以新元下单的订单币种都是空的。新加坡的财务团队对账需要这一列。是少了什么设置吗？',
+    },
+    priority: 'normal',
+    tags: ['modeling'],
+    owner: 'agentA',
+    createdBy: 'agentA',
+    createdHoursAgo: 228,
+    steps: [
+      {
+        at: 1,
+        kind: 'reply',
+        text: 'Thanks, Emily. Could you tell us which page you export from and share one SGD order number? We will compare it with an order in CNY.',
+        original:
+          '谢谢 Emily。请告诉我们是从哪个页面导出的，并提供一个新元订单的编号，我们会和人民币订单对比一下。',
+      },
+      {
+        at: 3,
+        kind: 'customer',
+        text: 'It is the Purchase Orders page, order PO-24-1187. CNY orders show “CNY” in the export as expected.',
+        translation:
+          '是采购订单页面，订单号 PO-24-1187。人民币订单在导出中会正常显示 “CNY”。',
+      },
+      {
+        at: 4,
+        kind: 'reply',
+        text: 'We can reproduce it: orders created through the Singapore import keep the currency in another field, which the export does not read yet. We are preparing a fix and will update this thread.',
+        original:
+          '我们复现了这个问题：通过新加坡导入创建的订单把币种存在另一个字段里，导出暂时没有读取它。我们正在准备修复，会在这个话题里同步进展。',
+      },
+    ],
+  },
+  {
+    key: 'englishApiKeyRotation',
+    company: 'kangrui',
+    contact: 'zhaoxue',
+    language: 'en-US',
+    source: 'email',
+    title: 'Our integration gets 401 after we rotated the API key',
+    description:
+      'Our quality system calls your API every hour. Since we created a new API key yesterday and removed the old one, every call returns 401 Unauthorized. The new key is set in the integration. What else should we check?',
+    translation: {
+      title: '轮换 API 密钥后集成返回 401',
+      text: '我们的质量系统每小时调用一次你们的 API。昨天新建了一个 API 密钥并删除了旧的，之后每次调用都返回 401 Unauthorized。集成里已经填了新密钥，还需要检查什么？',
+    },
+    priority: 'high',
+    tags: ['auth'],
+    owner: 'agentB',
+    createdBy: 'agentB',
+    createdHoursAgo: 336,
+    steps: [
+      {
+        at: 1,
+        kind: 'reply',
+        text: 'Please check that the key is sent in the x-api-key header, not as a Bearer token, and that the integration was restarted after the change. A key is shown only once when it is created, so a copy with a missing character also fails.',
+        original:
+          '请确认密钥是放在 x-api-key 请求头里发送的，而不是作为 Bearer 令牌，并且修改后集成已重启。密钥只在创建时显示一次，少复制一个字符也会失败。',
+      },
+      {
+        at: 5,
+        kind: 'customer',
+        viaMail: true,
+        text: 'You were right: the integration still cached the old key until we restarted it. Calls succeed now. Thank you for the quick help!',
+        translation:
+          '你们说得对：集成在重启前一直缓存着旧密钥。现在调用都成功了，感谢快速协助！',
+      },
+      {
+        at: 6,
+        kind: 'reply',
+        text: 'Glad it works again. We will mark this request as resolved.',
+        original: '很高兴恢复正常了，这个问题我们会标记为已解决。',
+      },
+      { at: 6.1, kind: 'complete', substatus: 'resolved' },
+    ],
+  },
+  {
+    key: 'englishSlowBookings',
+    company: 'yuelai',
+    contact: 'weiqiming',
+    language: 'en-US',
+    source: 'portal',
+    title: 'The bookings list takes over ten seconds to open',
+    description:
+      'Our bookings list now holds about 200,000 records, and opening it or changing the date filter takes more than ten seconds at the front desk. How can we make it faster?',
+    translation: {
+      title: '预订列表打开超过十秒',
+      text: '我们的预订列表现在大约有 20 万条记录，前台打开列表或修改日期筛选要十几秒。怎样才能更快？',
+    },
+    priority: 'normal',
+    tags: ['performance'],
+    owner: null,
+    createdBy: 'agentA',
+    // Asked for the slow query two days ago, still waiting, so waiting has not reached auto-close.
+    createdHoursAgo: 240,
+    steps: [
+      { at: 0.5, kind: 'assign', to: 'agentA' },
+      {
+        at: 2,
+        kind: 'reply',
+        text: 'A date filter over 200,000 records usually needs an index on the check-in date. Could you send the slow query from the server log, so we can confirm which column to index?',
+        original:
+          '在 20 万条记录上按日期筛选，通常需要给入住日期建索引。可以把服务器日志里的慢查询发给我们吗？我们确认一下该给哪一列建索引。',
+      },
+      {
+        at: 190,
+        kind: 'customer',
+        text: 'Our developer is on leave this week. We will send the log as soon as they are back.',
+        translation: '我们的开发人员这周休假，回来后会尽快把日志发过来。',
+      },
+      {
+        at: 191,
+        kind: 'reply',
+        text: 'No problem, we will wait for the log and keep this ticket open until then.',
+        original: '没问题，我们等日志，在此之前这张工单会保持打开。',
+      },
+      { at: 191.1, kind: 'pause', substatus: 'waitingCustomer' },
+    ],
+  },
+  {
+    key: 'englishHeicPhotos',
+    company: 'zhongjian',
+    contact: 'panzhiyong',
+    language: 'en-US',
+    source: 'feishu',
+    group: 'zhongjianSupport',
+    title: 'Site photos taken on iPhone show no preview',
+    description:
+      'Our overseas site engineers upload inspection photos from iPhones. The files upload, but the preview is blank and they can only be downloaded. Photos from Android phones are fine.',
+    translation: {
+      title: 'iPhone 拍摄的现场照片无法预览',
+      text: '海外项目的现场工程师用 iPhone 上传巡检照片，文件能上传，但预览是空白的，只能下载。安卓手机拍的照片正常。',
+    },
+    priority: 'low',
+    tags: ['plugin'],
+    owner: 'agentB',
+    createdBy: 'agentB',
+    createdHoursAgo: 408,
+    steps: [
+      {
+        at: 1,
+        kind: 'reply',
+        text: 'iPhones save photos as HEIC by default, which most browsers cannot show. Choosing Settings → Camera → Formats → Most Compatible on the phones saves them as JPEG, which previews everywhere.',
+        original:
+          'iPhone 默认把照片保存为 HEIC 格式，大多数浏览器无法显示。在手机的 设置 → 相机 → 格式 里选择“兼容性最佳”，照片会保存为 JPEG，在哪里都能预览。',
+      },
+      {
+        at: 4,
+        kind: 'customer',
+        text: 'We changed the setting on all site phones and the new photos preview correctly. Thanks!',
+        translation:
+          '我们已经修改了所有现场手机的设置，新照片都能正常预览了。谢谢！',
+      },
+      {
+        at: 5,
+        kind: 'reply',
+        text: 'Great to hear. We are closing this ticket; write in this topic if anything else comes up.',
+        original:
+          '太好了。这张工单我们先关闭，有其他问题可以在这个话题里继续说。',
+      },
+      { at: 5.1, kind: 'complete', substatus: 'closed' },
+    ],
+  },
+  {
+    key: 'englishIframeSignIn',
+    company: 'mingshi',
+    contact: 'lihaoyu',
+    language: 'en-US',
+    source: 'email',
+    title: 'Embedded page in our intranet keeps showing the sign-in page',
+    description:
+      'We embed a NocoBase page in our intranet portal with an iframe. Users who are already signed in still see the sign-in page inside the frame, and signing in there does not stick. Opening the page directly works.',
+    translation: {
+      title: '内网嵌入的页面一直显示登录页',
+      text: '我们在内网门户里用 iframe 嵌入了一个 NocoBase 页面。已经登录的用户在框里仍然看到登录页，在框里登录后也保持不住。直接打开页面是正常的。',
+    },
+    priority: 'normal',
+    tags: ['auth'],
+    owner: 'agentB',
+    createdBy: 'agentB',
+    createdHoursAgo: 456,
+    steps: [
+      {
+        at: 2,
+        kind: 'reply',
+        text: 'Browsers block cookies inside a frame from another site unless they are marked SameSite=None and Secure. Are the intranet portal and NocoBase on different domains, and is NocoBase served over HTTPS?',
+        original:
+          '除非 Cookie 标记为 SameSite=None 且 Secure，浏览器会拦截来自其他站点的框架里的 Cookie。内网门户和 NocoBase 是不是在不同域名下？NocoBase 是否通过 HTTPS 访问？',
+      },
+      {
+        at: 26,
+        kind: 'customer',
+        viaMail: true,
+        text: 'Yes, the portal is intranet.mingshi.example and NocoBase is on its own domain over HTTPS. Where do we change the cookie setting?',
+        translation:
+          '是的，门户是 intranet.mingshi.example，NocoBase 在单独的域名下，使用 HTTPS。Cookie 的设置在哪里修改？',
+      },
+      {
+        at: 27,
+        kind: 'reply',
+        text: 'It is part of the application’s sign-in configuration. We are checking the exact change with our engineers and will reply with the steps.',
+        original:
+          '这属于应用的登录配置。我们正在和工程师确认具体改法，确认后会回复操作步骤。',
+      },
+    ],
+  },
 ];

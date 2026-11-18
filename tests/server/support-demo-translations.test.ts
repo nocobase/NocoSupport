@@ -155,6 +155,11 @@ for (const configured of [false, true]) {
     expect(stories.map((t) => t.language).sort()).toEqual([
       'de-DE',
       'en-US',
+      'en-US',
+      'en-US',
+      'en-US',
+      'en-US',
+      'en-US',
       'es-ES',
       'ja-JP',
       'ko-KR',
@@ -319,7 +324,7 @@ for (const configured of [false, true]) {
       await demo.idle();
       expect(
         await query.selectFrom('supportTranslations').select('id').execute(),
-      ).toHaveLength(13);
+      ).toHaveLength(25);
       const ticket = await query
         .selectFrom('tickets')
         .select('id')

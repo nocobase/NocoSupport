@@ -87,6 +87,9 @@ vi.mock('../../server/support/demo/content/index.js', async (original) => {
       typeof import('../../server/support/demo/content/index.js')
     >();
   const content = actual.demoContent['zh-CN'];
+  // Imported here: a mock factory runs before the file's own imports.
+  const { multilingualTickets } =
+    await import('../../server/support/demo/content/multilingual.js');
   return {
     ...actual,
     demoContent: {
@@ -104,7 +107,8 @@ vi.mock('../../server/support/demo/content/index.js', async (original) => {
         tickets: content.tickets.filter(
           (t) =>
             t.source === 'slack' &&
-            !['ja-JP', 'ru-RU'].includes(t.language ?? ''),
+            // The multilingual conversations have their own suite (`support-demo-translations.test.ts`).
+            !multilingualTickets.some((m) => m.key === t.key),
         ),
         imGroups: content.imGroups.filter((g) => g.provider === 'slack'),
         tasks: [],
