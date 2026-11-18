@@ -1,10 +1,5 @@
 import { CaseEvalCommand, caseEvalFlags } from './lib/case-eval.js';
-import type { ReviewExpectation } from '../../server/providers/support-agents/eval.js';
-import { judgeReview } from '../../server/providers/support-agents/eval.js';
-import {
-  parseReview,
-  reviewRequest,
-} from '../../server/providers/support-agents/review.js';
+import { replyReviewSet } from '../../server/providers/support-agents/eval-sets.js';
 
 /** Runs the reply review's eval set against a real model. Run it before changing its skill or the model. */
 export default class EvalReplyReview extends CaseEvalCommand {
@@ -17,39 +12,6 @@ export default class EvalReplyReview extends CaseEvalCommand {
 
   override async run() {
     const { flags } = await this.parse(EvalReplyReview);
-    return this.evaluateCases<{
-      cases: {
-        id: string;
-        conversation: string[];
-        reply: string;
-        expect: ReviewExpectation;
-      }[];
-    }>(flags, {
-      file: 'reply-review.json',
-      skill: 'reply-review',
-      async attempt(item, { gateway, model, skill }) {
-        // The same shape the run gives the model: the ticket, the conversation before the reply, and the reply.
-        const subject = {
-          prompt: JSON.stringify({
-            ticket: {
-              title: item.conversation[0]!.slice(0, 40),
-              description: null,
-            },
-            conversation: item.conversation.map((text) => ({
-              from: 'customerMessage',
-              text,
-            })),
-            reply: item.reply,
-          }),
-        };
-        const { text } = await gateway.generate({
-          ...reviewRequest(skill.text, subject),
-          model,
-          source: 'nocosupport.eval',
-          maxOutputTokens: 4000,
-        });
-        return judgeReview(parseReview(text), item.expect);
-      },
-    });
+    return this.evaluateCases(flags, replyReviewSet);
   }
 }

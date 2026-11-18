@@ -2375,6 +2375,7 @@ const enUS = {
       handle: 'Handle',
       assign: 'Assign',
       decide: 'Decide',
+      evaluate: 'Run evaluations',
     },
     settings: {
       imGroups: 'Group chats',

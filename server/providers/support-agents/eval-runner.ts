@@ -112,7 +112,12 @@ export interface EvalRunContext {
   connection: DatabaseConnection;
   model: EvalModel;
   runs: number;
-  progress?: (id: string, attempt: number) => void;
+  /**
+   * Called before every attempt, awaited. Whatever it throws stops the evaluation there, outside the attempt: an
+   * evaluation started from the page is cancelled this way (`EVAL_CANCELLED`), and, like a command interrupted, is not
+   * recorded.
+   */
+  progress?: (id: string, attempt: number) => void | Promise<void>;
   /** Filled in as the evaluation goes, so an unverified one keeps what it ran (`recordEvaluation`). */
   record?: EvalProgress;
   caseIds?: readonly string[];
@@ -156,7 +161,7 @@ export async function runEvaluation<T extends EvalSet>(
     };
     const outcome = startCase(record, item.id, context.runs);
     for (let attempt = 0; attempt < context.runs; attempt += 1) {
-      context.progress?.(item.id, attempt + 1);
+      await context.progress?.(item.id, attempt + 1);
       let found: string[];
       let response:
         | Awaited<ReturnType<Agents['models']['gateway']['generate']>>

@@ -4,20 +4,16 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Flags } from '@oclif/core';
 
 import { readSetting } from '../../../server/support/settings.js';
-import { assertEvalModelArgument, type EvalLanguages } from './eval-context.js';
+import { assertEvalModelArgument } from './eval-context.js';
 import {
-  loadEvaluation,
-  runEvaluation,
   parseEvalCaseIds,
   selectEvalCases,
-  type EvalDefinition,
 } from '../../../server/providers/support-agents/eval-runner.js';
+import { DEFAULT_MIN_PASS } from '../../../server/providers/support-agents/eval-record.js';
 import {
-  DEFAULT_MIN_PASS,
-  evalSetOf,
-  recordEvaluation,
-  sourceCommitOf,
-} from '../../../server/providers/support-agents/eval-record.js';
+  evaluateSet,
+  type EvalSetEntry,
+} from '../../../server/providers/support-agents/eval-sets.js';
 import { openEvalDiagnostics } from '../../../server/providers/support-agents/eval-diagnostics.js';
 export type { EvalRequest } from '../../../server/providers/support-agents/eval-runner.js';
 export const baseEvalFlags = {
@@ -138,9 +134,7 @@ export function finishEval<
 }
 
 export abstract class TicketEvalCommand extends AppCommand {
-  protected async evaluate<
-    T extends { languages: EvalLanguages; cases: readonly { id: string }[] },
-  >(flags: EvalFlags, options: EvalDefinition<T>) {
+  protected async evaluate(flags: EvalFlags, entry: EvalSetEntry) {
     assertEvalModelArgument(flags.model);
     const caseIds = parseEvalCaseIds(flags.cases);
     const report = await this.withApp(async ({ app }) => {
@@ -149,13 +143,9 @@ export abstract class TicketEvalCommand extends AppCommand {
         .resolve(databaseManagerToken)
         .connection();
       const agents = app.container.resolve(agentsToken);
-      const loaded = await loadEvaluation(
-        this.rootDir,
-        options,
-        agents,
-        connection,
-      );
-      const selected = selectEvalCases(loaded.set.cases, caseIds);
+      // Read and checked before anything is opened, run or recorded.
+      const loaded = await entry.load(this.rootDir, agents, connection);
+      selectEvalCases(loaded.set.cases, caseIds);
       const diagnostic = flags['synthetic-diagnostics']
         ? await openEvalDiagnostics(flags['synthetic-diagnostics'])
         : undefined;
@@ -164,40 +154,21 @@ export abstract class TicketEvalCommand extends AppCommand {
           connection,
           flags.model,
         );
-        const { report } = await recordEvaluation(
+        const { report } = await evaluateSet(entry, {
+          rootDir: this.rootDir,
+          agents,
           connection,
-          {
-            evalSet: evalSetOf(options.file),
-            environment: flags.environment,
-            sourceCommit: await sourceCommitOf(this.rootDir),
-            model: model ? `${model.modelService}/${model.model}` : null,
-            runs: flags.runs,
-            minPass: flags['min-pass'],
-          },
-          async (record) => {
-            if (!model) {
-              // Nothing runs, but the record still names every case and what it would have evaluated.
-              record.metadata = loaded.metadata;
-              record.caseIds = selected.map((item) => item.id);
-              throw missing;
-            }
-            return runEvaluation(
-              {
-                rootDir: this.rootDir,
-                agents,
-                connection,
-                model,
-                runs: flags.runs,
-                record,
-                caseIds,
-                diagnostic: diagnostic?.write,
-                progress: (id, attempt) =>
-                  this.logToStderr(`${id} ${attempt}/${flags.runs}`),
-              },
-              options,
-            );
-          },
-        );
+          model: model ?? null,
+          missing,
+          runs: flags.runs,
+          minPass: flags['min-pass'],
+          environment: flags.environment,
+          caseIds,
+          loaded,
+          diagnostic: diagnostic?.write,
+          progress: (id, attempt) =>
+            this.logToStderr(`${id} ${attempt}/${flags.runs}`),
+        });
         return report;
       } finally {
         await diagnostic?.close();

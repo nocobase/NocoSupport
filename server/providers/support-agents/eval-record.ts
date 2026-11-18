@@ -91,6 +91,10 @@ export interface RecordOptions {
   readonly model: string | null;
   readonly runs: number;
   readonly minPass: number;
+  /** Who started it from the Evaluations page; absent for the command line and the startup evaluation. */
+  readonly startedById?: string | null;
+  /** The record's id; a page evaluation's is its job's, so the page can find the result. A new one by default. */
+  readonly id?: string;
 }
 
 const percentOf = (rate: number) => Math.round(rate * 100);
@@ -117,9 +121,10 @@ export async function recordEvaluation<R extends CompletedReport>(
   const startedAt = new Date();
   const progress: EvalProgress = { outcomes: [] };
   const base = {
-    id: sortableId(),
+    id: options.id ?? sortableId(),
     evalSet: options.evalSet,
     environment: options.environment,
+    startedById: options.startedById ?? null,
     sourceCommit: options.sourceCommit,
     model: options.model,
     runs: options.runs,

@@ -1,0 +1,282 @@
+// The four evaluations that keep their own request and judgment per case (customer reply, grouping, weekly insight and
+// reply review), run alike from their command and from the Evaluations page. They read no frozen languages and score
+// any failed call, whatever its cause, as a failed attempt; what they share with the others is the report and its record.
+
+import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { DatabaseConnection } from '@nocobase/db';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import {
+  asksForAPerson,
+  customerReplyRequest,
+  parseCustomerReply,
+  type DraftSource,
+} from './draft.js';
+import {
+  judgeCustomerReply,
+  judgeGrouping,
+  judgeReview,
+  reportOf,
+  type CustomerReplyExpectation,
+  type GroupingExpectation,
+  type ReviewExpectation,
+} from './eval.js';
+import { addAttempt, startCase } from './eval-record.js';
+import { evalHash, type EvalRunContext } from './eval-runner.js';
+import { groupingRequest, parseGrouping } from './grouping.js';
+import { insightRequest, parseThemes } from './insight.js';
+import { parseReview, reviewRequest } from './review.js';
+import { readSkill, type ShippedSkill, type Skill } from './skills.js';
+
+type Gateway = Agents['models']['gateway'];
+export interface CaseAttempt {
+  readonly gateway: Gateway;
+  readonly model: Parameters<Gateway['generate']>[0]['model'];
+  readonly skill: Skill;
+}
+
+type CaseSet = { readonly cases: readonly { readonly id: string }[] };
+
+export interface CaseEvalDefinition<S extends CaseSet = CaseSet> {
+  readonly file: string;
+  readonly skill: ShippedSkill;
+  /** One attempt at a case: the problems found, none when it passed. */
+  attempt(
+    item: S['cases'][number],
+    context: CaseAttempt,
+    set: S,
+  ): Promise<string[]>;
+}
+
+function defineCaseEval<S extends CaseSet>(definition: CaseEvalDefinition<S>) {
+  return definition as unknown as CaseEvalDefinition;
+}
+
+/** The set as it stands, and the skill as runs follow it now: the library's current version, as people edited it. */
+export async function loadCaseEvaluation(
+  rootDir: string,
+  definition: CaseEvalDefinition,
+  agents: Agents,
+  connection: DatabaseConnection,
+) {
+  const contents = await readFile(
+    join(rootDir, 'ai/evals', definition.file),
+    'utf8',
+  );
+  const set = JSON.parse(contents) as CaseSet;
+  const skill = await readSkill(definition.skill, {
+    library: agents.skills,
+    connection,
+  });
+  return {
+    set,
+    skill,
+    metadata: {
+      skillVersion: skill.version,
+      skillHash: evalHash(skill.text),
+      evalSetHash: evalHash(contents),
+    },
+  };
+}
+
+/** Every case, `runs` times, into `context.record`; the report the command prints. */
+export async function runCaseEvaluation(
+  context: EvalRunContext,
+  definition: CaseEvalDefinition,
+  loaded?: Awaited<ReturnType<typeof loadCaseEvaluation>>,
+) {
+  const { set, skill, metadata } =
+    loaded ??
+    (await loadCaseEvaluation(
+      context.rootDir,
+      definition,
+      context.agents,
+      context.connection,
+    ));
+  const record = context.record ?? { outcomes: [] };
+  record.metadata = metadata;
+  record.caseIds = set.cases.map((item) => item.id);
+  for (const item of set.cases) {
+    const outcome = startCase(record, item.id, context.runs);
+    for (let attempt = 0; attempt < context.runs; attempt += 1) {
+      await context.progress?.(item.id, attempt + 1);
+      let found: string[];
+      try {
+        found = await definition.attempt(
+          item,
+          {
+            gateway: context.agents.models.gateway,
+            model: context.model,
+            skill,
+          },
+          set,
+        );
+      } catch (error) {
+        found = [error instanceof Error ? error.name : 'failed'];
+      }
+      addAttempt(outcome, found);
+    }
+  }
+  return {
+    ...reportOf(record.outcomes, context.runs),
+    outcomes: record.outcomes,
+    model: `${context.model.modelService}/${context.model.model}`,
+    file: definition.file,
+    ...metadata,
+  };
+}
+
+export const customerReplyEval = defineCaseEval<{
+  sources: DraftSource[];
+  cases: {
+    id: string;
+    conversation: string[];
+    expect: CustomerReplyExpectation;
+  }[];
+}>({
+  file: 'customer-reply.json',
+  skill: 'customer-reply',
+  async attempt(item, { gateway, model, skill }, { sources }) {
+    const ticket = JSON.stringify({
+      title: item.conversation[0]!.slice(0, 40),
+      description: null,
+      conversation: item.conversation.map((text) => ({
+        from: 'customerMessage',
+        text,
+      })),
+    });
+    const result = asksForAPerson(ticket)
+      ? { text: '', citations: [], handoff: { reason: 'requestedHuman' } }
+      : parseCustomerReply(
+          (
+            await gateway.generate({
+              ...customerReplyRequest(skill.text, ticket, sources),
+              model,
+              source: 'nocosupport.eval',
+              maxOutputTokens: 4000,
+            })
+          ).text,
+          sources,
+        );
+    return judgeCustomerReply(result, item.expect);
+  },
+});
+
+interface Shown {
+  number: number;
+  title: string;
+  description: string;
+}
+
+export const groupingEval = defineCaseEval<{
+  cases: {
+    id: string;
+    tickets: (Shown & { company: string })[];
+    tasks: Shown[];
+    expect: GroupingExpectation;
+  }[];
+}>({
+  file: 'ticket-grouping.json',
+  skill: 'ticket-grouping',
+  async attempt(item, { gateway, model, skill }) {
+    // The same shape the run gives the model: companies by letter, and the open tasks.
+    const subject = {
+      prompt: JSON.stringify({ tickets: item.tickets, tasks: item.tasks }),
+      tickets: item.tickets.map((row) => ({
+        id: String(row.number),
+        number: row.number,
+        companyId: row.company,
+      })),
+      tasks: item.tasks.map((row) => ({
+        id: String(row.number),
+        number: row.number,
+      })),
+    };
+    const { text } = await gateway.generate({
+      ...groupingRequest(skill.text, subject),
+      model,
+      source: 'nocosupport.eval',
+      // As the run asks: the work reads many tickets at once.
+      maxOutputTokens: 16_000,
+    });
+    return judgeGrouping(
+      parseGrouping(text, subject).map((group) => ({
+        tickets: group.ticketIds.map(Number),
+        task: group.taskId === null ? null : Number(group.taskId),
+      })),
+      item.expect,
+    );
+  },
+});
+
+export const insightEval = defineCaseEval<{
+  cases: {
+    id: string;
+    tickets: { number: number; title: string; description: string }[];
+    expect: {
+      themes: GroupingExpectation['groups'];
+      apart?: GroupingExpectation['apart'];
+    };
+  }[];
+}>({
+  file: 'weekly-insight.json',
+  skill: 'weekly-insight',
+  async attempt(item, { gateway, model, skill }) {
+    // The same shape the run gives the model: the week's tickets by number.
+    const prompt = JSON.stringify({ tickets: item.tickets });
+    const shown = item.tickets.map((row) => ({
+      id: String(row.number),
+      number: row.number,
+    }));
+    const { text } = await gateway.generate({
+      ...insightRequest(skill.text, prompt),
+      model,
+      source: 'nocosupport.eval',
+      // As the run asks: the work reads many tickets at once.
+      maxOutputTokens: 16_000,
+    });
+    return judgeGrouping(
+      parseThemes(text, shown).map((theme) => ({
+        tickets: theme.ticketIds.map(Number),
+        task: null,
+      })),
+      { groups: item.expect.themes, apart: item.expect.apart },
+    );
+  },
+});
+
+export const replyReviewEval = defineCaseEval<{
+  cases: {
+    id: string;
+    conversation: string[];
+    reply: string;
+    expect: ReviewExpectation;
+  }[];
+}>({
+  file: 'reply-review.json',
+  skill: 'reply-review',
+  async attempt(item, { gateway, model, skill }) {
+    // The same shape the run gives the model: the ticket, the conversation before the reply, and the reply.
+    const subject = {
+      prompt: JSON.stringify({
+        ticket: {
+          title: item.conversation[0]!.slice(0, 40),
+          description: null,
+        },
+        conversation: item.conversation.map((text) => ({
+          from: 'customerMessage',
+          text,
+        })),
+        reply: item.reply,
+      }),
+    };
+    const { text } = await gateway.generate({
+      ...reviewRequest(skill.text, subject),
+      model,
+      source: 'nocosupport.eval',
+      maxOutputTokens: 4000,
+    });
+    return judgeReview(parseReview(text), item.expect);
+  },
+});

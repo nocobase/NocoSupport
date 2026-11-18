@@ -2203,6 +2203,7 @@ const zhCN: AppResource = {
       handle: '处理',
       assign: '分配',
       decide: '审批',
+      evaluate: '运行评测',
     },
     settings: {
       apiClients: 'API 接入',

@@ -395,6 +395,11 @@ export default class SupportProvider extends ServiceProvider<Application> {
         actions: [
           { name: 'read', title: supportTitle('actions.read') },
           { name: 'update', title: supportTitle('actions.update') },
+          // Starting an evaluation from the Evaluations page calls the real model and is charged: its own action, so
+          // reading the results does not let anyone run them (`202611190201_support_agent_evaluate_permission`).
+          ...(id === AGENT_SETTINGS
+            ? [{ name: 'evaluate', title: supportTitle('actions.evaluate') }]
+            : []),
         ],
       });
       authz.ui.place({ type: 'settings', id }, { section: 'support.admin' });
