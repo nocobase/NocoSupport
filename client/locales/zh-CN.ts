@@ -2876,6 +2876,7 @@ const zhCN: AppResource = {
       source: '渠道',
       impact: '影响范围',
       externalId: '外部编号',
+      externalIdShort: '编号',
       priority: '优先级',
       status: '状态',
       substatus: '状态',

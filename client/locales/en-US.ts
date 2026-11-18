@@ -3090,6 +3090,7 @@ const enUS = {
       source: 'Channel',
       impact: 'Impact',
       externalId: 'External ID',
+      externalIdShort: 'ID',
       priority: 'Priority',
       status: 'Status',
       substatus: 'Status',

@@ -1164,6 +1164,15 @@ export async function ticketDetail(
           .where('ticketId', '=', str(row.id))
           .executeTakeFirst()
       : undefined;
+  // Which system an API ticket came from: the access whose service account created it. A company may have several.
+  const apiClient =
+    row.source === 'api' && createdById
+      ? await connection.query
+          .selectFrom('supportApiClients')
+          .select('name')
+          .where('serviceUserId', '=', createdById)
+          .executeTakeFirst()
+      : undefined;
   return {
     form: formRequest
       ? {
@@ -1172,6 +1181,7 @@ export async function ticketDetail(
           company: text(formRequest.company),
         }
       : null,
+    apiClientName: apiClient ? str(apiClient.name) : null,
     portalVisible: portalAudience !== null,
     hasMailThread: mailLinked,
     replyChannelOff: await replyChannelOff(connection, row),

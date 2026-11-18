@@ -832,6 +832,7 @@ test('files go both ways with the key, and only those of its own conversation', 
   expect(staffTicket?.id).toBeTruthy();
   const staffFiles = (await send(w.lead, 'GET', `/tickets/${staffTicket.id}`))
     .body.data as Body;
+  expect(staffFiles.apiClientName).toBeNull();
   const staffFileId = (staffFiles.files?.[0]?.id ??
     staffFiles.descriptionFiles?.[0]?.id) as string | undefined;
   expect(staffFileId).toBeTruthy();
@@ -968,6 +969,8 @@ test('past the reopen period a finished ticket takes no more messages', async ({
   ).body.data as Body;
   const path = `/integration/tickets/${ticket.id as string}`;
   const state = (await send(w.lead, 'GET', `/tickets/${ticket.id}`)).body.data;
+  // The people handling it are told which of the company's systems it came from.
+  expect(state.apiClientName).toBe('ERP');
   expect(
     (
       await send(w.lead, 'POST', `/lifecycles/tickets/${ticket.id}/fire`, {

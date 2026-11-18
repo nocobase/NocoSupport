@@ -321,12 +321,6 @@ export function PropertiesCard({
       <PropertyRow label={t('tickets.fields.source')}>
         <ChannelValue ticket={ticket} />
       </PropertyRow>
-      {/* The other system's own number for it, under the channel it came through; only when it gave one. */}
-      {ticket.externalId ? (
-        <PropertyRow label={t('tickets.fields.externalId')}>
-          <span className='block py-1 break-all'>{ticket.externalId}</span>
-        </PropertyRow>
-      ) : null}
       <PropertyRow label={t('tickets.fields.createdAt')}>
         <span className='block py-1'>{format.dateTime(ticket.createdAt)}</span>
       </PropertyRow>
@@ -343,7 +337,8 @@ export function PropertiesCard({
 
 /**
  * The channel a ticket came through, written out as its row and its top only mark it: the channel's mark and name, then
- * where in it, the group a chat ticket came from or the support mailbox a ticket by mail or web form goes through.
+ * where in it, the group a chat ticket came from, the support mailbox a ticket by mail or web form goes through, or the
+ * customer's system an API ticket came from, with that system's own number for the ticket.
  */
 function ChannelValue({
   ticket,
@@ -358,7 +353,9 @@ function ChannelValue({
     ? group
     : ticket.source === 'email' || ticket.source === 'form'
       ? mail?.data?.mailbox?.address
-      : null;
+      : ticket.source === 'api'
+        ? ticket.apiClientName
+        : null;
   // The channel on its line, and where in it on a line of its own under it, quieter, from the mark's edge.
   return (
     <span className='flex min-w-0 flex-col py-1'>
@@ -366,8 +363,21 @@ function ChannelValue({
         <TicketChannelIcon source={ticket.source} colored className='size-4' />
         {t(`tickets.source.${ticket.source}`)}
       </span>
-      {place ? (
-        <span className='wrap-break-word text-muted-foreground'>{place}</span>
+      {/* Where in the channel, and after it the other system's own number for the ticket when it gave one, as one
+          run of words that wraps where the row ends. The number is what the row's copy button copies: it is what
+          gets quoted back to the customer, not the channel's name. */}
+      {place || ticket.externalId ? (
+        <span className='wrap-break-word text-muted-foreground'>
+          {place}
+          {place && ticket.externalId ? ' · ' : null}
+          {ticket.externalId ? (
+            <span title={t('tickets.fields.externalId')}>
+              {/* Said to be a number, so it is not read as part of the system's name. */}
+              {t('tickets.fields.externalIdShort')}{' '}
+              <span data-copy={ticket.externalId}>{ticket.externalId}</span>
+            </span>
+          ) : null}
+        </span>
       ) : null}
     </span>
   );
