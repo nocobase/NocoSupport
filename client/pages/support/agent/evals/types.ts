@@ -1,6 +1,6 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
@@ -98,6 +98,18 @@ export function useEvalJobs(onSettled?: () => void) {
     const timer = setInterval(reload, JOBS_POLL_MS);
     return () => clearInterval(timer);
   }, [active, reload]);
+  // After a start or a cancel, the results are read once what is under way has been read: read together, the results
+  // may be read before an evaluation ends and what is under way after, and the page would never see it.
+  const settleRef = useRef(false);
+  const reloadThenSettle = useCallback(() => {
+    settleRef.current = true;
+    reload();
+  }, [reload]);
+  useEffect(() => {
+    if (!settleRef.current || request.loading) return;
+    settleRef.current = false;
+    onSettled?.();
+  }, [request.loading, onSettled]);
   const ids = jobs.map((job) => job.id).join();
   const previousRef = useRef('');
   useEffect(() => {
@@ -105,7 +117,7 @@ export function useEvalJobs(onSettled?: () => void) {
     previousRef.current = ids;
     if (before.some((id) => !ids.split(',').includes(id))) onSettled?.();
   }, [ids, onSettled]);
-  return { jobs, reload, error: request.error };
+  return { jobs, reload, reloadThenSettle, error: request.error };
 }
 
 export interface EvalAttempt {

@@ -339,6 +339,77 @@ it('shows the result of an evaluation that ended before the page ever saw it und
   ).toBeTruthy();
 });
 
+it('shows the result of an evaluation that ends after the results were read but before what is under way was', async () => {
+  const user = userEvent.setup();
+  let started = false;
+  let ended = false;
+  const recorded = [
+    {
+      evalSet: 'ticket-triage',
+      runs: [
+        summary({
+          id: 'job-1',
+          status: 'unverified',
+          failureCode: 'EVAL_MODEL_UNAVAILABLE',
+          passAll: null,
+          passOnce: null,
+          environment: 'page',
+          startedBy: { id: 'u1', name: 'Ada' },
+        }),
+      ],
+    },
+  ];
+  const api = vi.fn((call: ApiCall) => {
+    if (call.method === 'POST' && call.path === 'supportEvalJobs') {
+      started = true;
+      return { data: [] };
+    }
+    if (call.path.startsWith('agents/models'))
+      return {
+        data: [
+          {
+            name: 'fake',
+            title: 'Fake service',
+            models: [{ value: 'fake-chat', label: 'Fake chat' }],
+          },
+        ],
+      };
+    // The results read at once see none; what is under way answers later, after the evaluation ended and its result
+    // was recorded, so it reads empty and the page never sees the evaluation under way.
+    if (started && call.method === 'GET' && call.path === 'supportEvalJobs')
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          ended = true;
+          resolve({ data: [] });
+        }, 50),
+      );
+    return page(ended ? recorded : [])(call);
+  });
+  render(api, '/agent-evals/run', evaluator);
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.runDialog.title,
+  });
+  await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
+  await user.click(
+    within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.next }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: copy.runDialog.start }),
+  );
+  expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
+  const triage = await screen.findByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  expect(
+    await within(triage).findByText(copy.statuses.unverified),
+  ).toBeTruthy();
+  expect(ended).toBe(true);
+});
+
 it('shows the evaluations under way with their progress, and lets only whoever may evaluate cancel one', async () => {
   const job = {
     evalSet: 'ticket-triage',

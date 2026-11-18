@@ -54,8 +54,9 @@ export interface EvalsOutletContext {
   readonly sets: readonly EvalSetInfo[];
   readonly jobs: readonly EvalJob[];
   /**
-   * Read what is under way and the results again, as after starting an evaluation: one that ends at once (its model
-   * unavailable) may be recorded before the page ever sees it under way.
+   * Read what is under way and then the results, as after starting an evaluation: one that ends at once (its model
+   * unavailable) may be recorded before the page ever sees it under way, so the results are read only once what is
+   * under way has been read.
    */
   readonly reloadAll: () => void;
 }
@@ -75,11 +76,7 @@ export default function AgentEvalsPage(): ReactElement {
   const { reload } = request;
   // An evaluation that ends leaves the list under way: its result is among the evaluations now.
   const jobs = useEvalJobs(reload);
-  const { reload: reloadJobs } = jobs;
-  const reloadAll = useCallback(() => {
-    reloadJobs();
-    reload();
-  }, [reloadJobs, reload]);
+  const reloadAll = jobs.reloadThenSettle;
   const sets = catalog.data?.data ?? [];
   const history = new Map(
     (request.data?.data ?? []).map((set) => [set.evalSet, set.runs]),
