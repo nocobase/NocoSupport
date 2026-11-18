@@ -1,4 +1,3 @@
-import { demoDiscordId } from '../../providers/support-discord/demo-gateway.js';
 // The demo dataset's chat groups: what a group channel stores when its bot is in a group, a customer opens a topic
 // there and the team answers, written on the story's clock. None of the groups is a real chat: each is tracked
 // (`supportImGroups` in `supportDemoRecords`), so the channel asks nothing about it and records what is owed to it as
@@ -8,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { demoDiscordId } from '../../providers/support-discord/demo-gateway.js';
 import { demoSlackTimestamp } from '../../providers/support-slack/demo-gateway.js';
 import { demoMessageId } from '../../providers/support-feishu/demo-gateway.js';
 import type { AckLanguage } from '../acknowledgements.js';

@@ -365,6 +365,21 @@ test('imports Discord connection, channel counts, thread conversations and files
       .where('id', '=', failed.id)
       .executeTakeFirstOrThrow(),
   ).toEqual({ state: 'sent' });
+  // Binding the waiting demo mention replays Discord's stored message through the real intake path, locally.
+  expect(
+    (
+      await send(admin, 'PUT', `/supportDiscord/groups/${pending.id}/binding`, {
+        companyId: groups.find((g) => g.name === 'Kangrui Medical #support')!
+          .company.id,
+      })
+    ).status,
+  ).toBe(200);
+  await discord.drain();
+  expect(
+    (await send(admin, 'GET', '/supportDiscord/groups')).body.data.find(
+      (g: Body) => g.id === pending.id,
+    ),
+  ).toMatchObject({ waiting: 0, tickets: 1 });
   expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({

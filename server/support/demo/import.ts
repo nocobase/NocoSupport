@@ -1,10 +1,11 @@
-import { DEMO_DISCORD_BOT_ID } from '../../providers/support-discord/demo-gateway.js';
 // Writes the demo dataset's story through the support feature's own services: accounts through user management,
 // tickets, tasks and approvals created and moved through their lifecycles on a runtime whose clock the story sets,
 // timeline entries through `appendEntry`, SLA timers through the same functions the entries route uses. Every record
 // it creates is tracked (`supportDemoRecords`) in the transaction that creates it, so removal finds exactly them.
 
 import { randomUUID } from 'node:crypto';
+import { DEMO_DISCORD_BOT_ID } from '../../providers/support-discord/demo-gateway.js';
+import { DISCORD_APP_ID } from '../../providers/support-discord/service.js';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
@@ -297,14 +298,15 @@ export interface DemoImportContext {
     connection: DatabaseConnection,
   ) => Promise<string | null>;
   /**
-   * The channel's own account the demo's Slack connection needs, made outside any transaction; its id, or nothing when
-   * the installation has a Slack connection already or could not keep the demo's secret.
+   * The channel's own account the demo's Discord connection needs, made outside any transaction; absent when there
+   * is already a connection or no master key.
    */
   readonly discordAccount?: () => Promise<string | null>;
   readonly discordConnection?: (
     connection: DatabaseConnection,
     input: { readonly serviceUserId: string; readonly botName: string },
   ) => Promise<string | null>;
+  /** The corresponding Slack service account and connection. */
   readonly slackAccount?: () => Promise<string | null>;
   readonly slackConnection?: (
     connection: DatabaseConnection,
@@ -442,7 +444,7 @@ export async function importDemo(
     .connection()
     .query.selectFrom('supportDiscordApps')
     .select(['serviceUserId', 'botUserId', 'botName'])
-    .where('id', '=', 'default')
+    .where('id', '=', DISCORD_APP_ID)
     .executeTakeFirst();
   const slackAccount = await context.slackAccount?.();
   if (slackAccount && context.slackConnection)
