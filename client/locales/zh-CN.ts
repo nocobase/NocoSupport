@@ -978,6 +978,7 @@ const zhCN: AppResource = {
     conclusion: '结论',
     noConclusion: '没有结论：运行没有完成。',
     noConclusionYet: '还没有结论。',
+    triageNothing: '没有需要添加的标签，优先级保持不变。',
     redacted: '结论依据了你无权查看的知识库文章，因此不显示。',
     sharedEntries_one: '它在这张工单上写了 {{count}} 条记录。',
     sharedEntries_other: '它在这张工单上写了 {{count}} 条记录。',

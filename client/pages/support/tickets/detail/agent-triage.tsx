@@ -6,7 +6,7 @@ import { PriorityBadge, TagBadge } from '../../badges.js';
 import { RelativeTime } from '../../relative-time.js';
 import { PRIORITIES, type Priority } from '../../values.js';
 import type { TicketFormat } from '../format.js';
-import type { Entry, EntryRefs } from '../types.js';
+import type { Entry, EntryRefs, TagRef } from '../types.js';
 import { AgentSource } from './agent-source.js';
 import { type Triage, triageSentence } from './agent-triage-data.js';
 
@@ -74,21 +74,85 @@ const idsOf = (value: unknown): string[] =>
     ? value.filter((id): id is string => typeof id === 'string')
     : [];
 
+const isPriority = (value: unknown): value is Priority =>
+  PRIORITIES.some((one) => one === value);
+
+/** What a triage set: the tags it added, and the priority it moved from and to. */
+export interface TriageSetValues {
+  readonly tags: readonly Pick<TagRef, 'name' | 'color'>[];
+  readonly priority: { readonly from: unknown; readonly to: unknown } | null;
+}
+
+/**
+ * What a triage set, as a phrase: "added the tags …, changed the priority … → …", the tags and the priority as
+ * their badges, mark and name. The pieces are siblings for a wrapping row, after `lead` when it is given (the name of
+ * who did it, which runs straight into the first words). Each badge's wrapper is a flex box: an inline one would bring
+ * a line box that lifts its text off the words beside it.
+ */
+export function TriageSet({
+  set,
+  lead = '',
+}: {
+  readonly set: TriageSetValues;
+  readonly lead?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { tags, priority } = set;
+  return (
+    <>
+      <span>
+        {lead}
+        {t(
+          tags.length
+            ? 'ticketAgent.triage.didTags'
+            : 'ticketAgent.triage.didPriority',
+        )}
+      </span>
+      {tags.map((tag) => (
+        <span key={tag.name} className='flex text-foreground'>
+          <TagBadge tag={tag} />
+        </span>
+      ))}
+      {priority ? (
+        <>
+          {tags.length ? (
+            // The comma closes the tags, hugging the last of them, and runs straight into the next words.
+            <span className='-ml-1.5'>
+              {t('ticketAgent.triage.didSeparator')}
+              {t('ticketAgent.triage.didPriority')}
+            </span>
+          ) : null}
+          {isPriority(priority.from) ? (
+            <PriorityBadge priority={priority.from} />
+          ) : (
+            <span>{t('tickets.activity.none')}</span>
+          )}
+          <span aria-hidden='true'>→</span>
+          {isPriority(priority.to) ? (
+            <span className='flex text-foreground'>
+              <PriorityBadge priority={priority.to} />
+            </span>
+          ) : (
+            <span>{t('tickets.activity.none')}</span>
+          )}
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * What a triage set on its ticket, as one line: the entries it wrote, a change of tags and a change of priority,
- * told together, with what started it, its process and its reason a click away. Each change stays an entry of its
- * own for the API and webhooks; the timeline reads them as the one thing they were.
+ * told together, with what started it and its process a click away, where its reason is. Each change stays an entry
+ * of its own for the API and webhooks; the timeline reads them as the one thing they were.
  */
 export function TriageRecord({
   entries,
-  triage,
   refs,
   format,
 }: {
   /** The run's entries on this page of the timeline, oldest first. */
   readonly entries: readonly Entry[];
-  /** The triage itself, for its reason: absent until it is read, or from an older server. */
-  readonly triage?: Triage;
   readonly refs: EntryRefs;
   readonly format: TicketFormat;
 }): ReactElement {
@@ -102,8 +166,6 @@ export function TriageRecord({
   const before = idsOf(tags?.from);
   const added = idsOf(tags?.to).filter((id) => !before.includes(id));
   const priority = change('priority');
-  const isPriority = (value: unknown): value is Priority =>
-    PRIORITIES.some((one) => one === value);
   return (
     <div className='flex items-start gap-2 text-xs text-muted-foreground'>
       <span className='relative w-8 shrink-0 self-stretch' aria-hidden='true'>
@@ -118,55 +180,20 @@ export function TriageRecord({
         </span>
       </span>
       <div className='min-w-0 flex-1 px-3'>
-        {/* Tags and the priority as they show everywhere else, with their marks, so they read at a glance. Each badge's
-            wrapper is a flex box: an inline one would bring a line box that lifts its text off the words beside it. */}
         <p className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words'>
-          {/* The name runs straight into what it did first, as one phrase: no gap after its colon. */}
-          <span>
-            {t('ticketAgent.triage.did', {
+          <TriageSet
+            lead={t('ticketAgent.triage.did', {
               actor: t('tickets.timeline.agents.triage'),
             })}
-            {t(
-              added.length
-                ? 'ticketAgent.triage.didTags'
-                : 'ticketAgent.triage.didPriority',
-            )}
-          </span>
-          {added.length ? (
-            <>
-              {added.map((id) => (
-                <span key={id} className='flex text-foreground'>
-                  <TagBadge
-                    tag={refs.tags[id] ?? { name: '—', color: 'gray' }}
-                  />
-                </span>
-              ))}
-            </>
-          ) : null}
-          {priority ? (
-            <>
-              {added.length ? (
-                // The comma closes the tags, hugging the last of them, and runs straight into the next words.
-                <span className='-ml-1.5'>
-                  {t('ticketAgent.triage.didSeparator')}
-                  {t('ticketAgent.triage.didPriority')}
-                </span>
-              ) : null}
-              {isPriority(priority.from) ? (
-                <PriorityBadge priority={priority.from} />
-              ) : (
-                <span>{t('tickets.activity.none')}</span>
-              )}
-              <span aria-hidden='true'>→</span>
-              {isPriority(priority.to) ? (
-                <span className='flex text-foreground'>
-                  <PriorityBadge priority={priority.to} />
-                </span>
-              ) : (
-                <span>{t('tickets.activity.none')}</span>
-              )}
-            </>
-          ) : null}
+            set={{
+              tags: added.map(
+                (id) => refs.tags[id] ?? { name: '—', color: 'gray' },
+              ),
+              priority: priority
+                ? { from: priority.from, to: priority.to }
+                : null,
+            }}
+          />
           <RelativeTime
             at={first.at}
             full={format.fullDateTime(first.at)}
@@ -178,16 +205,6 @@ export function TriageRecord({
           source={first}
           target={first.agentRunId ? { runId: first.agentRunId } : null}
         />
-        {triage?.reason ? (
-          <details className='group mt-0.5'>
-            <summary className='w-fit cursor-pointer select-none hover:text-primary'>
-              {t('ticketAgent.triage.reason')}
-            </summary>
-            <p className='mt-1 break-words whitespace-pre-wrap'>
-              {triage.reason}
-            </p>
-          </details>
-        ) : null}
       </div>
     </div>
   );

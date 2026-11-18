@@ -346,7 +346,7 @@ it('records a triage on the timeline with what started it and its process a clic
   ).toBeNull();
 });
 
-it('tells what a triage set as one line, tags and priority together, with what started it and its reason', async () => {
+it('tells what a triage set as one line, tags and priority together, with what started it and its process', async () => {
   const entry = (id: string, action: string, changes: unknown) =>
     ({
       id,
@@ -372,7 +372,6 @@ it('tells what a triage set as one line, tags and priority together, with what s
           { field: 'priority', from: 'normal', to: 'urgent' },
         ]),
       ]}
-      triage={{ ...proposed, runId: 'run-9', applied: true }}
       refs={
         {
           users: {},
@@ -402,9 +401,8 @@ it('tells what a triage set as one line, tags and priority together, with what s
       .getByRole('link', { name: `${source.view}: ${source.ticketCreated}` })
       .getAttribute('href'),
   ).toContain('agent-runs/run-9');
-  // Why, a click away.
-  expect(screen.getByText(enUS.ticketAgent.triage.reason)).toBeTruthy();
-  expect(screen.getByText(proposed.reason)).toBeTruthy();
+  // Why is in its process, a click away: the line itself stays one line.
+  expect(screen.queryByText(enUS.ticketAgent.triage.reason)).toBeNull();
 });
 
 it("draws a person's change of tags or priority with their badges, in the sentence its words make", async () => {
@@ -468,4 +466,46 @@ it("draws a person's change of tags or priority with their badges, in the senten
   );
   // Any other entry stays plain words.
   expect(fieldChangeParts(entry('assigned', []), refs, 'Lee', t)).toBeNull();
+});
+
+it('concludes a triage with what it set, tags and priority as badges, its reason apart, and names a ticket it read by number', async () => {
+  const triaged = {
+    ...queuedRun,
+    steps: [
+      {
+        seq: 1,
+        tool: 'read_ticket',
+        status: 'completed',
+        refs: [
+          { type: 'ticket', id: 't-1', number: 100, title: 'Export fails' },
+        ],
+        hidden: 0,
+      },
+    ],
+    conclusion: {
+      triage: {
+        tags: [{ id: 'tag-1', name: 'Workflow', color: 'blue' }],
+        priority: { from: 'normal', to: 'urgent' },
+      },
+      reason: 'It stopped working after the upgrade.',
+    },
+  };
+  renderTicket(
+    drawerApi(() => ({ data: triaged })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('added the tags')).toBeTruthy();
+  const line = within(dialog).getByText('added the tags').closest('p')!;
+  expect(line.textContent).toBe(
+    'added the tagsWorkflow, changed the priorityNormal→Urgent',
+  );
+  // Why it did, as a part of its own rather than as the conclusion.
+  expect(within(dialog).getByText(enUS.ticketAgent.triage.reason)).toBeTruthy();
+  expect(
+    within(dialog).getByText('It stopped working after the upgrade.'),
+  ).toBeTruthy();
+  // No raw ids or values left to open.
+  expect(within(dialog).queryByText(enUS.agentProcess.details)).toBeNull();
+  expect(within(dialog).getByText(/Ticket #100/u)).toBeTruthy();
 });

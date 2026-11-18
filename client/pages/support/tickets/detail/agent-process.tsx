@@ -15,12 +15,15 @@ import { RelativeTime } from '../../relative-time.js';
 import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { agentSourceText } from './agent-source-data.js';
+import { TriageSet, type TriageSetValues } from './agent-triage.js';
 
 /** One reference a step read, as far as the viewer may see it now. */
 export interface ProcessRef {
   /** `doc`, `ticket`, `entry` or `task`. */
   readonly type: string;
   readonly id: string;
+  /** A ticket's or a task's number, as people name it. */
+  readonly number?: number;
   readonly title?: string;
   readonly excerpt?: string;
   readonly excerptTruncated?: boolean;
@@ -192,6 +195,11 @@ export function ProcessBody({
   );
   const unfinished =
     process.status === 'queued' || process.status === 'running';
+  const triageReason =
+    triageSetOf(process.conclusion) &&
+    typeof (process.conclusion as { reason?: unknown }).reason === 'string'
+      ? (process.conclusion as { reason: string }).reason.trim() || null
+      : null;
   return (
     <div className='flex flex-col gap-5 text-sm'>
       {/* Who or what started it, how it ended, and when: the first thing asked of any output. */}
@@ -261,6 +269,12 @@ export function ProcessBody({
       <Section title={t('agentProcess.conclusion')}>
         <ConclusionView process={process} />
       </Section>
+      {/* A triage concludes with what it set; why it did is a part of its own. */}
+      {triageReason ? (
+        <Section title={t('ticketAgent.triage.reason')}>
+          <p className='break-words whitespace-pre-wrap'>{triageReason}</p>
+        </Section>
+      ) : null}
     </div>
   );
 }
@@ -397,7 +411,10 @@ function RefView({
   return (
     <details className='group text-xs'>
       <summary className='cursor-pointer break-words select-none hover:text-primary'>
-        <span className='text-muted-foreground'>{kind}</span>{' '}
+        <span className='text-muted-foreground'>
+          {kind}
+          {reference.number !== undefined ? ` #${reference.number}` : ''}
+        </span>{' '}
         {reference.title ??
           (body ? firstLine(body) : t('agentProcess.untitled'))}
       </summary>
@@ -427,6 +444,23 @@ const firstLine = (text: string): string => {
   return line.length > 80 ? `${line.slice(0, 80)}…` : line;
 };
 
+/** What a triage set, when the conclusion is a triage's (`{ triage, reason }`). */
+function triageSetOf(conclusion: unknown): TriageSetValues | null {
+  const triage = (conclusion as { triage?: unknown } | null)?.triage;
+  if (!triage || typeof triage !== 'object') return null;
+  const { tags, priority } = triage as {
+    tags?: unknown;
+    priority?: unknown;
+  };
+  return {
+    tags: Array.isArray(tags) ? (tags as TriageSetValues['tags']) : [],
+    priority:
+      priority && typeof priority === 'object'
+        ? (priority as NonNullable<TriageSetValues['priority']>)
+        : null,
+  };
+}
+
 /** What it concluded, as far as can be shown: the answer's words, a run's result, or why none is shown. */
 function ConclusionView({
   process,
@@ -455,6 +489,16 @@ function ConclusionView({
     return (
       <p>{t('agentProcess.sharedEntries', { count: value.entries.length })}</p>
     );
+  const set = triageSetOf(conclusion);
+  if (set)
+    return set.tags.length || set.priority ? (
+      // What it set, as the timeline tells it: the tags and the priority as their badges.
+      <p className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words'>
+        <TriageSet set={set} />
+      </p>
+    ) : (
+      <p>{t('agentProcess.triageNothing')}</p>
+    );
   if (Array.isArray(value.groups))
     return (
       <ul className='flex flex-col gap-2'>
@@ -466,7 +510,14 @@ function ConclusionView({
               </p>
               <ul className='list-disc pl-5'>
                 {group.tickets.map((ticket) => (
-                  <li key={ticket.id}>{ticket.title ?? ticket.id}</li>
+                  <li key={ticket.id}>
+                    {ticket.number !== undefined ? (
+                      <span className='text-muted-foreground'>
+                        #{ticket.number}{' '}
+                      </span>
+                    ) : null}
+                    {ticket.title ?? ticket.id}
+                  </li>
                 ))}
               </ul>
             </li>

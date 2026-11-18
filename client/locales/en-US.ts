@@ -1033,6 +1033,7 @@ const enUS = {
     conclusion: 'What it concluded',
     noConclusion: 'No conclusion: it did not finish.',
     noConclusionYet: 'No conclusion yet.',
+    triageNothing: 'Nothing to set: no tag to add, and the priority stands.',
     redacted:
       'Hidden, because it rests on knowledge base articles you cannot see.',
     sharedEntries_one: 'It wrote {{count}} entry on this ticket.',

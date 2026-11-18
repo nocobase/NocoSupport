@@ -361,9 +361,6 @@ export function Timeline({
             <li key={item.id} data-entry-id={item.id} data-activity=''>
               <TriageRecord
                 entries={triageSets.get(item)!}
-                triage={triages.find(
-                  (triage) => triage.runId === item.agentRunId,
-                )}
                 refs={refs}
                 format={format}
               />
