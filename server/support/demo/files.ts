@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { FILES_COLLECTION, FILES_DISK, filesRuntime } from '../files.js';
+import type { DemoAttachment } from './content/types.js';
 import { DEMO_LOGOS } from './logos.js';
 
 /** Small synthetic customer files, stored on their timeline entry so normal attachment reads and removal apply. */
@@ -11,7 +12,7 @@ export async function storeDemoAttachments(
     readonly entryId: string;
     readonly actorId: string;
     readonly company: string;
-    readonly kinds: readonly ('image' | 'csv')[];
+    readonly files: readonly DemoAttachment[];
     readonly at: Date;
   },
 ): Promise<{
@@ -27,17 +28,15 @@ export async function storeDemoAttachments(
   if (!disk) throw new Error('No disk is available to store demo attachments.');
   const files = [];
   const links = [];
-  for (const kind of input.kinds) {
-    const image = kind === 'image';
+  for (const file of input.files) {
+    const image = file.kind === 'logo';
     const bytes = image
       ? Buffer.from(DEMO_LOGOS[input.company], 'base64')
-      : Buffer.from(
-          'store,priceGroup,status\nSH-001,summer,missing\nSH-002,summer,missing\nSH-003,summer,missing\nSH-004,summer,missing\nSH-005,summer,missing\n',
-        );
+      : Buffer.from(file.text);
+    const { name } = file;
+    const mimeType = image ? 'image/png' : file.mimeType;
+    const ext = name.slice(name.lastIndexOf('.') + 1);
     const id = randomUUID();
-    const ext = image ? 'png' : 'csv';
-    const name = image ? 'store-logo.png' : 'affected-stores.csv';
-    const mimeType = image ? 'image/png' : 'text/csv';
     const key = `objects/${id}.${ext}`;
     await disk.put(key, bytes);
     await connection.query

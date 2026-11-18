@@ -1598,7 +1598,7 @@ async function createDemoTicket(
             entryId,
             actorId: chatActor,
             company: ticket.company,
-            kinds: step.attachments,
+            files: step.attachments,
             at,
           })
         : undefined;

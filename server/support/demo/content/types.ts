@@ -84,6 +84,19 @@ export interface DemoTerm {
 }
 
 /** What happens on a ticket, `at` hours after it was created, `by` a colleague (the owner when left out). */
+/**
+ * A small synthetic file a customer message carries: the company's logo as a PNG (`logos.ts`), or a text file written
+ * here, named for what the conversation is about.
+ */
+export type DemoAttachment =
+  | { readonly kind: 'logo'; readonly name: string }
+  | {
+      readonly kind: 'text';
+      readonly name: string;
+      readonly mimeType: 'text/csv' | 'text/plain';
+      readonly text: string;
+    };
+
 export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
   | {
       readonly kind: 'customer';
@@ -93,7 +106,7 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
       /** On an email ticket: it came as a reply by mail, filed into the ticket by itself. */
       readonly viaMail?: boolean;
       /** Small, local demo files owned by this customer message. */
-      readonly attachments?: readonly ('image' | 'csv')[];
+      readonly attachments?: readonly DemoAttachment[];
       /** On a ticket from a group: another of the group's members wrote it, by contact key, so it is signed. */
       readonly from?: string;
     }

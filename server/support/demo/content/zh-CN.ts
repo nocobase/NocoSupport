@@ -1973,7 +1973,15 @@ const content: DemoContent = {
           at: 6,
           kind: 'customer',
           text: '大部分门店恢复了，还有 5 家不对，附上门店标识和受影响门店清单。',
-          attachments: ['image', 'csv'],
+          attachments: [
+            { kind: 'logo', name: 'store-logo.png' },
+            {
+              kind: 'text',
+              name: 'affected-stores.csv',
+              mimeType: 'text/csv',
+              text: 'store,priceGroup,status\nSH-001,summer,missing\nSH-002,summer,missing\nSH-003,summer,missing\nSH-004,summer,missing\nSH-005,summer,missing\n',
+            },
+          ],
         },
         {
           at: 7,
@@ -3165,7 +3173,21 @@ const content: DemoContent = {
           at: 70,
           kind: 'customer',
           from: 'fangjunjie',
-          attachments: ['image', 'csv'],
+          // The import job's log, stopped at 60%, and the attachments it has not reached.
+          attachments: [
+            {
+              kind: 'text',
+              name: 'import-job-log.txt',
+              mimeType: 'text/plain',
+              text: '09:02:13 INFO  import started: tickets=48210, attachments=126540\n18:40:55 INFO  tickets imported: 48210/48210\n02:17:08 INFO  attachments imported: 75924/126540 (60%)\n02:17:08 INFO  batch 761 queued\n',
+            },
+            {
+              kind: 'text',
+              name: 'pending-attachments.csv',
+              mimeType: 'text/csv',
+              text: 'ticket,attachment,sizeMB,status\nHX-2019-00412,contract-scan.pdf,48.2,pending\nHX-2019-00413,site-survey.zip,212.6,pending\nHX-2020-01187,acceptance-report.pdf,36.9,pending\nHX-2021-02254,network-diagram.vsdx,18.4,pending\n',
+            },
+          ],
           text: '进度还是 60%，能给个明确的完成时间吗？',
         },
         {

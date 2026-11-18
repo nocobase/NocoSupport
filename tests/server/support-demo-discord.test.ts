@@ -293,8 +293,8 @@ test('imports Discord connection, channel counts, thread conversations and files
     .where('ownerId', '=', String(attachmentMessage.entryId))
     .execute();
   expect(files.map((f) => f.mimeType).sort()).toEqual([
-    'image/png',
     'text/csv',
+    'text/plain',
   ]);
   for (const file of files) {
     expect(String(attachmentEntry.content)).toContain(
