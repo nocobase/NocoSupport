@@ -32,6 +32,7 @@ import {
 } from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
 
+import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
@@ -52,8 +53,11 @@ import {
 export interface EvalsOutletContext {
   readonly sets: readonly EvalSetInfo[];
   readonly jobs: readonly EvalJob[];
-  /** Read what is under way again, as after starting an evaluation. */
-  readonly reloadJobs: () => void;
+  /**
+   * Read what is under way and the results again, as after starting an evaluation: one that ends at once (its model
+   * unavailable) may be recorded before the page ever sees it under way.
+   */
+  readonly reloadAll: () => void;
 }
 
 /**
@@ -71,6 +75,11 @@ export default function AgentEvalsPage(): ReactElement {
   const { reload } = request;
   // An evaluation that ends leaves the list under way: its result is among the evaluations now.
   const jobs = useEvalJobs(reload);
+  const { reload: reloadJobs } = jobs;
+  const reloadAll = useCallback(() => {
+    reloadJobs();
+    reload();
+  }, [reloadJobs, reload]);
   const sets = catalog.data?.data ?? [];
   const history = new Map(
     (request.data?.data ?? []).map((set) => [set.evalSet, set.runs]),
@@ -114,7 +123,7 @@ export default function AgentEvalsPage(): ReactElement {
           <Jobs
             jobs={jobs.jobs}
             canEvaluate={canEvaluate}
-            onChanged={jobs.reload}
+            onChanged={reloadAll}
           />
         ) : null}
         {error ? (
@@ -170,7 +179,7 @@ export default function AgentEvalsPage(): ReactElement {
           {
             sets,
             jobs: jobs.jobs,
-            reloadJobs: jobs.reload,
+            reloadAll,
           } satisfies EvalsOutletContext
         }
       />
@@ -229,10 +238,14 @@ function Jobs({
           type: 'success',
           title: t('agentEvals.jobs.cancelled'),
         });
-      } catch {
+      } catch (failure: unknown) {
         toaster.show({
           type: 'error',
-          title: t('agentEvals.jobs.cancelFailed'),
+          // It ended first: its result is recorded, so it was not cancelled.
+          title:
+            statusOf(failure) === 404
+              ? t('agentEvals.jobs.alreadyEnded')
+              : t('agentEvals.jobs.cancelFailed'),
         });
       } finally {
         setCancelling(null);

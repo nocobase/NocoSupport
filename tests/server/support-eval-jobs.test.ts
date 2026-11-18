@@ -7,7 +7,7 @@ import {
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { databaseManagerToken } from '@nocobase/db';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -460,4 +460,141 @@ test('an evaluation whose process stopped reads as interrupted, and may be cance
   await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
     timeout: 20_000,
   });
+});
+
+/** Lets the next `count` calls answer at once, then holds the one after them until it is let go. */
+function holdAfter(
+  count: number,
+  answer: { status: number } | { text: string } = { text: '' },
+) {
+  for (let index = 0; index < count; index += 1)
+    model.script.push({ text: '' });
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  model.script.push({ ...answer, hold });
+  return release;
+}
+
+const recorded = async (connection: DatabaseConnection, id: string) =>
+  connection.query
+    .selectFrom('supportEvalRuns')
+    .select(['id', 'status', 'failureCode'])
+    .where('id', '=', id)
+    .execute();
+
+test('a cancel accepted during the last model call keeps the result out; an evaluation that has ended can no longer be cancelled', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, model: chosen } = await world(testApp);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const calls = await casesIn('reply-review.json');
+  const release = holdAfter(calls - 1);
+  const started = await send(lead, 'POST', '/supportEvalJobs', {
+    sets: ['reply-review'],
+    model: chosen,
+    runs: 1,
+  });
+  expect(started.status).toBe(200);
+  await vi.waitFor(() => expect(model.requests).toHaveLength(calls), {
+    timeout: 20_000,
+  });
+  // Every check before a call has passed: only the record is left to write.
+  expect(
+    (await send(lead, 'POST', '/supportEvalJobs/reply-review/cancel')).body,
+  ).toEqual({ data: { cancelled: true } });
+  release();
+  await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
+    timeout: 20_000,
+  });
+  expect(await recorded(connection, started.body.data[0].id)).toEqual([]);
+
+  // The other way round: it ended and was recorded, so a cancel after it is refused rather than reported as done.
+  const again = await send(lead, 'POST', '/supportEvalJobs', {
+    sets: ['reply-review'],
+    model: chosen,
+    runs: 1,
+  });
+  await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
+    timeout: 20_000,
+  });
+  expect(await recorded(connection, again.body.data[0].id)).toHaveLength(1);
+  expect(
+    (await send(lead, 'POST', '/supportEvalJobs/reply-review/cancel')).status,
+  ).toBe(404);
+});
+
+test('a cancel accepted while the model turns out unavailable keeps the unverified record out too', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, model: chosen } = await world(testApp);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  // The first call fails as unavailable, which ends a ticket evaluation as unverified.
+  const release = holdAfter(0, { status: 401 });
+  const started = await send(lead, 'POST', '/supportEvalJobs', {
+    sets: ['next-step'],
+    model: chosen,
+  });
+  await vi.waitFor(() => expect(model.requests).toHaveLength(1));
+  expect(
+    (await send(lead, 'POST', '/supportEvalJobs/next-step/cancel')).body,
+  ).toEqual({ data: { cancelled: true } });
+  release();
+  await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
+    timeout: 20_000,
+  });
+  expect(model.requests).toHaveLength(1);
+  expect(await recorded(connection, started.body.data[0].id)).toEqual([]);
+});
+
+test('a set that took longer than the interrupted limit hands its batch on: the next set is not taken for interrupted', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, model: chosen } = await world(testApp);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const first = await casesIn('weekly-insight.json');
+  const endFirst = holdAfter(first - 1);
+  const startSecond = holdAfter(0);
+  const started = await send(lead, 'POST', '/supportEvalJobs', {
+    sets: ['weekly-insight', 'reply-review'],
+    model: chosen,
+    runs: 1,
+  });
+  expect(started.status).toBe(200);
+  await vi.waitFor(() => expect(model.requests).toHaveLength(first), {
+    timeout: 20_000,
+  });
+  // The first set has run, as far as anyone can tell, for 20 minutes: every row of the batch last moved then.
+  await connection.query
+    .updateTable('supportEvalJobs')
+    .set({ heartbeatAt: new Date(Date.now() - 20 * 60_000) })
+    .where('batchId', '=', started.body.data[0].batchId)
+    .execute();
+  endFirst();
+  await vi.waitFor(() => expect(model.requests).toHaveLength(first + 1), {
+    timeout: 20_000,
+  });
+  expect(await recorded(connection, started.body.data[0].id)).toHaveLength(1);
+  // Starting another set clears interrupted batches: this one is not, and its second set goes on.
+  expect(
+    (
+      await send(lead, 'POST', '/supportEvalJobs', {
+        sets: ['ticket-grouping'],
+        model: chosen,
+        runs: 1,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await jobsOf(lead)).map((job) => [job.evalSet, job.state]),
+  ).toContainEqual(['reply-review', 'running']);
+  startSecond();
+  await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
+    timeout: 30_000,
+  });
+  expect(await recorded(connection, started.body.data[1].id)).toHaveLength(1);
 });

@@ -164,6 +164,8 @@ export interface EvaluateSetOptions {
   readonly caseIds?: readonly string[];
   readonly diagnostic?: (value: EvalDiagnostic) => Promise<void>;
   readonly progress?: EvalRunContext['progress'];
+  /** Runs in one transaction with the record's write (`recordEvaluation`'s `claim`). */
+  readonly claim?: (connection: DatabaseConnection) => Promise<void>;
   /** The set as the caller already read it, so it is not read twice. */
   readonly loaded?: LoadedEvalSet;
 }
@@ -193,6 +195,7 @@ export async function evaluateSet<R extends EvalSetReport>(
       runs: options.runs,
       minPass: options.minPass,
       startedById: options.startedById,
+      claim: options.claim,
     },
     async (record) => {
       if (!model) {

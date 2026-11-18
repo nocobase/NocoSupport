@@ -1322,6 +1322,7 @@ const enUS = {
         'Interrupted: the server stopped. Cancel it and start again.',
       cancel: 'Cancel',
       cancelled: 'Evaluation cancelled',
+      alreadyEnded: 'It had already ended; its result is below.',
       cancelFailed: 'The evaluation could not be cancelled. Try again.',
     },
     runDialog: {

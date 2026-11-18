@@ -272,6 +272,73 @@ it('lets whoever may evaluate choose sets, a model and attempts, confirm the cal
   });
 });
 
+it('shows the result of an evaluation that ended before the page ever saw it under way', async () => {
+  const user = userEvent.setup();
+  let started = false;
+  const ended = [
+    {
+      evalSet: 'ticket-triage',
+      runs: [
+        summary({
+          id: 'job-1',
+          status: 'unverified',
+          failureCode: 'EVAL_MODEL_UNAVAILABLE',
+          passAll: null,
+          passOnce: null,
+          environment: 'page',
+          startedBy: { id: 'u1', name: 'Ada' },
+        }),
+      ],
+    },
+  ];
+  // The model is unavailable: the server records it unverified at once, so what is under way reads empty throughout.
+  const api = vi.fn((call: ApiCall) => {
+    if (call.method === 'POST' && call.path === 'supportEvalJobs') {
+      started = true;
+      return { data: [] };
+    }
+    if (call.path.startsWith('agents/models'))
+      return {
+        data: [
+          {
+            name: 'fake',
+            title: 'Fake service',
+            models: [{ value: 'fake-chat', label: 'Fake chat' }],
+          },
+        ],
+      };
+    return page(started ? ended : [])(call);
+  });
+  render(api, '/agent-evals/run', evaluator);
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.runDialog.title,
+  });
+  await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
+  await user.click(
+    within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.next }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: copy.runDialog.start }),
+  );
+  expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
+  const triage = await screen.findByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  expect(
+    await within(triage).findByText(copy.statuses.unverified),
+  ).toBeTruthy();
+  expect(
+    within(triage).getByText(copy.failureReasons.EVAL_MODEL_UNAVAILABLE),
+  ).toBeTruthy();
+  expect(
+    within(triage).getByText(copy.environmentPage.replace('{{name}}', 'Ada')),
+  ).toBeTruthy();
+});
+
 it('shows the evaluations under way with their progress, and lets only whoever may evaluate cancel one', async () => {
   const job = {
     evalSet: 'ticket-triage',

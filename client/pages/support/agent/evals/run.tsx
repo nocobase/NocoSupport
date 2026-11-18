@@ -95,7 +95,7 @@ function RunEvalForm(): ReactElement {
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
-  const { sets, jobs, reloadJobs } = useOutletContext<EvalsOutletContext>();
+  const { sets, jobs, reloadAll } = useOutletContext<EvalsOutletContext>();
   const setName = useEvalSetName();
   const services = useListData<{ data: ModelService[] }>(
     'agents/models?kind=chat',
@@ -159,7 +159,7 @@ function RunEvalForm(): ReactElement {
         type: 'success',
         title: t('agentEvals.runDialog.started'),
       });
-      reloadJobs();
+      reloadAll();
       setConfirming(false);
       // Started: nothing left unsaved to ask about on the way out.
       markFormSaved(document.forms.namedItem(FORM_ID));
@@ -174,7 +174,7 @@ function RunEvalForm(): ReactElement {
               ? t('agentEvals.runDialog.forbidden')
               : t('agentEvals.runDialog.failed'),
       });
-      reloadJobs();
+      reloadAll();
     } finally {
       setStarting(false);
     }

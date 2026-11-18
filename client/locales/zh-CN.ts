@@ -1254,6 +1254,7 @@ const zhCN: AppResource = {
       interrupted: '已中断：服务器停止了。取消后重新发起。',
       cancel: '取消',
       cancelled: '评测已取消',
+      alreadyEnded: '它已经结束，结果在下方。',
       cancelFailed: '没能取消评测，请重试。',
     },
     runDialog: {

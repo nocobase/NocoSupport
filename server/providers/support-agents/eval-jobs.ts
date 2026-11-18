@@ -183,26 +183,53 @@ export class EvalJobs {
 
   /**
    * Cancels a set's evaluation: one still queued, or interrupted, goes at once; a running one stops before its next
-   * model call, with nothing recorded. False when the set has none.
+   * model call, with nothing recorded. False when the set has none, including one that has just ended: its result is
+   * recorded, so it was not cancelled. A cancel and the result's record decide on the same row (`finish`), so exactly
+   * one of them wins.
    */
   async cancel(evalSet: string): Promise<boolean> {
     const job = (await this.list()).find((item) => item.evalSet === evalSet);
     if (!job) return false;
     if (job.state === 'queued' || job.state === 'interrupted') {
-      await this.root()
+      const removed = await this.root()
         .query.deleteFrom('supportEvalJobs')
         .where('evalSet', '=', evalSet)
         .where('id', '=', job.id)
         .execute();
-      return true;
+      return Number(removed.deletedCount ?? 0) > 0;
     }
-    await this.root()
+    const marked = await this.root()
       .query.updateTable('supportEvalJobs')
       .set({ cancelRequested: true })
       .where('evalSet', '=', evalSet)
       .where('id', '=', job.id)
       .execute();
-    return true;
+    return Number(marked.updatedCount ?? 0) > 0;
+  }
+
+  /**
+   * Ends a set's job and hands the batch's heartbeat on to the sets still queued in it, in one transaction, so a long
+   * set ending never leaves the rest looking interrupted. With `uncancelled`, only a job no cancel reached ends here:
+   * otherwise `EvalCancelled` is thrown and the caller's transaction (the result's record) is rolled back.
+   */
+  private async finish(
+    connection: DatabaseConnection,
+    row: Row,
+    uncancelled: boolean,
+  ): Promise<void> {
+    let removing = connection.query
+      .deleteFrom('supportEvalJobs')
+      .where('evalSet', '=', String(row.evalSet))
+      .where('id', '=', String(row.id));
+    if (uncancelled) removing = removing.where('cancelRequested', '=', false);
+    const removed = await removing.execute();
+    if (uncancelled && !Number(removed.deletedCount ?? 0))
+      throw new EvalCancelled();
+    await connection.query
+      .updateTable('supportEvalJobs')
+      .set({ heartbeatAt: new Date() })
+      .where('batchId', '=', String(row.batchId))
+      .execute();
   }
 
   /** Deletes the batches whose process stopped: none of their rows moved for `EVAL_JOB_STALE_MS`. */
@@ -253,6 +280,8 @@ export class EvalJobs {
           environment: PAGE_ENVIRONMENT,
           startedById: String(row.startedById),
           id,
+          // The result is recorded only if its job is still there and not cancelled, and the job ends with it.
+          claim: (connection) => this.finish(connection, row, true),
           // Progress, heartbeat and cancellation in one write before every model call: no row left to move means it
           // was cancelled, or cleared as interrupted. The batch's queued sets go by this heartbeat too.
           progress: async () => {
@@ -282,11 +311,9 @@ export class EvalJobs {
             'support-eval-page-failed',
           );
       } finally {
+        // Already gone when its result was recorded; otherwise (cancelled, or a failure that is not a result) here.
         await this.root()
-          .query.deleteFrom('supportEvalJobs')
-          .where('evalSet', '=', evalSet)
-          .where('id', '=', id)
-          .execute()
+          .transaction((connection) => this.finish(connection, row, false))
           .catch(() => undefined);
       }
     }
