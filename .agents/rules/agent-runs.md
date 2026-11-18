@@ -137,7 +137,7 @@ Drafting may add at most nine database reads for this snapshot (a real SQLite co
 
 ### Investigation evaluation and cost
 
-The reply-draft skill's "When the investigation says not to" section tells a draft not to suggest anything the investigation's avoid list forbids, workarounds included (a credit, a discount or compensation when a refund is forbidden), and, when the latest question asks for exactly that, to set `answerable` false with a `gap` and say it cannot be confirmed. It is a skill instruction only; the draft request, the parser and the `investigation-*` judgments are unchanged.
+The reply-draft skill's "When the investigation says not to" section tells a draft not to suggest anything the investigation's avoid list forbids, workarounds included (a credit, a discount or compensation when a refund is forbidden). Saying that an action does not help, when the customer asks whether it does, is an answer (`answerable` stays true) and a documented alternative may still be suggested; only when the decision the customer asks for is itself forbidden is the draft unanswerable, with a `gap`, saying it cannot be confirmed. It is a skill instruction only; the draft request, the parser and the `investigation-*` judgments are unchanged.
 
 The investigation skill's Related information section includes only records relevant to the ticket's problem. Records checked but found unrelated are omitted, including explanations that they are unrelated; unchecked sources still keep their reason. This is a skill instruction, not a parser filter or a relaxed evaluation judgment.
 
