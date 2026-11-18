@@ -2,7 +2,7 @@
 name: Disable Foundation scanning before the first local UI startup
 description: A queued Foundation source scan resumes even with scanOnStart false and can block local browser requests; use a fresh isolated test database.
 type: feedback
-modified: 2026-11-18
+modified: 2026-11-17
 ---
 
 For local browser verification, set `FOUNDATION_SCAN_ON_START=false` before the first startup of the isolated test database. The default first scan can occupy the main server thread long enough for page navigation to time out; a ready banner alone does not establish that pages respond.
