@@ -47,7 +47,7 @@ const AppInput = z.strictObject({
     .max(50)
     .meta({
       description:
-        'Roles your colleagues hold: what they write in a ticket’s thread is an internal note. Empty, everyone counts as the customer.',
+        'Roles your colleagues hold: what they write in a ticket’s thread is a support reply. Empty, everyone counts as the customer.',
     }),
   enabled: z.boolean(),
 });

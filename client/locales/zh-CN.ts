@@ -552,7 +552,7 @@ const zhCN: AppResource = {
     tokenRequired: '请填写 Bot Token',
     staffRoles: '同事的身份组',
     staffRolesHint:
-      '填身份组 ID，用逗号分隔。持有这些身份组的人在工单子区里说的话记为内部备注。Discord 本身分不出同事和客户，留空时所有人都算客户。要复制 ID，在 Discord 里打开开发者模式，再右键点身份组。',
+      '填身份组 ID，用逗号分隔。持有这些身份组的人在工单子区里说的话记为客服回复。Discord 本身分不出同事和客户，留空时所有人都算客户。要复制 ID，在 Discord 里打开开发者模式，再右键点身份组。',
     staffRolesInvalid: '身份组 ID 是 17 到 20 位数字',
     disconnect: '断开连接',
     disconnectTitle: '断开 Discord 连接？',
