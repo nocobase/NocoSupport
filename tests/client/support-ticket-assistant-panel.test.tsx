@@ -7,6 +7,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import { TicketAssistantPanel } from '../../client/pages/support/tickets/detail/assistant-panel.js';
 import {
+  type FollowUpTarget,
+  TicketAssistantBox,
+} from '../../client/pages/support/tickets/detail/ticket-assistant.js';
+import {
   type ComposerRequest,
   useComposerRequests,
   usePublishReplyAvailability,
@@ -48,18 +52,38 @@ function apiFor(
   });
 }
 
+/** The panel as the page holds it: Follow up opens the assistant's box, about the output chosen. */
+function Page({ handle }: { readonly handle: boolean }): ReactElement {
+  const [followUp, setFollowUp] = useState<FollowUpTarget | null>(null);
+  return (
+    <>
+      <TicketAssistantPanel
+        ticket={ticket(handle)}
+        revision={0}
+        onAssisted={vi.fn()}
+        onFollowUp={setFollowUp}
+      />
+      {followUp ? (
+        <TicketAssistantBox
+          ticketId='t-1'
+          onChanged={vi.fn()}
+          onClose={() => setFollowUp(null)}
+          followUp={followUp}
+          onFollowUpDone={() => setFollowUp(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 const render = (
   api: ReturnType<typeof apiFor>,
   options: { handle?: boolean } = {},
 ) =>
-  renderSupport(
-    <TicketAssistantPanel
-      ticket={ticket(options.handle ?? true)}
-      revision={0}
-      onAssisted={vi.fn()}
-    />,
-    { api, grants: {} },
-  );
+  renderSupport(<Page handle={options.handle ?? true} />, {
+    api,
+    grants: {},
+  });
 
 it('shows nothing while the agents are off and have nothing to say', async () => {
   const api = apiFor({ enabled: false });
@@ -68,7 +92,7 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   expect(screen.queryByRole('region', { name: copy.panelTitle })).toBeNull();
 });
 
-it('with nothing said yet, offers the common actions and the conversation in one panel', async () => {
+it('with nothing said yet, offers the common actions, the conversation being at the composer', async () => {
   const asked: ComposerRequest[] = [];
   function Composer(): null {
     useComposerRequests('t-1', (request) => asked.push(request));
@@ -81,6 +105,7 @@ it('with nothing said yet, offers the common actions and the conversation in one
         ticket={ticket()}
         revision={0}
         onAssisted={vi.fn()}
+        onFollowUp={vi.fn()}
       />
       <Composer />
     </>,
@@ -90,9 +115,10 @@ it('with nothing said yet, offers the common actions and the conversation in one
   expect(
     screen.getByRole('group', { name: copy.sections.actions }),
   ).toBeTruthy();
+  // Asking the assistant is beside Reply and Note, at the conversation's foot.
   expect(
-    screen.getByRole('group', { name: copy.sections.conversation }),
-  ).toBeTruthy();
+    screen.queryByRole('group', { name: copy.sections.conversation }),
+  ).toBeNull();
   expect(
     screen.queryByRole('group', { name: copy.sections.status }),
   ).toBeNull();
@@ -110,7 +136,7 @@ it('with nothing said yet, offers the common actions and the conversation in one
       .closest('a')
       ?.getAttribute('href'),
   ).toContain('/knowledge');
-  expect(panel.textContent).toContain(copy.skillHint);
+  expect(panel.textContent).not.toContain(copy.skillHint);
 });
 
 it('keeps Draft a reply grey, saying why, while the ticket takes no reply, and opens no note in its place', async () => {
@@ -133,6 +159,7 @@ it('keeps Draft a reply grey, saying why, while the ticket takes no reply, and o
         ticket={ticket()}
         revision={0}
         onAssisted={vi.fn()}
+        onFollowUp={vi.fn()}
       />
       <Composer />
     </>,
@@ -385,6 +412,7 @@ it('says what to do next, each action doing it where the page does and counting 
         ticket={ticket()}
         revision={0}
         onAssisted={vi.fn()}
+        onFollowUp={vi.fn()}
       />
       <Composer />
     </>,
@@ -586,6 +614,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
       ticket={ticket()}
       revision={0}
       onAssisted={onAssisted}
+      onFollowUp={vi.fn()}
     />,
     { api, grants: {} },
   );

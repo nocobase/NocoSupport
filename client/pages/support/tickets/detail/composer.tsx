@@ -10,7 +10,14 @@ import {
   ReplyIcon,
   XIcon,
 } from 'lucide-react';
-import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -150,6 +157,17 @@ export interface ComposerProps {
   readonly onStale: () => void;
   readonly onForbidden: () => void;
   readonly onNotFound: () => void;
+  /**
+   * The ticket assistant beside Reply and Note: its button joins theirs, and its box opens where theirs does, one open
+   * at a time, what was written in either kept. Whether it is open is the page's, so the assistant panel's Follow up
+   * can open it.
+   */
+  readonly assistant?: {
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+    readonly button: (open: boolean, toggle: () => void) => ReactNode;
+    readonly box: (close: () => void) => ReactNode;
+  };
 }
 
 /**
@@ -166,6 +184,7 @@ export function Composer({
   onStale,
   onForbidden,
   onNotFound,
+  assistant,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
@@ -598,6 +617,9 @@ export function Composer({
   const open = opened || mustStayOpen;
   // Something on the page asked for a draft: the draft below the box asks for one as it shows.
   const [draftWanted, setDraftWanted] = useState(false);
+  // The assistant's box, in place of the reply and note box while it is open.
+  const asked = assistant?.open === true;
+  const closeAssistant = (): void => assistant?.onOpenChange(false);
   // A box opened by choosing an action takes the caret; one opened by a restored draft leaves the page's focus alone.
   useEffect(() => {
     if (!open || !focusOnOpenRef.current) return;
@@ -618,6 +640,7 @@ export function Composer({
 
   // Opened from elsewhere on the page, as by a next step on the Agent card: the box it asks for, words beside any kept.
   useComposerRequests(ticket.id, (request) => {
+    closeAssistant();
     // A draft is of a reply: with none possible there is nothing to draft, and no note is opened in its place.
     if (request.draft && !canReply) return;
     const next: Mode = request.mode === 'reply' && canReply ? 'reply' : 'note';
@@ -682,7 +705,8 @@ export function Composer({
         }
       }}
     >
-      {open ? (
+      {asked ? assistant.box(closeAssistant) : null}
+      {open && !asked ? (
         <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'>
           <div className='flex items-center justify-between gap-2'>
             {/* What is being written, and to whom. */}
@@ -929,7 +953,7 @@ export function Composer({
         </div>
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
-      {/* Reply and Note in one row: the things to do here. The assistant is in the side column's panel. */}
+      {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
       <div className='flex items-center justify-center gap-2'>
         <div
           ref={restingRef}
@@ -940,7 +964,7 @@ export function Composer({
         >
           {MODES.map((item) => {
             const Icon = MODE_ICONS[item];
-            const selected = open && item === mode;
+            const selected = open && !asked && item === mode;
             const unavailable = item === 'reply' && !canReply;
             const button = (
               <Button
@@ -953,8 +977,9 @@ export function Composer({
                 // In one row however narrow: the words give way before the icons do.
                 className='min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
                 onClick={() => {
+                  closeAssistant();
                   changeMode(item);
-                  if (open) {
+                  if (open && !asked) {
                     requestAnimationFrame(() => focusBox());
                     return;
                   }
@@ -983,6 +1008,15 @@ export function Composer({
             );
           })}
         </div>
+        {assistant?.button(asked, () => {
+          if (asked) {
+            closeAssistant();
+            return;
+          }
+          // Set aside, what was written kept, unless a send is still to settle.
+          if (!mustStayOpen) setOpened(false);
+          assistant.onOpenChange(true);
+        })}
       </div>
       {replyLanguage.customer ? (
         <UntranslatedReplyQuestion

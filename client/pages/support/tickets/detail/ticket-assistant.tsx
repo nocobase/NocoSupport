@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
   CornerDownRightIcon,
+  SparklesIcon,
   SquareIcon,
   XIcon,
 } from 'lucide-react';
@@ -74,7 +75,8 @@ function typedSkill(
 }
 
 /**
- * The colleague's own conversation with the assistant about this ticket, at the foot of the assistant panel. It reads
+ * The colleague's own conversation with the assistant about this ticket, at the foot of the conversation where a reply
+ * or a note is written (`TicketAssistantBox`). It reads
  * and notes things as them, and shows which tools it used. A question may follow up on an output above it, or follow a
  * method typed as `/name`; either lasts that one question. It cannot reach the customer.
  */
@@ -83,6 +85,7 @@ export function AssistantConversation({
   onChanged,
   followUp,
   onFollowUpDone,
+  autoFocus = false,
 }: {
   readonly ticketId: string;
   /** It may have written a note or a tag: the page reads the ticket again. */
@@ -91,6 +94,8 @@ export function AssistantConversation({
   readonly followUp?: FollowUpTarget | null;
   /** The follow-up was asked, or set aside. */
   readonly onFollowUpDone?: () => void;
+  /** Opened to ask: the caret goes to the box. */
+  readonly autoFocus?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -107,11 +112,11 @@ export function AssistantConversation({
   const logRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
 
-  // Chosen to follow up: the caret goes to the box to ask.
+  // Opened to ask, or chosen to follow up: the caret goes to the box to ask.
   const followUpRunId = followUp?.runId;
   useEffect(() => {
-    if (followUpRunId) boxRef.current?.focus();
-  }, [followUpRunId]);
+    if (followUpRunId || autoFocus) boxRef.current?.focus();
+  }, [followUpRunId, autoFocus]);
 
   useEffect(() => {
     if (!running) return;
@@ -392,5 +397,81 @@ export function AssistantConversation({
         </div>
       </form>
     </div>
+  );
+}
+
+/**
+ * The assistant's box at the foot of the ticket's conversation, opened from its button beside Reply and Note and in
+ * their box's place: titled, closed from its corner, what was asked kept on the server.
+ */
+export function TicketAssistantBox({
+  ticketId,
+  onChanged,
+  onClose,
+  followUp,
+  onFollowUpDone,
+}: {
+  readonly ticketId: string;
+  readonly onChanged: () => void;
+  readonly onClose: () => void;
+  readonly followUp?: FollowUpTarget | null;
+  readonly onFollowUpDone?: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <section
+      aria-label={t('ticketAgent.sections.conversation')}
+      className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'
+    >
+      <div className='flex items-center justify-between gap-2'>
+        <h2 className='flex items-center gap-1.5 text-sm font-medium'>
+          <SparklesIcon className='size-4 text-(--ai)' aria-hidden />
+          {t('ticketAgent.sections.conversation')}
+        </h2>
+        <Button
+          variant='ghost'
+          size='icon-xs'
+          aria-label={t('actions.close')}
+          title={t('actions.close')}
+          className='text-muted-foreground'
+          onClick={onClose}
+        >
+          <XIcon />
+        </Button>
+      </div>
+      <AssistantConversation
+        ticketId={ticketId}
+        onChanged={onChanged}
+        followUp={followUp}
+        onFollowUpDone={onFollowUpDone}
+        autoFocus
+      />
+    </section>
+  );
+}
+
+/** The button that opens it, drawn as the composer's Reply and Note are, beside them. */
+export function AskAssistantButton({
+  open,
+  onClick,
+}: {
+  readonly open: boolean;
+  readonly onClick: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant='outline'
+      aria-expanded={open}
+      aria-label={t('ticketAgent.ask')}
+      className={cn(
+        'min-w-0 shrink shadow-md shadow-foreground/5',
+        open && 'bg-tint',
+      )}
+      onClick={onClick}
+    >
+      <SparklesIcon data-icon='inline-start' className='text-(--ai)' />
+      <span className='truncate'>{t('ticketAgent.ask')}</span>
+    </Button>
   );
 }

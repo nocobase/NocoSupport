@@ -37,10 +37,7 @@ import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { askComposer, useReplyAvailability } from './composer-requests.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
-import {
-  AssistantConversation,
-  type FollowUpTarget,
-} from './ticket-assistant.js';
+import type { FollowUpTarget } from './ticket-assistant.js';
 
 /** A source an investigation accounts for, checked or not, and why not. */
 interface SourceCheck {
@@ -280,6 +277,8 @@ export function TicketAssistantPanel({
   onAssisted,
   onSettled,
   drawers = false,
+  onFollowUp,
+  onEnabledChange,
 }: {
   readonly ticket: TicketDetail;
   /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
@@ -290,6 +289,10 @@ export function TicketAssistantPanel({
   readonly onAssisted: () => void;
   /** The company's tickets open in a drawer over the ticket, as its name does in the customer card. */
   readonly drawers?: boolean;
+  /** Follow up on an output: the page opens the assistant's box at the conversation's foot, about it. */
+  readonly onFollowUp: (target: FollowUpTarget) => void;
+  /** Whether the agents are on, so the composer offers the assistant beside Reply and Note. */
+  readonly onEnabledChange?: (enabled: boolean) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -309,8 +312,12 @@ export function TicketAssistantPanel({
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const [dismissing, setDismissing] = useState(false);
-  const [followUp, setFollowUp] = useState<FollowUpTarget | null>(null);
-  const clearFollowUp = useCallback(() => setFollowUp(null), []);
+  // The conversation is the composer's (`TicketAssistantBox`): Follow up opens it there, about the output chosen.
+  const setFollowUp = onFollowUp;
+  const enabled = insights?.enabled ?? false;
+  useEffect(() => {
+    onEnabledChange?.(enabled);
+  }, [enabled, onEnabledChange]);
 
   const settled = data !== undefined || error !== undefined;
   useEffect(() => {
@@ -855,17 +862,6 @@ export function TicketAssistantPanel({
               </Button>
             ) : null}
           </div>
-        </PanelSection>
-      ) : null}
-
-      {insights.enabled ? (
-        <PanelSection title={t('ticketAgent.sections.conversation')}>
-          <AssistantConversation
-            ticketId={ticket.id}
-            onChanged={onAssisted}
-            followUp={followUp}
-            onFollowUpDone={clearFollowUp}
-          />
         </PanelSection>
       ) : null}
     </section>

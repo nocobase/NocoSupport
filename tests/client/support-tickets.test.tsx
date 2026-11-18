@@ -3511,7 +3511,7 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('puts the assistant in the side column, whose Draft a reply opens the reply box and asks for a draft', async () => {
+  it('asks the assistant beside Reply and Note, and Draft a reply in the side panel opens the reply box and asks for a draft', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
       if (call.path === 'tickets/t-1/agentInsights')
@@ -3550,15 +3550,22 @@ describe('ticket page', () => {
       const composer = await screen.findByRole('region', {
         name: enUS.tickets.composer.label,
       });
-      // One way into the assistant: the panel, not a button beside Reply and Note.
+      // The conversation is at the conversation's foot, beside Reply and Note, not in the side panel.
       expect(
-        within(composer).queryByRole('button', { name: enUS.ticketAgent.ask }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(panel).getByRole('textbox', {
+        within(panel).queryByRole('textbox', {
           name: enUS.ticketAgent.assistantPlaceholder,
         }),
-      ).toBeInTheDocument();
+      ).not.toBeInTheDocument();
+      await userEvent.click(
+        await within(composer).findByRole('button', {
+          name: enUS.ticketAgent.ask,
+        }),
+      );
+      expect(
+        await within(composer).findByRole('textbox', {
+          name: enUS.ticketAgent.assistantPlaceholder,
+        }),
+      ).toHaveFocus();
 
       await userEvent.click(
         within(panel).getByRole('button', {
