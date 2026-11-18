@@ -137,6 +137,8 @@ Drafting may add at most nine database reads for this snapshot (a real SQLite co
 
 ### Investigation evaluation and cost
 
+The reply-draft skill's "When the investigation says not to" section tells a draft not to suggest anything the investigation's avoid list forbids, workarounds included (a credit, a discount or compensation when a refund is forbidden), and, when the latest question asks for exactly that, to set `answerable` false with a `gap` and say it cannot be confirmed. It is a skill instruction only; the draft request, the parser and the `investigation-*` judgments are unchanged.
+
 The investigation skill's Related information section includes only records relevant to the ticket's problem. Records checked but found unrelated are omitted, including explanations that they are unrelated; unchecked sources still keep their reason. This is a skill instruction, not a parser filter or a relaxed evaluation judgment.
 
 `pnpm nocobase app eval-investigation --runs 3` runs `ai/evals/ticket-investigation.json` (five cases, 15 calls) with the product request and parser on fixed material; retrieval and permissions are covered by `tests/server/support-agent-investigation.test.ts`. `reply-draft.json` gained three cases where the investigation says what not to do (`investigation-*`, one of them stale after the customer wrote again); the seven before them are unchanged. Startup `sets=all` now has eight reports, 66 cases / 198 calls at three attempts.
