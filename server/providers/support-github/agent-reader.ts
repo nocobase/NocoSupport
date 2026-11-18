@@ -279,9 +279,18 @@ export class GithubAgentSession {
     if (!found) throw new GithubAgentRefusal('INVALID_REF');
     const [repo] = this.allowed(found[1]);
     const number = Number(found[2]);
-    return this.cached(['thread', repo, number], () =>
+    const thread = await this.cached(['thread', repo, number], () =>
       this.gateway.issueThread({ repo: repo, number }),
     );
+    // A pull request elsewhere that mentions it is named only when it is in a listed repository too: its title is
+    // as much that repository's as its code.
+    const listed = new Set(this.repos.map((one) => one.fullName.toLowerCase()));
+    return {
+      ...thread,
+      linkedPulls: thread.linkedPulls.filter((pull) =>
+        listed.has(pull.ref.split('#')[0].toLowerCase()),
+      ),
+    };
   }
 
   /** The tag `version` is in `repo`: a release's first, then the tags themselves. */

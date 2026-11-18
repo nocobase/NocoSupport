@@ -183,6 +183,20 @@ beforeAll(async () => {
           },
         },
         {
+          event: 'cross-referenced',
+          source: {
+            type: 'issue',
+            issue: {
+              number: 3,
+              title: 'SECRET-PULL-TITLE',
+              state: 'open',
+              html_url: `${WEB}/noco/secret/pull/3`,
+              repository_url: repoUrl('noco/secret'),
+              pull_request: { merged_at: null },
+            },
+          },
+        },
+        {
           event: 'closed',
           commit_id: '1111111111111111',
           commit_url: `${API}/repos/noco/app/commits/1111111111111111`,
@@ -617,11 +631,13 @@ test("an issue's discussion and fix, the changes since the customer's version, a
     state: 'closed',
     labels: ['bug'],
     comments: [{ author: 'someone', body: INJECTED }],
+    // The one in a repository the agents may not read is left out.
     linkedPulls: [
       { ref: 'noco/app#13', merged: true, url: `${WEB}/noco/app/pull/13` },
     ],
     closedBy: { sha: '111111111111' },
   });
+  expect(thread.linkedPulls).toHaveLength(1);
 
   asked.length = 0;
   const changes = await session.changesSince('noco/app', 'NocoBase 3.2.3');
@@ -651,6 +667,12 @@ test("an issue's discussion and fix, the changes since the customer's version, a
   const unknown = await session.readFile('noco/app', 'src/export.ts', '9.9.9');
   expect(unknown.version).toEqual({ asked: '9.9.9', tag: null });
   expect(unknown.file.content).toContain('at default');
+  // A path cannot climb out of the repository.
+  asked.length = 0;
+  await expect(
+    session.readFile('noco/app', '../../secret/contents/a.ts', null),
+  ).rejects.toMatchObject({ code: 'GITHUB_NOT_FOUND' });
+  expect(asked).toEqual([]);
   // Without Contents read, GitHub refuses, and the reader says why.
   await expect(
     session.readFile('noco/docs', 'README.md', null),
@@ -727,6 +749,7 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
   expect(JSON.stringify(model.requests[0]?.messages)).toContain('github.bug');
   const prompt = JSON.stringify(model.requests.at(-1)?.messages);
   expect(prompt).toContain(INJECTED);
+  expect(prompt).not.toContain('SECRET-PULL-TITLE');
   expect(prompt).toContain('Code inference (unverified)');
   expect(prompt).toContain('fix(export): E701 on empty cells');
   const note = await db(app)

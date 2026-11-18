@@ -580,11 +580,11 @@ export class GithubGateway {
     path: string,
     ref: string | null,
   ): Promise<GithubFile> {
-    const encoded = path
-      .split('/')
-      .filter(Boolean)
-      .map((part) => encodeURIComponent(part))
-      .join('/');
+    const parts = path.split('/').filter(Boolean);
+    // A `..` would be resolved by the URL and reach outside the repository; GitHub has no such file.
+    if (!parts.length || parts.some((part) => part === '.' || part === '..'))
+      throw new GithubApiError(GITHUB_NOT_FOUND, 404);
+    const encoded = parts.map((part) => encodeURIComponent(part)).join('/');
     const body = (await this.request(
       `/repos/${repo}/contents/${encoded}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`,
     )) as unknown;
