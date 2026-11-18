@@ -1602,15 +1602,6 @@ async function createDemoTicket(
             at,
           })
         : undefined;
-    if (attachments && entryId && step.kind === 'customer')
-      await connection.repository('ticketEntries').updateOne({
-        filter: { id: entryId },
-        values: {
-          content: `${writer ? `${str(writer.name)}：` : ''}${step.text}
-
-${attachments.markdown}`,
-        },
-      });
     if (chat && entryId && step.kind === 'customer')
       await saidInChat(connection, chat, {
         ticketId: id,

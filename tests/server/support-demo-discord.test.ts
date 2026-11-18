@@ -296,11 +296,8 @@ test('imports Discord connection, channel counts, thread conversations and files
     'text/csv',
     'text/plain',
   ]);
-  for (const file of files) {
-    expect(String(attachmentEntry.content)).toContain(
-      `attachment://${file.id}`,
-    );
-  }
+  // As Discord brings them: listed under the words, never written into them.
+  expect(String(attachmentEntry.content)).not.toContain('attachment://');
   const notes = await query
     .selectFrom('ticketEntries')
     .select('id')

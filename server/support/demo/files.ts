@@ -5,7 +5,10 @@ import { FILES_COLLECTION, FILES_DISK, filesRuntime } from '../files.js';
 import type { DemoAttachment } from './content/types.js';
 import { DEMO_LOGOS } from './logos.js';
 
-/** Small synthetic customer files, stored on their timeline entry so normal attachment reads and removal apply. */
+/**
+ * Small synthetic customer files, stored on their timeline entry so normal attachment reads and removal apply. As Slack and
+ * Discord bring them, they stay out of the words and are listed under them; only Feishu writes a file into its text.
+ */
 export async function storeDemoAttachments(
   connection: DatabaseConnection,
   input: {
@@ -16,7 +19,6 @@ export async function storeDemoAttachments(
     readonly at: Date;
   },
 ): Promise<{
-  readonly markdown: string;
   readonly files: readonly {
     id: string;
     name: string;
@@ -27,7 +29,6 @@ export async function storeDemoAttachments(
   const disk = filesRuntime.current?.disk();
   if (!disk) throw new Error('No disk is available to store demo attachments.');
   const files = [];
-  const links = [];
   for (const file of input.files) {
     const image = file.kind === 'logo';
     const bytes = image
@@ -63,7 +64,6 @@ export async function storeDemoAttachments(
       mimeType,
       url: null,
     });
-    links.push(`${image ? '!' : ''}[${name}](attachment://${id})`);
   }
-  return { markdown: links.join('\n\n'), files };
+  return { files };
 }

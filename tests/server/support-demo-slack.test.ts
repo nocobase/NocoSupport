@@ -276,23 +276,25 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     .select(['id', 'content', 'type'])
     .where('ticketId', '=', String(price.id))
     .execute();
-  const attachmentEntry = priceEntries.find((e) =>
-    String(e.content).includes('attachment://'),
-  )!;
   const slackFiles = await query()
     .selectFrom('supportFiles')
-    .select(['id', 'filename', 'mimeType'])
+    .select(['id', 'filename', 'mimeType', 'ownerId'])
     .where('ownerType', '=', 'ticketEntry')
-    .where('ownerId', '=', String(attachmentEntry.id))
+    .where(
+      'ownerId',
+      'in',
+      priceEntries.map((e) => String(e.id)),
+    )
     .execute();
+  const attachmentEntry = priceEntries.find(
+    (e) => String(e.id) === String(slackFiles[0]?.ownerId),
+  )!;
   expect(slackFiles.map((f) => f.mimeType).sort()).toEqual([
     'image/png',
     'text/csv',
   ]);
-  for (const file of slackFiles)
-    expect(String(attachmentEntry.content)).toContain(
-      `attachment://${file.id}`,
-    );
+  // As Slack brings them: listed under the words, never written into them.
+  expect(String(attachmentEntry.content)).not.toContain('attachment://');
   const incomingFiles = await query()
     .selectFrom('supportImMessages')
     .select('content')
