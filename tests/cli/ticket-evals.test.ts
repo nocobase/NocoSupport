@@ -38,6 +38,7 @@ import EvalGrouping from '../../cli/commands/eval-grouping.js';
 import EvalInsight from '../../cli/commands/eval-insight.js';
 import EvalReplyReview from '../../cli/commands/eval-reply-review.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
+import createEvalJobs from '../../database/main/migrations/202611190200_create_support_eval_jobs.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -145,6 +146,7 @@ async function fixture(
     table.string('updatedById', { nullable: true });
   });
   await createEvalRuns.up({ builder: connection.builder } as never);
+  await createEvalJobs.up({ builder: connection.builder } as never);
   const requests: Record<string, unknown>[] = [];
   const onlineAgent = {
     configurator: new OnlineAgentConfigurator(),

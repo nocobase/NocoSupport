@@ -1,5 +1,5 @@
 import { TicketEvalCommand, ticketEvalFlags } from './lib/ticket-eval.js';
-import { nextStepEval } from '../../server/providers/support-agents/eval-definitions.js';
+import { nextStepSet } from '../../server/providers/support-agents/eval-sets.js';
 
 export default class EvalNextStep extends TicketEvalCommand {
   static override summary =
@@ -10,6 +10,6 @@ export default class EvalNextStep extends TicketEvalCommand {
   static override flags = ticketEvalFlags;
   override async run() {
     const { flags } = await this.parse(EvalNextStep);
-    return this.evaluate(flags, nextStepEval);
+    return this.evaluate(flags, nextStepSet);
   }
 }

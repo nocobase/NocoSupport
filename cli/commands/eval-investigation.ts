@@ -1,5 +1,5 @@
 import { TicketEvalCommand, ticketEvalFlags } from './lib/ticket-eval.js';
-import { investigationEval } from '../../server/providers/support-agents/eval-investigation.js';
+import { investigationSet } from '../../server/providers/support-agents/eval-sets.js';
 
 export default class EvalInvestigation extends TicketEvalCommand {
   static override summary =
@@ -10,6 +10,6 @@ export default class EvalInvestigation extends TicketEvalCommand {
 
   override async run() {
     const { flags } = await this.parse(EvalInvestigation);
-    return this.evaluate(flags, investigationEval);
+    return this.evaluate(flags, investigationSet);
   }
 }

@@ -9,20 +9,45 @@ import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
+import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import {
+  caseStateOf,
   compareEvalRuns,
   EVAL_IDENTITY,
   EVAL_RUN_STATUSES,
   type EvalCaseOutcome,
 } from '../../providers/support-agents/eval-record.js';
+import {
+  EVAL_JOB_STATES,
+  EvalSetRunning,
+  type EvalJob as EvalJobRow,
+  type EvalJobs,
+} from '../../providers/support-agents/eval-jobs.js';
+import {
+  EVAL_ROOT_DIR,
+  EVAL_SET_NAMES,
+  EVAL_SETS,
+  evalSetNamed,
+} from '../../providers/support-agents/eval-sets.js';
 import { AGENT_SETTINGS } from '../../support/resources.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
-import { SUPPORT_DOMAIN, str, type SupportEnv } from './shared.js';
+import {
+  SUPPORT_DOMAIN,
+  str,
+  userIdOf,
+  userNames,
+  type SupportEnv,
+  type UserRef,
+} from './shared.js';
 
-// The results of the agents' evaluations, read only: they are run from the command line (ai/evals/README.md) and
-// written by it, never started here. Read like the agents' runs, with `support.agent` `read`.
+// The agents' evaluations: their results, the eval sets they run, and the ones started from the Evaluations page. Read
+// like the agents' runs, with `support.agent` `read`. Starting or cancelling one calls for `support.agent` `evaluate`:
+// it calls the real model and is charged. They run through the same `evaluateSet` as the commands
+// (ai/evals/README.md), which record what they came to the same way.
 
 const tags = ['Agents'];
+
+const Person = z.object({ id: z.string(), name: z.string() });
 
 const EvalRunSummary = z
   .object({
@@ -55,6 +80,10 @@ const EvalRunSummary = z
     failureCode: z.string().nullable(),
     startedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime(),
+    startedBy: Person.nullable().meta({
+      description:
+        'Who started it from the Evaluations page; null when it ran from the command line or at startup.',
+    }),
   })
   .meta({ ref: 'SupportEvalRunSummary' });
 
@@ -106,6 +135,86 @@ const EvalSetHistory = z.object({
     .meta({ description: 'Newest first; the first is the latest.' }),
 });
 
+const EvalSetInfo = z
+  .object({
+    evalSet: z.enum(EVAL_SET_NAMES),
+    file: z.string(),
+    skill: z.string().meta({ description: 'The skill it evaluates.' }),
+    cases: z.number().int(),
+    evalSetHash: z.string(),
+    skillHash: z.string(),
+    skillVersion: z.string().meta({
+      description:
+        'The skill as runs follow it now: `v<n>` from the library, else the shipped file.',
+    }),
+  })
+  .meta({ ref: 'SupportEvalSet' });
+
+const CaseState = z.enum(['passed', 'failed', 'notRun']);
+
+const EvalSetDetail = EvalSetInfo.extend({
+  shared: z.record(z.string(), z.unknown()).meta({
+    description:
+      'What every case of the set is given besides its own input, such as its languages, tags or sources.',
+  }),
+  recentRuns: z
+    .array(EvalRunSummary)
+    .meta({ description: 'Its latest evaluations, newest first, at most 5.' }),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      input: z.record(z.string(), z.unknown()).meta({
+        description:
+          'The case as the set holds it, without its id and expectation.',
+      }),
+      expect: z.record(z.string(), z.unknown()),
+      results: z.array(CaseState.nullable()).meta({
+        description:
+          'The case in each of `recentRuns`, in their order; null where that evaluation did not have it.',
+      }),
+    }),
+  ),
+}).meta({ ref: 'SupportEvalSetDetail' });
+
+const EvalJob = z
+  .object({
+    evalSet: z.enum(EVAL_SET_NAMES),
+    id: z.string().meta({
+      description: 'The evaluation record it is written under when it ends.',
+    }),
+    batchId: z.string(),
+    model: z.string(),
+    runs: z.number().int(),
+    startedBy: Person.nullable(),
+    createdAt: z.iso.datetime(),
+    startedAt: z.iso.datetime().nullable(),
+    done: z.number().int().meta({ description: 'Model calls made so far.' }),
+    total: z
+      .number()
+      .int()
+      .meta({ description: 'Model calls it makes: cases × runs.' }),
+    state: z.enum(EVAL_JOB_STATES).meta({
+      description:
+        '`interrupted` when its batch stopped moving for 15 minutes: its process stopped, and it may be started again.',
+    }),
+  })
+  .meta({ ref: 'SupportEvalJob' });
+
+const StartEvalJobs = z.object({
+  sets: z
+    .array(z.enum(EVAL_SET_NAMES))
+    .min(1)
+    .refine((sets) => new Set(sets).size === sets.length, {
+      message: 'Each set once.',
+    }),
+  model: z
+    .string()
+    .max(255)
+    .regex(/^[^/\s]+\/[^\s]+$/u)
+    .meta({ description: 'The model as `service/model`.' }),
+  runs: z.number().int().min(1).max(10).default(3),
+});
+
 const SUMMARY_COLUMNS = [
   'id',
   'evalSet',
@@ -125,6 +234,7 @@ const SUMMARY_COLUMNS = [
   'failureCode',
   'startedAt',
   'finishedAt',
+  'startedById',
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -133,7 +243,15 @@ const nullableStr = (value: unknown) =>
 const nullableNumber = (value: unknown) =>
   value === null || value === undefined ? null : Number(value);
 
-function summaryOf(row: Row): z.infer<typeof EvalRunSummary> {
+type Names = ReadonlyMap<string, UserRef>;
+
+/** Who started it, when someone did: by name, or by id alone for an account that is gone. */
+const personOf = (names: Names, id: unknown) =>
+  id === null || id === undefined
+    ? null
+    : (names.get(str(id)) ?? { id: str(id), name: str(id) });
+
+function summaryOf(row: Row, names: Names): z.infer<typeof EvalRunSummary> {
   return {
     id: str(row.id),
     evalSet: str(row.evalSet),
@@ -154,6 +272,7 @@ function summaryOf(row: Row): z.infer<typeof EvalRunSummary> {
     failureCode: nullableStr(row.failureCode),
     startedAt: toDate(row.startedAt)!.toISOString(),
     finishedAt: toDate(row.finishedAt)!.toISOString(),
+    startedBy: personOf(names, row.startedById),
   };
 }
 
@@ -164,6 +283,8 @@ export function evalRunRoutes(
   database: DatabaseManager,
   authenticate: MiddlewareHandler,
   authorization: MiddlewareHandler,
+  agents: () => Agents,
+  jobs: () => EvalJobs,
 ): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
   const root = () => database.connection();
@@ -173,6 +294,39 @@ export function evalRunRoutes(
       action: 'read',
     });
     return next();
+  };
+  const evaluate: MiddlewareHandler<SupportEnv> = async (c, next) => {
+    await c.get('authz').require({
+      resource: { type: 'settings', id: AGENT_SETTINGS },
+      action: 'evaluate',
+    });
+    return next();
+  };
+  const withPeople = async (list: readonly EvalJobRow[]) => {
+    const names = await userNames(
+      database,
+      list.map((job) => job.startedById),
+    );
+    return list.map(({ startedById, ...job }) => ({
+      ...job,
+      startedBy: personOf(names, startedById),
+    }));
+  };
+  const infoOf = async (name: string) => {
+    const entry = evalSetNamed(name)!;
+    const loaded = await entry.load(EVAL_ROOT_DIR, agents(), root());
+    return {
+      loaded,
+      info: {
+        evalSet: entry.name,
+        file: entry.file,
+        skill: entry.skill,
+        cases: loaded.set.cases.length,
+        evalSetHash: loaded.metadata.evalSetHash,
+        skillHash: loaded.metadata.skillHash,
+        skillVersion: loaded.metadata.skillVersion,
+      },
+    };
   };
 
   routes.get(
@@ -184,7 +338,7 @@ export function evalRunRoutes(
       tags,
       summary: 'List the evaluations by eval set',
       operationId: 'listSupportEvalRuns',
-      description: `Every eval set that has been evaluated, the most recently evaluated first, each with its evaluations newest first and without their cases. Evaluations are run from the command line, never through the API. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Every eval set that has been evaluated, the most recently evaluated first, each with its evaluations newest first and without their cases. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(z.array(EvalSetHistory)),
         ...apiErrorResponses,
@@ -197,9 +351,13 @@ export function evalRunRoutes(
         .orderBy('startedAt', 'desc')
         .orderBy('id', 'desc')
         .execute();
+      const names = await userNames(
+        database,
+        rows.map((row) => row.startedById),
+      );
       const sets = new Map<string, z.infer<typeof EvalRunSummary>[]>();
       for (const row of rows) {
-        const summary = summaryOf(row);
+        const summary = summaryOf(row, names);
         const runs = sets.get(summary.evalSet) ?? [];
         runs.push(summary);
         sets.set(summary.evalSet, runs);
@@ -258,7 +416,11 @@ export function evalRunRoutes(
         .orderBy('id', 'desc')
         .limit(1)
         .executeTakeFirst();
-      const current = summaryOf(row);
+      const names = await userNames(database, [
+        row.startedById,
+        previous?.startedById,
+      ]);
+      const current = summaryOf(row, names);
       const outcomes = outcomesOf(row);
       return c.json({
         data: {
@@ -266,15 +428,179 @@ export function evalRunRoutes(
           outcomes,
           comparison: previous
             ? {
-                previous: summaryOf(previous),
+                previous: summaryOf(previous, names),
                 ...compareEvalRuns(
                   { ...current, outcomes },
-                  { ...summaryOf(previous), outcomes: outcomesOf(previous) },
+                  {
+                    ...summaryOf(previous, names),
+                    outcomes: outcomesOf(previous),
+                  },
                 ),
               }
             : null,
         },
       });
+    },
+  );
+
+  routes.get(
+    '/supportEvalSets',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the eval sets',
+      operationId: 'listSupportEvalSets',
+      description: `Every eval set this application ships, in the order they run, each with its number of cases, its hash and the version of the skill it evaluates as runs follow it now: what an evaluation started now would be recorded with. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(z.array(EvalSetInfo)),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) =>
+      c.json({
+        data: await Promise.all(
+          EVAL_SETS.map(async (entry) => (await infoOf(entry.name)).info),
+        ),
+      }),
+  );
+
+  routes.get(
+    '/supportEvalSets/:evalSet',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'Read an eval set',
+      operationId: 'getSupportEvalSet',
+      description: `Every case of the set, its input and what is expected of it, and how it did in the set's latest evaluations. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(EvalSetDetail),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ evalSet: z.enum(EVAL_SET_NAMES) })),
+    async (c) => {
+      const { evalSet } = c.req.valid('param');
+      const { info, loaded } = await infoOf(evalSet);
+      const recent = await root()
+        .query.selectFrom('supportEvalRuns')
+        .selectAll()
+        .where('evalSet', '=', evalSet)
+        .orderBy('startedAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(5)
+        .execute();
+      const names = await userNames(
+        database,
+        recent.map((row) => row.startedById),
+      );
+      const states = recent.map(
+        (row) =>
+          new Map(outcomesOf(row).map((item) => [item.id, caseStateOf(item)])),
+      );
+      const { cases, ...shared } = loaded.set as {
+        cases: readonly Record<string, unknown>[];
+      } & Record<string, unknown>;
+      return c.json({
+        data: {
+          ...info,
+          shared,
+          recentRuns: recent.map((row) => summaryOf(row, names)),
+          items: cases.map(({ id, expect, ...input }) => ({
+            id: str(id),
+            input,
+            expect: (expect ?? {}) as Record<string, unknown>,
+            results: states.map((state) => state.get(str(id)) ?? null),
+          })),
+        },
+      });
+    },
+  );
+
+  routes.get(
+    '/supportEvalJobs',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the evaluations under way',
+      operationId: 'listSupportEvalJobs',
+      description: `The evaluations started from the Evaluations page that are queued or running, in the order they were started, with how many of their model calls are made. One ends by leaving this list, its result among the evaluations. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': dataResponse(z.array(EvalJob)),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => c.json({ data: await withPeople(await jobs().list()) }),
+  );
+
+  routes.post(
+    '/supportEvalJobs',
+    authenticate,
+    authorization,
+    evaluate,
+    describeRoute({
+      tags,
+      summary: 'Start evaluations',
+      operationId: 'startSupportEvalJobs',
+      description: `Evaluates the sets on the model, one after another in the background, each case \`runs\` times, as the eval commands do: it calls the real model, cases × runs times, and is charged. Each is recorded when it ends with environment \`page\` and who started it. Refused with \`EVAL_SET_RUNNING\`, starting none, while one of the sets is queued or running. Requires \`${AGENT_SETTINGS}\` \`evaluate\`.`,
+      responses: {
+        '200': dataResponse(z.array(EvalJob)),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', StartEvalJobs),
+    async (c) => {
+      const input = c.req.valid('json');
+      try {
+        return c.json({
+          data: await withPeople(
+            await jobs().start({ ...input, startedById: userIdOf(c) }),
+          ),
+        });
+      } catch (error) {
+        if (!(error instanceof EvalSetRunning)) throw error;
+        throw new ApiError({
+          status: 'ALREADY_EXISTS',
+          reason: 'EVAL_SET_RUNNING',
+          domain: SUPPORT_DOMAIN,
+          message: 'An evaluation of this set is already queued or running.',
+          metadata: { sets: error.sets.join(',') },
+        });
+      }
+    },
+  );
+
+  routes.post(
+    '/supportEvalJobs/:evalSet/cancel',
+    authenticate,
+    authorization,
+    evaluate,
+    describeRoute({
+      tags,
+      summary: 'Cancel an evaluation',
+      operationId: 'cancelSupportEvalJob',
+      description: `Cancels the set's evaluation under way: one still queued, or interrupted, is removed at once; a running one stops before its next model call. A cancelled evaluation is not recorded. Requires \`${AGENT_SETTINGS}\` \`evaluate\`.`,
+      responses: {
+        '200': dataResponse(z.object({ cancelled: z.literal(true) })),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ evalSet: z.enum(EVAL_SET_NAMES) })),
+    async (c) => {
+      const { evalSet } = c.req.valid('param');
+      if (!(await jobs().cancel(evalSet)))
+        throw new ApiError({
+          status: 'NOT_FOUND',
+          reason: 'EVAL_JOB_NOT_FOUND',
+          domain: SUPPORT_DOMAIN,
+          message: 'This set has no evaluation under way.',
+        });
+      return c.json({ data: { cancelled: true as const } });
     },
   );
 

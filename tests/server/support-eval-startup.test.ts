@@ -13,6 +13,7 @@ import {
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
+import createEvalJobs from '../../database/main/migrations/202611190200_create_support_eval_jobs.js';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +37,7 @@ async function fixture() {
     table.string('updatedById', { nullable: true });
   });
   await createEvalRuns.up({ builder: connection.builder } as never);
+  await createEvalJobs.up({ builder: connection.builder } as never);
   const generate = vi.fn<
     (
       request: Parameters<Agents['models']['gateway']['generate']>[0],
