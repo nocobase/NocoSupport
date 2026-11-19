@@ -5,12 +5,14 @@ import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import {
   ApiError,
+  apiErrorHandler,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
   dataResponse,
   describeRoute,
   executeIdempotentMutation,
+  getClientAddress,
   listResponse,
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
@@ -19,7 +21,13 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import type { SupportApiConfig } from '../../config/support-api.js';
 import { reopenUntil } from '../../lifecycles/tickets.js';
+import {
+  pendingUploads,
+  take,
+  type ApiLimitKind,
+} from '../../support/api-limits.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
 import {
   CUSTOMER_STATUSES,
@@ -71,6 +79,46 @@ type IntegrationEnv = {
 };
 
 const tags = ['Support API'];
+
+const rateLimitResponse = {
+  ...apiErrorResponse(429, 'Too many requests (`RATE_LIMITED`).'),
+  headers: {
+    'Retry-After': {
+      description: 'Seconds until the next window for RATE_LIMITED.',
+      schema: { type: 'integer' as const },
+    },
+  },
+};
+
+function rateLimited(c: Context, kind: ApiLimitKind, retryAfter: number) {
+  const response = apiErrorHandler(
+    new ApiError({
+      status: 'RESOURCE_EXHAUSTED',
+      reason: 'RATE_LIMITED',
+      domain: SUPPORT_DOMAIN,
+      message: 'Too many requests. Retry after the time in Retry-After.',
+      metadata: { retryAfterSeconds: retryAfter, limit: kind },
+    }),
+    c,
+  );
+  response.headers.set('Retry-After', String(retryAfter));
+  return response;
+}
+
+const pendingUploadsFull = () =>
+  new ApiError({
+    status: 'RESOURCE_EXHAUSTED',
+    reason: 'PENDING_UPLOADS_FULL',
+    domain: SUPPORT_DOMAIN,
+    message:
+      'The unattached upload quota is full or this file would exceed it. Attach waiting files or let them expire.',
+  });
+
+const rateField = {
+  read: 'readsPerMinute',
+  write: 'writesPerMinute',
+  upload: 'uploadsPerMinute',
+} as const;
 
 const iso = (value: unknown): string => toDate(value)?.toISOString() ?? '';
 
@@ -317,6 +365,7 @@ export interface IntegrationRouteDeps {
   runtime: () => LifecycleRuntime;
   appName: string;
   authenticate: MiddlewareHandler;
+  limits: () => SupportApiConfig;
   /** The File Repository uploads are stored through. */
   files: () => ServerFileRepositoryManager;
 }
@@ -324,9 +373,34 @@ export interface IntegrationRouteDeps {
 export function integrationRoutes(
   deps: IntegrationRouteDeps,
 ): Hono<IntegrationEnv> {
-  const { database, authenticate } = deps;
+  const { database, limits } = deps;
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<IntegrationEnv>();
+
+  const authenticate: MiddlewareHandler<IntegrationEnv> = async (c, next) => {
+    const response = await deps.authenticate(c, next);
+    if (!response) return;
+    // Better Auth answers malformed keys with 403 and unknown keys with 401.
+    if (response.status === 403 && c.req.header('x-api-key')) {
+      const body = (await response.clone().json()) as {
+        error?: { reason?: string };
+      };
+      if (body.error?.reason !== 'INVALID_API_KEY') return response;
+    } else if (response.status !== 401) {
+      return response;
+    }
+    // Use only the socket address. A shared proxy bucket cannot block a key that passes authentication.
+    const address = getClientAddress(c) ?? 'unknown';
+    const decision = await take(
+      root(),
+      `ip:${address}`,
+      'auth',
+      limits().failedKeysPerMinute,
+    );
+    return decision.allowed
+      ? response
+      : rateLimited(c, 'auth', decision.retryAfter);
+  };
 
   const serviceUserOf = (c: Context<IntegrationEnv>): string => {
     const auth = c.get('auth');
@@ -335,7 +409,7 @@ export function integrationRoutes(
   };
 
   /** What a request was trying to do, for the refusal log: the four things the API does. */
-  const operationOf = (c: Context<IntegrationEnv>): string => {
+  const operationOf = (c: Context<IntegrationEnv>) => {
     if (c.req.method !== 'POST') return 'read';
     if (c.req.path.endsWith('/files')) return 'uploadFile';
     return c.req.path.endsWith('/messages') ? 'createMessage' : 'createTicket';
@@ -406,6 +480,25 @@ export function integrationRoutes(
       await noteRefusal(c, str(client.id), 403, 'API_ACCESS_DENIED', null);
       throw denied();
     }
+    const operation = operationOf(c);
+    const kind =
+      operation === 'read'
+        ? 'read'
+        : operation === 'uploadFile'
+          ? 'upload'
+          : 'write';
+    const clientId = str(client.id);
+    const decision = await take(
+      root(),
+      clientId,
+      kind,
+      limits()[rateField[kind]],
+    );
+    if (!decision.allowed) {
+      if (decision.firstRefusal)
+        await noteRefusal(c, clientId, 429, 'RATE_LIMITED', null);
+      return rateLimited(c, kind, decision.retryAfter);
+    }
     c.set('apiCaller', { client, company });
     await next();
     // What the route answered, once it has: a refusal is kept for the people who manage this access.
@@ -427,7 +520,7 @@ export function integrationRoutes(
     } catch {
       // Not the usual error body: the status alone is kept.
     }
-    await noteRefusal(c, str(client.id), status, reason || 'UNKNOWN', field);
+    await noteRefusal(c, clientId, status, reason || 'UNKNOWN', field);
   };
 
   const companyTickets = (caller: ApiCaller) =>
@@ -648,6 +741,7 @@ export function integrationRoutes(
       responses: {
         '200': listResponse(ApiTicket, CursorMeta),
         ...apiErrorResponses,
+        '429': rateLimitResponse,
       },
     }),
     apiValidator('query', ListQuery),
@@ -701,6 +795,7 @@ export function integrationRoutes(
       responses: {
         '201': dataResponse(ApiTicket, 'The new ticket.'),
         ...apiErrorResponses,
+        '429': rateLimitResponse,
         '400': apiErrorResponse(
           400,
           'The input is invalid, or the contact is unknown with no name to create one by, has left, or is ambiguous (`CONTACT_NOT_FOUND`, `CONTACT_NOT_EMPLOYED`, `CONTACT_AMBIGUOUS`).',
@@ -796,6 +891,7 @@ export function integrationRoutes(
       responses: {
         '200': dataResponse(ApiTicket),
         ...apiErrorResponses,
+        '429': rateLimitResponse,
         '404': apiErrorResponse(404, 'Not there, or not this company’s.'),
       },
     }),
@@ -819,6 +915,7 @@ export function integrationRoutes(
       responses: {
         '200': listResponse(ApiMessage, CursorMeta),
         ...apiErrorResponses,
+        '429': rateLimitResponse,
         '404': apiErrorResponse(404, 'Not there, or not this company’s.'),
       },
     }),
@@ -862,6 +959,7 @@ export function integrationRoutes(
           'The message, and the ticket as it now stands.',
         ),
         ...apiErrorResponses,
+        '429': rateLimitResponse,
         '404': apiErrorResponse(404, 'Not there, or not this company’s.'),
         '409': apiErrorResponse(
           409,
@@ -959,6 +1057,11 @@ export function integrationRoutes(
           413,
           'The file is too large (`FILE_TOO_LARGE`).',
         ),
+        '429': {
+          ...rateLimitResponse,
+          description:
+            'Too many requests (`RATE_LIMITED`) or the unattached upload quota is full (`PENDING_UPLOADS_FULL`).',
+        },
       },
     }),
     bodyLimit({
@@ -968,6 +1071,11 @@ export function integrationRoutes(
       },
     }),
     async (c) => {
+      const { pendingUploads: maxPending, pendingUploadMb } = limits();
+      const maxBytes = pendingUploadMb * 1024 * 1024;
+      const pending = await pendingUploads(root(), serviceUserOf(c));
+      if (pending.count >= maxPending || pending.bytes >= maxBytes)
+        throw pendingUploadsFull();
       const form: Record<string, unknown> = await c.req
         .parseBody()
         .catch(() => ({}));
@@ -984,6 +1092,7 @@ export function integrationRoutes(
           'FILE_TOO_LARGE',
           `A file can be at most ${policy.maxFileSizeMb} MB.`,
         );
+      if (pending.bytes + file.size > maxBytes) throw pendingUploadsFull();
       const { record } = await deps
         .files()
         .repository(FILES_COLLECTION, {
@@ -1077,6 +1186,7 @@ export function integrationRoutes(
         },
         ...apiErrorResponses,
         '404': apiErrorResponse(404, 'Not there, or not this company’s.'),
+        '429': rateLimitResponse,
       },
     }),
     apiValidator('param', FileParams),

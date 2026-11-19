@@ -255,6 +255,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   // tickets it created name it and carry its own number for them.
   const accesses = (await send(lead, 'GET', '/supportApiClients')).body
     .data as Body[];
+  expect(
+    await query().selectFrom('supportApiRateWindows').select('id').execute(),
+  ).toEqual([]);
   expect(accesses.map(({ name }) => name).sort()).toEqual(
     zhCN.apiClients.map(({ name }) => name).sort(),
   );

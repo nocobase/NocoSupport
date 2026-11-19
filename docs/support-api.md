@@ -33,6 +33,27 @@ Send the key in the `x-api-key` header. Every write also needs an `Idempotency-K
 - A caller that cannot receive webhooks polls: `updatedAfter` with the last `updatedAt` seen for tickets, and `afterId` with the last message id seen for a conversation.
 - A company that is no longer active gets 403 `API_ACCESS_DENIED`. A company with access that still stands cannot be deleted; revoked access goes with the company.
 
+## Limits
+
+Each API access has three independent quotas. Reads include downloads. Writes share one quota across ticket creation and sending messages, including requests that replay an earlier result. Each counter resets at the start of the next minute.
+
+| Quota                                                     | Default | Environment variable                 |
+| --------------------------------------------------------- | ------: | ------------------------------------ |
+| Reads per minute per access                               |     300 | `SUPPORT_API_READS_PER_MINUTE`       |
+| Writes per minute per access                              |      60 | `SUPPORT_API_WRITES_PER_MINUTE`      |
+| Uploads per minute per access                             |      30 | `SUPPORT_API_UPLOADS_PER_MINUTE`     |
+| Unattached files per access                               |     100 | `SUPPORT_API_PENDING_UPLOADS`        |
+| Total unattached size per access                          | 500 MiB | `SUPPORT_API_PENDING_UPLOAD_MB`      |
+| Authentication failures per minute per connection address |      30 | `SUPPORT_API_FAILED_KEYS_PER_MINUTE` |
+
+Use positive integers to configure these limits. Run every server process with the same values and synchronized clocks. The limits use fixed calendar minutes. Traffic split across the end of one minute and the start of the next can use both minutes' quotas in quick succession.
+
+- **429 `RATE_LIMITED`** means the request's quota for this minute is full. Pause that request category for the number of seconds in `Retry-After`. Stagger retries to spread the load. The refused request never reached ticket, message or file processing. Retry the same write with its original `Idempotency-Key`.
+- **429 `PENDING_UPLOADS_FULL`** means the access has too many unattached uploads or the new file would put it over its size quota. Attach waiting uploads to a ticket or message, or wait until they expire after 24 hours. This response has no `Retry-After`. Concurrent uploads can briefly overshoot the quota, so send uploads in small batches.
+- Authentication failures count against the socket address. Behind a proxy, failures share the proxy's address quota. Requests with valid keys always proceed to their own access checks and quotas.
+
+The **Last refused** column in API access shows the first `RATE_LIMITED` refusal per access and request category each minute.
+
 ## Example
 
 ```bash

@@ -258,6 +258,15 @@ logging:
     # Set true for human-readable terminal output.
     pretty: false
 
+# API channel defaults. All limits take positive integers. Use the same values on every server process.
+# supportApi:
+#   writesPerMinute: 60     # SUPPORT_API_WRITES_PER_MINUTE
+#   readsPerMinute: 300     # SUPPORT_API_READS_PER_MINUTE
+#   uploadsPerMinute: 30   # SUPPORT_API_UPLOADS_PER_MINUTE
+#   pendingUploads: 100    # SUPPORT_API_PENDING_UPLOADS
+#   pendingUploadMb: 500   # SUPPORT_API_PENDING_UPLOAD_MB, in MiB
+#   failedKeysPerMinute: 30 # SUPPORT_API_FAILED_KEYS_PER_MINUTE, per connection address
+
 # Support evaluation in an authorized test installation only. SUPPORT_EVAL_ON_START overrides this value.
 # probe logs the stored model catalog and all eight evaluation hashes without model calls.
 # A charged run requires run=<id>;runs=3;model=<service/model>;sets=all (198 calls).

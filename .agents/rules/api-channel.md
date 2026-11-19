@@ -14,6 +14,14 @@ Service-account keys are refused by `auth.required()` with `SCOPED_KEY_FORBIDDEN
 
 `clientsOnly` keeps what the API refused of an access in `supportApiRefusals` (`noteRefusal`): the status, the reason, the first field and which of four operations it was, the newest `REFUSALS_KEPT` per access. It reads them off the response after `next()`, so a new route under `clientsOnly` is covered without doing anything. Never store what was sent. A `GET` answering 404 is left out. The list in settings shows the latest (`lastRefusal`), and a reason gets its words in the `apiClients.refusal.reasons` locale group, falling back to the code.
 
+## Rate limits and unattached uploads
+
+`clientsOnly` applies the shared database counter before validation, body parsing and idempotent execution. Add new integration routes under this middleware and map their operation to the read, write or upload quota. Authentication failures use their own window by socket address, without relying on forwarded headers. Valid keys proceed to the access checks even after the connection address reaches its failure quota.
+
+`supportApiRateWindows` is short-lived operational state. The first request creating a bucket removes windows older than five minutes. The table has no foreign key to the API access or demo records and needs no cascade when those records are removed. A conditional update deduplicates the `RATE_LIMITED` refusal per access, category and minute. The usual refusal path keeps `PENDING_UPLOADS_FULL`, bounded by the upload rate.
+
+The upload quota counts the service account's live, unattached uploads using the same 24-hour cutoff as `attachFiles`. Attachments and expired uploads free quota. An upload checks the aggregate once before parsing and uses the actual file size before writing. Parallel uploads that see the same remaining quota can go past it by the files already in flight.
+
 ## What a key reaches
 
 `companyTickets` is the one query behind every read: the key's company and `source = 'api'`. Portal, email and staff tickets stay out, because a company's contacts may not share tickets with each other. Widening this needs the same decision the portal makes with `shareTickets`.
