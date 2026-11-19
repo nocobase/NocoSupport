@@ -1310,6 +1310,18 @@ describe('API access limits', () => {
         { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 2 },
         { id: expect.stringMatching(/^ip:192\.0\.2\.101:auth:/), count: 1 },
       ]);
+
+      await connection.query
+        .updateTable('companies')
+        .set({ status: 'inactive' })
+        .where('id', '=', w.company.id)
+        .execute();
+      // Requests from an inactive company can still reach the refusal log only within the access quota.
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(403);
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(403);
+      const inactiveLimit = await fromAddress('192.0.2.3', secret);
+      expect(inactiveLimit.status).toBe(429);
+      expect((await inactiveLimit.json()).error.metadata.limit).toBe('read');
     } finally {
       clock.mockRestore();
     }

@@ -471,15 +471,6 @@ export function integrationRoutes(
       .where('revokedAt', 'is', null)
       .executeTakeFirst();
     if (!client) throw denied();
-    const company = await root()
-      .query.selectFrom('companies')
-      .selectAll()
-      .where('id', '=', str(client.companyId))
-      .executeTakeFirst();
-    if (company?.status !== 'active') {
-      await noteRefusal(c, str(client.id), 403, 'API_ACCESS_DENIED', null);
-      throw denied();
-    }
     const operation = operationOf(c);
     const kind =
       operation === 'read'
@@ -498,6 +489,15 @@ export function integrationRoutes(
       if (decision.firstRefusal)
         await noteRefusal(c, clientId, 429, 'RATE_LIMITED', null);
       return rateLimited(c, kind, decision.retryAfter);
+    }
+    const company = await root()
+      .query.selectFrom('companies')
+      .selectAll()
+      .where('id', '=', str(client.companyId))
+      .executeTakeFirst();
+    if (company?.status !== 'active') {
+      await noteRefusal(c, clientId, 403, 'API_ACCESS_DENIED', null);
+      throw denied();
     }
     c.set('apiCaller', { client, company });
     await next();
