@@ -1,7 +1,7 @@
 import { defineMigration } from '@nocobase/db';
 
 export default defineMigration({
-  name: '202611190200_create_support_api_rate_windows',
+  name: '202611190300_create_support_api_rate_windows',
   async up({ builder }) {
     await builder.createCollection('supportApiRateWindows', (c) => {
       c.string('id', { length: 160, nullable: false }).primary();

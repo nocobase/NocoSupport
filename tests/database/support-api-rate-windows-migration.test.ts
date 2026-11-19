@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describeMigration } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
-describeMigration('202611190200_create_support_api_rate_windows', {
+describeMigration('202611190300_create_support_api_rate_windows', {
   sources: [
     {
       packageName: 'support-api-rate-windows-test',
