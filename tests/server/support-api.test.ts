@@ -99,8 +99,21 @@ async function world(testApp: TestApp, request: Request) {
     `alice${n}@customer.test`,
   );
   const carol = await contactOf(other.id, `Carol${n}`, `carol${n}@other.test`);
+  return {
+    admin,
+    lead,
+    agent,
+    company,
+    other,
+    alice,
+    carol,
+    ...integrationRequests(lead, request),
+  };
+}
+
+function integrationRequests(manager: Session, request: Request) {
   const issue = async (companyId: string, name = 'ERP') => {
-    const created = await send(lead, 'POST', '/supportApiClients', {
+    const created = await send(manager, 'POST', '/supportApiClients', {
       name,
       companyId,
     });
@@ -131,7 +144,7 @@ async function world(testApp: TestApp, request: Request) {
       body: (text ? JSON.parse(text) : undefined) as Body,
     };
   };
-  return { admin, lead, agent, company, other, alice, carol, issue, call };
+  return { issue, call };
 }
 
 test('declares every route; only who may manage access sees it, and a key is shown once', async ({
@@ -1092,6 +1105,27 @@ const limited = createAppTest({
   },
 });
 
+async function limitedWorld(testApp: TestApp, request: Request) {
+  const lead = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await send(lead, 'POST', '/companies', {
+    name: `Rate limit customer ${++worlds}`,
+    ownerId: lead.user.id,
+  });
+  expect(created.status).toBe(201);
+  const company = created.body.data as Body;
+  const contact = await send(lead, 'POST', '/contacts', {
+    companyId: company.id,
+    name: 'Test contact',
+  });
+  expect(contact.status).toBe(201);
+  return {
+    lead,
+    company,
+    alice: contact.body.data as Body,
+    ...integrationRequests(lead, request),
+  };
+}
+
 describe('API access limits', () => {
   const test = limited;
   test('limits ticket and message writes together and lets an unspent operation key through next minute', async ({
@@ -1099,7 +1133,7 @@ describe('API access limits', () => {
     request,
     connection,
   }) => {
-    const w = await world(testApp, request);
+    const w = await limitedWorld(testApp, request);
     const { secret, client } = await w.issue(w.company.id);
     const other = await w.issue(w.company.id, 'Another integration');
     const now = Date.now();
@@ -1138,7 +1172,7 @@ describe('API access limits', () => {
       });
       const message = { content: 'Refused message' };
       const messageKey = operationKey();
-      for (let index = 0; index < 3; index++) {
+      for (let index = 0; index < 2; index++) {
         const reply = await w.call(
           secret,
           'POST',
@@ -1234,34 +1268,47 @@ describe('API access limits', () => {
     request,
     connection,
   }) => {
-    const w = await world(testApp, request);
+    const w = await limitedWorld(testApp, request);
     const { secret } = await w.issue(w.company.id);
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     try {
-      const badKey = (forwarded: string, key = 'invalid') =>
-        request('/integration/tickets', {
-          headers: { 'x-api-key': key, 'x-forwarded-for': forwarded },
-        });
-      expect((await badKey('192.0.2.1')).status).toBe(403);
-      expect((await badKey('192.0.2.2', 'a'.repeat(64))).status).toBe(401);
-      const refused = await badKey('192.0.2.3');
+      const fromAddress = (
+        forwarded: string,
+        key = 'invalid',
+        remoteAddress = '192.0.2.100',
+      ) =>
+        testApp.server.fetch(
+          new Request(
+            `http://localhost${testApp.publicBasePath}/api/integration/tickets`,
+            {
+              headers: { 'x-api-key': key, 'x-forwarded-for': forwarded },
+            },
+          ),
+          { incoming: { socket: { remoteAddress } } },
+        );
+      expect((await fromAddress('192.0.2.1')).status).toBe(403);
+      expect((await fromAddress('192.0.2.2', 'a'.repeat(64))).status).toBe(401);
+      const refused = await fromAddress('192.0.2.3');
       expect(refused.status).toBe(429);
       expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
       expect((await refused.json()).error).toMatchObject({
         reason: 'RATE_LIMITED',
         metadata: { limit: 'auth' },
       });
-      expect((await w.call(secret, 'GET', '/integration/tickets')).status).toBe(
-        200,
-      );
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
+      expect(
+        (await fromAddress('192.0.2.3', 'invalid', '192.0.2.101')).status,
+      ).toBe(403);
       expect(
         await connection.query
           .selectFrom('supportApiRateWindows')
           .select(['id', 'count'])
           .where('id', 'like', 'ip:%')
+          .orderBy('id')
           .execute(),
       ).toEqual([
-        { id: expect.stringMatching(/^ip:(?!(unknown):).+:auth:/), count: 2 },
+        { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 2 },
+        { id: expect.stringMatching(/^ip:192\.0\.2\.101:auth:/), count: 1 },
       ]);
     } finally {
       clock.mockRestore();
@@ -1273,7 +1320,7 @@ describe('API access limits', () => {
     request,
     connection,
   }) => {
-    const w = await world(testApp, request);
+    const w = await limitedWorld(testApp, request);
     const { secret } = await w.issue(w.company.id);
     const other = await w.issue(w.company.id, 'Another uploader');
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
