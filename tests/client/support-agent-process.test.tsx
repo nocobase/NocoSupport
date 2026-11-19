@@ -405,8 +405,9 @@ it('tells what a triage set as one line, tags and priority together, with its pr
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
   expect(screen.queryByText(source.ticketCreated)).toBeNull();
+  // The way into its process is on the line itself, after the time, not on a row of its own.
   expect(
-    screen.getByRole('link', { name: source.view }).getAttribute('href'),
+    within(line).getByRole('link', { name: source.view }).getAttribute('href'),
   ).toContain('agent-runs/run-9');
   // Why is in its process, a click away: the line itself stays one line.
   expect(screen.queryByText(enUS.ticketAgent.triage.reason)).toBeNull();
