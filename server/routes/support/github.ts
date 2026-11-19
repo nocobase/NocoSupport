@@ -21,6 +21,10 @@ import {
   isGithubRepo,
 } from '../../providers/support-github/gateway.js';
 import {
+  agentReposOf,
+  MOST_AGENT_REPOS,
+} from '../../providers/support-github/agent-reader.js';
+import {
   GITHUB_APP_ID,
   type SupportGithubService,
 } from '../../providers/support-github/service.js';
@@ -81,7 +85,21 @@ const AppInput = z.strictObject({
     description:
       'Left out, the connection is on: settings no longer pause it, they disconnect it.',
   }),
+  agentRepos: z.array(Repo).max(MOST_AGENT_REPOS).optional().meta({
+    description:
+      'The repositories the agents may read (issues, pull requests, releases, commits, code), apart from the default repository. Left out, the saved list stays.',
+  }),
 });
+
+const AgentRepoView = z
+  .strictObject({
+    fullName: z.string(),
+    contents: z.boolean().meta({
+      description:
+        'Whether the token read the repository’s contents when saved: without it, releases, commits and code cannot be read.',
+    }),
+  })
+  .meta({ ref: 'SupportGithubAgentRepo' });
 
 const AppView = z
   .strictObject({
@@ -92,6 +110,7 @@ const AppView = z
     lastWebhookAt: z.string().nullable(),
     lastSyncAt: z.string().nullable(),
     lastError: z.string().nullable(),
+    agentRepos: AgentRepoView.array(),
     demo: z.boolean().meta({
       description:
         'The demo dataset’s connection: it plays GitHub with a made-up repository and never reaches it.',
@@ -129,6 +148,7 @@ const appView = (app: Row | undefined, demo = false) => ({
   lastWebhookAt: isoOf(app?.lastWebhookAt),
   lastSyncAt: isoOf(app?.lastSyncAt),
   lastError: app?.lastError ? str(app.lastError) : null,
+  agentRepos: agentReposOf(app),
   demo,
 });
 
@@ -239,13 +259,13 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       summary: 'Connect GitHub',
       operationId: 'setSupportGithub',
       description:
-        'Checks the token and the default repository with GitHub before saving them; the repository is kept as GitHub names it. Requires `support.github` `update`.',
+        'Checks the token, the default repository and each agent-readable repository with GitHub before saving them; repositories are kept as GitHub names them, and each agent-readable one with whether the token reads its contents. Requires `support.github` `update`.',
       responses: {
         '200': dataResponse(AppView),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'GitHub refused the token (`GITHUB_CREDENTIALS_REFUSED`), has no default repository the token can reach (`GITHUB_REPO_NOT_FOUND`) or one with issues turned off (`GITHUB_REPO_NO_ISSUES`), the application has no master keys (`GITHUB_SECRETS_NOT_CONFIGURED`), or GitHub could not be reached (`GITHUB_UNREACHABLE`).',
+          'GitHub refused the token (`GITHUB_CREDENTIALS_REFUSED`), has no default repository the token can reach (`GITHUB_REPO_NOT_FOUND`) or one with issues turned off (`GITHUB_REPO_NO_ISSUES`), has no agent-readable repository the token can reach (`GITHUB_AGENT_REPO_NOT_FOUND`, with the repository in `metadata.repo`), the application has no master keys (`GITHUB_SECRETS_NOT_CONFIGURED`), or GitHub could not be reached (`GITHUB_UNREACHABLE`).',
         ),
       },
     }),
@@ -313,11 +333,50 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
           );
         defaultRepo = found.fullName;
       }
+      // Each repository the agents may read, as GitHub spells it, with whether the token reads its contents. Without
+      // that it is still kept: issues and pull requests can be read, and the page says what cannot.
+      let agentRepos = input.agentRepos ? [] : agentReposOf(existing);
+      for (const repo of input.agentRepos ?? []) {
+        const gateway = service.gatewayFor(token);
+        let fullName: string;
+        let contents: boolean;
+        try {
+          ({ fullName } = await gateway.repository(repo));
+          contents = await gateway.readsContents(fullName);
+        } catch (error) {
+          if (
+            error instanceof GithubApiError &&
+            error.code !== GITHUB_UNREACHABLE
+          )
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'GITHUB_AGENT_REPO_NOT_FOUND',
+              domain: SUPPORT_DOMAIN,
+              message: `GitHub has no repository ${repo} that this token can reach.`,
+              metadata: { repo },
+              fieldViolations: [
+                {
+                  field: 'agentRepos',
+                  description:
+                    'GitHub has no such repository that this token can reach.',
+                },
+              ],
+            });
+          throw githubApiError(error);
+        }
+        if (
+          !agentRepos.some(
+            (one) => one.fullName.toLowerCase() === fullName.toLowerCase(),
+          )
+        )
+          agentRepos = [...agentRepos, { fullName, contents }];
+      }
       const now = new Date();
       const values = {
         token: service.seal(token),
         login,
         defaultRepo,
+        agentRepos,
         enabled: input.enabled ?? true,
         lastError: null,
         updatedAt: now,

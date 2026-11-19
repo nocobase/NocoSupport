@@ -91,6 +91,11 @@ const QUEUED_TOOLS = [
   'read_open_tickets',
   'read_company_tickets',
   'read_tasks',
+  'search_github_issues',
+  'read_github_issue',
+  'read_github_releases',
+  'search_github_code',
+  'read_github_file',
 ] as const;
 const ASSISTANT_TOOLS = [
   'support_get_ticket',
@@ -99,6 +104,11 @@ const ASSISTANT_TOOLS = [
   'support_read_article',
   'support_add_note',
   'support_add_tags',
+  'support_github_search_issues',
+  'support_github_read_issue',
+  'support_github_changes_since',
+  'support_github_search_code',
+  'support_github_read_file',
 ] as const;
 
 const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {

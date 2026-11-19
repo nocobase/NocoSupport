@@ -20,6 +20,7 @@ import {
   issueOf,
   parseGithubRef,
 } from './gateway.js';
+import { GithubAgentReader } from './agent-reader.js';
 import {
   DEMO_GITHUB_LOGIN,
   DEMO_GITHUB_REPO,
@@ -97,6 +98,29 @@ export class SupportGithubService extends ExternalTaskService<GithubRef> {
     return new GithubGateway(token, this.options.apiUrl);
   }
 
+  /** A gateway on the connection's token that calls `beforeRequest` before each request, as the agents' reader counts. */
+  agentGateway(app: Row, beforeRequest: () => void): GithubGateway {
+    const token = this.open(str(app.token));
+    if (token === DEMO_GITHUB_TOKEN)
+      return new DemoGithubGateway(() => this.nextDemoNumber(this.root()), {
+        beforeRequest,
+      });
+    return new GithubGateway(token, this.options.apiUrl, { beforeRequest });
+  }
+
+  private reader?: GithubAgentReader;
+
+  /** What the agents read on GitHub, one per process so that its answers are shared (`agent-reader.ts`). */
+  agentReader(): GithubAgentReader {
+    this.reader ??= new GithubAgentReader(this, this.database);
+    return this.reader;
+  }
+
+  /** The address GitHub's pages are at, to tell its links from any other. */
+  get webUrl(): string {
+    return (this.options.webUrl ?? 'https://github.com').replace(/\/+$/u, '');
+  }
+
   override parseRef(text: string): GithubRef | null {
     return parseGithubRef(text, this.options.webUrl);
   }
@@ -107,6 +131,11 @@ export class SupportGithubService extends ExternalTaskService<GithubRef> {
 
   override labelOf(url: string, key: string): string {
     return githubLabelOf(url, key).label;
+  }
+
+  /** The demo's connection lets the agents read the made-up repository, which the demo gateway answers. */
+  protected override demoConnectionValues(): Record<string, unknown> {
+    return { agentRepos: [{ fullName: DEMO_GITHUB_REPO, contents: true }] };
   }
 
   /** The number a new issue in the made-up repository takes: after every one the demo's tasks follow. */

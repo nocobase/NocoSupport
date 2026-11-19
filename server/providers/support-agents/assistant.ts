@@ -30,6 +30,12 @@ import { readSetting } from '../../support/settings.js';
 import { appendEntry, updateTicketIf } from '../../support/tickets.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { readSkill, type SkillLibrary } from './skills.js';
+import {
+  GITHUB_TOOLS,
+  githubToolsContext,
+  registerGithubTools,
+} from './assistant-github.js';
+import type { SupportGithubService } from '../support-github/service.js';
 
 export const ASSISTANT_SCOPE = 'support-ticket';
 /** The methods a colleague may ask the assistant to follow for one question, as `/name`. */
@@ -104,9 +110,12 @@ export function configureAssistant(
   knowledge: () => Knowledge,
   /** Where people edit its method; absent, it follows the skill as shipped. */
   skills: () => SkillLibrary | undefined = () => undefined,
+  /** GitHub, read-only, in the repositories the agents may read; absent, the assistant has no GitHub tools. */
+  github: () => SupportGithubService | undefined = () => undefined,
 ): void {
   const root = () => database.connection();
   const { configurator } = online;
+  registerGithubTools(online, github);
 
   configurator.registerTool<Record<string, never>, OnlineAgentJson>(
     'support_get_ticket',
@@ -464,12 +473,21 @@ export function configureAssistant(
   };
 
   configurator.registerOnlineAgentScope(ASSISTANT_SCOPE, async (context) => {
-    const [setting, skill, turn] = await Promise.all([
+    const reader = github()?.agentReader();
+    const ticketId = (context.business as { ticketId?: unknown } | undefined)
+      ?.ticketId;
+    const [setting, skill, turn, readable] = await Promise.all([
       readSetting(root(), 'agent'),
       readSkill('ticket-assistant', { library: skills(), connection: root() }),
       turnContext(context.business),
+      reader && typeof ticketId === 'string'
+        ? reader.reposFor(context.authorization, ticketId)
+        : [],
     ]);
     const { model } = setting.values;
+    // The GitHub tools, and the repositories' names, only for whoever may read them on this ticket (the ticket and
+    // tasks), and only once there are repositories: otherwise each tool would only refuse. Each call checks again.
+    const githubRepos = readable.map((repo) => repo.fullName);
     return {
       agentId: 'online',
       tool: [
@@ -479,9 +497,10 @@ export function configureAssistant(
         'support_read_article',
         'support_add_note',
         'support_add_tags',
+        ...(githubRepos.length ? GITHUB_TOOLS : []),
       ],
       ...(model ? { model: [`${model.modelService}/${model.model}`] } : {}),
-      systemPromptTemplate: `${skill.text}\n\n${RULES}${backgroundContext(setting.values.background)}${turn}`,
+      systemPromptTemplate: `${skill.text}\n\n${RULES}${githubRepos.length ? githubToolsContext(githubRepos) : ''}${backgroundContext(setting.values.background)}${turn}`,
     };
   });
 }

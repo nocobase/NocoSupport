@@ -15,6 +15,7 @@ import {
   ASSISTANT_SOURCE,
   configureAssistant,
 } from './support-agents/assistant.js';
+import { supportGithubToken } from './support-github.js';
 import { supportMailToken } from './support-mail.js';
 import { ImChannelService } from './support-im/service.js';
 import { SupportAgentService } from './support-agents/service.js';
@@ -45,6 +46,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           () => this.app.container.resolve(agentsToken).skills,
           () => this.app.container.resolve(authorizationToken),
           () => this.app.publicBasePath,
+          () => this.app.container.resolve(supportGithubToken),
         ),
     );
   }
@@ -61,6 +63,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       container.resolve(databaseManagerToken),
       () => container.resolve(knowledgeToken),
       () => agents.skills,
+      () => container.resolve(supportGithubToken),
     );
     // An acknowledgement goes in the text kept for the customer's language, found here (the mail depends on nothing
     // here).
