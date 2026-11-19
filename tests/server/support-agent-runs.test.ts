@@ -2227,6 +2227,7 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
       `/tickets/${ticketId}/agentRuns/${triages[0].runId}`,
     )
   ).body.data;
+  expect(process.capability).toBe('triage');
   expect(process.conclusion).toEqual({
     triage: {
       tags: [{ id: tag.id, name: tag.name, color: 'red' }],

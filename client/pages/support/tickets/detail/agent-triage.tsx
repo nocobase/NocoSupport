@@ -48,10 +48,10 @@ export function TriageActivity({
             className='ml-2.5 whitespace-nowrap'
           />
         </p>
-        {/* What started it, and how it got there a click away. */}
+        {/* How it got there, a click away. A triage starts one way, as a ticket comes in, so the line does not say. */}
         <AgentSource
           className='mt-0.5 flex'
-          source={triage}
+          source={{}}
           target={{ runId: triage.runId }}
         />
       </div>
@@ -193,7 +193,7 @@ export function TriageRecord({
         </p>
         <AgentSource
           className='mt-0.5 flex'
-          source={first}
+          source={{}}
           target={first.agentRunId ? { runId: first.agentRunId } : null}
         />
       </div>
