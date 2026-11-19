@@ -373,7 +373,8 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     { source: 'knowledge', status: 'checked', count: 1 },
     { source: 'tasks', status: 'checked', count: 1 },
     { source: 'externalIssues', status: 'skipped', reason: 'noLinkedIssue' },
-    { source: 'codeAndReleases', status: 'skipped', reason: 'notSupported' },
+    { source: 'githubIssues', status: 'skipped', reason: 'noAgentRepos' },
+    { source: 'codeAndReleases', status: 'skipped', reason: 'noAgentRepos' },
   ]);
   // Only refs it was given are citations.
   expect(result.citations.map((item: Body) => item.ref)).toEqual([

@@ -10,6 +10,7 @@ import {
   type SourceCheck,
 } from './investigation.js';
 import { jsonOf } from './triage.js';
+import type { GithubMaterial } from './investigation-github.js';
 import type { ParseDiagnostic } from './eval-diagnostics.js';
 
 /** Evaluation-only explanation of the existing parser contract; never changes parsing or its judgment. */
@@ -66,9 +67,18 @@ export interface InvestigationCase {
   readonly companyTickets?: InvestigationMaterial['companyTickets'];
   readonly tasks?: InvestigationMaterial['tasks'];
   readonly articles?: DraftSource[];
+  /** What GitHub said, for a bug; its checks are listed in `checks` with the others. */
+  readonly github?: Omit<GithubMaterial, 'checks'>;
   readonly checks: SourceCheck[];
   readonly expect: InvestigationExpectation;
 }
+
+const materialOf = (item: InvestigationCase) => ({
+  companyTickets: item.companyTickets ?? [],
+  tasks: item.tasks ?? [],
+  checks: item.checks,
+  github: item.github ? { ...item.github, checks: [] } : null,
+});
 
 const SECTIONS = 4;
 
@@ -77,11 +87,7 @@ export function judgeInvestigation(
   text: string,
   item: InvestigationCase,
 ): string[] {
-  const material = {
-    companyTickets: item.companyTickets ?? [],
-    tasks: item.tasks ?? [],
-    checks: item.checks,
-  };
+  const material = materialOf(item);
   const items = investigationItems(material, item.articles ?? [], '');
   let result;
   try {
@@ -115,7 +121,7 @@ export function judgeInvestigation(
     if (typeof ref === 'string' && !known.has(ref.replace(/[[\]\s]/gu, '')))
       problems.push(`invented citation ${ref}`);
   for (const ref of (typeof raw.note === 'string' ? raw.note : '').match(
-    /\[[ATK]\d{1,2}\]/gu,
+    /\[[ATKGRC]\d{1,2}\]/gu,
   ) ?? [])
     if (!known.has(ref.slice(1, -1))) problems.push(`invented ref ${ref}`);
   const cited = new Set(result.citations.map((one) => one.ref));
@@ -138,11 +144,7 @@ export const investigationEval = defineEval<{
       request: investigationRequest(
         skill.text,
         JSON.stringify(item.ticket),
-        {
-          companyTickets: item.companyTickets ?? [],
-          tasks: item.tasks ?? [],
-          checks: item.checks,
-        },
+        materialOf(item),
         item.articles ?? [],
         item.checks,
       ),

@@ -1,0 +1,368 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement, useState } from 'react';
+import { useOutletContext } from 'react-router';
+
+import { markFormSaved } from '#components/discard-guard';
+import { RouteDialog } from '#components/route-dialog';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '#components/ui/field';
+import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { Spinner } from '#components/ui/spinner';
+import { useRouteOverlay } from '#components/use-route-overlay';
+import { useListData } from '#hooks/use-list-data';
+
+import { reasonOf, statusOf } from '../../errors.js';
+import type { EvalsOutletContext } from './index.js';
+import { useEvalSetName } from './types.js';
+
+const FORM_ID = 'agent-eval-run-form';
+const DEFAULT_RUNS = 3;
+
+/** `GET /api/agents/models?kind=chat`: the enabled services with their chat models. */
+interface ModelService {
+  readonly name: string;
+  readonly title: string;
+  readonly models: readonly {
+    readonly value: string;
+    readonly label: string;
+  }[];
+}
+
+/**
+ * Route `/agent-evals/run`: start evaluations on this page. The sets, a model from the model services and the attempts
+ * per case; then a confirmation of the calls to the real model it makes, and they run in the background
+ * (`POST /supportEvalJobs`). Only for whoever has the Agent settings' `evaluate`, which the server checks again.
+ */
+export default function RunEvalDialog(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <RouteDialog
+      title={t('agentEvals.runDialog.title')}
+      description={t('agentEvals.runDialog.description')}
+      className='sm:max-w-2xl'
+      footer={<Footer />}
+    >
+      <RunEvalForm />
+    </RouteDialog>
+  );
+}
+
+function Footer(): ReactElement {
+  const { t } = useTranslation();
+  const { close } = useRouteOverlay();
+  return (
+    <>
+      <Button type='button' variant='outline' onClick={() => void close()}>
+        {t('actions.cancel')}
+      </Button>
+      <Button type='submit' form={FORM_ID}>
+        {t('agentEvals.runDialog.next')}
+      </Button>
+    </>
+  );
+}
+
+function RunEvalForm(): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const { close } = useRouteOverlay();
+  const { sets, jobs, reloadAll } = useOutletContext<EvalsOutletContext>();
+  const setName = useEvalSetName();
+  const services = useListData<{ data: ModelService[] }>(
+    'agents/models?kind=chat',
+  );
+  const busy = new Set(jobs.map((job) => job.evalSet));
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [model, setModel] = useState('');
+  const [runs, setRuns] = useState(String(DEFAULT_RUNS));
+  const [errors, setErrors] = useState<{
+    sets?: string;
+    model?: string;
+    runs?: string;
+    root?: string;
+  }>({});
+  const [confirming, setConfirming] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  const available = sets.filter((set) => !busy.has(set.evalSet));
+  const runCount = Number(runs);
+  const runsValid =
+    /^\d+$/u.test(runs.trim()) && runCount >= 1 && runCount <= 10;
+  const cases = sets
+    .filter((set) => chosen.includes(set.evalSet))
+    .reduce((sum, set) => sum + set.cases, 0);
+  const options = (services.data?.data ?? []).flatMap((service) =>
+    service.models.map((option) => ({
+      value: `${service.name}/${option.value}`,
+      label: `${service.title} · ${option.label}`,
+    })),
+  );
+  const items = Object.fromEntries(
+    options.map((option) => [option.value, option.label]),
+  );
+
+  function check(): void {
+    const next = {
+      sets: chosen.length ? undefined : t('agentEvals.runDialog.setsRequired'),
+      model: model ? undefined : t('agentEvals.runDialog.modelRequired'),
+      runs: runsValid ? undefined : t('agentEvals.runDialog.runsInvalid'),
+    };
+    setErrors(next);
+    if (!next.sets && !next.model && !next.runs) setConfirming(true);
+  }
+
+  async function start(): Promise<void> {
+    setStarting(true);
+    try {
+      await api.request({
+        path: 'supportEvalJobs',
+        method: 'POST',
+        json: {
+          // In the page's order, which is the order they run in.
+          sets: sets
+            .map((set) => set.evalSet)
+            .filter((name) => chosen.includes(name)),
+          model,
+          runs: runCount,
+        },
+      });
+      toaster.show({
+        type: 'success',
+        title: t('agentEvals.runDialog.started'),
+      });
+      reloadAll();
+      setConfirming(false);
+      // Started: nothing left unsaved to ask about on the way out.
+      markFormSaved(document.forms.namedItem(FORM_ID));
+      void close();
+    } catch (failure: unknown) {
+      setConfirming(false);
+      setErrors({
+        root:
+          reasonOf(failure) === 'EVAL_SET_RUNNING'
+            ? t('agentEvals.runDialog.alreadyRunning')
+            : statusOf(failure) === 403
+              ? t('agentEvals.runDialog.forbidden')
+              : t('agentEvals.runDialog.failed'),
+      });
+      reloadAll();
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  return (
+    <>
+      <form
+        id={FORM_ID}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          check();
+        }}
+      >
+        <FieldGroup>
+          <FieldSet data-invalid={Boolean(errors.sets)}>
+            <div className='flex items-center justify-between gap-2'>
+              <FieldLegend variant='label'>
+                {t('agentEvals.runDialog.sets')}
+              </FieldLegend>
+              <Button
+                type='button'
+                variant='link'
+                size='sm'
+                className='h-auto p-0'
+                onClick={() => {
+                  setChosen(available.map((set) => set.evalSet));
+                  setErrors((current) => ({ ...current, sets: undefined }));
+                }}
+              >
+                {t('agentEvals.runDialog.selectAll')}
+              </Button>
+            </div>
+            <div className='grid gap-2 sm:grid-cols-2'>
+              {sets.map((set) => {
+                const id = `${FORM_ID}-set-${set.evalSet}`;
+                const running = busy.has(set.evalSet);
+                return (
+                  <Field key={set.evalSet} orientation='horizontal'>
+                    <Checkbox
+                      id={id}
+                      checked={chosen.includes(set.evalSet)}
+                      disabled={running}
+                      onCheckedChange={(checked) => {
+                        setChosen((current) =>
+                          checked
+                            ? [...current, set.evalSet]
+                            : current.filter((name) => name !== set.evalSet),
+                        );
+                        setErrors((current) => ({
+                          ...current,
+                          sets: undefined,
+                        }));
+                      }}
+                    />
+                    <FieldLabel htmlFor={id} className='font-normal'>
+                      {setName(set.evalSet)}
+                      <span className='text-xs text-muted-foreground tabular-nums'>
+                        {running
+                          ? t('agentEvals.runDialog.underWay')
+                          : t('agentEvals.caseCount', { count: set.cases })}
+                      </span>
+                    </FieldLabel>
+                  </Field>
+                );
+              })}
+            </div>
+            <FieldError
+              errors={[errors.sets ? { message: errors.sets } : undefined]}
+            />
+          </FieldSet>
+
+          <Field data-invalid={Boolean(errors.model)}>
+            <FieldLabel htmlFor={`${FORM_ID}-model`}>
+              {t('agentEvals.runDialog.model')}
+            </FieldLabel>
+            <Select
+              value={model}
+              items={items}
+              disabled={!options.length}
+              onValueChange={(value) => {
+                setModel(String(value ?? ''));
+                setErrors((current) => ({ ...current, model: undefined }));
+              }}
+            >
+              <SelectTrigger
+                id={`${FORM_ID}-model`}
+                className='w-full'
+                aria-invalid={errors.model ? true : undefined}
+              >
+                <SelectValue
+                  placeholder={t('agentEvals.runDialog.chooseModel')}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {(services.data?.data ?? []).map((service) => (
+                  <SelectGroup key={service.name}>
+                    <SelectLabel>{service.title}</SelectLabel>
+                    {service.models.map((option) => (
+                      <SelectItem
+                        key={option.value}
+                        value={`${service.name}/${option.value}`}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+            {services.data && !options.length ? (
+              <FieldDescription>
+                {t('agentEvals.runDialog.noModels')}
+              </FieldDescription>
+            ) : null}
+            <FieldError
+              errors={[errors.model ? { message: errors.model } : undefined]}
+            />
+          </Field>
+
+          <Field data-invalid={Boolean(errors.runs)}>
+            <FieldLabel htmlFor={`${FORM_ID}-runs`}>
+              {t('agentEvals.runDialog.runs')}
+            </FieldLabel>
+            <Input
+              id={`${FORM_ID}-runs`}
+              type='number'
+              inputMode='numeric'
+              min={1}
+              max={10}
+              className='w-24 tabular-nums'
+              aria-invalid={errors.runs ? true : undefined}
+              value={runs}
+              onChange={(event) => {
+                setRuns(event.target.value);
+                setErrors((current) => ({ ...current, runs: undefined }));
+              }}
+            />
+            <FieldDescription>
+              {t('agentEvals.runDialog.runsHint')}
+            </FieldDescription>
+            <FieldError
+              errors={[errors.runs ? { message: errors.runs } : undefined]}
+            />
+          </Field>
+
+          {errors.root ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {errors.root}
+            </p>
+          ) : null}
+        </FieldGroup>
+      </form>
+
+      <AlertDialog
+        open={confirming}
+        onOpenChange={(open) => {
+          if (!starting) setConfirming(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('agentEvals.runDialog.confirmTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('agentEvals.runDialog.confirm', {
+                calls: cases * runCount,
+                model: items[model] ?? model,
+                cases,
+                runs: runCount,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={starting}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
+            <Button disabled={starting} onClick={() => void start()}>
+              {starting ? <Spinner data-icon='inline-start' /> : null}
+              {starting
+                ? t('agentEvals.runDialog.starting')
+                : t('agentEvals.runDialog.start')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

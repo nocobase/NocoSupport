@@ -12,6 +12,8 @@ interface ErrorBody {
       /** The task that already follows an issue (`EXTERNAL_ALREADY_LINKED`). */
       readonly taskId?: unknown;
       readonly number?: unknown;
+      /** The repository a platform had none of (`GITHUB_AGENT_REPO_NOT_FOUND`). */
+      readonly repo?: unknown;
     };
     readonly fieldViolations?: readonly {
       readonly field?: string;
@@ -34,6 +36,12 @@ export function statusOf(error: unknown): number | undefined {
 
 export function reasonOf(error: unknown): string | undefined {
   return error instanceof ApiClientError ? error.reason : undefined;
+}
+
+/** The repository a refusal names, or ''. */
+export function refusedRepo(error: unknown): string {
+  const repo = body(error)?.error?.metadata?.repo;
+  return typeof repo === 'string' ? repo : '';
 }
 
 /** The fields an INVALID_INPUT (or a business field error) names, in the order the server listed them. */

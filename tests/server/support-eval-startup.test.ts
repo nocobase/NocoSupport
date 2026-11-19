@@ -13,6 +13,7 @@ import {
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
+import createEvalJobs from '../../database/main/migrations/202611190200_create_support_eval_jobs.js';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +37,7 @@ async function fixture() {
     table.string('updatedById', { nullable: true });
   });
   await createEvalRuns.up({ builder: connection.builder } as never);
+  await createEvalJobs.up({ builder: connection.builder } as never);
   const generate = vi.fn<
     (
       request: Parameters<Agents['models']['gateway']['generate']>[0],
@@ -279,12 +281,12 @@ test.each([
   );
 });
 test.each([
-  ['assistant', ['assistant'], 7],
-  ['reply-draft,assistant', ['reply-draft', 'assistant'], 17],
+  ['assistant', ['assistant'], 8],
+  ['reply-draft,assistant', ['reply-draft', 'assistant'], 18],
   [
     'assistant,investigation,reply-draft',
     ['reply-draft', 'assistant', 'investigation'],
-    22,
+    26,
   ],
 ])(
   'selection %s loads and runs only the requested sets',
@@ -375,7 +377,7 @@ test('probe records six original sets, the separate investigation set and actual
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(62);
+  ).toBe(71);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -399,13 +401,13 @@ test('run reuses six original evaluators and the separate investigation evaluato
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(62);
+  expect(deps.generate).toHaveBeenCalledTimes(71);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
   ).toHaveLength(7);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(62);
+  ).toHaveLength(71);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',

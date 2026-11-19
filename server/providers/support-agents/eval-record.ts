@@ -91,6 +91,15 @@ export interface RecordOptions {
   readonly model: string | null;
   readonly runs: number;
   readonly minPass: number;
+  /** Who started it from the Evaluations page; absent for the command line and the startup evaluation. */
+  readonly startedById?: string | null;
+  /** The record's id; a page evaluation's is its job's, so the page can find the result. A new one by default. */
+  readonly id?: string;
+  /**
+   * Runs in one transaction with the record's write, just before it; throwing writes nothing. A page evaluation claims
+   * its job here, so a cancel and the result cannot both win.
+   */
+  readonly claim?: (connection: DatabaseConnection) => Promise<void>;
 }
 
 const percentOf = (rate: number) => Math.round(rate * 100);
@@ -117,14 +126,28 @@ export async function recordEvaluation<R extends CompletedReport>(
   const startedAt = new Date();
   const progress: EvalProgress = { outcomes: [] };
   const base = {
-    id: sortableId(),
+    id: options.id ?? sortableId(),
     evalSet: options.evalSet,
     environment: options.environment,
+    startedById: options.startedById ?? null,
     sourceCommit: options.sourceCommit,
     model: options.model,
     runs: options.runs,
     minPass: options.minPass,
     startedAt,
+  };
+  const write = async (values: Record<string, unknown>) => {
+    const insert = (target: DatabaseConnection) =>
+      target.query
+        .insertInto('supportEvalRuns')
+        .values({ ...base, ...values })
+        .execute();
+    const { claim } = options;
+    if (!claim) return void (await insert(connection));
+    await connection.transaction(async (transaction) => {
+      await claim(transaction);
+      await insert(transaction);
+    });
   };
   let report: R;
   try {
@@ -151,51 +174,43 @@ export async function recordEvaluation<R extends CompletedReport>(
         attempts,
       };
     });
-    await connection.query
-      .insertInto('supportEvalRuns')
-      .values({
-        ...base,
-        skillVersion: progress.metadata?.skillVersion ?? null,
-        skillHash: progress.metadata?.skillHash ?? null,
-        evalSetHash: progress.metadata?.evalSetHash ?? null,
-        cases: ids.length,
-        passOnce: null,
-        passAll: null,
-        passedGate: false,
-        status: 'unverified',
-        failureCode: code as (typeof EVAL_UNVERIFIED_CODES)[number],
-        finishedAt: new Date(),
-        outcomes: JSON.stringify(outcomes),
-      })
-      .execute();
+    await write({
+      skillVersion: progress.metadata?.skillVersion ?? null,
+      skillHash: progress.metadata?.skillHash ?? null,
+      evalSetHash: progress.metadata?.evalSetHash ?? null,
+      cases: ids.length,
+      passOnce: null,
+      passAll: null,
+      passedGate: false,
+      status: 'unverified',
+      failureCode: code,
+      finishedAt: new Date(),
+      outcomes: JSON.stringify(outcomes),
+    });
     throw error;
   }
   const passedGate = percentOf(report.passAll) >= options.minPass;
-  await connection.query
-    .insertInto('supportEvalRuns')
-    .values({
-      ...base,
-      skillVersion: report.skillVersion,
-      skillHash: report.skillHash,
-      evalSetHash: report.evalSetHash,
-      cases: report.cases,
-      passOnce: report.passOnce,
-      passAll: report.passAll,
-      passedGate,
-      status: passedGate ? 'passed' : 'belowGate',
-      failureCode: null,
-      finishedAt: new Date(),
-      outcomes: JSON.stringify(
-        report.outcomes.map(({ id, passed, runs, problems, attempts }) => ({
-          id,
-          passed,
-          runs,
-          problems,
-          attempts,
-        })),
-      ),
-    })
-    .execute();
+  await write({
+    skillVersion: report.skillVersion,
+    skillHash: report.skillHash,
+    evalSetHash: report.evalSetHash,
+    cases: report.cases,
+    passOnce: report.passOnce,
+    passAll: report.passAll,
+    passedGate,
+    status: passedGate ? 'passed' : 'belowGate',
+    failureCode: null,
+    finishedAt: new Date(),
+    outcomes: JSON.stringify(
+      report.outcomes.map(({ id, passed, runs, problems, attempts }) => ({
+        id,
+        passed,
+        runs,
+        problems,
+        attempts,
+      })),
+    ),
+  });
   return { report, passedGate };
 }
 

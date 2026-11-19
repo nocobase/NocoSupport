@@ -39,7 +39,8 @@ export function TriageActivity({
         </span>
       </span>
       <div className='min-w-0 flex-1 px-3'>
-        {/* The time runs on after the words, as an activity's does. */}
+        {/* The time runs on after the words, as an activity's does, and after it the way into how it got there. A
+            triage starts one way, as a ticket comes in, so the line does not say what started it. */}
         <p className='break-words'>
           {triageSentence(triage, t)}
           <RelativeTime
@@ -47,13 +48,11 @@ export function TriageActivity({
             full={format.fullDateTime(triage.at)}
             className='ml-2.5 whitespace-nowrap'
           />
+          <span aria-hidden='true' className='mx-1.5'>
+            ·
+          </span>
+          <AgentSource source={{}} target={{ runId: triage.runId }} />
         </p>
-        {/* What started it, and how it got there a click away. */}
-        <AgentSource
-          className='mt-0.5 flex'
-          source={triage}
-          target={{ runId: triage.runId }}
-        />
       </div>
     </div>
   );
@@ -190,12 +189,14 @@ export function TriageRecord({
             full={format.fullDateTime(first.at)}
             className='whitespace-nowrap'
           />
+          {/* Its process, on the same line. */}
+          {first.agentRunId ? (
+            <>
+              <span aria-hidden='true'>·</span>
+              <AgentSource source={{}} target={{ runId: first.agentRunId }} />
+            </>
+          ) : null}
         </p>
-        <AgentSource
-          className='mt-0.5 flex'
-          source={first}
-          target={first.agentRunId ? { runId: first.agentRunId } : null}
-        />
       </div>
     </div>
   );

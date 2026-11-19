@@ -22,12 +22,13 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { DeleteDialog } from '../delete-dialog.js';
-import { reasonOf, statusOf, violatedFields } from '../errors.js';
+import { reasonOf, refusedRepo, statusOf, violatedFields } from '../errors.js';
 import {
   type GithubRepository,
   useRememberedRepositories,
 } from './remembered-repositories.js';
 import { RepoField } from './repo-field.js';
+import { type AgentRepo, AgentReposField } from './agent-repos-field.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
@@ -47,6 +48,8 @@ interface GithubApp {
   readonly lastWebhookAt: string | null;
   readonly lastSyncAt: string | null;
   readonly lastError: string | null;
+  /** The repositories the agents may read, each with whether the token reads its contents. */
+  readonly agentRepos: readonly AgentRepo[];
   /** The demo dataset's connection, which plays GitHub with a made-up repository. */
   readonly demo: boolean;
 }
@@ -110,11 +113,15 @@ function AppForm({
   const format = useTicketFormat();
   const [token, setToken] = useState('');
   const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
+  const [agentRepos, setAgentRepos] = useState<readonly AgentRepo[]>(
+    app.agentRepos ?? [],
+  );
   const [disconnecting, setDisconnecting] = useState(false);
   const repoOptions = useRepoOptions(token.trim(), editable && app.configured);
   const [errors, setErrors] = useState<{
     token?: string;
     repo?: string;
+    agentRepos?: string;
     root?: string;
   }>({});
   const [busy, setBusy] = useState(false);
@@ -133,11 +140,13 @@ function AppForm({
         json: {
           ...(token ? { token } : {}),
           defaultRepo: defaultRepo.trim() || null,
+          agentRepos: agentRepos.map((repo) => repo.fullName),
         },
       });
       setToken('');
       // As GitHub spells it, which may differ from what was typed.
       setDefaultRepo(saved.data.defaultRepo ?? '');
+      setAgentRepos(saved.data.agentRepos ?? []);
       toaster.show({ type: 'success', title: t('github.saved') });
       onSaved();
     } catch (failure: unknown) {
@@ -149,6 +158,14 @@ function AppForm({
         setErrors({ repo: t('github.repoNotFound') });
       else if (reason === 'GITHUB_REPO_NO_ISSUES')
         setErrors({ repo: t('github.repoNoIssues') });
+      else if (reason === 'GITHUB_AGENT_REPO_NOT_FOUND')
+        setErrors({
+          agentRepos: t('github.agentRepoNotFound', {
+            name: refusedRepo(failure),
+          }),
+        });
+      else if (violatedFields(failure).includes('agentRepos'))
+        setErrors({ agentRepos: t('github.repoInvalid') });
       else if (violatedFields(failure).includes('defaultRepo'))
         setErrors({ repo: t('github.repoInvalid') });
       else
@@ -251,6 +268,26 @@ function AppForm({
             {/* What it is for is in its label: only a refusal goes under it. */}
             {errors.repo ? (
               <FieldError errors={[{ message: errors.repo }]} />
+            ) : null}
+          </Field>
+          <Field data-invalid={Boolean(errors.agentRepos)}>
+            <FieldLabel htmlFor={`${FORM_ID}-agent-repos`}>
+              {t('github.agentRepos')}
+            </FieldLabel>
+            <FieldDescription>{t('github.agentReposHint')}</FieldDescription>
+            <AgentReposField
+              id={`${FORM_ID}-agent-repos`}
+              disabled={!editable}
+              invalid={Boolean(errors.agentRepos)}
+              value={agentRepos}
+              options={repoOptions}
+              onChange={(value) => {
+                setAgentRepos(value);
+                if (errors.agentRepos) setErrors({});
+              }}
+            />
+            {errors.agentRepos ? (
+              <FieldError errors={[{ message: errors.agentRepos }]} />
             ) : null}
           </Field>
           {errors.root ? (

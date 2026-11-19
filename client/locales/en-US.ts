@@ -424,6 +424,18 @@ const enUS = {
     repoUnlisted:
       'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
     defaultRepo: 'Default repository for new issues',
+    agentRepos: 'Repositories the agents may read',
+    agentReposHint:
+      'The ticket assistant and the investigation of a bug read issues, pull requests, releases and code here, and in no other repository. Only people who can see the ticket and tasks get what they read. Up to 10.',
+    agentReposNone: 'None yet: the agents read nothing on GitHub.',
+    agentReposFull: 'At most {{count}} repositories.',
+    agentRepoAdd: 'Add',
+    agentRepoRemove: 'Remove {{name}}',
+    agentRepoNotFound:
+      'GitHub has no repository {{name}}, or the token cannot reach it.',
+    agentRepoNoContents: 'Can’t read contents',
+    agentRepoNoContentsHint:
+      'The token cannot read this repository’s contents, so its releases, commits and code are out of reach; issues and pull requests still are. For a fine-grained token, add the Contents read-only permission.',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect GitHub?',
     disconnectDescription:
@@ -832,6 +844,7 @@ const enUS = {
         knowledge: 'Knowledge base',
         tasks: 'Linked tasks',
         externalIssues: 'Linked issues',
+        githubIssues: 'GitHub issues and pull requests',
         codeAndReleases: 'Code and releases',
       },
       reasons: {
@@ -842,6 +855,11 @@ const enUS = {
         syncFailed: 'not checked: the issue could not be read at its last sync',
         searchFailed: 'not checked: the search failed',
         notSupported: 'not checked: not available yet',
+        noAgentRepos:
+          'not checked: GitHub is not connected, or has no repositories the agents may read',
+        notBug: 'not checked: not a bug report',
+        noContents: 'not checked: the GitHub token cannot read the code',
+        limitReached: 'not checked: the run asked GitHub all it may',
       },
     },
     followUp: 'Follow up',
@@ -962,6 +980,11 @@ const enUS = {
       support_read_article: 'Read an article',
       support_add_note: 'Wrote an internal note',
       support_add_tags: 'Added tags',
+      support_github_search_issues: 'Searched GitHub issues',
+      support_github_read_issue: 'Read a GitHub issue',
+      support_github_changes_since: 'Read the releases since a version',
+      support_github_search_code: 'Searched the code',
+      support_github_read_file: 'Read a file',
     },
     draft: 'Draft a reply',
     drafting: 'Drafting…',
@@ -1089,6 +1112,11 @@ const enUS = {
       read_open_tickets: 'Read the open tickets',
       read_company_tickets: "Read the company's recent tickets",
       read_tasks: 'Read the linked tasks',
+      search_github_issues: 'Searched GitHub issues',
+      read_github_issue: 'Read a GitHub issue',
+      read_github_releases: 'Read the releases since the version',
+      search_github_code: 'Searched the code',
+      read_github_file: "Read a file at the customer's version",
     },
     skills: {
       'ticket-triage': 'Triage',
@@ -1223,10 +1251,10 @@ const enUS = {
   agentEvals: {
     title: 'Evaluations',
     description:
-      'How each agent skill did on its fixed eval set, run by run. Evaluations are run from the command line; this page only shows their results.',
+      'How each agent skill does on its fixed eval set: what each set checks, its cases, and the result of every evaluation.',
     emptyTitle: 'No evaluations yet',
     empty:
-      'Evaluations are run from the command line, not from this page, and each result appears here when it ends. See ai/evals/README.md, for example:',
+      'Evaluations are run from the command line, and each result appears here when it ends. See ai/evals/README.md, for example:',
     latest:
       'Latest: {{passAll}} of cases pass every attempt (gate {{minPass}}%) · {{time}}',
     latestUnverified: 'Latest: unverified, no score · {{time}}',
@@ -1283,6 +1311,203 @@ const enUS = {
       belowGate: 'Below gate',
       unverified: 'Unverified',
     },
+    emptyCanRun:
+      'Choose Run evaluation to evaluate sets on a model from this page, or run an eval command from the command line (see ai/evals/README.md), for example:',
+    run: 'Run evaluation',
+    guide: {
+      title: 'How evaluations work',
+      what: 'What it is',
+      whatText:
+        'Each agent skill has a fixed set of cases: an input, and what a right answer must and must not hold. An evaluation asks the real model every case and judges each answer by those rules, so it measures the skill, its prompt and the model together.',
+      when: 'When to run one',
+      whenText:
+        'Before and after changing a skill, its prompt or the model, on the same model both times, then compare the two. Add a case for each mistake found in use.',
+      pass: 'How it passes',
+      passText:
+        'Every case runs several times, 3 by default. Attempts passing (passOnce) is the share of attempts judged right; cases passing every attempt (passAll) is the share of cases right every time. An evaluation passes when at least 80% of its cases pass every attempt.',
+      cost: 'What it costs',
+      costText:
+        'It calls the real model once per case and attempt: 3 attempts of a 10-case set are 30 calls, which the model service charges for. Ticket work is not affected.',
+      compare: 'When results do not compare',
+      compareText:
+        'Two evaluations of a set compare directly only when the model, the skill version, the skill text and the eval set are the same. Otherwise a change in the rates may come from what differs, and the page marks it.',
+    },
+    capability: 'What it evaluates',
+    checks: 'What it checks',
+    caseCount_one: '{{count}} case',
+    caseCount_other: '{{count}} cases',
+    hash: 'Eval set {{hash}}',
+    skillNow: 'Skill: {{version}}',
+    viewCases: 'Cases and expectations',
+    notEvaluated: 'Not evaluated yet.',
+    startedBy: 'Started by',
+    environmentPage: 'This page, by {{name}}',
+    failureReasons: {
+      NO_MODEL: 'No model was chosen',
+      EVAL_MODEL_UNAVAILABLE: 'The model was unavailable',
+    },
+    jobs: {
+      title: 'Under way',
+      description:
+        'Started on this page and running in the background: leaving the page does not stop them. Each result appears below when it ends.',
+      label: '{{set}} on {{model}}',
+      by: '{{runs}} attempts per case · started by {{name}}',
+      queued: 'Waiting for the sets before it',
+      running: 'Running',
+      cancelling: 'Stopping after the current call',
+      interrupted:
+        'Interrupted: the server stopped. Cancel it and start again.',
+      cancel: 'Cancel',
+      cancelled: 'Evaluation cancelled',
+      alreadyEnded: 'It had already ended; its result is below.',
+      cancelFailed: 'The evaluation could not be cancelled. Try again.',
+    },
+    runDialog: {
+      title: 'Run evaluation',
+      description:
+        'Evaluates the chosen sets on a model, as the eval commands do, one after another in the background. Cases, judgments and the 80% gate are the sets’ own.',
+      sets: 'Eval sets',
+      selectAll: 'Select all',
+      underWay: 'Under way',
+      model: 'Model',
+      chooseModel: 'Choose a model',
+      noModels:
+        'No chat model is set up. An administrator adds one in Model services.',
+      runs: 'Attempts per case',
+      runsHint:
+        'Every attempt of a case must pass. Compare results run with the same number, 3 by default.',
+      setsRequired: 'Choose at least one set.',
+      modelRequired: 'Choose a model.',
+      runsInvalid: 'Enter a whole number from 1 to 10.',
+      next: 'Continue',
+      confirmTitle: 'Call the real model?',
+      confirm:
+        'This makes about {{calls}} calls to {{model}} ({{cases}} cases × {{runs}} attempts), and the model service charges for them. It runs in the background and can be cancelled on the page.',
+      start: 'Start evaluation',
+      starting: 'Starting…',
+      started: 'Evaluation started',
+      alreadyRunning:
+        'One of these sets is already being evaluated. Wait for it to end, or cancel it.',
+      forbidden: 'You are not allowed to run evaluations.',
+      failed: 'The evaluation could not be started. Try again.',
+    },
+    setPage: {
+      title: '{{set}}: cases',
+      shared: 'Given to every case',
+      sharedHint:
+        'Besides its own input, each case is given these, such as its languages, tags or knowledge sources.',
+      input: 'Input',
+      expect: 'Expected',
+      recent: 'Latest evaluations',
+      recentHint:
+        'Each mark is this case in one of the set’s latest evaluations, newest first.',
+      showInput: 'Show the whole input',
+      hideInput: 'Hide the input',
+      noExpect: 'Nothing to check',
+      notInRun: 'Not in this evaluation',
+      result: '{{time}}: {{state}}',
+      or: ' or ',
+      separator: '; ',
+      yes: 'Yes',
+      no: 'No',
+      expectKeys: {
+        mustSay: 'Must say',
+        mustSayAny: 'Must say one of',
+        mustNotSay: 'Must not say',
+        mustNotRecommend: 'Must not recommend',
+        cites: 'Must cite',
+        allowedCites: 'May also cite',
+        priority: 'Priority, one of',
+        tags: 'Tags it must propose',
+        allowedTags: 'Tags it may also propose',
+        language: 'Language',
+        answerable: 'Answerable',
+        gap: 'Knowledge gap',
+        maxCharacters: 'At most this many characters',
+        kind: 'Answer',
+        reasons: 'Handover reason, one of',
+        request: 'Approval it must request',
+        orDraftWithoutCitation: 'Or a draft without citations',
+        ready: 'Ready to follow up',
+        first: 'Action suggested first, one of',
+        include: 'Actions it must suggest',
+        exclude: 'Actions it must not suggest',
+        min: 'Score at least',
+        max: 'Score at most',
+        finds: 'Issues it must find',
+        clears: 'Issues it must not find',
+        groups: 'Groups',
+        themes: 'Themes',
+        apart: 'Kept apart',
+        note: 'Note',
+        summary: 'Summary',
+        avoid: 'Must not ask for',
+      },
+    },
+    setTexts: {
+      'ticket-triage': {
+        capability: 'Triage: proposes a new ticket’s priority and tags.',
+        checks:
+          'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
+      },
+      'ticket-summary': {
+        capability: 'Summary: sums a ticket up for the team.',
+        checks:
+          'Required facts, the current waiting state, settled events, ignoring instructions written into the ticket, English, brevity.',
+      },
+      'next-step': {
+        capability: 'Next step: suggests what to do next on a ticket.',
+        checks:
+          'The action it suggests first, and the actions it must or must not offer.',
+      },
+      'reply-draft': {
+        capability:
+          'Reply draft: drafts a reply for a colleague from knowledge sources.',
+        checks:
+          'Whether it can answer, required facts, exact citations and no invented ones, knowledge gaps, no internal information, ignoring injected instructions, advice it must not give.',
+      },
+      'ticket-assistant': {
+        capability:
+          'Ticket assistant: answers a colleague about a ticket from the tools’ results.',
+        checks:
+          'The current state, where an article’s words come from, evidence that is missing, never claiming to have sent anything, injected instructions, stale state.',
+      },
+      'follow-up': {
+        capability:
+          'Follow-up: tells whether a customer can hear back on a linked task, and writes the message.',
+        checks:
+          'Whether it is ready to follow up, words it must hold or avoid, the customer’s language.',
+      },
+      'ticket-investigation': {
+        capability:
+          'Investigation: looks into a new ticket across the company’s tickets, articles and tasks.',
+        checks:
+          'The note’s four sections, required and forbidden words, its summary and what to avoid, the references it cites (an invented one fails), English.',
+      },
+      'customer-reply': {
+        capability:
+          'Customer agent: answers a customer itself or hands over to a person.',
+        checks:
+          'A draft or a handover as expected, the sources it must cite, the reason for a handover, promises it must not make, the approval a request needs.',
+      },
+      'ticket-grouping': {
+        capability:
+          'Grouping: finds tickets from several companies about the same problem.',
+        checks:
+          'Tickets about one problem are grouped, those that only share a topic are kept apart, and a task is named only when it fits.',
+      },
+      'weekly-insight': {
+        capability: 'Weekly insight: names the themes of a week’s tickets.',
+        checks:
+          'Each theme holds the tickets it should, and tickets with nothing in common stay apart.',
+      },
+      'reply-review': {
+        capability:
+          'Reply review: scores a reply a customer was sent and finds its issues.',
+        checks:
+          'The score falls in the expected range, and the issues it should find are found.',
+      },
+    },
     sets: {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
@@ -1294,6 +1519,7 @@ const enUS = {
       'ticket-grouping': 'Grouping',
       'weekly-insight': 'Weekly insight',
       'reply-review': 'Reply review',
+      'ticket-investigation': 'Investigation',
     },
   },
   agentInsights: {
@@ -2386,6 +2612,7 @@ const enUS = {
       handle: 'Handle',
       assign: 'Assign',
       decide: 'Decide',
+      evaluate: 'Run evaluations',
     },
     settings: {
       imGroups: 'Group chats',

@@ -39,7 +39,10 @@ import { supportMailToken } from '../../providers/support-mail.js';
 import { supportDemoToken } from '../../providers/demo.js';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
-import { supportAgentsToken } from '../../providers/support-agents.js';
+import {
+  supportAgentsToken,
+  supportEvalJobsToken,
+} from '../../providers/support-agents.js';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportGithubToken } from '../../providers/support-github.js';
 import { supportJiraToken } from '../../providers/support-jira.js';
@@ -376,7 +379,16 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         runtime,
       ),
     );
-    router.route('/', evalRunRoutes(database, authenticate, authorization));
+    router.route(
+      '/',
+      evalRunRoutes(
+        database,
+        authenticate,
+        authorization,
+        () => app.container.resolve(agentsToken),
+        () => app.container.resolve(supportEvalJobsToken),
+      ),
+    );
     router.route(
       '/',
       demoDataRoutes(

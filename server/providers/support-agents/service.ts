@@ -90,7 +90,21 @@ import {
   investigationMaterial,
   investigationRequest,
   parseInvestigation,
+  type SourceCheck,
 } from './investigation.js';
+import {
+  gatherGithub,
+  githubSkipped,
+  investigationQueryRequest,
+  parseInvestigationQueries,
+  type GithubMaterial,
+} from './investigation-github.js';
+import {
+  CallBudget,
+  GithubAgentRefusal,
+  INVESTIGATION_GITHUB_CALLS,
+} from '../support-github/agent-reader.js';
+import type { SupportGithubService } from '../support-github/service.js';
 import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import {
   readSkill,
@@ -182,6 +196,20 @@ class TicketChanged extends Error {
   readonly code = 'ticketChanged';
 }
 
+/** The names of the tags on a ticket, which help tell whether it reports a bug. */
+async function ticketTagNames(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<string[]> {
+  const rows = await connection.query
+    .selectFrom('ticketTags')
+    .innerJoin('tags', 'tags.id', 'ticketTags.tagId')
+    .select('tags.name as name')
+    .where('ticketTags.ticketId', '=', ticketId)
+    .execute();
+  return rows.map((row) => str(row.name)).filter(Boolean);
+}
+
 /** Whoever a run reads as may not see its ticket: asking again would not change that. */
 class ReaderCannotSee extends Error {
   readonly code = 'noAccess';
@@ -221,6 +249,9 @@ export class SupportAgentService {
       undefined,
     /** The application's base path, for the links an investigation's note gives to tickets and tasks. */
     private readonly basePath: () => string = () => '',
+    /** GitHub, which an investigation of a bug reads through the agents' reader; absent, it is not read. */
+    private readonly github: () => SupportGithubService | undefined = () =>
+      undefined,
   ) {}
 
   /** The version of a skill a run would follow now, to tell what an older one wrote. */
@@ -1041,7 +1072,7 @@ export class SupportAgentService {
       );
       if (!subject) return null;
       readEntries(subject.traceEntries, subject.traceEntryCharacters);
-      const material = await investigationMaterial(
+      let material = await investigationMaterial(
         this.root(),
         ticketId,
         authz,
@@ -1062,14 +1093,28 @@ export class SupportAgentService {
           'read_tasks',
           material.tasks.map((task) => ({ type: 'task', id: task.id })),
         );
+      // With repositories the agents may read, the first call also says whether this is a bug and what to ask GitHub;
+      // without, it is asked as before.
+      const github = this.github();
+      const reader = github?.agentReader();
+      const repos = reader ? await reader.repos() : [];
       const looked = await this.gateway().generate({
-        ...queryRequest(subject.ticket, background),
+        ...(repos.length
+          ? investigationQueryRequest(
+              subject.ticket,
+              await ticketTagNames(this.root(), ticketId),
+              background,
+            )
+          : queryRequest(subject.ticket, background)),
         model,
         source: 'nocosupport.investigation',
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
-      const queries = parseQueries(looked.text);
+      const asked = repos.length
+        ? parseInvestigationQueries(looked.text)
+        : { queries: parseQueries(looked.text), github: null };
+      const { queries } = asked;
       // A search that fails is a source not checked, said in the note, not a failed investigation.
       let searchFailed = false;
       const sources = await this.linked(
@@ -1084,10 +1129,52 @@ export class SupportAgentService {
           return [];
         }),
       );
-      const checks = finishChecks(material.checks, {
-        failed: searchFailed,
-        found: sources.length,
-      });
+      // GitHub only for a bug, as the same person, within the run's limit (`investigation-github.ts`).
+      let githubMaterial: GithubMaterial | null = null;
+      let githubChecks: readonly SourceCheck[] = githubSkipped('noAgentRepos');
+      if (github && reader && repos.length && asked.github) {
+        if (!asked.github.bug) githubChecks = githubSkipped('notBug');
+        else
+          try {
+            const session = await reader.open(
+              authz,
+              ticketId,
+              new CallBudget(INVESTIGATION_GITHUB_CALLS),
+            );
+            githubMaterial = await gatherGithub(
+              session,
+              asked.github,
+              str((JSON.parse(subject.ticket) as { title?: unknown }).title),
+              github.webUrl,
+              (step) => {
+                const read = traceRead(
+                  trace,
+                  step.tool,
+                  [],
+                  step.q ? { q: step.q } : undefined,
+                );
+                if (step.failureCode) {
+                  read.status = 'failed';
+                  read.failureCode = step.failureCode;
+                }
+              },
+            );
+            githubChecks = githubMaterial.checks;
+          } catch (error) {
+            githubChecks = githubSkipped(
+              error instanceof GithubAgentRefusal &&
+                error.code === 'GITHUB_NOT_CONNECTED'
+                ? 'noAgentRepos'
+                : 'noAccess',
+            );
+          }
+      }
+      const checks = finishChecks(
+        material.checks,
+        { failed: searchFailed, found: sources.length },
+        githubChecks,
+      );
+      material = { ...material, github: githubMaterial };
       const items = investigationItems(material, sources, this.basePath());
       return {
         ...investigationRequest(

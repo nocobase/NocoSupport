@@ -332,18 +332,17 @@ const proposed: Triage = {
   ],
 };
 
-it('records a triage on the timeline with what started it and its process a click away, deciding nothing there', async () => {
+it('records a triage on the timeline with its process a click away, without a word of what started it, deciding nothing there', async () => {
   renderSupport(<TriageActivity triage={proposed} format={format} />, {
     api: vi.fn(() => ({ data: {} })),
     grants: {},
   });
   // What it proposed and that it still waits; it is decided on the assistant panel.
   expect(await screen.findByText(/AI triage/u)).toBeTruthy();
-  expect(screen.getByText(source.customerMessage)).toBeTruthy();
+  // A triage starts one way, so the line does not say what started it: that is in its process.
+  expect(screen.queryByText(source.customerMessage)).toBeNull();
   expect(
-    screen
-      .getByRole('link', { name: `${source.view}: ${source.customerMessage}` })
-      .getAttribute('href'),
+    screen.getByRole('link', { name: source.view }).getAttribute('href'),
   ).toContain('agent-runs/run-2');
   expect(
     screen.queryByRole('button', {
@@ -355,7 +354,7 @@ it('records a triage on the timeline with what started it and its process a clic
   ).toBeNull();
 });
 
-it('tells what a triage set as one line, tags and priority together, with what started it and its process', async () => {
+it('tells what a triage set as one line, tags and priority together, with its process a click away', async () => {
   const entry = (id: string, action: string, changes: unknown) =>
     ({
       id,
@@ -405,10 +404,10 @@ it('tells what a triage set as one line, tags and priority together, with what s
   );
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
+  expect(screen.queryByText(source.ticketCreated)).toBeNull();
+  // The way into its process is on the line itself, after the time, not on a row of its own.
   expect(
-    screen
-      .getByRole('link', { name: `${source.view}: ${source.ticketCreated}` })
-      .getAttribute('href'),
+    within(line).getByRole('link', { name: source.view }).getAttribute('href'),
   ).toContain('agent-runs/run-9');
   // Why is in its process, a click away: the line itself stays one line.
   expect(screen.queryByText(enUS.ticketAgent.triage.reason)).toBeNull();
@@ -497,7 +496,9 @@ it("draws a person's change of tags or priority with their badges, in the senten
 it('concludes a triage with what it set, tags and priority as badges, its reason apart, and names a ticket it read by number', async () => {
   const triaged = {
     ...queuedRun,
-    instruction: { ...queuedRun.instruction, skill: 'ticket-triage' },
+    // What it was comes with the run itself, so one kept from before processes were recorded is titled too.
+    capability: 'triage',
+    instruction: null,
     steps: [
       {
         seq: 1,

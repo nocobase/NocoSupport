@@ -1010,6 +1010,28 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     'priorityChanged',
     'tagsChanged',
   ]);
+  // Its process is kept as a real run's is, so the drawer shows how it got there and not only what it concluded:
+  // the skill it followed, the ticket it read, and the timeline, which held nothing of the customer's yet.
+  const triageProcess = (
+    await send(
+      demoLead,
+      'GET',
+      `/tickets/${triagedRow.id}/agentRuns/${triages.body.data[0].runId}`,
+    )
+  ).body.data;
+  expect(triageProcess).toMatchObject({
+    capability: 'triage',
+    legacy: false,
+    instruction: { skill: 'ticket-triage', skillVersion: 'v1' },
+    steps: [
+      {
+        tool: 'read_ticket',
+        status: 'completed',
+        refs: [{ type: 'ticket', id: triagedRow.id }],
+      },
+      { tool: 'read_timeline', status: 'completed', refs: [] },
+    ],
+  });
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(
     demoLead,

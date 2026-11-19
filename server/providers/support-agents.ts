@@ -15,13 +15,19 @@ import {
   ASSISTANT_SOURCE,
   configureAssistant,
 } from './support-agents/assistant.js';
+import { supportGithubToken } from './support-github.js';
 import { supportMailToken } from './support-mail.js';
 import { ImChannelService } from './support-im/service.js';
 import { SupportAgentService } from './support-agents/service.js';
+import { EvalJobs } from './support-agents/eval-jobs.js';
 import { provisionSkills } from './support-agents/skills.js';
 
 export const supportAgentsToken =
   createServiceToken<SupportAgentService>('app/support-agents');
+/** The evaluations started from the Evaluations page, queued and running (`support-agents/eval-jobs.ts`). */
+export const supportEvalJobsToken = createServiceToken<EvalJobs>(
+  'app/support-eval-jobs',
+);
 
 const DRAIN_EVERY_MS = 10_000;
 const GROUP_CHECK_EVERY_MS = 5 * 60_000;
@@ -45,6 +51,16 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           () => this.app.container.resolve(agentsToken).skills,
           () => this.app.container.resolve(authorizationToken),
           () => this.app.publicBasePath,
+          () => this.app.container.resolve(supportGithubToken),
+        ),
+    );
+    this.app.container.singleton(
+      supportEvalJobsToken,
+      () =>
+        new EvalJobs(
+          this.app.container.resolve(databaseManagerToken),
+          () => this.app.container.resolve(agentsToken),
+          this.app.container.resolve(loggingToken).getLogger('support-evals'),
         ),
     );
   }
@@ -61,6 +77,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       container.resolve(databaseManagerToken),
       () => container.resolve(knowledgeToken),
       () => agents.skills,
+      () => container.resolve(supportGithubToken),
     );
     // An acknowledgement goes in the text kept for the customer's language, found here (the mail depends on nothing
     // here).

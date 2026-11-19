@@ -51,6 +51,10 @@ const Step = z.object({
 const Process = z.object({
   id: z.string(),
   status: z.string(),
+  capability: z.string().nullable().meta({
+    description:
+      'What kind of work a queued run did, such as `triage`; null for an answer of the ticket assistant.',
+  }),
   trigger: z.string().nullable(),
   triggerInferred: z.boolean(),
   authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -344,6 +348,7 @@ export function agentProcessRoutes(deps: {
         data: {
           id: runId,
           status: str(run.status),
+          capability: str(run.capability),
           trigger:
             str(run.trigger) ||
             (['summary', 'draft', 'nextStep', 'translateReply'].includes(
@@ -436,6 +441,7 @@ export function agentProcessRoutes(deps: {
               data: {
                 id: executionId,
                 status: 'running',
+                capability: null,
                 trigger: 'person',
                 triggerInferred: false,
                 authorizedBy:
@@ -463,6 +469,7 @@ export function agentProcessRoutes(deps: {
           data: {
             id: executionId,
             status: execution.status,
+            capability: null,
             trigger: 'person',
             triggerInferred: false,
             authorizedBy:

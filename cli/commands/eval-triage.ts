@@ -1,5 +1,5 @@
 import { TicketEvalCommand, ticketEvalFlags } from './lib/ticket-eval.js';
-import { triageEval } from '../../server/providers/support-agents/eval-definitions.js';
+import { triageSet } from '../../server/providers/support-agents/eval-sets.js';
 
 export default class EvalTriage extends TicketEvalCommand {
   static override summary = 'Check triage against its eval set on a real model';
@@ -9,6 +9,6 @@ export default class EvalTriage extends TicketEvalCommand {
   static override flags = ticketEvalFlags;
   override async run() {
     const { flags } = await this.parse(EvalTriage);
-    return this.evaluate(flags, triageEval);
+    return this.evaluate(flags, triageSet);
   }
 }

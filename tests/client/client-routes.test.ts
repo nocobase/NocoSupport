@@ -325,8 +325,10 @@ describe('app client routes', () => {
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
-      // The evaluations and one evaluation over them, read only.
+      // The evaluations, a set's cases and one evaluation over them; starting one takes the Agent settings' evaluate.
       { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvalSet', authorizedAs: null },
       { name: 'agentEval', authorizedAs: null },
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },

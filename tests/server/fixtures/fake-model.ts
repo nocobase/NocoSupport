@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 /** What the model does with the next requests. */
 export type FakeModelAnswer =
   | { readonly text: string; readonly hold?: Promise<void> }
-  | { readonly status: number }
+  | { readonly status: number; readonly hold?: Promise<void> }
   | { readonly tool: string; readonly args: Record<string, unknown> };
 
 interface StreamingRequest {

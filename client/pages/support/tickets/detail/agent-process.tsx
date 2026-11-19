@@ -46,6 +46,8 @@ export interface AgentProcess {
   readonly id: string;
   /** A queued run's (`queued`, `running`, `succeeded`, `failed`, `skipped`) or an assistant answer's (`running`, `completed`, `failed`, `cancelled`). */
   readonly status: string;
+  /** What kind of work a queued run did; null for an answer of the ticket assistant. */
+  readonly capability?: string | null;
   readonly trigger: string | null;
   readonly triggerInferred: boolean;
   readonly authorizedBy: Named | null;
@@ -91,6 +93,11 @@ const QUEUED_TOOLS = [
   'read_open_tickets',
   'read_company_tickets',
   'read_tasks',
+  'search_github_issues',
+  'read_github_issue',
+  'read_github_releases',
+  'search_github_code',
+  'read_github_file',
 ] as const;
 const ASSISTANT_TOOLS = [
   'support_get_ticket',
@@ -99,6 +106,11 @@ const ASSISTANT_TOOLS = [
   'support_read_article',
   'support_add_note',
   'support_add_tags',
+  'support_github_search_issues',
+  'support_github_read_issue',
+  'support_github_changes_since',
+  'support_github_search_code',
+  'support_github_read_file',
 ] as const;
 
 const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {
@@ -111,11 +123,8 @@ const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {
   cancelled: 'neutral',
 };
 
-/** The skills whose work the timeline signs with a name of its own, by that name's key. */
-const TIMELINE_NAMES: Record<string, string> = {
-  'ticket-triage': 'triage',
-  'ticket-investigation': 'investigation',
-};
+/** The work the timeline signs with a name of its own, by the run's capability. */
+const TIMELINE_NAMES = ['triage', 'investigation'];
 
 /**
  * Routes `agent-runs/:runId` and `agent-executions/:executionId` under a ticket: how an agent's output came about, in a
@@ -135,12 +144,14 @@ export default function AgentProcessDrawer(): ReactElement {
   const ran =
     process?.instruction?.skill ??
     (executionId ? 'ticket-assistant' : undefined);
-  // What the timeline calls by a name of its own goes by that name here too.
-  const skill = !ran
-    ? undefined
-    : ran in TIMELINE_NAMES
-      ? t(`tickets.timeline.agents.${TIMELINE_NAMES[ran]}`)
-      : skillName(ran, t);
+  // What the timeline calls by a name of its own goes by that name here too, and a run kept from before processes were
+  // recorded, which names no skill, still says what it was.
+  const skill =
+    process?.capability && TIMELINE_NAMES.includes(process.capability)
+      ? t(`tickets.timeline.agents.${process.capability}`)
+      : ran
+        ? skillName(ran, t)
+        : undefined;
   return (
     <RouteDrawer
       // One line names what ran: the capability is the subject, not a caption a row below the title.

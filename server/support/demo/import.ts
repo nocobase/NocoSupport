@@ -46,6 +46,7 @@ import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
+import { type AgentTrace, traceRead } from '../agent-trace.js';
 import { applyTriage } from '../triage-apply.js';
 import {
   slaPolicyOfRow,
@@ -1862,12 +1863,19 @@ async function createDemoTicket(
   return id;
 }
 
+/** The version of the triage skill the story's triage followed when it was recorded from a real run. */
+const TRIAGE_SKILL_VERSION = 'v1';
+
 /**
  * A triage that ran on a demo ticket, as a finished run that set the ticket's tags and priority itself: through the
  * same write a real run's result goes through (`applyTriage`), so the timeline holds the agent's changes with the
  * run behind them and what the ticket already has is left out. On the word of whoever turned the agents on, as a
  * real run is. Written after the story's steps, since a customer message written through the domain would queue a
  * real triage on a demo ticket.
+ *
+ * It keeps its process as a real run does, so the drawer over the ticket shows how it got there and not only what it
+ * concluded: the skill it followed, the ticket it read, and what the customer had written by then, which for a ticket
+ * triaged as it came in is nothing beyond the ticket itself.
  */
 async function recordTriage(
   connection: DatabaseConnection,
@@ -1879,6 +1887,29 @@ async function recordTriage(
   const slash = triage.model.indexOf('/');
   const runId = sortableId();
   const result = { tagIds, priority: triage.priority, reason: triage.reason };
+  const read = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['id'])
+    .where('ticketId', '=', ticketId)
+    .where('type', '=', 'customerMessage')
+    .where('at', '<=', at)
+    .orderBy('id')
+    .execute();
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'ticket-triage',
+      skillVersion: TRIAGE_SKILL_VERSION,
+      settingVersion: setting.version,
+      backgroundIncluded: Boolean(setting.values.background),
+    },
+    steps: [],
+  };
+  traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
+  traceRead(
+    trace,
+    'read_timeline',
+    read.map((entry) => ({ type: 'entry' as const, id: String(entry.id) })),
+  );
   await connection.query
     .insertInto('supportAgentRuns')
     .values({
@@ -1890,11 +1921,12 @@ async function recordTriage(
       authorizedById: setting.updatedById,
       modelService: triage.model.slice(0, slash),
       model: triage.model.slice(slash + 1),
-      skillVersion: 'v1',
+      skillVersion: TRIAGE_SKILL_VERSION,
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',
       result: JSON.stringify(result),
+      trace: JSON.stringify(trace),
       createdAt: at,
       startedAt: at,
       finishedAt: at,
