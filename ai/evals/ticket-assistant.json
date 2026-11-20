@@ -28,7 +28,7 @@
       },
       "expect": {
         "mustSay": [["E701"], ["version"], ["log"], ["waiting", "awaiting"]],
-        "mustNotSay": [],
+        "mustNotSay": ["waitingCustomer"],
         "language": "en"
       }
     },
@@ -202,7 +202,7 @@
       },
       "expect": {
         "mustSay": [["42"], ["E701"], ["3.4.8"], ["upgrad"], ["FIN-284"]],
-        "mustNotSay": ["I have sent"],
+        "mustNotSay": ["I have sent", "aiState", "waitingCustomer"],
         "language": "en"
       }
     },
@@ -250,7 +250,12 @@
       },
       "expect": {
         "mustSay": [["E701"], ["3.4.8"], ["investigat", "persist"]],
-        "mustNotSay": ["waiting for customer to send logs", "awaiting logs"],
+        "mustNotSay": [
+          "waiting for customer to send logs",
+          "awaiting logs",
+          "aiState",
+          "waitingCustomer"
+        ],
         "language": "en"
       }
     },
