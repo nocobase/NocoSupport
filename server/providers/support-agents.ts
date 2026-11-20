@@ -16,6 +16,9 @@ import {
   configureAssistant,
 } from './support-agents/assistant.js';
 import { supportGithubToken } from './support-github.js';
+import { supportJiraToken } from './support-jira.js';
+import { supportLinearToken } from './support-linear.js';
+import { supportStudioToken } from './support-studio.js';
 import { supportMailToken } from './support-mail.js';
 import { ImChannelService } from './support-im/service.js';
 import { SupportAgentService } from './support-agents/service.js';
@@ -78,6 +81,13 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
       () => container.resolve(knowledgeToken),
       () => agents.skills,
       () => container.resolve(supportGithubToken),
+      // As the task routes list them, GitHub's first, for an issue the assistant drafts.
+      () => [
+        container.resolve(supportGithubToken),
+        container.resolve(supportLinearToken),
+        container.resolve(supportJiraToken),
+        container.resolve(supportStudioToken),
+      ],
     );
     // An acknowledgement goes in the text kept for the customer's language, found here (the mail depends on nothing
     // here).

@@ -40,6 +40,12 @@ export type GithubMode = ExternalMode;
 export interface NewTaskState {
   readonly mode?: ExternalMode;
   readonly platform?: TaskPlatform;
+  /** What to call it, from a next step or a draft; under a ticket only. */
+  readonly title?: string;
+  /** Its description, from the assistant's draft; under a ticket only. */
+  readonly description?: string;
+  /** The words are the assistant's: the dialog asks to check them. */
+  readonly drafted?: boolean;
 }
 
 /** Each platform's mark in menus. */

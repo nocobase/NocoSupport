@@ -719,6 +719,7 @@ function TicketPageContent({
                           box: (close) => (
                             <TicketAssistantBox
                               ticketId={ticket.id}
+                              canHandle
                               onChanged={refreshAll}
                               onClose={close}
                               followUp={followUp}

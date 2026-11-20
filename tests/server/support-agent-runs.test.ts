@@ -1347,6 +1347,7 @@ test('a colleague talks to the assistant about a ticket, in a conversation only 
       'support_add_note',
       'support_add_tags',
       'support_company_tickets',
+      'support_draft_task',
       'support_get_ticket',
       'support_read_article',
       'support_search_knowledge',
