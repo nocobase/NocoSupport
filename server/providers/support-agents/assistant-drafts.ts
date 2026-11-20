@@ -12,22 +12,29 @@ import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
 
 import { handleTicketAllowed } from '../../routes/support/ticket-access.js';
+import {
+  nameWidth,
+  REQUEST_TEXT_WIDTH,
+  TICKET_TITLE_WIDTH,
+} from '../../support/values.js';
 import { taskPolicy } from '../../routes/support/task-access.js';
 import type { Tracker } from '../../routes/support/task-external.js';
 
 export const DRAFT_TOOL = 'support_draft_task';
 /** The platforms a draft issue can be meant for, as the New task dialog names them. */
 export const DRAFT_PLATFORMS = ['github', 'linear', 'jira', 'studio'] as const;
-/** As long as the dialog's own fields take, counted in characters; the dialog checks their width again. */
-export const DRAFT_TITLE_MOST = 160;
-export const DRAFT_DESCRIPTION_MOST = 6000;
+/** As long as the New task dialog's own fields take, counted in characters as the dialog counts them. */
+export const DRAFT_TITLE_MOST = TICKET_TITLE_WIDTH;
+export const DRAFT_DESCRIPTION_MOST = REQUEST_TEXT_WIDTH;
+
+const fits = (most: number) => (value: string) => nameWidth(value) <= most;
 
 /** A draft as the conversation carries it to the page: what the dialog is filled with, nothing else. */
 export const AssistantDraft = z.object({
   kind: z.enum(['task', 'issue']),
   platform: z.enum(DRAFT_PLATFORMS).nullable(),
-  title: z.string().min(1).max(DRAFT_TITLE_MOST),
-  description: z.string().max(DRAFT_DESCRIPTION_MOST + 200),
+  title: z.string().min(1).refine(fits(DRAFT_TITLE_MOST)),
+  description: z.string().refine(fits(DRAFT_DESCRIPTION_MOST)),
 });
 export type AssistantDraft = z.infer<typeof AssistantDraft>;
 
@@ -35,10 +42,10 @@ export type AssistantDraft = z.infer<typeof AssistantDraft>;
 export type PersonalData = 'contactName' | 'email' | 'phone' | 'company';
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
-// An international number, a Chinese mobile, or groups of digits as a phone number is written; not a version, a date
-// or an error code, which a draft needs to keep.
+// An international number, a Chinese mobile, an area code in brackets, or groups of digits as a phone number is
+// written; not a version, a date, a ticket number or an error code, which a draft needs to keep. Within one line.
 const PHONE =
-  /\+\d[\d\s().-]{6,}\d|\b1[3-9]\d{9}\b|\b\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}\b/u;
+  /\+\d[\d \t().-]{6,}\d|\b1[3-9]\d{9}\b|\(\d{2,4}\)[ \t.-]?\d{3,4}[ \t.-]?\d{3,4}\b|\b\d{2,4}[ \t.-]\d{3,4}[ \t.-]\d{3,4}\b/u;
 const VERSIONISH = /^\d+(?:\.\d+)+$/u;
 
 const str = (value: unknown): string =>
@@ -46,6 +53,26 @@ const str = (value: unknown): string =>
 const asJson = (value: unknown): OnlineAgentJson =>
   JSON.parse(JSON.stringify(value)) as OnlineAgentJson;
 const digits = (value: string): string => value.replace(/\D/gu, '');
+const CLOSE_WRITTEN =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const escape = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+/**
+ * Whether `text` names `name`: as a word of its own, so a one-word or one-character name is found in a signature but
+ * not inside another word; a name of two or more Chinese, Japanese or Korean characters anywhere, as those are written
+ * without spaces.
+ */
+function names(text: string, name: string): boolean {
+  const words = name.trim().toLowerCase();
+  if (!words) return false;
+  if (CLOSE_WRITTEN.test(words) && [...words].length >= 2)
+    return text.includes(words);
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${escape(words).replace(/\s+/gu, '\\s+')}(?![\\p{L}\\p{N}])`,
+    'u',
+  ).test(text);
+}
 
 /**
  * What in `text` would tell an outsider who the customer is: the ticket's contact by name, email or phone, the company's
@@ -63,13 +90,16 @@ export function personalDataIn(
 ): PersonalData[] {
   const found = new Set<PersonalData>();
   const lower = text.toLowerCase();
-  const has = (value: string | null | undefined) => {
-    const words = str(value).trim().toLowerCase();
-    return words.length >= 2 && lower.includes(words);
-  };
-  if (has(known.contactName)) found.add('contactName');
-  if (has(known.company)) found.add('company');
-  if (has(known.email) || EMAIL.test(text)) found.add('email');
+  const contact = str(known.contactName).trim();
+  // The whole name, or any word of it, as a signature often gives only one.
+  if (
+    names(lower, contact) ||
+    contact.split(/\s+/u).some((word) => contact !== word && names(lower, word))
+  )
+    found.add('contactName');
+  if (names(lower, str(known.company))) found.add('company');
+  const email = str(known.email).trim().toLowerCase();
+  if ((email && lower.includes(email)) || EMAIL.test(text)) found.add('email');
   const phone = digits(str(known.phone));
   const numbers = text.match(new RegExp(PHONE.source, 'gu')) ?? [];
   if (
@@ -78,6 +108,18 @@ export function personalDataIn(
   )
     found.add('phone');
   return [...found];
+}
+
+const SOURCE_LINE = /^[ \t]*Support ticket:[ \t]*#\d+[ \t]*$/gimu;
+
+/** `description` closed by the line naming the ticket it came from, and no other such line. */
+export function withSource(description: string, ticketNumber: number): string {
+  const rest = description
+    .replace(SOURCE_LINE, '')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trim();
+  const source = `Support ticket: #${String(ticketNumber)}`;
+  return rest ? `${rest}\n\n${source}` : source;
 }
 
 const ticketIdOf = (context: OnlineAgentToolContext): string =>
@@ -144,8 +186,15 @@ export function registerDraftTool(
           .enum(DRAFT_PLATFORMS)
           .optional()
           .describe('For an issue: where it goes. GitHub unless asked.'),
-        title: z.string().trim().min(1).max(DRAFT_TITLE_MOST),
-        description: z.string().trim().max(DRAFT_DESCRIPTION_MOST),
+        title: z
+          .string()
+          .trim()
+          .min(1)
+          .max(DRAFT_TITLE_MOST * 4),
+        description: z
+          .string()
+          .trim()
+          .max(DRAFT_DESCRIPTION_MOST * 4),
       }),
       public: draftProjection,
       execute: async ({ kind, platform, title, description }, { context }) => {
@@ -156,6 +205,11 @@ export function registerDraftTool(
           taskPolicy(context.authorization, 'create'),
         ]);
         if (!handles || !creates) return asJson({ error: 'NOT_ALLOWED' });
+        if (
+          !fits(DRAFT_TITLE_MOST)(title) ||
+          !fits(DRAFT_DESCRIPTION_MOST)(description)
+        )
+          return asJson({ ticketId, error: 'TOO_LONG' });
         if (kind === 'task')
           return asJson({
             ticketId,
@@ -187,26 +241,32 @@ export function registerDraftTool(
             .where('id', '=', str(ticket.companyId))
             .executeTakeFirst(),
         ]);
-        const found = personalDataIn(`${title}\n${description}`, {
+        const known = {
           contactName: str(contact?.name),
           email: str(contact?.email),
           phone: str(contact?.phone),
           company: str(company?.name),
-        });
+        };
+        const found = [
+          ...new Set([
+            ...personalDataIn(title, known),
+            ...personalDataIn(description, known),
+          ]),
+        ];
         if (found.length)
           return asJson({ ticketId, error: 'PERSONAL_DATA', found });
-        // Which ticket it came from, as this application numbers them, whatever the model wrote.
-        const reference = `#${String(ticket.number)}`;
+        // Which ticket it came from, on a line of its own the server writes, in place of any the model wrote.
+        const body = withSource(description, Number(ticket.number));
+        if (!fits(DRAFT_DESCRIPTION_MOST)(body))
+          return asJson({
+            ticketId,
+            error: 'TOO_LONG',
+            descriptionMost:
+              DRAFT_DESCRIPTION_MOST - nameWidth(body) + nameWidth(description),
+          });
         return asJson({
           ticketId,
-          draft: {
-            kind,
-            platform: where,
-            title,
-            description: description.includes(reference)
-              ? description
-              : `${description}\n\nSupport ticket: ${reference}`.trim(),
-          },
+          draft: { kind, platform: where, title, description: body },
         });
       },
     },

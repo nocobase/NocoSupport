@@ -85,7 +85,7 @@ interface HistoryMessage {
 
 /**
  * What the page shows of a conversation: the words, and which tools were used, never what they read; and the drafts it
- * made, from the draft tool's checked result alone, once the answer holding them has finished.
+ * made, from the draft tool's checked result alone, once the answer holding them has finished without failing.
  */
 function messagesOf(history: readonly HistoryMessage[], running: boolean) {
   const last = history.at(-1)?.id;
@@ -113,8 +113,11 @@ function messagesOf(history: readonly HistoryMessage[], running: boolean) {
       (part) => part.type === 'data-notice' && part.data?.type === 'failed',
     );
     if (!text && !tools.length && !failed) return [];
+    // Only an answer that finished offers its drafts: one cut off after its tool shows the notice and nothing to open.
     const drafts =
-      message.role === 'assistant' && !(running && message.id === last)
+      message.role === 'assistant' &&
+      !failed &&
+      !(running && message.id === last)
         ? message.parts.flatMap((part) => draftOf(part) ?? [])
         : [];
     return [

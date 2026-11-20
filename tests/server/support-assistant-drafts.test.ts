@@ -10,7 +10,10 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
-import { personalDataIn } from '../../server/providers/support-agents/assistant-drafts.js';
+import {
+  personalDataIn,
+  withSource,
+} from '../../server/providers/support-agents/assistant-drafts.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
@@ -305,6 +308,46 @@ test('personal data in a draft for outside the team is found: contact, company, 
   expect(personalDataIn('Call 14155550142', known)).toEqual(['phone']);
   expect(personalDataIn('手机 13800138000', {})).toEqual(['phone']);
   expect(personalDataIn('call 555-123-4567', {})).toEqual(['phone']);
+  // An area code in brackets, as signatures write it, whether or not the contact has a phone on record.
+  expect(personalDataIn('Thanks — office (555) 123-4567', {})).toEqual([
+    'phone',
+  ]);
+  expect(personalDataIn('电话 (021) 6234 5678', {})).toEqual(['phone']);
+  // A one-word or one-character name as a word of its own, and either word of a full name.
+  expect(personalDataIn('Thanks, Dana', known)).toEqual(['contactName']);
+  expect(personalDataIn('Regards, Whitfield', known)).toEqual(['contactName']);
+  expect(personalDataIn('Cheers, Mo', { contactName: 'Mo' })).toEqual([
+    'contactName',
+  ]);
+  expect(personalDataIn('— 伟', { contactName: '伟' })).toEqual([
+    'contactName',
+  ]);
+  expect(personalDataIn('王伟反馈导出超时', { contactName: '王伟' })).toEqual([
+    'contactName',
+  ]);
+  // Not inside another word, and versions, ticket and issue numbers, dates and codes stay.
+  expect(
+    personalDataIn('Monday the modal broke', { contactName: 'Mo' }),
+  ).toEqual([]);
+  expect(
+    personalDataIn(
+      'Since 3.2.3 (build 2026.11.20), ticket #100 and issue #630 fail with E504 in 2 of 3 runs',
+      { ...known, contactName: 'Mo' },
+    ),
+  ).toEqual([]);
+});
+
+test('the ticket an issue came from is a line of its own the server writes, whatever similar number the text holds', () => {
+  expect(withSource('Same as GitHub issue #630.', 63)).toBe(
+    'Same as GitHub issue #630.\n\nSupport ticket: #63',
+  );
+  expect(withSource('Times out.\n\nSupport ticket: #63', 63)).toBe(
+    'Times out.\n\nSupport ticket: #63',
+  );
+  expect(withSource('Times out.\nSupport ticket: #630\n\nMore.', 63)).toBe(
+    'Times out.\n\nMore.\n\nSupport ticket: #63',
+  );
+  expect(withSource('', 63)).toBe('Support ticket: #63');
 });
 
 test('a drafted task reaches the conversation, opens nothing and writes nothing, and the model is told it is not created', async ({
@@ -468,4 +511,64 @@ test('whoever may not create tasks gets no draft, and creating one directly is r
   });
   expect(direct.status).toBe(403);
   expect(await taskCount(app)).toBe(before);
+});
+
+test('an issue whose body, with its ticket line, would not fit the dialog is sent back, not offered', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, ticket } = await world(app, testApp);
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        token: TOKEN,
+        defaultRepo: 'noco/app',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  model.script = [
+    {
+      tool: 'support_draft_task',
+      args: {
+        kind: 'issue',
+        platform: 'github',
+        title: 'Export times out',
+        description: 'x'.repeat(5995),
+      },
+    },
+    { text: 'Too long; I will shorten it.' },
+  ];
+  const view = await ask(agent, ticket.id, 'Draft a GitHub issue for this');
+  expect(toolAnswer()).toMatchObject({ error: 'TOO_LONG' });
+  expect(view.messages.at(-1).drafts).toEqual([]);
+});
+
+test('a draft in an answer cut off after its tool ran is not offered when the conversation is read again', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, ticket } = await world(app, testApp);
+  model.script = [
+    {
+      tool: 'support_draft_task',
+      args: {
+        kind: 'task',
+        title: 'Large CSV exports time out after 60 s',
+        description: 'About 400k rows stop with E504.',
+      },
+    },
+    { status: 500 },
+  ];
+  const view = await ask(agent, ticket.id, 'Make a task for this ticket');
+  const answer = view.messages.at(-1);
+  expect(answer.failed).toBe(true);
+  expect(answer.tools).toContainEqual({
+    name: 'support_draft_task',
+    done: true,
+  });
+  expect(answer.drafts).toEqual([]);
+  expect((await assistantOf(agent, ticket.id)).messages.at(-1).drafts).toEqual(
+    [],
+  );
 });
