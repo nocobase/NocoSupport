@@ -187,23 +187,23 @@ describe('tickets in the sidebar', () => {
   });
 });
 
-describe('channels in the sidebar', () => {
-  const channelRoutes = [
+describe('connections in the sidebar', () => {
+  const connectionRoutes = [
     route({
       name: 'settings',
       path: '/settings',
       navigation: { title: 'settings' },
       children: [
         route({
-          name: 'supportChannels',
+          name: 'supportConnections',
           path: '/settings',
-          navigation: { title: 'navigation.channels' },
+          navigation: { title: 'navigation.connections' },
           children: [
             route({
-              name: 'supportChannelsOverview',
-              path: '/settings/channels',
+              name: 'supportConnectionsOverview',
+              path: '/settings/connections',
               componentLoader: page,
-              navigation: { title: 'navigation.channels' },
+              navigation: { title: 'navigation.connections' },
             }),
             route({
               name: 'supportApiClients',
@@ -225,61 +225,6 @@ describe('channels in the sidebar', () => {
               },
               navigation: { title: 'mail.mailboxes' },
             }),
-          ],
-        }),
-      ],
-    }),
-  ];
-  const api = 'app:/settings/api-access:supportApiClients';
-  const mail = 'app:/settings/support-mailboxes:supportMailboxes';
-
-  it('is one entry opening the overview, lit on each channel page', () => {
-    const entry = buildRouteNavigation(channelRoutes, new Set())[0]
-      ?.children[0];
-    expect(entry?.route.path).toBe('/settings/channels');
-    expect(entry?.route.navigation?.title).toBe('navigation.channels');
-    expect(entry?.children).toEqual([]);
-    expect(
-      selectedNavigationId(
-        channelRoutes,
-        '/settings/support-mailboxes',
-        new Set(),
-      ),
-    ).toBe(routeKey(entry!.route));
-  });
-
-  it('stays for someone who may read one channel', () => {
-    expect(
-      buildRouteNavigation(channelRoutes, new Set([mail]))[0]?.children[0]
-        ?.route.path,
-    ).toBe('/settings/channels');
-  });
-
-  it('goes for someone who may read none, with a group it leaves empty', () => {
-    expect(buildRouteNavigation(channelRoutes, new Set([api, mail]))).toEqual(
-      [],
-    );
-  });
-});
-
-describe('integrations in the sidebar', () => {
-  const integrationRoutes = [
-    route({
-      name: 'settings',
-      path: '/settings',
-      navigation: { title: 'settings' },
-      children: [
-        route({
-          name: 'supportIntegrations',
-          path: '/settings',
-          navigation: { title: 'navigation.integrations' },
-          children: [
-            route({
-              name: 'supportIntegrationsOverview',
-              path: '/settings/integrations',
-              componentLoader: page,
-              navigation: { title: 'navigation.integrations' },
-            }),
             route({
               name: 'supportGithub',
               path: '/settings/integrations/github',
@@ -295,27 +240,40 @@ describe('integrations in the sidebar', () => {
       ],
     }),
   ];
+  const api = 'app:/settings/api-access:supportApiClients';
+  const mail = 'app:/settings/support-mailboxes:supportMailboxes';
   const github = 'app:/settings/integrations/github:supportGithub';
 
-  it('is one entry opening the overview, lit on GitHub’s page', () => {
-    const entry = buildRouteNavigation(integrationRoutes, new Set())[0]
+  it('is one entry opening the overview, lit on a channel page and on an integration page alike', () => {
+    const entry = buildRouteNavigation(connectionRoutes, new Set())[0]
       ?.children[0];
-    expect(entry?.route.path).toBe('/settings/integrations');
-    expect(entry?.route.navigation?.title).toBe('navigation.integrations');
+    expect(entry?.route.path).toBe('/settings/connections');
+    expect(entry?.route.navigation?.title).toBe('navigation.connections');
     expect(entry?.children).toEqual([]);
-    expect(
-      selectedNavigationId(
-        integrationRoutes,
-        '/settings/integrations/github',
-        new Set(),
-      ),
-    ).toBe(routeKey(entry!.route));
+    for (const path of [
+      '/settings/support-mailboxes',
+      '/settings/integrations/github',
+    ])
+      expect(selectedNavigationId(connectionRoutes, path, new Set())).toBe(
+        routeKey(entry!.route),
+      );
   });
 
-  it('goes for someone who may read no integration', () => {
-    expect(buildRouteNavigation(integrationRoutes, new Set([github]))).toEqual(
-      [],
-    );
+  it('stays for someone who may read one connection, whatever it is for', () => {
+    for (const denied of [
+      [api, mail],
+      [api, github],
+    ])
+      expect(
+        buildRouteNavigation(connectionRoutes, new Set(denied))[0]?.children[0]
+          ?.route.path,
+      ).toBe('/settings/connections');
+  });
+
+  it('goes for someone who may read none, with a group it leaves empty', () => {
+    expect(
+      buildRouteNavigation(connectionRoutes, new Set([api, mail, github])),
+    ).toEqual([]);
   });
 });
 

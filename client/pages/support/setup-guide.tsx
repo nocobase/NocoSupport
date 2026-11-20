@@ -1,6 +1,7 @@
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ChevronDownIcon,
   ChevronRightIcon,
   CopyIcon,
   ExternalLinkIcon,
@@ -119,37 +120,47 @@ export function SetupGuide({
       defaultOpen={defaultOpen}
       className={
         standalone
-          ? // Tinted, so a page's first card reads as where to start. Drawn up by the room under the line of the
-            // page's description just above, so it sits as far below those words as the next card sits below it.
-            '-mt-1 mb-6 rounded-xl border border-primary/30 bg-primary/5'
+          ? // A card like the page's others, told apart by its mark rather than by a tint of its own. Drawn up by the
+            // room under the line of the page's description just above, so it sits as far below those words as the
+            // next card sits below it.
+            '-mt-1 mb-6 overflow-hidden rounded-xl border bg-card'
           : 'rounded-lg border bg-muted/30'
       }
     >
-      <CollapsibleTrigger
-        className={cn(
-          'group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium',
-          standalone && 'px-4 py-2.5 text-base sm:px-5',
-        )}
-      >
-        <ChevronRightIcon className='size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90' />
-        {standalone ? (
-          <ListChecksIcon
-            className='size-4 shrink-0 text-primary'
+      {standalone ? (
+        // Its mark, then what it is called over one line on what it holds, and at the far end the arrow that says it
+        // opens: the row is one button, lit as a whole under the pointer.
+        <CollapsibleTrigger className='group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:px-5'>
+          <span
+            className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'
             aria-hidden
-          />
-        ) : null}
-        {title ?? t('setupGuide.title')}
-        {standalone && (title === undefined || hint) ? (
-          <span className='ml-1 hidden text-sm font-normal text-muted-foreground sm:inline'>
-            {hint ?? t('setupGuide.hint')}
+          >
+            <ListChecksIcon className='size-4' />
           </span>
-        ) : null}
-      </CollapsibleTrigger>
+          <span className='flex min-w-0 flex-1 flex-col'>
+            <span className='text-sm font-medium'>
+              {title ?? t('setupGuide.title')}
+            </span>
+            {title === undefined || hint ? (
+              <span className='truncate text-sm text-muted-foreground'>
+                {hint ?? t('setupGuide.hint')}
+              </span>
+            ) : null}
+          </span>
+          <ChevronDownIcon className='size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180' />
+        </CollapsibleTrigger>
+      ) : (
+        <CollapsibleTrigger className='group flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium'>
+          <ChevronRightIcon className='size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90' />
+          {title ?? t('setupGuide.title')}
+        </CollapsibleTrigger>
+      )}
       <CollapsibleContent>
         <div
           className={cn(
             'flex flex-col gap-5 px-4 pb-4',
-            standalone && 'sm:px-5 sm:pb-5',
+            // Open, a rule parts the steps from the row that opened them.
+            standalone && 'border-t pt-4 sm:px-5 sm:pb-5',
           )}
         >
           {groups.map((group) => (

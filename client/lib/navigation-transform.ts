@@ -29,7 +29,7 @@ export function organizeNavigation(
   items: RouteNavigationItem[],
   routes: readonly AppClientRegisteredRoute[],
 ): RouteNavigationItem[] {
-  // Application change: Channels and Integrations are one module each, opening its overview (`overviewGroupNavigation`).
+  // Application change: Connections is one module over many pages, opening its overview (`overviewGroupNavigation`).
   return groupFoundationNavigation(
     withSettingsGroup(overviewGroupNavigation(items), routes),
     SETTINGS_GROUP,
@@ -350,14 +350,13 @@ export function ticketTagNavigation(
   });
 }
 
-/** Groups shown as one entry that opens their overview: Channels, and Integrations. */
+/** Groups shown as one entry that opens their overview: Connections. */
 const OVERVIEW_GROUPS: Readonly<Record<string, string>> = {
-  supportChannels: 'supportChannelsOverview',
-  supportIntegrations: 'supportIntegrationsOverview',
+  supportConnections: 'supportConnectionsOverview',
 };
 
 /**
- * The overview page a group with no page of its own opens (Channels, Integrations): where its breadcrumb level leads,
+ * The overview page a group with no page of its own opens (Connections): where its breadcrumb level leads,
  * as the menu's entry does. Nothing for any other route.
  */
 export function overviewRoute(
@@ -371,7 +370,7 @@ export function overviewRoute(
 }
 
 /**
- * Channels and Integrations each as one entry that opens its overview and stays lit on each of its pages. The overview
+ * Connections as one entry that opens its overview and stays lit on each of its pages. The overview
  * asks for no permission of its own, so it is what the other pages' permissions leave that decides: with none of them
  * the entry goes, and a group left with nothing goes with it.
  */

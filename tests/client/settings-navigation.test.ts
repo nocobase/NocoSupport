@@ -264,7 +264,7 @@ it('places database browsing in System and hides its card when access is denied'
   ).not.toContain('databaseExplorer');
 });
 
-it('leads the breadcrumb level of a group with no page of its own (Channels, Integrations) to its overview', () => {
+it('leads the breadcrumb level of a group with no page of its own (Connections) to its overview', () => {
   const routes = resolveAppClientContributions([
     {
       packageName: app,
@@ -272,12 +272,13 @@ it('leads the breadcrumb level of a group with no page of its own (Channels, Int
       routes: createApplicationRoutes({}),
     },
   ]).routes;
-  expect(overviewRoute(find(routes, 'supportIntegrations'))?.path).toBe(
-    '/settings/integrations',
+  expect(overviewRoute(find(routes, 'supportConnections'))?.path).toBe(
+    '/settings/connections',
   );
-  expect(overviewRoute(find(routes, 'supportChannels'))?.path).toBe(
-    '/settings/channels',
-  );
+  // The overviews it replaced are pages that lead to it, not groups.
+  expect(
+    overviewRoute(find(routes, 'supportChannelsOverview')),
+  ).toBeUndefined();
   // A page, or another group, is not one of them.
   expect(overviewRoute(find(routes, 'supportStudio'))).toBeUndefined();
   expect(overviewRoute(find(routes, 'settingsBusiness'))).toBeUndefined();

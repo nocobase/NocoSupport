@@ -11,7 +11,7 @@ A task can follow a record on another platform: a GitHub issue or pull request, 
 - On the client, `client/pages/support/tasks/platform-copy.ts` lists the platforms and gives each its words (`usePlatformCopy`: GitHub's own keys, the others' under `tasks.platforms.<platform>`), and `task-source.tsx` its mark. A platform's settings page is under `client/pages/support/<platform>/`.
 - NocoBase Studio: the connection is a server's address with its application path (`https://studio.example.com/main`) and an API key, sent as `x-api-key`; who the key is comes from `GET <server>/api/auth/get-session`, as Studio makes a key a session of its owner. A project is kept by its id, which the pickers show by name (`RepoField` for `studio`). A link is an issue's page under `/issues/`, `/my-issues/` or `/projects/<id>/issues/`, by its identifier (`PM-12`) or, right under the application path only, its id; a link to another server is refused. Done and cancelled are both finished. Studio sends no webhooks: its tasks stay current through the schedule and the read on opening.
 - A new issue can be given to someone on its platform, who need not be anyone here and is not the task's owner: the gateway's `assignees(container)` lists them (GitHub's repository assignees by login, Linear's active team members, Jira's assignable people that are not apps, Studio's people), `GET /taskExternalAssignees?platform=&repo=` serves them cached for five minutes, and `externalAssignee` on `POST /tasks` passes one to `createIssue`. Left out, the platform decides; on Studio, the email match and the default owner still apply.
-- Adding a platform: a service and gateway on `ExternalTaskService`, its connection table and permission seed, its settings routes and webhook, its place in `trackers`, `TASK_PLATFORMS`, the marks, the Integrations card and the demo's connection and tasks.
+- Adding a platform: a service and gateway on `ExternalTaskService`, its connection table and permission seed, its settings routes and webhook, its place in `trackers`, `TASK_PLATFORMS`, the marks, its card in the Tasks group of the Connections page and the demo's connection and tasks.
 
 ## Who says what
 
@@ -36,7 +36,7 @@ An external task has no task page: GitHub shows what it says and keeps its discu
 ## Where a failure shows
 
 - The task's own trouble (the issue is gone, or out of the token's reach): `syncStatus: 'failed'` on the task, a danger chip on its row, and one `taskSyncFailed` notice to its owner when it first fails. Reads go on, so it recovers by itself.
-- The connection's trouble (the token, the rate limit, GitHub being away): the run stops, `lastError` shows in Settings → Integrations → GitHub, and the tasks are untouched. The owner is not told, because every task would be told at once.
+- The connection's trouble (the token, the rate limit, GitHub being away): the run stops, `lastError` shows in Settings → Connections → GitHub, and the tasks are untouched. The owner is not told, because every task would be told at once.
 - Disconnecting (`DELETE /supportGithub`) deletes the connection's row: the token, the account and the webhook's secret. Settings offer no pause; `enabled` stays in the table and the API only for rows saved before, and a save turns it on. Followed tasks keep what they last read, are not told, and are read again once a new connection is saved, whose webhook has a new secret.
 
 ## What leaves the deployment

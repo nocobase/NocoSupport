@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { ChannelTile } from '../channels/channel-tile.js';
+import { ImpactPriorityCard } from '../channels/impact-priority.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,6 +72,10 @@ export default function ApiClientsPage(): ReactElement {
   const can = useCan({
     resource: { type: 'settings', id: 'support.apiClients' },
     action: 'update',
+  });
+  const impact = useCan({
+    resource: { type: 'settings', id: 'support.workflows' },
+    action: 'read',
   });
   const request = useListData<{ data: ApiClient[] }>('supportApiClients');
   // This application's address with its base path, which the browser's address has and the route's does not: what the
@@ -373,6 +378,9 @@ export default function ApiClientsPage(): ReactElement {
             emptyMessage={t('apiClients.empty')}
           />
         )}
+        {/* The priority a ticket created with an `impact` starts with: a setting of this channel, shared with the
+            portal, under the workflow settings item. */}
+        {impact.can ? <ImpactPriorityCard /> : null}
       </PageContainer>
       <SecretDialog issued={issued} onClose={() => setIssued(null)} />
       <AlertDialog

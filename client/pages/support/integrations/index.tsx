@@ -1,18 +1,19 @@
-import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Github } from 'lucide-react';
+import { Github, Globe } from 'lucide-react';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
+import type {
+  AgentSourceAccess,
+  TaskIntegrationAccess,
+} from '../connections/access.js';
+import { connectionCards } from '../connections/layout.js';
 import { IntegrationTile } from './integration-tile.js';
 import { JiraColorMark, LinearMark, NocoStudioMark } from './marks.js';
 
@@ -275,61 +276,188 @@ function StudioIntegration(): ReactElement {
 }
 
 /**
- * Route `/settings/integrations`: the systems whose items a task can follow, where Channels are where tickets come from. It holds no
- * setting of its own: each card says how its integration stands and opens its page, under that page's own permission,
- * so the route itself asks for none and says so here when none is held.
+ * The tasks group of the Connections page (`/settings/connections`): the systems whose items a task can follow. It
+ * holds no setting of its own: each card says how its integration stands and opens its page, under that page's own
+ * permission.
  */
-export default function IntegrationsPage(): ReactElement {
-  const { t } = useTranslation();
-  // The group and its overview are one level, which the route trail would name twice.
-  const settingsCrumb = useSettingsHomeCrumb();
-  usePageBreadcrumb([settingsCrumb, { label: t('navigation.integrations') }]);
-  const github = useCan({
-    resource: { type: 'settings', id: 'support.github' },
-    action: 'read',
-  });
-  const linear = useCan({
-    resource: { type: 'settings', id: 'support.linear' },
-    action: 'read',
-  });
-  const jira = useCan({
-    resource: { type: 'settings', id: 'support.jira' },
-    action: 'read',
-  });
-  const studio = useCan({
-    resource: { type: 'settings', id: 'support.studio' },
-    action: 'read',
-  });
-  if (
-    github.isPending ||
-    linear.isPending ||
-    jira.isPending ||
-    studio.isPending
-  )
-    return <PageContainer />;
-  if (!github.can && !linear.can && !jira.can && !studio.can)
-    return (
-      <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
-        <section className='w-full max-w-lg space-y-3 text-center'>
-          <h1 className='text-xl font-semibold'>{t('status.denied')}</h1>
-          <p className='text-sm text-muted-foreground'>
-            {t('status.deniedPage')}
-          </p>
-        </section>
-      </section>
-    );
+export function TaskIntegrationsSection({
+  access,
+}: {
+  readonly access: TaskIntegrationAccess;
+}): ReactElement {
+  const { can } = access;
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('navigation.integrations')}
-        description={t('integrations.description')}
-      />
-      <ul className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
-        {github.can ? <GithubIntegration /> : null}
-        {linear.can ? <LinearIntegration /> : null}
-        {jira.can ? <JiraIntegration /> : null}
-        {studio.can ? <StudioIntegration /> : null}
-      </ul>
-    </PageContainer>
+    <ul className={connectionCards}>
+      {can.github ? <GithubIntegration /> : null}
+      {can.linear ? <LinearIntegration /> : null}
+      {can.jira ? <JiraIntegration /> : null}
+      {can.studio ? <StudioIntegration /> : null}
+    </ul>
+  );
+}
+
+/**
+ * A count that says the source is in use, or that nothing is chosen yet; nothing until it is known. The words for a
+ * count are asked for only once there is one: a plural has no form for a number not yet read.
+ */
+function CountBadge({
+  count,
+  some,
+  none,
+}: {
+  readonly count: number | undefined;
+  readonly some: (count: number) => string;
+  readonly none: string;
+}): ReactElement | null {
+  if (count === undefined) return null;
+  return (
+    <StatusBadge tone={count > 0 ? 'success' : 'neutral'} size='sm'>
+      {count > 0 ? some(count) : none}
+    </StatusBadge>
+  );
+}
+
+/**
+ * GitHub as the agents read it: the same connection tasks use, shown again here for its other purpose, with how many
+ * repositories the agents may read. It opens the same page, at the part that chooses them.
+ */
+function GithubAgentSource(): ReactElement {
+  const { t } = useTranslation();
+  const editable = useCan({
+    resource: { type: 'settings', id: 'support.github' },
+    action: 'update',
+  }).can;
+  const request = useListData<{
+    data: GithubApp & { readonly agentRepos?: readonly unknown[] };
+  }>('supportGithub');
+  const app = request.data?.data;
+  const count = app ? (app.agentRepos?.length ?? 0) : undefined;
+  const failed = Boolean(request.error) && !app;
+  let action = t('integrations.manage');
+  if (!editable) action = t('integrations.view');
+  else if (count === 0) action = t('integrations.setUp');
+  const name = t('navigation.github');
+  return (
+    <CardFrame
+      icon={Github}
+      name={name}
+      badge={
+        failed ? null : (
+          <CountBadge
+            count={count}
+            some={(n) => t('connections.agentRead.github.repos', { count: n })}
+            none={t('connections.agentRead.github.none')}
+          />
+        )
+      }
+    >
+      <p className='text-sm text-muted-foreground'>
+        {t('connections.agentRead.github.description')}
+        {failed ? (
+          <>
+            {' '}
+            <span className='text-destructive'>
+              {t('integrations.failed')}
+            </span>{' '}
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              onClick={request.reload}
+            >
+              {t('status.retry')}
+            </Button>
+          </>
+        ) : null}
+      </p>
+      <Button
+        variant='outline'
+        className='mt-auto w-full'
+        nativeButton={false}
+        // GitHub has a card in the tasks group too: the purpose tells them apart to a screen reader.
+        aria-label={`${action} ${name}: ${t('connections.groups.agentRead.title')}`}
+        render={<Link to='/settings/integrations/github#agent-read' />}
+      >
+        {action}
+      </Button>
+    </CardFrame>
+  );
+}
+
+/** The other websites whose pages the agents answer from, kept beside the knowledge base. */
+function DocumentSources(): ReactElement {
+  const { t } = useTranslation();
+  const request = useListData<{
+    data: readonly { readonly enabled: boolean }[];
+  }>('knowledgeSources');
+  const rows = request.data?.data;
+  const count = rows?.filter((row) => row.enabled).length;
+  const failed = Boolean(request.error) && !rows;
+  const name = t('knowledgeSources.title');
+  const action =
+    count === 0 ? t('integrations.setUp') : t('integrations.manage');
+  return (
+    <CardFrame
+      icon={Globe}
+      name={name}
+      badge={
+        failed ? null : (
+          <CountBadge
+            count={count}
+            some={(n) =>
+              t('connections.agentRead.documents.sources', { count: n })
+            }
+            none={t('connections.agentRead.documents.none')}
+          />
+        )
+      }
+    >
+      <p className='text-sm text-muted-foreground'>
+        {t('connections.agentRead.documents.description')}
+        {failed ? (
+          <>
+            {' '}
+            <span className='text-destructive'>
+              {t('integrations.failed')}
+            </span>{' '}
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              onClick={request.reload}
+            >
+              {t('status.retry')}
+            </Button>
+          </>
+        ) : null}
+      </p>
+      <Button
+        variant='outline'
+        className='mt-auto w-full'
+        nativeButton={false}
+        aria-label={`${action} ${name}`}
+        render={<Link to='/knowledge-sources' />}
+      >
+        {action}
+      </Button>
+    </CardFrame>
+  );
+}
+
+/**
+ * The agent-read group of the Connections page: where the ticket assistant and investigations may read from outside,
+ * reading only. A connection with another purpose, as GitHub has, is shown here for this one.
+ */
+export function AgentSourcesSection({
+  access,
+}: {
+  readonly access: AgentSourceAccess;
+}): ReactElement {
+  const { can } = access;
+  return (
+    <ul className={connectionCards}>
+      {can.github ? <GithubAgentSource /> : null}
+      {can.documents ? <DocumentSources /> : null}
+    </ul>
   );
 }

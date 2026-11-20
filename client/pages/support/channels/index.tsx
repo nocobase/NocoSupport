@@ -1,24 +1,19 @@
-import {
-  copyText,
-  useApiClient,
-  usePageBreadcrumb,
-  useToaster,
-} from '@nocobase/app-client';
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CopyIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useHref } from 'react-router';
-import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
-import { ImpactPriorityCard } from './impact-priority-card.js';
+import { ImpactPriorityDialog } from './impact-priority.js';
+
+import type { ChannelAccess } from '../connections/access.js';
+import { connectionCards } from '../connections/layout.js';
 
 import type { ApiClient } from '../api-clients/types.js';
 import { ConfirmSwitch } from '../confirm-switch.js';
@@ -205,6 +200,8 @@ function PortalChannel({
     { active: canRead },
   );
   const setting = request.data?.data;
+  // The one thing to manage for the portal, in a dialog, since the portal has no page.
+  const [managing, setManaging] = useState(false);
   const href = useHref('/portal');
   const address = new URL(href, window.location.origin).href;
 
@@ -231,6 +228,7 @@ function PortalChannel({
 
   let status: ChannelStatus | undefined;
   if (setting) status = setting.values.enabled ? 'enabled' : 'disabled';
+  const manage = editable ? t('channels.manage') : t('channels.view');
   return (
     <ChannelCard
       source='portal'
@@ -258,23 +256,40 @@ function PortalChannel({
         </span>
       }
     >
-      <Button
-        type='button'
-        variant='outline'
-        className='mt-auto w-full'
-        onClick={() => {
-          void copyText(address).then((copied) =>
-            toaster.show(
-              copied
-                ? { type: 'success', title: t('channels.portal.copied') }
-                : { type: 'error', title: t('support.copyFailed') },
-            ),
-          );
-        }}
-      >
-        <CopyIcon data-icon='inline-start' />
-        {t('channels.portal.copy')}
-      </Button>
+      <div className='mt-auto flex gap-2'>
+        <Button
+          type='button'
+          variant='outline'
+          className='min-w-0 flex-1'
+          onClick={() => {
+            void copyText(address).then((copied) =>
+              toaster.show(
+                copied
+                  ? { type: 'success', title: t('channels.portal.copied') }
+                  : { type: 'error', title: t('support.copyFailed') },
+              ),
+            );
+          }}
+        >
+          <CopyIcon data-icon='inline-start' />
+          <span className='truncate'>{t('channels.portal.copy')}</span>
+        </Button>
+        {/* The portal has no page of its own: what there is to set for it, the priority its tickets start with by the
+            impact the customer chooses, opens here, as Manage opens another channel's page. */}
+        {canRead ? (
+          <Button
+            type='button'
+            variant='outline'
+            aria-label={`${manage} ${t('tickets.source.portal')}`}
+            onClick={() => setManaging(true)}
+          >
+            {manage}
+          </Button>
+        ) : null}
+      </div>
+      {canRead ? (
+        <ImpactPriorityDialog open={managing} onOpenChange={setManaging} />
+      ) : null}
     </ChannelCard>
   );
 }
@@ -446,112 +461,30 @@ function ApiChannel(): ReactElement {
 }
 
 /**
- * Route `/settings/channels`: where a customer's ticket can come from. It holds no setting of its own: each channel's
- * card says how it stands and opens its page, under that page's own permission, so the route itself asks for none and
- * says so here when neither is held. Entering a ticket by hand needs no setting and has no card.
+ * The channels group of the Connections page (`/settings/connections`): where a customer's ticket can come from. It
+ * holds no setting of its own: each channel's card says how it stands and opens its page, under that page's own
+ * permission. Entering a ticket by hand needs no setting and has no card.
  */
-export default function ChannelsPage(): ReactElement {
-  const { t } = useTranslation();
-  // The group and its overview are one level, which the route trail would name twice.
-  const settingsCrumb = useSettingsHomeCrumb();
-  usePageBreadcrumb([settingsCrumb, { label: t('navigation.channels') }]);
-  const mail = useCan({
-    resource: { type: 'settings', id: 'support.mailboxes' },
-    action: 'read',
-  });
-  const api = useCan({
-    resource: { type: 'settings', id: 'support.apiClients' },
-    action: 'read',
-  });
-  const portal = useCan({
-    resource: { type: 'settings', id: 'support.workflows' },
-    action: 'read',
-  });
-  const feishu = useCan({
-    resource: { type: 'settings', id: 'support.feishu' },
-    action: 'read',
-  });
-  const slack = useCan({
-    resource: { type: 'settings', id: 'support.slack' },
-    action: 'read',
-  });
-  const whatsapp = useCan({
-    resource: { type: 'settings', id: 'support.whatsapp' },
-    action: 'read',
-  });
-  const discord = useCan({
-    resource: { type: 'settings', id: 'support.discord' },
-    action: 'read',
-  });
-  const teams = useCan({
-    resource: { type: 'settings', id: 'support.teams' },
-    action: 'read',
-  });
-  const wechat = useCan({
-    resource: { type: 'settings', id: 'support.wechat' },
-    action: 'read',
-  });
-  const form = useCan({
-    resource: { type: 'settings', id: 'support.webForm' },
-    action: 'read',
-  });
-  if (
-    mail.isPending ||
-    api.isPending ||
-    portal.isPending ||
-    feishu.isPending ||
-    slack.isPending ||
-    whatsapp.isPending ||
-    discord.isPending ||
-    teams.isPending ||
-    wechat.isPending ||
-    form.isPending
-  )
-    return <PageContainer />;
-  if (
-    !mail.can &&
-    !api.can &&
-    !portal.can &&
-    !feishu.can &&
-    !slack.can &&
-    !whatsapp.can &&
-    !discord.can &&
-    !teams.can &&
-    !wechat.can &&
-    !form.can
-  )
-    return (
-      <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
-        <section className='w-full max-w-lg space-y-3 text-center'>
-          <h1 className='text-xl font-semibold'>{t('status.denied')}</h1>
-          <p className='text-sm text-muted-foreground'>
-            {t('status.deniedPage')}
-          </p>
-        </section>
-      </section>
-    );
+export function ChannelsSection({
+  access,
+}: {
+  readonly access: ChannelAccess;
+}): ReactElement {
+  const { can } = access;
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('navigation.channels')}
-        description={t('channels.description')}
-      />
-      <ul className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
-        <PortalChannel canRead={portal.can} />
-        {mail.can ? <MailChannel /> : null}
-        {/* The web form after mail, which it answers through. */}
-        {form.can ? <FormChannel /> : null}
-        {slack.can ? <ImChannel source='slack' /> : null}
-        {whatsapp.can ? <ImChannel source='whatsapp' /> : null}
-        {discord.can ? <ImChannel source='discord' /> : null}
-        {teams.can ? <ImChannel source='teams' /> : null}
-        {/* Feishu and WeChat together. */}
-        {feishu.can ? <ImChannel source='feishu' /> : null}
-        {wechat.can ? <ImChannel source='wechat' /> : null}
-        {api.can ? <ApiChannel /> : null}
-      </ul>
-      {/* Shared by the portal and the customer API, so below the channels rather than in either card. */}
-      {portal.can ? <ImpactPriorityCard /> : null}
-    </PageContainer>
+    <ul className={connectionCards}>
+      <PortalChannel canRead={can.portal} />
+      {can.mail ? <MailChannel /> : null}
+      {/* The web form after mail, which it answers through. */}
+      {can.form ? <FormChannel /> : null}
+      {can.slack ? <ImChannel source='slack' /> : null}
+      {can.whatsapp ? <ImChannel source='whatsapp' /> : null}
+      {can.discord ? <ImChannel source='discord' /> : null}
+      {can.teams ? <ImChannel source='teams' /> : null}
+      {/* Feishu and WeChat together. */}
+      {can.feishu ? <ImChannel source='feishu' /> : null}
+      {can.wechat ? <ImChannel source='wechat' /> : null}
+      {can.api ? <ApiChannel /> : null}
+    </ul>
   );
 }

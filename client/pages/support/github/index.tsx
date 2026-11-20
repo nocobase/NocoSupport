@@ -29,6 +29,7 @@ import {
 } from './remembered-repositories.js';
 import { RepoField } from './repo-field.js';
 import { type AgentRepo, AgentReposField } from './agent-repos-field.js';
+import { useScrollToHash } from '../connections/use-scroll-to-hash.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
@@ -54,7 +55,11 @@ interface GithubApp {
   readonly demo: boolean;
 }
 
-/** Route `/settings/integrations/github`, under Integrations: the token tasks reach GitHub with, and the webhook that tells them first. */
+/**
+ * Route `/settings/integrations/github`, under Connections: one connection with two purposes, each in a part of its
+ * own. The token tasks reach GitHub with and the webhook that tells them first, and the repositories the agents may
+ * read through the same token.
+ */
 export default function GithubPage(): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
@@ -107,6 +112,8 @@ function AppForm({
   readonly editable: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
+  // The agents' card on Connections opens the page at their part of the form (`#agent-read`).
+  useScrollToHash();
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -188,7 +195,7 @@ function AppForm({
     <section className={settingsCard}>
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-medium'>{t('github.connection')}</h2>
-        {/* The same badge as the integration's card on Integrations. */}
+        {/* The same badge as the connection's card on Connections. */}
         <StatusBadge
           size='sm'
           tone={
@@ -249,6 +256,8 @@ function AppForm({
               errors={[errors.token ? { message: errors.token } : undefined]}
             />
           </Field>
+          {/* What the connection is for, each purpose under its own heading with the permissions it needs of the token. */}
+          <PurposeHeading id='tasks' purpose='tasks' />
           <Field data-invalid={Boolean(errors.repo)}>
             <FieldLabel htmlFor={`${FORM_ID}-repo`}>
               {t('github.defaultRepo')}
@@ -270,22 +279,30 @@ function AppForm({
               <FieldError errors={[{ message: errors.repo }]} />
             ) : null}
           </Field>
-          <Field data-invalid={Boolean(errors.agentRepos)}>
+          <PurposeHeading id='agent-read' purpose='agentRead' />
+          {/* The whole row, so its hint runs as wide as the purpose's hint above it; the list itself keeps a column's
+              width (half the row less half the grid's gap), as the fields above have. */}
+          <Field
+            data-invalid={Boolean(errors.agentRepos)}
+            className='sm:col-span-2'
+          >
             <FieldLabel htmlFor={`${FORM_ID}-agent-repos`}>
               {t('github.agentRepos')}
             </FieldLabel>
             <FieldDescription>{t('github.agentReposHint')}</FieldDescription>
-            <AgentReposField
-              id={`${FORM_ID}-agent-repos`}
-              disabled={!editable}
-              invalid={Boolean(errors.agentRepos)}
-              value={agentRepos}
-              options={repoOptions}
-              onChange={(value) => {
-                setAgentRepos(value);
-                if (errors.agentRepos) setErrors({});
-              }}
-            />
+            <div className='sm:w-[calc(50%-0.75rem)]'>
+              <AgentReposField
+                id={`${FORM_ID}-agent-repos`}
+                disabled={!editable}
+                invalid={Boolean(errors.agentRepos)}
+                value={agentRepos}
+                options={repoOptions}
+                onChange={(value) => {
+                  setAgentRepos(value);
+                  if (errors.agentRepos) setErrors({});
+                }}
+              />
+            </div>
             {errors.agentRepos ? (
               <FieldError errors={[{ message: errors.agentRepos }]} />
             ) : null}
@@ -402,6 +419,30 @@ function useRepoOptions(
   );
   if (typed) return mine ?? [];
   return saved ? savedList : [];
+}
+
+/**
+ * One of the connection's two purposes, heading its fields: what it is for and what it needs of the token. Its `id` is
+ * where the purpose's card on Connections opens the page (`#agent-read`).
+ */
+function PurposeHeading({
+  id,
+  purpose,
+}: {
+  readonly id: string;
+  readonly purpose: 'tasks' | 'agentRead';
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div id={id} className='flex scroll-mt-20 flex-col gap-1 border-t pt-4'>
+      <h3 className='text-sm font-medium'>
+        {t(`github.purposes.${purpose}.title`)}
+      </h3>
+      <p className='text-sm text-muted-foreground'>
+        {t(`github.purposes.${purpose}.hint`)}
+      </p>
+    </div>
+  );
 }
 
 function WebhookSetup({

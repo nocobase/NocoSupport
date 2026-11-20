@@ -351,8 +351,8 @@ describe('app client routes', () => {
         'workflowExecution',
         'workflowExecutionLegacy',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // Settings → Channels: the overview shows what each channel's own grant allows, and asks for none itself.
-      { name: 'supportChannelsOverview', authorizedAs: null },
+      // Settings → Connections: the overview shows what each connection's own grant allows, and asks for none itself.
+      { name: 'supportConnectionsOverview', authorizedAs: null },
       { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
       { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
       ...['supportWhatsapp', 'supportWhatsappGroupBinding'].map((name) => ({
@@ -384,24 +384,21 @@ describe('app client routes', () => {
         'supportMailboxEdit',
         'supportMailboxServerEdit',
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
-      // Settings → Integrations: the overview shows what each integration's own grant allows, and asks for none itself.
-      { name: 'supportIntegrationsOverview', authorizedAs: null },
-      // Integrations → GitHub: the connection tasks follow their issues through.
+      // Connections → the systems tasks follow, GitHub being also what the agents read: each under its own grant.
       { name: 'supportGithub', authorizedAs: 'settings:support.github' },
       { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       { name: 'supportJira', authorizedAs: 'settings:support.jira' },
       { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
+      // The two overviews Connections replaced: each only leads to it.
+      { name: 'supportChannelsOverview', authorizedAs: null },
+      { name: 'supportIntegrationsOverview', authorizedAs: null },
       // Settings → Attachments (attachments design §3.9): the upload policy and every file's metadata.
       ...['attachmentSettings', 'attachmentFiles'].map((name) => ({
         name,
         authorizedAs: 'settings:support.attachments',
       })),
-      // The help center closes the Business category, the Accounts category follows, then the AI category's old
-      // address of Agent settings, which redirects to it and leaves the check to it.
-      {
-        name: 'supportHelpCenter',
-        authorizedAs: 'settings:support.helpCenter',
-      },
+      // The Accounts category follows, then the AI category's old address of Agent settings, which redirects to it and
+      // leaves the check to it. The help center has no settings page: its switch is on the knowledge base.
       ...systemSettingsAuthorizations,
       { name: 'supportAgentLegacy', authorizedAs: null },
       // Settings → Demo data: import and remove the demo dataset.

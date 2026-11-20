@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import enUS from '../../client/locales/en-US.js';
 import ApiClientsPage from '../../client/pages/support/api-clients/index.js';
 import NewApiClientPage from '../../client/pages/support/api-clients/new.js';
 import ApiClientWebhookPage from '../../client/pages/support/api-clients/webhook.js';
@@ -98,6 +99,49 @@ async function choose(
   );
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
+
+it('holds the priority by impact inside the page, for who may read the workflow settings', async () => {
+  const title = enUS.workflowPresets.portalImpact.title;
+  const values = {
+    unsure: 'normal',
+    self: 'normal',
+    team: 'high',
+    business: 'urgent',
+  };
+  const api = await setup(
+    { ...reader, 'settings:support.workflows': ['read'] },
+    [client],
+    (call) =>
+      call.path === 'supportSettings/portalImpact'
+        ? { data: { values, version: 1 } }
+        : undefined,
+  );
+  // A setting of this channel, shared with the portal: a part of its page, below the access list.
+  const part = (await screen.findByRole('heading', { name: title })).closest(
+    '[data-setting]',
+  ) as HTMLElement;
+  expect(
+    await within(part).findByRole('combobox', {
+      name: enUS.tickets.impact.business,
+    }),
+  ).toBeInTheDocument();
+  expect(
+    api.mock.calls.some(
+      ([call]) => call.path === 'supportSettings/portalImpact',
+    ),
+  ).toBe(true);
+  cleanup();
+
+  // Without the workflow settings the page says nothing of it, and asks nothing.
+  const without = await setup(reader, [client]);
+  await screen.findByText('Acme ERP');
+  expect(screen.queryByRole('heading', { name: title })).toBeNull();
+  expect(
+    without.mock.calls.some(
+      ([call]) => call.path === 'supportSettings/portalImpact',
+    ),
+  ).toBe(false);
+});
 
 it('lists access by its key’s first characters; only a manager may change it', async () => {
   await setup(reader, [client]);

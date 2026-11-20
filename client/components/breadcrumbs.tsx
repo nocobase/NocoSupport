@@ -74,7 +74,7 @@ export function Breadcrumbs({
       const title = routeLevelTitle(entry);
       if (title === undefined || denied?.has(routeKey(entry.route))) return [];
       // The settings group links to its home page, the way back from any settings module. Application change: a group
-      // that opens an overview (Channels, Integrations) links to it the same way, as it has no page of its own and the
+      // that opens an overview (Connections) links to it the same way, as it has no page of its own and the
       // rule below would leave it plain text.
       const home = settingsHomeRoute(entry.route) ?? overviewRoute(entry.route);
       if (home)
