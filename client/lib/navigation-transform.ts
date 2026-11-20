@@ -289,8 +289,9 @@ export function ticketViewNavigation(
       children: [
         ...TICKET_MENU_VIEWS.map(viewEntry),
         section('sla', TICKET_MENU_SLA_VIEWS.map(viewEntry)),
-        // Every status is a long list the person may put away; it shows open until they do.
-        section('status', TICKET_STATUSES.map(statusEntry), 'open'),
+        // Every status is a long list under the views used most: folded until someone opens it, as the tags are,
+        // and open by itself while one of its views is shown.
+        section('status', TICKET_STATUSES.map(statusEntry), 'closed'),
       ],
     };
   });

@@ -130,8 +130,8 @@ describe('tickets in the sidebar', () => {
       (child) => child.route.name === 'tickets-group-status',
     );
     expect(status?.children).toHaveLength(5);
-    // The statuses fold at their heading, open at first; only SLA risk stays always shown.
-    expect(status?.fold).toBe('open');
+    // The statuses fold at their heading, folded at first as the tags are; only SLA risk stays always shown.
+    expect(status?.fold).toBe('closed');
     expect(
       ticketsItem()?.children.find(
         (child) => child.route.name === 'tickets-group-sla',
