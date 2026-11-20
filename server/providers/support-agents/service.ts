@@ -791,7 +791,7 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'nextStep') {
-      const skill = await skillOf('next-step');
+      const skill = await skillOf('ticket-brief');
       const subject = await nextStepSubject(this.root(), ticketId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))

@@ -700,7 +700,9 @@ test('a summary written to an older skill is out of date, and anyone may have it
 
   // Someone changes how it is written: what is there is out of date, and still shows meanwhile.
   const library = app.container.resolve(agentsToken).skills;
-  const skill = (await library.list()).find((one) => one.slug === 'next-step')!;
+  const skill = (await library.list()).find(
+    (one) => one.slug === 'ticket-brief',
+  )!;
   const current = await library.get(skill.id);
   await library.save(skill.id, null, {
     content: `${current.content}\nKeep it to one sentence.\n`,
@@ -3168,7 +3170,7 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
       nextAttemptAt: now,
       createdAt: now,
       finishedAt: now,
-      skillVersion: await service.skillVersion('next-step'),
+      skillVersion: await service.skillVersion('ticket-brief'),
     })
     .execute();
   await connection.query
@@ -3237,7 +3239,7 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
     const mappings = await connection.query
       .selectFrom('supportAgentSkills')
       .select('skillId')
-      .where('slug', '=', 'next-step')
+      .where('slug', '=', 'ticket-brief')
       .execute();
     for (const mapping of mappings) {
       const current = await agents.skills.get(String(mapping.skillId));

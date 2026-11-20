@@ -890,7 +890,7 @@ const enUS = {
         description: 'Look into the ticket again and write up what was found',
         ask: 'Look into this ticket and tell me what you find.',
       },
-      'next-step': {
+      'ticket-brief': {
         description: 'Say where the ticket stands and what to do next',
         ask: 'Where does this ticket stand, and what should happen next?',
       },
@@ -1143,6 +1143,7 @@ const enUS = {
       'weekly-insight': 'Weekly insight',
       'ticket-assistant': 'Ticket assistant',
       'next-step': 'Status and next step',
+      'ticket-brief': 'Status and next step',
       'message-translation': 'Message translation',
       'reply-translation': 'Reply translation',
       'ticket-investigation': 'Investigation',
@@ -1461,7 +1462,7 @@ const enUS = {
         checks:
           'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
       },
-      'next-step': {
+      'ticket-brief': {
         capability:
           'Status and next step: says where a ticket stands and suggests what to do next.',
         checks:
@@ -1518,7 +1519,7 @@ const enUS = {
     sets: {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
-      'next-step': 'Status and next step',
+      'ticket-brief': 'Status and next step',
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
       'follow-up': 'Follow-up',
@@ -2554,7 +2555,8 @@ const enUS = {
     inbox: 'Inbox',
     notificationPreferences: 'My notifications',
     scheduledTasks: 'Scheduled tasks',
-    notificationLogs: 'Reminders and delivery log',
+    notificationReminders: 'Reminder rules',
+    notificationLogs: 'Delivery log',
     notifications: 'Notifications',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
     descriptions: {
@@ -2580,7 +2582,7 @@ const enUS = {
       scheduledTasks:
         'The jobs that run on a schedule, and when each last ran.',
       notifications:
-        'Choose which notifications you receive. Administrators set automatic reminders and read the delivery log here.',
+        'Choose which notifications you receive. Administrators set the reminder rules and read the delivery log here.',
     },
   },
   // The application's name, read out for the logo on the sign-in pages.
@@ -5162,8 +5164,6 @@ const enUS = {
     },
   },
   supportNotificationLogs: {
-    description:
-      'The reminders sent automatically, and the delivery record of every notification.',
     loadFailed: "Couldn't load the notification logs. Try again.",
     forbidden: "You don't have permission to view the notification logs.",
     sessionExpired: 'Your session has expired. Sign in again.',
@@ -5390,31 +5390,26 @@ const enUS = {
         'A done ticket can be reopened within the window; after it, open a new ticket.',
     },
     reminders: {
+      pageDescription:
+        'Automatic reminders apply to everyone. Each colleague can still choose whether to receive them under My notifications.',
       title: 'Reminders',
       description:
-        'Automatic reminders for ending services, SLA targets and task due times.',
+        "How long ahead a service ending and a task due are told. A ticket's SLA reminders follow its service's own targets and have nothing to set here.",
       serviceTitle: 'Service ending reminder',
       serviceSummary:
         'Remind the company owner {{daysText}} before a service ends',
-      slaTitle: 'SLA reminders',
-      slaSummary: 'Remind owners when a ticket nears or misses an SLA target',
-      slaOffConfirm: 'Near-breach and breach reminders will stop.',
       taskTitle: 'Task due reminders',
       taskSummary: 'Remind owners {{hoursText}} before a task is due',
-      taskOffConfirm: 'Task due reminders will stop.',
       dialogTitle: 'Edit reminder settings',
       serviceDays: 'Service ending reminder',
       serviceDaysHint:
         "Within this many days before a company's service ends, remind the company owner; the service shows as Ending soon.",
-      sla: 'SLA reminders',
-      slaHint: 'Remind owners when a ticket nears or misses an SLA target.',
       taskDue: 'Task due reminders',
       taskDueHint:
         'Within this many hours before a task is due, remind its owner.',
-      taskHours: 'Remind ahead',
       hours: 'hours',
       timing:
-        'Checked every 5 minutes; changes apply from the next check. Reminders already sent stay. Anyone can still turn off their own in Notification settings.',
+        'Checked every 5 minutes; changes apply from the next check. Reminders already sent stay. Each colleague chooses whether to receive them under My notifications.',
       daysRange: 'Enter a whole number from 1 to 180',
       hoursRange: 'Enter a whole number from 1 to 168',
       saved: 'Saved the reminder settings',

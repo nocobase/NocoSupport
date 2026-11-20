@@ -24,8 +24,6 @@ import {
 
 const reminders = {
   serviceExpiringDays: 30,
-  slaRemindersEnabled: true,
-  taskDueSoonEnabled: true,
   taskDueSoonHours: 24,
 };
 const waitingValues = {
@@ -87,15 +85,8 @@ function presets(update = true) {
       can: { update },
     },
     {
-      key: 'slaReminders',
-      enabled: true,
-      summary: {},
-      source: reminderSource,
-      can: { update },
-    },
-    {
       key: 'taskDueSoon',
-      enabled: true,
+      enabled: null,
       summary: { taskDueSoonHours: 24 },
       source: reminderSource,
       can: { update },
@@ -198,8 +189,8 @@ const workflows: Grants = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/notification-logs' element={<RemindersSection />}>
-        <Route path='reminders' element={<ReminderSettingsDialog />} />
+      <Route path='/settings/reminders' element={<RemindersSection />}>
+        <Route path='edit' element={<ReminderSettingsDialog />} />
       </Route>
       <Route
         path='/settings/assignment-rules'
@@ -281,7 +272,7 @@ beforeEach(() => {
 
 describe('自动提醒 on the Notifications page', () => {
   it('shows the reminders with their summaries and edit way, and no preset set elsewhere', async () => {
-    await render('/settings/notification-logs');
+    await render('/settings/reminders');
     expect(
       await screen.findByRole('heading', { name: 'Reminders' }),
     ).toBeVisible();
@@ -290,7 +281,7 @@ describe('自动提醒 on the Notifications page', () => {
     ).toBeVisible();
     expect(screen.getByText('Edit').closest('a')).toHaveAttribute(
       'href',
-      '/settings/notification-logs/reminders',
+      '/settings/reminders/edit',
     );
     // Only the reminders: every other preset is set where it acts.
     for (const name of [
@@ -301,84 +292,28 @@ describe('自动提醒 on the Notifications page', () => {
       expect(screen.queryByRole('heading', { name })).toBeNull();
   });
 
-  it('asks before turning a preset off, keeps it on when cancelled, and saves the whole record when confirmed', async () => {
-    const user = userEvent.setup();
-    const view = await render('/settings/notification-logs');
-    const toggle = await screen.findByRole('switch', {
-      name: 'SLA reminders',
-    });
-    await user.click(toggle);
-    let dialog = await screen.findByRole('alertdialog', {
-      name: 'Turn off "SLA reminders"?',
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(toggle).toBeChecked();
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ method: 'PUT' }),
-    );
-    await user.click(toggle);
-    dialog = await screen.findByRole('alertdialog', {
-      name: 'Turn off "SLA reminders"?',
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          method: 'PUT',
-          path: 'supportSettings/reminders',
-          json: {
-            version: 2,
-            values: { ...reminders, slaRemindersEnabled: false },
-          },
-        }),
-      ),
-    );
-    await waitFor(() =>
-      expect(view.toasts()).toEqual([
-        expect.objectContaining({
-          type: 'success',
-          title: 'Turned off "SLA reminders"',
-        }),
-      ]),
-    );
-  });
-
-  it('says a retried switch saved when its 409 shows the first save landed', async () => {
-    const user = userEvent.setup();
-    putAnswer = () => apiError(503);
-    await render('/settings/notification-logs');
-    await user.click(
-      await screen.findByRole('switch', { name: 'Task due reminders' }),
-    );
-    await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Turn off',
-      }),
-    );
-    await screen.findAllByText(
-      'Couldn\'t confirm that "Task due reminders" was changed.',
-    );
-    putAnswer = () =>
-      apiError(409, 'RECORD_CHANGED', {
-        metadata: {
-          record: {
-            key: 'reminders',
-            version: 3,
-            values: { ...reminders, taskDueSoonEnabled: false },
-          },
-        },
-      });
-    const [retry] = screen.getAllByRole('button', { name: 'Retry' });
-    await user.click(retry as HTMLElement);
+  it('says how long ahead each reminder is sent and carries no switch, nor a line for the SLA reminders', async () => {
+    await render('/settings/reminders');
     expect(
-      await screen.findByText('Turned off "Task due reminders"'),
+      await screen.findByRole('heading', { name: 'Service ending reminder' }),
     ).toBeVisible();
-    expect(screen.queryByText(/was just changed by someone else/u)).toBeNull();
+    expect(
+      screen.getByText(
+        'Remind the company owner 30 days before a service ends',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Task due reminders' }),
+    ).toBeVisible();
+    // Whether a person receives a reminder is their own choice (My notifications): the team has no switch for one,
+    // and the SLA reminders, which follow each service's targets, have nothing to set.
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('heading', { name: /SLA/u })).toBeNull();
   });
 
-  it('shows switches as text to a reader', async () => {
+  it('tells a reader the rules cannot be changed by them', async () => {
     presetsAnswer = () => ({ data: presets(false) });
-    await render('/settings/notification-logs', {
+    await render('/settings/reminders', {
       'settings:support.workflows': ['read'],
     });
     expect(
@@ -522,9 +457,26 @@ describe('approvers dialog', () => {
 });
 
 describe('编辑提醒设置', () => {
+  it('asks only how long ahead, and checks the hours as it does the days', async () => {
+    const user = userEvent.setup();
+    await render('/settings/reminders/edit');
+    const hours = await screen.findByLabelText('Task due reminders');
+    expect(hours).toBeEnabled();
+    expect(screen.queryByRole('switch')).toBeNull();
+    await user.clear(hours);
+    await user.type(hours, '200');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('Enter a whole number from 1 to 168'),
+    ).toBeVisible();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'PUT' }),
+    );
+  });
+
   it('validates, then saves the complete record with its version and closes', async () => {
     const user = userEvent.setup();
-    const view = await render('/settings/notification-logs/reminders');
+    const view = await render('/settings/reminders/edit');
     const days = await screen.findByLabelText('Service ending reminder');
     await user.clear(days);
     await user.type(days, '200');
@@ -547,7 +499,7 @@ describe('编辑提醒设置', () => {
         }),
       ),
     );
-    await waitFor(() => expect(location()).toBe('/settings/notification-logs'));
+    await waitFor(() => expect(location()).toBe('/settings/reminders'));
     expect(view.toasts()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ title: 'Saved the reminder settings' }),
@@ -556,7 +508,7 @@ describe('编辑提醒设置', () => {
   });
 
   it('shows the values and a single Close to a reader', async () => {
-    await render('/settings/notification-logs/reminders', {
+    await render('/settings/reminders/edit', {
       'settings:support.workflows': ['read'],
     });
     expect(

@@ -267,7 +267,6 @@ const Preset = z
       'waitingCustomer',
       'reopening',
       'serviceExpiring',
-      'slaReminders',
       'taskDueSoon',
       'portalImpact',
     ]),
@@ -872,7 +871,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`slaRemindersEnabled\`, \`taskDueSoonEnabled\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -1164,15 +1163,8 @@ export function presetRoutes(
             can: { update: workflowsUpdate },
           },
           {
-            key: 'slaReminders',
-            enabled: reminders.values.slaRemindersEnabled,
-            summary: {},
-            source: reminderSource,
-            can: { update: workflowsUpdate },
-          },
-          {
             key: 'taskDueSoon',
-            enabled: reminders.values.taskDueSoonEnabled,
+            enabled: null,
             summary: { taskDueSoonHours: reminders.values.taskDueSoonHours },
             source: reminderSource,
             can: { update: workflowsUpdate },

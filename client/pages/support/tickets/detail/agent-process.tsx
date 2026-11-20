@@ -81,7 +81,9 @@ const SKILLS = [
   'reply-review',
   'weekly-insight',
   'ticket-assistant',
+  // The name `ticket-brief` had while it wrote the next step alone: runs of then still say it.
   'next-step',
+  'ticket-brief',
   'message-translation',
   'reply-translation',
   'ticket-investigation',

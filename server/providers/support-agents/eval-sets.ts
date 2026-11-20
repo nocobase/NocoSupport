@@ -113,7 +113,7 @@ function caseSet(definition: CaseEvalDefinition) {
 }
 
 export const triageSet = ticketSet(triageEval);
-export const nextStepSet = ticketSet(nextStepEval);
+export const ticketBriefSet = ticketSet(nextStepEval);
 export const replyDraftSet = ticketSet(replyDraftEval);
 export const assistantSet = ticketSet(assistantEval);
 export const followUpSet = ticketSet(followUpEval);
@@ -126,7 +126,7 @@ export const replyReviewSet = caseSet(replyReviewEval);
 /** In the order the page lists them and a batch started from it runs them. */
 export const EVAL_SETS: readonly EvalSetEntry[] = [
   triageSet,
-  nextStepSet,
+  ticketBriefSet,
   replyDraftSet,
   assistantSet,
   followUpSet,

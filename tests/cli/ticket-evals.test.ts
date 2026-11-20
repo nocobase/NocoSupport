@@ -16,7 +16,7 @@ import { afterEach, expect, test } from 'vitest';
 import EvalAssistant from '../../cli/commands/eval-assistant.js';
 import EvalReplyDraft from '../../cli/commands/eval-reply-draft.js';
 import EvalTriage from '../../cli/commands/eval-triage.js';
-import EvalNextStep from '../../cli/commands/eval-next-step.js';
+import EvalBrief from '../../cli/commands/eval-brief.js';
 import EvalFollowUp from '../../cli/commands/eval-follow-up.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
@@ -435,9 +435,9 @@ const legacyDefinitions: EvalDefinition[] = [
     bad: '',
   },
   {
-    name: 'next-step',
-    command: EvalNextStep,
-    file: 'next-step.json',
+    name: 'brief',
+    command: EvalBrief,
+    file: 'ticket-brief.json',
     item: {
       state: {
         ticket: {
@@ -500,12 +500,16 @@ for (const definition of legacyDefinitions) {
     });
     expect(requests).toHaveLength(6);
     const skillName =
-      definition.name === 'triage' ? 'ticket-triage' : definition.name;
+      definition.name === 'triage'
+        ? 'ticket-triage'
+        : definition.name === 'brief'
+          ? 'ticket-brief'
+          : definition.name;
     const skill = await readSkill(skillName);
     let request;
     if (definition.name === 'triage')
       request = triagePrompt(skill.text, [], definition.item as never);
-    else if (definition.name === 'next-step')
+    else if (definition.name === 'brief')
       request = nextStepRequest(
         skill.text,
         nextStepPrompt(definition.item.state as never),
@@ -524,7 +528,7 @@ for (const definition of legacyDefinitions) {
     expect(requests[0]?.system).toBe(
       agentRequestSystem(
         request.system,
-        definition.name === 'next-step'
+        definition.name === 'brief'
           ? 'nextStep'
           : definition.name === 'follow-up'
             ? 'followUp'

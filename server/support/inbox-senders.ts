@@ -580,18 +580,16 @@ export async function sweepReminders(
   ]);
   const reminders = settings.values;
 
-  const tickets = !reminders.slaRemindersEnabled
-    ? []
-    : await connection.query
-        .selectFrom('tickets')
-        .selectAll()
-        .where('status', '!=', 'done')
-        .where('ownerId', 'is not', null)
-        .where('slaWarnAt', 'is not', null)
-        .where('slaWarnAt', '<=', now)
-        .orderBy('slaWarnAt', 'asc')
-        .limit(1000)
-        .execute();
+  const tickets = await connection.query
+    .selectFrom('tickets')
+    .selectAll()
+    .where('status', '!=', 'done')
+    .where('ownerId', 'is not', null)
+    .where('slaWarnAt', 'is not', null)
+    .where('slaWarnAt', '<=', now)
+    .orderBy('slaWarnAt', 'asc')
+    .limit(1000)
+    .execute();
   for (const row of tickets) {
     const view = slaView(slaPolicyOfRow(row), slaRecordOf(row), now);
     for (const timer of TIMERS) {
@@ -626,21 +624,19 @@ export async function sweepReminders(
     }
   }
 
-  const tasks = !reminders.taskDueSoonEnabled
-    ? []
-    : await connection.query
-        .selectFrom('tasks')
-        .select(['id', 'title', 'ownerId', 'dueAt'])
-        .where('status', '=', 'todo')
-        .where('dueAt', 'is not', null)
-        .where('dueAt', '>', now)
-        .where(
-          'dueAt',
-          '<=',
-          new Date(now.getTime() + reminders.taskDueSoonHours * HOUR_MS),
-        )
-        .limit(1000)
-        .execute();
+  const tasks = await connection.query
+    .selectFrom('tasks')
+    .select(['id', 'title', 'ownerId', 'dueAt'])
+    .where('status', '=', 'todo')
+    .where('dueAt', 'is not', null)
+    .where('dueAt', '>', now)
+    .where(
+      'dueAt',
+      '<=',
+      new Date(now.getTime() + reminders.taskDueSoonHours * HOUR_MS),
+    )
+    .limit(1000)
+    .execute();
   for (const task of tasks) {
     const dueAt = toDate(task.dueAt)?.toISOString();
     if (!dueAt) continue;

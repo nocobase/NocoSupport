@@ -11,7 +11,6 @@ const state = (overrides: Partial<NextStepState> = {}): NextStepState => ({
   conversation: [],
   tasks: [],
   approvals: [],
-  triageUndecided: false,
   replyDraftWaiting: false,
   ...overrides,
 });
@@ -29,7 +28,6 @@ describe('next step', () => {
     ]);
     const busy = nextStepPrompt(
       state({
-        triageUndecided: true,
         tasks: [
           { number: 7, title: '修复', status: 'todo' },
           { number: 8, title: '旧的', status: 'done' },
@@ -37,7 +35,8 @@ describe('next step', () => {
         approvals: [{ item: '退款', status: 'pending' }],
       }),
     );
-    expect(busy.offered).toContain('triage');
+    // Triage sets tags and priority itself: there is nothing of it left to propose.
+    expect(busy.offered).not.toContain('triage');
     expect(busy.offered).toContain('followTask');
     expect(busy.offered).not.toContain('approval');
     expect(busy.openTasks).toEqual([7]);
@@ -47,11 +46,26 @@ describe('next step', () => {
     );
   });
 
+  it('offers a finished ticket nothing to do, and keeps none of what is proposed for it', () => {
+    const subject = nextStepPrompt(state({ done: true }));
+    expect(subject.offered).toEqual([]);
+    expect(
+      parseNextStep(
+        JSON.stringify({
+          summary: '已修复，工单已结束。',
+          actions: [{ kind: 'reply', reason: '不该出现' }],
+        }),
+        subject,
+      ),
+    ).toEqual({ summary: '已修复，工单已结束。', actions: [] });
+  });
+
   it('keeps only offered actions, once each, with what each needs, three at most', () => {
     const subject = nextStepPrompt(
       state({ tasks: [{ number: 7, title: '修复', status: 'todo' }] }),
     );
     const answer = JSON.stringify({
+      summary: '导入失败，缺日志。',
       actions: [
         { kind: 'deleteTicket', reason: '不在清单里' },
         { kind: 'triage', reason: '没有提供分诊' },
@@ -64,7 +78,10 @@ describe('next step', () => {
         { kind: 'resolve', reason: '超过三条' },
       ],
     });
-    expect(parseNextStep(answer, subject).actions).toEqual([
+    const parsed = parseNextStep(answer, subject);
+    // Where the ticket stands comes in the same answer as what to do.
+    expect(parsed.summary).toBe('导入失败，缺日志。');
+    expect(parsed.actions).toEqual([
       {
         kind: 'askInfo',
         reason: '要日志',
@@ -76,9 +93,18 @@ describe('next step', () => {
     ]);
   });
 
-  it('may propose nothing, and refuses an answer of the wrong shape', () => {
+  it('may propose nothing, and refuses an answer of the wrong shape or without where the ticket stands', () => {
     const subject = nextStepPrompt(state());
-    expect(parseNextStep('{"actions": []}', subject).actions).toEqual([]);
+    expect(
+      parseNextStep('{"summary": "等客户回复。", "actions": []}', subject),
+    ).toEqual({ summary: '等客户回复。', actions: [] });
+    expect(
+      parseNextStep('{"summary": "等客户回复。"}', subject).actions,
+    ).toEqual([]);
+    expect(() => parseNextStep('{"actions": []}', subject)).toThrow();
+    expect(() =>
+      parseNextStep('{"summary": "", "actions": []}', subject),
+    ).toThrow();
     expect(() => parseNextStep('{"steps": 3}', subject)).toThrow();
   });
 });

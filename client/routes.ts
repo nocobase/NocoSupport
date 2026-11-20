@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   BookOpenText,
   Bot,
   Building2,
@@ -1687,11 +1688,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Notifications: one module of System settings with two views, its tabs (`SettingsModulePage`). My notifications is
-    // each colleague's own choice of which notifications reach their inbox; it concerns only the viewer, so it needs
-    // no grant, and every colleague sees System settings with at least this card. Reminders and delivery log is the
-    // administrators' view. A colleague without its grant sees no tab bar. The card opens the first view the viewer may
-    // open. Not named `notificationManagement`: the template would add its template view to a module of that name
+    // Notifications: one module of System settings with three views, its tabs (`SettingsModulePage`). My
+    // notifications is each colleague's own choice of which notifications reach their inbox; it concerns only the
+    // viewer, so it needs no grant, and every colleague sees System settings with at least this card. Reminder rules
+    // and Delivery log are administrators' views, each behind its own grant. A colleague with neither sees no tab
+    // bar. The card opens the first view the viewer may open. Not named `notificationManagement`: the template would add its template view to a module of that name
     // whether or not an invitation mailer is configured (`./pages/settings/notification-routes.ts`).
     parent: 'settingsSystem',
     name: 'supportNotifications',
@@ -1715,9 +1716,35 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/account/notifications.js'),
       },
       {
-        // The automatic reminders above the delivery records (inbox design §10), the UI Library's notification logs
-        // block, behind the grant `/api/notifications/logs` checks, the page `notification.logs` / `access`. Its
-        // name, address and page id stay those of the logs page, which stored grants name.
+        // Reminder rules: the automatic reminders, the whole team's, behind the workflow settings item the server
+        // checks when they are read and saved.
+        name: 'notificationReminders',
+        path: '/reminders',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.workflows' },
+          action: 'read',
+        },
+        navigation: {
+          title: 'navigation.notificationReminders',
+          icon: AlarmClock,
+        },
+        componentLoader: () => import('./pages/support/reminders/page.js'),
+        children: [
+          {
+            // Edit reminder settings over the page; saving checks the workflow settings item.
+            name: 'reminderSettings',
+            path: 'edit',
+            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
+            componentLoader: () =>
+              import('./pages/support/reminders/dialog.js'),
+          },
+        ],
+      },
+      {
+        // Delivery log (inbox design §10): the UI Library's notification logs block, behind the grant
+        // `/api/notifications/logs` checks, the page `notification.logs` / `access`. Its name, address and page id
+        // stay those of the logs page, which stored grants name.
         name: 'notificationLogs',
         path: '/notification-logs',
         auth: 'required',
@@ -1727,16 +1754,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.notificationLogs', icon: FileClock },
         componentLoader: () => import('./pages/settings/notification-logs.js'),
-        children: [
-          {
-            // Edit reminder settings over the page; saving checks the workflow settings item, as before.
-            name: 'reminderSettings',
-            path: 'reminders',
-            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
-            componentLoader: () =>
-              import('./pages/support/reminders/dialog.js'),
-          },
-        ],
       },
     ],
   },

@@ -14,7 +14,6 @@ export const PRESET_KEYS = [
   'waitingCustomer',
   'reopening',
   'serviceExpiring',
-  'slaReminders',
   'taskDueSoon',
   'portalImpact',
 ] as const;
@@ -48,8 +47,6 @@ export interface Preset {
 export const SWITCH_FIELD: Readonly<Partial<Record<PresetKey, string>>> = {
   autoAssignment: 'enabled',
   waitingCustomer: 'waitingCustomerEnabled',
-  slaReminders: 'slaRemindersEnabled',
-  taskDueSoon: 'taskDueSoonEnabled',
 };
 
 /** A preset's title as the overview and its toasts name it. */
@@ -63,8 +60,6 @@ export function presetTitleKey(key: PresetKey): string {
       return 'workflowPresets.reopen.title';
     case 'serviceExpiring':
       return 'workflowPresets.reminders.serviceTitle';
-    case 'slaReminders':
-      return 'workflowPresets.reminders.slaTitle';
     case 'taskDueSoon':
       return 'workflowPresets.reminders.taskTitle';
     case 'portalImpact':

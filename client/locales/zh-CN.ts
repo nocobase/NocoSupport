@@ -846,7 +846,7 @@ const zhCN: AppResource = {
         description: '重新调查这张工单，写下发现',
         ask: '调查这张工单，告诉我你的发现。',
       },
-      'next-step': {
+      'ticket-brief': {
         description: '说明工单进展到哪、建议下一步做什么',
         ask: '这张工单现在进展到哪了？下一步该做什么？',
       },
@@ -1079,6 +1079,7 @@ const zhCN: AppResource = {
       'weekly-insight': '每周洞察',
       'ticket-assistant': '工单助手',
       'next-step': '现状和下一步',
+      'ticket-brief': '现状和下一步',
       'message-translation': '消息翻译',
       'reply-translation': '回复翻译',
       'ticket-investigation': '调查',
@@ -1388,7 +1389,7 @@ const zhCN: AppResource = {
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
-      'next-step': {
+      'ticket-brief': {
         capability: '现状和下一步：概括工单进展到哪，并建议接下来做什么。',
         checks:
           '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
@@ -1434,7 +1435,7 @@ const zhCN: AppResource = {
     sets: {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
-      'next-step': '现状和下一步',
+      'ticket-brief': '现状和下一步',
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
       'follow-up': '跟进',
@@ -2373,7 +2374,8 @@ const zhCN: AppResource = {
     inbox: '收件箱',
     notificationPreferences: '我的通知',
     scheduledTasks: '定时任务',
-    notificationLogs: '提醒与发送记录',
+    notificationReminders: '提醒规则',
+    notificationLogs: '发送记录',
     notifications: '通知',
     // 系统设置首页每张卡片的说明（client/pages/settings/settings-home.tsx）。
     descriptions: {
@@ -2392,7 +2394,7 @@ const zhCN: AppResource = {
       demoData: '导入一套演示数据来试用应用，用完再清除。',
       scheduledTasks: '按计划运行的任务，以及每个任务上次运行的时间。',
       notifications:
-        '选择自己收哪些通知；管理员在这里设置自动提醒、查看发送记录。',
+        '选择自己收哪些通知；管理员在这里设置提醒规则、查看发送记录。',
     },
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
@@ -4839,7 +4841,6 @@ const zhCN: AppResource = {
     },
   },
   supportNotificationLogs: {
-    description: '系统会自动发出的提醒，以及每条通知的发送记录。',
     loadFailed: '通知日志没有加载出来，请重试。',
     forbidden: '你没有查看通知日志的权限。',
     sessionExpired: '登录已过期，请重新登录。',
@@ -5051,28 +5052,24 @@ const zhCN: AppResource = {
       description: '已完成的工单在期限内可重新打开，过期需新建工单。',
     },
     reminders: {
+      pageDescription:
+        '自动提醒对所有同事生效；每个人还可以在“我的通知”里选择自己收不收。',
       title: '提醒',
-      description: '服务到期、SLA 和任务到期的自动提醒。',
+      description:
+        '提前多久提醒服务到期和任务到期。工单的 SLA 提醒按服务的时限发出，这里不用设置。',
       serviceTitle: '服务到期提醒',
       serviceSummary: '服务到期前 {{days}} 天提醒公司负责人',
-      slaTitle: 'SLA 提醒',
-      slaSummary: '工单快超时和已超时时提醒负责人',
-      slaOffConfirm: '不再发出工单快超时和已超时提醒。',
       taskTitle: '任务到期提醒',
       taskSummary: '截止前 {{hours}} 小时提醒负责人',
-      taskOffConfirm: '不再发出任务到期提醒。',
       dialogTitle: '编辑提醒设置',
       serviceDays: '服务到期提醒',
       serviceDaysHint:
         '公司的服务在到期前这么多天内，提醒公司负责人；服务状态显示“即将到期”。',
-      sla: 'SLA 提醒',
-      slaHint: '工单快超时和已超时时提醒负责人。',
       taskDue: '任务到期提醒',
       taskDueHint: '任务在截止前这么多小时内，提醒负责人。',
-      taskHours: '提前提醒',
       hours: '小时',
       timing:
-        '每 5 分钟检查一次，保存后从下一次检查起生效；已发出的提醒不变。个人也可以在通知设置里只关掉自己的提醒。',
+        '每 5 分钟检查一次，保存后从下一次检查起生效；已发出的提醒不变。每个人可以在“我的通知”里选择自己收不收。',
       daysRange: '请输入 1 到 180 之间的整数',
       hoursRange: '请输入 1 到 168 之间的整数',
       saved: '已保存提醒设置',

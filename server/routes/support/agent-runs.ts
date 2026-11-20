@@ -1046,7 +1046,7 @@ export function agentRunRoutes(
       const [summary, triage, reply, investigation] = await Promise.all([
         // The next step's run writes the summary too: one skill, under one switch.
         service()
-          .skillVersion('next-step')
+          .skillVersion('ticket-brief')
           .then((version) =>
             summaryOf(
               root(),
@@ -1084,7 +1084,7 @@ export function agentRunRoutes(
         root(),
         ticket,
         values.enabled && values.nextStep === 'on',
-        await service().skillVersion('next-step'),
+        await service().skillVersion('ticket-brief'),
       );
       const replyResult = agentRunResult(reply?.result);
       // Someone has answered the customer since: what it handed over is in hand.
@@ -1539,7 +1539,7 @@ export function agentRunRoutes(
       const ticket = await viewable(c, ticketId);
       const setting = await readSetting(root(), 'agent');
       const on = setting.values.enabled && setting.values.nextStep === 'on';
-      const version = await service().skillVersion('next-step');
+      const version = await service().skillVersion('ticket-brief');
       const [step, summary] = await Promise.all([
         nextStepOf(root(), ticket, on, version),
         summaryOf(root(), ticket, on, version),
