@@ -289,9 +289,12 @@ it('turns the portal off after asking, and shows what was saved', async () => {
   );
 });
 
-it('sets the priority by impact below the channels, for the portal and the API alike', async () => {
+it('keeps the priority by impact off the page and inside the portal: its Manage button opens it', async () => {
   const api = await setup(
-    { 'settings:support.workflows': ['read', 'update'] },
+    {
+      'settings:support.workflows': ['read', 'update'],
+      'settings:support.apiClients': ['read'],
+    },
     {
       impact: (call) => ({
         data: {
@@ -306,15 +309,30 @@ it('sets the priority by impact below the channels, for the portal and the API a
       }),
     },
   );
-  const card = (
-    await screen.findByRole('heading', {
-      name: enUS.workflowPresets.portalImpact.title,
-    })
-  ).closest('[data-setting]') as HTMLElement;
-  // Not one of the channel cards: it serves two of them.
-  expect(card.closest('li')).toBeNull();
+  const title = enUS.workflowPresets.portalImpact.title;
+  const portal = (await screen.findByText(enUS.tickets.source.portal)).closest(
+    'li',
+  ) as HTMLElement;
+  // A rule about tickets, not a connection: nothing on the page names it, on a card or beside the cards, and it is
+  // read only when it is opened. The API has it inside its own page.
+  expect(screen.queryByText(title)).toBeNull();
+  expect(
+    api.mock.calls.some(
+      ([call]) => call.path === 'supportSettings/portalImpact',
+    ),
+  ).toBe(false);
+
+  // Manage, once it is known that the viewer may change it; View until then, and for who may only read.
   await userEvent.click(
-    within(card).getByRole('combobox', { name: enUS.tickets.impact.self }),
+    await within(portal).findByRole('button', {
+      name: `${copy.manage} ${enUS.tickets.source.portal}`,
+    }),
+  );
+  const dialog = await screen.findByRole('dialog', { name: title });
+  await userEvent.click(
+    await within(dialog).findByRole('combobox', {
+      name: enUS.tickets.impact.self,
+    }),
   );
   await userEvent.click(
     await screen.findByRole('option', { name: enUS.services.priority.low }),
@@ -338,12 +356,12 @@ it('sets the priority by impact below the channels, for the portal and the API a
   );
 });
 
-it('leaves the priority by impact out for who may not read the workflow settings', async () => {
+it('gives the portal no Manage button for who may not read the workflow settings', async () => {
   const api = await setup(both);
   await screen.findByText(copy.api.summary_one.replace('{{count}}', '1'));
   expect(
-    screen.queryByRole('heading', {
-      name: enUS.workflowPresets.portalImpact.title,
+    screen.queryByRole('button', {
+      name: `${copy.manage} ${enUS.tickets.source.portal}`,
     }),
   ).toBeNull();
   expect(

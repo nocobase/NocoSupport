@@ -2,7 +2,7 @@ import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CopyIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useHref } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
@@ -10,7 +10,7 @@ import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 
-import { ImpactPriorityCard } from './impact-priority-card.js';
+import { ImpactPriorityDialog } from './impact-priority.js';
 
 import type { ChannelAccess } from '../connections/access.js';
 import { connectionCards } from '../connections/layout.js';
@@ -200,6 +200,8 @@ function PortalChannel({
     { active: canRead },
   );
   const setting = request.data?.data;
+  // The one thing to manage for the portal, in a dialog, since the portal has no page.
+  const [managing, setManaging] = useState(false);
   const href = useHref('/portal');
   const address = new URL(href, window.location.origin).href;
 
@@ -226,6 +228,7 @@ function PortalChannel({
 
   let status: ChannelStatus | undefined;
   if (setting) status = setting.values.enabled ? 'enabled' : 'disabled';
+  const manage = editable ? t('channels.manage') : t('channels.view');
   return (
     <ChannelCard
       source='portal'
@@ -253,23 +256,40 @@ function PortalChannel({
         </span>
       }
     >
-      <Button
-        type='button'
-        variant='outline'
-        className='mt-auto w-full'
-        onClick={() => {
-          void copyText(address).then((copied) =>
-            toaster.show(
-              copied
-                ? { type: 'success', title: t('channels.portal.copied') }
-                : { type: 'error', title: t('support.copyFailed') },
-            ),
-          );
-        }}
-      >
-        <CopyIcon data-icon='inline-start' />
-        {t('channels.portal.copy')}
-      </Button>
+      <div className='mt-auto flex gap-2'>
+        <Button
+          type='button'
+          variant='outline'
+          className='min-w-0 flex-1'
+          onClick={() => {
+            void copyText(address).then((copied) =>
+              toaster.show(
+                copied
+                  ? { type: 'success', title: t('channels.portal.copied') }
+                  : { type: 'error', title: t('support.copyFailed') },
+              ),
+            );
+          }}
+        >
+          <CopyIcon data-icon='inline-start' />
+          <span className='truncate'>{t('channels.portal.copy')}</span>
+        </Button>
+        {/* The portal has no page of its own: what there is to set for it, the priority its tickets start with by the
+            impact the customer chooses, opens here, as Manage opens another channel's page. */}
+        {canRead ? (
+          <Button
+            type='button'
+            variant='outline'
+            aria-label={`${manage} ${t('tickets.source.portal')}`}
+            onClick={() => setManaging(true)}
+          >
+            {manage}
+          </Button>
+        ) : null}
+      </div>
+      {canRead ? (
+        <ImpactPriorityDialog open={managing} onOpenChange={setManaging} />
+      ) : null}
     </ChannelCard>
   );
 }
@@ -452,23 +472,19 @@ export function ChannelsSection({
 }): ReactElement {
   const { can } = access;
   return (
-    <>
-      <ul className={connectionCards}>
-        <PortalChannel canRead={can.portal} />
-        {can.mail ? <MailChannel /> : null}
-        {/* The web form after mail, which it answers through. */}
-        {can.form ? <FormChannel /> : null}
-        {can.slack ? <ImChannel source='slack' /> : null}
-        {can.whatsapp ? <ImChannel source='whatsapp' /> : null}
-        {can.discord ? <ImChannel source='discord' /> : null}
-        {can.teams ? <ImChannel source='teams' /> : null}
-        {/* Feishu and WeChat together. */}
-        {can.feishu ? <ImChannel source='feishu' /> : null}
-        {can.wechat ? <ImChannel source='wechat' /> : null}
-        {can.api ? <ApiChannel /> : null}
-      </ul>
-      {/* Shared by the portal and the customer API, so below the channels rather than in either card. */}
-      {can.portal ? <ImpactPriorityCard /> : null}
-    </>
+    <ul className={connectionCards}>
+      <PortalChannel canRead={can.portal} />
+      {can.mail ? <MailChannel /> : null}
+      {/* The web form after mail, which it answers through. */}
+      {can.form ? <FormChannel /> : null}
+      {can.slack ? <ImChannel source='slack' /> : null}
+      {can.whatsapp ? <ImChannel source='whatsapp' /> : null}
+      {can.discord ? <ImChannel source='discord' /> : null}
+      {can.teams ? <ImChannel source='teams' /> : null}
+      {/* Feishu and WeChat together. */}
+      {can.feishu ? <ImChannel source='feishu' /> : null}
+      {can.wechat ? <ImChannel source='wechat' /> : null}
+      {can.api ? <ApiChannel /> : null}
+    </ul>
   );
 }
