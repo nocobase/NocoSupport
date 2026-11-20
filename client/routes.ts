@@ -827,8 +827,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     children: [
       {
         // Whether the agents are on, with which model and how far they may go (.agents/rules/agent-runs.md).
-        // Administration, but placed first with the agents at the user's request, as Models is, beside what they do and
-        // what it cost; it was Settings → AI → Agent, whose address redirects here (`supportAgentLegacy`).
+        // Administration, but placed first with the agents at the user's request, beside what they do and what it
+        // cost, with Models reached from it; it was Settings → AI → Agent, whose address redirects here (`supportAgentLegacy`).
         name: 'supportAgent',
         path: '/agent-settings',
         auth: 'required',
@@ -910,11 +910,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.skills', icon: ScrollText },
       },
       {
-        // The Agents plugin's model services, where the keys are kept. An administration page, but placed with the
-        // agents rather than in System settings at the user's request, beside what the agents do and cost
-        // (.agents/rules/agent-runs.md). It declares the route and its grant (`agents.services`); placing it is ours.
+        // The Agents plugin's model services, where the keys are kept. It declares the route and its grant
+        // (`agents.services`); placing it is ours. Set once and seldom opened again, so it is reached from Agent
+        // settings, beside the model chosen there, and has no sidebar entry of its own: `agentModelsNavigation`
+        // (`./lib/navigation-transform.ts`) folds this entry into Agent settings', which stays lit here. The
+        // `navigation` stays for that, and for whoever may open Models but not Agent settings, who keeps the entry.
+        // Our page wraps the plugin's to give it the trail back to Agent settings.
         ...modelsRoute,
         navigation: { title: 'navigation.models', icon: Cpu },
+        componentLoader: () => import('./pages/support/agent/models.js'),
       },
       {
         // What the agents' model calls used and cost: the gateway records every call, triage and summaries included.

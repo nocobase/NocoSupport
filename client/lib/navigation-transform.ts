@@ -44,9 +44,13 @@ export function transformNavigation(
   // Application change: All tickets' views and the channels' intake are business navigation, outside System settings;
   // companies and contacts are one entry, Customers; the knowledge base, its gaps and its external documents one entry,
   // Knowledge base.
-  const organized = knowledgeNavigation(
-    customersNavigation(
-      ticketViewNavigation(intakeNavigation(organizeNavigation(items, routes))),
+  const organized = agentModelsNavigation(
+    knowledgeNavigation(
+      customersNavigation(
+        ticketViewNavigation(
+          intakeNavigation(organizeNavigation(items, routes)),
+        ),
+      ),
     ),
   );
   const hasGuide = organized.some(
@@ -490,6 +494,38 @@ export function intakeNavigation(
     if (intake.includes(item)) return item === first && !tickets ? [group] : [];
     return item.route.name === 'tickets' ? [rest(item), group] : [rest(item)];
   });
+}
+
+/**
+ * Models is reached from Agent settings, beside the model chosen there, so it has no sidebar entry of its own: Agent
+ * settings' entry stands for it and is lit there. Whoever may open Models but not Agent settings keeps the entry, as
+ * they have no other way in.
+ */
+export function agentModelsNavigation(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  const settings = items.find((item) => item.route.name === 'supportAgent');
+  const models = items.find((item) => item.route.name === 'models');
+  if (!settings || !models)
+    return items.map((item) => ({
+      ...item,
+      children: agentModelsNavigation(item.children),
+    }));
+  return items.flatMap((item) =>
+    item === models
+      ? []
+      : item === settings
+        ? [
+            {
+              ...settings,
+              activeRouteKeys: [
+                ...(settings.activeRouteKeys ?? []),
+                routeKey(models.route),
+              ],
+            },
+          ]
+        : [item],
+  );
 }
 
 /**

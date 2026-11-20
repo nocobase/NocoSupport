@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
+import { Settings2Icon } from 'lucide-react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -28,6 +29,7 @@ import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
+import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
@@ -341,8 +343,11 @@ function Form({
         title={t('agentSettings.sections.basics')}
       >
         <FieldGroup className={twoColumnFields}>
+          {/* Beside the model it turns on, and the translation beside the language it translates into: these two
+              switches share a row with a field rather than taking one each, as a switch does elsewhere. */}
           <SwitchField
             id='agent-enabled'
+            className={BESIDE_A_FIELD}
             label={t('agentSettings.enabled')}
             hint={t('agentSettings.enabledHint')}
             checked={enabled}
@@ -353,42 +358,51 @@ function Form({
             <FieldLabel htmlFor='agent-model'>
               {t('agentSettings.model')}
             </FieldLabel>
-            <Select
-              value={model ? refKey(model) : ''}
-              disabled={!editable || !Object.keys(items).length}
-              items={items}
-              onValueChange={(value) => setModel(value ? refOf(value) : null)}
-            >
-              <SelectTrigger id='agent-model' className='w-full'>
-                <SelectValue placeholder={t('agentSettings.chooseModel')} />
-              </SelectTrigger>
-              <SelectContent>
-                {services.map((service) => (
-                  <SelectGroup key={service.name}>
-                    <SelectLabel>{service.title}</SelectLabel>
-                    {service.models.map((option) => (
-                      <SelectItem
-                        key={option.value}
-                        value={refKey({
-                          modelService: service.name,
-                          model: option.value,
-                        })}
-                      >
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* Where the models come from, beside the one chosen: Models has no sidebar entry, this is its way in. */}
+            <div className='flex items-center gap-2'>
+              <Select
+                value={model ? refKey(model) : ''}
+                disabled={!editable || !Object.keys(items).length}
+                items={items}
+                onValueChange={(value) => setModel(value ? refOf(value) : null)}
+              >
+                <SelectTrigger id='agent-model' className='min-w-0 flex-1'>
+                  <SelectValue placeholder={t('agentSettings.chooseModel')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {services.map((service) => (
+                    <SelectGroup key={service.name}>
+                      <SelectLabel>{service.title}</SelectLabel>
+                      {service.models.map((option) => (
+                        <SelectItem
+                          key={option.value}
+                          value={refKey({
+                            modelService: service.name,
+                            model: option.value,
+                          })}
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+              {manages.can ? (
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={<Link to='/models' />}
+                >
+                  <Settings2Icon data-icon='inline-start' />
+                  {t('agentSettings.manageModels')}
+                </Button>
+              ) : null}
+            </div>
             <FieldDescription>
               {options.length
                 ? t('agentSettings.modelHint')
-                : t('agentSettings.noModels')}{' '}
-              {/* Where the models come from, as a link in the hint rather than a button of its own. */}
-              {manages.can ? (
-                <Link to='/models'>{t('agentSettings.manageModels')}</Link>
-              ) : null}
+                : t('agentSettings.noModels')}
             </FieldDescription>
           </Field>
           <Field>
@@ -424,6 +438,7 @@ function Form({
           </Field>
           <SwitchField
             id='agent-translate'
+            className={BESIDE_A_FIELD}
             label={t('agentSettings.translate')}
             hint={t('agentSettings.translateHint')}
             checked={translate === 'on'}
@@ -736,12 +751,16 @@ function CardForm({
   );
 }
 
+/** One column of the two, over `twoColumnFields`' rule that a switch takes the whole row. */
+const BESIDE_A_FIELD = 'sm:col-span-1!';
+
 /**
  * A setting that is on or off: the switch before its name and level with it, what it does under the name. However
  * many lines the hint takes, the switch stays on the name's line rather than centred against the whole text.
  */
 function SwitchField({
   id,
+  className,
   label,
   hint,
   checked,
@@ -749,6 +768,7 @@ function SwitchField({
   onChange,
 }: {
   readonly id: string;
+  readonly className?: string;
   readonly label: string;
   readonly hint: string;
   readonly checked: boolean;
@@ -756,7 +776,7 @@ function SwitchField({
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <Field orientation='horizontal' className='items-start'>
+    <Field orientation='horizontal' className={cn('items-start', className)}>
       <Switch
         id={id}
         disabled={disabled}
