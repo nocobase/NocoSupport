@@ -14,12 +14,27 @@ import { APPROVAL_REQUESTS } from './agent-runs.js';
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const resultOf = (v: unknown) => parseJson<Record<string, unknown>>(v) ?? null;
 
-/** A ticket's summary as the page should treat it. */
+/** What writes a ticket's summary: the next step's run, which says where the ticket stands in the same answer. */
+const SUMMARY_SOURCES = ['nextStep', 'summary', 'investigation'];
+
+/** The summary a run wrote: a next step's, or, from before they were one answer, a summary run's own. */
+const summaryTextOf = (run: Record<string, unknown>): string => {
+  const result = resultOf(run.result);
+  return run.capability === 'summary'
+    ? str(result?.text)
+    : str(result?.summary);
+};
+
+/**
+ * A ticket's summary as the page should treat it. It has no run of its own: the next step's run writes it, so what is
+ * read here is the latest next step that says where the ticket stands, or a summary run kept from before the two were
+ * one answer, which reads out of date since the skill that wrote it is no longer the one in use.
+ */
 export async function summaryOf(
   connection: DatabaseConnection,
   ticket: Record<string, unknown>,
   on: boolean,
-  /** The version of the summary skill a run would follow now: one written by another is out of date. */
+  /** The version of the next-step skill a run would follow now: a summary written by another is out of date. */
   skillVersion: string,
   context?: {
     entries: readonly ConversationEntry[];
@@ -30,9 +45,8 @@ export async function summaryOf(
 ) {
   const ticketId = str(ticket.id);
   const both =
-    context?.runs?.filter(
-      (run) =>
-        run.capability === 'summary' || run.capability === 'investigation',
+    context?.runs?.filter((run) =>
+      SUMMARY_SOURCES.includes(str(run.capability)),
     ) ??
     (await connection.query
       .selectFrom('supportAgentRuns')
@@ -52,7 +66,7 @@ export async function summaryOf(
       .where('supportAgentRuns.ticketId', '=', ticketId)
       .where((eb) =>
         eb.or(
-          ['summary', 'investigation'].map((capability) =>
+          SUMMARY_SOURCES.map((capability) =>
             eb(
               'supportAgentRuns.id',
               'in',
@@ -72,12 +86,19 @@ export async function summaryOf(
   const runs = both.filter((run) => run.capability !== 'investigation');
   const entries =
     context?.entries ?? (await conversationOf(connection, ticketId));
-  const latest = entries.length ? str(entries.at(-1)?.id) : '';
-  const ready = runs.find((run) => run.status === 'succeeded');
-  // An investigation newer than the summary stands in its place, and opening the ticket never asks for another: a
-  // person asks again when it reads out of date.
+  // Said or settled after what a run read: the run's own entry is the newest of the whole timeline, so what counts is
+  // whether the conversation went on past it.
+  const saidSince = (run: Record<string, unknown> | undefined) =>
+    entries.some((entry) => str(entry.id) > str(run?.sourceEntryId));
+  const ready = runs.find(
+    (run) => run.status === 'succeeded' && summaryTextOf(run),
+  );
+  // An investigation newer than the summary stands in its place until the next step is written again.
   const investigated = both.find(
     (run) => run.capability === 'investigation' && run.status === 'succeeded',
+  );
+  const pending = runs.some(
+    (run) => run.status === 'queued' || run.status === 'running',
   );
   if (investigated && (!ready || str(investigated.id) > str(ready.id))) {
     const result = resultOf(investigated.result);
@@ -97,11 +118,12 @@ export async function summaryOf(
       at: toDate(investigated.finishedAt)?.toISOString() ?? null,
     };
     if (!on) return { state: 'off' as const, ...shown };
-    if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
-      return { state: 'pending' as const, ...shown };
+    if (pending) return { state: 'pending' as const, ...shown };
     return { state: 'ready' as const, ...shown };
   }
-  const text = ready ? str(resultOf(ready.result)?.text) : '';
+  const stale = Boolean(
+    ready && (saidSince(ready) || str(ready.skillVersion) !== skillVersion),
+  );
   const shown = {
     runId: ready ? str(ready.id) : null,
     trigger: ready ? str(ready.trigger) || null : null,
@@ -110,29 +132,24 @@ export async function summaryOf(
       ? { id: str(ready.authorizedById), name: str(ready.authorizedByName) }
       : null,
     readUpTo: str(ready?.sourceEntryId) || null,
-    stale: Boolean(
-      ready &&
-      (str(ready.sourceEntryId) !== latest ||
-        str(ready.skillVersion) !== skillVersion),
-    ),
-    text: text || null,
+    stale,
+    text: ready ? summaryTextOf(ready) : null,
     at: toDate(ready?.finishedAt)?.toISOString() ?? null,
   };
   if (!on) return { state: 'off' as const, ...shown };
-  if (runs.some((run) => run.status === 'queued' || run.status === 'running'))
-    return { state: 'pending' as const, ...shown };
-  if (!worthSummarizing(ticket.description, entries))
-    return { state: 'none' as const, ...shown };
+  if (pending) return { state: 'pending' as const, ...shown };
   // Up to date with what was said and with how it is to be written: a changed skill writes it again when it is read.
+  if (ready && !stale) return { state: 'ready' as const, ...shown };
+  // A finished ticket that says it faster than a summary would is left without one; an unfinished one gets its
+  // summary with its next step, whatever its length.
   if (
-    ready &&
-    str(ready.sourceEntryId) === latest &&
-    str(ready.skillVersion) === skillVersion
+    ticket.status === 'done' &&
+    !worthSummarizing(ticket.description, entries)
   )
-    return { state: 'ready' as const, ...shown };
+    return { state: 'none' as const, ...shown };
   // Failed on this very conversation: reopening the ticket must not spend on it again by itself.
   const newest = runs[0];
-  if (newest?.status === 'failed' && str(newest.sourceEntryId) === latest)
+  if (newest?.status === 'failed' && !saidSince(newest))
     return { state: 'failed' as const, ...shown };
   return { state: 'needed' as const, ...shown };
 }
@@ -363,16 +380,12 @@ export async function ticketAiStateOf(
   const runs = await connection.query
     .selectFrom('supportAgentRuns')
     .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
-    .leftJoin('supportAgentSkills as summaryMapping', (join) =>
-      join.on('summaryMapping.slug', '=', 'ticket-summary'),
-    )
     .leftJoin('supportAgentSkills as nextMapping', (join) =>
       join.on('nextMapping.slug', '=', 'next-step'),
     )
     .selectAll('supportAgentRuns')
     .select([
       'user.name as authorizedByName',
-      'summaryMapping.skillId as summarySkillId',
       'nextMapping.skillId as nextSkillId',
     ])
     .where('supportAgentRuns.ticketId', '=', ticketId)
@@ -395,25 +408,16 @@ export async function ticketAiStateOf(
     )
     .orderBy('supportAgentRuns.id', 'desc')
     .execute();
-  const [summarySkill, nextSkill] = await Promise.all([
-    readSkill('ticket-summary'),
-    readSkill('next-step'),
-  ]);
+  // One skill writes both where the ticket stands and what to do next.
+  const nextSkill = await readSkill('next-step');
   // Current detail reads do not enumerate version history or resolve its authors.
-  const [summaryCurrent, nextCurrent] = skills
-    ? await Promise.all([
-        runs[0]?.summarySkillId
-          ? skills.get(str(runs[0].summarySkillId)).catch(() => null)
-          : null,
-        runs[0]?.nextSkillId
-          ? skills.get(str(runs[0].nextSkillId)).catch(() => null)
-          : null,
-      ])
-    : [null, null];
-  const version = (key: 'summarySkillId' | 'nextSkillId', fallback: string) => {
-    const current = key === 'summarySkillId' ? summaryCurrent : nextCurrent;
-    return current ? `v${current.version}` : fallback;
-  };
+  const nextCurrent =
+    skills && runs[0]?.nextSkillId
+      ? await skills.get(str(runs[0].nextSkillId)).catch(() => null)
+      : null;
+  const skillVersion = nextCurrent
+    ? `v${nextCurrent.version}`
+    : nextSkill.version;
   const context = {
     runs,
     entries: entries.filter(isConversationEntry),
@@ -421,20 +425,8 @@ export async function ticketAiStateOf(
     resolveTasks: false,
   };
   const [summary, nextStep, investigation] = await Promise.all([
-    summaryOf(
-      connection,
-      ticket,
-      true,
-      version('summarySkillId', summarySkill.version),
-      context,
-    ),
-    nextStepOf(
-      connection,
-      ticket,
-      true,
-      version('nextSkillId', nextSkill.version),
-      context,
-    ),
+    summaryOf(connection, ticket, true, skillVersion, context),
+    nextStepOf(connection, ticket, true, skillVersion, context),
     investigationOf(connection, ticket, true, context),
   ]);
   return {

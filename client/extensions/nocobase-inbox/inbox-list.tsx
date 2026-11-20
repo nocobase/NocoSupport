@@ -28,6 +28,7 @@ import {
 } from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
+import { cn } from 'cn';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 
 import { useInboxFrameText } from './frame.js';
@@ -70,6 +71,8 @@ export interface InboxListProps {
   readonly filter: InboxFilter;
   /** Unread items among those loaded, the count on All. */
   readonly unread: number;
+  /** Application change: every unread item the viewer has, loaded or not; shown where there is no kind filter. */
+  readonly unreadTotal?: number;
   /** What waits on the viewer, the count on To do and the header badge's. */
   readonly pending: number;
   /** What waits in each waiting category, beside its group's heading; its unsettled items when left out. */
@@ -109,6 +112,7 @@ export interface InboxListProps {
 export function InboxList({
   filter,
   unread,
+  unreadTotal = unread,
   pending,
   waiting,
   groups,
@@ -129,7 +133,8 @@ export function InboxList({
   idPrefix = 'nocobase-inbox',
 }: InboxListProps): ReactElement {
   const { t } = useInboxFrameText();
-  const categories = categoriesOfRegistry(useInboxRegistry());
+  const registry = useInboxRegistry();
+  const categories = categoriesOfRegistry(registry);
   const { view, kind } = filter;
   const shown = shownGroups(filter, groups, categories);
   const selectedCollection = categories.find(
@@ -160,6 +165,12 @@ export function InboxList({
         : (categories.find((category) => category.id === value)?.label(t) ??
           value),
   }));
+  // Application change: an inbox where nothing waits on the viewer (no feed, and no category To do would offer) has
+  // one view, so it draws no view tabs; with one kind to choose there is no kind filter either, and the count of
+  // unread items the All tab carried stands in its place.
+  const hasTodo =
+    registry.feeds.length > 0 || categoriesOf('todo', categories).length > 0;
+  const hasKinds = kindsOf('all', categories).length > 2;
   // Each collection's group follows the category it names; one naming no category shown comes last.
   const shownIds = new Set(shown.map(({ category }) => category.id));
   const after = (id: string | null): ReactNode =>
@@ -283,9 +294,13 @@ export function InboxList({
             <CollectionSlot key={category.id}>
               {entries.length === 0 && kind === 'all' ? null : (
                 <section aria-labelledby={heading} className='space-y-1'>
+                  {/* Application change: one kind has nothing to tell apart, so its heading is for a screen reader only. */}
                   <h2
                     id={heading}
-                    className='flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase'
+                    className={cn(
+                      'flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase',
+                      !hasKinds && 'sr-only',
+                    )}
                   >
                     {category.title(t)}
                     {/* What still waits, as To do counts it; handled items stay listed in All but are not counted. */}
@@ -344,75 +359,88 @@ export function InboxList({
     <>
       {/* The views as line tabs (client/styles.css draws them as a record page's), each led by its icon, a count in
           muted figures. */}
-      <Tabs
-        value={view}
-        onValueChange={(value) => {
-          const next = value as InboxView;
-          onFilter({
-            view: next,
-            kind: kindsOf(next, categories).includes(kind) ? kind : 'all',
-          });
-        }}
-      >
-        <TabsList
-          variant='line'
-          className='shrink-0 [--tabs-inset:--spacing(6)]'
-        >
-          {INBOX_VIEWS.map((value) => {
-            const count = value === 'todo' ? pending : unread;
-            const Icon = value === 'todo' ? ListTodoIcon : InboxIcon;
-            return (
-              <TabsTrigger key={value} value={value}>
-                <Icon aria-hidden='true' />
-                {value === 'todo'
-                  ? t('inbox.views.todo', { defaultValue: 'To do' })
-                  : t('inbox.views.all', { defaultValue: 'All' })}
-                {count > 0 ? (
-                  <span
-                    className='text-xs text-muted-foreground tabular-nums'
-                    aria-label={
-                      value === 'todo'
-                        ? t('inbox.pendingDecisions', {
-                            count,
-                            defaultValue: '{{count}} waiting',
-                          })
-                        : t('inbox.unreadCount', {
-                            count,
-                            defaultValue: '{{count}} unread',
-                          })
-                    }
-                  >
-                    {count}
-                  </span>
-                ) : null}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-      </Tabs>
-      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-2.5'>
-        <Select
-          items={kinds}
-          value={kind}
-          onValueChange={(next: string | null) => {
-            if (next) onFilter({ view, kind: next });
+      {hasTodo ? (
+        <Tabs
+          value={view}
+          onValueChange={(value) => {
+            const next = value as InboxView;
+            onFilter({
+              view: next,
+              kind: kindsOf(next, categories).includes(kind) ? kind : 'all',
+            });
           }}
         >
-          <SelectTrigger
-            size='sm'
-            className='w-40'
-            aria-label={t('inbox.kinds.label', { defaultValue: 'Type' })}
+          <TabsList
+            variant='line'
+            className='shrink-0 [--tabs-inset:--spacing(6)]'
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-            {kinds.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            {INBOX_VIEWS.map((value) => {
+              const count = value === 'todo' ? pending : unread;
+              const Icon = value === 'todo' ? ListTodoIcon : InboxIcon;
+              return (
+                <TabsTrigger key={value} value={value}>
+                  <Icon aria-hidden='true' />
+                  {value === 'todo'
+                    ? t('inbox.views.todo', { defaultValue: 'To do' })
+                    : t('inbox.views.all', { defaultValue: 'All' })}
+                  {count > 0 ? (
+                    <span
+                      className='text-xs text-muted-foreground tabular-nums'
+                      aria-label={
+                        value === 'todo'
+                          ? t('inbox.pendingDecisions', {
+                              count,
+                              defaultValue: '{{count}} waiting',
+                            })
+                          : t('inbox.unreadCount', {
+                              count,
+                              defaultValue: '{{count}} unread',
+                            })
+                      }
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
+      ) : null}
+      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-2.5'>
+        {hasKinds ? (
+          <Select
+            items={kinds}
+            value={kind}
+            onValueChange={(next: string | null) => {
+              if (next) onFilter({ view, kind: next });
+            }}
+          >
+            <SelectTrigger
+              size='sm'
+              className='w-40'
+              aria-label={t('inbox.kinds.label', { defaultValue: 'Type' })}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+              {kinds.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className='text-sm text-muted-foreground tabular-nums'>
+            {unreadTotal > 0
+              ? t('inbox.unreadCount', {
+                  count: unreadTotal,
+                  defaultValue: '{{count}} unread',
+                })
+              : null}
+          </span>
+        )}
         {footer}
       </div>
       <div className='min-h-0 flex-1 overflow-y-auto px-6 py-3'>

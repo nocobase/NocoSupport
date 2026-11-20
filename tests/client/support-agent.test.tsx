@@ -44,13 +44,13 @@ function settingsApi(
     enabled: boolean;
     model: unknown;
     triage?: string;
-    summary?: string;
+    nextStep?: string;
     customerAgent?: string;
   } = {
     enabled: false,
     model: null,
     triage: 'suggest',
-    summary: 'on',
+    nextStep: 'on',
   },
   options: {
     services?: typeof services;
@@ -151,7 +151,7 @@ it('saves the switch with the model and the version it read', async () => {
     enabled: false,
     model,
     triage: 'suggest',
-    summary: 'on',
+    nextStep: 'on',
   });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   const user = userEvent.setup();
@@ -169,7 +169,7 @@ it('saves the switch with the model and the version it read', async () => {
         enabled: true,
         model,
         triage: 'suggest',
-        summary: 'on',
+        nextStep: 'on',
         customerAgent: 'off',
         followUp: 'suggest',
         grouping: 'suggest',
@@ -214,7 +214,7 @@ it('saves the background with the basics, counting up to its 4000-character limi
 
 it('saves each card on its own, leaving what is being changed in another as it is', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
-  const api = settingsApi({ enabled: true, model, summary: 'on' });
+  const api = settingsApi({ enabled: true, model, nextStep: 'on' });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   const user = userEvent.setup();
 
@@ -224,23 +224,23 @@ it('saves each card on its own, leaving what is being changed in another as it i
   ).querySelector('button[type=submit]')!;
   expect(basicsSave.hasAttribute('disabled')).toBe(true);
 
-  await user.click(screen.getByRole('switch', { name: copy.summary }));
+  await user.click(screen.getByRole('switch', { name: copy.nextStep }));
   await user.click(screen.getByRole('switch', { name: copy.insights }));
   await user.click(
     card(copy.sections.reports).getByRole('button', { name: copy.save }),
   );
   await waitFor(() => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
-    // The reports card's change, over what is saved: the summary switched in another card is not sent.
+    // The reports card's change, over what is saved: the switch changed in another card is not sent.
     expect(saved?.[0].json).toMatchObject({
       version: 1,
-      values: { insights: 'off', summary: 'on' },
+      values: { insights: 'off', nextStep: 'on' },
     });
   });
   // The other card keeps its change, still to save, now over the new version.
   expect(
     screen
-      .getByRole('switch', { name: copy.summary })
+      .getByRole('switch', { name: copy.nextStep })
       .getAttribute('aria-checked'),
   ).toBe('false');
   await user.click(
@@ -250,7 +250,7 @@ it('saves each card on its own, leaving what is being changed in another as it i
     const puts = api.mock.calls.filter(([call]) => call.method === 'PUT');
     expect(puts[1]?.[0].json).toMatchObject({
       version: 2,
-      values: { insights: 'off', summary: 'off' },
+      values: { insights: 'off', nextStep: 'off' },
     });
   });
 });
@@ -511,7 +511,7 @@ it('shows each week with its themes, linked tickets and the customers whose tick
 
 it('offers investigating new tickets in the ticket assistant card, off until turned on, saying it calls the model per ticket', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
-  const api = settingsApi({ enabled: true, model, summary: 'on' });
+  const api = settingsApi({ enabled: true, model, nextStep: 'on' });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   const user = userEvent.setup();
   await screen.findByRole('form', { name: copy.sections.team });

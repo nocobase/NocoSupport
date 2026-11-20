@@ -261,14 +261,24 @@ export interface NextStepExpectation {
   readonly exclude?: readonly string[];
   /** Nothing needs doing. */
   readonly none?: boolean;
+  /** What the summary written with the actions must and must not say. */
+  readonly summary?: TextExpectation;
 }
 
 /** What is wrong with a next step; empty when it is right. */
 export function judgeNextStep(
-  result: { readonly actions: readonly { readonly kind: string }[] },
+  result: {
+    readonly summary?: string;
+    readonly actions: readonly { readonly kind: string }[];
+  },
   expect: NextStepExpectation,
 ): string[] {
-  const problems: string[] = [];
+  // One answer holds both: what is wrong with where it says the ticket stands, then with what it proposes.
+  const problems: string[] = expect.summary
+    ? judgeText(result.summary ?? '', expect.summary).map(
+        (problem) => `summary: ${problem}`,
+      )
+    : [];
   const kinds = result.actions.map((action) => action.kind);
   if (expect.none && kinds.length)
     problems.push(`proposed ${kinds.join(', ')}`);

@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight } from 'lucide-react';
 import {
   createContext,
-  Fragment,
   useContext,
   useRef,
   useState,
@@ -108,7 +107,7 @@ export function NavigationMenu({
   label,
   selectedKey,
   sections = true,
-  after,
+  before,
   badges = {},
 }: {
   readonly items: readonly RouteNavigationItem[];
@@ -117,11 +116,11 @@ export function NavigationMenu({
   /** `false` draws top-level groups as collapsible sub-menus too. */
   readonly sections?: boolean;
   /**
-   * Application change: something drawn right after the entry of the route so named, among the plain entries, such as
-   * Search under Home in the collapsed sidebar, which opens a dialog rather than a page, so no route's `navigation` can
-   * express it (`client/pages/support/global-search.tsx`).
+   * Application change: something drawn before every entry, a sidebar group of its own, such as Search in the
+   * collapsed sidebar, which opens a dialog rather than a page, so no route's `navigation` can express it
+   * (`client/pages/support/global-search.tsx`).
    */
-  readonly after?: Readonly<Record<string, ReactNode>>;
+  readonly before?: ReactNode;
   /**
    * Counts beside entries, keyed by route name, for a page entry that is not a sub-menu's: a top-level entry or a
    * section's. They change while the page is open, so the layout passes them rather than the route declaring them.
@@ -145,16 +144,18 @@ export function NavigationMenu({
   return (
     <NavigationBadgesContext value={badges}>
       <nav aria-label={label}>
+        {before}
         {runs.map((run) =>
           Array.isArray(run) ? (
             <SidebarGroup key={routeKey(run[0].route)}>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {run.map((item) => (
-                    <Fragment key={routeKey(item.route)}>
-                      <NavigationItem item={item} selectedKey={selectedKey} />
-                      {after?.[item.route.name]}
-                    </Fragment>
+                    <NavigationItem
+                      key={routeKey(item.route)}
+                      item={item}
+                      selectedKey={selectedKey}
+                    />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>

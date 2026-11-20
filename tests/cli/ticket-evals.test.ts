@@ -15,14 +15,9 @@ import { afterEach, expect, test } from 'vitest';
 
 import EvalAssistant from '../../cli/commands/eval-assistant.js';
 import EvalReplyDraft from '../../cli/commands/eval-reply-draft.js';
-import EvalSummary from '../../cli/commands/eval-summary.js';
 import EvalTriage from '../../cli/commands/eval-triage.js';
 import EvalNextStep from '../../cli/commands/eval-next-step.js';
 import EvalFollowUp from '../../cli/commands/eval-follow-up.js';
-import {
-  summaryFixtureRequest,
-  type SummaryFixture,
-} from '../../cli/commands/lib/summary-fixture.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
 import { draftRequest } from '../../server/providers/support-agents/draft.js';
@@ -46,20 +41,6 @@ afterEach(async () => {
 });
 
 const definitions = [
-  {
-    name: 'summary',
-    command: EvalSummary,
-    file: 'ticket-summary.json',
-    item: {
-      title: 'E701',
-      description:
-        'CSV export with error E701 blocks the complete finance team. Every accountant needs the full monthly export to prepare the close, but retries on another supported browser fail too. The customer has supplied the reproduction steps and is waiting for support to investigate.',
-      conversation: [],
-      expect: { mustSay: [['E701']] },
-    },
-    good: JSON.stringify({ summary: 'CSV export fails with E701.' }),
-    bad: JSON.stringify({ summary: 'An unrelated issue.' }),
-  },
   {
     name: 'reply-draft',
     command: EvalReplyDraft,
@@ -202,7 +183,7 @@ async function fixture(
 
 test('case selection and explicit synthetic diagnostics run only three selected attempts', async () => {
   const { Bound, requests, recorded, rootDir } = await fixture(
-    definitions[1],
+    definitions[0],
     -1,
   );
   const file = join(rootDir, 'diagnostics.jsonl');
@@ -235,10 +216,10 @@ test('case selection and explicit synthetic diagnostics run only three selected 
   ]);
   expect(lines[0]).toMatchObject({
     input: { id: 'second' },
-    response: definitions[1].good,
+    response: definitions[0].good,
     parse: { stage: 'judgment' },
   });
-  expect(result.stdout + result.stderr).not.toContain(definitions[1].good);
+  expect(result.stdout + result.stderr).not.toContain(definitions[0].good);
   const [row] = await recorded();
   expect(row.cases).toBe(1);
   expect(row.outcomes.map((one: { id: string }) => one.id)).toEqual(['second']);
@@ -251,7 +232,7 @@ test.each([
   '../first',
   '',
 ])('invalid CLI cases %j make zero calls and save no result', async (cases) => {
-  const { Bound, requests, recorded } = await fixture(definitions[1], -1);
+  const { Bound, requests, recorded } = await fixture(definitions[0], -1);
   const result = await runAppCommand(Bound, [
     '--model',
     'test/model',
@@ -266,7 +247,7 @@ test.each([
 
 test('independent case evaluators reject unsupported filters instead of silently running the whole set', async () => {
   const { Bound, requests } = await fixture({
-    ...definitions[1],
+    ...definitions[0],
     name: 'customer-reply',
     command: EvalCustomerReply,
   });
@@ -366,9 +347,7 @@ for (const definition of definitions) {
       );
     } else {
       expect(requests[0]?.system).toContain(
-        definition.name === 'summary'
-          ? "The team's working language is English (`en`)."
-          : "The customer's language is English (`en`).",
+        "The customer's language is English (`en`).",
       );
     }
   });
@@ -403,21 +382,8 @@ for (const definition of definitions) {
       },
     });
     const skill = await readSkill(
-      definition.name === 'summary'
-        ? 'ticket-summary'
-        : definition.name === 'reply-draft'
-          ? 'reply-draft'
-          : 'ticket-assistant',
+      definition.name === 'reply-draft' ? 'reply-draft' : 'ticket-assistant',
     );
-    if (definition.name === 'summary') {
-      const request = await summaryFixtureRequest(
-        skill.text,
-        definition.item as never,
-      );
-      expect(requests[0]?.system).toBe(
-        agentRequestSystem(request.system, 'summary', 'en', 'en'),
-      );
-    }
     if (definition.name === 'reply-draft') {
       const request = draftRequest(
         skill.text,
@@ -487,12 +453,13 @@ const legacyDefinitions: EvalDefinition[] = [
         conversation: [],
         tasks: [],
         approvals: [],
-        triageUndecided: false,
         replyDraftWaiting: false,
       },
-      expect: { first: ['askInfo'] },
+      // One answer holds where the ticket stands and what to do next: both are judged.
+      expect: { first: ['askInfo'], summary: { mustSay: [['E701']] } },
     },
     good: JSON.stringify({
+      summary: 'CSV export fails with E701.',
       actions: [
         { kind: 'askInfo', reason: 'Need details.', text: 'Which version?' },
       ],
@@ -612,54 +579,6 @@ for (const definition of [...definitions, ...legacyDefinitions]) {
     });
   }
 }
-
-test('short summary fixtures stop before a model call', async () => {
-  const definition = {
-    ...definitions[0]!,
-    item: { ...definitions[0]!.item, description: 'Too short.' },
-  };
-  const { Bound, requests } = await fixture(definition);
-  const run = await runAppCommand(Bound, [
-    '--model',
-    'fixture/model',
-    '--json',
-  ]);
-  expect(run.json()).toMatchObject({
-    ok: false,
-    error: { code: 'INVALID_EVAL_SET' },
-  });
-  expect(requests).toEqual([]);
-});
-
-test('summary fixtures read settled task notes and approval decisions through the product prompt builder', async () => {
-  const set = JSON.parse(
-    await readFile(
-      new URL('../../ai/evals/ticket-summary.json', import.meta.url),
-      'utf8',
-    ),
-  ) as { cases: (SummaryFixture & { id: string })[] };
-  for (const item of set.cases) {
-    const request = await summaryFixtureRequest('summary skill', item);
-    const prompt = JSON.parse(request.prompt as string) as {
-      conversation: { from: string; text: string }[];
-    };
-    if (item.id === 'completed-task-version')
-      expect(prompt.conversation).toContainEqual({
-        from: 'settled',
-        text: expect.stringContaining('3.4.8'),
-      });
-    if (item.id === 'approval-rejected')
-      expect(prompt.conversation).toContainEqual({
-        from: 'settled',
-        text: expect.stringContaining('duplicate charge was not found'),
-      });
-    if (item.id === 'reopened-task')
-      expect(prompt.conversation).toContainEqual({
-        from: 'settled',
-        text: expect.stringContaining('was reopened'),
-      });
-  }
-});
 
 const caseDefinitions: EvalDefinition[] = [
   {

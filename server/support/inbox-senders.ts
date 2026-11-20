@@ -77,6 +77,8 @@ export const taskPath = (taskId: string): string =>
   `/my-tickets/tasks/${taskId}`;
 export const myApprovalPath = (approvalId: string): string =>
   `/approvals/mine/${approvalId}`;
+export const approverApprovalPath = (approvalId: string): string =>
+  `/approvals/approver/${approvalId}`;
 export const companyServicesPath = (companyId: string): string =>
   `/companies/${companyId}/services`;
 
@@ -334,8 +336,9 @@ export interface ApprovalFactRecord {
 }
 
 /**
- * An approval entering or leaving its approver's pending list refreshes their inbox (the list itself is the
- * approvals API's); a decision is told to the applicant (`approvalDecided`).
+ * An approval submitted is told to its approver (`approvalRequested`), who opens it among those assigned to them; once
+ * it is decided or withdrawn that notification no longer holds and shows settled. A decision is told to the applicant
+ * (`approvalDecided`). The approver's count of approvals is told to refresh either way.
  */
 export async function approvalNotices(
   connection: DatabaseConnection,
@@ -344,6 +347,11 @@ export async function approvalNotices(
   actorId: string | null,
 ): Promise<void> {
   refreshInboxes(connection, [record.approverId]);
+  if (fact === 'submitted') {
+    await approvalRequestNotice(connection, record, actorId);
+    return;
+  }
+  await settleApprovalRequests(connection, String(record.id));
   if (fact !== 'approved' && fact !== 'rejected') return;
   const id = String(record.id);
   const [item, approver] = await Promise.all([
@@ -392,6 +400,75 @@ export async function approvalNotices(
   );
 }
 
+/** The approver is asked to decide: one notification for each submission, as an approval withdrawn may be sent again. */
+async function approvalRequestNotice(
+  connection: DatabaseConnection,
+  record: ApprovalFactRecord,
+  actorId: string | null,
+): Promise<void> {
+  if (!record.approverId) return;
+  const id = String(record.id);
+  const [item, applicant] = await Promise.all([
+    connection.query
+      .selectFrom('approvalItems')
+      .select(['id', 'key', 'name'])
+      .where('id', '=', record.itemId)
+      .executeTakeFirst(),
+    nameOf(connection, record.applicantId),
+  ]);
+  const label = approvalLabel(record.number);
+  const itemRef = item
+    ? {
+        id: str(item.id),
+        key: str(item.key),
+        name: typeof item.name === 'string' ? item.name : null,
+      }
+    : null;
+  await recordNotices(
+    connection,
+    [
+      {
+        key: `approvalRequested:${id}:${new Date().toISOString()}`,
+        userId: record.approverId,
+        type: 'approvalRequested',
+        subject: { type: 'approval', id, label },
+        data: {
+          approval: { id, number: record.number, item: itemRef },
+          applicant: person(applicant),
+        },
+        targetPath: approverApprovalPath(id),
+        params: {
+          label,
+          item: itemRef
+            ? (itemRef.name ?? `@approvalItems.${itemRef.key}`)
+            : '',
+          actor: applicant?.name ?? '',
+        },
+      },
+    ],
+    [actorId],
+  );
+}
+
+/** The requests to decide an approval that still stand, settled: it was decided or withdrawn. */
+export async function settleApprovalRequests(
+  connection: DatabaseConnection,
+  approvalId: string,
+): Promise<void> {
+  const open = await connection.query
+    .selectFrom('supportNotices')
+    .select(['id', 'userId'])
+    .where('type', '=', 'approvalRequested')
+    .where('subjectType', '=', 'approval')
+    .where('subjectId', '=', approvalId)
+    .where('resolvedAt', 'is', null)
+    .execute();
+  await settleNotices(
+    connection,
+    open.map((row) => ({ id: str(row.id), userId: str(row.userId) })),
+  );
+}
+
 /**
  * A comment on an approval is told to its applicant and its approver, other than whoever wrote it: each opens it where
  * they reach it, the applicant among their own and the approver among those assigned to them.
@@ -414,7 +491,7 @@ export async function approvalCommentNotices(
   const id = str(approval.id);
   const paths = new Map<string, string>();
   if (approval.approverId)
-    paths.set(str(approval.approverId), `/approvals/approver/${id}`);
+    paths.set(str(approval.approverId), approverApprovalPath(id));
   paths.set(str(approval.applicantId), myApprovalPath(id));
   paths.delete(fact.authorId);
   const staff = await activeUsers(connection, [...paths.keys()]);

@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -165,7 +165,7 @@ it('shows the investigation as where the ticket stands, with what it checked, wh
   expect(
     screen.getByText(copy.investigation.reasons.noLinkedTask, { exact: false }),
   ).toBeTruthy();
-  // Opening the ticket asks for no summary of its own.
+  // There is no summary to ask for by itself any more: the next step writes it.
   expect(
     api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
   ).toBe(false);
@@ -236,15 +236,74 @@ it('says an investigation is under way, or that it did not finish, with its proc
   ).toBe(true);
 });
 
-it('shows the summary and asks for one by itself only when one is needed', async () => {
-  const api = apiFor({ summary: { state: 'needed', text: 'Old summary.' } });
+const asks = (api: ReturnType<typeof apiFor>) =>
+  api.mock.calls.filter(
+    ([call]) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/agentNextStep',
+  );
+
+it('shows the summary and asks once for it and the next step together when either is needed', async () => {
+  const api = apiFor({
+    summary: { state: 'needed', text: 'Old summary.' },
+    nextStep: { state: 'needed', at: null, actions: [] },
+  });
   render(api);
   expect(await screen.findByText('Old summary.')).toBeTruthy();
-  await waitFor(() =>
-    expect(
-      api.mock.calls.filter(([call]) => call.path.endsWith('/agentSummary')),
-    ).toHaveLength(1),
+  // One request, one run: the summary has none of its own.
+  await waitFor(() => expect(asks(api)).toHaveLength(1));
+  expect(
+    api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
+  ).toBe(false);
+  cleanup();
+  // A finished ticket wants only its summary, asked for the same way.
+  const done = apiFor({ summary: { state: 'needed', text: null } });
+  render(done);
+  await waitFor(() => expect(asks(done)).toHaveLength(1));
+});
+
+it('puts what to do next under the summary of the same run, in one part with one time and source', async () => {
+  const at = new Date(Date.now() - 5 * 60_000).toISOString();
+  render(
+    apiFor({
+      summary: {
+        state: 'ready',
+        text: 'Uploads fail over 10 MB.',
+        at,
+        runId: 'run-1',
+        trigger: 'person',
+        authorizedBy: { id: 'u-1', name: 'Lee' },
+        stale: false,
+      },
+      nextStep: {
+        state: 'ready',
+        at,
+        runId: 'run-1',
+        trigger: 'person',
+        authorizedBy: { id: 'u-1', name: 'Lee' },
+        stale: false,
+        actions: [{ suggestionId: 'n-1', kind: 'reply', reason: 'Waiting.' }],
+      },
+    }),
   );
+  const status = await screen.findByRole('group', {
+    name: copy.sections.status,
+  });
+  expect(within(status).getByText('Uploads fail over 10 MB.')).toBeTruthy();
+  const steps = within(status).getByRole('region', {
+    name: copy.nextStep.title,
+  });
+  expect(within(steps).getByText('Waiting.')).toBeTruthy();
+  // Said once, by the summary: the next step brings no time, source or button of its own.
+  expect(steps.querySelector('time')).toBeNull();
+  expect(
+    screen.getAllByRole('link', {
+      name: `${enUS.agentSource.view}: Asked by Lee`,
+    }),
+  ).toHaveLength(1);
+  expect(
+    screen.queryByRole('button', { name: copy.nextStep.again }),
+  ).toBeNull();
+  expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
 });
 
 it('says when the summary was written, and that a newer one is coming', async () => {
@@ -272,8 +331,8 @@ it('writes an up-to-date summary again on the asker’s word', async () => {
   );
   await waitFor(() =>
     expect(
-      api.mock.calls.find(([call]) => call.path.endsWith('/agentSummary'))?.[0]
-        .query,
+      // Both halves of the answer are written again by the one run.
+      asks(api)[0]?.[0].query,
     ).toEqual({ again: 'true' }),
   );
 });
@@ -283,15 +342,9 @@ it('offers a failed summary again, without asking by itself', async () => {
   render(api);
   const user = userEvent.setup();
   expect(await screen.findByText(copy.summaryFailed)).toBeTruthy();
-  expect(
-    api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
-  ).toBe(false);
+  expect(asks(api)).toHaveLength(0);
   await user.click(screen.getByRole('button', { name: copy.retry }));
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
-    ).toBe(true),
-  );
+  await waitFor(() => expect(asks(api)).toHaveLength(1));
 });
 
 it('offers nothing of triage to decide: it sets tags and priority itself', async () => {

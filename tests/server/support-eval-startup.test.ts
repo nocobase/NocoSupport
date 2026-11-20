@@ -360,7 +360,7 @@ test.each([
     );
   },
 );
-test('probe records six original sets, the separate investigation set and actual catalog with zero generation, once per instance', async () => {
+test('probe records the five fixture sets, the separate investigation set and actual catalog with zero generation, once per instance', async () => {
   const deps = await fixture();
   const evaluation = new StartupEvaluation();
   await Promise.all([
@@ -371,13 +371,14 @@ test('probe records six original sets, the separate investigation set and actual
   expect(deps.catalog).toHaveBeenCalledTimes(1);
   const [data, event] = deps.log.mock.calls[0]!;
   expect(event).toBe('support-eval-catalog');
-  expect(data.evaluations).toHaveLength(7);
+  // The summary's set went into the next step's when the two became one answer.
+  expect(data.evaluations).toHaveLength(6);
   expect(
     data.evaluations.reduce(
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(74);
+  ).toBe(77);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -395,19 +396,19 @@ test('probe records six original sets, the separate investigation set and actual
       .execute(),
   ).toEqual([]);
 });
-test('run reuses six original evaluators and the separate investigation evaluator and emits summaries and case attempts', async () => {
+test('run reuses the five fixture evaluators and the separate investigation evaluator and emits summaries and case attempts', async () => {
   const deps = await fixture();
   await new StartupEvaluation().start(
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(74);
+  expect(deps.generate).toHaveBeenCalledTimes(77);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
-  ).toHaveLength(7);
+  ).toHaveLength(6);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(74);
+  ).toHaveLength(77);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',
@@ -423,7 +424,6 @@ test('run reuses six original evaluators and the separate investigation evaluato
     'reply-draft',
     'ticket-assistant',
     'ticket-investigation',
-    'ticket-summary',
     'ticket-triage',
   ]);
   for (const row of rows)

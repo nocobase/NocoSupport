@@ -21,7 +21,6 @@ import {
   followUpEval,
   nextStepEval,
   replyDraftEval,
-  summaryEval,
   triageEval,
 } from './eval-definitions.js';
 import type { EvalDiagnostic } from './eval-diagnostics.js';
@@ -114,7 +113,6 @@ function caseSet(definition: CaseEvalDefinition) {
 }
 
 export const triageSet = ticketSet(triageEval);
-export const summarySet = ticketSet(summaryEval);
 export const nextStepSet = ticketSet(nextStepEval);
 export const replyDraftSet = ticketSet(replyDraftEval);
 export const assistantSet = ticketSet(assistantEval);
@@ -128,7 +126,6 @@ export const replyReviewSet = caseSet(replyReviewEval);
 /** In the order the page lists them and a batch started from it runs them. */
 export const EVAL_SETS: readonly EvalSetEntry[] = [
   triageSet,
-  summarySet,
   nextStepSet,
   replyDraftSet,
   assistantSet,

@@ -7,14 +7,13 @@ import {
   fetchNotificationLogs,
   NotificationLogsView,
 } from '#extensions/nocobase-notification-logs-ui/index';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 
 import { statusOf } from '../support/errors.js';
 import { RemindersSection } from '../support/reminders/card.js';
+import { SettingsModulePage } from './settings-module-page.js';
 
 /**
- * Route `/settings/notification-logs`, Notifications: the automatic reminders, which decide who is told what and
+ * Route `/settings/notification-logs`, the Reminders and delivery log tab of Notifications: the automatic reminders, which decide who is told what and
  * when, above the record of what was sent. The reminders show to who may read the workflow settings, their settings
  * item; Edit opens them over the page (child route `reminders`). The logs are the UI Library's notification logs
  * block (inbox design §10), for each notification's deliveries and provider attempts (message bodies and recipients
@@ -48,13 +47,10 @@ export default function NotificationLogsPage(): ReactElement {
     [api, t],
   );
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('navigation.notifications')}
-        description={t('supportNotificationLogs.description')}
-      />
+    // A view of the Notifications module: the module's title above its tabs, this view's own sentence under it.
+    <SettingsModulePage description={t('supportNotificationLogs.description')}>
       {reminders.can ? <RemindersSection /> : null}
       <NotificationLogsView loadLogs={loadLogs} embedded />
-    </PageContainer>
+    </SettingsModulePage>
   );
 }

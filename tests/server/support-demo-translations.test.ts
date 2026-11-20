@@ -131,7 +131,6 @@ for (const configured of [false, true]) {
               },
               translate: 'on',
               triage: 'off',
-              summary: 'off',
               nextStep: 'off',
               insights: 'off',
               grouping: 'off',

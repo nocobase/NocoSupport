@@ -14,10 +14,10 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '../../client/components/ui/tooltip';
+import { AppHeaderActionsContext } from '../../client/layouts/app-header-actions.js';
 import { AppNavigationBadgesContext } from '../../client/layouts/app-navigation-badges.js';
 import NotificationPreferencesPage from '../../client/pages/account/notifications.js';
 import { InboxNavigationBadges } from '../../client/pages/inbox/badge.js';
-import { useInboxBadge } from '../../client/pages/inbox/decisions.js';
 import InboxPage from '../../client/pages/inbox/index.js';
 import ScheduledTasksPage from '../../client/pages/settings/scheduled-tasks/index.js';
 import {
@@ -27,9 +27,10 @@ import {
   type Grants,
 } from '../helpers/support-client.js';
 
-// The inbox (inbox design): Needs my decision as the approvals feed with the approval page's decision dialogs, the support
-// notifications worded from their notices, the sidebar count, the personal Notification settings page and Settings → Scheduled tasks, against
-// the server contract (server/routes/support/inbox.ts, the approvals list and the scheduler plugin's routes).
+// The inbox: the support notifications worded from their notices, an approval waiting on the viewer among them, the
+// header's Inbox button with its unread count, the sidebar counts, the personal Notification settings page and
+// Settings → Scheduled tasks, against the server contract (server/routes/support/inbox.ts, the approvals list and the
+// scheduler plugin's routes).
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };
 const refund = { id: 'i-refund', key: 'refund', name: null };
@@ -154,7 +155,6 @@ let messagesAnswer: (call: ApiCall) => unknown;
 let detailA1: () => unknown;
 let noticesAnswer: () => unknown;
 let watched: { topic: string; onEvent?: (payload: unknown) => void }[] = [];
-let fireAnswer: () => unknown;
 let preferencesAnswer: (call: ApiCall) => unknown;
 let schedulesAnswer: (call: ApiCall) => unknown;
 let tasksAnswer: (call: ApiCall) => unknown;
@@ -174,10 +174,6 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (method === 'GET' && path === 'inbox/notices') return noticesAnswer();
   if (method === 'GET' && path === 'approvals') return decisionsAnswer();
   if (method === 'GET' && path === 'approvals/a-1') return detailA1();
-  if (method === 'GET' && path === 'approvals/a-2')
-    return { data: detailOf('a-2', 13) };
-  if (method === 'POST' && path === 'lifecycles/approvals/a-1/fire')
-    return fireAnswer();
   if (method === 'GET' && path === 'tasks') return tasksAnswer(call);
   if (method === 'GET' && path === 'formRequests')
     return { data: [], meta: { page: 1, pageSize: 1, total: 3 } };
@@ -188,9 +184,11 @@ const api = vi.fn((call: ApiCall): unknown => {
 
 function ShellBadge(): ReactElement {
   const badges = useContext(AppNavigationBadgesContext);
+  // What the staff shell's header draws before the account menu.
+  const header = useContext(AppHeaderActionsContext);
   return (
     <>
-      <output data-testid='shell-badge'>{String(badges.inbox ?? 0)}</output>
+      <div data-testid='shell-header'>{header}</div>
       <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
       <output data-testid='shell-approvals'>
         {String(badges.approvals ?? 0)}
@@ -202,11 +200,6 @@ function ShellBadge(): ReactElement {
   );
 }
 
-function BadgeProbe(): ReactElement {
-  const badges = useInboxBadge();
-  return <output data-testid='badge'>{badges.inbox}</output>;
-}
-
 function render(
   route: string,
   grants: Grants = deciding,
@@ -215,15 +208,7 @@ function render(
   return renderSupport(
     <TooltipProvider>
       <Routes>
-        <Route
-          path='/inbox'
-          element={
-            <>
-              <InboxPage />
-              <BadgeProbe />
-            </>
-          }
-        />
+        <Route path='/inbox' element={<InboxPage />} />
         <Route element={<InboxNavigationBadges />}>
           <Route path='/shell' element={<ShellBadge />} />
         </Route>
@@ -268,7 +253,6 @@ beforeEach(() => {
     data: waiting,
     meta: { page: 1, pageSize: 100, total: 2 },
   });
-  fireAnswer = () => ({ data: {} });
   detailA1 = () => ({ data: detailOf('a-1', 12) });
   noticesAnswer = () => ({ data: notices });
   messagesAnswer = () => ({ data: messages, meta: {} });
@@ -284,164 +268,88 @@ afterEach(() => {
     .forEach((node) => node.remove());
 });
 
-describe('inbox: 待我决定', () => {
-  it('lists the waiting approvals first, oldest first, with their count, and counts them on the sidebar', async () => {
-    await render('/inbox');
-    const list = await screen.findByTestId('support-inbox-decisions');
-    const cards = within(list).getAllByRole('button');
-    expect(cards.map((card) => card.textContent)).toEqual([
-      expect.stringMatching(
-        /^A-12 · Refund.*Approval waiting for you #1009 · Li Lei$/u,
-      ),
-      expect.stringMatching(/^A-13 · Refund/u),
-    ]);
+describe('inbox: 审批待我处理', () => {
+  const requested = {
+    notificationId: 'n-4',
+    source: 'support',
+    kind: 'info',
+    type: 'approvalRequested',
+    subject: { type: 'approval', id: 'a-1', label: 'A-12' },
+    decisionKey: null,
+    data: {
+      approval: { id: 'a-1', number: 12, item: refund },
+      applicant: { id: 'u-li', name: 'Li Lei' },
+    },
+    count: 1,
+    resolvedAt: null,
+    outcome: null,
+  };
+  const requestedMessage = {
+    id: 'm-4',
+    deliveryId: 'd-4',
+    notificationId: 'n-4',
+    title: 'Li Lei 提交了 A-12，等你审批',
+    body: '退款',
+    target: { type: 'route', path: '/approvals/approver/a-1' },
+    createdAt: '2026-10-30T09:00:00.000Z',
+  };
+
+  it('tells of an approval waiting on me as a notification, and decides nothing in the inbox', async () => {
+    const user = userEvent.setup();
+    noticesAnswer = () => ({ data: [requested, ...notices] });
+    messagesAnswer = () => ({
+      data: [requestedMessage, ...messages],
+      meta: {},
+    });
+    await render('/inbox?item=m-4');
+    const pane = await screen.findByRole('article');
     expect(
-      screen.getByRole('heading', { name: /Needs my decision/u, level: 2 }),
-    ).toHaveTextContent('2');
-    expect(screen.getByTestId('badge')).toHaveTextContent('2');
-    // Queried as the feed, oldest submitted first.
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'approvals',
-        query: expect.objectContaining({
-          view: 'approver',
-          status: 'pending',
-          sort: 'submittedAt',
-          order: 'asc',
-        }),
-      }),
+      await within(pane).findByText('Li Lei submitted it for your decision'),
+    ).toBeVisible();
+    expect(within(pane).getByText('Approval waiting for me')).toBeVisible();
+    // What is asked, from the approval itself.
+    expect(
+      await within(pane).findByText('Refund the March fee.'),
+    ).toBeVisible();
+    // It is decided on its own page: the inbox offers the way there and no decision.
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    await user.click(
+      within(pane).getAllByRole('button', { name: 'Open approval' })[0],
     );
+    await waitFor(() => expect(location()).toBe('/approvals/approver/a-1'));
+    // No list of waiting approvals is read for the inbox.
+    expect(
+      api.mock.calls.some(
+        ([request]) =>
+          request.path === 'approvals' && request.query?.sort !== undefined,
+      ),
+    ).toBe(false);
   });
 
-  it('asks nothing of the approvals list for a colleague who may not decide, and counts nothing', async () => {
-    await render('/inbox', {});
+  it('is one list: no views to choose between and no kind filter, the unread count in their place', async () => {
+    await render('/inbox');
     expect(
       (await screen.findAllByText(/Wang Fang assigned it to you/u))[0],
     ).toBeVisible();
-    expect(screen.queryByTestId('support-inbox-decisions')).toBeNull();
-    expect(screen.getByTestId('badge')).toHaveTextContent('0');
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'approvals' }),
-    );
-  });
-
-  it('with a decision selected, j moves to the first notification and k does nothing; toasts do not stop the keys', async () => {
-    await render('/inbox?approval=a-1');
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(
-      await screen.findByRole('button', { name: 'Approve' }),
-    ).toBeVisible();
-    // A toast of this application is a `role="dialog"` too; it must not suspend the keys.
-    const toast = document.createElement('div');
-    toast.setAttribute('role', 'dialog');
-    toast.dataset.slot = 'toast';
-    toast.dataset.testToast = 'true';
-    document.body.append(toast);
-    // Notifications load once the realtime subscription is ready, which can be after the decision opens.
-    await screen.findAllByText(/Wang Fang assigned it to you/u);
-    fireEvent.keyDown(document.body, { key: 'k' });
-    expect(location()).toBe('/inbox?approval=a-1');
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(location()).toBe('/inbox?approval=a-1');
-    fireEvent.keyDown(document.body, { key: 'j' });
-    await waitFor(() => expect(location()).toBe('/inbox?item=m-1'));
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'notificationInApp/messages/m-1/markRead',
-        }),
-      ),
-    );
+      screen.queryByRole('combobox', { name: enUSInbox['inbox.kinds.label'] }),
+    ).toBeNull();
+    expect(await screen.findByText('1 unread')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Notification settings' }),
+    ).toHaveAttribute('href', '/settings/notification-preferences');
   });
 
-  it('opens the approval page on Enter, as Enter on a notification card opens its route', async () => {
-    await render('/inbox');
-    const list = await screen.findByTestId('support-inbox-decisions');
-    const second = within(list).getAllByRole('button')[1]!;
-    second.focus();
-    fireEvent.keyDown(second, { key: 'Enter' });
-    await waitFor(() => expect(location()).toBe('/approvals/approver/a-2'));
-  });
-
-  it('decides through the approval page’s dialog, then shows and focuses the next waiting decision', async () => {
-    const user = userEvent.setup();
-    const view = await render('/inbox?approval=a-1');
-    await user.click(await screen.findByRole('button', { name: 'Approve' }));
-    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
-    decisionsAnswer = () => ({
-      data: [waiting[1]],
-      meta: { page: 1, pageSize: 100, total: 1 },
+  it('opens from the header on every staff page, with the count of unread notifications', async () => {
+    await render('/shell');
+    const header = screen.getByTestId('shell-header');
+    const button = await within(header).findByRole('button', {
+      name: 'Inbox, 1 unread',
     });
-    await user.click(within(dialog).getByRole('button', { name: 'Approve' }));
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'lifecycles/approvals/a-1/fire',
-          json: expect.objectContaining({
-            transition: 'approve',
-            expectVersion: 2,
-          }),
-        }),
-      ),
-    );
-    await waitFor(() => expect(location()).toBe('/inbox?approval=a-2'));
-    await waitFor(() =>
-      expect(view.toasts()).toEqual([
-        expect.objectContaining({ type: 'success', title: 'Approved "A-12"' }),
-      ]),
-    );
-    await waitFor(() =>
-      expect(document.activeElement).toHaveAttribute(
-        'data-inbox-feed-item',
-        'a-2',
-      ),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('badge')).toHaveTextContent('1'),
-    );
-  });
-
-  it('says why 待我决定 is missing when it failed, with a retry, while notifications still list', async () => {
-    const user = userEvent.setup();
-    decisionsAnswer = () => apiError(500);
-    await render('/inbox');
-    expect(
-      await screen.findByText("Couldn't load your decisions"),
-    ).toBeVisible();
-    // Notifications load once the realtime subscription is ready, which can be after the decisions answer.
-    expect(
-      (await screen.findAllByText(/Wang Fang assigned it to you/u))[0],
-    ).toBeVisible();
-    decisionsAnswer = () => ({
-      data: waiting,
-      meta: { page: 1, pageSize: 100, total: 2 },
-    });
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByTestId('support-inbox-decisions')).toBeVisible();
-  });
-
-  it('does not say the list is empty while 待我决定 has failed', async () => {
-    decisionsAnswer = () => apiError(500);
-    messagesAnswer = () => ({ data: [], meta: {} });
-    await render('/inbox');
-    expect(
-      await screen.findByText("Couldn't load your decisions"),
-    ).toBeVisible();
-    expect(
-      screen.queryByText(enUSInbox['inbox.emptyAll']),
-    ).not.toBeInTheDocument();
-  });
-
-  it('withholds the decisions it listed when a later read is refused', async () => {
-    await render('/inbox');
-    expect(await screen.findByTestId('support-inbox-decisions')).toBeVisible();
-    decisionsAnswer = () => apiError(403);
-    fireEvent.focus(window);
-    expect(
-      await screen.findByText(
-        "You don't have permission to see approvals waiting for you.",
-      ),
-    ).toBeVisible();
-    expect(screen.queryByTestId('support-inbox-decisions')).toBeNull();
+    expect(button).toHaveAttribute('href', '/inbox');
+    expect(button).toHaveTextContent('1');
   });
 
   it('says when refreshing the notifications fails, above the ones it could not refresh', async () => {
@@ -488,17 +396,6 @@ describe('inbox: 待我决定', () => {
     ).toBeVisible();
     expect(screen.queryByText(enUSInbox['inbox.refreshFailed'])).toBeNull();
   }, 20_000);
-
-  it('explains a 403 on 待我决定 without offering a retry', async () => {
-    decisionsAnswer = () => apiError(403);
-    await render('/inbox');
-    expect(
-      await screen.findByText(
-        "You don't have permission to see approvals waiting for you.",
-      ),
-    ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-  });
 });
 
 describe('sidebar counts', () => {
@@ -625,11 +522,12 @@ describe('通知设置', () => {
     preferencesAnswer = (call) =>
       call.method === 'PUT' ? { data: record(1, false) } : { data: record(0) };
     const view = await render('/account/notifications');
+    // An approval waiting on me is a notification like the others: a switch, not a fixed line.
     const decisions = await screen.findByRole('switch', {
-      name: 'Approvals waiting for me',
+      name: 'Approval waiting for me',
     });
     expect(decisions).toBeChecked();
-    expect(decisions).toHaveAttribute('aria-disabled', 'true');
+    expect(decisions).not.toHaveAttribute('aria-disabled', 'true');
     const assigned = screen.getByRole('switch', {
       name: 'Ticket assigned to me',
     });
@@ -816,115 +714,6 @@ describe('inbox: review additions', () => {
     expect(screen.queryByText('工单分给你')).toBeNull();
   });
 
-  it('preselects the oldest decision on a wide screen only', async () => {
-    const original = window.matchMedia;
-    window.matchMedia = vi.fn((query: string) => ({
-      matches: query.includes('64rem'),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })) as never;
-    try {
-      await render('/inbox');
-      await waitFor(() => expect(location()).toBe('/inbox?approval=a-1'));
-    } finally {
-      window.matchMedia = original;
-    }
-  });
-
-  it('after the last decision, empties the pane and focuses the view tab', async () => {
-    const user = userEvent.setup();
-    decisionsAnswer = () => ({
-      data: [waiting[0]],
-      meta: { page: 1, pageSize: 100, total: 1 },
-    });
-    await render('/inbox?approval=a-1');
-    await user.click(
-      await screen.findByRole('button', { name: 'Approve', exact: true }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
-    decisionsAnswer = () => ({
-      data: [],
-      meta: { page: 1, pageSize: 100, total: 0 },
-    });
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Approve', exact: true }),
-    );
-    await waitFor(() => expect(location()).toBe('/inbox'));
-    expect(await screen.findByText('Select an item to view it')).toBeVisible();
-    await waitFor(() =>
-      expect(document.activeElement).toHaveAttribute('role', 'tab'),
-    );
-  });
-
-  it('keeps the dialog’s message and hides the buttons when deciding is refused (403)', async () => {
-    const user = userEvent.setup();
-    fireAnswer = () => apiError(403);
-    await render('/inbox?approval=a-1');
-    await user.click(
-      await screen.findByRole('button', { name: 'Reject', exact: true }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
-    await user.type(within(dialog).getByRole('textbox'), 'No');
-    detailA1 = () => ({
-      data: {
-        ...detailOf('a-1', 12),
-        can: { ...detailOf('a-1', 12).can, decide: false },
-      },
-    });
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Reject', exact: true }),
-    );
-    expect(
-      await within(dialog).findByText('You cannot act on this approval.'),
-    ).toBeVisible();
-    await user.keyboard('{Escape}');
-    expect(
-      await screen.findByText("You can't decide this approval."),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: 'Approve', exact: true }),
-    ).toBeNull();
-  });
-
-  it('asks to sign in again in the dialog when the session ended (401)', async () => {
-    const user = userEvent.setup();
-    fireAnswer = () => apiError(401);
-    await render('/inbox?approval=a-1');
-    await user.click(
-      await screen.findByRole('button', { name: 'Approve', exact: true }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: /A-12/u });
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Approve', exact: true }),
-    );
-    expect(
-      await within(dialog).findByRole('button', { name: 'Sign in again' }),
-    ).toBeVisible();
-  });
-
-  it('says an approval decided elsewhere no longer waits, with no buttons', async () => {
-    detailA1 = () => ({
-      data: {
-        ...detailOf('a-1', 12),
-        status: 'approved',
-        approver: wang,
-        decidedAt: '2026-10-29T10:00:00.000Z',
-      },
-    });
-    await render('/inbox?approval=a-1');
-    expect(
-      await screen.findByText(/No longer waiting for you: Approved/u),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: 'Approve', exact: true }),
-    ).toBeNull();
-  });
-
   it('words an assignment by a rule', async () => {
     noticesAnswer = () => ({
       data: [{ ...notices[0], data: { actor: null, ticket } }],
@@ -946,30 +735,6 @@ describe('inbox: review additions', () => {
         document.activeElement?.closest('[data-inbox-item]'),
       ).toHaveAttribute('data-inbox-item', 'm-2'),
     );
-  });
-
-  it('counts every waiting decision the same way in the heading and the 待处理 tab', async () => {
-    decisionsAnswer = () => ({
-      data: waiting,
-      meta: { page: 1, pageSize: 100, total: 101 },
-    });
-    await render('/inbox');
-    await screen.findByTestId('support-inbox-decisions');
-    expect(
-      screen.getByRole('heading', { name: /Needs my decision/u, level: 2 }),
-    ).toHaveTextContent('101');
-    expect(screen.getByRole('tab', { name: /To do/u })).toHaveTextContent(
-      '101',
-    );
-  });
-
-  it('tells a signed-out viewer why 待我决定 is missing and offers to sign in again', async () => {
-    decisionsAnswer = () => apiError(401);
-    await render('/inbox');
-    expect(
-      await screen.findByText("Couldn't load your decisions"),
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   });
 
   it('counts my tasks still to do beside Tasks, and again when tasks change (support:tasks)', async () => {
@@ -1020,26 +785,22 @@ describe('inbox: review additions', () => {
     );
   });
 
-  it('refreshes the sidebar count when the approval queue changes (support:inbox)', async () => {
+  it('reads Approvals’ count again when the approval queue changes (support:inbox)', async () => {
     decisionsAnswer = () => ({
       data: [waiting[0]],
-      meta: { page: 1, pageSize: 100, total: 1 },
+      meta: { page: 1, pageSize: 1, total: 1 },
     });
     await render('/shell');
     await waitFor(() =>
-      expect(screen.getByTestId('shell-badge')).toHaveTextContent('1'),
+      expect(screen.getByTestId('shell-approvals')).toHaveTextContent('1'),
     );
     decisionsAnswer = () => ({
       data: waiting,
-      meta: { page: 1, pageSize: 100, total: 2 },
+      meta: { page: 1, pageSize: 1, total: 2 },
     });
     const topic = watched.find((entry) => entry.topic === 'support:inbox');
     expect(topic).toBeDefined();
     topic?.onEvent?.({ reason: 'decisions' });
-    await waitFor(() =>
-      expect(screen.getByTestId('shell-badge')).toHaveTextContent('2'),
-    );
-    // Approvals counts the same queue beside its own entry, and follows it too.
     await waitFor(() =>
       expect(screen.getByTestId('shell-approvals')).toHaveTextContent('2'),
     );

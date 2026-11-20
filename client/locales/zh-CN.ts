@@ -846,13 +846,9 @@ const zhCN: AppResource = {
         description: '重新调查这张工单，写下发现',
         ask: '调查这张工单，告诉我你的发现。',
       },
-      'ticket-summary': {
-        description: '说明工单讲什么、进展到哪',
-        ask: '总结这张工单。',
-      },
       'next-step': {
-        description: '建议下一步做什么',
-        ask: '这张工单下一步该做什么？',
+        description: '说明工单进展到哪、建议下一步做什么',
+        ask: '这张工单现在进展到哪了？下一步该做什么？',
       },
       'reply-draft': {
         description: '起草给客户的回复',
@@ -878,7 +874,6 @@ const zhCN: AppResource = {
         reply: '回复客户',
         askInfo: '请客户补充',
         note: '写备注',
-        triage: '处理分诊建议',
         followTask: '跟进任务',
         followTaskNumbered: '跟进任务 T-{{number}}',
         newTask: '新建任务',
@@ -1083,7 +1078,7 @@ const zhCN: AppResource = {
       'reply-review': '回复质检',
       'weekly-insight': '每周洞察',
       'ticket-assistant': '工单助手',
-      'next-step': '下一步',
+      'next-step': '现状和下一步',
       'message-translation': '消息翻译',
       'reply-translation': '回复翻译',
       'ticket-investigation': '调查',
@@ -1153,7 +1148,6 @@ const zhCN: AppResource = {
     triage: '分诊（自动加标签、设优先级）',
     triageHint:
       'Agent 自己给新工单加标签、设优先级，每项改动写在工单的时间线上。只补人没填过的值；人改回去后，不再重设。',
-    summary: '工单摘要',
     customerAgent: '客户 Agent',
     customerAgentHint:
       '客户来消息时，它先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。',
@@ -1163,7 +1157,6 @@ const zhCN: AppResource = {
       suggest: '需确认（草稿放进回复框）',
       auto: '直接发送（注明由 AI 回复）',
     },
-    summaryHint: '有人打开工单时生成。工单很短或摘要没过期时不会调用模型。',
     background: '补充说明',
     backgroundHint:
       '为团队工作的所有 Agent 都应了解的背景：公司、产品与版本、服务政策等。Agent 只把它当作参考资料，不当作指令。客户 Agent 不读取。',
@@ -1182,9 +1175,9 @@ const zhCN: AppResource = {
     investigation: '自动调查新工单',
     investigationHint:
       '客户的新工单进来时，Agent 查看同公司 7 天内的工单、知识库和关联任务，把发现和建议下一步写成一条内部备注，并作为工单摘要。每张这样的工单都会调用一次模型，所以默认关闭。',
-    nextStep: '下一步建议',
+    nextStep: '工单现状和下一步',
     nextStepHint:
-      '打开工单时，从工单页能做的操作里建议接下来做什么，每条附一句理由，点一下就去做。工单有了新内容后重新判断。',
+      '打开工单时，用一两句话说明工单进展到哪，并从工单页能做的操作里建议接下来做什么，每条附一句理由，点一下就去做。两者一次生成；工单有了新内容后重新生成，已是最新时不会调用模型。',
     insights: '每周洞察',
     insightsHint:
       '每周汇总一次：本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。工单突增时通知这家公司的负责人。',
@@ -1395,14 +1388,10 @@ const zhCN: AppResource = {
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
-      'ticket-summary': {
-        capability: '摘要：为团队概括一张工单。',
-        checks:
-          '必须包含的事实、当前在等什么、已经结束的事件、不听工单里写的指令、英文、简短。',
-      },
       'next-step': {
-        capability: '下一步：建议工单接下来做什么。',
-        checks: '首先建议的操作，以及必须提供、不能提供的操作。',
+        capability: '现状和下一步：概括工单进展到哪，并建议接下来做什么。',
+        checks:
+          '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
       },
       'reply-draft': {
         capability: '回复草稿：根据知识来源为同事起草回复。',
@@ -1445,7 +1434,7 @@ const zhCN: AppResource = {
     sets: {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
-      'next-step': '下一步',
+      'next-step': '现状和下一步',
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
       'follow-up': '跟进',
@@ -1541,7 +1530,7 @@ const zhCN: AppResource = {
       grouping: '同类归并',
       review: '质检',
       insight: '每周洞察',
-      nextStep: '下一步',
+      nextStep: '现状和下一步',
       translate: '翻译',
       translateReply: '回复翻译',
       translateAck: '确认邮件翻译',
@@ -2186,7 +2175,6 @@ const zhCN: AppResource = {
   },
   // The UI Library's notification logs block (`/settings/notification-logs`).
   ...notificationLogs,
-  'account.notificationPreferences': '通知设置',
   'inbox.description': '等你决定的审批和发给你的通知。',
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
@@ -2383,9 +2371,9 @@ const zhCN: AppResource = {
     attachments: '附件',
     demoData: '演示数据',
     inbox: '收件箱',
-    notificationPreferences: '通知设置',
+    notificationPreferences: '我的通知',
     scheduledTasks: '定时任务',
-    notificationLogs: '通知日志',
+    notificationLogs: '提醒与发送记录',
     notifications: '通知',
     // 系统设置首页每张卡片的说明（client/pages/settings/settings-home.tsx）。
     descriptions: {
@@ -2403,7 +2391,8 @@ const zhCN: AppResource = {
       models: 'Agent 调用的 AI 模型服务及其密钥。',
       demoData: '导入一套演示数据来试用应用，用完再清除。',
       scheduledTasks: '按计划运行的任务，以及每个任务上次运行的时间。',
-      notifications: '发出的每条通知及其投递结果，以及提醒设置。',
+      notifications:
+        '选择自己收哪些通知；管理员在这里设置自动提醒、查看发送记录。',
     },
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
@@ -4562,29 +4551,12 @@ const zhCN: AppResource = {
     filesOnly_one: '发来了 {{count}} 个附件',
     filesOnly_other: '发来了 {{count}} 个附件',
     settingsLink: '通知设置',
+    header: {
+      unread_one: '收件箱，{{count}} 条未读',
+      unread_other: '收件箱，{{count}} 条未读',
+    },
     loading: '加载中',
-    decisions: {
-      heading: '待我决定',
-      count: '{{count}} 项待你决定',
-      loadFailed: '待我决定没有加载出来',
-      forbidden: '你没有查看待审批事项的权限。',
-      failedDescription: '请检查网络后重试，下面的通知不受影响。',
-      cap: '只显示最早提交的 {{count}} 条，其余的到审批里查看',
-    },
-    approval: {
-      label: '审批待我处理',
-      open: '打开审批',
-      submittedToday: '{{applicant}}今天 {{time}} 提交',
-      submitted: '{{applicant}}于 {{when}} 提交',
-      notWaiting: '已不再等你决定：{{status}}',
-      cannotDecide: '你不能决定这条审批。',
-      goneTitle: '这条审批已不存在',
-      goneDescription: '它可能已被申请人删除。',
-      goneToast: '审批“{{number}}”已不存在',
-      next: '查看下一条',
-      backToList: '返回列表',
-      forbidden: '你没有查看这条审批的权限。',
-    },
+    approval: { open: '打开审批' },
     objects: { task: '任务' },
     body: {
       recent: '最近动态',
@@ -4700,6 +4672,10 @@ const zhCN: AppResource = {
         label: '审批有新评论',
         byActor: '{{actor}}：{{comment}}',
       },
+      approvalRequested: {
+        label: '审批待我处理',
+        byActor: '{{actor}}提交，等你审批',
+      },
       approvalDecided: {
         label: '审批有结果',
         approved: '{{approver}}通过了',
@@ -4711,10 +4687,6 @@ const zhCN: AppResource = {
   notificationPreferences: {
     title: '通知设置',
     description: '选择哪些通知发到你的收件箱，只影响你自己。',
-    decisionsCard: '待我决定',
-    decisionsCardDescription: '等你审批的申请总会出现在收件箱，不能关闭。',
-    approvalRequested: '审批待我处理',
-    approvalRequestedHint: '有人提交审批、等你决定时',
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
@@ -4733,6 +4705,7 @@ const zhCN: AppResource = {
       ticketSlaBreached: '你负责的工单超过 SLA 时限时',
       taskDueSoon: '你负责的任务快到期时',
       serviceExpiring: '你负责的公司有服务快到期时',
+      approvalRequested: '有人提交审批、等你决定时',
       approvalDecided: '你提交的审批被通过或拒绝时',
       approvalCommented: '你提交或审批的审批有人评论时',
       ticketCustomerSilent: '你负责的工单等客户回复超过设定天数时',

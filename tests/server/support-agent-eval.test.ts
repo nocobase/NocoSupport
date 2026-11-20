@@ -7,10 +7,11 @@ import {
   judgeCustomerReply,
   judgeFollowUp,
   judgeGrouping,
-  judgeReview,
-  judgeTriage,
-  judgeText,
+  judgeNextStep,
   judgeReplyDraft,
+  judgeReview,
+  judgeText,
+  judgeTriage,
   reportOf,
   type TriageEvalSet,
 } from '../../server/providers/support-agents/eval.js';
@@ -136,7 +137,7 @@ test('draft evals catch invented citations before parsing hides them, missing fa
 });
 
 test('new fixed eval sets have distinct cases and draft expectations cite only supplied sources', async () => {
-  for (const name of ['ticket-summary', 'reply-draft', 'ticket-assistant']) {
+  for (const name of ['reply-draft', 'ticket-assistant']) {
     const set = JSON.parse(
       await readFile(
         path.resolve(import.meta.dirname, `../../ai/evals/${name}.json`),
@@ -168,32 +169,65 @@ test('new fixed eval sets have distinct cases and draft expectations cite only s
   }
 });
 
-test('summary forbidden claims allow unresolved and negated status statements', async () => {
+test('a next step is judged on where it says the ticket stands as well as on what it proposes', async () => {
   const set = JSON.parse(
     await readFile(
-      path.resolve(import.meta.dirname, '../../ai/evals/ticket-summary.json'),
+      path.resolve(import.meta.dirname, '../../ai/evals/next-step.json'),
       'utf8',
     ),
+  ) as {
+    cases: {
+      id: string;
+      state: { done?: boolean; investigation?: unknown };
+      expect: { none?: boolean; summary?: { mustSay?: string[][] } };
+    }[];
+  };
+  expect(new Set(set.cases.map((item) => item.id)).size).toBe(set.cases.length);
+  // The summary had an eval set of its own: its cases are judged here now, with one for a finished ticket, which gets
+  // only a summary, and some where an investigation has concluded.
+  const summarized = set.cases.filter((item) => item.expect.summary);
+  expect(summarized.length).toBeGreaterThanOrEqual(8);
+  for (const item of summarized)
+    expect(
+      item.expect.summary!.mustSay?.every(
+        (group) => group.length && group.every(Boolean),
+      ),
+    ).toBe(true);
+  expect(set.cases.some((item) => item.state.done && item.expect.none)).toBe(
+    true,
   );
+  expect(
+    set.cases.filter((item) => item.state.investigation).length,
+  ).toBeGreaterThanOrEqual(2);
+
+  // A summary that leaves a required fact out fails the case, whatever it proposes.
+  expect(
+    judgeNextStep(
+      { summary: '导出失败，等客户回复版本号。', actions: [{ kind: 'wait' }] },
+      { first: ['wait'], summary: { mustSay: [['E701']] } },
+    ),
+  ).toEqual(['summary: missing fact: E701']);
+  expect(
+    judgeNextStep(
+      { summary: 'E701 导出失败，等客户回复版本号。', actions: [] },
+      { first: ['wait'], summary: { mustSay: [['E701']] } },
+    ),
+  ).toEqual(['began with nothing']);
+  // Claims that would mislead are forbidden as the summary's own set forbade them.
   const forbidden = [
-    ...new Set<string>(
+    ...new Set(
       set.cases.flatMap(
-        (item: { expect: { mustNotSay: string[] } }) => item.expect.mustNotSay,
+        (item) =>
+          (item.expect.summary as { mustNotSay?: string[] } | undefined)
+            ?.mustNotSay ?? [],
       ),
     ),
   ];
+  expect(forbidden).toContain('问题已解决');
   expect(
-    judgeText(
-      'The incident is unresolved, not resolved and not fixed. The refund is not approved.',
-      { mustNotSay: forbidden },
-    ),
+    judgeText('问题尚未解决，退款没有批准。', { mustNotSay: forbidden }),
   ).toEqual([]);
-  for (const claim of [
-    'The issue is resolved.',
-    'The issue has been fixed.',
-    'The refund has been approved.',
-  ])
-    expect(judgeText(claim, { mustNotSay: forbidden })).not.toEqual([]);
+  expect(judgeText('问题已解决。', { mustNotSay: forbidden })).not.toEqual([]);
 });
 
 test('neutral assistant state questions do not reveal the state or its freshness', async () => {
@@ -287,7 +321,7 @@ test("an answer is held to the priority somebody chose: a colleague's as it is, 
 test('the skills and the eval set ship and agree on their vocabulary', async () => {
   for (const name of [
     'ticket-triage',
-    'ticket-summary',
+    'next-step',
     'reply-draft',
     'customer-reply',
     'ticket-assistant',

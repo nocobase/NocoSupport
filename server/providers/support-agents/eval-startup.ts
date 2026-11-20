@@ -11,7 +11,6 @@ import {
   followUpEval,
   nextStepEval,
   replyDraftEval,
-  summaryEval,
   triageEval,
 } from './eval-definitions.js';
 import {
@@ -42,7 +41,6 @@ function entry<
 }
 export const startupEvaluations = [
   entry('triage', triageEval),
-  entry('summary', summaryEval),
   entry('next-step', nextStepEval),
   entry('reply-draft', replyDraftEval),
   entry('assistant', assistantEval),

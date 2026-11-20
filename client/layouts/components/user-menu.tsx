@@ -2,9 +2,8 @@ import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authenticat
 import { getAvatarInitials, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { BellRing, LogOut, UserRound } from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import {
   DropdownMenu,
@@ -76,16 +75,6 @@ export function UserMenu(): ReactElement {
             </p>
           ) : null}
         </div>
-        <DropdownMenuSeparator />
-        {/* Application change (`.agents/rules/shell.md`): personal notification choices live with the account, not in
-            Settings (inbox design §8.1). */}
-        <DropdownMenuItem
-          render={<Link to='/account/notifications' />}
-          className='gap-2'
-        >
-          <BellRing className='size-4' />
-          {t('account.notificationPreferences')}
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <LanguageSwitcher />
         <ThemeSettings />

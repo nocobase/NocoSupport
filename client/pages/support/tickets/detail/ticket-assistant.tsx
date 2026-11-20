@@ -82,7 +82,6 @@ const TOOL_NAMES = [
 /** The methods a question may follow, typed as `/name`: the server offers these and no others. */
 const ASSISTANT_SKILLS = [
   'ticket-investigation',
-  'ticket-summary',
   'next-step',
   'reply-draft',
 ] as const;

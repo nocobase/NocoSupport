@@ -73,8 +73,6 @@ export const AgentSettings = z.strictObject({
       z.enum(['auto', 'off']),
     )
     .default('auto'),
-  /** Whether a ticket's page offers a summary of it. */
-  summary: z.enum(['on', 'off']).default('on'),
   /**
    * The customer agent, which prepares a reply as soon as a customer writes: off; trying, where what it prepares is only
    * recorded, to be judged before anyone sees it; suggesting, where it waits in the reply box for a person to send; or
@@ -92,7 +90,12 @@ export const AgentSettings = z.strictObject({
   review: z.enum(['on', 'off']).default('off'),
   /** Whether each week's tickets are summed up for the team, and owners told when a company's tickets jump. */
   insights: z.enum(['on', 'off']).default('on'),
-  /** Whether a ticket's page says what to do next, from the actions its page offers, for anyone to take or dismiss. */
+  /**
+   * Whether a ticket's page says where the ticket stands and what to do next: a summary, and up to three of the
+   * actions its page offers, for anyone to take or dismiss. One run writes both, so one switch covers both; the summary
+   * had a switch of its own (`summary`) until they were one answer, which
+   * `202611200100_merge_agent_summary_into_next_step` folded into this one.
+   */
   nextStep: z.enum(['on', 'off']).default('on'),
   /**
    * Whether a new ticket that came from a customer is looked into as it arrives: its company's recent tickets, the
@@ -223,7 +226,6 @@ export const SETTINGS = {
       enabled: false,
       model: null,
       triage: 'auto',
-      summary: 'on',
       customerAgent: 'off',
       followUp: 'suggest',
       grouping: 'suggest',
@@ -286,7 +288,14 @@ export async function readSetting<K extends SettingKey>(
     .executeTakeFirst();
   const { schema, defaults } = SETTINGS[key];
   const stored = parseJson<Record<string, unknown>>(row?.values) ?? {};
-  const merged = { ...defaults, ...stored };
+  // A record saved by an earlier release may hold a key that has since been retired. The schemas are strict, so such
+  // a key would fail the whole record and read it as its defaults, which for the agents means turned off: only the
+  // keys the record still has are read.
+  const merged = Object.fromEntries(
+    Object.entries({ ...defaults, ...stored }).filter(
+      ([name]) => name in defaults,
+    ),
+  );
   const parsed = schema.safeParse(merged);
   return {
     key,

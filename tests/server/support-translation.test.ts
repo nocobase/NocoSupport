@@ -142,7 +142,6 @@ async function world(testApp: TestApp) {
         enabled: true,
         model: { modelService: service.name, model: 'fake-chat' },
         triage: 'off',
-        summary: 'off',
         nextStep: 'off',
         insights: 'off',
         grouping: 'off',

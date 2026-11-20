@@ -5,6 +5,7 @@ import {
   CircleHelp,
   ClipboardCheck,
   ClipboardList,
+  BellRing,
   Contact,
   Cpu,
   Gauge,
@@ -12,7 +13,6 @@ import {
   FileClock,
   Globe,
   History,
-  Inbox,
   KeyRound,
   FileText,
   Mail,
@@ -494,25 +494,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/',
   },
   {
-    // Inbox (inbox design §3): the first entry, with the count of decisions waiting on the
-    // viewer (`AppLayout` passes it as the entry's badge). The plugin's API answers each person's own messages only, so
-    // the page needs no authorization of its own.
+    // Inbox: opened from the header's button beside the account menu, which carries the count of unread notifications
+    // (`client/pages/inbox/header-button.tsx`), so it has no sidebar entry. The plugin's API answers each person's own
+    // messages only, so the page needs no authorization of its own.
     authz: 'skip',
     auth: 'required',
+    breadcrumb: { title: 'navigation.inbox' },
     componentLoader: () => import('./pages/inbox/index.js'),
     name: 'inbox',
-    navigation: { title: 'navigation.inbox', icon: Inbox },
     path: '/inbox',
-  },
-  {
-    // Notification settings (inbox design §8): each colleague's own choices, opened from the account menu and the inbox, not from
-    // Settings (personal preferences stay with the account).
-    authz: 'skip',
-    auth: 'required',
-    breadcrumb: { title: 'navigation.notificationPreferences' },
-    componentLoader: () => import('./pages/account/notifications.js'),
-    name: 'accountNotifications',
-    path: '/account/notifications',
   },
   {
     // The customer portal (portal design §3.1): the top-level group `portal` renders in the portal shell
@@ -1697,30 +1687,56 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Notifications: the automatic reminders above the delivery records (inbox design §10), the UI Library's
-    // notification logs block, behind the grant `/api/notifications/logs` checks, the page `notification.logs` /
-    // `access`. Its name and page id stay those of the logs page, which stored grants name.
+    // Notifications: one module of System settings with two views, its tabs (`SettingsModulePage`). My notifications is
+    // each colleague's own choice of which notifications reach their inbox; it concerns only the viewer, so it needs
+    // no grant, and every colleague sees System settings with at least this card. Reminders and delivery log is the
+    // administrators' view. A colleague without its grant sees no tab bar. The card opens the first view the viewer may
+    // open. Not named `notificationManagement`: the template would add its template view to a module of that name
+    // whether or not an invitation mailer is configured (`./pages/settings/notification-routes.ts`).
     parent: 'settingsSystem',
-    name: 'notificationLogs',
-    path: '/notification-logs',
-    auth: 'required',
-    authz: {
-      resource: { type: 'page', id: 'notification.logs' },
-      action: 'access',
-    },
+    name: 'supportNotifications',
     navigation: {
       title: 'navigation.notifications',
       description: 'navigation.descriptions.notifications',
-      icon: FileClock,
+      icon: BellRing,
     },
-    componentLoader: () => import('./pages/settings/notification-logs.js'),
+    breadcrumb: { title: 'navigation.notifications' },
     children: [
       {
-        // Edit reminder settings over the page; saving checks the workflow settings item, as before.
-        name: 'reminderSettings',
-        path: 'reminders',
-        breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
-        componentLoader: () => import('./pages/support/reminders/dialog.js'),
+        // Also opened from the inbox (inbox design §8).
+        name: 'accountNotifications',
+        path: '/notification-preferences',
+        auth: 'required',
+        authz: 'skip',
+        navigation: {
+          title: 'navigation.notificationPreferences',
+          icon: BellRing,
+        },
+        componentLoader: () => import('./pages/account/notifications.js'),
+      },
+      {
+        // The automatic reminders above the delivery records (inbox design §10), the UI Library's notification logs
+        // block, behind the grant `/api/notifications/logs` checks, the page `notification.logs` / `access`. Its
+        // name, address and page id stay those of the logs page, which stored grants name.
+        name: 'notificationLogs',
+        path: '/notification-logs',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'notification.logs' },
+          action: 'access',
+        },
+        navigation: { title: 'navigation.notificationLogs', icon: FileClock },
+        componentLoader: () => import('./pages/settings/notification-logs.js'),
+        children: [
+          {
+            // Edit reminder settings over the page; saving checks the workflow settings item, as before.
+            name: 'reminderSettings',
+            path: 'reminders',
+            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
+            componentLoader: () =>
+              import('./pages/support/reminders/dialog.js'),
+          },
+        ],
       },
     ],
   },
