@@ -12,6 +12,7 @@ import {
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { markFormSaved } from '#components/discard-guard';
 import { Markdown } from '#components/markdown';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -136,6 +137,7 @@ export function AssistantConversation({
   const running = view?.running ?? false;
   const logRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   // A draft opens in the Tasks card's own New task, so it is offered on the card's terms: handle the ticket, create
   // tasks, and for an issue the platform connected. `POST /tasks` checks all of it again on Create.
   const createTasks = useCan({
@@ -208,6 +210,8 @@ export function AssistantConversation({
       });
       setText('');
       setSkill(null);
+      // Asked: nothing is left unsaved in the box, so opening a draft's dialog from the page asks nothing.
+      markFormSaved(formRef.current);
       onFollowUpDone?.();
     } catch (failure: unknown) {
       toaster.show({
@@ -334,6 +338,7 @@ export function AssistantConversation({
         </div>
       ) : null}
       <form
+        ref={formRef}
         className='flex flex-col gap-2'
         onSubmit={(event) => {
           event.preventDefault();
