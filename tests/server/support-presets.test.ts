@@ -651,8 +651,6 @@ test('the reminder settings: one versioned record read by the sweep and by every
     key: 'reminders',
     values: {
       serviceExpiringDays: 30,
-      slaRemindersEnabled: true,
-      taskDueSoonEnabled: true,
       taskDueSoonHours: 24,
     },
     version: 0,
@@ -715,28 +713,35 @@ test('the reminder settings: one versioned record read by the sweep and by every
     ),
   ).toEqual([task.id]);
 
-  // Switched off: no SLA or due-soon reminders.
-  await put(2, {
-    ...initial.values,
-    slaRemindersEnabled: false,
-    taskDueSoonEnabled: false,
-  });
-  await send(lead, 'POST', '/tasks', {
-    title: '又一个',
-    ownerId: agent.user.id,
-    dueAt: new Date(Date.now() + 3600_000).toISOString(),
-  });
+  // The team has no switch for a reminder: the retired ones are refused, and whether a person receives a reminder
+  // is their own notification preference.
+  expect(
+    (await put(2, { ...initial.values, slaRemindersEnabled: false })).status,
+  ).toBe(400);
+  expect(
+    (await put(2, { ...initial.values, taskDueSoonEnabled: false })).status,
+  ).toBe(400);
+  await put(2, { ...initial.values, taskDueSoonHours: 6 });
+  const another = (
+    await send(lead, 'POST', '/tasks', {
+      title: '又一个',
+      ownerId: agent.user.id,
+      dueAt: new Date(Date.now() + 3600_000).toISOString(),
+    })
+  ).body.data;
+  await inbox(app).remind();
+  expect(
+    (await noticesOf(app, agent.user.id, 'taskDueSoon')).map(
+      (row) => row.subjectId,
+    ),
+  ).toEqual([task.id, another.id]);
   const ticket = await ticketFor(lead, w, { ownerId: agent.user.id });
   const due = new Date(
     (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data.sla.timers
       .firstResponse.dueAt,
   ).getTime();
   const result = await inbox(app).remind(new Date(due + 60_000));
-  expect(result).toMatchObject({
-    slaWarnings: 0,
-    slaBreaches: 0,
-    tasksDueSoon: 0,
-  });
+  expect(result.slaBreaches).toBeGreaterThanOrEqual(1);
 
   // Every save is kept: who, when, what it replaced.
   const history = (
@@ -765,7 +770,6 @@ test('the presets overview answers every preset in one read', async ({
     'waitingCustomer',
     'reopening',
     'serviceExpiring',
-    'slaReminders',
     'taskDueSoon',
     'portalImpact',
   ]);
@@ -800,8 +804,9 @@ test('the presets overview answers every preset in one read', async ({
     source: { kind: 'setting', key: 'assignment', version: 0 },
     can: { update: true },
   });
+  // A reminder says how long ahead and has no switch of the team's.
   expect(presets.find((p) => p.key === 'taskDueSoon')).toMatchObject({
-    enabled: true,
+    enabled: null,
     summary: { taskDueSoonHours: 24 },
     source: { kind: 'setting', key: 'reminders' },
   });

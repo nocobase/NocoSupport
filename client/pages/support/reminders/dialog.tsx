@@ -22,7 +22,6 @@ import {
   InputGroupText,
 } from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
-import { Switch } from '#components/ui/switch';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 
@@ -43,8 +42,6 @@ const PATH = 'supportSettings/reminders';
 
 interface ReminderValues {
   readonly serviceExpiringDays: number;
-  readonly slaRemindersEnabled: boolean;
-  readonly taskDueSoonEnabled: boolean;
   readonly taskDueSoonHours: number;
 }
 
@@ -56,8 +53,6 @@ interface ReminderRecord {
 
 interface Draft {
   readonly serviceExpiringDays: string;
-  readonly slaRemindersEnabled: boolean;
-  readonly taskDueSoonEnabled: boolean;
   readonly taskDueSoonHours: string;
 }
 
@@ -67,8 +62,6 @@ type Problem =
 function draftOf(values: ReminderValues): Draft {
   return {
     serviceExpiringDays: String(values.serviceExpiringDays),
-    slaRemindersEnabled: values.slaRemindersEnabled,
-    taskDueSoonEnabled: values.taskDueSoonEnabled,
     taskDueSoonHours: String(values.taskDueSoonHours),
   };
 }
@@ -76,15 +69,13 @@ function draftOf(values: ReminderValues): Draft {
 function sameDraft(a: Draft, b: Draft): boolean {
   return (
     wholeNumber(a.serviceExpiringDays) === wholeNumber(b.serviceExpiringDays) &&
-    a.slaRemindersEnabled === b.slaRemindersEnabled &&
-    a.taskDueSoonEnabled === b.taskDueSoonEnabled &&
     wholeNumber(a.taskDueSoonHours) === wholeNumber(b.taskDueSoonHours)
   );
 }
 
 /**
- * Route `/settings/notification-logs/reminders`: Edit reminder settings over the Notifications page — the service-ending window, the
- * SLA reminders and the task due reminders, one app-owned record saved whole with its version. While it saves it
+ * Route `/settings/reminders/edit`: Edit reminder settings over the Reminder rules tab — how many days ahead a service
+ * ending is told and how many hours ahead a task due, one app-owned record saved whole with its version. While it saves it
  * cannot be closed; readers see the values and a single Close.
  */
 export default function ReminderSettingsDialog(): ReactElement {
@@ -220,7 +211,7 @@ function ReminderForm({
 
   if (request.error && !base)
     return <LoadError error={request.error} onRetry={request.reload} />;
-  if (!base || !draft) return <FormSkeleton fields={4} />;
+  if (!base || !draft) return <FormSkeleton fields={2} />;
 
   const readOnly = !editable || problem === 'forbidden';
 
@@ -237,27 +228,16 @@ function ReminderForm({
     const days = wholeNumber(value.serviceExpiringDays);
     if (days === null || days < 1 || days > 180)
       found.serviceExpiringDays = t('workflowPresets.reminders.daysRange');
-    // While task reminders are off the hours field is disabled: it is not checked, and an invalid value keeps the
-    // saved one (valuesOf).
     const hours = wholeNumber(value.taskDueSoonHours);
-    if (
-      value.taskDueSoonEnabled &&
-      (hours === null || hours < 1 || hours > 168)
-    )
+    if (hours === null || hours < 1 || hours > 168)
       found.taskDueSoonHours = t('workflowPresets.reminders.hoursRange');
     return found;
   }
 
   function valuesOf(value: Draft): ReminderValues {
-    const hours = wholeNumber(value.taskDueSoonHours);
     return {
       serviceExpiringDays: wholeNumber(value.serviceExpiringDays) ?? 0,
-      slaRemindersEnabled: value.slaRemindersEnabled,
-      taskDueSoonEnabled: value.taskDueSoonEnabled,
-      taskDueSoonHours:
-        hours !== null && hours >= 1 && hours <= 168
-          ? hours
-          : (base?.values.taskDueSoonHours ?? 24),
+      taskDueSoonHours: wholeNumber(value.taskDueSoonHours) ?? 0,
     };
   }
 
@@ -449,47 +429,9 @@ function ReminderForm({
             <FieldError>{errors.serviceExpiringDays}</FieldError>
           ) : null}
         </Field>
-        <Field orientation='horizontal'>
-          <Switch
-            id='reminders-sla'
-            checked={draft.slaRemindersEnabled}
-            disabled={readOnly}
-            aria-describedby='reminders-sla-hint'
-            onCheckedChange={(next: boolean) =>
-              change({ slaRemindersEnabled: next })
-            }
-          />
-          <div className='flex flex-col gap-0.5'>
-            <FieldLabel htmlFor='reminders-sla'>
-              {t('workflowPresets.reminders.sla')}
-            </FieldLabel>
-            <FieldDescription id='reminders-sla-hint'>
-              {t('workflowPresets.reminders.slaHint')}
-            </FieldDescription>
-          </div>
-        </Field>
-        <Field orientation='horizontal'>
-          <Switch
-            id='reminders-task'
-            checked={draft.taskDueSoonEnabled}
-            disabled={readOnly}
-            aria-describedby='reminders-task-hint'
-            onCheckedChange={(next: boolean) =>
-              change({ taskDueSoonEnabled: next })
-            }
-          />
-          <div className='flex flex-col gap-0.5'>
-            <FieldLabel htmlFor='reminders-task'>
-              {t('workflowPresets.reminders.taskDue')}
-            </FieldLabel>
-            <FieldDescription id='reminders-task-hint'>
-              {t('workflowPresets.reminders.taskDueHint')}
-            </FieldDescription>
-          </div>
-        </Field>
         <Field data-invalid={errors.taskDueSoonHours ? true : undefined}>
           <FieldLabel htmlFor='reminders-task-hours'>
-            {t('workflowPresets.reminders.taskHours')}
+            {t('workflowPresets.reminders.taskDue')}
           </FieldLabel>
           <InputGroup className='sm:w-40'>
             <InputGroupInput
@@ -497,7 +439,7 @@ function ReminderForm({
               id='reminders-task-hours'
               inputMode='numeric'
               value={draft.taskDueSoonHours}
-              disabled={readOnly || !draft.taskDueSoonEnabled}
+              disabled={readOnly}
               aria-invalid={errors.taskDueSoonHours ? true : undefined}
               onChange={(event) =>
                 change({ taskDueSoonHours: event.target.value })
@@ -514,6 +456,9 @@ function ReminderForm({
               </InputGroupText>
             </InputGroupAddon>
           </InputGroup>
+          <FieldDescription>
+            {t('workflowPresets.reminders.taskDueHint')}
+          </FieldDescription>
           {errors.taskDueSoonHours ? (
             <FieldError>{errors.taskDueSoonHours}</FieldError>
           ) : null}

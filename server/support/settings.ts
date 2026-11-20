@@ -13,13 +13,13 @@ import { AckTexts } from './acknowledgements.js';
 import { parseJson, toDate } from './ticket-rows.js';
 import { PRIORITIES } from './values.js';
 
+// When the reminders are sent, for the whole team. Whether a person receives one is their own choice (the notification
+// preferences), so there is no team-wide switch: `slaRemindersEnabled` and `taskDueSoonEnabled` were retired, and a
+// record that still holds them reads without them (`readSetting`).
 export const ReminderSettings = z.strictObject({
   /** A company's service is "expiring", and its owner reminded, this many days before it ends. */
   serviceExpiringDays: z.number().int().min(1).max(180),
-  /** Whether ticket owners are told of SLA warnings and breaches. */
-  slaRemindersEnabled: z.boolean(),
-  /** Whether task owners are told of a task due soon, and how many hours ahead. */
-  taskDueSoonEnabled: z.boolean(),
+  /** A task's owner is told it is due soon this many hours ahead. */
   taskDueSoonHours: z.number().int().min(1).max(168),
 });
 export type ReminderSettings = z.infer<typeof ReminderSettings>;
@@ -198,8 +198,6 @@ export const SETTINGS = {
     schema: ReminderSettings,
     defaults: {
       serviceExpiringDays: 30,
-      slaRemindersEnabled: true,
-      taskDueSoonEnabled: true,
       taskDueSoonHours: 24,
     } satisfies ReminderSettings,
   },

@@ -405,11 +405,15 @@ describe('app client routes', () => {
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
       { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
-      // Notifications' two tabs. My notifications: every signed-in colleague's own (inbox design §8).
+      // Notifications' three tabs. My notifications: every signed-in colleague's own (inbox design §8).
       { name: 'accountNotifications', authorizedAs: null },
+      // Reminder rules, and Edit reminder settings over it: the workflow settings item, as the server checks.
+      {
+        name: 'notificationReminders',
+        authorizedAs: 'settings:support.workflows',
+      },
+      { name: 'reminderSettings', authorizedAs: 'settings:support.workflows' },
       { name: 'notificationLogs', authorizedAs: 'notification.logs' },
-      // Edit reminder settings over the Notifications page; saving checks the workflow settings item.
-      { name: 'reminderSettings', authorizedAs: 'notification.logs' },
       // The template's Database Explorer, last in the System category.
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
     ]);
@@ -453,7 +457,7 @@ describe('app client routes', () => {
       });
   });
 
-  it('keeps 收件箱 out of the sidebar and puts 我的通知 in System settings’ 通知', () => {
+  it('keeps 收件箱 out of the sidebar and gives System settings’ 通知 its three tabs', () => {
     // The inbox opens from the header's button beside the account menu, which carries its unread count; the personal
     // notification choices are the first tab of System settings' Notifications, which the inbox also links to.
     const names = applicationRoutes[0].routes.map((route) => route.name);
@@ -470,7 +474,8 @@ describe('app client routes', () => {
       parent: 'settingsSystem',
       navigation: { title: 'navigation.notifications' },
     });
-    // Both keep their addresses; the logs keep their page grant.
+    // My notifications and the logs keep their addresses, and the logs their page grant; the reminder rules stand
+    // between them behind the workflow settings item.
     expect(
       notifications?.children?.map((route) => [
         route.name,
@@ -479,6 +484,14 @@ describe('app client routes', () => {
       ]),
     ).toEqual([
       ['accountNotifications', '/notification-preferences', 'skip'],
+      [
+        'notificationReminders',
+        '/reminders',
+        {
+          resource: { type: 'settings', id: 'support.workflows' },
+          action: 'read',
+        },
+      ],
       [
         'notificationLogs',
         '/notification-logs',
