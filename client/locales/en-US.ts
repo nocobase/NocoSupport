@@ -980,11 +980,17 @@ const enUS = {
       support_read_article: 'Read an article',
       support_add_note: 'Wrote an internal note',
       support_add_tags: 'Added tags',
+      support_draft_task: 'Drafted a task or an issue',
       support_github_search_issues: 'Searched GitHub issues',
       support_github_read_issue: 'Read a GitHub issue',
       support_github_changes_since: 'Read the releases since a version',
       support_github_search_code: 'Searched the code',
       support_github_read_file: 'Read a file',
+    },
+    taskDraft: {
+      task: 'Task drafted for this ticket',
+      issue: '{{platform}} issue drafted for this ticket',
+      open: 'Open {{dialog}}',
     },
     draft: 'Draft a reply',
     drafting: 'Drafting…',
@@ -4010,6 +4016,8 @@ const enUS = {
     noResults: 'No tasks match',
     form: {
       newTitle: 'New task',
+      drafted:
+        'The assistant drafted this. Check and change it before you create it; nothing is created until then.',
       editTitle: 'Edit task',
       titleRequired: 'Enter a title',
       ownerRequired: 'Choose an owner',

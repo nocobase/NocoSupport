@@ -2,6 +2,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
 
@@ -236,14 +237,16 @@ function NewTaskForm({
     [session],
   );
 
-  // A next step on the ticket's Agent card may say what to call it (`state.title`).
+  // A next step on the ticket's Agent card may say what to call it (`state.title`); the assistant's draft also what it
+  // says (`state.description`). Read once, as the dialog opens; the person checks and changes them before Create.
+  const given = fromTicket ? (location.state as NewTaskState | null) : null;
   const [title, setTitle] = useState(() =>
-    fromTicket
-      ? (((location.state as { title?: unknown } | null)?.title as
-          string | undefined) ?? '')
-      : '',
+    typeof given?.title === 'string' ? given.title : '',
   );
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(() =>
+    typeof given?.description === 'string' ? given.description : '',
+  );
+  const drafted = given?.drafted === true;
   // Opened to follow a GitHub issue: the task's words are the issue's, so only its link is asked for.
   const { mode, platform } = useExternal();
   const following = mode === 'follow';
@@ -681,6 +684,13 @@ function NewTaskForm({
             if (result === 'committed' && row) void opened(row);
           }}
         />
+        {/* The assistant wrote these words: nothing exists until Create, and they are the person's to check. */}
+        {drafted && !following ? (
+          <Alert>
+            <SparklesIcon className='text-(--ai)' />
+            <AlertDescription>{t('tasks.form.drafted')}</AlertDescription>
+          </Alert>
+        ) : null}
         {failure?.kind === 'sessionExpired' ? (
           <SessionExpiredAlert inline />
         ) : failure && !(failure.generic && outcome.unknown) ? (

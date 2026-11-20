@@ -17,6 +17,10 @@ import {
   ASSISTANT_SKILLS,
   ASSISTANT_SOURCE,
 } from '../../providers/support-agents/assistant.js';
+import {
+  AssistantDraft,
+  draftOf,
+} from '../../providers/support-agents/assistant-drafts.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { answerText } from '../../support/assistant-answer.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
@@ -55,6 +59,10 @@ const View = z
           description:
             'It stopped before finishing, so this answer is cut short.',
         }),
+        drafts: z.array(AssistantDraft).meta({
+          description:
+            'Tasks or issues it drafted in a finished answer, to open in the New task dialog. Nothing is created until that dialog is submitted.',
+        }),
       }),
     ),
   })
@@ -65,6 +73,7 @@ interface HistoryPart {
   readonly text?: string;
   readonly state?: string;
   readonly toolName?: string;
+  readonly output?: unknown;
   readonly data?: { readonly type?: string };
 }
 interface HistoryMessage {
@@ -74,8 +83,12 @@ interface HistoryMessage {
   readonly metadata?: { readonly executionId?: string };
 }
 
-/** What the page shows of a conversation: the words, and which tools were used, never what they read. */
-function messagesOf(history: readonly HistoryMessage[]) {
+/**
+ * What the page shows of a conversation: the words, and which tools were used, never what they read; and the drafts it
+ * made, from the draft tool's checked result alone, once the answer holding them has finished.
+ */
+function messagesOf(history: readonly HistoryMessage[], running: boolean) {
+  const last = history.at(-1)?.id;
   return history.flatMap((message) => {
     if (message.role !== 'user' && message.role !== 'assistant') return [];
     // A question is all its words; an answer is its last block of text, without what the model said as it worked.
@@ -100,6 +113,10 @@ function messagesOf(history: readonly HistoryMessage[]) {
       (part) => part.type === 'data-notice' && part.data?.type === 'failed',
     );
     if (!text && !tools.length && !failed) return [];
+    const drafts =
+      message.role === 'assistant' && !(running && message.id === last)
+        ? message.parts.flatMap((part) => draftOf(part) ?? [])
+        : [];
     return [
       {
         id: message.id,
@@ -108,6 +125,7 @@ function messagesOf(history: readonly HistoryMessage[]) {
         text,
         tools,
         failed,
+        drafts,
       },
     ];
   });
@@ -187,7 +205,10 @@ export function ticketAssistantRoutes(
     return {
       enabled: values.enabled,
       running: status === 'running',
-      messages: messagesOf(history as readonly HistoryMessage[]),
+      messages: messagesOf(
+        history as readonly HistoryMessage[],
+        status === 'running',
+      ),
     };
   };
 
@@ -226,7 +247,7 @@ export function ticketAssistantRoutes(
       summary: 'Ask the assistant something about a ticket',
       operationId: 'askTicketAssistant',
       description:
-        'Requires `support.tickets` `view` on this ticket; writing a note or a tag also takes `handle`. It answers in the background: read it from `GET …/assistant`.',
+        'Requires `support.tickets` `view` on this ticket; writing a note or a tag also takes `handle`, and drafting a task or an issue `handle` and `support.tasks` `create`. It answers in the background: read it from `GET …/assistant`.',
       responses: {
         '200': dataResponse(View),
         ...apiErrorResponses,

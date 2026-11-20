@@ -1,3 +1,4 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -5,9 +6,11 @@ import {
   CornerDownRightIcon,
   SparklesIcon,
   SquareIcon,
+  SquarePenIcon,
   XIcon,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 
 import { Markdown } from '#components/markdown';
 import { Badge } from '#components/ui/badge';
@@ -19,6 +22,9 @@ import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
+import type { NewTaskState } from '../../tasks/add-task-menu.js';
+import { isTaskPlatform, usePlatformCopy } from '../../tasks/platform-copy.js';
+import type { TaskExternalPlatform } from '../../tasks/types.js';
 import { AgentSource } from './agent-source.js';
 
 /** `GET tickets/:id/assistant`. */
@@ -36,7 +42,17 @@ interface AssistantView {
       readonly done: boolean;
     }[];
     readonly failed: boolean;
+    /** Tasks or issues it drafted, to open in New task. Absent from an older server. */
+    readonly drafts?: readonly AssistantDraft[];
   }[];
+}
+
+/** A task, or an issue on a platform, the assistant drafted: nothing exists until New task's Create. */
+interface AssistantDraft {
+  readonly kind: 'task' | 'issue';
+  readonly platform: string | null;
+  readonly title: string;
+  readonly description: string;
 }
 
 /** An earlier agent output the next question follows up on, as the panel names it. */
@@ -55,6 +71,7 @@ const TOOL_NAMES = [
   'support_read_article',
   'support_add_note',
   'support_add_tags',
+  'support_draft_task',
   'support_github_search_issues',
   'support_github_read_issue',
   'support_github_changes_since',
@@ -87,12 +104,15 @@ function typedSkill(
  */
 export function AssistantConversation({
   ticketId,
+  canHandle = false,
   onChanged,
   followUp,
   onFollowUpDone,
   autoFocus = false,
 }: {
   readonly ticketId: string;
+  /** May work on the ticket: with leave to create tasks too, what it drafted opens in New task. */
+  readonly canHandle?: boolean;
   /** It may have written a note or a tag: the page reads the ticket again. */
   readonly onChanged: () => void;
   /** An output above that the next question is about, chosen with its Follow up. */
@@ -116,6 +136,25 @@ export function AssistantConversation({
   const running = view?.running ?? false;
   const logRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  // A draft opens in the Tasks card's own New task, so it is offered on the card's terms: handle the ticket, create
+  // tasks, and for an issue the platform connected. `POST /tasks` checks all of it again on Create.
+  const createTasks = useCan({
+    resource: { type: 'composite', id: 'support.tasks' },
+    action: 'create',
+  });
+  const canDraft = canHandle && createTasks.can;
+  const draftsIssue =
+    canDraft &&
+    (view?.messages ?? []).some((message) =>
+      message.drafts?.some((draft) => draft.kind === 'issue'),
+    );
+  const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
+    'taskExternalPlatforms',
+    { active: draftsIssue },
+  );
+  const connected = new Set(
+    (platforms.data?.data ?? []).map((entry) => entry.platform),
+  );
 
   // Opened to ask, or chosen to follow up: the caret goes to the box to ask.
   const followUpRunId = followUp?.runId;
@@ -254,6 +293,21 @@ export function AssistantConversation({
                 </ul>
               ) : null}
               {message.text ? <Markdown>{message.text}</Markdown> : null}
+              {canDraft
+                ? (message.drafts ?? [])
+                    .filter(
+                      (draft) =>
+                        draft.kind === 'task' ||
+                        (draft.platform !== null &&
+                          connected.has(draft.platform)),
+                    )
+                    .map((draft) => (
+                      <DraftCard
+                        key={`${draft.kind}:${draft.platform ?? ''}:${draft.title}`}
+                        draft={draft}
+                      />
+                    ))
+                : null}
               {message.failed ? (
                 <p role='alert' className='text-xs text-destructive'>
                   {t('ticketAgent.assistantInterrupted')}
@@ -406,17 +460,66 @@ export function AssistantConversation({
 }
 
 /**
+ * What the assistant drafted, with the way to the ticket's New task (or its New issue for the platform) filled in with
+ * it. Opening creates nothing; the dialog says the words are the assistant's, and its Create is the only write.
+ */
+function DraftCard({
+  draft,
+}: {
+  readonly draft: AssistantDraft;
+}): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const platform = isTaskPlatform(draft.platform) ? draft.platform : 'github';
+  const copy = usePlatformCopy(platform);
+  const dialog =
+    draft.kind === 'issue' ? copy.openTitle : t('tasks.form.newTitle');
+  const open = (): void => {
+    const state: NewTaskState = {
+      title: draft.title,
+      description: draft.description,
+      drafted: true,
+      ...(draft.kind === 'issue' ? { mode: 'open' as const, platform } : {}),
+    };
+    void navigate({ pathname: 'new-task', search: location.search }, { state });
+  };
+  return (
+    <div className='flex flex-col gap-2 rounded-md border bg-background p-3'>
+      <p className='text-xs text-muted-foreground'>
+        {draft.kind === 'issue'
+          ? t('ticketAgent.taskDraft.issue', { platform: copy.name })
+          : t('ticketAgent.taskDraft.task')}
+      </p>
+      <p className='font-medium'>{draft.title}</p>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        className='self-start'
+        onClick={open}
+      >
+        <SquarePenIcon data-icon='inline-start' />
+        {t('ticketAgent.taskDraft.open', { dialog })}
+      </Button>
+    </div>
+  );
+}
+
+/**
  * The assistant's box at the foot of the ticket's conversation, opened from its button beside Reply and Note and in
  * their box's place: titled, closed from its corner, what was asked kept on the server.
  */
 export function TicketAssistantBox({
   ticketId,
+  canHandle = false,
   onChanged,
   onClose,
   followUp,
   onFollowUpDone,
 }: {
   readonly ticketId: string;
+  readonly canHandle?: boolean;
   readonly onChanged: () => void;
   readonly onClose: () => void;
   readonly followUp?: FollowUpTarget | null;
@@ -446,6 +549,7 @@ export function TicketAssistantBox({
       </div>
       <AssistantConversation
         ticketId={ticketId}
+        canHandle={canHandle}
         onChanged={onChanged}
         followUp={followUp}
         onFollowUpDone={onFollowUpDone}

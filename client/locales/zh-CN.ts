@@ -934,11 +934,17 @@ const zhCN: AppResource = {
       support_read_article: '读了一篇文章',
       support_add_note: '写了一条内部备注',
       support_add_tags: '加了标签',
+      support_draft_task: '起草了任务或 Issue',
       support_github_search_issues: '搜了 GitHub Issue',
       support_github_read_issue: '读了一个 GitHub Issue',
       support_github_changes_since: '读了某版本以来的发布',
       support_github_search_code: '搜了代码',
       support_github_read_file: '读了一个文件',
+    },
+    taskDraft: {
+      task: '已为本工单起草任务',
+      issue: '已为本工单起草 {{platform}} Issue',
+      open: '打开「{{dialog}}」',
     },
     draft: '起草回复',
     drafting: '正在起草…',
@@ -3747,6 +3753,8 @@ const zhCN: AppResource = {
     noResults: '没有符合条件的任务',
     form: {
       newTitle: '新建任务',
+      drafted:
+        '内容由助手起草，请核对、修改后再创建；点「创建」前不会创建任何内容。',
       editTitle: '编辑任务',
       titleRequired: '请输入标题',
       ownerRequired: '请选择负责人',
