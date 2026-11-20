@@ -187,7 +187,6 @@ test('reading runs and turning the agents on need the settings item', async ({
     background: '',
     model: null,
     triage: 'auto',
-    summary: 'on',
     customerAgent: 'off',
     followUp: 'suggest',
     grouping: 'suggest',
@@ -480,7 +479,12 @@ test('a customer writing again does not triage the ticket again', async ({
   ).toHaveLength(1);
 });
 
-test('a summary is written on the word of whoever opens the ticket, and only when it would say something new', async ({
+/** What the model answers for a ticket's status and next step: where it stands, and what to do. */
+const briefAnswer = (summary: string, actions: Body[] = []) => ({
+  text: JSON.stringify({ summary, actions }),
+});
+
+test('one run writes where the ticket stands and what to do next, on the word of whoever opens it, and only when it would say something new', async ({
   app,
   testApp,
 }) => {
@@ -490,49 +494,134 @@ test('a summary is written on the word of whoever opens the ticket, and only whe
   const service = app.container.resolve(supportAgentsToken);
   model.answer = triageAnswer([]);
   await service.drain(later(1));
+  const path = `/tickets/${ticketId}/agentNextStep`;
 
-  // Too short to save anyone any reading.
-  expect((await insightsOf(agent, ticketId)).summary.state).toBe('none');
-  const none = await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
-  expect(none.body.data).toEqual({ queued: false });
-
-  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'note',
-    content: '已联系客户的管理员，确认是单点登录配置被改动。'.repeat(10),
+  // An unfinished ticket wants both, however short it is: the summary comes with the next step.
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    summary: { state: 'needed', text: null },
+    nextStep: { state: 'needed' },
   });
-  expect((await insightsOf(agent, ticketId)).summary.state).toBe('needed');
-  model.answer = {
-    text: JSON.stringify({ summary: '客户无法登录，等配置恢复。' }),
-  };
-  const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  model.requests.length = 0;
+  model.answer = briefAnswer('客户无法登录，等配置恢复。', [
+    { kind: 'note', reason: '记下排查结论' },
+  ]);
+  const asked = await send(agent, 'POST', path);
   expect(asked.body.data).toEqual({ queued: true });
   // A second person opening it meanwhile does not pay for another.
-  const again = await send(lead, 'POST', `/tickets/${ticketId}/agentSummary`);
+  const again = await send(lead, 'POST', path);
   expect(again.body.data).toEqual({ queued: false });
   // Whoever asked is looking at the page, so it is taken up without waiting for the schedule.
   await vi.waitFor(async () =>
     expect((await insightsOf(agent, ticketId)).summary.state).toBe('ready'),
   );
+  // One call of the model, one run, both halves of the answer.
+  expect(model.requests).toHaveLength(1);
   const runs = await runsOf(app, ticketId);
-  expect(runs.find((run) => run.capability === 'summary')).toMatchObject({
+  expect(runs.filter((run) => run.capability === 'summary')).toEqual([]);
+  const [run] = runs.filter((one) => one.capability === 'nextStep');
+  expect(run).toMatchObject({
     status: 'succeeded',
     authorizedById: agent.user.id,
     skillVersion: expect.any(String),
   });
-  expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+  expect(JSON.parse(run!.result)).toMatchObject({
+    summary: '客户无法登录，等配置恢复。',
+    actions: [{ kind: 'note' }],
+  });
+  const read = await insightsOf(agent, ticketId);
+  expect(read.summary).toMatchObject({
     state: 'ready',
     text: '客户无法登录，等配置恢复。',
+    runId: run!.id,
+  });
+  expect(read.nextStep).toMatchObject({
+    state: 'ready',
+    runId: run!.id,
+    actions: [{ kind: 'note', reason: '记下排查结论' }],
   });
 
-  // New words on the ticket make it out of date, and the old one still shows until a new one comes.
+  // New words on the ticket make both out of date, and the old ones still show until new ones come.
   await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'note',
     content: '配置已恢复。',
   });
-  expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
-    state: 'needed',
-    text: '客户无法登录，等配置恢复。',
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    summary: { state: 'needed', text: '客户无法登录，等配置恢复。' },
+    nextStep: { state: 'needed' },
   });
+});
+
+test('a finished ticket gets its summary alone, and none when it is too short to need one', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const service = app.container.resolve(supportAgentsToken);
+  const finish = async (ticketId: string) => {
+    const done = await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+      type: 'reply',
+      content: '已修复。',
+      then: { transition: 'complete' },
+    });
+    expect(done.body.data.ticket).toMatchObject({ status: 'done' });
+  };
+
+  // Short and finished: the ticket says it faster than a summary would, and nothing is left to do.
+  const short = await newTicket();
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  await finish(short);
+  expect(await insightsOf(agent, short)).toMatchObject({
+    summary: { state: 'none' },
+    nextStep: { state: 'none' },
+  });
+  expect(
+    (await send(agent, 'POST', `/tickets/${short}/agentNextStep`)).body.data,
+  ).toEqual({ queued: false });
+
+  // Long and finished: its summary is wanted, and the same run writes it with no action offered.
+  const long = await newTicket();
+  await service.drain(later(2));
+  await send(agent, 'POST', `/tickets/${long}/entries`, {
+    type: 'note',
+    content: '已联系客户的管理员，确认是单点登录配置被改动。'.repeat(10),
+  });
+  await finish(long);
+  expect(await insightsOf(agent, long)).toMatchObject({
+    summary: { state: 'needed' },
+    nextStep: { state: 'none' },
+  });
+  model.requests.length = 0;
+  // Whatever the model proposes, a finished ticket is offered nothing to do.
+  model.answer = briefAnswer('单点登录配置被改动，已恢复，工单已结束。', [
+    { kind: 'reply', reason: '不该出现' },
+  ]);
+  expect(
+    (await send(agent, 'POST', `/tickets/${long}/agentNextStep`)).body.data,
+  ).toEqual({ queued: true });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, long)).summary).toMatchObject({
+      state: 'ready',
+      text: '单点登录配置被改动，已恢复，工单已结束。',
+    }),
+  );
+  const sent = JSON.stringify(model.requests.at(-1)?.messages);
+  expect(sent).toContain('\\"done\\":true');
+  expect(sent).toContain('\\"actions\\":[]');
+  expect((await insightsOf(agent, long)).nextStep).toMatchObject({
+    state: 'none',
+    actions: [],
+  });
+  const rows = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportAgentSuggestions')
+    .select('id')
+    .where('ticketId', '=', long)
+    .where('action', '=', 'nextStep')
+    .execute();
+  expect(rows).toEqual([]);
 });
 
 test('a linked task done makes the summary out of date, and the next one reads what it settled', async ({
@@ -549,10 +638,8 @@ test('a linked task done makes the summary out of date, and the next one reads w
     type: 'note',
     content: '研发在排查登录缓存的问题，修复后发补丁。'.repeat(10),
   });
-  model.answer = {
-    text: JSON.stringify({ summary: '客户无法登录，研发在修复。' }),
-  };
-  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  model.answer = briefAnswer('客户无法登录，研发在修复。');
+  await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`);
   await vi.waitFor(async () =>
     expect((await insightsOf(agent, ticketId)).summary.state).toBe('ready'),
   );
@@ -565,17 +652,15 @@ test('a linked task done makes the summary out of date, and the next one reads w
     text: '客户无法登录，研发在修复。',
   });
   model.requests.length = 0;
-  model.answer = {
-    text: JSON.stringify({ summary: '修复已完成，等客户确认。' }),
-  };
-  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  model.answer = briefAnswer('修复已完成，等客户确认。');
+  await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`);
   await vi.waitFor(async () =>
     expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
       state: 'ready',
       text: '修复已完成，等客户确认。',
     }),
   );
-  // The summary read what the task settled, which nothing on the ticket said.
+  // The run read what the task settled, which nothing on the ticket said.
   const read = model.requests
     .map((request) => JSON.stringify(request.messages))
     .find((messages) => messages.includes('Linked task'));
@@ -583,7 +668,7 @@ test('a linked task done makes the summary out of date, and the next one reads w
   expect(read).toContain('was done');
 });
 
-test('a summary written to an older skill is out of date, and anyone may have one written again', async ({
+test('a summary written to an older skill is out of date, and anyone may have it written again', async ({
   app,
   testApp,
 }) => {
@@ -593,25 +678,18 @@ test('a summary written to an older skill is out of date, and anyone may have on
   const service = app.container.resolve(supportAgentsToken);
   model.answer = triageAnswer([]);
   await service.drain(later(1));
-  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'note',
-    content: '客户的单点登录配置被改动，等管理员恢复。'.repeat(10),
-  });
-  model.answer = { text: JSON.stringify({ summary: '等管理员恢复配置。' }) };
-  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  const path = `/tickets/${ticketId}/agentNextStep`;
+  model.answer = briefAnswer('等管理员恢复配置。');
+  await send(agent, 'POST', path);
   await vi.waitFor(async () =>
     expect((await insightsOf(agent, ticketId)).summary.state).toBe('ready'),
   );
 
   // Asked again over an up-to-date one: written again.
-  const plain = await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  const plain = await send(agent, 'POST', path);
   expect(plain.body.data).toEqual({ queued: false });
-  model.answer = { text: JSON.stringify({ summary: '配置待恢复。' }) };
-  const again = await send(
-    agent,
-    'POST',
-    `/tickets/${ticketId}/agentSummary?again=true`,
-  );
+  model.answer = briefAnswer('配置待恢复。');
+  const again = await send(agent, 'POST', `${path}?again=true`);
   expect(again.body.data).toEqual({ queued: true });
   await vi.waitFor(async () =>
     expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
@@ -620,21 +698,91 @@ test('a summary written to an older skill is out of date, and anyone may have on
     }),
   );
 
-  // Someone changes how summaries are written: the one there is out of date, and still shows meanwhile.
+  // Someone changes how it is written: what is there is out of date, and still shows meanwhile.
   const library = app.container.resolve(agentsToken).skills;
-  const skill = (await library.list()).find(
-    (one) => one.slug === 'ticket-summary',
-  )!;
+  const skill = (await library.list()).find((one) => one.slug === 'next-step')!;
   const current = await library.get(skill.id);
   await library.save(skill.id, null, {
     content: `${current.content}\nKeep it to one sentence.\n`,
     files: [],
     expectedRevision: current.version,
   });
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    summary: { state: 'needed', text: '配置待恢复。' },
+    nextStep: { state: 'needed' },
+  });
+});
+
+test('a summary kept from when it had a run of its own still shows, out of date, until the next step writes one', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const now = new Date();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: `0${randomUUID().slice(0, 34)}`,
+      ticketId,
+      capability: 'summary',
+      status: 'succeeded',
+      sourceEntryId: null,
+      result: JSON.stringify({ text: '旧摘要。' }),
+      settingVersion: 1,
+      authorizedById: agent.user.id,
+      trigger: 'person',
+      attempts: 1,
+      nextAttemptAt: now,
+      createdAt: now,
+      finishedAt: now,
+      skillVersion: 'v1',
+    })
+    .execute();
   expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
     state: 'needed',
-    text: '配置待恢复。',
+    text: '旧摘要。',
+    stale: true,
   });
+  // One still queued from before is not carried out: nothing asks the model for a summary alone any more.
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: `1${randomUUID().slice(0, 34)}`,
+      ticketId,
+      capability: 'summary',
+      status: 'queued',
+      settingVersion: 1,
+      authorizedById: agent.user.id,
+      trigger: 'person',
+      attempts: 0,
+      nextAttemptAt: now,
+      createdAt: now,
+    })
+    .execute();
+  model.requests.length = 0;
+  await service.drain(later(2));
+  expect(model.requests).toEqual([]);
+  expect(
+    (await runsOf(app, ticketId)).filter(
+      (run) => run.capability === 'summary' && run.status === 'queued',
+    ),
+  ).toEqual([]);
+
+  model.answer = briefAnswer('新的现状。');
+  await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+      state: 'ready',
+      text: '新的现状。',
+      stale: false,
+    }),
+  );
 });
 
 test('a next step proposes what to do from the page’s actions, for anyone who sees the ticket to take or dismiss', async ({
@@ -655,15 +803,13 @@ test('a next step proposes what to do from the page’s actions, for anyone who 
   expect((await request(path, { method: 'POST' })).status).toBe(401);
   expect((await send(outsider, 'POST', path)).status).toBe(403);
 
-  model.answer = {
-    text: JSON.stringify({
-      actions: [
-        { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
-        { kind: 'closeTicket', reason: '不在清单里' },
-        { kind: 'note', reason: '记下排查结论' },
-      ],
-    }),
-  };
+  model.answer = briefAnswer('客户报错，缺少截图。', [
+    { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
+    { kind: 'closeTicket', reason: '不在清单里' },
+    // No longer an action the page offers: triage sets tags and priority itself.
+    { kind: 'triage', reason: '已不提供' },
+    { kind: 'note', reason: '记下排查结论' },
+  ]);
   expect((await send(agent, 'POST', path)).body.data).toEqual({
     queued: true,
   });
@@ -715,7 +861,7 @@ test('a next step proposes what to do from the page’s actions, for anyone who 
   expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('needed');
 });
 
-test('a summary that failed waits for someone to ask again, and tells no owner', async ({
+test('the next step reads what an investigation concluded, with what it said not to do', async ({
   app,
   testApp,
 }) => {
@@ -725,32 +871,169 @@ test('a summary that failed waits for someone to ask again, and tells no owner',
   const service = app.container.resolve(supportAgentsToken);
   model.answer = triageAnswer([]);
   await service.drain(later(1));
+  const database = app.container.resolve(databaseManagerToken);
+  const connection = database.connection();
+  // An investigation that finished, with the note it left on the timeline.
+  const note = await database.transaction((tx) =>
+    appendEntry(tx, {
+      ticketId,
+      at: new Date(),
+      type: 'note',
+      actorType: 'agent',
+      actorId: null,
+      content: '### 建议下一步\n1. 新建任务请研发排查。',
+    }),
+  );
+  const now = new Date();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: `0${randomUUID().slice(0, 34)}`,
+      ticketId,
+      capability: 'investigation',
+      status: 'succeeded',
+      result: JSON.stringify({
+        summary: '升级后工作流不触发，尚未回复。',
+        avoid: ['不要再向客户索要版本号。'],
+        noteEntryId: note.id,
+        sources: [],
+      }),
+      settingVersion: 1,
+      authorizedById: agent.user.id,
+      trigger: 'ticketCreated',
+      attempts: 1,
+      nextAttemptAt: now,
+      createdAt: now,
+      finishedAt: now,
+    })
+    .execute();
+  // Its summary stands on the ticket until the next step is written.
+  expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+    state: 'ready',
+    text: '升级后工作流不触发，尚未回复。',
+  });
+  model.requests.length = 0;
+  model.answer = briefAnswer('升级后工作流不触发，待研发排查。', [
+    { kind: 'newTask', reason: '需要研发排查', title: '排查工作流不触发' },
+  ]);
+  expect(
+    (await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`)).body.data,
+  ).toEqual({ queued: true });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('ready'),
+  );
+  // What it concluded is put before the model as such, apart from the conversation, and not out of date.
+  const sent = JSON.parse(
+    String(
+      (
+        model.requests.at(-1)?.messages as { role: string; content: string }[]
+      ).find((message) => message.role === 'user')?.content,
+    ),
+  );
+  expect(sent.investigation).toEqual({
+    summary: '升级后工作流不触发，尚未回复。',
+    avoid: ['不要再向客户索要版本号。'],
+    note: '### 建议下一步\n1. 新建任务请研发排查。',
+    outdated: false,
+  });
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    'Never propose what \\"investigation.avoid\\" says not to do',
+  );
+  // The summary written with the next step is newer, and is the one shown.
+  expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+    state: 'ready',
+    text: '升级后工作流不触发，待研发排查。',
+  });
+
+  // Said after its note: the model is told what it found may no longer be where the ticket stands.
   await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'note',
-    content: '排查记录。'.repeat(60),
+    content: '客户说重启后恢复了。',
   });
-  model.answer = { text: 'not json' };
-  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
+  model.answer = briefAnswer('重启后恢复，待确认。');
+  await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary.text).toBe(
+      '重启后恢复，待确认。',
+    ),
+  );
+  const later2 = JSON.parse(
+    String(
+      (
+        model.requests.at(-1)?.messages as { role: string; content: string }[]
+      ).find((message) => message.role === 'user')?.content,
+    ),
+  );
+  expect(later2.investigation.outdated).toBe(true);
+});
+
+test('a next step that failed waits for someone to ask again, and tells no owner', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const path = `/tickets/${ticketId}/agentNextStep`;
+  // Actions without where the ticket stands is half an answer: asked again, then given up.
+  model.answer = { text: JSON.stringify({ actions: [] }) };
+  await send(agent, 'POST', path);
   await vi.waitFor(async () => {
     const [run] = (await runsOf(app, ticketId)).filter(
-      (row) => row.capability === 'summary',
+      (row) => row.capability === 'nextStep',
     );
     expect(run?.attempts).toBe(1);
     expect(run?.status).toBe('queued');
   });
   for (let attempt = 2; attempt <= MOST_ATTEMPTS; attempt += 1)
     await service.drain(later(attempt * 10));
-  expect((await insightsOf(agent, ticketId)).summary.state).toBe('failed');
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    summary: { state: 'failed' },
+    nextStep: { state: 'failed' },
+  });
   expect(await noticesOf(app, ticketId)).toEqual([]);
-  const retried = await send(
-    agent,
-    'POST',
-    `/tickets/${ticketId}/agentSummary`,
-  );
+  const retried = await send(agent, 'POST', path);
   expect(retried.body.data).toEqual({ queued: true });
 });
 
-test('with triage off a new ticket owes the agents nothing, and summaries can be off too', async ({
+test('a record saved while the summary had a switch of its own still reads as saved, not as its defaults', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, turn } = await world(testApp);
+  await turn(true);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const row = await connection.query
+    .selectFrom('supportSettings')
+    .select('values')
+    .where('key', '=', 'agent')
+    .executeTakeFirstOrThrow();
+  const stored =
+    typeof row.values === 'string' ? JSON.parse(row.values) : row.values;
+  const write = (values: Body) =>
+    connection.query
+      .updateTable('supportSettings')
+      .set({ values: JSON.stringify(values) })
+      .where('key', '=', 'agent')
+      .execute();
+  await write({ ...stored, summary: 'on' });
+  try {
+    // A key the record no longer has would fail the whole record, and its defaults have the agents off.
+    const read = await send(lead, 'GET', '/supportSettings/agent');
+    expect(read.body.data.values).toMatchObject({
+      enabled: true,
+      nextStep: 'on',
+    });
+    expect(read.body.data.values).not.toHaveProperty('summary');
+  } finally {
+    await write(stored);
+  }
+});
+
+test('with triage off a new ticket owes the agents nothing, and its status and next step can be off too', async ({
   app,
   testApp,
 }) => {
@@ -759,17 +1042,21 @@ test('with triage off a new ticket owes the agents nothing, and summaries can be
   const current = await send(lead, 'GET', '/supportSettings/agent');
   const saved = await send(lead, 'PUT', '/supportSettings/agent', {
     version: current.body.data.version,
-    values: { ...current.body.data.values, triage: 'off', summary: 'off' },
+    values: { ...current.body.data.values, triage: 'off', nextStep: 'off' },
   });
   expect(saved.status).toBe(200);
   const ticketId = await newTicket();
   expect(await runsOf(app, ticketId)).toEqual([]);
-  expect((await insightsOf(agent, ticketId)).summary.state).toBe('off');
+  // One switch for both: the summary is written with the next step.
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    summary: { state: 'off' },
+    nextStep: { state: 'off' },
+  });
   // Back on for the tests after this one, which share the application.
   const restored = await send(lead, 'GET', '/supportSettings/agent');
   await send(lead, 'PUT', '/supportSettings/agent', {
     version: restored.body.data.version,
-    values: { ...restored.body.data.values, triage: 'auto', summary: 'on' },
+    values: { ...restored.body.data.values, triage: 'auto', nextStep: 'on' },
   });
 });
 
@@ -1181,7 +1468,7 @@ async function customerAgent(
       enabled: true,
       model,
       triage: 'off',
-      summary: 'off',
+      nextStep: 'off',
       customerAgent: mode,
       translate: 'off',
     },
@@ -2516,7 +2803,7 @@ test('assistant process uses native saved execution and shares only authorized s
   ).toBe(404);
 });
 
-test('background reaches all six skills and refreshes the same assistant session after editing settings', async ({
+test('background reaches all five skills and refreshes the same assistant session after editing settings', async ({
   app,
   testApp,
 }) => {
@@ -2559,22 +2846,19 @@ test('background reaches all six skills and refreshes the same assistant session
       content: 'Relevant context for the summary. '.repeat(20),
     }),
   );
+  // One run writes where the ticket stands and what to do next.
   model.answer = {
     text: JSON.stringify({
       summary: 'Known incident FIN-284, patched in 3.4.6.',
+      actions: [],
     }),
   };
-  await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`);
-  await vi.waitFor(async () =>
-    expect((await insightsOf(agent, ticketId)).summary.state).toBe('ready'),
-  );
-  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
-    'Company version 3.4.6',
-  );
-  model.answer = { text: JSON.stringify({ actions: [] }) };
   await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`);
   await vi.waitFor(async () =>
-    expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('ready'),
+    expect(await insightsOf(agent, ticketId)).toMatchObject({
+      summary: { state: 'ready' },
+      nextStep: { state: 'ready' },
+    }),
   );
   expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
     'Company version 3.4.6',
@@ -2850,25 +3134,6 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
   const agents = app.container.resolve(agentsToken);
   const service = app.container.resolve(supportAgentsToken);
   const now = new Date();
-  await connection.query
-    .insertInto('supportAgentRuns')
-    .values({
-      id: `s${randomUUID().slice(0, 34)}`,
-      ticketId,
-      capability: 'summary',
-      status: 'succeeded',
-      sourceEntryId: null,
-      result: JSON.stringify({ text: 'Known FIN-284' }),
-      settingVersion: 1,
-      authorizedById: agent.user.id,
-      trigger: 'person',
-      attempts: 1,
-      nextAttemptAt: now,
-      createdAt: now,
-      finishedAt: now,
-      skillVersion: await service.skillVersion('ticket-summary'),
-    })
-    .execute();
   const latestEntry = await connection.query
     .selectFrom('ticketEntries')
     .select('id')
@@ -2884,7 +3149,9 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
       capability: 'nextStep',
       status: 'succeeded',
       sourceEntryId: latestEntry?.id ?? null,
+      // One run holds both: where the ticket stands, and what to do next.
       result: JSON.stringify({
+        summary: 'Known FIN-284',
         actions: [
           {
             kind: 'askCustomer',
@@ -2969,7 +3236,7 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
     const mappings = await connection.query
       .selectFrom('supportAgentSkills')
       .select('skillId')
-      .where('slug', 'in', ['ticket-summary', 'next-step'])
+      .where('slug', '=', 'next-step')
       .execute();
     for (const mapping of mappings) {
       const current = await agents.skills.get(String(mapping.skillId));
@@ -3014,7 +3281,8 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
       get,
     });
     const afterHistory = { queries, rows: readRows };
-    expect(get).toHaveBeenCalledTimes(2);
+    // One skill writes both, so one current version is read.
+    expect(get).toHaveBeenCalledTimes(1);
     expect(JSON.parse(updated!.ticket).aiState.summary.stale).toBe(true);
     expect(JSON.parse(updated!.ticket).aiState.nextStep.stale).toBe(true);
     expect(afterHistory).toEqual(beforeHistory);

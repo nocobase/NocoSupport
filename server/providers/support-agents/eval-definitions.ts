@@ -21,12 +21,6 @@ import { followUpRequest, parseFollowUp } from './follow-up.js';
 import { evalLanguagesOf } from './eval-context.js';
 import { defineEval } from './eval-runner.js';
 
-import { parseSummary } from './summary.js';
-import {
-  summaryFixtureRequest,
-  type SummaryFixture,
-} from './summary-fixture.js';
-
 import { draftRequest, type DraftSource } from './draft.js';
 
 import { createAuthorization } from '@nocobase/authorization/core';
@@ -35,20 +29,6 @@ import { ASSISTANT_SCOPE } from './assistant.js';
 
 import type { EvalLanguages } from './eval-context.js';
 
-export const summaryEval = defineEval<{
-  languages: EvalLanguages;
-  cases: (SummaryFixture & { id: string; expect: TextExpectation })[];
-}>({
-  file: 'ticket-summary.json',
-  skill: 'ticket-summary',
-  capability: 'summary',
-  prepare:
-    async ({ skill }) =>
-    async (item) => ({
-      request: await summaryFixtureRequest(skill.text, item),
-      judge: (text) => judgeText(parseSummary(text).text, item.expect),
-    }),
-});
 export const replyDraftEval = defineEval<{
   languages: EvalLanguages;
   cases: {

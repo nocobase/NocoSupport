@@ -48,7 +48,6 @@ interface Setting {
     readonly model: ModelRef | null;
     /** On, it sets a new ticket's tags and priority itself. A server from before that may still say `suggest`. */
     readonly triage: 'auto' | 'suggest' | 'off';
-    readonly summary: 'on' | 'off';
     readonly customerAgent: CustomerLevel;
     readonly followUp: 'suggest' | 'off';
     readonly grouping: 'suggest' | 'off';
@@ -199,7 +198,6 @@ function Form({
   const [model, setModel] = useState(setting.values.model);
   const [background, setBackground] = useState(setting.values.background ?? '');
   const [triage, setTriage] = useState(setting.values.triage);
-  const [summary, setSummary] = useState(setting.values.summary);
   const [customerAgent, setCustomerAgent] = useState(
     setting.values.customerAgent,
   );
@@ -262,7 +260,7 @@ function Form({
   // What each card holds, as it would be saved.
   const cards = {
     basics: { enabled, model, workingLanguage, translate, background },
-    team: { triage, summary, nextStep, investigation, followUp, grouping },
+    team: { triage, nextStep, investigation, followUp, grouping },
     customer: {
       customerAgent,
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
@@ -477,14 +475,6 @@ function Form({
             checked={triage !== 'off'}
             disabled={!editable}
             onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
-          />
-          <SwitchField
-            id='agent-summary'
-            label={t('agentSettings.summary')}
-            hint={t('agentSettings.summaryHint')}
-            checked={summary === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setSummary(checked ? 'on' : 'off')}
           />
           <SwitchField
             id='agent-next-step'

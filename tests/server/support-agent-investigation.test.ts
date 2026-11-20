@@ -417,7 +417,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     (await runsOf(app, ticketId)).filter((one) => one.id !== run!.id),
   ).toEqual([]);
 
-  // Anyone who sees the ticket sees it, and it is the ticket's summary: nobody pays for another by opening it.
+  // Anyone who sees the ticket sees it, and it is the ticket's summary until the next step writes one.
   const insights = await insightsOf(agent, ticketId);
   expect(insights.investigation).toMatchObject({
     state: 'ready',
@@ -436,11 +436,8 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     text: '客户导出 CSV 报 E701，已知缺陷，等研发修复。',
     stale: false,
   });
-  expect(
-    (await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`)).body.data,
-  ).toEqual({ queued: false });
 
-  // The customer wrote again: it is out of date, and still nothing is asked for by opening the ticket.
+  // The customer wrote again: it is out of date, and still shows.
   await appendEntry(db(app), {
     ticketId,
     at: new Date(),
@@ -454,13 +451,10 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   const after = await insightsOf(agent, ticketId);
   expect(after.investigation).toMatchObject({ state: 'ready', stale: true });
   expect(after.summary).toMatchObject({ state: 'ready', stale: true });
+  // Opening the ticket asks for its next step, which reads what was found and writes the summary that then stands.
+  expect(after.nextStep).toMatchObject({ state: 'needed' });
   expect(
-    (await send(agent, 'POST', `/tickets/${ticketId}/agentSummary`)).body.data,
-  ).toEqual({ queued: false });
-  // A person asking again gets a summary, which then stands as the newer.
-  expect(
-    (await send(agent, 'POST', `/tickets/${ticketId}/agentSummary?again=true`))
-      .body.data,
+    (await send(agent, 'POST', `/tickets/${ticketId}/agentNextStep`)).body.data,
   ).toEqual({ queued: true });
 
   // Its process shows what it read, and the drawer shows only what the viewer may see.
@@ -999,7 +993,7 @@ test('the assistant follows up on a run of this ticket, or a chosen method, for 
   );
   expect(first).toContain('following up on an earlier investigation');
   expect(first).toContain('不要承诺修复日期');
-  expect(first).toContain('# Next step');
+  expect(first).toContain('# Where it stands, and the next step');
 
   // The next question carries neither.
   model.script = [{ text: '好的。' }];

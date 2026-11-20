@@ -12,7 +12,6 @@ import {
   ReplyIcon,
   SparklesIcon,
   StampIcon,
-  TagsIcon,
   XIcon,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -31,7 +30,6 @@ export type NextStepKind =
   | 'reply'
   | 'askInfo'
   | 'note'
-  | 'triage'
   | 'followTask'
   | 'newTask'
   | 'approval'
@@ -65,7 +63,6 @@ const ICONS: Readonly<Record<NextStepKind, LucideIcon>> = {
   reply: ReplyIcon,
   askInfo: MessageSquarePlusIcon,
   note: NotebookPenIcon,
-  triage: TagsIcon,
   followTask: ListTodoIcon,
   newTask: ListPlusIcon,
   approval: StampIcon,
@@ -85,14 +82,21 @@ const COMPOSING: readonly NextStepKind[] = [
 /**
  * What to do next on the ticket, under its summary: each action a button that does it where the page does, with why,
  * and set aside with ✕. Taking or setting one aside is recorded first, so it counts for the next steps.
+ *
+ * The summary and the next step are one answer of one run. `embedded`, it is the second half of that answer under the
+ * summary, which already says when it was written, what started it and how to have it written again, so it brings
+ * only a small heading of its own. Standing alone, as when the ticket has no summary to show, it carries all of that.
  */
 export function NextSteps({
   ticket,
   step,
+  embedded = false,
   onDecided,
 }: {
   readonly ticket: TicketDetail;
   readonly step: NextStepView;
+  /** Under the summary it was written with, which carries the time, the source and the way to write both again. */
+  readonly embedded?: boolean;
   readonly onDecided: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
@@ -140,55 +144,72 @@ export function NextSteps({
           : null;
 
   if (step.state === 'off' || step.state === 'none') return null;
-  const waiting = step.state === 'pending' && !step.actions.length;
+  // An action of a kind this page no longer offers, proposed by a run from before, is left out until the next run.
+  const actions = step.actions.filter((action) => action.kind in ICONS);
+  const waiting = step.state === 'pending' && !actions.length;
   return (
     <section
       aria-label={t('ticketAgent.nextStep.title')}
       className='flex flex-col gap-2'
     >
-      {/* Headed as the summary is: what it is, when it was worked out, and to have it worked out again. */}
-      <div className='flex items-center justify-between gap-2'>
-        <h3 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
-          <SparklesIcon className='size-3.5' aria-hidden />
+      {embedded ? (
+        <h4 className='text-xs font-medium'>
           {t('ticketAgent.nextStep.title')}
-        </h3>
-        {step.at ? (
-          <div className='flex items-center gap-0.5'>
-            <p className='text-xs text-muted-foreground'>
-              {t('ticketAgent.summaryAt')}{' '}
-              <RelativeTime at={step.at} full={format.fullDateTime(step.at)} />
-              {step.state === 'pending'
-                ? ` · ${t('ticketAgent.summaryUpdating')}`
-                : ''}
-            </p>
-            {step.state === 'ready' ||
-            step.state === 'failed' ||
-            (step.stale && step.state !== 'pending') ? (
-              <Button
-                variant='ghost'
-                size='icon-xs'
-                aria-label={t('ticketAgent.nextStep.again')}
-                title={t('ticketAgent.summaryAgain')}
-                onClick={() =>
-                  void api
-                    .request({
-                      path,
-                      method: 'POST',
-                      query: { again: 'true' },
-                    })
-                    .catch(() => undefined)
-                    .finally(onDecided)
-                }
-              >
-                <RefreshCwIcon />
-              </Button>
+        </h4>
+      ) : (
+        <>
+          {/* Headed as the summary is: what it is, when it was worked out, and to have it worked out again. */}
+          <div className='flex items-center justify-between gap-2'>
+            <h3 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
+              <SparklesIcon className='size-3.5' aria-hidden />
+              {t('ticketAgent.nextStep.title')}
+            </h3>
+            {step.at ? (
+              <div className='flex items-center gap-0.5'>
+                <p className='text-xs text-muted-foreground'>
+                  {t('ticketAgent.summaryAt')}{' '}
+                  <RelativeTime
+                    at={step.at}
+                    full={format.fullDateTime(step.at)}
+                  />
+                  {step.state === 'pending'
+                    ? ` · ${t('ticketAgent.summaryUpdating')}`
+                    : ''}
+                </p>
+                {step.state === 'ready' ||
+                step.state === 'failed' ||
+                (step.stale && step.state !== 'pending') ? (
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={t('ticketAgent.nextStep.again')}
+                    title={t('ticketAgent.summaryAgain')}
+                    onClick={() =>
+                      void api
+                        .request({
+                          path,
+                          method: 'POST',
+                          query: { again: 'true' },
+                        })
+                        .catch(() => undefined)
+                        .finally(onDecided)
+                    }
+                  >
+                    <RefreshCwIcon />
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </div>
-        ) : null}
-      </div>
-      {step.at ? (
-        <AgentStateMeta stale={step.stale} source={step} runId={step.runId} />
-      ) : null}
+          {step.at ? (
+            <AgentStateMeta
+              stale={step.stale}
+              source={step}
+              runId={step.runId}
+            />
+          ) : null}
+        </>
+      )}
       {waiting ? (
         <div
           role='status'
@@ -198,9 +219,9 @@ export function NextSteps({
           <Skeleton className='h-6 w-2/5' />
           <Skeleton className='h-3.5 w-4/5' />
         </div>
-      ) : step.actions.length ? (
+      ) : actions.length ? (
         <ul className='flex flex-col gap-2'>
-          {step.actions.map((action) => {
+          {actions.map((action) => {
             const Icon = ICONS[action.kind];
             const label =
               action.kind === 'followTask' && action.task

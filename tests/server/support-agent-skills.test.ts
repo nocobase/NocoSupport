@@ -210,10 +210,10 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
   const warn = (message: string) => warnings.push(message);
 
   // Unedited: what is in the library is what an earlier release put there.
-  const summary = (await rowOf(app, 'ticket-summary'))!;
-  const before = await library.get(summary.skillId);
+  const skill = (await rowOf(app, 'next-step'))!;
+  const before = await library.get(skill.skillId);
   const older = rewritten(before.content, 'An earlier release’s method.');
-  await library.save(summary.skillId, null, {
+  await library.save(skill.skillId, null, {
     content: older,
     files: [],
     expectedRevision: before.version,
@@ -221,7 +221,7 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
   await connection.query
     .updateTable('supportAgentSkills')
     .set({ shippedHash: sha256(older) })
-    .where('slug', '=', 'ticket-summary')
+    .where('slug', '=', 'next-step')
     .execute();
 
   // Edited: someone changed it from what an earlier release put there.
@@ -246,10 +246,10 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
   await provisionSkills(library, connection, warn);
 
   expect(warnings).toEqual([]);
-  const shippedSummary = await shippedOf('ticket-summary');
-  expect((await library.get(summary.skillId)).content).toBe(shippedSummary);
-  expect((await rowOf(app, 'ticket-summary'))?.shippedHash).toBe(
-    sha256(shippedSummary),
+  const shippedText = await shippedOf('next-step');
+  expect((await library.get(skill.skillId)).content).toBe(shippedText);
+  expect((await rowOf(app, 'next-step'))?.shippedHash).toBe(
+    sha256(shippedText),
   );
   expect((await library.get(draft.skillId)).content).toBe(edited);
   expect(

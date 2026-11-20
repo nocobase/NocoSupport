@@ -309,40 +309,34 @@ export function TicketAssistantPanel({
     return () => window.clearTimeout(timer);
   }, [waiting, reload, data]);
 
+  // The summary and the next step are one answer of one run: one request asks for both, and the server queues one
+  // run for whichever is wanting (a finished ticket has only a summary to want).
   const request = useCallback(
     async (again = false): Promise<void> => {
       try {
         await api.request({
-          path: `${path}/agentSummary`,
+          path: `${path}/agentNextStep`,
           method: 'POST',
           ...(again ? { query: { again: 'true' } } : {}),
         });
+      } catch {
+        // Read again below: what it says is what there is.
       } finally {
         reload();
       }
     },
     [api, path, reload],
   );
-  // Asked once for each ticket as it stands, by whoever opens it: nobody pays for a summary nobody reads. A ticket the
-  // agents looked into as it came in has its investigation instead, and the server never says one is needed then.
+  // Asked once for each ticket as it stands, by whoever opens it: nobody pays for what nobody reads. Again whenever the
+  // page reads the ticket and finds either wanting.
   const askedRef = useRef<string>(undefined);
-  const askKey = `${ticket.id}:${ticket.version}`;
+  const askKey = `${ticket.id}:${ticket.version}:${revision}`;
+  const wanting = summaryState === 'needed' || stepState === 'needed';
   useEffect(() => {
-    if (summaryState !== 'needed' || askedRef.current === askKey) return;
+    if (!wanting || askedRef.current === askKey) return;
     askedRef.current = askKey;
     void request();
-  }, [summaryState, askKey, request]);
-  // So is what to do next, again whenever the page reads the ticket and finds it needed.
-  const stepAskedRef = useRef<string>(undefined);
-  const stepKey = `${ticket.id}:${revision}`;
-  useEffect(() => {
-    if (stepState !== 'needed' || stepAskedRef.current === stepKey) return;
-    stepAskedRef.current = stepKey;
-    void api
-      .request({ path: `${path}/agentNextStep`, method: 'POST' })
-      .catch(() => undefined)
-      .finally(reload);
-  }, [stepState, stepKey, api, path, reload]);
+  }, [wanting, askKey, request]);
 
   if (!insights) return null;
   const handedOver = Boolean(insights.customerReply?.handoff);
@@ -366,6 +360,14 @@ export function TicketAssistantPanel({
     summaryState === 'failed';
   const showsNextStep =
     stepState !== undefined && stepState !== 'off' && stepState !== 'none';
+  // Under the summary it was written with, in one part of the panel. A summary another run wrote (an investigation's,
+  // or one kept from when it had a run of its own) says nothing of when or why the next step was worked out, so there
+  // the next step stands alone with its own time and source.
+  const stepRunId = insights.nextStep?.runId ?? null;
+  const stepUnderSummary =
+    showsNextStep &&
+    Boolean(insights.summary.text) &&
+    (!stepRunId || stepRunId === insights.summary.runId);
   const waitsOnPeople =
     handedOver || Boolean(sentReply) || groups.length > 0 || Boolean(asked);
   const saysWhereItStands =
@@ -596,11 +598,20 @@ export function TicketAssistantPanel({
               {t('ticketAgent.thinking')}
             </p>
           ) : null}
+          {/* The other half of the same answer: at most three things to do, under where the ticket stands. */}
+          {insights.nextStep && stepUnderSummary ? (
+            <NextSteps
+              embedded
+              ticket={ticket}
+              step={insights.nextStep}
+              onDecided={reload}
+            />
+          ) : null}
         </PanelSection>
       ) : null}
 
-      {/* At most three, as the next step offers them. */}
-      {insights.nextStep && showsNextStep ? (
+      {/* With no summary of the same run above to sit under, the next step stands alone, with its own time and source. */}
+      {insights.nextStep && showsNextStep && !stepUnderSummary ? (
         <div className='flex flex-col gap-1'>
           <NextSteps
             ticket={ticket}

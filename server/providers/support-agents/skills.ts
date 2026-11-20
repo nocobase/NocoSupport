@@ -26,7 +26,6 @@ const SKILLS_DIR = join(
 /** Every skill NocoSupport ships, by its name, which is its slug in the library. */
 export const SHIPPED_SKILLS = [
   'ticket-triage',
-  'ticket-summary',
   'reply-draft',
   'customer-reply',
   'follow-up',

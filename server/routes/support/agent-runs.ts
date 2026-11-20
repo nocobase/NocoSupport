@@ -1044,13 +1044,14 @@ export function agentRunRoutes(
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
       const [summary, triage, reply, investigation] = await Promise.all([
+        // The next step's run writes the summary too: one skill, under one switch.
         service()
-          .skillVersion('ticket-summary')
+          .skillVersion('next-step')
           .then((version) =>
             summaryOf(
               root(),
               ticket,
-              values.enabled && values.summary === 'on',
+              values.enabled && values.nextStep === 'on',
               version,
             ),
           ),
@@ -1520,10 +1521,10 @@ export function agentRunRoutes(
     viewTickets,
     describeRoute({
       tags,
-      summary: 'Ask what to do next on a ticket',
+      summary: 'Ask where a ticket stands and what to do next',
       operationId: 'requestTicketAgentNextStep',
       description:
-        'Queues a next step on the word of whoever asks, unless the ticket has an up-to-date one or one on its way; with `again`, also over an up-to-date one. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read it from `agentInsights`.',
+        'Queues one run that writes the ticket’s summary and its next step together, on the word of whoever asks, unless the ticket has both up to date or a run on its way; with `again`, also over up-to-date ones, as when a person finds them wanting. A finished ticket gets its summary alone, and none when it is too short to need one. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read both from `agentInsights`.',
       responses: {
         '200': dataResponse(z.object({ queued: z.boolean() })),
         ...apiErrorResponses,
@@ -1538,16 +1539,20 @@ export function agentRunRoutes(
       const ticket = await viewable(c, ticketId);
       const setting = await readSetting(root(), 'agent');
       const on = setting.values.enabled && setting.values.nextStep === 'on';
-      const step = await nextStepOf(
-        root(),
-        ticket,
-        on,
-        await service().skillVersion('next-step'),
-      );
+      const version = await service().skillVersion('next-step');
+      const [step, summary] = await Promise.all([
+        nextStepOf(root(), ticket, on, version),
+        summaryOf(root(), ticket, on, version),
+      ]);
+      // An unfinished ticket is asked for by its next step, which brings the summary with it. A finished one has no
+      // next step: it is asked for by its summary alone.
+      const wanted = ticket.status === 'done' ? summary.state : step.state;
       const asked =
-        step.state === 'needed' ||
-        step.state === 'failed' ||
-        (again === 'true' && step.state === 'ready');
+        (wanted === 'needed' ||
+          wanted === 'failed' ||
+          (again === 'true' && wanted === 'ready')) &&
+        step.state !== 'pending' &&
+        summary.state !== 'pending';
       if (!asked) return c.json({ data: { queued: false } });
       const now = new Date();
       await root()
@@ -1609,64 +1614,6 @@ export function agentRunRoutes(
         .where('status', '=', 'pending')
         .execute();
       return c.json({ data: { decided: Number(updatedCount ?? 0) > 0 } });
-    },
-  );
-
-  routes.post(
-    '/tickets/:ticketId/agentSummary',
-    authenticate,
-    authorization,
-    viewTickets,
-    describeRoute({
-      tags,
-      summary: 'Ask for a ticket’s summary',
-      operationId: 'requestTicketAgentSummary',
-      description:
-        'Queues a summary on the word of whoever asks, unless the ticket has an up-to-date one or one on its way; with `again`, also over an up-to-date one, as when a person finds it wanting. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read it from `agentInsights`.',
-      responses: {
-        '200': dataResponse(z.object({ queued: z.boolean() })),
-        ...apiErrorResponses,
-        '404': NotFound,
-      },
-    }),
-    apiValidator('param', TicketParams),
-    apiValidator('query', SummaryAgain),
-    async (c) => {
-      const { ticketId } = c.req.valid('param');
-      const { again } = c.req.valid('query');
-      const ticket = await viewable(c, ticketId);
-      const me = userIdOf(c);
-      const setting = await readSetting(root(), 'agent');
-      const on = setting.values.enabled && setting.values.summary === 'on';
-      const summary = await summaryOf(
-        root(),
-        ticket,
-        on,
-        await service().skillVersion('ticket-summary'),
-      );
-      const asked =
-        summary.state === 'needed' ||
-        summary.state === 'failed' ||
-        (again === 'true' && summary.state === 'ready');
-      if (!asked) return c.json({ data: { queued: false } });
-      const now = new Date();
-      await root()
-        .query.insertInto('supportAgentRuns')
-        .values({
-          id: sortableId(),
-          capability: 'summary',
-          ticketId,
-          status: 'queued',
-          trigger: 'person',
-          settingVersion: setting.version,
-          authorizedById: me,
-          attempts: 0,
-          nextAttemptAt: now,
-          createdAt: now,
-        })
-        .execute();
-      service().kick();
-      return c.json({ data: { queued: true } });
     },
   );
 

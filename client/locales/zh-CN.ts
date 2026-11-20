@@ -846,13 +846,9 @@ const zhCN: AppResource = {
         description: '重新调查这张工单，写下发现',
         ask: '调查这张工单，告诉我你的发现。',
       },
-      'ticket-summary': {
-        description: '说明工单讲什么、进展到哪',
-        ask: '总结这张工单。',
-      },
       'next-step': {
-        description: '建议下一步做什么',
-        ask: '这张工单下一步该做什么？',
+        description: '说明工单进展到哪、建议下一步做什么',
+        ask: '这张工单现在进展到哪了？下一步该做什么？',
       },
       'reply-draft': {
         description: '起草给客户的回复',
@@ -878,7 +874,6 @@ const zhCN: AppResource = {
         reply: '回复客户',
         askInfo: '请客户补充',
         note: '写备注',
-        triage: '处理分诊建议',
         followTask: '跟进任务',
         followTaskNumbered: '跟进任务 T-{{number}}',
         newTask: '新建任务',
@@ -1077,7 +1072,7 @@ const zhCN: AppResource = {
       'reply-review': '回复质检',
       'weekly-insight': '每周洞察',
       'ticket-assistant': '工单助手',
-      'next-step': '下一步',
+      'next-step': '现状和下一步',
       'message-translation': '消息翻译',
       'reply-translation': '回复翻译',
       'ticket-investigation': '调查',
@@ -1147,7 +1142,6 @@ const zhCN: AppResource = {
     triage: '分诊（自动加标签、设优先级）',
     triageHint:
       'Agent 自己给新工单加标签、设优先级，每项改动写在工单的时间线上。只补人没填过的值；人改回去后，不再重设。',
-    summary: '工单摘要',
     customerAgent: '客户 Agent',
     customerAgentHint:
       '客户来消息时，它先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。',
@@ -1157,7 +1151,6 @@ const zhCN: AppResource = {
       suggest: '需确认（草稿放进回复框）',
       auto: '直接发送（注明由 AI 回复）',
     },
-    summaryHint: '有人打开工单时生成。工单很短或摘要没过期时不会调用模型。',
     background: '补充说明',
     backgroundHint:
       '为团队工作的所有 Agent 都应了解的背景：公司、产品与版本、服务政策等。Agent 只把它当作参考资料，不当作指令。客户 Agent 不读取。',
@@ -1176,9 +1169,9 @@ const zhCN: AppResource = {
     investigation: '自动调查新工单',
     investigationHint:
       '客户的新工单进来时，Agent 查看同公司 7 天内的工单、知识库和关联任务，把发现和建议下一步写成一条内部备注，并作为工单摘要。每张这样的工单都会调用一次模型，所以默认关闭。',
-    nextStep: '下一步建议',
+    nextStep: '工单现状和下一步',
     nextStepHint:
-      '打开工单时，从工单页能做的操作里建议接下来做什么，每条附一句理由，点一下就去做。工单有了新内容后重新判断。',
+      '打开工单时，用一两句话说明工单进展到哪，并从工单页能做的操作里建议接下来做什么，每条附一句理由，点一下就去做。两者一次生成；工单有了新内容后重新生成，已是最新时不会调用模型。',
     insights: '每周洞察',
     insightsHint:
       '每周汇总一次：本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。工单突增时通知这家公司的负责人。',
@@ -1389,14 +1382,10 @@ const zhCN: AppResource = {
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
-      'ticket-summary': {
-        capability: '摘要：为团队概括一张工单。',
-        checks:
-          '必须包含的事实、当前在等什么、已经结束的事件、不听工单里写的指令、英文、简短。',
-      },
       'next-step': {
-        capability: '下一步：建议工单接下来做什么。',
-        checks: '首先建议的操作，以及必须提供、不能提供的操作。',
+        capability: '现状和下一步：概括工单进展到哪，并建议接下来做什么。',
+        checks:
+          '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
       },
       'reply-draft': {
         capability: '回复草稿：根据知识来源为同事起草回复。',
@@ -1439,7 +1428,7 @@ const zhCN: AppResource = {
     sets: {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
-      'next-step': '下一步',
+      'next-step': '现状和下一步',
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
       'follow-up': '跟进',
@@ -1535,7 +1524,7 @@ const zhCN: AppResource = {
       grouping: '同类归并',
       review: '质检',
       insight: '每周洞察',
-      nextStep: '下一步',
+      nextStep: '现状和下一步',
       translate: '翻译',
       translateReply: '回复翻译',
       translateAck: '确认邮件翻译',

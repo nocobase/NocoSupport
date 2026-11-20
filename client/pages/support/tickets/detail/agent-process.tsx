@@ -564,16 +564,24 @@ function ResultView({
   const actions = Array.isArray(value.actions)
     ? (value.actions as Record<string, unknown>[])
     : null;
+  // Where the ticket stands, which a next step says in the same answer as its actions. An investigation's is told by
+  // its note, so its own short summary stays with the rest of its data.
+  const summary =
+    typeof value.summary === 'string' && !note ? value.summary : null;
   const rest = Object.fromEntries(
     Object.entries(value).filter(
       ([key, item]) =>
         !['text', 'note', 'reason', 'actions'].includes(key) &&
+        !(key === 'summary' && summary) &&
         item !== null &&
         item !== undefined,
     ),
   );
   return (
     <div className='flex flex-col gap-2'>
+      {summary ? (
+        <p className='break-words whitespace-pre-wrap'>{summary}</p>
+      ) : null}
       {text ? <Markdown>{text}</Markdown> : null}
       {note ? <Markdown>{note}</Markdown> : null}
       {reason ? (

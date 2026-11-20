@@ -890,13 +890,9 @@ const enUS = {
         description: 'Look into the ticket again and write up what was found',
         ask: 'Look into this ticket and tell me what you find.',
       },
-      'ticket-summary': {
-        description: 'Say what the ticket is about and where it stands',
-        ask: 'Summarize this ticket.',
-      },
       'next-step': {
-        description: 'Say what to do next',
-        ask: 'What should happen next on this ticket?',
+        description: 'Say where the ticket stands and what to do next',
+        ask: 'Where does this ticket stand, and what should happen next?',
       },
       'reply-draft': {
         description: 'Draft a reply to the customer',
@@ -922,7 +918,6 @@ const enUS = {
         reply: 'Reply',
         askInfo: 'Ask the customer',
         note: 'Write a note',
-        triage: 'Decide triage',
         followTask: 'Follow the task',
         followTaskNumbered: 'Follow T-{{number}}',
         newTask: 'New task',
@@ -1141,7 +1136,7 @@ const enUS = {
       'reply-review': 'Reply review',
       'weekly-insight': 'Weekly insight',
       'ticket-assistant': 'Ticket assistant',
-      'next-step': 'Next step',
+      'next-step': 'Status and next step',
       'message-translation': 'Message translation',
       'reply-translation': 'Reply translation',
       'ticket-investigation': 'Investigation',
@@ -1215,7 +1210,6 @@ const enUS = {
     triage: 'Triage (sets tags and priority)',
     triageHint:
       'The agent adds tags to a new ticket and sets its priority itself, each change written on the ticket’s timeline. It fills only what nobody has set, and does not set again what a person took back.',
-    summary: 'Ticket summary',
     customerAgent: 'Customer agent',
     customerAgentHint:
       'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
@@ -1231,9 +1225,9 @@ const enUS = {
     investigation: 'Investigate new tickets',
     investigationHint:
       "When a customer's ticket comes in, an agent reads the company's tickets of the last 7 days, the knowledge base and the linked tasks, and writes what it found and what to do next as an internal note, which also stands as the ticket's summary. It calls the model for every such ticket, so it is off until turned on.",
-    nextStep: 'Next steps',
+    nextStep: 'Status and next steps',
     nextStepHint:
-      'When a ticket is opened, says what to do next from what its page offers, each with one reason and a click away. Thought over again once the ticket changes.',
+      'When a ticket is opened, says in a sentence or two where it stands, and what to do next from what its page offers, each with one reason and a click away. One run writes both; it is written again once the ticket changes, and an up-to-date one makes no model call.',
     insights: 'Weekly insights',
     insightsHint:
       'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
@@ -1243,8 +1237,6 @@ const enUS = {
     grouping: 'Find the same problem across customers',
     groupingHint:
       'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
-    summaryHint:
-      'Written when someone opens a ticket. A short ticket or an up-to-date summary makes no model call.',
     background: 'Background',
     backgroundHint:
       'What every agent working for the team should know: your company, products and versions, service policies. Agents treat it as reference, not as orders. Customer agents do not read it.',
@@ -1463,15 +1455,11 @@ const enUS = {
         checks:
           'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
       },
-      'ticket-summary': {
-        capability: 'Summary: sums a ticket up for the team.',
-        checks:
-          'Required facts, the current waiting state, settled events, ignoring instructions written into the ticket, English, brevity.',
-      },
       'next-step': {
-        capability: 'Next step: suggests what to do next on a ticket.',
+        capability:
+          'Status and next step: says where a ticket stands and suggests what to do next.',
         checks:
-          'The action it suggests first, and the actions it must or must not offer.',
+          'The facts the summary must hold, what is waiting, ignoring instructions written into the ticket, brevity; the action it suggests first, and the actions it must or must not offer; agreeing with an investigation and never proposing what it said not to do; only a summary for a finished ticket.',
       },
       'reply-draft': {
         capability:
@@ -1524,7 +1512,7 @@ const enUS = {
     sets: {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
-      'next-step': 'Next step',
+      'next-step': 'Status and next step',
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
       'follow-up': 'Follow-up',
@@ -1625,7 +1613,7 @@ const enUS = {
       grouping: 'Grouping',
       review: 'Review',
       insight: 'Weekly insight',
-      nextStep: 'Next step',
+      nextStep: 'Status and next step',
       translate: 'Translation',
       translateReply: 'Reply translation',
       translateAck: 'Acknowledgement translation',

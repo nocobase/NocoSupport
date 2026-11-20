@@ -113,7 +113,6 @@ import {
   type SkillLibrary,
   SkillMissing,
 } from './skills.js';
-import { parseSummary, summaryRequest } from './summary.js';
 import {
   acknowledgementLanguageRequest,
   acknowledgementTextRequest,
@@ -816,18 +815,9 @@ export class SupportAgentService {
         },
       };
     }
-    if (run.capability === 'summary') {
-      const skill = await skillOf('ticket-summary');
-      const request = await summaryRequest(this.root(), ticketId, skill.text);
-      if (!request) return null;
-      readEntries(request.traceEntries ?? [], request.traceEntryCharacters);
-      return {
-        ...request,
-        skillVersion: skill.version,
-        finish: (tx, text) =>
-          this.finish(id, 'succeeded', null, parseSummary(text), tx),
-      };
-    }
+    // A summary no longer has a run of its own: the next step writes where the ticket stands in the same answer. One
+    // still queued from before is not carried out.
+    if (run.capability === 'summary') return null;
     if (run.capability === 'reply') {
       const { customerAgent: mode, customerTrust } = (
         await readSetting(this.root(), 'agent')
