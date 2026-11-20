@@ -58,14 +58,31 @@ const CLOSE_WRITTEN =
 const escape = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
+// How Chinese refers to someone by surname: a title after it, or a verb of telling right after a surname that starts
+// the clause. A surname alone inside running text ("提高反馈") is not taken for one.
+const TITLE_AFTER =
+  '(?:先生|女士|小姐|老师|总|经理|主任|工程师|同学|师傅|老板|姐|哥)';
+const TELLS_AFTER =
+  '(?:反馈|反映|表示|提到|报告|说|称|来电|致电|询问|咨询|留言|发现|遇到)';
+
 /**
  * Whether `text` names `name`: as a word of its own, so a one-word or one-character name is found in a signature but
  * not inside another word; a name of two or more Chinese, Japanese or Korean characters anywhere, as those are written
- * without spaces.
+ * without spaces; and a Chinese surname (a one-character name, or the first character of a longer one) with a title
+ * after it ("王先生") or opening a clause with a verb of telling ("王反馈").
  */
 function names(text: string, name: string): boolean {
   const words = name.trim().toLowerCase();
   if (!words) return false;
+  const han = /^\p{Script=Han}+$/u.test(words);
+  if (han) {
+    const surname = escape([...words][0]);
+    const called = new RegExp(
+      `${surname}${TITLE_AFTER}|(?<!\\p{L})${surname}${TELLS_AFTER}`,
+      'u',
+    );
+    if (called.test(text)) return true;
+  }
   if (CLOSE_WRITTEN.test(words) && [...words].length >= 2)
     return text.includes(words);
   return new RegExp(

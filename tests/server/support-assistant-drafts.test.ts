@@ -180,6 +180,7 @@ async function world(
   app: any,
   testApp: TestApp,
   owner: 'agent' | 'noTasks' = 'agent',
+  contactName = 'Dana Whitfield',
 ) {
   const n = ++worlds;
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
@@ -198,7 +199,7 @@ async function world(
   ).body.data;
   const contact = (
     await send(lead, 'POST', '/contacts', {
-      name: 'Dana Whitfield',
+      name: contactName,
       email: `dana${n}@brightwater.example`,
       phone: '+1 415 555 0142',
       companyId: company.id,
@@ -325,6 +326,23 @@ test('personal data in a draft for outside the team is found: contact, company, 
   expect(personalDataIn('王伟反馈导出超时', { contactName: '王伟' })).toEqual([
     'contactName',
   ]);
+  // A Chinese surname with a title after it, or opening a clause with a verb of telling, for a one-character name
+  // and for the surname of a longer one.
+  expect(personalDataIn('王先生反馈导出失败', { contactName: '王' })).toEqual([
+    'contactName',
+  ]);
+  expect(personalDataIn('请联系王女士确认', { contactName: '王伟' })).toEqual([
+    'contactName',
+  ]);
+  expect(personalDataIn('王反馈：导出失败', { contactName: '王' })).toEqual([
+    'contactName',
+  ]);
+  // Not a surname inside running text.
+  expect(
+    personalDataIn('需要提高反馈速度，导出 3.2.3 后 #63 失败', {
+      contactName: '高',
+    }),
+  ).toEqual([]);
   // Not inside another word, and versions, ticket and issue numbers, dates and codes stay.
   expect(
     personalDataIn('Monday the modal broke', { contactName: 'Mo' }),
@@ -571,4 +589,49 @@ test('a draft in an answer cut off after its tool ran is not offered when the co
   expect((await assistantOf(agent, ticket.id)).messages.at(-1).drafts).toEqual(
     [],
   );
+});
+
+test('a one-character Chinese name with a title is caught in the title and in the body, and the redraft without it is offered', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, ticket } = await world(app, testApp, 'agent', '王');
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        token: TOKEN,
+        defaultRepo: 'noco/app',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  const draft = (title: string, description: string) => ({
+    tool: 'support_draft_task',
+    args: { kind: 'issue', platform: 'github', title, description },
+  });
+  const openedBefore = opened.length;
+  model.script = [
+    draft('王先生反馈导出失败', '导出 40 万行在 60 秒后报 E504。'),
+    draft('导出大表超时', '王先生反馈：导出 40 万行在 60 秒后报 E504。'),
+    draft('导出大表超时', '自 3.2.3 起，导出 40 万行在 60 秒后报 E504。'),
+    { text: '已起草，未写客户信息。' },
+  ];
+  model.requests.length = 0;
+  const view = await ask(agent, ticket.id, '为这张工单起草一个 GitHub Issue');
+  const answers = model.requests
+    .slice(1, 3)
+    .map((request: Body) => JSON.stringify(request.messages.at(-1)));
+  expect(answers[0]).toContain('PERSONAL_DATA');
+  expect(answers[0]).toContain('contactName');
+  expect(answers[1]).toContain('PERSONAL_DATA');
+  const [offered, ...more] = view.messages.at(-1).drafts;
+  expect(more).toEqual([]);
+  expect(offered).toEqual({
+    kind: 'issue',
+    platform: 'github',
+    title: '导出大表超时',
+    description: `自 3.2.3 起，导出 40 万行在 60 秒后报 E504。\n\nSupport ticket: #${ticket.number}`,
+  });
+  expect(JSON.stringify(view.messages.at(-1).drafts)).not.toContain('王');
+  expect(opened).toHaveLength(openedBefore);
 });
