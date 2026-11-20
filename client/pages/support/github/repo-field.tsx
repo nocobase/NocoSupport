@@ -23,7 +23,7 @@ const ITEM_CLASS =
 
 /**
  * Where a new GitHub issue goes: typed as `owner/repository`, or picked from the repositories the saved token can read
- * that take issues, so a name is not misspelt. The list opens as the field is clicked and narrows as one types; the
+ * that take issues, so a name is not misspelt. The list opens whole as the field is clicked and narrows as one types; the
  * value stays free text, as Base UI's Autocomplete keeps it, rather than a choice a combobox would hold. Whether one
  * takes a new issue only opening one tells; one typed that is not among them is less likely to, which a line under the
  * field says.
@@ -83,29 +83,39 @@ export function RepoField({
   // Only said once the list is known and has something: GitHub away, or nothing listed, says nothing either way.
   const unlisted = listed.length > 0 && typed.includes('/') && !exact;
   const offered = listed.length > 0 && !disabled;
-  // A name already chosen shows the whole list again, so another can be picked without clearing it first.
-  const shown = exact
-    ? listed
-    : listed.filter((repo) => nameOf(repo).toLowerCase().includes(typed));
+  // The list narrows by what is typed once it is open. Until then it is whole, whatever the field already holds: a
+  // name already chosen, so another can be picked without clearing it first, or one the list does not have, as the
+  // repository of the connection before when another token is typed, which would otherwise match nothing and leave
+  // the field looking as if no repository had been read.
   const [open, setOpen] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const shown =
+    exact || !edited
+      ? listed
+      : listed.filter((repo) => nameOf(repo).toLowerCase().includes(typed));
   const listOpen = open && shown.length > 0;
   return (
     <div className='flex flex-col gap-1'>
       <Autocomplete.Root
         items={listed}
         value={shownValue}
-        onValueChange={(next) =>
+        onValueChange={(next) => {
+          setEdited(true);
           onChange(
             byName
               ? (listed.find((repo) => nameOf(repo) === next)?.fullName ?? next)
               : next,
-          )
-        }
+          );
+        }}
         disabled={disabled}
         openOnInputClick={offered}
         // Nothing to suggest leaves the field a plain input rather than an empty list over the form.
         open={listOpen}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          // Closed: the next opening starts from the whole list again.
+          if (!next) setEdited(false);
+        }}
         filteredItems={shown}
         itemToStringValue={nameOf}
       >

@@ -240,6 +240,32 @@ it('offers the repositories of a token as soon as it is typed, before it is save
   expect(repo).toHaveValue('');
 });
 
+it('lists the repositories of another token whole though the field still holds the repository of the connection before', async () => {
+  // The demo's connection, its made-up repository as the default: none of the new token's repositories matches it.
+  settings(manager, {
+    ...connected,
+    demo: true,
+    login: 'nocobase-demo',
+    defaultRepo: 'nocobase-demo/nocobase',
+  });
+  const repo = await screen.findByLabelText(copy.defaultRepo);
+  expect(repo).toHaveValue('nocobase-demo/nocobase');
+  await userEvent.type(
+    screen.getByLabelText(new RegExp(copy.token)),
+    'github_pat_new',
+  );
+  await screen.findByText(copy.repoUnlisted);
+  // Clicked, the list opens with every repository, not narrowed by the name it holds to nothing.
+  await userEvent.click(repo);
+  expect(await screen.findAllByRole('option')).toHaveLength(2);
+  // Typing narrows it from there.
+  await userEvent.clear(repo);
+  await userEvent.type(repo, 'docs');
+  await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+  await userEvent.click(screen.getByRole('option', { name: /noco\/docs/u }));
+  expect(repo).toHaveValue('noco/docs');
+});
+
 it('offers no disconnecting before there is a connection', async () => {
   settings(manager, unset);
   expect(
