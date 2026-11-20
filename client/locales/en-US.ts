@@ -4988,10 +4988,8 @@ const enUS = {
   notificationPreferences: {
     title: 'Notification settings',
     description:
-      'Choose which notifications reach your inbox. Only you are affected.',
+      'Choose which notifications reach your inbox. Only you are affected. Turning one off stops new ones; the ones you already have stay.',
     notificationsCard: 'Notifications',
-    notificationsCardDescription:
-      'Turning one off stops new ones. The ones you already have stay.',
     hint: {
       knowledgeSyncFailed:
         'When an external document source you saved last could not be synced at all',
@@ -5382,17 +5380,11 @@ const enUS = {
         'A done ticket can be reopened within the window; after it, open a new ticket.',
     },
     reminders: {
-      pageDescription:
-        'Automatic reminders apply to everyone. Each colleague can still choose whether to receive them under My notifications.',
       title: 'Reminders',
       description:
-        "How long ahead a service ending and a task due are told. A ticket's SLA reminders follow its service's own targets and have nothing to set here.",
+        "How long ahead a service ending and a task due are told, for everyone. A ticket's SLA reminders follow its service's own targets and have nothing to set here.",
       serviceTitle: 'Service ending reminder',
-      serviceSummary:
-        'Remind the company owner {{daysText}} before a service ends',
       taskTitle: 'Task due reminders',
-      taskSummary: 'Remind owners {{hoursText}} before a task is due',
-      dialogTitle: 'Edit reminder settings',
       serviceDays: 'Service ending reminder',
       serviceDaysHint:
         "Within this many days before a company's service ends, remind the company owner; the service shows as Ending soon.",

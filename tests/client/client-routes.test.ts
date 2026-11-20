@@ -407,12 +407,11 @@ describe('app client routes', () => {
       { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
       // Notifications' three tabs. My notifications: every signed-in colleague's own (inbox design §8).
       { name: 'accountNotifications', authorizedAs: null },
-      // Reminder rules, and Edit reminder settings over it: the workflow settings item, as the server checks.
+      // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
       {
         name: 'notificationReminders',
         authorizedAs: 'settings:support.workflows',
       },
-      { name: 'reminderSettings', authorizedAs: 'settings:support.workflows' },
       { name: 'notificationLogs', authorizedAs: 'notification.logs' },
       // The template's Database Explorer, last in the System category.
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },

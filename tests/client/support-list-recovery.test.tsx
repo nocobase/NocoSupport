@@ -176,6 +176,38 @@ it('moves back from an execution page past the end', async () => {
   expect(screen.queryByText(/No executions yet/u)).toBeNull();
 });
 
+it('reads the embedded delivery logs again by itself, with no Refresh to press, and gets over a failed read', async () => {
+  let fail = false;
+  const loadLogs = vi.fn(() =>
+    fail ? Promise.reject(new Error('Logs are away')) : Promise.resolve([]),
+  );
+  renderSupport(
+    <NotificationLogsView loadLogs={loadLogs as never} embedded />,
+    {
+      route: '/',
+      grants: {},
+      api: () => apiError(404, 'NOT_HANDLED'),
+    },
+  );
+  expect(await screen.findByText('No deliveries yet')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  expect(loadLogs).toHaveBeenCalledTimes(1);
+
+  // Coming back to the page reads them again; what is listed stays while it does.
+  window.dispatchEvent(new Event('focus'));
+  await waitFor(() => expect(loadLogs).toHaveBeenCalledTimes(2));
+  expect(screen.getByText('No deliveries yet')).toBeVisible();
+
+  // A read that fails says so, and the next one that succeeds takes the failure away by itself.
+  fail = true;
+  window.dispatchEvent(new Event('focus'));
+  expect(await screen.findByText('Logs are away')).toBeVisible();
+  fail = false;
+  window.dispatchEvent(new Event('focus'));
+  expect(await screen.findByText('No deliveries yet')).toBeVisible();
+  expect(screen.queryByText('Logs are away')).toBeNull();
+});
+
 it('waits for delivery logs before saying there are none, through an aborted read', async () => {
   const reads: {
     resolve: (logs: never[]) => void;

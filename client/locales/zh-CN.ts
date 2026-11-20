@@ -4680,9 +4680,9 @@ const zhCN: AppResource = {
   },
   notificationPreferences: {
     title: '通知设置',
-    description: '选择哪些通知发到你的收件箱，只影响你自己。',
+    description:
+      '选择哪些通知发到你的收件箱，只影响你自己。关闭后不再收到这类通知，已经收到的会保留。',
     notificationsCard: '通知',
-    notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
       knowledgeSyncFailed: '你最后保存的外部文档来源完全同步不了时',
       channelGroupUnbound: '你管理的群聊渠道有新群等待绑定公司时',
@@ -5044,16 +5044,11 @@ const zhCN: AppResource = {
       description: '已完成的工单在期限内可重新打开，过期需新建工单。',
     },
     reminders: {
-      pageDescription:
-        '自动提醒对所有同事生效；每个人还可以在“我的通知”里选择自己收不收。',
       title: '提醒',
       description:
-        '提前多久提醒服务到期和任务到期。工单的 SLA 提醒按服务的时限发出，这里不用设置。',
+        '提前多久提醒服务到期和任务到期，对所有同事生效。工单的 SLA 提醒按服务的时限发出，这里不用设置。',
       serviceTitle: '服务到期提醒',
-      serviceSummary: '服务到期前 {{days}} 天提醒公司负责人',
       taskTitle: '任务到期提醒',
-      taskSummary: '截止前 {{hours}} 小时提醒负责人',
-      dialogTitle: '编辑提醒设置',
       serviceDays: '服务到期提醒',
       serviceDaysHint:
         '公司的服务在到期前这么多天内，提醒公司负责人；服务状态显示“即将到期”。',

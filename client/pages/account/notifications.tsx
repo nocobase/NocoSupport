@@ -86,7 +86,7 @@ export default function NotificationPreferencesPage(): ReactElement {
               {t('notificationPreferences.notificationsCard')}
             </CardTitle>
             <CardDescription>
-              {t('notificationPreferences.notificationsCardDescription')}
+              {t('notificationPreferences.description')}
             </CardDescription>
           </CardHeader>
           <CardContent className='flex flex-col divide-y'>
@@ -110,8 +110,9 @@ export default function NotificationPreferencesPage(): ReactElement {
     );
 
   return (
-    // A view of the Notifications module: the module's title above its tabs, this view's own sentence under it.
-    <SettingsModulePage description={t('notificationPreferences.description')}>
+    // A view of the Notifications module: the module's title above its tabs. What this view is for is said once, on
+    // its card, not under the title, where it would read as the whole module's.
+    <SettingsModulePage>
       {/* A list of switches reads best at a column's width, not the page's. */}
       <div className='flex max-w-3xl flex-col gap-6'>
         {sessionEnded ? <SessionExpiredAlert /> : null}

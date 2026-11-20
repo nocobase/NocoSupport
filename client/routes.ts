@@ -1716,8 +1716,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/account/notifications.js'),
       },
       {
-        // Reminder rules: the automatic reminders, the whole team's, behind the workflow settings item the server
-        // checks when they are read and saved.
+        // Reminder rules: the automatic reminders, the whole team's, edited on the page itself, behind the workflow
+        // settings item the server checks when they are read and saved.
         name: 'notificationReminders',
         path: '/reminders',
         auth: 'required',
@@ -1730,16 +1730,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           icon: AlarmClock,
         },
         componentLoader: () => import('./pages/support/reminders/page.js'),
-        children: [
-          {
-            // Edit reminder settings over the page; saving checks the workflow settings item.
-            name: 'reminderSettings',
-            path: 'edit',
-            breadcrumb: { title: 'workflowPresets.reminders.dialogTitle' },
-            componentLoader: () =>
-              import('./pages/support/reminders/dialog.js'),
-          },
-        ],
       },
       {
         // Delivery log (inbox design §10): the UI Library's notification logs block, behind the grant

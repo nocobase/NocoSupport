@@ -26,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
+import { cn } from 'cn';
 import {
   fetchNotificationLogs,
   type NotificationDeliveryDetails,
@@ -51,9 +52,15 @@ export interface NotificationLogsViewProps {
   readonly loadLogs: (
     signal: AbortSignal,
   ) => Promise<readonly NotificationLogDetails[]>;
-  /** Under another page's title: a section heading, not the page's own. */
+  /**
+   * Under another page's title: a section heading, not the page's own, that page's width, and the logs read again by
+   * themselves in place of a Refresh button.
+   */
   readonly embedded?: boolean;
 }
+
+/** Embedded, the logs are read again this often while the page shows. */
+const AUTO_REFRESH_MS = 30_000;
 
 export function NotificationLogsView({
   loadLogs,
@@ -80,6 +87,8 @@ export function NotificationLogsView({
       .then((next) => {
         setLogs(next);
         setLoaded(true);
+        // Application change: a read that follows a failed one by itself takes the failure away.
+        setError(undefined);
       })
       .catch((reason: Error) => {
         if (reason.name !== 'AbortError') setError(reason.message);
@@ -90,6 +99,25 @@ export function NotificationLogsView({
       });
     return () => controller.abort();
   }, [loadLogs, revision]);
+
+  // Application change (recorded in `.agents/rules/components.md`): embedded, nobody is asked to press Refresh. The
+  // logs are read again every half minute while the page shows, and when it comes back to the front; a read under way
+  // gives way to the newer one. What is listed stays in place meanwhile, and a failure says so until a read succeeds.
+  useEffect(() => {
+    if (!embedded) return;
+    const again = (): void => {
+      if (document.visibilityState === 'visible')
+        setRevision((value) => value + 1);
+    };
+    const timer = window.setInterval(again, AUTO_REFRESH_MS);
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
+    };
+  }, [embedded]);
 
   const totals = useMemo(
     () => ({
@@ -102,7 +130,14 @@ export function NotificationLogsView({
   );
 
   return (
-    <div className='mx-auto flex w-full max-w-6xl flex-col gap-5'>
+    // Application change (recorded in `.agents/rules/components.md`): embedded under another page's title, the logs
+    // take that page's width and edges rather than a centred column of their own.
+    <div
+      className={cn(
+        'flex w-full flex-col gap-5',
+        embedded ? null : 'mx-auto max-w-6xl',
+      )}
+    >
       <header className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
         <div>
           {/* Application change (recorded in `.agents/rules/components.md`): `embedded` puts the logs under another
@@ -135,13 +170,15 @@ export function NotificationLogsView({
             })}
           </p>
         </div>
-        <div>
-          <Button variant='outline' onClick={refresh}>
-            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+        {embedded ? null : (
+          <div>
+            <Button variant='outline' onClick={refresh}>
+              <RefreshCw className={loading ? 'animate-spin' : undefined} />
 
-            {t('notificationLogs.logs.refresh', { defaultValue: 'Refresh' })}
-          </Button>
-        </div>
+              {t('notificationLogs.logs.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+          </div>
+        )}
       </header>
 
       {/* Application change (recorded in `.agents/rules/components.md`): a failed load shows only the failure, with a
