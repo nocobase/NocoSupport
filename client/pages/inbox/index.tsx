@@ -5,11 +5,6 @@ import { Link } from 'react-router';
 
 import { InboxPage as InboxBlock } from '#extensions/nocobase-inbox/inbox-page';
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 
 import { supportInboxRegistry } from './registry.js';
 import { supportInboxSource } from './source.js';
@@ -24,34 +19,24 @@ export default function InboxPage(): ReactElement {
     <InboxBlock
       source={supportInboxSource}
       registry={supportInboxRegistry}
-      listFooter={<ListFooter />}
+      headerActions={<SettingsLink />}
       // No sentence under the title: page headers carry only the title.
       description={false}
     />
   );
 }
 
-/** Above the list: the way to Notification settings. */
-function ListFooter(): ReactElement {
+/** On the heading, after Mark all as read: the way to the viewer's own notification choices, named in words. */
+function SettingsLink(): ReactElement {
   const { t } = useTranslation();
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label={t('supportInbox.settingsLink')}
-            render={<Link to='/settings/notification-preferences' />}
-            nativeButton={false}
-          />
-        }
-      >
-        <Settings2Icon />
-      </TooltipTrigger>
-      <TooltipContent side='bottom'>
-        {t('supportInbox.settingsLink')}
-      </TooltipContent>
-    </Tooltip>
+    <Button
+      variant='ghost'
+      render={<Link to='/settings/notification-preferences' />}
+      nativeButton={false}
+    >
+      <Settings2Icon data-icon='inline-start' />
+      {t('supportInbox.settingsLink')}
+    </Button>
   );
 }

@@ -79,6 +79,8 @@ export interface InboxPageProps {
   readonly detailToolbar?: (input: InboxDetailToolbarInput) => ReactNode;
   /** Beside the kind filter, such as a sound reminder switch. */
   readonly listFooter?: ReactNode;
+  /** Application change: after "Mark all as read" in the page's heading, such as the way to notification settings. */
+  readonly headerActions?: ReactNode;
   /** Called with what waits on the viewer, the count on To do, whenever it changes once loaded. */
   readonly onPendingChange?: (count: number) => void;
   /** The application's toasts; the application toaster when left out. */
@@ -170,6 +172,7 @@ function InboxPageContent({
   description,
   detailToolbar,
   listFooter,
+  headerActions,
   onPendingChange,
   notify: givenNotify,
   pageSize,
@@ -489,8 +492,9 @@ function InboxPageContent({
                   aria-label={t('inbox.loading', { defaultValue: 'Loading' })}
                 />
               ) : null}
+              {/* Application change: a quiet button on the heading's own ground, not an outlined one. */}
               <Button
-                variant='outline'
+                variant='ghost'
                 disabled={readAll.isPending || unreadShown === 0}
                 onClick={() => readAll.mutate()}
               >
@@ -501,6 +505,7 @@ function InboxPageContent({
                 )}
                 {t('inbox.readAll', { defaultValue: 'Mark all as read' })}
               </Button>
+              {headerActions}
             </>
           }
         />
