@@ -225,7 +225,6 @@ async function world(
           model: { modelService: service.name, model: 'fake-chat' },
           translate: 'off',
           triage: 'off',
-          summary: 'off',
           nextStep: 'off',
         },
       })
