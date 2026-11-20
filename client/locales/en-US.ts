@@ -729,6 +729,9 @@ const enUS = {
     enabledHint:
       'Before opening it, make sure customers may see everything in the Public space.',
     address: 'Address',
+    open: 'Open',
+    closedShort: 'Closed',
+    openLink: 'Open',
     saved: 'Help center settings saved',
     changed: 'Someone just changed this. Refresh and try again.',
     closed: 'The help center is not open yet.',
@@ -2526,7 +2529,6 @@ const enUS = {
     knowledge: 'Knowledge',
     knowledgeGaps: 'Knowledge gaps',
     knowledgeSources: 'External documents',
-    helpCenter: 'Help center',
     models: 'Models',
     usage: 'Usage',
     apiClients: 'API access',
@@ -2577,8 +2579,6 @@ const enUS = {
         'Everything that joins the support system to another one: ticket channels, the systems tasks follow, and what the agents read.',
       integrations:
         'Connect GitHub, Linear, Jira and more, to open or follow their issues from tasks.',
-      helpCenter:
-        'Open the Public knowledge space as a help center anyone can read, and its address.',
       agent:
         'Which agents work on tickets, the model they use and what they may do.',
       models: 'The AI model services the agents call, and their keys.',

@@ -14,7 +14,6 @@ import {
   History,
   Inbox,
   KeyRound,
-  LifeBuoy,
   FileText,
   Mail,
   MessageCircle,
@@ -1650,23 +1649,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           import('./pages/support/attachment-settings/files.js'),
       },
     ],
-  },
-  {
-    // Whether the public help center is open.
-    parent: 'settingsBusiness',
-    name: 'supportHelpCenter',
-    path: '/help-center',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.helpCenter' },
-      action: 'read',
-    },
-    navigation: {
-      title: 'navigation.helpCenter',
-      description: 'navigation.descriptions.helpCenter',
-      icon: LifeBuoy,
-    },
-    componentLoader: () => import('./pages/support/help-center/index.js'),
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings

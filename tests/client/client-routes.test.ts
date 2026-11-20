@@ -397,12 +397,8 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
-      // The help center closes the Business category, the Accounts category follows, then the AI category's old
-      // address of Agent settings, which redirects to it and leaves the check to it.
-      {
-        name: 'supportHelpCenter',
-        authorizedAs: 'settings:support.helpCenter',
-      },
+      // The Accounts category follows, then the AI category's old address of Agent settings, which redirects to it and
+      // leaves the check to it. The help center has no settings page: its switch is on the knowledge base.
       ...systemSettingsAuthorizations,
       { name: 'supportAgentLegacy', authorizedAs: null },
       // Settings → Demo data: import and remove the demo dataset.
