@@ -100,6 +100,8 @@ const zhCN: AppResource = {
         '**读回复、补充说明**：读对话能看到客户的消息和客服的回复，看不到内部备注；带上 afterId 只取新的。以客户身份发消息会让等待中的工单恢复处理、让已解决的工单重新打开。工单的 canReply 为 false 时不能再发。',
       files:
         '**带文件**：先逐个上传，再把返回的 id 放进建单或发消息时的 fileIds。对话里的每个附件都带一个下载地址，用同一把密钥读取。',
+      limits:
+        '每个接入默认**每分钟可读 300 次、写 60 次、上传 30 次**。收到 429 RATE_LIMITED 时，按 Retry-After 给出的秒数等待，写入重试时沿用原来的 Idempotency-Key。收到 429 PENDING_UPLOADS_FULL 时，先把待发送的文件挂到工单或消息上，或等文件过期。默认最多保留 100 个文件，合计 500 MiB。',
       webhook:
         '想在有新回复或状态变化时立刻知道，在这一行的菜单里设置 **Webhook**；不设置的话，定时用 updatedAfter 和 afterId 查询新变化。',
       docs: '每个字段、返回值和错误原因，见接口文档{link}里的“Support API”。',
@@ -1755,6 +1757,8 @@ const zhCN: AppResource = {
         read: '读取',
       },
       reasons: {
+        RATE_LIMITED: '超出频率限制',
+        PENDING_UPLOADS_FULL: '未发送的上传已达上限',
         CONTACT_NOT_FOUND: '找不到联系人',
         CONTACT_NOT_EMPLOYED: '联系人已离职',
         CONTACT_AMBIGUOUS: '邮箱对应多位联系人',

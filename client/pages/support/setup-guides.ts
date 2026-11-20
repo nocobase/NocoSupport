@@ -189,6 +189,7 @@ export function apiSteps(t: Translate, base: string): SetupStep[] {
       ],
     },
     { key: 'files', copy: [`POST ${api}/files`] },
+    'limits',
     'webhook',
     { key: 'docs', link: `${base}/api/swagger` },
   ]);

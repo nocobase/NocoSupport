@@ -111,6 +111,8 @@ const enUS = {
         "**Read replies and write more**: the conversation holds the customer's messages and support's replies, never internal notes; afterId gives only what is new. A message as the customer resumes a waiting ticket and reopens a resolved one. Nothing more can be sent once the ticket's canReply is false.",
       files:
         '**Send files**: upload each one first, then put the ids answered in fileIds of the ticket or the message. Every attachment in the conversation has an address to download it from with the same key.',
+      limits:
+        'Each access defaults to **300 reads, 60 writes and 30 uploads per minute**. For 429 RATE_LIMITED, wait the number of seconds in Retry-After and retry writes with the same Idempotency-Key. If 429 PENDING_UPLOADS_FULL appears, attach or let expire some of the waiting files. The default quota is 100 files or 500 MiB, whichever is reached first.',
       webhook:
         "To be told at once of a new reply or a change of status, set a **Webhook** from this row's menu; without one, ask for changes on a schedule with updatedAfter and afterId.",
       docs: 'Every field, answer and error is in the API document {link}, under “Support API”.',
@@ -1861,6 +1863,8 @@ const enUS = {
         read: 'Reading',
       },
       reasons: {
+        RATE_LIMITED: 'too many requests',
+        PENDING_UPLOADS_FULL: 'unattached upload quota reached',
         CONTACT_NOT_FOUND: 'contact not found',
         CONTACT_NOT_EMPLOYED: 'contact has left the company',
         CONTACT_AMBIGUOUS: 'several contacts share the address',

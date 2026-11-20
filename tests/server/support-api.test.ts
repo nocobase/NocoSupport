@@ -7,20 +7,20 @@ import {
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect } from 'vitest';
+import { describe, expect, vi } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
+import { take } from '../../server/support/api-limits.js';
 import { appendEntry } from '../../server/support/tickets.js';
 
-const test = createAppTest({
-  createServer: createStandaloneServer,
-  config: {
-    // The example service catalog: tickets need a default service.
-    app: { publicOrigin: 'http://localhost', sampleData: true },
-    auth: { secret: 'test-auth-secret-at-least-32-characters' },
-    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
-  },
-});
+const config = {
+  // The example service catalog: tickets need a default service.
+  app: { publicOrigin: 'http://localhost', sampleData: true },
+  auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+};
+
+const test = createAppTest({ createServer: createStandaloneServer, config });
 
 type TestApp = Parameters<typeof signIn>[0];
 type Session = Awaited<ReturnType<typeof signIn>>;
@@ -99,8 +99,21 @@ async function world(testApp: TestApp, request: Request) {
     `alice${n}@customer.test`,
   );
   const carol = await contactOf(other.id, `Carol${n}`, `carol${n}@other.test`);
+  return {
+    admin,
+    lead,
+    agent,
+    company,
+    other,
+    alice,
+    carol,
+    ...integrationRequests(lead, request),
+  };
+}
+
+function integrationRequests(manager: Session, request: Request) {
   const issue = async (companyId: string, name = 'ERP') => {
-    const created = await send(lead, 'POST', '/supportApiClients', {
+    const created = await send(manager, 'POST', '/supportApiClients', {
       name,
       companyId,
     });
@@ -127,10 +140,11 @@ async function world(testApp: TestApp, request: Request) {
     const text = await response.text();
     return {
       status: response.status,
+      headers: response.headers,
       body: (text ? JSON.parse(text) : undefined) as Body,
     };
   };
-  return { admin, lead, agent, company, other, alice, carol, issue, call };
+  return { issue, call };
 }
 
 test('declares every route; only who may manage access sees it, and a key is shown once', async ({
@@ -1073,5 +1087,361 @@ test('past the reopen period a finished ticket takes no more messages', async ({
     operation: 'createMessage',
     status: 409,
     reason: 'STATE_CHANGED',
+  });
+});
+
+const limited = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    ...config,
+    supportApi: {
+      writesPerMinute: 2,
+      readsPerMinute: 3,
+      uploadsPerMinute: 8,
+      failedKeysPerMinute: 2,
+      pendingUploads: 2,
+      pendingUploadMb: 1,
+    },
+  },
+});
+
+async function limitedWorld(testApp: TestApp, request: Request) {
+  const lead = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await send(lead, 'POST', '/companies', {
+    name: `Rate limit customer ${++worlds}`,
+    ownerId: lead.user.id,
+  });
+  expect(created.status).toBe(201);
+  const company = created.body.data as Body;
+  const contact = await send(lead, 'POST', '/contacts', {
+    companyId: company.id,
+    name: 'Test contact',
+  });
+  expect(contact.status).toBe(201);
+  return {
+    lead,
+    company,
+    alice: contact.body.data as Body,
+    ...integrationRequests(lead, request),
+  };
+}
+
+describe('API access limits', () => {
+  const test = limited;
+  test('limits ticket and message writes together and lets an unspent operation key through next minute', async ({
+    testApp,
+    request,
+    connection,
+  }) => {
+    const w = await limitedWorld(testApp, request);
+    const { secret, client } = await w.issue(w.company.id);
+    const other = await w.issue(w.company.id, 'Another integration');
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const input = {
+        title: 'First',
+        description: 'Details',
+        contactId: w.alice.id,
+      };
+      const first = await w.call(secret, 'POST', '/integration/tickets', input);
+      expect(first.status).toBe(201);
+      const messages = `/integration/tickets/${first.body.data.id}/messages`;
+      expect(
+        (await w.call(secret, 'POST', messages, { content: 'Allowed' })).status,
+      ).toBe(201);
+
+      const key = operationKey();
+      const rejected = await w.call(
+        secret,
+        'POST',
+        '/integration/tickets',
+        {
+          ...input,
+          title: 'Refused ticket',
+        },
+        key,
+      );
+      const retryAfter = Math.ceil((60_000 - (now % 60_000)) / 1000);
+      expect(rejected.status).toBe(429);
+      expect(rejected.headers.get('Retry-After')).toBe(String(retryAfter));
+      expect(rejected.body.error).toMatchObject({
+        status: 'RESOURCE_EXHAUSTED',
+        reason: 'RATE_LIMITED',
+        metadata: { retryAfterSeconds: retryAfter, limit: 'write' },
+      });
+      const message = { content: 'Refused message' };
+      const messageKey = operationKey();
+      for (let index = 0; index < 2; index++) {
+        const reply = await w.call(
+          secret,
+          'POST',
+          messages,
+          message,
+          messageKey,
+        );
+        expect(reply.status).toBe(429);
+        expect(reply.body.error.reason).toBe('RATE_LIMITED');
+      }
+      const visible = await w.call(secret, 'GET', messages);
+      expect(visible.status).toBe(200);
+      expect(visible.body.data.map((entry: Body) => entry.content)).toEqual([
+        'Allowed',
+      ]);
+      const tickets = await w.call(secret, 'GET', '/integration/tickets');
+      expect(tickets.body.data.map((ticket: Body) => ticket.title)).toEqual([
+        'First',
+      ]);
+
+      const refusals = await connection.query
+        .selectFrom('supportApiRefusals')
+        .select(['status', 'reason', 'operation'])
+        .where('clientId', '=', client.id)
+        .execute();
+      expect(refusals).toEqual([
+        { status: 429, reason: 'RATE_LIMITED', operation: 'createTicket' },
+      ]);
+      const accesses = await send(w.lead, 'GET', '/supportApiClients');
+      expect(
+        accesses.body.data.find((row: Body) => row.id === client.id)
+          .lastRefusal,
+      ).toMatchObject(refusals[0]);
+      expect(
+        (
+          await w.call(other.secret, 'POST', '/integration/tickets', {
+            ...input,
+            title: 'Independent access',
+          })
+        ).status,
+      ).toBe(201);
+
+      expect((await w.call(secret, 'GET', messages)).status).toBe(200);
+      expect((await w.call(secret, 'GET', messages)).body.error).toMatchObject({
+        reason: 'RATE_LIMITED',
+        metadata: { limit: 'read' },
+      });
+
+      clock.mockReturnValue(now + 60_000);
+      const retry = await w.call(
+        secret,
+        'POST',
+        '/integration/tickets',
+        {
+          ...input,
+          title: 'Retry with changed input',
+        },
+        key,
+      );
+      expect(retry.status).toBe(201);
+      expect(retry.headers.get('Idempotency-Replayed')).toBe('false');
+      expect(retry.body.data.title).toBe('Retry with changed input');
+      expect(
+        (await w.call(secret, 'POST', messages, message, messageKey)).status,
+      ).toBe(201);
+      expect(
+        (await w.call(secret, 'POST', messages, message, messageKey)).status,
+      ).toBe(429);
+      expect((await w.call(secret, 'GET', messages)).status).toBe(200);
+
+      clock.mockReturnValue(now + 120_000);
+      const replay = await w.call(
+        secret,
+        'POST',
+        messages,
+        message,
+        messageKey,
+      );
+      expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
+      expect(
+        (await w.call(secret, 'POST', messages, message, messageKey)).status,
+      ).toBe(201);
+      expect(
+        (await w.call(secret, 'POST', messages, message, messageKey)).status,
+      ).toBe(429);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test('limits unauthenticated requests at the connection address without throttling a valid key', async ({
+    testApp,
+    request,
+    connection,
+  }) => {
+    const w = await limitedWorld(testApp, request);
+    const { secret } = await w.issue(w.company.id);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    try {
+      const fromAddress = (
+        forwarded: string,
+        key = 'invalid',
+        remoteAddress = '192.0.2.100',
+      ) =>
+        testApp.server.fetch(
+          new Request(
+            `http://localhost${testApp.publicBasePath}/api/integration/tickets`,
+            {
+              headers: { 'x-api-key': key, 'x-forwarded-for': forwarded },
+            },
+          ),
+          { incoming: { socket: { remoteAddress } } },
+        );
+      expect((await fromAddress('192.0.2.1')).status).toBe(403);
+      expect((await fromAddress('192.0.2.2', 'a'.repeat(64))).status).toBe(401);
+      const refused = await fromAddress('192.0.2.3');
+      expect(refused.status).toBe(429);
+      expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
+      expect((await refused.json()).error).toMatchObject({
+        reason: 'RATE_LIMITED',
+        metadata: { limit: 'auth' },
+      });
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
+      expect(
+        (await fromAddress('192.0.2.3', 'invalid', '192.0.2.101')).status,
+      ).toBe(403);
+      expect(
+        await connection.query
+          .selectFrom('supportApiRateWindows')
+          .select(['id', 'count'])
+          .where('id', 'like', 'ip:%')
+          .orderBy('id')
+          .execute(),
+      ).toEqual([
+        { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 2 },
+        { id: expect.stringMatching(/^ip:192\.0\.2\.101:auth:/), count: 1 },
+      ]);
+
+      await connection.query
+        .updateTable('companies')
+        .set({ status: 'inactive' })
+        .where('id', '=', w.company.id)
+        .execute();
+      // Requests from an inactive company can still reach the refusal log only within the access quota.
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(403);
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(403);
+      const inactiveLimit = await fromAddress('192.0.2.3', secret);
+      expect(inactiveLimit.status).toBe(429);
+      expect((await inactiveLimit.json()).error.metadata.limit).toBe('read');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test('caps live unattached file count and bytes and frees quota on attachment and expiry', async ({
+    testApp,
+    request,
+    connection,
+  }) => {
+    const w = await limitedWorld(testApp, request);
+    const { secret } = await w.issue(w.company.id);
+    const other = await w.issue(w.company.id, 'Another uploader');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    try {
+      const upload = async (key = secret, bytes = 5) => {
+        const form = new FormData();
+        form.append(
+          'file',
+          new File(['a'.repeat(bytes)], 'report.txt', { type: 'text/plain' }),
+        );
+        const response = await request('/integration/files', {
+          method: 'POST',
+          headers: { 'x-api-key': key },
+          body: form,
+        });
+        return {
+          status: response.status,
+          headers: response.headers,
+          body: (await response.json()) as Body,
+        };
+      };
+      const quota = async (bytes?: number) => {
+        const response = await upload(secret, bytes);
+        expect(response.status).toBe(429);
+        expect(response.headers.get('Retry-After')).toBeNull();
+        expect(response.body.error.reason).toBe('PENDING_UPLOADS_FULL');
+      };
+      const first = await upload(secret, 700_000);
+      expect(first.status).toBe(201);
+      await quota(400_000);
+      const second = await upload();
+      expect(second.status).toBe(201);
+      await quota();
+      expect((await upload(other.secret)).status).toBe(201);
+      const ticket = await w.call(secret, 'POST', '/integration/tickets', {
+        title: 'With an attachment',
+        description: 'Report',
+        contactId: w.alice.id,
+        fileIds: [first.body.data.id],
+      });
+      expect(ticket.status).toBe(201);
+      const third = await upload(secret, 700_000);
+      expect(third.status).toBe(201);
+      await quota();
+      await connection.query
+        .updateTable('supportFiles')
+        .set({ createdAt: new Date(Date.now() - 25 * 3600_000) })
+        .where('id', '=', third.body.data.id)
+        .execute();
+      expect((await upload(secret, 700_000)).status).toBe(201);
+      await quota(); // Eighth upload attempt uses the last slot in this minute.
+
+      // The frequency refusal takes precedence over multipart validation and creates no file.
+      const rate = await w.call(secret, 'POST', '/integration/files', {});
+      expect(rate.status).toBe(429);
+      expect(rate.body.error).toMatchObject({
+        reason: 'RATE_LIMITED',
+        metadata: { limit: 'upload' },
+      });
+      expect((await w.call(secret, 'GET', '/integration/tickets')).status).toBe(
+        200,
+      );
+      expect(
+        await connection.query
+          .selectFrom('supportFiles')
+          .select('id')
+          .execute(),
+      ).toHaveLength(5);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test('atomically takes exactly the quota and claims the first refusal once under contention', async ({
+    connection,
+  }) => {
+    const start = 1_800_000_000_000;
+    await connection.query
+      .insertInto('supportApiRateWindows')
+      .values({
+        id: 'expired:write:1799999640000',
+        count: 1,
+        windowStart: new Date(start - 360_000),
+      })
+      .execute();
+    const scope = randomUUID();
+    const decisions = await Promise.all(
+      Array.from({ length: 15 }, () =>
+        take(connection, scope, 'write', 10, start),
+      ),
+    );
+    expect(decisions.filter((decision) => decision.allowed)).toHaveLength(10);
+    expect(
+      decisions.filter(
+        (decision) => !decision.allowed && decision.firstRefusal,
+      ),
+    ).toHaveLength(1);
+    expect(
+      await connection.query
+        .selectFrom('supportApiRateWindows')
+        .select(['id', 'count'])
+        .where('id', 'like', `${scope}:%`)
+        .execute(),
+    ).toEqual([{ id: `${scope}:write:${start}`, count: 10 }]);
+    expect(
+      await connection.query
+        .selectFrom('supportApiRateWindows')
+        .where('id', '=', 'expired:write:1799999640000')
+        .exists(),
+    ).toBe(false);
   });
 });

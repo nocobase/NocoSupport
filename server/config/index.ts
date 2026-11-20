@@ -31,6 +31,7 @@ import supportGithub from './support-github.js';
 import supportLinear from './support-linear.js';
 import supportSlack from './support-slack.js';
 import supportWebhooks from './support-webhooks.js';
+import supportApi from './support-api.js';
 import supportWhatsapp from './support-whatsapp.js';
 import supportDiscord from './support-discord.js';
 import supportTeams from './support-teams.js';
@@ -72,6 +73,7 @@ const defaultConfigs: AppConfigFactory<{
   supportTeams: ReturnType<typeof supportTeams>;
   supportWechat: ReturnType<typeof supportWechat>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
+  supportApi: ReturnType<typeof supportApi>;
   foundation: ReturnType<typeof foundation>;
   supportEvals: ReturnType<typeof supportEvals>;
 }> = defaultAppConfigs({
@@ -108,6 +110,7 @@ const defaultConfigs: AppConfigFactory<{
   supportTeams,
   supportWechat,
   supportWebhooks,
+  supportApi,
   foundation,
   supportEvals,
 });

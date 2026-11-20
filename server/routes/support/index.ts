@@ -15,6 +15,10 @@ import {
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 
+import {
+  defaultSupportApiLimits,
+  type SupportApiConfig,
+} from '../../config/support-api.js';
 import { agentRunRoutes } from './agent-runs.js';
 import { evalRunRoutes } from './eval-runs.js';
 import { helpCenterRoutes } from './help-center.js';
@@ -277,6 +281,9 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         database,
         runtime,
         appName: app.appName,
+        limits: () =>
+          app.config.get<SupportApiConfig>('supportApi') ??
+          defaultSupportApiLimits,
         // A service account's key is refused everywhere else: these routes alone admit it, and hold it to its company.
         authenticate: app.container
           .resolve(authenticationToken)
