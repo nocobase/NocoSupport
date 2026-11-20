@@ -736,7 +736,10 @@ function CardForm({
   );
 }
 
-/** A setting that is on or off: the switch before its name, what it does under the name. */
+/**
+ * A setting that is on or off: the switch before its name and level with it, what it does under the name. However
+ * many lines the hint takes, the switch stays on the name's line rather than centred against the whole text.
+ */
 function SwitchField({
   id,
   label,
@@ -753,12 +756,13 @@ function SwitchField({
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <Field orientation='horizontal'>
+    <Field orientation='horizontal' className='items-start'>
       <Switch
         id={id}
         disabled={disabled}
         checked={checked}
         onCheckedChange={onChange}
+        className='mt-px'
       />
       <div className='flex flex-col gap-1'>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
