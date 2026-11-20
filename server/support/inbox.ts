@@ -37,6 +37,7 @@ export const NOTIFICATION_TYPES = [
   'taskDueSoon',
   'ticketTaskCompleted',
   'serviceExpiring',
+  'approvalRequested',
   'approvalDecided',
   'approvalCommented',
   'ticketReplyUndelivered',
@@ -49,8 +50,8 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-// Decisions (approvals waiting on their approver) are not sent as items: the inbox lists them from the approvals
-// API, and a realtime hint on `INBOX_TOPIC` tells the approver's inbox when one arrives or leaves.
+// An approval waiting on its approver is a notification like the others (`approvalRequested`), settled once it is
+// decided or withdrawn; a realtime hint on `INBOX_TOPIC` also tells the approver's sidebar count of approvals.
 export type NoticeType = NotificationType;
 
 /** A send is tried this many times (the reminder task retries) before the fact is given up as failed. */

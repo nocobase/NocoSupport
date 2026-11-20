@@ -229,9 +229,8 @@ describe('app client routes', () => {
       names.map((name) => ({ name, authorizedAs: null }));
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
-      // Inbox and Notification settings: every signed-in colleague's own (inbox design §3, §8).
+      // Inbox: every signed-in colleague's own (inbox design §3).
       { name: 'inbox', authorizedAs: null },
-      { name: 'accountNotifications', authorizedAs: null },
       // The customer portal: no page grants (customers hold none); the server authorizes by the contact link.
       ...skipped([
         'portal',
@@ -406,6 +405,8 @@ describe('app client routes', () => {
       // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
       { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
       { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
+      // Notifications' two tabs. My notifications: every signed-in colleague's own (inbox design §8).
+      { name: 'accountNotifications', authorizedAs: null },
       { name: 'notificationLogs', authorizedAs: 'notification.logs' },
       // Edit reminder settings over the Notifications page; saving checks the workflow settings item.
       { name: 'reminderSettings', authorizedAs: 'notification.logs' },
@@ -452,23 +453,41 @@ describe('app client routes', () => {
       });
   });
 
-  it('puts 收件箱 right after Home in the navigation', () => {
-    // The sidebar entry carries the count of waiting decisions (inbox design §3); Notification settings has no menu entry, it is
-    // opened from the account menu.
+  it('keeps 收件箱 out of the sidebar and puts 我的通知 in System settings’ 通知', () => {
+    // The inbox opens from the header's button beside the account menu, which carries its unread count; the personal
+    // notification choices are the first tab of System settings' Notifications, which the inbox also links to.
     const names = applicationRoutes[0].routes.map((route) => route.name);
-    expect(names.slice(0, 3)).toEqual([
-      'home',
-      'inbox',
-      'accountNotifications',
+    expect(names.slice(0, 2)).toEqual(['home', 'inbox']);
+    const inbox = applicationRoutes[0].routes.find(
+      (route) => route.name === 'inbox',
+    );
+    expect(inbox).not.toHaveProperty('navigation');
+    expect(inbox).toHaveProperty('breadcrumb.title', 'navigation.inbox');
+    const notifications = applicationRoutes[0].routes.find(
+      (route) => route.name === 'supportNotifications',
+    );
+    expect(notifications).toMatchObject({
+      parent: 'settingsSystem',
+      navigation: { title: 'navigation.notifications' },
+    });
+    // Both keep their addresses; the logs keep their page grant.
+    expect(
+      notifications?.children?.map((route) => [
+        route.name,
+        route.path,
+        route.authz,
+      ]),
+    ).toEqual([
+      ['accountNotifications', '/notification-preferences', 'skip'],
+      [
+        'notificationLogs',
+        '/notification-logs',
+        {
+          resource: { type: 'page', id: 'notification.logs' },
+          action: 'access',
+        },
+      ],
     ]);
-    expect(
-      applicationRoutes[0].routes.find((route) => route.name === 'inbox'),
-    ).toHaveProperty('navigation.title', 'navigation.inbox');
-    expect(
-      applicationRoutes[0].routes.find(
-        (route) => route.name === 'accountNotifications',
-      ),
-    ).not.toHaveProperty('navigation');
   });
 });
 

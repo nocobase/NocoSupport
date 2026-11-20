@@ -515,6 +515,7 @@ function InboxPageContent({
           <InboxList
             filter={filter}
             unread={unread}
+            unreadTotal={unreadTotal.data}
             pending={pendingTotal}
             waiting={waitingCounts}
             feedCount={feedCount}

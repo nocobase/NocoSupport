@@ -11,8 +11,6 @@ import {
   useState,
 } from 'react';
 
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import {
   Card,
@@ -29,6 +27,7 @@ import { cn } from 'cn';
 
 import { NOTICE_TYPES, type NoticeType } from '../inbox/renderers/data.js';
 import { changedRecord, isUncertain, statusOf } from '../support/errors.js';
+import { SettingsModulePage } from '../settings/settings-module-page.js';
 import { LoadError } from '../support/load-error.js';
 
 /** What `GET` / `PUT /me/notificationPreferences` answer (server report). */
@@ -49,9 +48,9 @@ function preferenceLabel(t: (key: string) => string, type: NoticeType): string {
 }
 
 /**
- * Route `/account/notifications` (inbox design §8): the signed-in colleague's own choice of which notifications reach
- * their inbox, opened from the account menu and the inbox. Approvals waiting for me is always on; every other type is a switch that
- * applies at once (T4.3). Saves are queued, so each carries the version the previous one returned.
+ * Route `/settings/notification-preferences` (inbox design §8), My notifications: the signed-in colleague's own choice
+ * of which notifications reach their inbox, the first tab of System settings' Notifications, also opened from the
+ * inbox. Every type is a switch that applies at once (T4.3). Saves are queued, so each carries the version the previous one returned.
  */
 export default function NotificationPreferencesPage(): ReactElement {
   const { t } = useTranslation();
@@ -83,22 +82,6 @@ export default function NotificationPreferencesPage(): ReactElement {
       <>
         <Card>
           <CardHeader>
-            <CardTitle>{t('notificationPreferences.decisionsCard')}</CardTitle>
-            <CardDescription>
-              {t('notificationPreferences.decisionsCardDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PreferenceRow
-              label={t('notificationPreferences.approvalRequested')}
-              description={t('notificationPreferences.approvalRequestedHint')}
-              checked
-              locked
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
             <CardTitle>
               {t('notificationPreferences.notificationsCard')}
             </CardTitle>
@@ -127,11 +110,14 @@ export default function NotificationPreferencesPage(): ReactElement {
     );
 
   return (
-    <PageContainer className='max-w-3xl'>
-      <PageHeader title={t('notificationPreferences.title')} />
-      {sessionEnded ? <SessionExpiredAlert /> : null}
-      {content}
-    </PageContainer>
+    // A view of the Notifications module: the module's title above its tabs, this view's own sentence under it.
+    <SettingsModulePage description={t('notificationPreferences.description')}>
+      {/* A list of switches reads best at a column's width, not the page's. */}
+      <div className='flex max-w-3xl flex-col gap-6'>
+        {sessionEnded ? <SessionExpiredAlert /> : null}
+        {content}
+      </div>
+    </SettingsModulePage>
   );
 }
 
@@ -143,7 +129,7 @@ function PreferencesSkeleton(): ReactElement {
       aria-label={t('status.loading')}
       className='flex flex-col gap-6'
     >
-      {[1, 4].map((rows) => (
+      {[4].map((rows) => (
         <div key={rows} className='flex flex-col gap-4 rounded-xl border p-6'>
           <Skeleton className='h-5 w-32' />
           <Skeleton className='h-4 w-2/3' />

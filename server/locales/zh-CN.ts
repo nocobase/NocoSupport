@@ -70,6 +70,10 @@ const zhCN: AppServerResource = {
       title: '{{company}} 的{{service}}将于 {{endDate}} 到期',
       body: '服务将在 30 天内到期。',
     },
+    approvalRequested: {
+      title: '{{actor}} 提交了 {{label}}，等你审批',
+      body: '{{item}}',
+    },
     approvalDecided: {
       title: '{{label}} {{outcome}}',
       body: '{{item}} · {{actor}}',

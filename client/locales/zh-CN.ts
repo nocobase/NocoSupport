@@ -2169,7 +2169,6 @@ const zhCN: AppResource = {
   },
   // The UI Library's notification logs block (`/settings/notification-logs`).
   ...notificationLogs,
-  'account.notificationPreferences': '通知设置',
   'inbox.description': '等你决定的审批和发给你的通知。',
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
@@ -2366,9 +2365,9 @@ const zhCN: AppResource = {
     attachments: '附件',
     demoData: '演示数据',
     inbox: '收件箱',
-    notificationPreferences: '通知设置',
+    notificationPreferences: '我的通知',
     scheduledTasks: '定时任务',
-    notificationLogs: '通知日志',
+    notificationLogs: '提醒与发送记录',
     notifications: '通知',
     // 系统设置首页每张卡片的说明（client/pages/settings/settings-home.tsx）。
     descriptions: {
@@ -2386,7 +2385,8 @@ const zhCN: AppResource = {
       models: 'Agent 调用的 AI 模型服务及其密钥。',
       demoData: '导入一套演示数据来试用应用，用完再清除。',
       scheduledTasks: '按计划运行的任务，以及每个任务上次运行的时间。',
-      notifications: '发出的每条通知及其投递结果，以及提醒设置。',
+      notifications:
+        '选择自己收哪些通知；管理员在这里设置自动提醒、查看发送记录。',
     },
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
@@ -4543,29 +4543,12 @@ const zhCN: AppResource = {
     filesOnly_one: '发来了 {{count}} 个附件',
     filesOnly_other: '发来了 {{count}} 个附件',
     settingsLink: '通知设置',
+    header: {
+      unread_one: '收件箱，{{count}} 条未读',
+      unread_other: '收件箱，{{count}} 条未读',
+    },
     loading: '加载中',
-    decisions: {
-      heading: '待我决定',
-      count: '{{count}} 项待你决定',
-      loadFailed: '待我决定没有加载出来',
-      forbidden: '你没有查看待审批事项的权限。',
-      failedDescription: '请检查网络后重试，下面的通知不受影响。',
-      cap: '只显示最早提交的 {{count}} 条，其余的到审批里查看',
-    },
-    approval: {
-      label: '审批待我处理',
-      open: '打开审批',
-      submittedToday: '{{applicant}}今天 {{time}} 提交',
-      submitted: '{{applicant}}于 {{when}} 提交',
-      notWaiting: '已不再等你决定：{{status}}',
-      cannotDecide: '你不能决定这条审批。',
-      goneTitle: '这条审批已不存在',
-      goneDescription: '它可能已被申请人删除。',
-      goneToast: '审批“{{number}}”已不存在',
-      next: '查看下一条',
-      backToList: '返回列表',
-      forbidden: '你没有查看这条审批的权限。',
-    },
+    approval: { open: '打开审批' },
     objects: { task: '任务' },
     body: {
       recent: '最近动态',
@@ -4681,6 +4664,10 @@ const zhCN: AppResource = {
         label: '审批有新评论',
         byActor: '{{actor}}：{{comment}}',
       },
+      approvalRequested: {
+        label: '审批待我处理',
+        byActor: '{{actor}}提交，等你审批',
+      },
       approvalDecided: {
         label: '审批有结果',
         approved: '{{approver}}通过了',
@@ -4692,10 +4679,6 @@ const zhCN: AppResource = {
   notificationPreferences: {
     title: '通知设置',
     description: '选择哪些通知发到你的收件箱，只影响你自己。',
-    decisionsCard: '待我决定',
-    decisionsCardDescription: '等你审批的申请总会出现在收件箱，不能关闭。',
-    approvalRequested: '审批待我处理',
-    approvalRequestedHint: '有人提交审批、等你决定时',
     notificationsCard: '通知',
     notificationsCardDescription: '关闭后不再收到这类通知，已经收到的会保留。',
     hint: {
@@ -4714,6 +4697,7 @@ const zhCN: AppResource = {
       ticketSlaBreached: '你负责的工单超过 SLA 时限时',
       taskDueSoon: '你负责的任务快到期时',
       serviceExpiring: '你负责的公司有服务快到期时',
+      approvalRequested: '有人提交审批、等你决定时',
       approvalDecided: '你提交的审批被通过或拒绝时',
       approvalCommented: '你提交或审批的审批有人评论时',
       ticketCustomerSilent: '你负责的工单等客户回复超过设定天数时',

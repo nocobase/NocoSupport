@@ -33,6 +33,9 @@ import {
 } from '#components/ui/command';
 import { Button } from '#components/ui/button';
 import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -96,7 +99,7 @@ const SearchContext = createContext<{
 
 /**
  * Search across tickets, tasks, approvals, companies and contacts, opened by the icon beside the brand
- * (`SearchBrandButton`), by Search under Home in the collapsed sidebar (`SearchNavButton`) or with ⌘K / Ctrl K on any
+ * (`SearchBrandButton`), by Search first in the collapsed sidebar (`SearchNavButton`) or with ⌘K / Ctrl K on any
  * page. Each kind is read from its own list with the words typed, as that list searches them and within what the
  * viewer may see there; a kind whose page the viewer cannot open is not searched, and one its list refuses shows
  * nothing.
@@ -176,7 +179,7 @@ export function SearchBrandButton(): ReactElement | null {
   );
 }
 
-/** The collapsed sidebar has no room beside its mark: there the search is an entry under Home. */
+/** The collapsed sidebar has no room beside its mark: there the search is the first entry, a group of its own. */
 export function SearchNavButton(): ReactElement | null {
   const search = useContext(SearchContext);
   const { t } = useTranslation();
@@ -184,19 +187,25 @@ export function SearchNavButton(): ReactElement | null {
   if (!search || isMobile || state !== 'collapsed') return null;
   const label = t('globalSearch.nav');
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        onClick={() => search.setOpen(true)}
-        tooltip={{
-          children: `${label} · ${SHORTCUT}`,
-          role: 'tooltip',
-          sideOffset: 8,
-        }}
-      >
-        <SearchIcon />
-        <span>{label}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <SidebarGroup>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => search.setOpen(true)}
+              tooltip={{
+                children: `${label} · ${SHORTCUT}`,
+                role: 'tooltip',
+                sideOffset: 8,
+              }}
+            >
+              <SearchIcon />
+              <span>{label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }
 

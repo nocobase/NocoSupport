@@ -1,26 +1,17 @@
-import { useMemo } from 'react';
-
 import {
-  defaultInboxCategories,
+  infoCategory,
   type InboxRegistry,
 } from '#extensions/nocobase-inbox/registry';
 
-import { approvalsFeed } from './feed.js';
-import { useDecisionsAllowed } from './decisions.js';
 import { supportRenderers } from './renderers/index.js';
 
 /**
- * The inbox's contributors (inbox design §2.3): the block's two categories, the eight notification renderers, and the
- * approvals feed for people who may decide approvals.
+ * The inbox's contributors: one category, the notifications, with a renderer per type the support feature sends. An
+ * approval waiting on its approver is one of them (`approvalRequested`), decided on its own page, so the inbox has
+ * neither a feed nor a category that waits, and the block draws no To do view.
  */
-export function useSupportInboxRegistry(): InboxRegistry {
-  const { allowed } = useDecisionsAllowed();
-  return useMemo(
-    () => ({
-      renderers: supportRenderers,
-      feeds: allowed ? [approvalsFeed] : [],
-      categories: defaultInboxCategories,
-    }),
-    [allowed],
-  );
-}
+export const supportInboxRegistry: InboxRegistry = {
+  renderers: supportRenderers,
+  feeds: [],
+  categories: [infoCategory],
+};

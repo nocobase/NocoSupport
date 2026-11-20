@@ -73,6 +73,10 @@ const enUS = {
       title: '{{company}}: {{service}} ends on {{endDate}}',
       body: 'The service ends within 30 days.',
     },
+    approvalRequested: {
+      title: '{{actor}} asks you to decide {{label}}',
+      body: '{{item}}',
+    },
     approvalDecided: {
       title: '{{label}} was {{outcome}}',
       body: '{{item}} · {{actor}}',

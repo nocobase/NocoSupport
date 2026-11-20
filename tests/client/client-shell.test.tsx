@@ -174,7 +174,7 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
-  it('renders no Settings or Inbox entry in the header', async () => {
+  it('renders no Settings entry in the header, and no Inbox button without the application’s provider', async () => {
     renderApplication('/', true);
     await screen.findByRole('heading', { name: 'App client is ready' });
     expect(
@@ -365,7 +365,7 @@ function renderApplication(
     (request) => options.authorization?.can(request) ?? Promise.resolve(true),
   );
   const apiClient = {
-    // The Inbox entry's count reads the approver's queue (inbox design §3); everything else is the locale sync.
+    // Everything asked of the API here is the locale sync.
     request: vi
       .fn()
       .mockImplementation(

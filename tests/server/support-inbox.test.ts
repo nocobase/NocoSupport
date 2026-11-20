@@ -418,7 +418,7 @@ test('each person chooses which types reach them, saved with a version', async (
   const { agent, other, lead } = w;
   const initial = await send(agent, 'GET', '/me/notificationPreferences');
   expect(initial.body.data).toMatchObject({ version: 0, updatedAt: null });
-  expect(Object.values(initial.body.data.types)).toHaveLength(19);
+  expect(Object.values(initial.body.data.types)).toHaveLength(20);
   expect(Object.values(initial.body.data.types).every(Boolean)).toBe(true);
 
   const saved = await send(agent, 'PUT', '/me/notificationPreferences', {
@@ -521,7 +521,7 @@ test('a failed send never fails the business write, and is retried', async ({
   ]);
 });
 
-test('a decided approval is told to its applicant, and every step refreshes the approver’s inbox', async ({
+test('an approval submitted is told to its approver until it is decided or withdrawn, and a decision to its applicant', async ({
   app,
   testApp,
 }) => {
@@ -559,8 +559,41 @@ test('a decided approval is told to its applicant, and every step refreshes the 
       requestId: randomUUID(),
     });
     await inboxOf(app).flush();
-    // The waiting list is the approvals API's: the approver gets no item for it.
-    expect(await noticesOf(app, lead.user.id)).toEqual([]);
+    // The approver is told of each submission, where approvals wait on them; neither still stands, one decided and
+    // one withdrawn.
+    const requested = await noticesOf(app, lead.user.id, 'approvalRequested');
+    expect(requested).toHaveLength(2);
+    expect(requested[0]).toMatchObject({
+      status: 'sent',
+      subjectType: 'approval',
+      subjectId: approved.id,
+      subjectLabel: `A-${approved.number}`,
+      targetPath: `/approvals/approver/${approved.id}`,
+    });
+    expect(parsed(requested[0]!.data)).toEqual({
+      approval: {
+        id: approved.id,
+        number: approved.number,
+        item: { id: refund.id, key: 'refund', name: null },
+      },
+      applicant: { id: agent.user.id, name: agent.user.name },
+    });
+    expect(requested.map((row) => row.resolvedAt !== null)).toEqual([
+      true,
+      true,
+    ]);
+    expect(requested[1]).toMatchObject({ subjectId: withdrawn.id });
+    // A third still waits: its request stands until someone decides it.
+    const waiting = await submit();
+    await inboxOf(app).flush();
+    const open = (
+      await noticesOf(app, lead.user.id, 'approvalRequested')
+    ).filter((row) => row.resolvedAt === null);
+    expect(open.map((row) => row.subjectId)).toEqual([waiting.id]);
+    // Whoever submits is never told of their own request.
+    expect(await noticesOf(app, agent.user.id, 'approvalRequested')).toEqual(
+      [],
+    );
     const decided = await noticesOf(app, agent.user.id, 'approvalDecided');
     expect(decided).toHaveLength(1);
     expect(decided[0]).toMatchObject({

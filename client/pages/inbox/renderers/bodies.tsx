@@ -501,6 +501,51 @@ export function KnowledgeSyncBody({
   );
 }
 
+/**
+ * An approval waiting on the recipient: who it waits on, or what became of it since, what is asked and the approval's
+ * particulars. It is decided on its own page, which the button opens.
+ */
+export function ApprovalRequestedBody({
+  entry,
+  onOpen,
+}: InboxPartProps<null>): ReactElement {
+  const { t } = useTranslation();
+  const id = subjectId(entry, 'approval');
+  const approval = useObject<{ data: ApprovalDetail }>(
+    'approval',
+    id,
+    id ? `approvals/${encodeURIComponent(id)}` : null,
+  );
+  if (approval.error)
+    return (
+      <ObjectFailure
+        error={approval.error}
+        kind='approval'
+        onRetry={() => void approval.refetch()}
+      />
+    );
+  const detail = approval.data?.data;
+  if (!detail) return <BodySkeleton />;
+  return (
+    <div className='flex flex-col gap-4'>
+      <Result approval={detail} />
+      <Section title={t('approvals.fields.description')}>
+        {detail.description?.trim() ? (
+          <LongText lines={5}>
+            <Markdown>{detail.description}</Markdown>
+          </LongText>
+        ) : (
+          <p className='text-sm text-muted-foreground'>
+            {t('approvals.detail.noDescription')}
+          </p>
+        )}
+      </Section>
+      <ApprovalInfoCard approval={detail} />
+      <OpenButton onOpen={onOpen} label={t('supportInbox.approval.open')} />
+    </div>
+  );
+}
+
 /** Approval decided: the outcome with the approver's comment, and the approval's particulars. */
 export function ApprovalDecidedBody({
   entry,

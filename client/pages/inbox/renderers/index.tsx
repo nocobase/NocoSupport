@@ -32,6 +32,7 @@ import { useWhen, useCalendarDate } from '../when.js';
 import {
   ApprovalCommentedBody,
   ApprovalDecidedBody,
+  ApprovalRequestedBody,
   CustomerSpikeBody,
   ChannelGroupBody,
   KnowledgeSyncBody,
@@ -383,6 +384,33 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
         title: service ? `${company} · ${service}` : company,
         sentence: t('supportInbox.types.serviceExpiring.sentence', {
           date: date(endsOn),
+        }),
+      };
+    },
+  },
+  // An approval waits on the recipient's decision; they decide it on its page.
+  approvalRequested: {
+    icon: StampIcon,
+    open: 'approval',
+    Body: ApprovalRequestedBody,
+    text: (entry, { t, someone, approval: format }) => {
+      const data = dataOf(entry);
+      const subject = objectAt(data, 'approval');
+      const number = numberAt(subject, 'number');
+      if (number === null) return null;
+      const item = objectAt(subject, 'item');
+      return {
+        title: `${format.number(number)} · ${format.itemName(
+          item
+            ? {
+                id: textAt(item, 'id') ?? '',
+                key: textAt(item, 'key') ?? '',
+                name: textAt(item, 'name'),
+              }
+            : null,
+        )}`,
+        sentence: t('supportInbox.types.approvalRequested.byActor', {
+          actor: nameAt(data, 'applicant') ?? someone,
         }),
       };
     },

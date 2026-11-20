@@ -2331,7 +2331,6 @@ const enUS = {
     },
   },
   // The account menu's entry to the personal notification settings (inbox design §8.1).
-  'account.notificationPreferences': 'Notification settings',
   // The inbox block's words the support inbox rewords (inbox design §11.1).
   'inbox.description':
     'Approvals waiting for your decision and notifications for you.',
@@ -2547,9 +2546,9 @@ const enUS = {
     attachments: 'Attachments',
     demoData: 'Demo data',
     inbox: 'Inbox',
-    notificationPreferences: 'Notification settings',
+    notificationPreferences: 'My notifications',
     scheduledTasks: 'Scheduled tasks',
-    notificationLogs: 'Notification logs',
+    notificationLogs: 'Reminders and delivery log',
     notifications: 'Notifications',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
     descriptions: {
@@ -2575,7 +2574,7 @@ const enUS = {
       scheduledTasks:
         'The jobs that run on a schedule, and when each last ran.',
       notifications:
-        'Every notification sent, its delivery, and reminder settings.',
+        'Choose which notifications you receive. Administrators set automatic reminders and read the delivery log here.',
     },
   },
   // The application's name, read out for the logo on the sign-in pages.
@@ -4843,30 +4842,12 @@ const enUS = {
     filesOnly_one: 'sent {{count}} file',
     filesOnly_other: 'sent {{count}} files',
     settingsLink: 'Notification settings',
+    header: {
+      unread_one: 'Inbox, {{count}} unread',
+      unread_other: 'Inbox, {{count}} unread',
+    },
     loading: 'Loading',
-    decisions: {
-      heading: 'Needs my decision',
-      count: '{{count}} waiting for you',
-      loadFailed: "Couldn't load your decisions",
-      forbidden: "You don't have permission to see approvals waiting for you.",
-      failedDescription:
-        'Check your connection and try again. Your notifications below are unaffected.',
-      cap: 'Only the {{count}} oldest are shown. See the rest in Approvals',
-    },
-    approval: {
-      label: 'Approval waiting for you',
-      open: 'Open approval',
-      submittedToday: '{{applicant}} submitted it today at {{time}}',
-      submitted: '{{applicant}} submitted it {{when}}',
-      notWaiting: 'No longer waiting for you: {{status}}',
-      cannotDecide: "You can't decide this approval.",
-      goneTitle: 'This approval no longer exists',
-      goneDescription: 'The applicant may have deleted it.',
-      goneToast: 'Approval "{{number}}" no longer exists',
-      next: 'View the next one',
-      backToList: 'Back to the list',
-      forbidden: "You don't have permission to view this approval.",
-    },
+    approval: { open: 'Open approval' },
     objects: { task: 'Task' },
     body: {
       recent: 'Recent activity',
@@ -4990,6 +4971,10 @@ const enUS = {
         label: 'Approval comment',
         byActor: '{{actor}}: {{comment}}',
       },
+      approvalRequested: {
+        label: 'Approval waiting for me',
+        byActor: '{{actor}} submitted it for your decision',
+      },
       approvalDecided: {
         label: 'Approval decided',
         approved: 'Approved by {{approver}}',
@@ -5002,11 +4987,6 @@ const enUS = {
     title: 'Notification settings',
     description:
       'Choose which notifications reach your inbox. Only you are affected.',
-    decisionsCard: 'Needs my decision',
-    decisionsCardDescription:
-      "Approvals waiting for you always appear in your inbox. This can't be turned off.",
-    approvalRequested: 'Approvals waiting for me',
-    approvalRequestedHint: 'When someone submits an approval for you to decide',
     notificationsCard: 'Notifications',
     notificationsCardDescription:
       'Turning one off stops new ones. The ones you already have stay.',
@@ -5035,6 +5015,7 @@ const enUS = {
       ticketSlaBreached: 'When a ticket you own misses an SLA target',
       taskDueSoon: 'When a task you own is due soon',
       serviceExpiring: 'When a service of a company you own is ending soon',
+      approvalRequested: 'When someone submits an approval for you to decide',
       approvalDecided: 'When an approval you submitted is approved or rejected',
       approvalCommented:
         'When someone comments on an approval you submitted or decide',

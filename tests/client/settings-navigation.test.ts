@@ -230,13 +230,14 @@ describe('System settings navigation', () => {
     expect(systemModules(routes)).toEqual([
       ['demoData', '/settings/demo-data'],
       ['scheduledTasks', '/settings/scheduled-tasks'],
-      ['notificationLogs', '/settings/notification-logs'],
+      // Notifications opens its first tab, the viewer's own notification choices.
+      ['supportNotifications', '/settings/notification-preferences'],
       ['notificationManagement', '/settings/notifications/templates'],
       ['databaseExplorer', '/settings/database-explorer'],
     ]);
     expect(
       buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
-    ).toEqual(['inbox', 'support', 'agentTeam', 'settingsHome']);
+    ).toEqual(['support', 'agentTeam', 'settingsHome']);
   });
 });
 

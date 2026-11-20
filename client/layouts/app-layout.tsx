@@ -65,7 +65,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     <RouteTreeProvider routes={routes} access={access}>
       <PageBreadcrumbProvider>
         <AppSidebarProvider>
-          {/* Application change (`.agents/rules/shell.md`): the global search, beside the brand, under Home in the
+          {/* Application change (`.agents/rules/shell.md`): the global search, beside the brand, first in the
               collapsed sidebar, and on ⌘K / Ctrl K. */}
           <GlobalSearchProvider>
             <AppSidebar
@@ -77,7 +77,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 items={extendMenu(menuItems)}
                 label={navigationLabel}
                 selectedKey={selectedKey}
-                after={{ inbox: <SearchNavButton /> }}
+                before={<SearchNavButton />}
                 badges={badges}
               />
             </AppSidebar>
