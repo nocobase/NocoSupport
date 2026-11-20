@@ -174,16 +174,22 @@ export const groupingEval = defineCaseEval<{
   cases: {
     id: string;
     tickets: (Shown & { company: string })[];
-    tasks: Shown[];
+    tasks: (Shown & { status?: 'todo' | 'done' })[];
     expect: GroupingExpectation;
   }[];
 }>({
   file: 'ticket-grouping.json',
   skill: 'ticket-grouping',
   async attempt(item, { gateway, model, skill }) {
-    // The same shape the run gives the model: companies by letter, and the open tasks.
+    // Older fixtures list only open tasks. All tasks reach the model with a status, as in a run.
     const subject = {
-      prompt: JSON.stringify({ tickets: item.tickets, tasks: item.tasks }),
+      prompt: JSON.stringify({
+        tickets: item.tickets,
+        tasks: item.tasks.map((task) => ({
+          ...task,
+          status: task.status ?? 'todo',
+        })),
+      }),
       tickets: item.tickets.map((row) => ({
         id: String(row.number),
         number: row.number,
@@ -205,6 +211,7 @@ export const groupingEval = defineCaseEval<{
       parseGrouping(text, subject).map((group) => ({
         tickets: group.ticketIds.map(Number),
         task: group.taskId === null ? null : Number(group.taskId),
+        confidence: group.confidence,
       })),
       item.expect,
     );

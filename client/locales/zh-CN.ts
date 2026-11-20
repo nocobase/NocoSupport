@@ -959,6 +959,8 @@ const zhCN: AppResource = {
     draftTitle: 'Agent 起草的回复',
     followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
     groupLabel: '同类问题',
+    groupUncertain: '不太确定',
+    groupUncertainHint: '关联前请核对这些工单是否在报同一个问题。',
     groupOthers_one: '另有 {{count}} 张其他客户的工单在报同一件事',
     groupOthers_other: '另有 {{count}} 张其他客户的工单在报同一件事',
     groupTickets: '在报同一件事的其他工单',
@@ -1427,7 +1429,7 @@ const zhCN: AppResource = {
       'ticket-grouping': {
         capability: '同类问题归组：找出多家公司反映的同一个问题。',
         checks:
-          '同一个问题的工单归到一组，只是话题相近的分开，只有合适时才关联任务。',
+          '工单按预期的把握程度归组，无关工单分开，只有匹配时才会建议关联待办或已完成的任务。',
       },
       'weekly-insight': {
         capability: '每周洞察：总结一周工单的主题。',

@@ -1074,6 +1074,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     {
       theme: grouping.theme,
       reason: grouping.reason,
+      confidence: 'uncertain',
       // The other ticket asked, and the one already linked to the task, which was not asked and counts all the same.
       others: 2,
       // Both are named, by number, the one already linked to the task marked so.

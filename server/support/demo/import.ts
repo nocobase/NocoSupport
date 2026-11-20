@@ -1967,7 +1967,7 @@ const GROUPING_SKILL_VERSION = 'v1';
  * on their owner, on the Agent card. On the word of whoever turned the agents on, as a real run is, and tracked by its
  * own id since it belongs to no ticket. A real run later leaves these tickets alone: they are already asked.
  *
- * It keeps its process as a real run does: the skill it followed and the open tickets and tasks it read, which are
+ * It keeps its process as a real run does: the skill it followed and the tickets and tasks it read, which are
  * those a run would read now (`groupingSubject`), the story's being among them.
  */
 async function recordGrouping(
@@ -2050,6 +2050,7 @@ async function recordGrouping(
         reason: grouping.reason,
         ticketIds,
         taskId,
+        confidence: 'uncertain', // The recorded v1 result did not give a confidence level.
       },
     ],
     at,

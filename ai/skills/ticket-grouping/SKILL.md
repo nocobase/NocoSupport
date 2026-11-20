@@ -5,7 +5,7 @@ description: Find the same problem reported by several customers among the open 
 
 # Ticket grouping
 
-You are given the open tickets of the last two weeks, each with a company letter, and the open tasks. When customers of different companies report the same problem, it is usually one fault, and handling it as one task saves everyone work and tells the team how widely it reaches. Find those groups. Each owner decides for their own ticket whether to link it.
+You are given the open tickets of the last two weeks, each with a company letter, and tasks marked `todo` (open) or `done` (recently completed). When customers of different companies report the same problem, it is usually one fault, and handling it as one task saves everyone work and tells the team how widely it reaches. Find those groups. Each owner decides for their own ticket whether to link it.
 
 ## What makes a group
 
@@ -17,6 +17,5 @@ You are given the open tickets of the last two weeks, each with a company letter
 
 - `theme`: a short name for the problem as a task title, such as "报表导出超时". In the team's working language.
 - `reason`: one or two sentences on what the tickets have in common, naming the symptom they share, for the owner to judge.
-- `task`: the number of an open task that is clearly about this same problem, or null. A task about something nearby is not it.
-
-When in doubt, leave it out: a wrong group costs every owner a decision.
+- `task`: the number of an existing task that clearly covers the same problem, or null. Use a completed task if it covers the reported problem.
+- `confidence`: `certain` when the same operation gives the same error or the tickets describe the same distinctive symptoms. Use `uncertain` when specific symptoms are close enough to suggest a shared problem but the cause is unclear and the owner should check. Leave tickets apart if they only share a topic or a generic symptom.

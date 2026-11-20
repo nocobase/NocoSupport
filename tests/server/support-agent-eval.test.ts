@@ -485,7 +485,13 @@ test('a grouping keeps only tickets it was shown, from two companies, each in on
       subject,
     ),
   ).toEqual([
-    { theme: '导出超时', reason: 'r', ticketIds: ['t1', 't2'], taskId: 'k7' },
+    {
+      theme: '导出超时',
+      reason: 'r',
+      ticketIds: ['t1', 't2'],
+      taskId: 'k7',
+      confidence: 'uncertain',
+    },
   ]);
   expect(
     parseGrouping(
@@ -495,6 +501,19 @@ test('a grouping keeps only tickets it was shown, from two companies, each in on
   ).toBe(null);
   expect(() => parseGrouping('{"groups": 1}', subject)).toThrow();
 
+  const group = { theme: 'x', reason: '', tickets: [1, 2], task: 7 };
+  for (const [confidence, expected] of [
+    ['certain', 'certain'],
+    ['uncertain', 'uncertain'],
+    ['high', 'uncertain'],
+    [0.95, 'uncertain'],
+    [null, 'uncertain'],
+  ]) {
+    expect(
+      parseGrouping(answer([{ ...group, confidence }]), subject)[0]?.confidence,
+    ).toBe(expected);
+  }
+
   const wanted = { groups: [{ tickets: [1, 2], task: 7 }], apart: [[1, 3]] };
   expect(judgeGrouping([{ tickets: [1, 2, 4], task: 7 }], wanted)).toEqual([]);
   expect(judgeGrouping([{ tickets: [1, 2], task: null }], wanted)).toEqual([
@@ -503,6 +522,24 @@ test('a grouping keeps only tickets it was shown, from two companies, each in on
   expect(judgeGrouping([{ tickets: [1, 2, 3], task: 7 }], wanted)).toEqual([
     'grouped 1+3',
   ]);
+  const weak = {
+    groups: [
+      { tickets: [1, 2], task: null, confidence: 'uncertain', optional: true },
+    ],
+  } as const;
+  expect(judgeGrouping([], weak)).toEqual([]);
+  expect(
+    judgeGrouping(
+      [{ tickets: [1, 2], task: null, confidence: 'uncertain' }],
+      weak,
+    ),
+  ).toEqual([]);
+  expect(
+    judgeGrouping(
+      [{ tickets: [1, 2], task: null, confidence: 'certain' }],
+      weak,
+    ),
+  ).toEqual(['expected uncertain confidence for 1+2']);
   expect(
     judgeGrouping([{ tickets: [1, 3], task: null }], { groups: [] }),
   ).toEqual(['found 1 group(s)']);

@@ -21,7 +21,11 @@ import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import { AGENT_TRIGGERS } from '../../support/ai-values.js';
+import {
+  AGENT_TRIGGERS,
+  GROUPING_CONFIDENCES,
+  groupingConfidence,
+} from '../../support/ai-values.js';
 
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
 import {
@@ -379,6 +383,7 @@ const Insights = z
           suggestionId: z.string(),
           theme: z.string(),
           reason: z.string(),
+          confidence: z.enum(GROUPING_CONFIDENCES),
           others: z.number().int().meta({
             description:
               'How many other tickets report it: those the agent asked, whatever their owners decided, and those already linked to the task it named.',
@@ -472,6 +477,7 @@ export function agentRunRoutes(
         'supportAgentGroups.theme as theme',
         'supportAgentGroups.reason as reason',
         'supportAgentGroups.taskId as taskId',
+        'supportAgentGroups.confidence as confidence',
       ])
       .where('supportAgentSuggestions.ticketId', '=', ticketId)
       .where('supportAgentSuggestions.action', '=', 'linkTask')
@@ -566,6 +572,7 @@ export function agentRunRoutes(
           : null,
         theme: str(row.theme),
         reason: str(row.reason),
+        confidence: groupingConfidence(row.confidence),
         others: others.size,
         tickets: named.slice(0, MOST_GROUP_TICKETS).map((ticket) => ({
           id: str(ticket.id),
@@ -1725,7 +1732,7 @@ export function agentRunRoutes(
       summary: 'Reject what an agent suggested',
       operationId: 'rejectTicketAgentSuggestion',
       description:
-        'It is not proposed again on this ticket. Requires `support.tickets` `handle` on this ticket.',
+        'For a grouping, rejects suggestions for the same problem on this ticket. Requires `support.tickets` `handle` on this ticket.',
       responses: {
         '200': dataResponse(z.object({ rejected: z.boolean() })),
         ...apiErrorResponses,

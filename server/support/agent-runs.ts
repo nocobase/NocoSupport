@@ -10,7 +10,7 @@ import {
   recordNotices,
   ticketLabel,
 } from './inbox.js';
-import type { AgentTrigger } from './ai-values.js';
+import type { AgentTrigger, GroupingConfidence } from './ai-values.js';
 import { readSetting } from './settings.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import { lowerPriority, priorityChosenOnEntry } from './values.js';
@@ -907,11 +907,20 @@ export async function queueGrouping(
   return true;
 }
 
-/**
- * Records each group and asks each ticket's owner whether to link it. A ticket already linked to the group's task, one
- * already waiting on a grouping, or one whose owner turned grouping down before is left out; a group with no existing
- * task needs two companies left to stand.
- */
+function sameOtherMembers(
+  ticketId: string,
+  candidates: ReadonlySet<string>,
+  previous: ReadonlySet<string>,
+): boolean {
+  let shared = 0;
+  for (const id of previous)
+    if (id !== ticketId && candidates.has(id)) shared += 1;
+  // Both sets contain this ticket. Compare the intersection and union of their other members.
+  const union = candidates.size + previous.size - shared - 2;
+  return shared > 0 && shared * 2 >= union;
+}
+
+/** Records groups inside the caller's transaction, asking only tickets without a pending or matching rejection. */
 export async function writeGroupingOutcome(
   connection: DatabaseConnection,
   runId: string,
@@ -920,36 +929,107 @@ export async function writeGroupingOutcome(
     readonly reason: string;
     readonly ticketIds: readonly string[];
     readonly taskId: string | null;
+    readonly confidence: GroupingConfidence;
   }[],
   now: Date,
 ): Promise<number> {
+  const ticketIds = [...new Set(groups.flatMap((group) => group.ticketIds))];
+  if (!ticketIds.length) return 0;
+  const candidatesWithoutTask = new Set(
+    groups.flatMap((group) => (group.taskId ? [] : group.ticketIds)),
+  );
+  const asked = await connection.query
+    .selectFrom('supportAgentSuggestions as suggestion')
+    .leftJoin(
+      'supportAgentGroups as previous',
+      'previous.id',
+      'suggestion.value',
+    )
+    .leftJoin('tasks as task', 'task.id', 'previous.taskId')
+    .select([
+      'suggestion.ticketId as ticketId',
+      'suggestion.status as status',
+      'suggestion.decidedAt as decidedAt',
+      'previous.id as groupId',
+      'previous.taskId as taskId',
+      'task.createdAt as taskCreatedAt',
+    ])
+    .where('suggestion.action', '=', 'linkTask' satisfies AgentAction)
+    .where('suggestion.status', 'in', ['pending', 'rejected'])
+    .where('suggestion.ticketId', 'in', ticketIds)
+    .execute();
+  const pending = new Set<string>();
+  const rejected = new Map<
+    string,
+    { groupId: string; taskId: string; hadNoTask: boolean }[]
+  >();
+  const rejectedWithoutTask = new Set<string>();
+  for (const row of asked) {
+    const ticketId = str(row.ticketId);
+    if (row.status === 'pending') pending.add(ticketId);
+    else if (row.groupId) {
+      // Another member may have accepted the proposal and created its task after this owner rejected it.
+      const created = toDate(row.taskCreatedAt);
+      const decided = toDate(row.decidedAt);
+      const taskId = str(row.taskId);
+      const groupId = str(row.groupId);
+      const hadNoTask =
+        !taskId || Boolean(created && decided && created > decided);
+      const history = rejected.get(ticketId) ?? [];
+      history.push({ groupId, taskId, hadNoTask });
+      rejected.set(ticketId, history);
+      if (hadNoTask && candidatesWithoutTask.has(ticketId))
+        rejectedWithoutTask.add(groupId);
+    }
+  }
+  const previousMembers = new Map<string, Set<string>>();
+  if (rejectedWithoutTask.size) {
+    const members = await connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select(['value', 'ticketId'])
+      .where('action', '=', 'linkTask' satisfies AgentAction)
+      .where('value', 'in', [...rejectedWithoutTask])
+      .execute();
+    for (const member of members) {
+      const groupId = str(member.value);
+      const ids = previousMembers.get(groupId) ?? new Set<string>();
+      ids.add(str(member.ticketId));
+      previousMembers.set(groupId, ids);
+    }
+  }
+
   let written = 0;
   for (const group of groups) {
-    const [linked, asked, tickets] = await Promise.all([
+    const candidates = new Set(group.ticketIds);
+    const eligible = [...candidates].filter((ticketId) => {
+      if (pending.has(ticketId)) return false;
+      return !(rejected.get(ticketId) ?? []).some((row) => {
+        if (group.taskId) return row.taskId === group.taskId;
+        const previous = previousMembers.get(row.groupId);
+        return (
+          row.hadNoTask &&
+          previous &&
+          sameOtherMembers(ticketId, candidates, previous)
+        );
+      });
+    });
+    if (!eligible.length) continue;
+    const [linked, tickets] = await Promise.all([
       group.taskId
         ? connection.query
             .selectFrom('ticketTaskLinks')
             .select('ticketId')
             .where('taskId', '=', group.taskId)
+            .where('ticketId', 'in', eligible)
             .execute()
         : Promise.resolve([]),
       connection.query
-        .selectFrom('supportAgentSuggestions')
-        .select('ticketId')
-        .where('action', '=', 'linkTask' satisfies AgentAction)
-        .where('status', 'in', ['pending', 'rejected'])
-        .where('ticketId', 'in', [...group.ticketIds])
-        .execute(),
-      connection.query
         .selectFrom('tickets')
         .select(['id', 'companyId'])
-        .where('id', 'in', [...group.ticketIds])
+        .where('id', 'in', eligible)
         .execute(),
     ]);
-    const skip = new Set([
-      ...linked.map((row) => str(row.ticketId)),
-      ...asked.map((row) => str(row.ticketId)),
-    ]);
+    const skip = new Set(linked.map((row) => str(row.ticketId)));
     const members = tickets.filter((row) => !skip.has(str(row.id)));
     const companies = new Set(members.map((row) => str(row.companyId)));
     if (!members.length || (!group.taskId && companies.size < 2)) continue;
@@ -962,16 +1042,18 @@ export async function writeGroupingOutcome(
         theme: group.theme,
         reason: group.reason,
         taskId: group.taskId,
+        confidence: group.confidence,
         createdAt: now,
       })
       .execute();
-    for (const member of members)
+    for (const member of members) {
+      const ticketId = str(member.id);
       await connection.query
         .insertInto('supportAgentSuggestions')
         .values({
           id: sortableId(),
           runId,
-          ticketId: str(member.id),
+          ticketId,
           action: 'linkTask' satisfies AgentAction,
           value: groupId,
           reason: group.reason,
@@ -979,6 +1061,8 @@ export async function writeGroupingOutcome(
           createdAt: now,
         })
         .execute();
+      pending.add(ticketId);
+    }
     written += 1;
   }
   return written;

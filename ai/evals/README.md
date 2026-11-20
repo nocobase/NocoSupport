@@ -12,6 +12,7 @@ pnpm nocobase app eval-brief --runs 3 --model service/model
 pnpm nocobase app eval-reply-draft --runs 3 --model service/model --json
 pnpm nocobase app eval-assistant --runs 3 --model service/model --json
 pnpm nocobase app eval-follow-up --runs 3 --model service/model
+pnpm nocobase app eval-grouping --runs 3 --model service/model
 ```
 
 Redirect stdout and stderr to separate files, and retain each exit code. A missing model or failed startup is **unverified**, with no quality score. Do not replace it with fake-model test results. The CLI starts the application's providers, workers and schedules just as the existing eval commands do; run it in the authorized evaluation installation.
@@ -21,6 +22,8 @@ Keep the same JSON case files and record their SHA-256 hashes, the source commit
 Each set freezes `languages.workingLanguage` and `languages.customerLanguage`; follow-up cases also name their own customer language for mixed-language conversations. Installation language settings do not alter these inputs. The five queued-skill evals use `agentRequestSystem`, the exact final assembly used by `SupportAgentService`, with unchanged wording and precedence. The assistant follows its separate registered OnlineAgent scope; it receives no queued-service language suffix, and each fixed colleague instruction requests English. No supplementary background is added before the real baseline exists.
 
 Every case runs three times. `passOnce` is the fraction of attempts that pass; `passAll` is the fraction of cases passing all attempts. The default gate requires 80% of cases to pass every attempt. Retain failures without weakening expectations or lowering the gate to obtain a passing baseline.
+
+Grouping checks which tickets are grouped, which are kept apart, and which existing task fits, including a completed task. The confidence cases require a certain match for the same error and accept either an uncertain match or no group when the evidence is weaker.
 
 Every command returns `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. The customer reply, grouping, weekly insight and reply review commands keep their own requests and judgments; their `EVAL_BELOW_GATE` details also keep `percent` beside the report.
 
