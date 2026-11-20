@@ -348,6 +348,7 @@ test('personal data in a draft for outside the team is found: contact, company, 
   const plain: [string, string][] = [
     ['Will Smith', 'The export will fail when the file is large.'],
     ['Mark Grant', 'Mark the record as read, then grant access.'],
+    ['Mark Grant', 'Please mark the record, then mark.'],
     ['Will', 'Will the export fail with a large file?'],
     ['单伟', '订单总数与导出文件里的总数不一致。'],
     ['关晓', '相关经理审批后流程卡住。'],
@@ -366,6 +367,11 @@ test('personal data in a draft for outside the team is found: contact, company, 
     ['关晓', '请联系关女士确认', '关女士'],
     ['周明', '昨天周先生来电说导出失败', '周先生'],
     ['王', '王先生反馈导出失败', '王先生'],
+    // Written in other case in a signature, and a sure title after a surname wherever it stands.
+    ['Mark Grant', 'Thanks,\nmark', 'mark'],
+    ['Dana Whitfield', 'Regards, dana', 'dana'],
+    ['王', '由于王先生反馈导出失败', '王先生'],
+    ['王伟', '昨天的工单里王女士提到导出超时', '王女士'],
   ];
   for (const [contactName, sentence, words] of named) {
     expect(personalDataIn(sentence, { contactName })).toEqual(['contactName']);
@@ -379,7 +385,13 @@ test('personal data in a draft for outside the team is found: contact, company, 
     'Order 1234-5678-9012 exports empty.',
   ])
     expect(personalDataIn(text, {})).toEqual([]);
-  for (const text of ['tel 0755-1234-5678', 'tel 021 6234 5678'])
+  for (const text of [
+    'tel 0755-1234-5678',
+    'tel 021 6234 5678',
+    'tel 03-1234-5678',
+    'tel 021-62345678',
+    '号码 21-6234-5678',
+  ])
     expect(personalDataIn(text, {})).toEqual(['phone']);
   expect(
     personalMatchesIn('call +1 415 555 0142 now', {}).get('phone'),
@@ -681,4 +693,102 @@ test('a one-character Chinese name with a title is caught in the title and in th
   });
   expect(JSON.stringify(view.messages.at(-1).drafts)).not.toContain('王');
   expect(opened).toHaveLength(openedBefore);
+});
+
+test('a lowercase signature, a surname with a sure title in the middle of a sentence and a two-digit area code are each sent back, and the redraft without them is offered', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, ticket } = await world(
+    app,
+    testApp,
+    'agent',
+    'Mark Grant',
+  );
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        token: TOKEN,
+        defaultRepo: 'noco/app',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  const draft = (title: string, description: string) => ({
+    tool: 'support_draft_task',
+    args: { kind: 'issue', platform: 'github', title, description },
+  });
+  const openedBefore = opened.length;
+  model.script = [
+    draft('Exports time out', 'Exports stop with E504.\n\nThanks,\nmark'),
+    draft('Exports time out', 'Exports stop with E504. Call 03-1234-5678.'),
+    draft(
+      'Mark the record as read, then grant access',
+      'Order 1234-5678-9012 on 2.1.0+20261120 stops with E504.',
+    ),
+    { text: 'Drafted without the customer’s details.' },
+  ];
+  model.requests.length = 0;
+  const view = await ask(agent, ticket.id, 'Draft a GitHub issue for this');
+  for (const request of model.requests.slice(1, 3))
+    expect(JSON.stringify(request.messages.at(-1))).toContain('PERSONAL_DATA');
+  expect(JSON.stringify(model.requests[1]!.messages.at(-1))).toContain('mark');
+  expect(JSON.stringify(model.requests[2]!.messages.at(-1))).toContain(
+    '03-1234-5678',
+  );
+  const [offered, ...more] = view.messages.at(-1).drafts;
+  expect(more).toEqual([]);
+  expect(offered).toEqual({
+    kind: 'issue',
+    platform: 'github',
+    title: 'Mark the record as read, then grant access',
+    description: `Order 1234-5678-9012 on 2.1.0+20261120 stops with E504.\n\nSupport ticket: #${ticket.number}`,
+  });
+  expect(JSON.stringify(view)).not.toContain('matched');
+  expect(JSON.stringify(view)).not.toContain('03-1234-5678');
+  expect(opened).toHaveLength(openedBefore);
+});
+
+test('a surname with a title in the middle of a sentence is sent back with the words found', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, ticket } = await world(app, testApp, 'agent', '王');
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub', {
+        token: TOKEN,
+        defaultRepo: 'noco/app',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  model.script = [
+    {
+      tool: 'support_draft_task',
+      args: {
+        kind: 'issue',
+        platform: 'github',
+        title: '导出大表超时',
+        description: '由于王先生反馈导出失败，导出 40 万行报 E504。',
+      },
+    },
+    {
+      tool: 'support_draft_task',
+      args: {
+        kind: 'issue',
+        platform: 'github',
+        title: '导出大表超时',
+        description: '导出 40 万行报 E504。',
+      },
+    },
+    { text: '已起草。' },
+  ];
+  model.requests.length = 0;
+  const view = await ask(agent, ticket.id, '为这张工单起草一个 GitHub Issue');
+  const answer = JSON.stringify(model.requests[1]!.messages.at(-1));
+  expect(answer).toContain('PERSONAL_DATA');
+  expect(answer).toContain('王先生');
+  expect(JSON.stringify(view)).not.toContain('王先生');
+  expect(view.messages.at(-1).drafts).toHaveLength(1);
 });

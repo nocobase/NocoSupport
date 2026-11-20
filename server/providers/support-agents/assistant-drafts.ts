@@ -43,11 +43,11 @@ export type PersonalData = 'contactName' | 'email' | 'phone' | 'company';
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
 // An international number (the plus not inside a build number such as 2.1.0+20261120), a Chinese mobile, an area code
-// in brackets, or groups of digits as a phone number is written: three-three-four, or a Chinese landline starting with
-// the 0 of its area code. Not a version, a date, a ticket or order number such as 1234-5678-9012, or an error code,
+// in brackets, or groups of digits as a phone number is written: three-three-four, two-digit area code (03-1234-5678), or a landline
+// starting with the 0 of its area code. Not a version, a date, a ticket or order number such as 1234-5678-9012, or an error code,
 // which a draft needs to keep. Within one line.
 const PHONE =
-  /(?<![\p{L}\p{N}.])\+\d[\d \t().-]{6,}\d|\b1[3-9]\d{9}\b|\(\d{2,4}\)[ \t.-]?\d{3,4}[ \t.-]?\d{3,4}\b|\b\d{3}[ \t.-]\d{3}[ \t.-]\d{4}\b|\b0\d{2,3}[ \t.-]\d{3,4}[ \t.-]\d{3,4}\b|\b0\d{2,3}-\d{7,8}\b/u;
+  /(?<![\p{L}\p{N}.])\+\d[\d \t().-]{6,}\d|\b1[3-9]\d{9}\b|\(\d{2,4}\)[ \t.-]?\d{3,4}[ \t.-]?\d{3,4}\b|\b\d{3}[ \t.-]\d{3}[ \t.-]\d{4}\b|\b\d{2}[ \t.-]\d{3,4}[ \t.-]\d{4}\b|\b0\d{2,3}[ \t.-]\d{3,4}[ \t.-]\d{3,4}\b|\b0\d{1,3}-\d{7,8}\b/u;
 const VERSIONISH = /^\d+(?:\.\d+)+$/u;
 
 const str = (value: unknown): string =>
@@ -62,9 +62,10 @@ const escape = (value: string): string =>
 
 // How Chinese refers to someone by surname: a title after it, or a verb of telling right after it. The surname must
 // start the text or follow something that is not a character (a space, a mark), or one of the words that lead into a
-// person ("客户王先生", "请联系王女士"), so that "相关经理", "每周总结" and "提高总体" are not taken for a person.
-const TITLE_AFTER =
-  '(?:先生|女士|小姐|老师|总(?![数结体计和量额价览])|经理|主任|工程师|同学|师傅|老板|姐|哥)';
+// person ("客户王先生", "请联系王女士"), so that "相关经理", "每周总结" and "提高总体" are not taken for a person. A title
+// that is hardly ever part of another word ("王先生") is a person wherever it stands.
+const SURE_TITLE = '(?:先生|女士|小姐|老师|同学|师傅|老板|工程师)';
+const TITLE_AFTER = '(?:总(?![数结体计和量额价览])|经理|主任|姐|哥)';
 const TELLS_AFTER =
   '(?:反馈|反映|表示|提到|报告|说|称|来电|致电|询问|咨询|留言|发现|遇到)';
 const LEAD_IN =
@@ -72,6 +73,10 @@ const LEAD_IN =
 // After an English name at the start of a sentence, what says it is a person and not a word: it is alone, or it is told.
 const ENGLISH_TELLS =
   /^\s+(?:said|says|reported|reports|wrote|writes|asked|asks|called|calls|emailed|mentioned|noted|confirmed|replied|reached|contacted|from)\b/iu;
+
+// What comes before a name in a signature or a greeting.
+const SIGN_OFF =
+  /(?<!\p{L})(?:thanks|thank you|regards|cheers|best|sincerely|hi|hello|dear|from|by|\u2014|-)[ \t]*,?[ \t]*$/iu;
 
 /**
  * Where `text` names `name`, as the words it wrote; `null` when it does not.
@@ -91,7 +96,7 @@ function nameIn(text: string, name: string, loose = false): string | null {
   if (/^\p{Script=Han}+$/u.test(words)) {
     const surname = escape([...words][0]);
     const called = new RegExp(
-      `(?:${LEAD_IN})${surname}(?:${TITLE_AFTER}|${TELLS_AFTER})`,
+      `${surname}${SURE_TITLE}|(?:${LEAD_IN})${surname}(?:${TITLE_AFTER}|${TELLS_AFTER})`,
       'u',
     ).exec(text);
     if (called) return called[0];
@@ -105,7 +110,7 @@ function nameIn(text: string, name: string, loose = false): string | null {
   const cased = !loose && !several && /\p{Lu}/u.test(words);
   const found = new RegExp(
     `(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`,
-    cased ? 'gu' : 'giu',
+    'giu',
   );
   for (const match of text.matchAll(found)) {
     if (!cased) return match[0];
@@ -113,7 +118,11 @@ function nameIn(text: string, name: string, loose = false): string | null {
     const after = text.slice(match.index + match[0].length);
     const opens = /(?:^|[\n.!?])[ \t]*$/u.test(before);
     const alone = /^[ \t]*(?:[,.;:!?)\]\u2014-]|\n|$)/u.test(after);
-    if (!opens || alone || ENGLISH_TELLS.test(after)) return match[0];
+    // As on record: a name anywhere but opening a sentence, or opening one alone or told.
+    if (match[0] === words)
+      if (!opens || alone || ENGLISH_TELLS.test(after)) return match[0];
+    // Written in other case ("mark"): only where a signature or a greeting puts a name, alone.
+    if (alone && (opens || SIGN_OFF.test(before))) return match[0];
   }
   return null;
 }
