@@ -53,6 +53,24 @@ export class InvalidModelOutput extends Error {
   override readonly name = 'InvalidModelOutput';
 }
 
+/**
+ * The model answered nothing at all. A reasoning model does this when it spends every output token it was allowed on
+ * thinking, so it is told apart from an answer of the wrong shape: the remedy is more room or another model, not a
+ * better prompt. Asking again may do better, since how long it thinks varies.
+ */
+export class NoModelAnswer extends Error {
+  override readonly name = 'NoModelAnswer';
+  readonly code = 'noAnswer';
+}
+
+/**
+ * The output allowed to work that reads many tickets at once (grouping, the weekly insight), thinking included. A
+ * reasoning model thinks long over them: with 4000 on a real week it spent them all and answered nothing, and with
+ * 16000 it did the same over a dozen open tickets and as many tasks, where its thinking alone ran from 9000 to more
+ * than 16000 tokens from one run to the next.
+ */
+export const MOST_OUTPUT_TOKENS_OVER_MANY = 32_000;
+
 const Output = z.object({
   tagIds: z.array(z.string()),
   priority: z.enum(PRIORITIES),

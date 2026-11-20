@@ -568,7 +568,24 @@ it('puts the same problem from other customers to the owner, who links it or tur
     suggestionId: 'g-1',
     theme: 'Export times out',
     reason: 'Both spin, then fail.',
-    others: 2,
+    others: 3,
+    // Those the viewer may see: one already linked to the task, one not. The third is only counted.
+    tickets: [
+      {
+        id: 't-7',
+        number: 7,
+        title: 'Report will not download',
+        company: 'Harbour Freight',
+        linked: true,
+      },
+      {
+        id: 't-9',
+        number: 9,
+        title: 'Export spins forever',
+        company: 'Northwind',
+        linked: false,
+      },
+    ],
     task: { id: 'task-1', number: 12, title: 'Fix export' },
   };
   let decided = false;
@@ -589,14 +606,36 @@ it('puts the same problem from other customers to the owner, who links it or tur
     />,
     { api, grants: {} },
   );
+  expect(await screen.findByText(group.theme)).toBeTruthy();
+  expect(screen.getByText(copy.groupLabel)).toBeTruthy();
+  // The other tickets are named, each a way to open it, so the owner can judge whether it is one problem.
+  const list = within(screen.getByRole('list', { name: copy.groupTickets }));
   expect(
-    await screen.findByText(copy.groupTitle.replace('{{theme}}', group.theme)),
+    list.getAllByRole('link').map((link) => link.getAttribute('href')),
+  ).toEqual(['/tickets/everything/t-7', '/tickets/everything/t-9']);
+  const rows = list.getAllByRole('listitem');
+  expect(rows[0]!.textContent).toContain('#7');
+  expect(rows[0]!.textContent).toContain('Report will not download');
+  expect(rows[0]!.textContent).toContain('Harbour Freight');
+  expect(rows[0]!.textContent).toContain(
+    copy.groupTicketLinked.replace('{{number}}', '12'),
+  );
+  expect(rows[1]!.textContent).not.toContain(
+    copy.groupTicketLinked.replace('{{number}}', '12'),
+  );
+  // One more reports it than is named here.
+  expect(
+    screen.getByText(copy.groupUnlisted_one.replace('{{count}}', '1')),
   ).toBeTruthy();
+  // The task has a row of its own, as the ticket's task list draws one: its number, whether it is done, and a link
+  // to it, so the button stays short.
+  const task = screen.getByRole('link', { name: 'Fix export' });
+  expect(task.getAttribute('href')).toContain('tasks/task-1');
+  expect(task.parentElement!.textContent).toContain('T-12');
+  expect(task.parentElement!.textContent).toContain(enUS.tasks.status.todo);
   await userEvent.setup().click(
     screen.getByRole('button', {
-      name: copy.groupLink
-        .replace('{{number}}', '12')
-        .replace('{{title}}', 'Fix export'),
+      name: copy.groupLink.replace('{{number}}', '12'),
     }),
   );
   await waitFor(() => expect(onAssisted).toHaveBeenCalled());
@@ -611,9 +650,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
   decided = false;
   render(api);
   await screen.findByRole('button', {
-    name: copy.groupLink
-      .replace('{{number}}', '12')
-      .replace('{{title}}', 'Fix export'),
+    name: copy.groupLink.replace('{{number}}', '12'),
   });
   await userEvent
     .setup()
@@ -630,9 +667,10 @@ it('puts the same problem from other customers to the owner, who links it or tur
   expect(
     await screen.findByRole('button', { name: copy.groupCreate }),
   ).toBeTruthy();
+  expect(screen.getByText(copy.groupNoTask)).toBeTruthy();
   cleanup();
   render(apiFor({ groups: [group] }), { handle: false });
-  await screen.findByText(copy.groupTitle.replace('{{theme}}', group.theme));
+  await screen.findByText(group.theme);
   expect(screen.queryByRole('button', { name: copy.groupReject })).toBeNull();
 });
 

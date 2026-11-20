@@ -356,6 +356,14 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       approvals,
     );
     await deleteWhere(connection, 'approvals', 'id', approvals);
+    // A run over many tickets belongs to none of them: the story's grouping goes by its own id, with the groups it
+    // wrote and what it asked of each ticket's owner.
+    for (const [table, column] of [
+      ['supportAgentGroups', 'runId'],
+      ['supportAgentSuggestions', 'runId'],
+      ['supportAgentRuns', 'id'],
+    ] as const)
+      await deleteWhere(connection, table, column, tracked.supportAgentRuns);
     for (const table of [
       'ticketEntries',
       'ticketNextResponses',

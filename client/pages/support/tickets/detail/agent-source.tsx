@@ -42,7 +42,7 @@ export function AgentSource({
       {text && target ? <span aria-hidden='true'>·</span> : null}
       {target ? (
         <Link
-          className='underline-offset-2 hover:text-primary hover:underline'
+          className='transition-colors hover:text-primary focus-visible:text-primary'
           to={{ pathname: agentProcessPath(target), search: location.search }}
           aria-label={
             text ? `${t('agentSource.view')}: ${text}` : t('agentSource.view')

@@ -32,6 +32,7 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import type { TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
+import { type Group, GroupCard } from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 import type { FollowUpTarget } from './ticket-assistant.js';
@@ -99,20 +100,6 @@ interface Insights {
     readonly item: string;
     readonly amount: number | null;
     readonly summary: string;
-  } | null;
-}
-interface Group {
-  readonly runId?: string;
-  readonly trigger?: string | null;
-  readonly authorizedBy?: Named | null;
-  readonly suggestionId: string;
-  readonly theme: string;
-  readonly reason: string;
-  readonly others: number;
-  readonly task: {
-    readonly id: string;
-    readonly number: number;
-    readonly title: string;
   } | null;
 }
 /** Long enough not to press on the server, short enough that what someone is waiting for appears as it is written. */
@@ -741,47 +728,13 @@ export function TicketAssistantPanel({
             </div>
           ) : null}
           {groups.map((group) => (
-            <div
+            <GroupCard
               key={group.suggestionId}
-              role='note'
-              className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
-            >
-              <p className='font-medium'>
-                {t('ticketAgent.groupTitle', { theme: group.theme })}
-              </p>
-              <p className='text-muted-foreground'>
-                {t('ticketAgent.groupOthers', { count: group.others })}
-                {group.reason ? ` ${group.reason}` : ''}
-              </p>
-              <AgentSource
-                source={group}
-                target={group.runId ? { runId: group.runId } : null}
-              />
-              {ticket.can.handle ? (
-                <div className='flex flex-wrap items-center gap-2'>
-                  <Button
-                    size='xs'
-                    disabled={grouping !== undefined}
-                    onClick={() => void decideGroup(group, true)}
-                  >
-                    {group.task
-                      ? t('ticketAgent.groupLink', {
-                          number: group.task.number,
-                          title: group.task.title,
-                        })
-                      : t('ticketAgent.groupCreate')}
-                  </Button>
-                  <Button
-                    variant='ghost'
-                    size='xs'
-                    disabled={grouping !== undefined}
-                    onClick={() => void decideGroup(group, false)}
-                  >
-                    {t('ticketAgent.groupReject')}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+              group={group}
+              canDecide={ticket.can.handle}
+              busy={grouping !== undefined}
+              onDecide={(accept) => void decideGroup(group, accept)}
+            />
           ))}
         </PanelSection>
       ) : null}

@@ -1032,6 +1032,88 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       { tool: 'read_timeline', status: 'completed', refs: [] },
     ],
   });
+  // One fault three companies reported was found by a grouping run: the two tickets not yet linked to its task each
+  // wait on their owner, and the one already linked is not asked again.
+  const [grouping] = zhCN.groupings!;
+  const groupedId = (key: string) =>
+    listed.body.data.find(
+      (t: Body) =>
+        t.title === zhCN.tickets.find((one) => one.key === key)!.title,
+    ).id as string;
+  const groupTask = zhCN.tasks.find((one) => one.key === grouping.task)!;
+  const asked = await query()
+    .selectFrom('supportAgentSuggestions')
+    .innerJoin(
+      'supportAgentGroups',
+      'supportAgentGroups.id',
+      'supportAgentSuggestions.value',
+    )
+    .select([
+      'supportAgentSuggestions.ticketId as ticketId',
+      'supportAgentSuggestions.status as status',
+      'supportAgentGroups.theme as theme',
+      'supportAgentGroups.runId as runId',
+    ])
+    .where('supportAgentSuggestions.action', '=', 'linkTask')
+    .execute();
+  expect(
+    asked.map((row: Body) => [row.ticketId, row.status, row.theme]).sort(),
+  ).toEqual(
+    ['scheduleTwiceJinhe', 'scheduleTwiceYuelai']
+      .map((key) => [groupedId(key), 'pending', grouping.theme])
+      .sort(),
+  );
+  const waiting = (
+    await send(
+      demoLead,
+      'GET',
+      `/tickets/${groupedId('scheduleTwiceJinhe')}/agentInsights`,
+    )
+  ).body.data.groups;
+  expect(waiting).toMatchObject([
+    {
+      theme: grouping.theme,
+      reason: grouping.reason,
+      // The other ticket asked, and the one already linked to the task, which was not asked and counts all the same.
+      others: 2,
+      // Both are named, by number, the one already linked to the task marked so.
+      tickets: [
+        { id: groupedId('scheduleTwiceLvyuan'), linked: true },
+        { id: groupedId('scheduleTwiceYuelai'), linked: false },
+      ],
+      trigger: 'schedule',
+      task: { title: groupTask.title },
+    },
+  ]);
+  expect(
+    (
+      await send(
+        demoLead,
+        'GET',
+        `/tickets/${groupedId('scheduleTwiceLvyuan')}/agentInsights`,
+      )
+    ).body.data.groups,
+  ).toEqual([]);
+  // The run behind it says what it found and keeps its process, as a real one does.
+  const groupingRun = await query()
+    .selectFrom('supportAgentRuns')
+    .selectAll()
+    .where('id', '=', asked[0]!.runId)
+    .executeTakeFirstOrThrow();
+  expect(groupingRun).toMatchObject({
+    capability: 'grouping',
+    status: 'succeeded',
+    ticketId: null,
+    trigger: 'schedule',
+  });
+  expect(JSON.parse(String(groupingRun.result))).toEqual({
+    groups: [{ theme: grouping.theme, tickets: 3 }],
+    proposed: 1,
+  });
+  expect(JSON.parse(String(groupingRun.trace))).toMatchObject({
+    instruction: { skill: 'ticket-grouping', skillVersion: 'v1' },
+    steps: [{ tool: 'read_open_tickets', status: 'completed' }],
+  });
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(
     demoLead,
@@ -1361,7 +1443,12 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     demo: false,
     connection: { state: 'off' },
   });
-  for (const table of ['supportAgentRuns', 'supportAgentSuggestions'] as const)
+  // The grouping run belongs to no ticket: it goes by its own record, with the group it wrote.
+  for (const table of [
+    'supportAgentRuns',
+    'supportAgentSuggestions',
+    'supportAgentGroups',
+  ] as const)
     expect({
       table,
       rows: await query().selectFrom(table).select('id').execute(),

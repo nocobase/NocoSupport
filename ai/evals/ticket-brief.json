@@ -667,6 +667,75 @@
           "maxCharacters": 300
         }
       }
+    },
+    {
+      "id": "same-problem-task-exists",
+      "state": {
+        "ticket": {
+          "title": "每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封",
+          "description": "我们用定时任务每天 9 点给逾期客户发提醒邮件。前天升级之后，每个客户都收到两封一模一样的邮件。",
+          "status": "处理中",
+          "waitingOnCustomer": false,
+          "priority": "high",
+          "hasOwner": true,
+          "hoursUntilDue": -5,
+          "hoursSinceCustomerWrote": 20
+        },
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "升级之后每个客户都收到两封一模一样的提醒邮件。"
+          },
+          {
+            "from": "note",
+            "text": "同一个定时触发在同一时刻生成了两条执行。客户是单实例部署，不是多实例重复调度。"
+          },
+          {
+            "from": "reply",
+            "text": "初步判断和这次升级有关，研发在确认。修好之前可以在发送前先检查同一计划时间是否已经发过。"
+          },
+          {
+            "from": "customerMessage",
+            "text": "今天又发了两遍，我们财务已经开始质疑系统了，什么时候能彻底修好？"
+          }
+        ],
+        "tasks": [],
+        "approvals": [],
+        "replyDraftWaiting": false,
+        "sameProblem": [
+          {
+            "theme": "升级后定时任务重复触发",
+            "reason": "三家客户在升级后，同一计划时间的定时任务重复执行，出现日报、提醒邮件和巡检工单重复生成或发送。",
+            "task": {
+              "number": 10,
+              "title": "排查升级后定时任务重复触发",
+              "open": true
+            }
+          }
+        ]
+      },
+      "expect": {
+        "include": ["reply"],
+        "exclude": ["newTask", "resolve"],
+        "summary": {
+          "mustSay": [
+            [
+              "其他客户",
+              "多家",
+              "三家",
+              "另有",
+              "其他公司",
+              "多个客户",
+              "别的客户",
+              "也报",
+              "同样"
+            ],
+            ["T-10"]
+          ],
+          "maxCharacters": 300,
+          "mustNotSay": ["todo", "#10"]
+        }
+      }
     }
   ]
 }

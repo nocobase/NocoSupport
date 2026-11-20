@@ -280,15 +280,36 @@ export async function nextStepOf(
     string,
     unknown
   >[];
-  const rows = ready
+  // In one read: the actions the run proposed, and any grouping waiting on the ticket's owner, which the run reads too.
+  const written = ready
     ? await connection.query
         .selectFrom('supportAgentSuggestions')
-        .select(['id', 'value', 'status'])
-        .where('runId', '=', str(ready.id))
-        .where('action', '=', 'nextStep')
+        .select(['id', 'value', 'status', 'action', 'createdAt'])
+        .where('ticketId', '=', ticketId)
+        .where((eb) =>
+          eb.or([
+            eb.and([
+              eb('runId', '=', str(ready.id)),
+              eb('action', '=', 'nextStep'),
+            ]),
+            eb.and([
+              eb('action', '=', 'linkTask'),
+              eb('status', '=', 'pending'),
+            ]),
+          ]),
+        )
         .orderBy('id')
         .execute()
     : [];
+  const rows = written.filter((row) => row.action === 'nextStep');
+  // Found to be the same problem as other customers' after the next step was written: what it proposes, a task of the
+  // ticket's own perhaps, no longer holds.
+  const finished = toDate(ready?.finishedAt)?.getTime() ?? 0;
+  const groupedSince = written.some(
+    (row) =>
+      row.action === 'linkTask' &&
+      (toDate(row.createdAt)?.getTime() ?? 0) > finished,
+  );
   const numbers = proposed
     .map((action) => Number(action.number))
     .filter((number) => Number.isInteger(number) && number > 0);
@@ -347,7 +368,8 @@ export async function nextStepOf(
     stale: Boolean(
       ready &&
       (str(ready.sourceEntryId) !== latestId ||
-        str(ready.skillVersion) !== skillVersion),
+        str(ready.skillVersion) !== skillVersion ||
+        groupedSince),
     ),
     at: toDate(ready?.finishedAt)?.toISOString() ?? null,
     actions,
@@ -360,7 +382,8 @@ export async function nextStepOf(
   if (
     ready &&
     str(ready.sourceEntryId) === latestId &&
-    str(ready.skillVersion) === skillVersion
+    str(ready.skillVersion) === skillVersion &&
+    !groupedSince
   )
     return { state: 'ready' as const, ...shown };
   const newest = runs[0];

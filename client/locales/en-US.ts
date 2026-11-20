@@ -1004,16 +1004,21 @@ const enUS = {
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by an agent',
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
-    groupTitle: 'Same problem: {{theme}}',
-    groupOthers_one:
-      '{{count}} other customer’s ticket reports the same thing.',
+    groupLabel: 'Same problem',
+    groupOthers_one: '{{count}} other customer’s ticket reports the same thing',
     groupOthers_other:
-      '{{count}} other customers’ tickets report the same thing.',
-    groupLink: 'Link to task #{{number}} {{title}}',
+      '{{count}} other customers’ tickets report the same thing',
+    groupTickets: 'The other tickets that report it',
+    groupTicketLinked: 'Linked to T-{{number}}',
+    groupUnlisted_one: '{{count}} more is not listed',
+    groupUnlisted_other: '{{count}} more are not listed',
+    groupTask: 'Its task',
+    groupNoTask: 'No task covers it yet: linking creates one.',
+    groupLink: 'Link to task T-{{number}}',
     groupCreate: 'Create a task and link',
     groupReject: 'Not the same thing',
-    groupLinked: 'Linked to task #{{number}}',
-    groupCreated: 'Created task #{{number}} and linked it',
+    groupLinked: 'Linked to task T-{{number}}',
+    groupCreated: 'Created task T-{{number}} and linked it',
     groupFailed: 'It did not go through. Try again shortly.',
     draftUse: 'Put in the editor',
     draftFailed: 'The draft could not be written. You can try again.',
@@ -1035,8 +1040,10 @@ const enUS = {
     requestStart: 'Start an approval',
     requestDismiss: 'No approval needed',
     followUpApproval: {
-      approved: 'Approval #{{number}} was approved: an agent drafted the reply',
-      rejected: 'Approval #{{number}} was rejected: an agent drafted the reply',
+      approved:
+        'Approval A-{{number}} was approved: an agent drafted the reply',
+      rejected:
+        'Approval A-{{number}} was rejected: an agent drafted the reply',
     },
     sentReply:
       'An agent replied to the customer directly, saying in the reply that AI wrote it.',
@@ -1645,6 +1652,8 @@ const enUS = {
       badResponse: 'The model service answered with something unreadable.',
       aborted: 'The model call timed out.',
       invalidOutput: 'The model did not answer in the required format.',
+      noAnswer:
+        'The model gave no answer. A reasoning model may have spent all its output on thinking; try another model.',
       interrupted: 'Interrupted too many times, so it was given up.',
       unknown: 'The model call failed.',
       agentDisabled: 'The agent was turned off.',

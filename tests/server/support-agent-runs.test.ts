@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { writeGroupingOutcome } from '../../server/support/agent-runs.js';
 import { appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
@@ -303,6 +304,30 @@ test('an unreadable answer is asked again and then told to the owner', async ({
   const notices = await noticesOf(app, ticketId);
   expect(notices).toHaveLength(1);
   expect(notices[0]!.userId).toBe(agent.user.id);
+});
+
+test('a model that answers nothing is told apart from one that answers in the wrong shape, and asked again', async ({
+  app,
+  testApp,
+}) => {
+  const { newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  // As a reasoning model does when it spends all the output it was allowed on thinking.
+  model.answer = { text: '' };
+  await service.drain(later(1));
+  let [run] = await runsOf(app, ticketId);
+  expect(run).toMatchObject({
+    status: 'queued',
+    attempts: 1,
+    failureCode: 'noAnswer',
+  });
+  // How long it thinks varies: the next attempt may answer.
+  model.answer = triageAnswer([]);
+  await service.drain(later(10));
+  [run] = await runsOf(app, ticketId);
+  expect(run).toMatchObject({ status: 'succeeded', attempts: 2 });
 });
 
 test('a refused key ends the run at once and tells whoever turned the agents on, once a day', async ({
@@ -967,6 +992,111 @@ test('the next step reads what an investigation concluded, with what it said not
     ),
   );
   expect(later2.investigation.outdated).toBe(true);
+});
+
+test('a next step reads the same problem other customers report: it offers no task of its own, and is out of date once a grouping arrives after it', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const path = `/tickets/${ticketId}/agentNextStep`;
+  // Before anyone knows others report it: a task of its own is a fair thing to propose.
+  model.answer = briefAnswer('导出超时，需要研发排查。', [
+    { kind: 'newTask', reason: '需要研发排查', title: '排查导出超时' },
+  ]);
+  await send(agent, 'POST', path);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
+      state: 'ready',
+      actions: [{ kind: 'newTask' }],
+    }),
+  );
+
+  // A grouping finds another company reporting the same, and asks this ticket's owner to link it.
+  const other = (
+    await send(lead, 'POST', '/companies', {
+      name: `远洋货运${worlds}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const otherContact = (
+    await send(lead, 'POST', '/contacts', { name: '孟晓', companyId: other.id })
+  ).body.data;
+  const second = (
+    await send(lead, 'POST', '/tickets', {
+      title: '报表下载不了',
+      companyId: other.id,
+      contactId: otherContact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  expect(
+    await writeGroupingOutcome(
+      connection,
+      `g${randomUUID().slice(0, 34)}`,
+      [
+        {
+          theme: '报表导出超时',
+          reason: '两家客户都在报导出时转圈后失败。',
+          ticketIds: [ticketId, second],
+          taskId: null,
+        },
+      ],
+      new Date(),
+    ),
+  ).toBe(1);
+  // The other ticket is named to whoever may open it, read under the same policy as the ticket's own page.
+  expect((await insightsOf(agent, ticketId)).groups).toMatchObject([
+    {
+      theme: '报表导出超时',
+      others: 1,
+      tickets: [{ id: second, title: '报表下载不了', linked: false }],
+    },
+  ]);
+  // Nothing was said on the ticket, yet what it proposes no longer holds.
+  expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
+    state: 'needed',
+    stale: true,
+  });
+
+  model.requests.length = 0;
+  // Whatever the model proposes, a task of the ticket's own is not among what it may.
+  model.answer = briefAnswer('另一家客户也在报导出超时，待一起处理。', [
+    { kind: 'newTask', reason: '不该出现', title: '排查导出超时' },
+    { kind: 'reply', reason: '客户在等答复' },
+  ]);
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: true,
+  });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
+      state: 'ready',
+      stale: false,
+      actions: [{ kind: 'reply', reason: '客户在等答复' }],
+    }),
+  );
+  const sent = JSON.parse(
+    String(
+      (
+        model.requests.at(-1)?.messages as { role: string; content: string }[]
+      ).find((message) => message.role === 'user')?.content,
+    ),
+  );
+  expect(sent.sameProblem).toEqual([
+    {
+      theme: '报表导出超时',
+      reason: '两家客户都在报导出时转圈后失败。',
+      task: null,
+    },
+  ]);
+  expect(sent.actions).not.toContain('newTask');
+  expect(sent.actions).toContain('reply');
 });
 
 test('a next step that failed waits for someone to ask again, and tells no owner', async ({
@@ -2096,6 +2226,16 @@ test('one problem reported by several customers is put to each owner, and the fi
   expect(group).toMatchObject({
     theme: '报表导出超时',
     others: 1,
+    // The other ticket is named, since this person may open it, with its company.
+    tickets: [
+      {
+        id: second,
+        number: await numberOf(second),
+        title: '报表下载不了',
+        company: other.name,
+        linked: false,
+      },
+    ],
     task: null,
   });
   expect((await insightsOf(agent, sameCompany)).groups).toEqual([]);

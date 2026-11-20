@@ -46,6 +46,7 @@ import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
+import { writeGroupingOutcome } from '../agent-runs.js';
 import { type AgentTrace, traceRead } from '../agent-trace.js';
 import { applyTriage } from '../triage-apply.js';
 import {
@@ -66,6 +67,7 @@ import { HELP_SPACE, INTERNAL_SPACE } from '../knowledge-spaces.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
+  DemoGrouping,
   DemoStep,
   DemoTicket,
   DemoTriage,
@@ -82,6 +84,7 @@ import {
   saidInChat,
 } from './im.js';
 import { storeDemoAttachments } from './files.js';
+import { groupingSubject } from '../../providers/support-agents/grouping.js';
 import {
   OPENING,
   writeTranslation,
@@ -572,6 +575,7 @@ export async function importDemo(
       const id = await context.studioConnection!(connection);
       if (id) await track(connection, 'supportStudioApps', [id]);
     });
+  const taskIds = new Map<string, string>();
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -596,6 +600,7 @@ export async function importDemo(
         created,
       );
       await track(connection, 'tasks', [id]);
+      taskIds.set(task.key, id);
       if (task.github || task.linear || task.jira || task.studio)
         await followDemoIssue(connection, context, id, task, created, ownerId);
       for (const note of task.notes)
@@ -629,6 +634,14 @@ export async function importDemo(
           });
       }
     });
+  // After the tickets and the tasks with their links: a grouping asks only the tickets not yet linked to its task.
+  for (const grouping of content.groupings ?? [])
+    await database.transaction((connection) =>
+      recordGrouping(connection, context, grouping, {
+        tickets,
+        tasks: taskIds,
+      }),
+    );
   await context.progress(88);
 
   // The administrator becomes a supervisor before the approvals, which go to them as to one: an approval submitted to
@@ -1943,6 +1956,110 @@ async function recordTriage(
     .set({ result: JSON.stringify({ ...result, applied }) })
     .where('id', '=', runId)
     .execute();
+}
+
+/** The version of the grouping skill the story's grouping followed when it was recorded from a real run. */
+const GROUPING_SKILL_VERSION = 'v1';
+
+/**
+ * A grouping that ran over the open tickets, as a finished run: through the same write a real run's result goes through
+ * (`writeGroupingOutcome`), so a ticket already linked to the group's task is not asked again and the rest each wait
+ * on their owner, on the Agent card. On the word of whoever turned the agents on, as a real run is, and tracked by its
+ * own id since it belongs to no ticket. A real run later leaves these tickets alone: they are already asked.
+ *
+ * It keeps its process as a real run does: the skill it followed and the open tickets and tasks it read, which are
+ * those a run would read now (`groupingSubject`), the story's being among them.
+ */
+async function recordGrouping(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  grouping: DemoGrouping,
+  ids: {
+    readonly tickets: ReadonlyMap<string, string>;
+    readonly tasks: ReadonlyMap<string, string>;
+  },
+): Promise<void> {
+  const ticketIds = grouping.tickets
+    .map((key) => ids.tickets.get(key))
+    .filter((id): id is string => Boolean(id));
+  if (ticketIds.length < 2) return;
+  const taskId = grouping.task ? (ids.tasks.get(grouping.task) ?? null) : null;
+  const at = hoursAgo(context, grouping.hoursAgo);
+  const setting = await readSetting(connection, 'agent');
+  const slash = grouping.model.indexOf('/');
+  const runId = sortableId();
+  const subject = await groupingSubject(connection, context.now);
+  const readTickets = [
+    ...new Set([
+      ...(subject?.tickets.map((ticket) => ticket.id) ?? []),
+      ...ticketIds,
+    ]),
+  ];
+  const readTasks = [
+    ...new Set([
+      ...(subject?.tasks.map((task) => task.id) ?? []),
+      ...(taskId ? [taskId] : []),
+    ]),
+  ];
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'ticket-grouping',
+      skillVersion: GROUPING_SKILL_VERSION,
+      settingVersion: setting.version,
+      backgroundIncluded: Boolean(setting.values.background),
+      inputs: { ticketIds: readTickets, taskIds: readTasks },
+    },
+    steps: [],
+  };
+  traceRead(
+    trace,
+    'read_open_tickets',
+    readTickets.map((id) => ({ type: 'ticket' as const, id })),
+  );
+  const result = {
+    groups: [{ theme: grouping.theme, tickets: ticketIds.length }],
+  };
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'grouping',
+      ticketId: null,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: grouping.model.slice(0, slash),
+      model: grouping.model.slice(slash + 1),
+      skillVersion: GROUPING_SKILL_VERSION,
+      attempts: 1,
+      nextAttemptAt: at,
+      trigger: 'schedule',
+      result: JSON.stringify({ ...result, proposed: 0 }),
+      trace: JSON.stringify(trace),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  const proposed = await writeGroupingOutcome(
+    connection,
+    runId,
+    [
+      {
+        theme: grouping.theme,
+        reason: grouping.reason,
+        ticketIds,
+        taskId,
+      },
+    ],
+    at,
+  );
+  await connection.query
+    .updateTable('supportAgentRuns')
+    .set({ result: JSON.stringify({ ...result, proposed }) })
+    .where('id', '=', runId)
+    .execute();
+  await track(connection, 'supportAgentRuns', [runId]);
 }
 
 /** One step of a ticket's story, written as the entries route and the lifecycle routes write it. */

@@ -83,6 +83,8 @@ import {
 // ticket's ordinary update, so its SLA, timeline and webhooks stay one rule.
 
 const tags = ['Agents'];
+/** How many of a group's other tickets are named on a ticket's page; more than that is a list to open elsewhere. */
+const MOST_GROUP_TICKETS = 5;
 const Id = z.string().min(1).max(36);
 
 const TagView = z.object({
@@ -379,10 +381,35 @@ const Insights = z
           reason: z.string(),
           others: z.number().int().meta({
             description:
-              'How many other tickets the agent found reporting it, whatever their owners decided.',
+              'How many other tickets report it: those the agent asked, whatever their owners decided, and those already linked to the task it named.',
           }),
+          tickets: z
+            .array(
+              z.object({
+                id: z.string(),
+                number: z.number(),
+                title: z.string(),
+                company: z.string().nullable(),
+                linked: z.boolean().meta({
+                  description: 'Already linked to the task the group names.',
+                }),
+              }),
+            )
+            .meta({
+              description:
+                'Those of the other tickets the viewer may see, by number, five at most; the rest are only counted in `others`.',
+            }),
           task: z
-            .object({ id: z.string(), number: z.number(), title: z.string() })
+            .object({
+              id: z.string(),
+              number: z.number(),
+              title: z.string(),
+              done: z.boolean(),
+              external: z.boolean().meta({
+                description:
+                  'Whether it follows an issue on another platform, which is what completes it.',
+              }),
+            })
             .nullable()
             .meta({
               description:
@@ -417,8 +444,11 @@ export function agentRunRoutes(
   const routes = new Hono<SupportEnv>();
   const root = () => database.connection();
 
-  /** The groupings waiting on a ticket, each with its task and how many other tickets share it. */
-  const groupsWaitingOn = async (ticketId: string) => {
+  /**
+   * The groupings waiting on a ticket, each with its task and the other tickets that share it: those the viewer may
+   * see are named, so they can judge whether it is one problem, and the rest are only counted.
+   */
+  const groupsWaitingOn = async (c: Context<SupportEnv>, ticketId: string) => {
     const waiting = await root()
       .query.selectFrom('supportAgentSuggestions')
       .innerJoin(
@@ -449,10 +479,13 @@ export function agentRunRoutes(
       .orderBy('supportAgentSuggestions.id')
       .execute();
     if (!waiting.length) return [];
-    const [members, tasks] = await Promise.all([
+    const taskIds = [
+      ...new Set(waiting.map((row) => str(row.taskId)).filter(Boolean)),
+    ];
+    const [members, linked, tasks] = await Promise.all([
       root()
         .query.selectFrom('supportAgentSuggestions')
-        .select('value')
+        .select(['value', 'ticketId'])
         .where('action', '=', 'linkTask')
         .where(
           'value',
@@ -460,15 +493,70 @@ export function agentRunRoutes(
           waiting.map((row) => str(row.groupId)),
         )
         .execute(),
+      // A ticket already linked to the group's task was not asked, so it has no suggestion: it reports the same
+      // problem all the same, and counts among the others.
+      taskIds.length
+        ? root()
+            .query.selectFrom('ticketTaskLinks')
+            .select(['taskId', 'ticketId'])
+            .where('taskId', 'in', taskIds)
+            .execute()
+        : Promise.resolve([]),
       byIds(
         root(),
         'tasks',
-        ['id', 'number', 'title'],
+        ['id', 'number', 'title', 'status', 'externalPlatform'],
         waiting.map((row) => row.taskId).filter(Boolean),
       ),
     ]);
+    const othersOf = (row: (typeof waiting)[number]) => {
+      const others = new Set([
+        ...members
+          .filter((member) => member.value === row.groupId)
+          .map((member) => str(member.ticketId)),
+        ...linked
+          .filter((link) => row.taskId && link.taskId === row.taskId)
+          .map((link) => str(link.ticketId)),
+      ]);
+      others.delete(ticketId);
+      return others;
+    };
+    // Only what this person may open is named: a ticket's existence is no more theirs to learn here than anywhere.
+    const otherIds = [...new Set(waiting.flatMap((row) => [...othersOf(row)]))];
+    const policy = otherIds.length
+      ? await ticketPolicy(c.get('authz'), 'view')
+      : null;
+    const seen = policy
+      ? ((await root()
+          .repository('tickets')
+          .withPolicy(policy)
+          .findMany({
+            filter: (f) => f.or(otherIds.map((id) => f.string('id').eq(id))),
+          })) as readonly Record<string, unknown>[])
+      : [];
+    const companies = await byIds(
+      root(),
+      'companies',
+      ['id', 'name'],
+      seen.map((ticket) => ticket.companyId).filter(Boolean),
+    );
+    const visible = new Map(seen.map((ticket) => [str(ticket.id), ticket]));
+    const linkedTo = (taskId: unknown) =>
+      new Set(
+        linked
+          .filter((link) => taskId && link.taskId === taskId)
+          .map((link) => str(link.ticketId)),
+      );
     return waiting.map((row) => {
       const task = tasks.get(str(row.taskId));
+      const others = othersOf(row);
+      const alreadyLinked = linkedTo(row.taskId);
+      const named = [...others]
+        .flatMap((id) => {
+          const ticket = visible.get(id);
+          return ticket ? [ticket] : [];
+        })
+        .sort((a, b) => Number(a.number) - Number(b.number));
       return {
         suggestionId: str(row.suggestionId),
         runId: str(row.runId),
@@ -478,13 +566,21 @@ export function agentRunRoutes(
           : null,
         theme: str(row.theme),
         reason: str(row.reason),
-        others:
-          members.filter((member) => member.value === row.groupId).length - 1,
+        others: others.size,
+        tickets: named.slice(0, MOST_GROUP_TICKETS).map((ticket) => ({
+          id: str(ticket.id),
+          number: Number(ticket.number),
+          title: str(ticket.title),
+          company: str(companies.get(str(ticket.companyId))?.name) || null,
+          linked: alreadyLinked.has(str(ticket.id)),
+        })),
         task: task
           ? {
               id: str(task.id),
               number: Number(task.number),
               title: str(task.title),
+              done: task.status === 'done',
+              external: Boolean(task.externalPlatform),
             }
           : null,
       };
@@ -1145,7 +1241,7 @@ export function agentRunRoutes(
             .orderBy('supportAgentSuggestions.id', 'desc')
             .executeTakeFirst()
         : undefined;
-      const groups = await groupsWaitingOn(ticketId);
+      const groups = await groupsWaitingOn(c, ticketId);
       const asked = await root()
         .query.selectFrom('supportAgentSuggestions')
         .select(['id', 'runId', 'value', 'reason'])

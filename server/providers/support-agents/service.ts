@@ -129,6 +129,8 @@ import {
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   InvalidModelOutput,
+  MOST_OUTPUT_TOKENS_OVER_MANY,
+  NoModelAnswer,
   heldToChoice,
   parseTriage,
   triagePrompt,
@@ -149,8 +151,9 @@ const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
 /** Roomy, because a reasoning model spends these on thinking before it says anything. */
 const MOST_OUTPUT_TOKENS = 4000;
 /**
- * Work that reads many tickets at once: a reasoning model thinks for longer over them, and with 4000 tokens on a real
- * week it was found to spend them all and answer nothing, and to take over 90 seconds with more. Within the lease.
+ * Work that reads many tickets at once: a reasoning model thinks for longer over them, so it is allowed more output
+ * (`MOST_OUTPUT_TOKENS_OVER_MANY`) and more time, which it was found to need: over 90 seconds for 16000 tokens. Within
+ * the lease.
  */
 const OVER_MANY_TICKETS = new Set(['grouping', 'insight']);
 /** A reply could not be translated, with the failure's code. */
@@ -161,7 +164,6 @@ export class ReplyTranslationFailed extends Error {
   }
 }
 
-export const MOST_OUTPUT_TOKENS_OVER_MANY = 16_000;
 const MODEL_TIMEOUT_OVER_MANY_MS = 4 * 60_000;
 
 /** Failures of the installation rather than of a ticket, which asking again or telling each owner would not help. */
@@ -434,6 +436,8 @@ export class SupportAgentService {
               signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
             }),
       });
+      // Nothing to parse: said as such, since an answer of the wrong shape is a different fault with a different remedy.
+      if (!text.trim()) throw new NoModelAnswer();
       await this.root().transaction((tx) => finish!(tx, text));
       if (run.capability === 'reply') await this.submitMail(str(run.ticketId));
     } catch (error) {

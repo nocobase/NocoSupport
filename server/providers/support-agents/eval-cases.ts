@@ -28,6 +28,7 @@ import { groupingRequest, parseGrouping } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
 import { parseReview, reviewRequest } from './review.js';
 import { readSkill, type ShippedSkill, type Skill } from './skills.js';
+import { MOST_OUTPUT_TOKENS_OVER_MANY } from './triage.js';
 
 type Gateway = Agents['models']['gateway'];
 export interface CaseAttempt {
@@ -198,7 +199,7 @@ export const groupingEval = defineCaseEval<{
       model,
       source: 'nocosupport.eval',
       // As the run asks: the work reads many tickets at once.
-      maxOutputTokens: 16_000,
+      maxOutputTokens: MOST_OUTPUT_TOKENS_OVER_MANY,
     });
     return judgeGrouping(
       parseGrouping(text, subject).map((group) => ({
@@ -234,7 +235,7 @@ export const insightEval = defineCaseEval<{
       model,
       source: 'nocosupport.eval',
       // As the run asks: the work reads many tickets at once.
-      maxOutputTokens: 16_000,
+      maxOutputTokens: MOST_OUTPUT_TOKENS_OVER_MANY,
     });
     return judgeGrouping(
       parseThemes(text, shown).map((theme) => ({

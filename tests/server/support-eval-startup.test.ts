@@ -378,7 +378,7 @@ test('probe records the five fixture sets, the separate investigation set and ac
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(77);
+  ).toBe(78);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -402,13 +402,13 @@ test('run reuses the five fixture evaluators and the separate investigation eval
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(77);
+  expect(deps.generate).toHaveBeenCalledTimes(78);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
   ).toHaveLength(6);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(77);
+  ).toHaveLength(78);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',

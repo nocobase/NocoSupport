@@ -5406,6 +5406,24 @@ const content: DemoContent = {
   // from NocoBase 2, resale, offline delivery) in the help space, as the website and the license state them; the
   // team's runbooks and rules in the internal one. How-tos are answered from the documentation (`sources` below), and
   // nothing covers connecting a Kingdee ERP, which is the gap. Anything the website does not state says it decides.
+  // What a real run of the shipped grouping skill found among these open tickets (deepseek-flash, 2026-11-16): the
+  // three companies' scheduled workflows firing twice are one fault, already a task. The ticket linked to that task is
+  // not asked again, so the owners of the other two are.
+  groupings: [
+    {
+      hoursAgo: 29.5,
+      theme: 'Core 升级后定时任务重复触发',
+      reason:
+        '三家客户在升级 Core 后，同一计划时间的定时任务重复执行，出现营业日报、逾期提醒邮件和巡检工单重复生成或发送。',
+      tickets: [
+        'scheduleTwiceJinhe',
+        'scheduleTwiceLvyuan',
+        'scheduleTwiceYuelai',
+      ],
+      task: 'scheduleFix',
+      model: 'deepseek/deepseek-flash',
+    },
+  ],
   articles: [
     {
       key: 'editions',

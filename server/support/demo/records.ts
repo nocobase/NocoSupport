@@ -59,6 +59,8 @@ export const DEMO_COLLECTIONS = [
   // External document sources the import added (one already there is used as it is): removal stops a sync and
   // removes them as the External documents page does.
   'supportKnowledgeSources',
+  // A grouping run the story records: it belongs to no ticket, so it is found here, with the groups it wrote.
+  'supportAgentRuns',
 ] as const;
 export type DemoCollection = (typeof DEMO_COLLECTIONS)[number];
 

@@ -18,6 +18,8 @@ Leave out what was tried along the way unless it decides what is waiting. A coll
 
 Entries from `settled` are what happened elsewhere for this ticket: a linked task done or reopened, with its last notes, and an approval submitted or decided, with the decision's comment. They change where it stands as much as anything said: when a task was done or an approval decided after the last message, what is waiting is what it leaves, such as the customer upgrading to a fixed version or the refund being paid.
 
+Write a task as `T-` and its number (`T-10`) and an approval as `A-` and its number, as the pages show them. `#` is how tickets are numbered, so a task written `#10` reads as a ticket.
+
 Say only what the ticket says. When something is unknown, leave it out rather than guessing. Do not give advice in the summary, and do not repeat the customer's or colleague's names unless it matters who said what.
 
 ## What to propose
@@ -40,6 +42,14 @@ Choose at most three actions from the list you are given, in the order to do the
 - Let the summary and the actions agree with what it found. When its note suggests what to do next, propose the actions that carry that out, in its order.
 - Never propose what `avoid` says not to do. When it says not to ask the customer again for something, do not propose `askInfo` for it.
 - When it is `outdated`, more was said after its note. What was said since comes first; what it found still holds where nothing said since contradicts it.
+
+## When other customers report the same problem
+
+`sameProblem` is a problem this ticket shares with other customers' tickets: its `theme`, what they have in common (`reason`), and the `task` that covers it, or none when one is still to be created for all of them. The ticket's owner is already asked to link this ticket to that task, in the same panel, under what you write.
+
+- Say in the summary that other customers report the same problem, and name the task when there is one (`T-` and its number), saying in plain words whether it is still open.
+- Do not propose a task of the ticket's own for that problem. Linking is decided where the owner is asked, so it is not yours to propose either, and neither is `followTask` for that task: this ticket is not linked to it until its owner says so.
+- Propose what this customer still needs meanwhile. When their last message asks something and nobody has answered, that is `reply`: they are owed an answer whatever the task's state.
 
 ## The reason
 

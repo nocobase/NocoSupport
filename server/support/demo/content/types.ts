@@ -200,6 +200,25 @@ export interface DemoTicket {
   readonly triages?: readonly DemoTriage[];
 }
 
+/**
+ * What a grouping run found among the story's open tickets: one problem reported by several companies, put to each
+ * ticket's owner to link to one task. Recorded from a real run of the shipped skill, so the story shows it without
+ * waiting for a model to find it again.
+ */
+export interface DemoGrouping {
+  /** Hours before the import that the run finished. */
+  readonly hoursAgo: number;
+  /** The problem's name, as a task's title. */
+  readonly theme: string;
+  readonly reason: string;
+  /** The tickets it grouped, by key. One already linked to the task is not asked again, as after a real run. */
+  readonly tickets: readonly string[];
+  /** The open task it named for the problem, by key; null when it named none. */
+  readonly task: string | null;
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+}
+
 export interface DemoTriage {
   /** Hours after the ticket was created. */
   readonly at: number;
@@ -423,6 +442,8 @@ export interface DemoContent {
   readonly terms: readonly DemoTerm[];
   readonly tickets: readonly DemoTicket[];
   readonly tasks: readonly DemoTask[];
+  /** The same problem from several companies, as a grouping run found it. */
+  readonly groupings?: readonly DemoGrouping[];
   readonly approvals: readonly DemoApproval[];
   readonly articles: readonly DemoArticle[];
   readonly sources: readonly DemoSource[];
