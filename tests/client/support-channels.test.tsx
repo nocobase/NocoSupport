@@ -9,7 +9,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import ChannelsPage from '../../client/pages/support/channels/index.js';
+import ConnectionsPage from '../../client/pages/support/connections/index.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -142,10 +142,10 @@ async function setup(
   });
   await renderSupport(
     <Routes>
-      <Route path='/settings/channels' element={<ChannelsPage />} />
+      <Route path='/settings/connections' element={<ConnectionsPage />} />
       <Route path='*' element={null} />
     </Routes>,
-    { route: '/settings/channels', grants, api },
+    { route: '/settings/connections', grants, api },
   );
   return api;
 }
@@ -536,17 +536,17 @@ it('declares the channels as the one level of its trail, under System settings',
   await renderSupport(
     <PageBreadcrumbProvider>
       <Trail />
-      <ChannelsPage />
+      <ConnectionsPage />
     </PageBreadcrumbProvider>,
     {
-      route: '/settings/channels',
+      route: '/settings/connections',
       grants: both,
       api: () => ({ data: [] }),
     },
   );
   await waitFor(() =>
     expect(screen.getByTestId('trail').textContent).toBe(
-      `${enUS.settings.title} / ${enUS.navigation.channels}`,
+      `${enUS.settings.title} / ${enUS.navigation.connections}`,
     ),
   );
 });

@@ -38,7 +38,7 @@ Files go through the same three routes of `integration.ts`, with the same key. A
 
 A source appears in `TICKET_SOURCES` in `server/support/values.ts`, `server/support/assignment.ts`, `client/pages/support/tickets/types.ts` and `client/pages/support/assignment-rules/types.ts`, in `CHANNEL_ICONS` in `channel.tsx`, and in both `source` groups of the locale files. Then decide whether a reply reaches the customer on that channel (`api`, `feishu`, `slack` and `whatsapp` always do): the composer's `canReply`, the timeline's `withCustomer` and its "logged reply" label, and `responds` in the entries route all ask this question.
 
-A source with something to set up also gets a row on the Channels overview, `client/pages/support/channels/index.tsx`, and its page goes under the `supportChannels` route group, keeping its own address and permission.
+A source with something to set up also gets a card in the Ticket channels group of the Connections page (`ChannelsSection` in `client/pages/support/channels/index.tsx`, with its read permission in `client/pages/support/connections/access.ts`), and its page goes under the `supportConnections` route group, keeping its own address and permission.
 
 ## Webhooks
 

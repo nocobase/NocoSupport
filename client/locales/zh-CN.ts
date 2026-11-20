@@ -140,7 +140,7 @@ const zhCN: AppResource = {
       token:
         '在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}里点“Generate new token”：Resource owner 选仓库所属的用户或组织，Repository access 选“Only select repositories”并选好仓库。',
       permissions:
-        '在 Repository permissions 里把 Issues 设为 Read and write；任务要跟随 PR 的话，再把 Pull requests 设为 Read-only。',
+        '在 Repository permissions 里把 Issues 设为 Read and write；任务要跟随 PR 的话，再把 Pull requests 设为 Read-only；要让 Agent 读发布说明、提交和代码，再把 Contents 设为 Read-only。',
       organization: '组织的仓库可能要等组织管理员批准这个令牌后才能用。',
       save: '把令牌填到下面，保存，再选新建 Issue 的默认仓库。',
     },
@@ -381,8 +381,18 @@ const zhCN: AppResource = {
   github: {
     title: 'GitHub',
     description:
-      '任务可以在 GitHub 上新建 Issue，或跟随已有的 Issue 或 PR：标题、描述和状态以它为准，它关闭后会通知关联工单的负责人。',
+      '一个连接，两个用途。任务可以在 GitHub 上新建 Issue，或跟随已有的 Issue 或 PR：标题、描述和状态以它为准，它关闭后会通知关联工单的负责人。工单助手和自动调查也通过它读选定仓库里的 Issue、PR、发布说明和代码。',
     connection: '连接',
+    purposes: {
+      tasks: {
+        title: '任务',
+        hint: '任务在 GitHub 上新建或跟随 Issue 和 PR。令牌需要 Issues 读写；要跟随 PR，再加 Pull requests 只读。',
+      },
+      agentRead: {
+        title: 'Agent 读取',
+        hint: '只读，不会写入 GitHub。令牌需要 Issues 和 Pull requests 只读；要读发布说明、提交和代码，再加 Contents 只读。',
+      },
+    },
     token: '令牌',
     tokenRequired: '请输入令牌。',
     tokenSaved: '已保存，留空则不变。',
@@ -2206,6 +2216,38 @@ const zhCN: AppResource = {
       summary: '账号 {{name}}。',
     },
   },
+  connections: {
+    description: '支持系统和外部系统之间的所有连接，按用途分组。',
+    groups: {
+      channels: {
+        title: '工单渠道',
+        description: '客户可以从这些地方提交工单。',
+      },
+      tasks: {
+        title: '任务',
+        description:
+          '任务在这些系统里新建或跟随事项：那边完成了，任务也随之完成。',
+      },
+      agentRead: {
+        title: 'Agent 读取',
+        description: '工单助手和自动调查可以从这些地方读资料。只读，不会写入。',
+      },
+    },
+    agentRead: {
+      github: {
+        description: '读选定仓库里的 Issue、PR、发布说明和代码。',
+        repos_one: '{{count}} 个仓库',
+        repos_other: '{{count}} 个仓库',
+        none: '未选仓库',
+      },
+      documents: {
+        description: '把其他网站的页面读进来，Agent 回答时会用到并引用。',
+        sources_one: '{{count}} 个来源',
+        sources_other: '{{count}} 个来源',
+        none: '未添加',
+      },
+    },
+  },
   channels: {
     description: '客户可以从这些地方提交工单。',
     status: {
@@ -2285,6 +2327,7 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     channels: '渠道',
+    connections: '连接',
     feishuGroups: '飞书 / Lark',
     slackGroups: 'Slack',
     discordGroups: 'Discord',
@@ -2344,6 +2387,8 @@ const zhCN: AppResource = {
       workflows: '工单、任务和审批的工作流，以及每次运行记录。',
       attachments: '允许上传哪些文件，以及已上传的所有文件。',
       channels: '客户提交工单的方式：邮件、聊天应用、网页表单、API 等。',
+      connections:
+        '支持系统和外部系统之间的连接：工单渠道、任务跟进的系统，以及 Agent 读取的资料。',
       integrations:
         '连接 GitHub、Linear、Jira 等工具，在任务里新建或跟进其中的事项。',
       helpCenter: '把公开知识空间开放为任何人可读的帮助中心，以及它的地址。',

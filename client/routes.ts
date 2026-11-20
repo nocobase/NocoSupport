@@ -1,5 +1,4 @@
 import {
-  Blocks,
   BookOpenText,
   Bot,
   Building2,
@@ -1164,26 +1163,27 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // One entry for where a ticket can come from (.agents/rules/shell.md): the overview at /settings/channels, and the
-    // pages of the channels that have settings, which keep their addresses and their permissions.
+    // One entry for everything that joins the support system to another one (.agents/rules/shell.md): the overview at
+    // /settings/connections, grouped by what a connection is for, and below it the pages of the channels tickets come
+    // from and of the systems whose items tasks follow, which keep their names, addresses and permissions.
     parent: 'settingsBusiness',
-    name: 'supportChannels',
+    name: 'supportConnections',
     navigation: {
-      title: 'navigation.channels',
-      description: 'navigation.descriptions.channels',
+      title: 'navigation.connections',
+      description: 'navigation.descriptions.connections',
       icon: Waypoints,
     },
-    breadcrumb: { title: 'navigation.channels' },
+    breadcrumb: { title: 'navigation.connections' },
     children: [
       {
-        // Asks for no permission of its own: it shows the channels the viewer may read, and the menu leaves it out for
-        // one who may read none (`overviewGroupNavigation`).
-        name: 'supportChannelsOverview',
-        path: '/channels',
+        // Asks for no permission of its own: it shows the connections the viewer may read, and the menu leaves it out
+        // for one who may read none (`overviewGroupNavigation`).
+        name: 'supportConnectionsOverview',
+        path: '/connections',
         auth: 'required',
         authz: 'skip',
-        navigation: { title: 'navigation.channels', icon: Waypoints },
-        componentLoader: () => import('./pages/support/channels/index.js'),
+        navigation: { title: 'navigation.connections', icon: Waypoints },
+        componentLoader: () => import('./pages/support/connections/index.js'),
       },
       {
         // The Feishu connection, and which group is which company: /settings/feishu.
@@ -1413,6 +1413,56 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           },
         ],
       },
+      // The systems whose items tasks follow, of which GitHub is also what the agents read: each page under its own
+      // permission, at the address it had under Integrations.
+      {
+        // The GitHub connection tasks follow their issues through, not a channel: no ticket comes from it.
+        name: 'supportGithub',
+        path: '/integrations/github',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.github' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.github', icon: Github },
+        componentLoader: () => import('./pages/support/github/index.js'),
+      },
+      {
+        // The Linear connection, as GitHub's: tasks follow Linear issues through it.
+        name: 'supportLinear',
+        path: '/integrations/linear',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.linear' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.linear', icon: LinearMark },
+        componentLoader: () => import('./pages/support/linear/index.js'),
+      },
+      {
+        // The Jira connection, as GitHub's and Linear's: tasks follow Jira issues through it.
+        name: 'supportJira',
+        path: '/integrations/jira',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.jira' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.jira', icon: JiraMark },
+        componentLoader: () => import('./pages/support/jira/index.js'),
+      },
+      {
+        // The NocoBase Studio connection, as Jira's: tasks follow Studio issues through it.
+        name: 'supportStudio',
+        path: '/integrations/studio',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.studio' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.studio', icon: NocoStudioMark },
+        componentLoader: () => import('./pages/support/studio/index.js'),
+      },
     ],
   },
   {
@@ -1545,76 +1595,22 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     () => import('./pages/support/teams/settings-drawer.js'),
   ),
   {
-    // One entry for the systems whose items tasks follow (.agents/rules/shell.md), as Channels is for where tickets come from:
-    // the overview at /settings/integrations and each system's page below it, under that page's own permission.
+    // The two overviews Connections replaced, /settings/channels and /settings/integrations: each goes to it, at the
+    // group that holds what was there, so old links keep working. The page there checks the grants.
     parent: 'settingsBusiness',
-    name: 'supportIntegrations',
-    navigation: {
-      title: 'navigation.integrations',
-      description: 'navigation.descriptions.integrations',
-      icon: Blocks,
-    },
-    breadcrumb: { title: 'navigation.integrations' },
-    children: [
-      {
-        // Asks for no permission of its own: it shows the integrations the viewer may read, and the menu leaves it out
-        // for one who may read none (`overviewGroupNavigation`).
-        name: 'supportIntegrationsOverview',
-        path: '/integrations',
-        auth: 'required',
-        authz: 'skip',
-        navigation: { title: 'navigation.integrations', icon: Blocks },
-        componentLoader: () => import('./pages/support/integrations/index.js'),
-      },
-      {
-        // The GitHub connection tasks follow their issues through, not a channel: no ticket comes from it.
-        name: 'supportGithub',
-        path: '/integrations/github',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.github' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.github', icon: Github },
-        componentLoader: () => import('./pages/support/github/index.js'),
-      },
-      {
-        // The Linear connection, as GitHub's: tasks follow Linear issues through it.
-        name: 'supportLinear',
-        path: '/integrations/linear',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.linear' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.linear', icon: LinearMark },
-        componentLoader: () => import('./pages/support/linear/index.js'),
-      },
-      {
-        // The Jira connection, as GitHub's and Linear's: tasks follow Jira issues through it.
-        name: 'supportJira',
-        path: '/integrations/jira',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.jira' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.jira', icon: JiraMark },
-        componentLoader: () => import('./pages/support/jira/index.js'),
-      },
-      {
-        // The NocoBase Studio connection, as Jira's: tasks follow Studio issues through it.
-        name: 'supportStudio',
-        path: '/integrations/studio',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.studio' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.studio', icon: NocoStudioMark },
-        componentLoader: () => import('./pages/support/studio/index.js'),
-      },
-    ],
+    name: 'supportChannelsOverview',
+    path: '/channels',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/connections/legacy.js'),
+  },
+  {
+    parent: 'settingsBusiness',
+    name: 'supportIntegrationsOverview',
+    path: '/integrations',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/connections/legacy.js'),
   },
   {
     // Agent settings' address while it was in System settings (/settings/agent): it goes to /agent-settings, so old

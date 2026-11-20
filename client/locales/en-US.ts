@@ -151,7 +151,7 @@ const enUS = {
       token:
         'In GitHub, under Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}, choose Generate new token: set the Resource owner to the user or organization owning the repositories, and Repository access to only the repositories you use.',
       permissions:
-        'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only.',
+        'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only; for the agents to read release notes, commits and code, set Contents to Read-only.',
       organization:
         'An organization’s repositories may need an organization owner to approve the token first.',
       save: 'Enter the token below, save, and choose the default repository for new issues.',
@@ -407,8 +407,18 @@ const enUS = {
   github: {
     title: 'GitHub',
     description:
-      'A task can open a new issue on GitHub, or follow an existing issue or pull request: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes.',
+      'One connection, two purposes. A task can open a new issue on GitHub, or follow an existing issue or pull request: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes. The ticket assistant and investigations also read issues, pull requests, release notes and code through it, in the repositories you choose.',
     connection: 'Connection',
+    purposes: {
+      tasks: {
+        title: 'Tasks',
+        hint: 'Tasks open or follow issues and pull requests on GitHub. The token needs Issues read and write; to follow pull requests, add Pull requests read-only.',
+      },
+      agentRead: {
+        title: 'Agent reading',
+        hint: 'Reading only; nothing is written to GitHub. The token needs Issues and Pull requests read-only; to read release notes, commits and code, add Contents read-only.',
+      },
+    },
     token: 'Token',
     tokenRequired: 'Enter the token.',
     tokenSaved: 'Saved. Leave empty to keep it.',
@@ -2376,6 +2386,42 @@ const enUS = {
       summary: 'Signed in as {{name}}.',
     },
   },
+  connections: {
+    description:
+      'Everything that joins the support system to another one, grouped by what it is for.',
+    groups: {
+      channels: {
+        title: 'Ticket channels',
+        description: 'Where customers can send you tickets from.',
+      },
+      tasks: {
+        title: 'Tasks',
+        description:
+          'Tasks open or follow an item in these systems: when it is done there, the task is done too.',
+      },
+      agentRead: {
+        title: 'Agent reading',
+        description:
+          'Where the ticket assistant and investigations may read from. Reading only; nothing is written there.',
+      },
+    },
+    agentRead: {
+      github: {
+        description:
+          'Reads issues, pull requests, release notes and code in the repositories you choose.',
+        repos_one: '{{count}} repository',
+        repos_other: '{{count}} repositories',
+        none: 'No repository chosen',
+      },
+      documents: {
+        description:
+          'Reads pages of other websites in, for the agents to answer from and cite.',
+        sources_one: '{{count}} source',
+        sources_other: '{{count}} sources',
+        none: 'None added',
+      },
+    },
+  },
   channels: {
     description: 'Where customers can send you tickets from.',
     status: {
@@ -2463,6 +2509,7 @@ const enUS = {
   navigation: {
     ...systemEnUS.navigation,
     channels: 'Channels',
+    connections: 'Connections',
     feishuGroups: 'Feishu / Lark',
     slackGroups: 'Slack',
     discordGroups: 'Discord',
@@ -2526,6 +2573,8 @@ const enUS = {
       attachments: 'What files may be attached, and every file that has been.',
       channels:
         'How customers send tickets: email, chat apps, the web form, the API and more.',
+      connections:
+        'Everything that joins the support system to another one: ticket channels, the systems tasks follow, and what the agents read.',
       integrations:
         'Connect GitHub, Linear, Jira and more, to open or follow their issues from tasks.',
       helpCenter:

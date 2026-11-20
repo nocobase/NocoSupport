@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import IntegrationsPage from '../../client/pages/support/integrations/index.js';
+import ConnectionsPage from '../../client/pages/support/connections/index.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -27,20 +27,28 @@ async function setup(grants: Grants, app: () => unknown = () => connected) {
       return app() instanceof Response ? app() : { data: app() };
     if (call.method === 'GET' && call.path === 'supportStudio')
       return { data: { ...connected, login: 'pm@nocobase.example' } };
+    if (call.method === 'GET' && call.path === 'knowledgeSources')
+      return { data: [{ enabled: true }, { enabled: false }] };
     return new Response(null, { status: 404 });
   });
   await renderSupport(
     <Routes>
-      <Route path='/settings/integrations' element={<IntegrationsPage />} />
+      <Route path='/settings/connections' element={<ConnectionsPage />} />
       <Route path='*' element={null} />
     </Routes>,
-    { route: '/settings/integrations', grants, api },
+    { route: '/settings/connections', grants, api },
   );
   return api;
 }
 
+const groups = enUS.connections.groups;
+/** One purpose's group on the Connections page. */
+const group = (title: string) => screen.findByRole('region', { name: title });
+// GitHub has a card in the agents' group too: this is the one for tasks.
 const card = async () =>
-  (await screen.findByText(github)).closest('li') as HTMLElement;
+  (await within(await group(groups.tasks.title)).findByText(github)).closest(
+    'li',
+  ) as HTMLElement;
 
 it('shows GitHub connected, under its account, and opens its page', async () => {
   await setup(reader);
@@ -110,6 +118,55 @@ it('shows NocoStudio as the other integrations, under its own grant, and opens i
   await setup(reader);
   await card();
   expect(screen.queryByText(copy.studio.name)).toBeNull();
+});
+
+it('shows what the agents read in a group of its own: GitHub again, by its repositories, and the document sources', async () => {
+  const read = enUS.connections.agentRead;
+  await setup({ ...manager, 'page:knowledge': ['access'] }, () => ({
+    ...connected,
+    agentRepos: [{ fullName: 'noco/app', contents: true }],
+  }));
+  const agents = await group(groups.agentRead.title);
+  // The same connection, shown for its other purpose: how many repositories, and a way to its part of the page.
+  const repos = (await within(agents).findByText(github)).closest(
+    'li',
+  ) as HTMLElement;
+  expect(
+    await within(repos).findByText(
+      read.github.repos_one.replace('{{count}}', '1'),
+    ),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    within(repos).getByRole('button', {
+      name: `${copy.manage} ${github}: ${groups.agentRead.title}`,
+    }),
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '/settings/integrations/github',
+  );
+  cleanup();
+
+  // Nothing chosen yet: it says so, and offers to set it up. Only the sources in use are counted.
+  await setup({ ...manager, 'page:knowledge': ['access'] });
+  const again = await group(groups.agentRead.title);
+  expect(await within(again).findByText(read.github.none)).toBeInTheDocument();
+  const documents = (
+    await within(again).findByText(enUS.knowledgeSources.title)
+  ).closest('li') as HTMLElement;
+  expect(
+    await within(documents).findByText(
+      read.documents.sources_one.replace('{{count}}', '1'),
+    ),
+  ).toBeInTheDocument();
+  cleanup();
+
+  // Someone with the knowledge base alone sees that group and no other.
+  await setup({ 'page:knowledge': ['access'] });
+  await group(groups.agentRead.title);
+  expect(screen.queryByRole('region', { name: groups.tasks.title })).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: groups.channels.title }),
+  ).toBeNull();
 });
 
 it('refuses someone who may read no integration, and asks nothing', async () => {
