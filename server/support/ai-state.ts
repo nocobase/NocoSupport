@@ -34,7 +34,7 @@ export async function summaryOf(
   connection: DatabaseConnection,
   ticket: Record<string, unknown>,
   on: boolean,
-  /** The version of the next-step skill a run would follow now: a summary written by another is out of date. */
+  /** The version of the `ticket-brief` skill a run would follow now: a summary written by another is out of date. */
   skillVersion: string,
   context?: {
     entries: readonly ConversationEntry[];
@@ -381,7 +381,7 @@ export async function ticketAiStateOf(
     .selectFrom('supportAgentRuns')
     .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
     .leftJoin('supportAgentSkills as nextMapping', (join) =>
-      join.on('nextMapping.slug', '=', 'next-step'),
+      join.on('nextMapping.slug', '=', 'ticket-brief'),
     )
     .selectAll('supportAgentRuns')
     .select([
@@ -409,7 +409,7 @@ export async function ticketAiStateOf(
     .orderBy('supportAgentRuns.id', 'desc')
     .execute();
   // One skill writes both where the ticket stands and what to do next.
-  const nextSkill = await readSkill('next-step');
+  const nextSkill = await readSkill('ticket-brief');
   // Current detail reads do not enumerate version history or resolve its authors.
   const nextCurrent =
     skills && runs[0]?.nextSkillId

@@ -846,7 +846,7 @@ const zhCN: AppResource = {
         description: '重新调查这张工单，写下发现',
         ask: '调查这张工单，告诉我你的发现。',
       },
-      'next-step': {
+      'ticket-brief': {
         description: '说明工单进展到哪、建议下一步做什么',
         ask: '这张工单现在进展到哪了？下一步该做什么？',
       },
@@ -1073,6 +1073,7 @@ const zhCN: AppResource = {
       'weekly-insight': '每周洞察',
       'ticket-assistant': '工单助手',
       'next-step': '现状和下一步',
+      'ticket-brief': '现状和下一步',
       'message-translation': '消息翻译',
       'reply-translation': '回复翻译',
       'ticket-investigation': '调查',
@@ -1382,7 +1383,7 @@ const zhCN: AppResource = {
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
-      'next-step': {
+      'ticket-brief': {
         capability: '现状和下一步：概括工单进展到哪，并建议接下来做什么。',
         checks:
           '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
@@ -1428,7 +1429,7 @@ const zhCN: AppResource = {
     sets: {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
-      'next-step': '现状和下一步',
+      'ticket-brief': '现状和下一步',
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
       'follow-up': '跟进',

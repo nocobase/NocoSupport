@@ -176,7 +176,7 @@ test('the sets, their cases and what is under way are read with Agent settings r
   expect(sets.status).toBe(200);
   expect(sets.body.data.map((set: Body) => set.evalSet)).toEqual([
     'ticket-triage',
-    'next-step',
+    'ticket-brief',
     'reply-draft',
     'ticket-assistant',
     'follow-up',
@@ -390,7 +390,7 @@ test('an unavailable model leaves the evaluation unverified, with its reason, as
   const connection = app.container.resolve(databaseManagerToken).connection();
   model.answer = { status: 401 };
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['next-step'],
+    sets: ['ticket-brief'],
     model: chosen,
   });
   expect(started.status).toBe(200);
@@ -405,7 +405,7 @@ test('an unavailable model leaves the evaluation unverified, with its reason, as
     .where('id', '=', started.body.data[0].id)
     .executeTakeFirstOrThrow();
   expect(row).toMatchObject({
-    evalSet: 'next-step',
+    evalSet: 'ticket-brief',
     environment: 'page',
     status: 'unverified',
     failureCode: 'EVAL_MODEL_UNAVAILABLE',
@@ -534,12 +534,12 @@ test('a cancel accepted while the model turns out unavailable keeps the unverifi
   // The first call fails as unavailable, which ends a ticket evaluation as unverified.
   const release = holdAfter(0, { status: 401 });
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['next-step'],
+    sets: ['ticket-brief'],
     model: chosen,
   });
   await vi.waitFor(() => expect(model.requests).toHaveLength(1));
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/next-step/cancel')).body,
+    (await send(lead, 'POST', '/supportEvalJobs/ticket-brief/cancel')).body,
   ).toEqual({ data: { cancelled: true } });
   release();
   await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {

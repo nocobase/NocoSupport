@@ -41,7 +41,7 @@ export const ASSISTANT_SCOPE = 'support-ticket';
 /** The methods a colleague may ask the assistant to follow for one question, as `/name`. */
 export const ASSISTANT_SKILLS = [
   'ticket-investigation',
-  'next-step',
+  'ticket-brief',
   'reply-draft',
 ] as const;
 export type AssistantSkill = (typeof ASSISTANT_SKILLS)[number];

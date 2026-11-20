@@ -172,7 +172,7 @@ test('new fixed eval sets have distinct cases and draft expectations cite only s
 test('a next step is judged on where it says the ticket stands as well as on what it proposes', async () => {
   const set = JSON.parse(
     await readFile(
-      path.resolve(import.meta.dirname, '../../ai/evals/next-step.json'),
+      path.resolve(import.meta.dirname, '../../ai/evals/ticket-brief.json'),
       'utf8',
     ),
   ) as {
@@ -321,7 +321,7 @@ test("an answer is held to the priority somebody chose: a colleague's as it is, 
 test('the skills and the eval set ship and agree on their vocabulary', async () => {
   for (const name of [
     'ticket-triage',
-    'next-step',
+    'ticket-brief',
     'reply-draft',
     'customer-reply',
     'ticket-assistant',

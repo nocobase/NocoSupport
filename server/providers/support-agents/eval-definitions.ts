@@ -124,8 +124,8 @@ export const nextStepEval = defineEval<{
   languages: EvalLanguages;
   cases: { id: string; state: NextStepState; expect: NextStepExpectation }[];
 }>({
-  file: 'next-step.json',
-  skill: 'next-step',
+  file: 'ticket-brief.json',
+  skill: 'ticket-brief',
   capability: 'nextStep',
   prepare:
     async ({ skill }) =>

@@ -64,7 +64,7 @@ const TOOL_NAMES = [
 /** The methods a question may follow, typed as `/name`: the server offers these and no others. */
 const ASSISTANT_SKILLS = [
   'ticket-investigation',
-  'next-step',
+  'ticket-brief',
   'reply-draft',
 ] as const;
 type AssistantSkill = (typeof ASSISTANT_SKILLS)[number];

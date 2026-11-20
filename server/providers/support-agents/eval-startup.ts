@@ -41,7 +41,7 @@ function entry<
 }
 export const startupEvaluations = [
   entry('triage', triageEval),
-  entry('next-step', nextStepEval),
+  entry('brief', nextStepEval),
   entry('reply-draft', replyDraftEval),
   entry('assistant', assistantEval),
   entry('follow-up', followUpEval),

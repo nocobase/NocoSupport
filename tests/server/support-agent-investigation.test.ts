@@ -976,7 +976,7 @@ test('the assistant follows up on a run of this ticket, or a chosen method, for 
   const asked = await send(agent, 'POST', path, {
     text: '这个调查靠谱吗？',
     runId: run!.id,
-    skill: 'next-step',
+    skill: 'ticket-brief',
   });
   expect(asked.status).toBe(200);
   await vi.waitFor(

@@ -1,5 +1,5 @@
 ---
-name: next-step
+name: ticket-brief
 description: Tell whoever opens a support ticket where it stands and what to do next, as one answer with a short summary and actions from those its page offers, each with one short reason.
 ---
 

@@ -890,7 +890,7 @@ const enUS = {
         description: 'Look into the ticket again and write up what was found',
         ask: 'Look into this ticket and tell me what you find.',
       },
-      'next-step': {
+      'ticket-brief': {
         description: 'Say where the ticket stands and what to do next',
         ask: 'Where does this ticket stand, and what should happen next?',
       },
@@ -1137,6 +1137,7 @@ const enUS = {
       'weekly-insight': 'Weekly insight',
       'ticket-assistant': 'Ticket assistant',
       'next-step': 'Status and next step',
+      'ticket-brief': 'Status and next step',
       'message-translation': 'Message translation',
       'reply-translation': 'Reply translation',
       'ticket-investigation': 'Investigation',
@@ -1455,7 +1456,7 @@ const enUS = {
         checks:
           'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
       },
-      'next-step': {
+      'ticket-brief': {
         capability:
           'Status and next step: says where a ticket stands and suggests what to do next.',
         checks:
@@ -1512,7 +1513,7 @@ const enUS = {
     sets: {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
-      'next-step': 'Status and next step',
+      'ticket-brief': 'Status and next step',
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
       'follow-up': 'Follow-up',

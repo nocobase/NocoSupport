@@ -139,15 +139,16 @@ it('offers the methods on `/`, and asks with the one chosen for that question on
   const box = await screen.findByRole('textbox', {
     name: copy.assistantPlaceholder,
   });
-  await user.type(box, '/ne');
+  await user.type(box, '/ticket-b');
   const methods = screen.getByRole('list', { name: copy.skillsTitle });
-  expect(methods.textContent).toContain('/next-step');
+  expect(methods.textContent).toContain('/ticket-brief');
   expect(methods.textContent).not.toContain('/reply-draft');
-  await user.click(screen.getByText('/next-step'));
-  expect(screen.getByText('/next-step')).toBeTruthy();
+  expect(methods.textContent).not.toContain('/ticket-investigation');
+  await user.click(screen.getByText('/ticket-brief'));
+  expect(screen.getByText('/ticket-brief')).toBeTruthy();
   await user.type(box, 'What now?{Enter}');
   await waitFor(() =>
-    expect(sent(api)).toEqual({ text: 'What now?', skill: 'next-step' }),
+    expect(sent(api)).toEqual({ text: 'What now?', skill: 'ticket-brief' }),
   );
 });
 
