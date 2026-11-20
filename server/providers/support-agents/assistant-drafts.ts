@@ -42,10 +42,12 @@ export type AssistantDraft = z.infer<typeof AssistantDraft>;
 export type PersonalData = 'contactName' | 'email' | 'phone' | 'company';
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
-// An international number, a Chinese mobile, an area code in brackets, or groups of digits as a phone number is
-// written; not a version, a date, a ticket number or an error code, which a draft needs to keep. Within one line.
+// An international number (the plus not inside a build number such as 2.1.0+20261120), a Chinese mobile, an area code
+// in brackets, or groups of digits as a phone number is written: three-three-four, or a Chinese landline starting with
+// the 0 of its area code. Not a version, a date, a ticket or order number such as 1234-5678-9012, or an error code,
+// which a draft needs to keep. Within one line.
 const PHONE =
-  /\+\d[\d \t().-]{6,}\d|\b1[3-9]\d{9}\b|\(\d{2,4}\)[ \t.-]?\d{3,4}[ \t.-]?\d{3,4}\b|\b\d{2,4}[ \t.-]\d{3,4}[ \t.-]\d{3,4}\b/u;
+  /(?<![\p{L}\p{N}.])\+\d[\d \t().-]{6,}\d|\b1[3-9]\d{9}\b|\(\d{2,4}\)[ \t.-]?\d{3,4}[ \t.-]?\d{3,4}\b|\b\d{3}[ \t.-]\d{3}[ \t.-]\d{4}\b|\b0\d{2,3}[ \t.-]\d{3,4}[ \t.-]\d{3,4}\b|\b0\d{2,3}-\d{7,8}\b/u;
 const VERSIONISH = /^\d+(?:\.\d+)+$/u;
 
 const str = (value: unknown): string =>
@@ -58,73 +60,112 @@ const CLOSE_WRITTEN =
 const escape = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
-// How Chinese refers to someone by surname: a title after it, or a verb of telling right after a surname that starts
-// the clause. A surname alone inside running text ("提高反馈") is not taken for one.
+// How Chinese refers to someone by surname: a title after it, or a verb of telling right after it. The surname must
+// start the text or follow something that is not a character (a space, a mark), or one of the words that lead into a
+// person ("客户王先生", "请联系王女士"), so that "相关经理", "每周总结" and "提高总体" are not taken for a person.
 const TITLE_AFTER =
-  '(?:先生|女士|小姐|老师|总|经理|主任|工程师|同学|师傅|老板|姐|哥)';
+  '(?:先生|女士|小姐|老师|总(?![数结体计和量额价览])|经理|主任|工程师|同学|师傅|老板|姐|哥)';
 const TELLS_AFTER =
   '(?:反馈|反映|表示|提到|报告|说|称|来电|致电|询问|咨询|留言|发现|遇到)';
+const LEAD_IN =
+  '(?<![\\p{Script=Han}])|(?<=联系|客户|用户|联系人|通知|告知|转告|致电|来电|找|问|请|给|向|对|跟|和|与|由|是|的|据|被|让|叫|同|见|天|早|晚|午|刚|已|位|该)';
+// After an English name at the start of a sentence, what says it is a person and not a word: it is alone, or it is told.
+const ENGLISH_TELLS =
+  /^\s+(?:said|says|reported|reports|wrote|writes|asked|asks|called|calls|emailed|mentioned|noted|confirmed|replied|reached|contacted|from)\b/iu;
 
 /**
- * Whether `text` names `name`: as a word of its own, so a one-word or one-character name is found in a signature but
- * not inside another word; a name of two or more Chinese, Japanese or Korean characters anywhere, as those are written
- * without spaces; and a Chinese surname (a one-character name, or the first character of a longer one) with a title
- * after it ("王先生") or opening a clause with a verb of telling ("王反馈").
+ * Where `text` names `name`, as the words it wrote; `null` when it does not.
+ *
+ * A name of two or more Chinese, Japanese or Korean characters, or of several words, is found anywhere (those scripts are
+ * written without spaces; and a full name is no common phrase). A Chinese surname (a one-character name, or the first
+ * character of a longer one) is found with a title after it ("王先生") or opening a clause with a verb of telling.
+ *
+ * A one-word name, or one word of a full name, is also an ordinary word, so it is read as a name only as it is
+ * capitalized as on record, and not as the first word of a sentence ("Mark the record", "Will the export fail?")
+ * unless it stands alone there ("Thanks,\nDana") or is told ("Dana said"). `loose` finds a word as it is written in any
+ * case, anywhere, as a company's name is.
  */
-function names(text: string, name: string): boolean {
-  const words = name.trim().toLowerCase();
-  if (!words) return false;
-  const han = /^\p{Script=Han}+$/u.test(words);
-  if (han) {
+function nameIn(text: string, name: string, loose = false): string | null {
+  const words = name.trim();
+  if (!words) return null;
+  if (/^\p{Script=Han}+$/u.test(words)) {
     const surname = escape([...words][0]);
     const called = new RegExp(
-      `${surname}${TITLE_AFTER}|(?<!\\p{L})${surname}${TELLS_AFTER}`,
+      `(?:${LEAD_IN})${surname}(?:${TITLE_AFTER}|${TELLS_AFTER})`,
       'u',
-    );
-    if (called.test(text)) return true;
+    ).exec(text);
+    if (called) return called[0];
   }
-  if (CLOSE_WRITTEN.test(words) && [...words].length >= 2)
-    return text.includes(words);
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])${escape(words).replace(/\s+/gu, '\\s+')}(?![\\p{L}\\p{N}])`,
-    'u',
-  ).test(text);
+  if (CLOSE_WRITTEN.test(words) && [...words].length >= 2) {
+    const at = text.toLowerCase().indexOf(words.toLowerCase());
+    return at < 0 ? null : text.slice(at, at + words.length);
+  }
+  const pattern = escape(words).replace(/\s+/gu, '\\s+');
+  const several = /\s/u.test(words);
+  const cased = !loose && !several && /\p{Lu}/u.test(words);
+  const found = new RegExp(
+    `(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`,
+    cased ? 'gu' : 'giu',
+  );
+  for (const match of text.matchAll(found)) {
+    if (!cased) return match[0];
+    const before = text.slice(0, match.index);
+    const after = text.slice(match.index + match[0].length);
+    const opens = /(?:^|[\n.!?])[ \t]*$/u.test(before);
+    const alone = /^[ \t]*(?:[,.;:!?)\]\u2014-]|\n|$)/u.test(after);
+    if (!opens || alone || ENGLISH_TELLS.test(after)) return match[0];
+  }
+  return null;
+}
+
+interface Known {
+  readonly contactName?: string | null;
+  readonly email?: string | null;
+  readonly phone?: string | null;
+  readonly company?: string | null;
 }
 
 /**
- * What in `text` would tell an outsider who the customer is: the ticket's contact by name, email or phone, the company's
- * name, and any email address or phone number at all. Checked rather than cleaned, so the assistant writes it again
- * without them and nothing is quietly cut from the middle of a sentence.
+ * What in `text` would tell an outsider who the customer is, and the words of it as `text` wrote them: the ticket's
+ * contact by name, email or phone, the company's name, and any email address or phone number at all. Checked rather
+ * than cleaned, so the assistant writes it again without them and nothing is quietly cut from the middle of a sentence.
+ * A match from the record alone (the contact's number written without its separators) has no words to show.
  */
-export function personalDataIn(
+export function personalMatchesIn(
   text: string,
-  known: {
-    readonly contactName?: string | null;
-    readonly email?: string | null;
-    readonly phone?: string | null;
-    readonly company?: string | null;
-  },
-): PersonalData[] {
-  const found = new Set<PersonalData>();
-  const lower = text.toLowerCase();
+  known: Known,
+): Map<PersonalData, string[]> {
+  const found = new Map<PersonalData, string[]>();
+  const add = (kind: PersonalData, words: string | null) => {
+    const list = found.get(kind) ?? [];
+    if (words && !list.includes(words)) list.push(words);
+    found.set(kind, list);
+  };
   const contact = str(known.contactName).trim();
   // The whole name, or any word of it, as a signature often gives only one.
-  if (
-    names(lower, contact) ||
-    contact.split(/\s+/u).some((word) => contact !== word && names(lower, word))
-  )
-    found.add('contactName');
-  if (names(lower, str(known.company))) found.add('company');
+  for (const part of new Set([contact, ...contact.split(/\s+/u)])) {
+    const words = nameIn(text, part);
+    if (words) add('contactName', words);
+  }
+  const company = nameIn(text, str(known.company), true);
+  if (company) add('company', company);
   const email = str(known.email).trim().toLowerCase();
-  if ((email && lower.includes(email)) || EMAIL.test(text)) found.add('email');
+  const written = EMAIL.exec(text);
+  if (written) add('email', written[0]);
+  else if (email && text.toLowerCase().includes(email)) add('email', null);
   const phone = digits(str(known.phone));
-  const numbers = text.match(new RegExp(PHONE.source, 'gu')) ?? [];
-  if (
-    (phone.length >= 6 && digits(text).includes(phone)) ||
-    numbers.some((number) => !VERSIONISH.test(number.trim()))
-  )
-    found.add('phone');
-  return [...found];
+  const numbers = (text.match(new RegExp(PHONE.source, 'gu')) ?? []).filter(
+    (number) => !VERSIONISH.test(number.trim()),
+  );
+  for (const number of numbers) add('phone', number.trim());
+  if (!numbers.length && phone.length >= 6 && digits(text).includes(phone))
+    add('phone', null);
+  return found;
+}
+
+/** What in `text` would tell an outsider who the customer is; see `personalMatchesIn`. */
+export function personalDataIn(text: string, known: Known): PersonalData[] {
+  return [...personalMatchesIn(text, known).keys()];
 }
 
 const SOURCE_LINE = /^[ \t]*Support ticket:[ \t]*#\d+[ \t]*$/gimu;
@@ -264,14 +305,17 @@ export function registerDraftTool(
           phone: str(contact?.phone),
           company: str(company?.name),
         };
-        const found = [
-          ...new Set([
-            ...personalDataIn(title, known),
-            ...personalDataIn(description, known),
-          ]),
-        ];
-        if (found.length)
-          return asJson({ ticketId, error: 'PERSONAL_DATA', found });
+        const hits = [title, description].flatMap((text) => [
+          ...personalMatchesIn(text, known),
+        ]);
+        if (hits.length)
+          return asJson({
+            ticketId,
+            error: 'PERSONAL_DATA',
+            found: [...new Set(hits.map(([kind]) => kind))],
+            // For the model, which wrote them, to find and replace: never in what the history keeps for the page.
+            matched: [...new Set(hits.flatMap(([, words]) => words))],
+          });
         // Which ticket it came from, on a line of its own the server writes, in place of any the model wrote.
         const body = withSource(description, Number(ticket.number));
         if (!fits(DRAFT_DESCRIPTION_MOST)(body))

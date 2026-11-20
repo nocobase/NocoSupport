@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import {
   personalDataIn,
+  personalMatchesIn,
   withSource,
 } from '../../server/providers/support-agents/assistant-drafts.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -343,6 +344,46 @@ test('personal data in a draft for outside the team is found: contact, company, 
       contactName: '高',
     }),
   ).toEqual([]);
+  // A contact whose name is also an ordinary word: the sentence is not a signature.
+  const plain: [string, string][] = [
+    ['Will Smith', 'The export will fail when the file is large.'],
+    ['Mark Grant', 'Mark the record as read, then grant access.'],
+    ['Will', 'Will the export fail with a large file?'],
+    ['单伟', '订单总数与导出文件里的总数不一致。'],
+    ['关晓', '相关经理审批后流程卡住。'],
+    ['周明', '每周总结报表导出为空。'],
+    ['高磊', '提高总体性能后仍然超时。'],
+  ];
+  for (const [contactName, sentence] of plain)
+    expect(personalDataIn(sentence, { contactName })).toEqual([]);
+  // A name still counts as a signature, a greeting, in the middle of a sentence, or told.
+  const named: [string, string, string][] = [
+    ['Mark Grant', 'Thanks,\nMark', 'Mark'],
+    ['Will Smith', 'Regards, Will', 'Will'],
+    ['Will Smith', 'Customer Will asked for a refund.', 'Will'],
+    ['Dana Whitfield', 'Dana said exports fail.', 'Dana'],
+    ['单伟', '客户单经理反馈导出失败', '单经理'],
+    ['关晓', '请联系关女士确认', '关女士'],
+    ['周明', '昨天周先生来电说导出失败', '周先生'],
+    ['王', '王先生反馈导出失败', '王先生'],
+  ];
+  for (const [contactName, sentence, words] of named) {
+    expect(personalDataIn(sentence, { contactName })).toEqual(['contactName']);
+    expect(
+      personalMatchesIn(sentence, { contactName }).get('contactName'),
+    ).toContain(words);
+  }
+  // Build numbers and order numbers are not phones; a landline and a three-three-four number still are.
+  for (const text of [
+    'Fixed in 2.1.0+20261120.',
+    'Order 1234-5678-9012 exports empty.',
+  ])
+    expect(personalDataIn(text, {})).toEqual([]);
+  for (const text of ['tel 0755-1234-5678', 'tel 021 6234 5678'])
+    expect(personalDataIn(text, {})).toEqual(['phone']);
+  expect(
+    personalMatchesIn('call +1 415 555 0142 now', {}).get('phone'),
+  ).toEqual(['+1 415 555 0142']);
   // Not inside another word, and versions, ticket and issue numbers, dates and codes stay.
   expect(
     personalDataIn('Monday the modal broke', { contactName: 'Mo' }),
@@ -464,6 +505,11 @@ test('a drafted GitHub issue names its ticket and is refused while it says who t
     description: `Exports of about 400k rows stop with E504.\n\nSupport ticket: #${ticket.number}`,
   });
   expect(JSON.stringify(view)).not.toContain('Whitfield');
+  // The model is told which words to replace, and the page's history never holds them.
+  expect(JSON.stringify(model.requests[1]!.messages)).toContain(
+    'Dana Whitfield',
+  );
+  expect(JSON.stringify(view)).not.toContain('matched');
   expect(await taskCount(app)).toBe(before);
   expect(opened).toEqual([]);
 
@@ -623,6 +669,7 @@ test('a one-character Chinese name with a title is caught in the title and in th
     .map((request: Body) => JSON.stringify(request.messages.at(-1)));
   expect(answers[0]).toContain('PERSONAL_DATA');
   expect(answers[0]).toContain('contactName');
+  expect(answers[0]).toContain('王先生');
   expect(answers[1]).toContain('PERSONAL_DATA');
   const [offered, ...more] = view.messages.at(-1).drafts;
   expect(more).toEqual([]);
