@@ -29,7 +29,6 @@ import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
-import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
@@ -261,8 +260,8 @@ function Form({
   const customerWorks = customerAgent !== 'off';
   // What each card holds, as it would be saved.
   const cards = {
-    basics: { enabled, model, workingLanguage, translate, background },
-    team: { triage, nextStep, investigation, followUp, grouping },
+    basics: { enabled, model, workingLanguage, background },
+    team: { triage, translate, nextStep, investigation, followUp, grouping },
     customer: {
       customerAgent,
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
@@ -341,19 +340,24 @@ function Form({
       <CardForm
         {...cardProps('basics')}
         title={t('agentSettings.sections.basics')}
+        // Whether the agents are on is the card's own switch, on its heading, with what turning it on means under the
+        // title; below are the two things every capability shares, the model and the language, side by side.
+        hint={t('agentSettings.enabledHint')}
+        action={
+          <div className='flex shrink-0 items-center gap-2'>
+            <FieldLabel htmlFor='agent-enabled'>
+              {t('agentSettings.enabled')}
+            </FieldLabel>
+            <Switch
+              id='agent-enabled'
+              disabled={!editable}
+              checked={enabled}
+              onCheckedChange={setEnabled}
+            />
+          </div>
+        }
       >
         <FieldGroup className={twoColumnFields}>
-          {/* Beside the model it turns on, and the translation beside the language it translates into: these two
-              switches share a row with a field rather than taking one each, as a switch does elsewhere. */}
-          <SwitchField
-            id='agent-enabled'
-            className={BESIDE_A_FIELD}
-            label={t('agentSettings.enabled')}
-            hint={t('agentSettings.enabledHint')}
-            checked={enabled}
-            disabled={!editable}
-            onChange={setEnabled}
-          />
           <Field>
             <FieldLabel htmlFor='agent-model'>
               {t('agentSettings.model')}
@@ -436,15 +440,6 @@ function Form({
               {t('agentSettings.workingLanguageHint')}
             </FieldDescription>
           </Field>
-          <SwitchField
-            id='agent-translate'
-            className={BESIDE_A_FIELD}
-            label={t('agentSettings.translate')}
-            hint={t('agentSettings.translateHint')}
-            checked={translate === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
-          />
           {/* The whole row: a few paragraphs about the company, read by every agent working for the team. */}
           <Field className='sm:col-span-2'>
             <FieldLabel htmlFor='agent-background'>
@@ -490,6 +485,18 @@ function Form({
             checked={triage !== 'off'}
             disabled={!editable}
             onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
+          />
+          {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after triage:
+              both act on a message as it arrives. One setting, `translate`, covers the customer's messages into the
+              team's language, a reply into the customer's, and finding the customer's language, which the name and
+              the hint say together. */}
+          <SwitchField
+            id='agent-translate'
+            label={t('agentSettings.translate')}
+            hint={t('agentSettings.translateHint')}
+            checked={translate === 'on'}
+            disabled={!editable}
+            onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
           />
           <SwitchField
             id='agent-next-step'
@@ -707,6 +714,7 @@ function CardForm({
   card,
   title,
   hint,
+  action,
   editable,
   busy,
   changed,
@@ -717,6 +725,8 @@ function CardForm({
   readonly card: Card;
   readonly title: string;
   readonly hint?: string;
+  /** At the end of the heading's row, such as the switch that turns the whole card's subject on. */
+  readonly action?: ReactNode;
   readonly editable: boolean;
   readonly busy: boolean;
   readonly changed: boolean;
@@ -736,7 +746,14 @@ function CardForm({
         onSave();
       }}
     >
-      <SectionHeading id={titleId} title={title} hint={hint} />
+      {action ? (
+        <div className='flex items-start justify-between gap-4'>
+          <SectionHeading id={titleId} title={title} hint={hint} />
+          {action}
+        </div>
+      ) : (
+        <SectionHeading id={titleId} title={title} hint={hint} />
+      )}
       {children}
       {error ? <FieldError errors={[{ message: error }]} /> : null}
       {editable ? (
@@ -751,16 +768,12 @@ function CardForm({
   );
 }
 
-/** One column of the two, over `twoColumnFields`' rule that a switch takes the whole row. */
-const BESIDE_A_FIELD = 'sm:col-span-1!';
-
 /**
  * A setting that is on or off: the switch before its name and level with it, what it does under the name. However
  * many lines the hint takes, the switch stays on the name's line rather than centred against the whole text.
  */
 function SwitchField({
   id,
-  className,
   label,
   hint,
   checked,
@@ -768,7 +781,6 @@ function SwitchField({
   onChange,
 }: {
   readonly id: string;
-  readonly className?: string;
   readonly label: string;
   readonly hint: string;
   readonly checked: boolean;
@@ -776,7 +788,7 @@ function SwitchField({
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <Field orientation='horizontal' className={cn('items-start', className)}>
+    <Field orientation='horizontal' className='items-start'>
       <Switch
         id={id}
         disabled={disabled}

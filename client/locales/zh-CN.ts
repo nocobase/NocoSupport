@@ -1146,7 +1146,7 @@ const zhCN: AppResource = {
       requestApproval: '发起审批',
       nextStep: '下一步建议',
     },
-    triage: '分诊（自动加标签、设优先级）',
+    triage: '分诊',
     triageHint:
       'Agent 自己给新工单加标签、设优先级，每项改动写在工单的时间线上。只补人没填过的值；人改回去后，不再重设。',
     customerAgent: '客户 Agent',
@@ -1166,10 +1166,10 @@ const zhCN: AppResource = {
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: '团队工作语言',
     workingLanguageHint:
-      '客户的外语消息会翻译成这种语言；摘要、分诊理由、下一步建议等给团队看的内容也用它。给客户的回复仍用客户的语言。',
-    translate: '翻译客户消息',
+      '客户的外语消息会翻译成这种语言；摘要、分诊理由、下一步建议等给团队看的内容也用它。',
+    translate: '多语言翻译',
     translateHint:
-      '客户用其他语言来信时，自动翻译成团队工作语言，译文显示在原文下面，原文保留。只有外语消息会调用模型。',
+      '客户用其他语言来信时，自动译成团队工作语言，译文显示在原文下面；回复时可以一键译成客户的语言。同时识别客户用的语言，草稿、跟进和自动确认会跟着用它。只有外语消息会调用模型。',
     followUp: '任务完成后起草跟进',
     followUpHint:
       '工单关联的任务完成时，Agent 起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',

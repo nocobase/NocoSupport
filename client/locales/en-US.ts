@@ -1214,7 +1214,7 @@ const enUS = {
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
     },
-    triage: 'Triage (sets tags and priority)',
+    triage: 'Triage',
     triageHint:
       'The agent adds tags to a new ticket and sets its priority itself, each change written on the ticket’s timeline. It fills only what nobody has set, and does not set again what a person took back.',
     customerAgent: 'Customer agent',
@@ -1252,10 +1252,10 @@ const enUS = {
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Team working language',
     workingLanguageHint:
-      'Customers’ messages in other languages are translated into it, and what the agents write for the team, such as summaries, triage reasons and next steps, is in it. Replies to customers stay in the customer’s language.',
-    translate: 'Translate customer messages',
+      'Customers’ messages in other languages are translated into it, and what the agents write for the team, such as summaries, triage reasons and next steps, is in it.',
+    translate: 'Translation',
     translateHint:
-      'When a customer writes in another language, their message is translated into the team’s working language and shown under the original, which is kept. Only messages in another language call the model.',
+      'When a customer writes in another language, their message is translated into the team’s working language and shown under the original, and a reply can be put into the customer’s language in one step. The customer’s language is also found, so drafts, follow-ups and acknowledgements are written in it. Only messages in another language call the model.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
