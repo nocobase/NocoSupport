@@ -1,7 +1,7 @@
-import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CopyIcon, ExternalLinkIcon, LifeBuoyIcon } from 'lucide-react';
+import { LifeBuoyIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { useHref } from 'react-router';
 
@@ -22,14 +22,10 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 import { Switch } from '#components/ui/switch';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
+import { SecretField } from '../api-clients/secret-field.js';
 import { statusOf } from '../errors.js';
 
 interface Setting {
@@ -133,61 +129,14 @@ export function HelpCenterControl(): ReactElement | null {
             onCheckedChange={(checked) => void turn(checked)}
           />
         </Field>
-        {/* The address whole, to read and give out, with copying and opening it as small actions beside it. */}
+        {/* The address whole, to read and give out, copied or opened from its end (`SecretField`). */}
         <div className='flex flex-col gap-1.5 px-4 pt-1 pb-4'>
           <span className='text-sm font-medium'>{t('helpCenter.address')}</span>
-          <div className='flex items-center gap-1 rounded-md bg-muted/60 py-1 pr-1 pl-2.5'>
-            <span
-              className='min-w-0 flex-1 truncate font-mono text-xs'
-              title={address}
-            >
-              {address}
-            </span>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t('apiClients.secret.copy')}
-                    onClick={() => {
-                      void copyText(address).then((success) => {
-                        toaster.show({
-                          type: success ? 'success' : 'error',
-                          title: t(
-                            success
-                              ? 'apiClients.secret.copied'
-                              : 'apiClients.secret.copyFailed',
-                          ),
-                        });
-                      });
-                    }}
-                  />
-                }
-              >
-                <CopyIcon />
-              </TooltipTrigger>
-              <TooltipContent>{t('apiClients.secret.copy')}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    nativeButton={false}
-                    aria-label={t('helpCenter.openLink')}
-                    render={
-                      <a href={address} target='_blank' rel='noreferrer' />
-                    }
-                  />
-                }
-              >
-                <ExternalLinkIcon />
-              </TooltipTrigger>
-              <TooltipContent>{t('helpCenter.openLink')}</TooltipContent>
-            </Tooltip>
-          </div>
+          <SecretField
+            value={address}
+            label={t('helpCenter.address')}
+            open={t('helpCenter.openLink')}
+          />
         </div>
       </PopoverContent>
     </Popover>

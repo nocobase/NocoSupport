@@ -4,11 +4,17 @@ import { CopyIcon, ExternalLinkIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 /**
- * A secret on show the one time it can be read: selected on focus, with a button to copy it. For an address, `open` adds a
- * button that opens it in a new tab, labelled with its words.
+ * A value to read and hand on, never typed: an address to give out, a webhook's URL, a secret on show the one time it
+ * can be read. One quiet box holds it whole in monospace, selected on focus, with copying it as a small action at its
+ * end. For an address, `open` adds opening it in a new tab, named by its words. The same wherever the site shows one
+ * (the connections' settings, API access, the web form, the help center).
  */
 export function SecretField({
   value,
@@ -22,42 +28,64 @@ export function SecretField({
   const { t } = useTranslation();
   const toaster = useToaster();
   return (
-    <div className='flex gap-2'>
-      <Input
+    <div
+      data-slot='secret-field'
+      className='flex min-w-0 items-center gap-1 rounded-md bg-muted/60 py-1 pr-1 pl-2.5 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-input/30'
+    >
+      {/* A plain input, not the form's: it has no box of its own, the field's is around it and its actions. On a dark
+          ground the box takes the form controls' own tint, so it reads as one of them. */}
+      <input
         readOnly
         value={value}
         aria-label={label}
-        className='font-mono text-xs'
+        title={value}
+        className='h-6 min-w-0 flex-1 truncate bg-transparent font-mono text-xs outline-none'
         onFocus={(event) => event.target.select()}
       />
-      <Button
-        type='button'
-        variant='outline'
-        onClick={() => {
-          void copyText(value).then((success) => {
-            toaster.show({
-              type: success ? 'success' : 'error',
-              title: t(
-                success
-                  ? 'apiClients.secret.copied'
-                  : 'apiClients.secret.copyFailed',
-              ),
-            });
-          });
-        }}
-      >
-        <CopyIcon data-icon='inline-start' />
-        {t('apiClients.secret.copy')}
-      </Button>
-      {open ? (
-        <Button
-          variant='outline'
-          nativeButton={false}
-          render={<a href={value} target='_blank' rel='noreferrer' />}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label={t('apiClients.secret.copy')}
+              onClick={() => {
+                void copyText(value).then((success) => {
+                  toaster.show({
+                    type: success ? 'success' : 'error',
+                    title: t(
+                      success
+                        ? 'apiClients.secret.copied'
+                        : 'apiClients.secret.copyFailed',
+                    ),
+                  });
+                });
+              }}
+            />
+          }
         >
-          <ExternalLinkIcon data-icon='inline-start' />
-          {open}
-        </Button>
+          <CopyIcon />
+        </TooltipTrigger>
+        <TooltipContent>{t('apiClients.secret.copy')}</TooltipContent>
+      </Tooltip>
+      {open ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                nativeButton={false}
+                aria-label={open}
+                render={<a href={value} target='_blank' rel='noreferrer' />}
+              />
+            }
+          >
+            <ExternalLinkIcon />
+          </TooltipTrigger>
+          <TooltipContent>{open}</TooltipContent>
+        </Tooltip>
       ) : null}
     </div>
   );
