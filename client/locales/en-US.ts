@@ -5382,7 +5382,7 @@ const enUS = {
     reminders: {
       title: 'Reminders',
       description:
-        "How long ahead a service ending and a task due are told, for everyone. A ticket's SLA reminders follow its service's own targets and have nothing to set here.",
+        'How long ahead a service ending and a task due are told, for everyone. These reminders reach the inbox like any other notification, and each colleague can turn theirs off under My notifications.',
       serviceTitle: 'Service ending reminder',
       taskTitle: 'Task due reminders',
       serviceDays: 'Service ending reminder',
@@ -5393,7 +5393,7 @@ const enUS = {
         'Within this many hours before a task is due, remind its owner.',
       hours: 'hours',
       timing:
-        'Checked every 5 minutes; changes apply from the next check. Reminders already sent stay. Each colleague chooses whether to receive them under My notifications.',
+        'Checked every 5 minutes; changes apply from the next check. Reminders already sent stay.',
       daysRange: 'Enter a whole number from 1 to 180',
       hoursRange: 'Enter a whole number from 1 to 168',
       saved: 'Saved the reminder settings',
