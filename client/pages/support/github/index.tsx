@@ -280,22 +280,29 @@ function AppForm({
             ) : null}
           </Field>
           <PurposeHeading id='agent-read' purpose='agentRead' />
-          <Field data-invalid={Boolean(errors.agentRepos)}>
+          {/* The whole row, so its hint runs as wide as the purpose's hint above it; the list itself keeps a column's
+              width (half the row less half the grid's gap), as the fields above have. */}
+          <Field
+            data-invalid={Boolean(errors.agentRepos)}
+            className='sm:col-span-2'
+          >
             <FieldLabel htmlFor={`${FORM_ID}-agent-repos`}>
               {t('github.agentRepos')}
             </FieldLabel>
             <FieldDescription>{t('github.agentReposHint')}</FieldDescription>
-            <AgentReposField
-              id={`${FORM_ID}-agent-repos`}
-              disabled={!editable}
-              invalid={Boolean(errors.agentRepos)}
-              value={agentRepos}
-              options={repoOptions}
-              onChange={(value) => {
-                setAgentRepos(value);
-                if (errors.agentRepos) setErrors({});
-              }}
-            />
+            <div className='sm:w-[calc(50%-0.75rem)]'>
+              <AgentReposField
+                id={`${FORM_ID}-agent-repos`}
+                disabled={!editable}
+                invalid={Boolean(errors.agentRepos)}
+                value={agentRepos}
+                options={repoOptions}
+                onChange={(value) => {
+                  setAgentRepos(value);
+                  if (errors.agentRepos) setErrors({});
+                }}
+              />
+            </div>
             {errors.agentRepos ? (
               <FieldError errors={[{ message: errors.agentRepos }]} />
             ) : null}
