@@ -267,7 +267,7 @@ export function AssistantConversation({
           className='flex max-h-[45vh] min-h-0 flex-col gap-3 overflow-y-auto'
         >
           {error ? <LoadError error={error} onRetry={reload} /> : null}
-          {view?.messages.map((message) => (
+          {view?.messages.map((message, index, messages) => (
             <div
               key={message.id}
               className={cn(
@@ -276,7 +276,11 @@ export function AssistantConversation({
                   'self-end rounded-lg bg-tint px-3 py-2',
               )}
             >
-              {message.tools.length ? (
+              {/* While it answers, its steps show the progress; once it is done or cut short they are in its
+                  process, so they show here only for an answer without one (an older server's, or one never recorded). */}
+              {message.tools.length &&
+              ((running && index === messages.length - 1) ||
+                !message.executionId) ? (
                 <ul className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
                   {/* A tool used twice in one answer reads once. */}
                   {[
