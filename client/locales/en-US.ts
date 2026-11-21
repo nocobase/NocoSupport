@@ -1254,7 +1254,7 @@ const enUS = {
       },
     },
     triageHint:
-      'Tags a new ticket and sets its priority, each change on the timeline. The tags a colleague chose and a priority they raised when entering a ticket are kept; where the customer said how far the problem reaches, the priority is only raised.',
+      'Tags a new ticket and sets its priority, each change on the timeline. Tags a colleague added are kept, and a priority a colleague raised when entering a ticket, or changed by hand after one came in through a channel, is left alone; where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Customer agent',
     customerAgentHint:
       'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
