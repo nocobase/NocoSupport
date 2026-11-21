@@ -1254,7 +1254,7 @@ const enUS = {
       },
     },
     triageHint:
-      'The agent tags a new ticket and sets its priority, each change on the timeline. The tags a colleague chose and a priority they raised when entering a ticket are kept; where the customer said how far the problem reaches, the priority is only raised.',
+      'Tags a new ticket and sets its priority, each change on the timeline. The tags a colleague chose and a priority they raised when entering a ticket are kept; where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Customer agent',
     customerAgentHint:
       'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
@@ -1266,7 +1266,7 @@ const enUS = {
     },
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
-      'When a linked task is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+      'When a linked task is done, drafts a reply telling the customer where things stand, which waits in the reply box for the owner to send.',
     investigation: 'Investigate tickets',
     investigationHint:
       'When a ticket comes in, an agent first reads the company’s tickets of the last 7 days, the knowledge base and the linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
