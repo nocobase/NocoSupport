@@ -1706,17 +1706,64 @@ const content: DemoContent = {
         },
       ],
       // What a real run of the shipped triage skill found on this ticket when it came in (deepseek-flash,
-      // 2026-11-08), set on it by the agent itself: triage runs once, as the ticket is created.
+      // 2026-11-21, skill v5), set on it by the agent itself: triage runs once, as the ticket is created.
       triages: [
         {
           at: 0.005,
           priority: 'high',
           tags: ['workflow', 'datasource'],
           reason:
-            '客户说“我们用工作流调用监管平台接口上报本周的 UDI 数据”，执行只返回 SIGN_VERIFY_FAILED 且重试无效，且这是监管要求、不能延期的定期报送。',
+            '客户说“我们用工作流调用监管平台接口上报本周的 UDI 数据”，执行记录返回 SIGN_VERIFY_FAILED 且自动重试三次仍失败，今早刚在监管平台换过证书，属于工作流对接外部接口的故障；这项“不能延期”的定期监管报送已中断且无明显替代办法，故定为高。',
           model: 'deepseek/deepseek-flash',
         },
       ],
+      // What a real run of the shipped investigation skill wrote on a ticket of these same words as it came in
+      // (deepseek-flash, 2026-11-21, skill v3): before any colleague had answered, so it knows nothing of the notes
+      // above, which then bear it out. The run was made on a copy of this ticket beside it; the line of its note that
+      // named that copy and this ticket as related is replaced by what the story holds, no other ticket about it.
+      investigation: {
+        at: 0.012,
+        summary:
+          '工作流上报 UDI 追溯数据时返回 SIGN_VERIFY_FAILED，自动重试三次均失败，客户今早刚更换过监管平台证书；客户要求下班前报送，目前无人接手，根因未定位。',
+        avoid: [
+          '不要再向客户索要错误码、重试次数或更换证书的时间，这些他们已经提供。',
+          '不要承诺今天下班前修复或报送成功，也不要把客户说的“不能延期”当成我们承诺的时限。',
+          '不要把 GitHub 上定时任务重复触发等无关问题当成本次故障的原因，也不要建议靠升级版本解决签名问题。',
+          '不要在未确认前让客户回滚或重新签发证书。',
+        ],
+        note: [
+          '### 摘要与状态',
+          '客户用工作流调用监管平台接口上报本周 UDI 追溯数据，执行记录只返回 `SIGN_VERIFY_FAILED`，自动重试三次结果相同。昨天正常，今早客户在监管平台更换过证书，是否因此导致尚未验证。客户称这是监管定期报送、不能延期，需在今天下班前报送（客户没有给出具体时点）。目前无人回复，根因未定位；客户的产品版本与授权版本（社区/专业/企业）未知，这会影响支持时效的判断。',
+          '',
+          '### 已做的事',
+          '客户已做：昨天同一工作流正常；今早更换过监管平台证书；工作流自动重试三次，均返回同一错误码。团队和关联任务：暂无动作，也没有关联任务。',
+          '',
+          '### 相关信息',
+          '- 同公司近 7 天没有同一问题的其他工单。',
+          '- 知识库中无相关文章；没有关联任务，也没有外部 issue 记录可用。',
+          '- GitHub：客户未提供版本，按默认分支阅读；未发现与签名校验失败相关的 issue、PR、发布说明或代码。',
+          '- 未检查的来源：tasks、externalIssues，原因均为无关联任务（noLinkedTask）。',
+          '',
+          '### 建议下一步',
+          '1. 先核对今早更换的证书：确认监管平台是否更换了签名算法或证书序列号，工作流中配置的证书与私钥是否同步更新并已生效；同时请客户提供报文的签名方式和错误返回的原文。',
+          '2. 向监管平台确认 SIGN_VERIFY_FAILED 的判定条件（证书绑定、时间戳、算法），并用同一证书对报文做一次本地签名校验，以尝试复现。',
+          '3. 不承诺修复或报送时间；若确认是平台侧证书或绑定问题，走监管平台渠道处理。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 2 },
+          { source: 'codeAndReleases', status: 'checked', count: 4 },
+        ],
+        model: 'deepseek/deepseek-flash',
+      },
     },
     {
       key: 'firmwareSchedule',

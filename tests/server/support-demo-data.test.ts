@@ -1006,10 +1006,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const triagedEntries = (
     await send(demoLead, 'GET', `/tickets/${triagedRow.id}/entries`)
   ).body.data.filter((entry: Body) => entry.actorType === 'agent');
-  expect(triagedEntries.map((entry: Body) => entry.action).sort()).toEqual([
-    'priorityChanged',
-    'tagsChanged',
-  ]);
+  expect(
+    triagedEntries.map((entry: Body) => entry.action ?? entry.type).sort(),
+  ).toEqual(['note', 'priorityChanged', 'tagsChanged']);
   // Its process is kept as a real run's is, so the drawer shows how it got there and not only what it concluded:
   // the skill it followed, the ticket it read, and the timeline, which held nothing of the customer's yet.
   const triageProcess = (
@@ -1022,7 +1021,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(triageProcess).toMatchObject({
     capability: 'triage',
     legacy: false,
-    instruction: { skill: 'ticket-triage', skillVersion: 'v1' },
+    instruction: { skill: 'ticket-triage', skillVersion: 'v5' },
     steps: [
       {
         tool: 'read_ticket',
@@ -1030,6 +1029,51 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
         refs: [{ type: 'ticket', id: triagedRow.id }],
       },
       { tool: 'read_timeline', status: 'completed', refs: [] },
+    ],
+  });
+  // It was looked into as it came in too: the Agent card holds the conclusion, what not to do and the sources the
+  // look accounts for, and the timeline holds its internal note as the agent's, behind the run that wrote it.
+  const looked = triaged.investigation!;
+  const investigation = (
+    await send(demoLead, 'GET', `/tickets/${triagedRow.id}/agentInsights`)
+  ).body.data.investigation;
+  expect(investigation).toMatchObject({
+    state: 'ready',
+    trigger: 'ticketCreated',
+    summary: looked.summary,
+    avoid: looked.avoid,
+    // Written after the story's own steps, so nothing said on the ticket leaves it out of date.
+    stale: false,
+    failure: null,
+  });
+  expect(
+    investigation.sources.map((check: Body) => [check.source, check.status]),
+  ).toEqual(looked.sources.map((check) => [check.source, check.status]));
+  const lookedNote = triagedEntries.find(
+    (entry: Body) => entry.type === 'note',
+  );
+  expect(lookedNote).toMatchObject({
+    content: looked.note,
+    customerVisible: false,
+  });
+  expect(
+    (
+      await send(
+        demoLead,
+        'GET',
+        `/tickets/${triagedRow.id}/agentRuns/${investigation.runId}`,
+      )
+    ).body.data,
+  ).toMatchObject({
+    capability: 'investigation',
+    legacy: false,
+    instruction: { skill: 'ticket-investigation', skillVersion: 'v3' },
+    steps: [
+      {
+        tool: 'read_ticket',
+        status: 'completed',
+        refs: [{ type: 'ticket', id: triagedRow.id }],
+      },
     ],
   });
   // One fault three companies reported was found when the last of them came in: the three stand in one group, and

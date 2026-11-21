@@ -3,6 +3,7 @@
 // SLA timers, due dates and service terms look alive whenever it is imported.
 
 import type { AckLanguage } from '../../acknowledgements.js';
+import type { SourceCheck } from '../../../providers/support-agents/investigation.js';
 import type { Priority, TagColor } from '../../values.js';
 
 export const DEMO_LANGUAGES = ['zh-CN'] as const;
@@ -198,6 +199,11 @@ export interface DemoTicket {
    * priority itself, and the timeline holds those changes. It sets only what the ticket does not already have.
    */
   readonly triages?: readonly DemoTriage[];
+  /**
+   * The look into it as it came in, as a real run of the shipped skill found it: an internal note of the agent's on the
+   * timeline, with the summary and what to avoid on the ticket's Agent card. A ticket is looked into once.
+   */
+  readonly investigation?: DemoInvestigation;
 }
 
 /**
@@ -229,6 +235,29 @@ export interface DemoTriage {
   /** Tag keys. */
   readonly tags: readonly string[];
   readonly reason: string;
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+}
+
+/**
+ * An investigation that ran on a demo ticket as it came in: what it concluded, the note it left, and which sources it
+ * accounted for. Recorded from a real run of the shipped skill on the ticket as its customer submitted it, so the story
+ * shows one without waiting for a model, and nothing of it reads what colleagues wrote on the ticket afterwards.
+ */
+export interface DemoInvestigation {
+  /** Hours after the ticket was created. */
+  readonly at: number;
+  /** One or two sentences, shown on the ticket as where it stands. */
+  readonly summary: string;
+  /** What the team should not do on this ticket, given what was found. */
+  readonly avoid: readonly string[];
+  /** The internal note, in Markdown under the four headings an investigation writes. */
+  readonly note: string;
+  /**
+   * Each source with whether it was checked, how many records it found, or why it was not. The count of the company's
+   * other tickets is left out: the import counts the ones the story has in the days before.
+   */
+  readonly sources: readonly SourceCheck[];
   /** The model it ran on, as service/model. */
   readonly model: string;
 }

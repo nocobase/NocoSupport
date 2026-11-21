@@ -63,11 +63,13 @@ import {
 } from '../tickets.js';
 import { customerStatus } from '../customer-status.js';
 import { readSetting } from '../settings.js';
+import { COMPANY_DAYS } from '../../providers/support-agents/investigation.js';
 import { HELP_SPACE, INTERNAL_SPACE } from '../knowledge-spaces.js';
 import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
   DemoGrouping,
+  DemoInvestigation,
   DemoStep,
   DemoTicket,
   DemoTriage,
@@ -1868,11 +1870,16 @@ async function createDemoTicket(
       at: after(context, created, triage.at),
       tagIds: triage.tags.map((key) => tags.get(key)!).filter(Boolean),
     });
+  if (ticket.investigation)
+    await recordInvestigation(connection, id, ticket.investigation, {
+      at: after(context, created, ticket.investigation.at),
+      companyId: str(company.id),
+    });
   return id;
 }
 
 /** The version of the triage skill the story's triage followed when it was recorded from a real run. */
-const TRIAGE_SKILL_VERSION = 'v1';
+const TRIAGE_SKILL_VERSION = 'v5';
 
 /**
  * A triage that ran on a demo ticket, as a finished run that set the ticket's tags and priority itself: through the
@@ -1949,6 +1956,98 @@ async function recordTriage(
   await connection.query
     .updateTable('supportAgentRuns')
     .set({ result: JSON.stringify({ ...result, applied }) })
+    .where('id', '=', runId)
+    .execute();
+}
+
+/** The version of the investigation skill the story's investigation followed when it was recorded from a real run. */
+const INVESTIGATION_SKILL_VERSION = 'v3';
+
+/**
+ * A look into a demo ticket as it came in, as a finished run: what a real run writes when it ends, the internal note
+ * as the agent's own entry on the timeline with the run behind it, and the run's result holding the summary, what to
+ * avoid, the note and the sources it accounted for, so the ticket's Agent card shows where it stands and what was
+ * checked. On the word of whoever turned the agents on, as a real run is. The note's time is the story's, soon after
+ * the ticket was created, so it stands before whatever colleagues wrote next.
+ *
+ * It cites nothing: the story's note names no other record. The count of the company's other tickets is the story's
+ * own, those created in the days an investigation reads before it ran, as a real run would have found them.
+ */
+async function recordInvestigation(
+  connection: DatabaseConnection,
+  ticketId: string,
+  investigation: DemoInvestigation,
+  { at, companyId }: { readonly at: Date; readonly companyId: string },
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const slash = investigation.model.indexOf('/');
+  const runId = sortableId();
+  const others = await connection.query
+    .selectFrom('tickets')
+    .select(['id'])
+    .where('companyId', '=', companyId)
+    .where('id', '!=', ticketId)
+    .where('createdAt', '>=', new Date(at.getTime() - COMPANY_DAYS * 24 * HOUR))
+    .where('createdAt', '<=', at)
+    .execute();
+  const sources = investigation.sources.map((check) =>
+    check.source === 'companyTickets'
+      ? { ...check, count: others.length }
+      : check,
+  );
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'ticket-investigation',
+      skillVersion: INVESTIGATION_SKILL_VERSION,
+      settingVersion: setting.version,
+      backgroundIncluded: Boolean(setting.values.background),
+    },
+    steps: [],
+  };
+  traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'investigation',
+      ticketId,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: investigation.model.slice(0, slash),
+      model: investigation.model.slice(slash + 1),
+      skillVersion: INVESTIGATION_SKILL_VERSION,
+      attempts: 1,
+      nextAttemptAt: at,
+      trigger: 'ticketCreated',
+      trace: JSON.stringify(trace),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  const entry = await appendEntry(connection, {
+    ticketId,
+    at,
+    type: 'note',
+    actorType: 'agent',
+    actorId: null,
+    content: investigation.note,
+    customerVisible: false,
+    agentRunId: runId,
+  });
+  await connection.query
+    .updateTable('supportAgentRuns')
+    .set({
+      result: JSON.stringify({
+        summary: investigation.summary,
+        avoid: investigation.avoid,
+        note: investigation.note,
+        citations: [],
+        sources,
+        noteEntryId: String(entry.id),
+      }),
+    })
     .where('id', '=', runId)
     .execute();
 }
