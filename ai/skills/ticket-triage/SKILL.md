@@ -39,3 +39,5 @@ A ticket with neither is judged from what it describes alone.
 ## Reason
 
 One sentence for a colleague, saying what in the ticket led to your answer. Quote what the customer said rather than guessing beyond it.
+
+When the sentence names a priority, name it as the colleague sees it on the ticket, in the language you are writing the sentence in, never by its code: in Chinese 紧急, 高, 普通 or 低, not `urgent`, `high`, `normal` or `low`. The same goes for an impact: say what the customer chose in words, not `self`, `team` or `business`.
