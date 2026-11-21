@@ -1166,9 +1166,9 @@ const enUS = {
     // Each part of the page, as a card.
     sections: {
       basics: 'Basics',
-      team: 'Ticket assistant',
+      team: 'Support agent',
       teamHint:
-        'Suggestions on tickets for the team, accepted or not by a person.',
+        'Works on tickets for the team: triage, translation, where a ticket stands, investigation, follow-up drafts and the same problem in other tickets. It never writes to a customer itself: what goes to one is sent by a person.',
       customer: 'Customer agent',
       reports: 'Review and insights',
       reportsHint:

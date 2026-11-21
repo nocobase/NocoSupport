@@ -1100,8 +1100,9 @@ const zhCN: AppResource = {
     // Each part of the page, as a card.
     sections: {
       basics: '基础',
-      team: '工单助手',
-      teamHint: '在工单上给团队提建议，由人决定是否采用。',
+      team: '客服 Agent',
+      teamHint:
+        '在工单上帮团队做事：分诊、翻译、说明现状、调查、起草跟进、找同类工单。它不直接联系客户，要发给客户的内容都由人确认后发出。',
       customer: '客户 Agent',
       reports: '质检与洞察',
       reportsHint: '定期检查回复质量、汇总工单趋势，结果只给团队看。',

@@ -606,7 +606,7 @@ it('shows each week with its themes, linked tickets and the customers whose tick
   expect(screen.getAllByRole('link', { name: /1024|1025/ })).toHaveLength(2);
 });
 
-it('offers investigating new tickets in the ticket assistant card, on unless turned off, saying what it looks up', async () => {
+it('offers investigating new tickets in the support agent’s card, on unless turned off, saying what it looks up', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const api = settingsApi({ enabled: true, model, nextStep: 'on' });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
