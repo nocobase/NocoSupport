@@ -1242,7 +1242,7 @@ const enUS = {
       'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
     investigation: 'Investigate new tickets',
     investigationHint:
-      "When a customer's ticket comes in, an agent reads the company's tickets of the last 7 days, the knowledge base and the linked tasks, and writes what it found and what to do next as an internal note, which also stands as the ticket's summary. It calls the model for every such ticket, so it is off until turned on.",
+      "When a customer's ticket comes in, an agent reads the company's tickets of the last 7 days, the knowledge base and the linked tasks, and writes what it found and what to do next as an internal note, which also stands as the ticket's summary. It calls the model for every such ticket; turn it off when that is not wanted.",
     nextStep: 'Status and next steps',
     nextStepHint:
       'When a ticket is opened, says in a sentence or two where it stands, and what to do next from what its page offers, each with one reason and a click away. One run writes both; it is written again once the ticket changes, and an up-to-date one makes no model call.',

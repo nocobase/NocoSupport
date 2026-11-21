@@ -240,7 +240,7 @@ const investigationAnswer = (note: string, extra: Body = {}) => ({
 const insightsOf = async (session: Session, ticketId: string) =>
   (await send(session, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data;
 
-test('investigation is off until turned on, and then only for tickets a customer sent', async ({
+test('investigation is on unless turned off, and only for tickets a customer sent as they come in', async ({
   app,
   testApp,
 }) => {
@@ -248,14 +248,22 @@ test('investigation is off until turned on, and then only for tickets a customer
   expect(
     (await send(lead, 'GET', '/supportSettings/agent')).body.data.values
       .investigation,
-  ).toBe('off');
+  ).toBe('on');
 
-  await turn({});
+  // A ticket that came in before the agents were turned on is owed nothing, then or later: an investigation is queued
+  // only as a ticket is created, never for what was already there.
+  const earlier = await fromCustomer('开启之前来的', '内容');
+  expect(await investigationsOf(app, earlier)).toEqual([]);
+
+  // Turned off by whoever does not want a model call for every ticket.
+  await turn({ investigation: 'off' });
   expect(
     await investigationsOf(app, await fromCustomer('邮件来的', '内容')),
   ).toEqual([]);
 
-  await turn({ investigation: 'on' });
+  // The agents turned on with nothing said about it: it is on.
+  await turn({});
+  expect(await investigationsOf(app, earlier)).toEqual([]);
   // A colleague entering a ticket knows what it is about already.
   expect(await investigationsOf(app, await entered('手动录入'))).toEqual([]);
   const ticketId = await fromCustomer('邮件来的', '内容');

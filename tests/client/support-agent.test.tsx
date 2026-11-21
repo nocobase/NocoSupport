@@ -530,7 +530,7 @@ it('shows each week with its themes, linked tickets and the customers whose tick
   expect(screen.getAllByRole('link', { name: /1024|1025/ })).toHaveLength(2);
 });
 
-it('offers investigating new tickets in the ticket assistant card, off until turned on, saying it calls the model per ticket', async () => {
+it('offers investigating new tickets in the ticket assistant card, on unless turned off, saying it calls the model per ticket', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const api = settingsApi({ enabled: true, model, nextStep: 'on' });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
@@ -539,8 +539,8 @@ it('offers investigating new tickets in the ticket assistant card, off until tur
   const toggle = card(copy.sections.team).getByRole('switch', {
     name: copy.investigation,
   });
-  // An older record has no value: off.
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  // An older record has no value: on, as the server reads it.
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(screen.getByText(copy.investigationHint)).toBeTruthy();
   await user.click(toggle);
   await user.click(
@@ -549,6 +549,6 @@ it('offers investigating new tickets in the ticket assistant card, off until tur
   await waitFor(() =>
     expect(
       api.mock.calls.find(([call]) => call.method === 'PUT')?.[0].json,
-    ).toMatchObject({ values: { investigation: 'on' } }),
+    ).toMatchObject({ values: { investigation: 'off' } }),
   );
 });

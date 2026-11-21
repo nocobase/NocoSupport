@@ -211,7 +211,7 @@ function Form({
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
   const [investigation, setInvestigation] = useState(
-    setting.values.investigation ?? 'off',
+    setting.values.investigation ?? 'on',
   );
   const [translate, setTranslate] = useState(setting.values.translate);
   const [workingLanguage, setWorkingLanguage] = useState(
@@ -277,11 +277,11 @@ function Form({
         JSON.stringify(value) !==
         JSON.stringify(
           saved.values[key as keyof Setting['values']] ??
-            // Saved before there was a background or an investigation: none, and off.
+            // Saved before there was a background or an investigation: none, and on, as the server reads them.
             (key === 'background'
               ? ''
               : key === 'investigation'
-                ? 'off'
+                ? 'on'
                 : undefined),
         ),
     );

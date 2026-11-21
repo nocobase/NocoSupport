@@ -99,10 +99,12 @@ export const AgentSettings = z.strictObject({
   nextStep: z.enum(['on', 'off']).default('on'),
   /**
    * Whether a new ticket that came from a customer is looked into as it arrives: its company's recent tickets, the
-   * knowledge base and linked tasks, written up as an internal note. Off until someone turns it on, since it calls the
-   * model for every such ticket.
+   * knowledge base and linked tasks, written up as an internal note. On unless someone turns it off, as triage and the
+   * other things the agents do on a ticket are, though it calls the model for every such ticket: a record that said
+   * `off` keeps saying so, and nothing looks into tickets that were already there (it is queued as a ticket is
+   * created, and the demo data is imported without the agents).
    */
-  investigation: z.enum(['on', 'off']).default('off'),
+  investigation: z.enum(['on', 'off']).default('on'),
   /** Whether what customers write in another language than the team's is translated into the team's as it arrives. */
   translate: z.enum(['on', 'off']).default('on'),
   /**
@@ -230,7 +232,7 @@ export const SETTINGS = {
       review: 'off',
       insights: 'on',
       nextStep: 'on',
-      investigation: 'off',
+      investigation: 'on',
       translate: 'on',
       workingLanguage: 'zh-CN',
       customerTrust: { sample: 30, unchangedPercent: 90 },
