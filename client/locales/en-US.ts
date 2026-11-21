@@ -1238,7 +1238,7 @@ const enUS = {
         run: 'Looks things up, then answers',
       },
       when: {
-        triage: 'When a ticket comes in, once',
+        triage: 'By itself, once, when a ticket comes in',
         translate:
           "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
         nextStep:
@@ -1254,7 +1254,7 @@ const enUS = {
       },
     },
     triageHint:
-      'The agent tags a new ticket and sets its priority, each change on the timeline. It fills only what nobody set, and does not set again what a person took back.',
+      'The agent tags a new ticket and sets its priority, each change on the timeline. The tags a colleague chose and a priority they raised when entering a ticket are kept; where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Customer agent',
     customerAgentHint:
       'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
