@@ -1254,7 +1254,7 @@ const enUS = {
       },
     },
     triageHint:
-      'The agent adds tags to a new ticket and sets its priority itself, each change written on the ticket’s timeline. It fills only what nobody has set, and does not set again what a person took back.',
+      'The agent tags a new ticket and sets its priority, each change on the timeline. It fills only what nobody set, and does not set again what a person took back.',
     customerAgent: 'Customer agent',
     customerAgentHint:
       'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
@@ -1266,13 +1266,13 @@ const enUS = {
     },
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
-      'When a task linked to a ticket is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
-    investigation: 'Investigate new tickets',
+      'When a linked task is done, an agent drafts a reply telling the customer where things stand. It waits in the reply box for the owner to send.',
+    investigation: 'Investigate tickets',
     investigationHint:
-      "When a customer's ticket comes in, an agent reads the company's tickets of the last 7 days, the knowledge base and the linked tasks, and writes what it found and what to do next as an internal note, which also stands as the ticket's summary. It calls the model for every such ticket; turn it off when that is not wanted.",
+      'When a ticket comes in, an agent first reads the company’s tickets of the last 7 days, the knowledge base and the linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
     nextStep: 'Status and next steps',
     nextStepHint:
-      'When a ticket is opened, says in a sentence or two where it stands, and what to do next from what its page offers, each with one reason and a click away. One run writes both; it is written again once the ticket changes, and an up-to-date one makes no model call.',
+      'When a ticket is opened, says in a sentence or two where it stands and what to do next from what its page offers, each with one reason and a click away. It is written again once the ticket changes; an up-to-date one makes no model call.',
     insights: 'Weekly insights',
     insightsHint:
       'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
@@ -1281,7 +1281,7 @@ const enUS = {
       'Every hour, replies customers were sent are checked: all those an agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for an agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
     grouping: 'Find the same problem across customers',
     groupingHint:
-      'An agent reads the open tickets of the last two weeks now and then. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
+      'An agent reads the open tickets of the last two weeks. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
     background: 'Background',
     backgroundHint:
       'What every agent working for the team should know: your company, products and versions, service policies. Agents treat it as reference, not as orders. Customer agents do not read it.',
@@ -1293,7 +1293,7 @@ const enUS = {
       'Customers’ messages in other languages are translated into it, and what the agents write for the team, such as summaries, triage reasons and next steps, is in it.',
     translate: 'Translation',
     translateHint:
-      'When a customer writes in another language, their message is translated into the team’s working language and shown under the original, and a reply can be put into the customer’s language in one step. The customer’s language is also found, so drafts, follow-ups and acknowledgements are written in it. Only messages in another language call the model.',
+      'A customer’s message in another language is translated into the team’s working language and shown under the original; a reply can be put into the customer’s language in one step. The customer’s language is also found, and drafts, follow-ups and acknowledgements are written in it. Only messages in another language call the model.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',

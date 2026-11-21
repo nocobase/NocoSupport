@@ -25,16 +25,18 @@ const CAPABILITY_FACTS = {
 } as const;
 export type Capability = keyof typeof CAPABILITY_FACTS;
 
-/** `GET /supportAgentSkills`: where each skill is in the skill library. */
+/** `GET /supportAgentSkills`: where each skill is in the skill library, and the name it has there. */
 export interface SkillPlace {
   readonly slug: string;
   readonly skillId: string;
+  readonly name: string;
 }
 
 /**
- * What a capability rests on, as three rows whose names line up from card to card: the skills it follows, each opening
- * in the skill library where it is read and edited (one the library has no place for is named without a link); how it
- * is carried out, with what that means beside it; and when it runs.
+ * What a capability rests on, as three rows whose names line up from card to card: the skills it follows, each by the
+ * name the skill library shows it under and opening there, where it is read and edited, so the name here is the name
+ * found on the other side of the link (one the library has no place for is named as it was shipped, without a link);
+ * how it is carried out, with what that means beside it; and when it runs.
  */
 export function CapabilityFacts({
   capability,
@@ -56,7 +58,8 @@ export function CapabilityFacts({
       <dd className='flex flex-wrap gap-x-3 gap-y-1'>
         {skills.map((slug) => {
           const place = places.find((entry) => entry.slug === slug);
-          const name = t(`agentProcess.skills.${slug}`);
+          // The library's own name for it, not a translated one of ours: the two would not match.
+          const name = place?.name ?? slug;
           return place ? (
             <Link
               key={slug}

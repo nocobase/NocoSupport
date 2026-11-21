@@ -2368,11 +2368,19 @@ export function agentRunRoutes(
       summary: 'Where the agents’ skills are in the skill library',
       operationId: 'listSupportAgentSkills',
       description:
-        'The skills this application put in the skill library, each by the name the agents follow it under with the library’s id it was given, so the Agent settings can link what an agent does to the method it follows. A skill deleted from the library since is not listed. Requires `support.agent` `read`.',
+        'The skills this application put in the skill library, each by the name the agents follow it under with the library’s id it was given and the name the library shows it under, so the Agent settings can link what an agent does to the method it follows and name it as the library does. A skill deleted from the library since is not listed. Requires `support.agent` `read`.',
       responses: {
         '200': dataResponse(
           z
-            .array(z.object({ slug: z.string(), skillId: z.string() }))
+            .array(
+              z.object({
+                slug: z.string(),
+                skillId: z.string(),
+                name: z.string().meta({
+                  description: 'The name the skill library shows it under.',
+                }),
+              }),
+            )
             .meta({ ref: 'SupportAgentSkills' }),
         ),
         ...apiErrorResponses,

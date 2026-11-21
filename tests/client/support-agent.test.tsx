@@ -86,7 +86,12 @@ function settingsApi(
           'ticket-grouping',
           'customer-reply',
           'reply-review',
-        ].map((slug) => ({ slug, skillId: `id-${slug}` })),
+        ].map((slug) => ({
+          slug,
+          skillId: `id-${slug}`,
+          // The library names a skill itself; someone renamed the triage there.
+          name: slug === 'ticket-triage' ? 'Triage, renamed' : slug,
+        })),
       };
     if (call.path === 'supportSettings/agent' && call.method === 'PUT')
       // Saved as sent, as the server answers.
@@ -155,7 +160,7 @@ it('asks for a model before the agent can be turned on, and says where ticket co
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
 });
 
-it('says under each thing the agents do which skill it follows, linked to the library, how it is carried out and when it runs', async () => {
+it('says under each thing the agents do which skill it follows, by the library’s name for it and linked there, how it is carried out and when it runs', async () => {
   const api = settingsApi({ enabled: true });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   await screen.findByRole('switch', { name: copy.triage });
@@ -166,13 +171,13 @@ it('says under each thing the agents do which skill it follows, linked to the li
     if (!(line instanceof HTMLElement)) throw new Error(capability);
     return line;
   };
-  const skillNames = enUS.agentProcess.skills;
-  // One call to the model, with the skill opening where it is read and edited.
+  // One call to the model, with the skill opening where it is read and edited, under the name it has there, so the
+  // name clicked is the name found.
   const triage = factsOf('triage');
   await waitFor(() =>
     expect(
       within(triage)
-        .getByRole('link', { name: skillNames['ticket-triage'] })
+        .getByRole('link', { name: 'Triage, renamed' })
         .getAttribute('href'),
     ).toBe('/skills/id-ticket-triage'),
   );
@@ -181,10 +186,10 @@ it('says under each thing the agents do which skill it follows, linked to the li
   // Translating follows two skills, both named.
   const translate = within(factsOf('translate'));
   expect(
-    translate.getByRole('link', { name: skillNames['message-translation'] }),
+    translate.getByRole('link', { name: 'message-translation' }),
   ).toBeTruthy();
   expect(
-    translate.getByRole('link', { name: skillNames['reply-translation'] }),
+    translate.getByRole('link', { name: 'reply-translation' }),
   ).toBeTruthy();
   // What looks things up before answering says so: the investigation and the customer agent.
   for (const capability of ['investigation', 'customerAgent'] as const) {
@@ -205,9 +210,9 @@ it('says under each thing the agents do which skill it follows, linked to the li
       within(row).getByText(copy.facts.modeHints[run ? 'run' : 'call']),
     ).toBeTruthy();
   }
-  // A skill the library has no place for is named without a link.
+  // A skill the library has no place for is named as it was shipped, without a link.
   const insights = within(factsOf('insights'));
-  expect(insights.getByText(skillNames['weekly-insight'])).toBeTruthy();
+  expect(insights.getByText('weekly-insight')).toBeTruthy();
   expect(insights.queryByRole('link')).toBeNull();
 });
 
@@ -601,7 +606,7 @@ it('shows each week with its themes, linked tickets and the customers whose tick
   expect(screen.getAllByRole('link', { name: /1024|1025/ })).toHaveLength(2);
 });
 
-it('offers investigating new tickets in the ticket assistant card, on unless turned off, saying it calls the model per ticket', async () => {
+it('offers investigating new tickets in the ticket assistant card, on unless turned off, saying what it looks up', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const api = settingsApi({ enabled: true, model, nextStep: 'on' });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });

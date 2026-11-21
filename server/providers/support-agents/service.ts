@@ -262,9 +262,12 @@ export class SupportAgentService {
 
   /**
    * Where each skill this application shipped is in the library now, for a page to link what an agent does to its
-   * method. One deleted from the library since is left out, as is every one without a library.
+   * method, with the name the library shows it under, so the page says the name the link opens. One deleted from the
+   * library since is left out, as is every one without a library.
    */
-  async skillPlaces(): Promise<{ slug: string; skillId: string }[]> {
+  async skillPlaces(): Promise<
+    { slug: string; skillId: string; name: string }[]
+  > {
     const library = this.skills();
     if (!library) return [];
     const [rows, listed] = await Promise.all([
@@ -275,10 +278,14 @@ export class SupportAgentService {
         .execute(),
       library.list(),
     ]);
-    const there = new Set(listed.map((item) => item.id));
+    const names = new Map(listed.map((item) => [item.id, item.name]));
     return rows
       .map((row) => ({ slug: str(row.slug), skillId: str(row.skillId) }))
-      .filter(({ skillId }) => there.has(skillId));
+      .filter(({ skillId }) => names.has(skillId))
+      .map((place) => ({
+        ...place,
+        name: names.get(place.skillId) || place.slug,
+      }));
   }
 
   /** The method a run follows: the library's current version, else what shipped. */

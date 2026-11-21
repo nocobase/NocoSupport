@@ -421,13 +421,22 @@ test('the Agent settings are told where each skill is in the library, and only w
 
   const listed = await send(lead, 'GET', '/supportAgentSkills');
   expect(listed.status).toBe(200);
-  const places = listed.body.data as { slug: string; skillId: string }[];
-  // Each id is the library's own for that skill, so a link built from it opens the skill.
+  const places = listed.body.data as {
+    slug: string;
+    skillId: string;
+    name: string;
+  }[];
+  // Each id is the library's own for that skill, so a link built from it opens the skill, and each name is the one
+  // the library shows it under, so the page says what the link opens.
   const skills = app.container.resolve(agentsToken).skills;
   const library = await skills.list();
   expect(places.length).toBeGreaterThan(0);
-  for (const { slug, skillId } of places)
-    expect(library.find((item) => item.id === skillId)?.slug).toBe(slug);
+  for (const { slug, skillId, name } of places) {
+    const item = library.find((entry) => entry.id === skillId);
+    expect(item?.slug).toBe(slug);
+    expect(name).toBe(item?.name);
+    expect(name).not.toBe('');
+  }
   // Every shipped skill still in the library is listed, and one deleted there is not: its link would open nothing.
   const kept: string[] = [];
   for (const slug of SHIPPED_SKILLS) {
