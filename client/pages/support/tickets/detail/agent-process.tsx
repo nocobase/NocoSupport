@@ -16,6 +16,7 @@ import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { agentSourceText } from './agent-source-data.js';
 import { TriageSet, type TriageSetValues } from './agent-triage.js';
+import { ASSISTANT_TOOLS } from './assistant-tools.js';
 
 /** One reference a step read, as far as the viewer may see it now. */
 export interface ProcessRef {
@@ -100,19 +101,6 @@ const QUEUED_TOOLS = [
   'read_github_releases',
   'search_github_code',
   'read_github_file',
-] as const;
-const ASSISTANT_TOOLS = [
-  'support_get_ticket',
-  'support_company_tickets',
-  'support_search_knowledge',
-  'support_read_article',
-  'support_add_note',
-  'support_add_tags',
-  'support_github_search_issues',
-  'support_github_read_issue',
-  'support_github_changes_since',
-  'support_github_search_code',
-  'support_github_read_file',
 ] as const;
 
 const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {

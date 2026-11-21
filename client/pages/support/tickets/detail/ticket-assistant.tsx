@@ -27,6 +27,7 @@ import type { NewTaskState } from '../../tasks/add-task-menu.js';
 import { isTaskPlatform, usePlatformCopy } from '../../tasks/platform-copy.js';
 import type { TaskExternalPlatform } from '../../tasks/types.js';
 import { AgentSource } from './agent-source.js';
+import { ASSISTANT_TOOLS } from './assistant-tools.js';
 
 /** `GET tickets/:id/assistant`. */
 interface AssistantView {
@@ -65,20 +66,6 @@ export interface FollowUpTarget {
 const POLL_MS = 1500;
 /** Ways to begin, offered before anything is asked; each is asked as it reads. */
 const SUGGESTED = ['nextStep', 'history', 'knowledge', 'note'] as const;
-const TOOL_NAMES = [
-  'support_get_ticket',
-  'support_company_tickets',
-  'support_search_knowledge',
-  'support_read_article',
-  'support_add_note',
-  'support_add_tags',
-  'support_draft_task',
-  'support_github_search_issues',
-  'support_github_read_issue',
-  'support_github_changes_since',
-  'support_github_search_code',
-  'support_github_read_file',
-] as const;
 /** The methods a question may follow, typed as `/name`: the server offers these and no others. */
 const ASSISTANT_SKILLS = [
   'ticket-investigation',
@@ -234,7 +221,7 @@ export function AssistantConversation({
     reload();
   };
   const toolName = (name: string) =>
-    TOOL_NAMES.some((known) => known === name)
+    ASSISTANT_TOOLS.some((known) => known === name)
       ? t(`ticketAgent.tools.${name}`)
       : name;
 

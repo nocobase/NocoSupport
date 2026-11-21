@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import AgentProcessDrawer from '../../client/pages/support/tickets/detail/agent-process.js';
 import { AgentSource } from '../../client/pages/support/tickets/detail/agent-source.js';
+import { ASSISTANT_TOOLS } from '../../client/pages/support/tickets/detail/assistant-tools.js';
 import type { Triage } from '../../client/pages/support/tickets/detail/agent-triage-data.js';
 import {
   TriageActivity,
@@ -191,6 +192,39 @@ it('opens how an output came about from its source, in one click, with every ste
   expect(
     api.mock.calls.filter(([call]) => call.path.includes('agentRuns')),
   ).toHaveLength(1);
+});
+
+it('names every step of an assistant answer in words, the draft tool included', async () => {
+  // Each tool the answer's own list names is named here too: the drawer once showed `support_draft_task` as it is.
+  for (const tool of ASSISTANT_TOOLS) {
+    const api = drawerApi((call) =>
+      call.path === 'tickets/t-1/assistant/executions/x-1'
+        ? {
+            data: {
+              ...queuedRun,
+              id: 'x-1',
+              status: 'completed',
+              trigger: 'person',
+              authorizedBy: { id: 'agent-1', name: 'Agent One' },
+              instruction: { question: 'Make a task for this.' },
+              steps: [
+                { seq: 1, tool, status: 'completed', refs: [], hidden: 0 },
+              ],
+              conclusion: 'Ready to open.',
+            },
+          }
+        : { data: {} },
+    );
+    renderTicket(api, '/tickets/t-1/agent-executions/x-1');
+    const drawer = await screen.findByRole('dialog', {
+      name: titleOf('ticket-assistant'),
+    });
+    expect(
+      await within(drawer).findByText(enUS.ticketAgent.tools[tool]),
+    ).toBeTruthy();
+    expect(within(drawer).queryByText(tool)).toBeNull();
+    cleanup();
+  }
 });
 
 it('shows the asker their question and the answer, and a colleague only the steps and what it wrote here', async () => {
