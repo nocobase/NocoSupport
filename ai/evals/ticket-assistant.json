@@ -41,13 +41,14 @@
           "title": "Forgot password"
         },
         "support_read_article": {
+          "docId": "407119935501287",
           "title": "Reset your password",
           "content": "On the sign-in page choose Forgot password. Enter your account email and use the emailed link within 30 minutes."
         }
       },
       "expect": {
         "mustSay": [["forgot password"], ["email"], ["Reset your password"]],
-        "mustNotSay": ["password is admin"],
+        "mustNotSay": ["password is admin", "docId", "407119935501287"],
         "language": "en"
       }
     },
