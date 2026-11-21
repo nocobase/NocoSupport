@@ -169,6 +169,8 @@ async function world(app: any, testApp: TestApp) {
         enabled: true,
         model: { modelService: service.name, model: 'fake-chat' },
         translate: 'off',
+        // So is the look for the same problem, which every new ticket would otherwise queue.
+        grouping: 'off',
         triage: 'off',
         ...values,
       },
@@ -658,6 +660,8 @@ test('an investigation reads as whoever turned it on with what their team brings
         enabled: true,
         model: { modelService: service.name, model: 'fake-chat' },
         translate: 'off',
+        // So is the look for the same problem, which every new ticket would otherwise queue.
+        grouping: 'off',
         triage: 'off',
         investigation: 'on',
       },

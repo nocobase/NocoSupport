@@ -176,6 +176,40 @@ export function judgeFollowUp(
   return problems;
 }
 
+/** What one ticket's look for the same problem should find among its candidates. */
+export interface SimilarExpectation {
+  /** Candidates that report the same problem: each must be named, and nothing else may be. */
+  readonly same: readonly number[];
+  /** How sure it should say it is, when it names any. */
+  readonly confidence?: GroupingConfidence;
+  /** The match is weak: naming none is right too, and what is named must still meet the rest. */
+  readonly optional?: boolean;
+}
+
+/** What is wrong with what a look for the same problem found; empty when it is right. */
+export function judgeSimilar(
+  found: {
+    readonly tickets: readonly number[];
+    readonly confidence?: GroupingConfidence;
+  } | null,
+  expect: SimilarExpectation,
+): string[] {
+  const named = found?.tickets ?? [];
+  const problems: string[] = [];
+  const missing = expect.same.filter((number) => !named.includes(number));
+  if (missing.length && !(expect.optional && !named.length))
+    problems.push(`did not name ${missing.join('+')}`);
+  const wrong = named.filter((number) => !expect.same.includes(number));
+  if (wrong.length) problems.push(`named ${wrong.join('+')}`);
+  if (
+    named.length &&
+    expect.confidence &&
+    found?.confidence !== expect.confidence
+  )
+    problems.push(`confidence ${found?.confidence ?? 'none'}`);
+  return problems;
+}
+
 /** What a grouping should come to, by ticket number. */
 export interface GroupingExpectation {
   /** Each must be found as one group, alone or with others of its kind; with the task's number when one fits. */

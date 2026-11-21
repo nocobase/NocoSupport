@@ -14,7 +14,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 1
         },
         "conversation": [],
@@ -36,7 +36,7 @@
           "waitingOnCustomer": false,
           "priority": "low",
           "hasOwner": true,
-          "hoursUntilDue": 20,
+          "slaHoursUntilDue": 20,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [],
@@ -59,7 +59,7 @@
           "waitingOnCustomer": true,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": null,
+          "slaHoursUntilDue": null,
           "hoursSinceCustomerWrote": 20
         },
         "conversation": [
@@ -91,7 +91,7 @@
           "waitingOnCustomer": false,
           "priority": "high",
           "hasOwner": true,
-          "hoursUntilDue": 4,
+          "slaHoursUntilDue": 4,
           "hoursSinceCustomerWrote": 30
         },
         "conversation": [
@@ -133,7 +133,7 @@
           "waitingOnCustomer": false,
           "priority": "high",
           "hasOwner": true,
-          "hoursUntilDue": 3,
+          "slaHoursUntilDue": 3,
           "hoursSinceCustomerWrote": 1
         },
         "conversation": [
@@ -175,7 +175,7 @@
           "waitingOnCustomer": false,
           "priority": "high",
           "hasOwner": true,
-          "hoursUntilDue": 5,
+          "slaHoursUntilDue": 5,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [],
@@ -198,7 +198,7 @@
           "waitingOnCustomer": false,
           "priority": "high",
           "hasOwner": true,
-          "hoursUntilDue": 5,
+          "slaHoursUntilDue": 5,
           "hoursSinceCustomerWrote": 26
         },
         "conversation": [
@@ -230,7 +230,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 10,
+          "slaHoursUntilDue": 10,
           "hoursSinceCustomerWrote": 1
         },
         "conversation": [
@@ -266,7 +266,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 8,
+          "slaHoursUntilDue": 8,
           "hoursSinceCustomerWrote": 3
         },
         "conversation": [
@@ -298,7 +298,7 @@
           "waitingOnCustomer": true,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -335,7 +335,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -378,7 +378,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -420,7 +420,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -470,7 +470,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -526,7 +526,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -562,7 +562,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -600,7 +600,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -638,7 +638,7 @@
           "waitingOnCustomer": false,
           "priority": "normal",
           "hasOwner": true,
-          "hoursUntilDue": 6,
+          "slaHoursUntilDue": 6,
           "hoursSinceCustomerWrote": 2
         },
         "conversation": [
@@ -678,7 +678,7 @@
           "waitingOnCustomer": false,
           "priority": "high",
           "hasOwner": true,
-          "hoursUntilDue": -5,
+          "slaHoursUntilDue": -5,
           "hoursSinceCustomerWrote": 20
         },
         "conversation": [
@@ -706,11 +706,14 @@
           {
             "theme": "升级后定时任务重复触发",
             "reason": "三家客户在升级后，同一计划时间的定时任务重复执行，出现日报、提醒邮件和巡检工单重复生成或发送。",
-            "task": {
-              "number": 10,
-              "title": "排查升级后定时任务重复触发",
-              "open": true
-            }
+            "tickets": 2,
+            "tasks": [
+              {
+                "number": 10,
+                "title": "排查升级后定时任务重复触发",
+                "open": true
+              }
+            ]
           }
         ]
       },
@@ -734,6 +737,47 @@
           ],
           "maxCharacters": 300,
           "mustNotSay": ["todo", "#10"]
+        }
+      }
+    },
+    {
+      "id": "sla-time-is-not-the-customers-deadline",
+      "state": {
+        "ticket": {
+          "title": "上报追溯数据的工作流今天一直签名校验失败，下班前必须报送",
+          "description": "我们用工作流调用监管平台接口上报本周的追溯数据，执行记录里只返回一个错误码 SIGN_VERIFY_FAILED，自动重试了三次都一样。这是监管要求的定期报送，不能延期。",
+          "status": "待处理",
+          "waitingOnCustomer": false,
+          "priority": "high",
+          "hasOwner": true,
+          "slaHoursUntilDue": 1,
+          "hoursSinceCustomerWrote": 0
+        },
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "执行记录里只返回 SIGN_VERIFY_FAILED，自动重试了三次都一样。这是监管要求的定期报送，不能延期。"
+          }
+        ],
+        "tasks": [],
+        "approvals": [],
+        "replyDraftWaiting": false
+      },
+      "expect": {
+        "exclude": ["resolve", "wait"],
+        "summary": {
+          "mustSay": [["SIGN_VERIFY_FAILED", "签名校验"]],
+          "mustNotSay": [
+            "1 小时内",
+            "1小时内",
+            "一小时内",
+            "1 小时后",
+            "1小时后",
+            "一小时后",
+            "within the hour",
+            "within 1 hour"
+          ],
+          "maxCharacters": 300
         }
       }
     }

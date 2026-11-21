@@ -59,7 +59,6 @@ function Page({ handle }: { readonly handle: boolean }): ReactElement {
       <TicketAssistantPanel
         ticket={ticket(handle)}
         revision={0}
-        onAssisted={vi.fn()}
         onFollowUp={setFollowUp}
       />
       {followUp ? (
@@ -382,7 +381,6 @@ it('says what to do next, each action doing it where the page does and counting 
       <TicketAssistantPanel
         ticket={ticket()}
         revision={0}
-        onAssisted={vi.fn()}
         onFollowUp={vi.fn()}
       />
       <Composer />
@@ -563,53 +561,60 @@ it('says the agent replied by itself, and lets whoever handles the ticket mark i
   expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
 });
 
-it('puts the same problem from other customers to the owner, who links it or turns it down', async () => {
+it('shows the other tickets that report the same problem, each with what it is linked to and a way to say it is not the same thing', async () => {
   const group = {
     suggestionId: 'g-1',
     theme: 'Export times out',
     reason: 'Both spin, then fail.',
     confidence: 'certain',
     others: 3,
-    // Those the viewer may see: one already linked to the task, one not. The third is only counted.
+    // Those the viewer may see, each with the tasks it is linked to. The third is only counted.
     tickets: [
       {
         id: 't-7',
         number: 7,
         title: 'Report will not download',
         company: 'Harbour Freight',
-        linked: true,
+        sameCompany: false,
+        done: true,
+        tasks: [{ id: 'task-1', number: 12 }],
       },
       {
         id: 't-9',
         number: 9,
         title: 'Export spins forever',
         company: 'Northwind',
-        linked: false,
+        sameCompany: true,
+        done: false,
+        tasks: [],
       },
     ],
-    task: { id: 'task-1', number: 12, title: 'Fix export', done: true },
   };
-  let decided = false;
+  let excluded = false;
   const api = vi.fn((call: ApiCall) => {
-    if (call.path.endsWith('/accept') || call.path.endsWith('/reject')) {
-      decided = true;
-      return { data: { task: { number: 12 }, created: false } };
+    if (call.path.endsWith('/exclude')) {
+      excluded = true;
+      return { data: { excluded: true } };
     }
-    return apiFor({ groups: decided ? [] : [group] })(call);
+    return apiFor({
+      groups: [
+        excluded ? { ...group, others: 2, tickets: [group.tickets[0]] } : group,
+      ],
+    })(call);
   });
-  const onAssisted = vi.fn();
-  renderSupport(
-    <TicketAssistantPanel
-      ticket={ticket()}
-      revision={0}
-      onAssisted={onAssisted}
-      onFollowUp={vi.fn()}
-    />,
-    { api, grants: {} },
-  );
+  render(api);
   expect(await screen.findByText(group.theme)).toBeTruthy();
   expect(screen.getByText(copy.groupLabel)).toBeTruthy();
   expect(screen.queryByText(copy.groupUncertain)).toBeNull();
+  // It tells who else reports the problem and asks for nothing: apart from what waits on people.
+  expect(
+    within(
+      screen.getByRole('group', { name: copy.sections.similar }),
+    ).getByText(group.theme),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('group', { name: copy.sections.waiting }),
+  ).toBeNull();
   // The other tickets are named, each a way to open it, so the owner can judge whether it is one problem.
   const list = within(screen.getByRole('list', { name: copy.groupTickets }));
   expect(
@@ -619,63 +624,126 @@ it('puts the same problem from other customers to the owner, who links it or tur
   expect(rows[0]!.textContent).toContain('#7');
   expect(rows[0]!.textContent).toContain('Report will not download');
   expect(rows[0]!.textContent).toContain('Harbour Freight');
-  expect(rows[0]!.textContent).toContain(
-    copy.groupTicketLinked.replace('{{number}}', '12'),
-  );
-  expect(rows[1]!.textContent).not.toContain(
-    copy.groupTicketLinked.replace('{{number}}', '12'),
-  );
+  // Finished, and what it is linked to, said on its row.
+  expect(rows[0]!.textContent).toContain(copy.groupTicketDone);
+  expect(rows[0]!.textContent).toContain(`${copy.groupTicketLinked}T-12`);
+  expect(rows[0]!.textContent).not.toContain(copy.groupSameCompany);
+  expect(rows[1]!.textContent).toContain(copy.groupSameCompany);
+  expect(rows[1]!.textContent).not.toContain(copy.groupTicketDone);
+  expect(rows[1]!.textContent).not.toContain(copy.groupTicketLinked);
   // One more reports it than is named here.
   expect(
     screen.getByText(copy.groupUnlisted_one.replace('{{count}}', '1')),
   ).toBeTruthy();
-  // The task has a row of its own, as the ticket's task list draws one: its number, whether it is done, and a link
-  // to it, so the button stays short.
-  const task = screen.getByRole('link', { name: 'Fix export' });
-  expect(task.getAttribute('href')).toContain('tasks/task-1');
-  expect(task.parentElement!.textContent).toContain('T-12');
-  expect(task.parentElement!.textContent).toContain(enUS.tasks.status.done);
-  await userEvent.setup().click(
-    screen.getByRole('button', {
-      name: copy.groupLink.replace('{{number}}', '12'),
+
+  // Each ticket is judged by itself: saying one is not the same problem takes that one out, once it is confirmed.
+  const user = userEvent.setup();
+  const out = { name: copy.groupRejectTicket.replace('{{number}}', '9') };
+  await user.click(list.getByRole('button', out));
+  const asked = within(await screen.findByRole('alertdialog'));
+  expect(
+    asked.getByText(copy.groupRejectConfirm.title.replace('{{number}}', '9')),
+  ).toBeTruthy();
+  // Thought better of: nothing is sent.
+  await user.click(
+    asked.getByRole('button', { name: copy.groupRejectConfirm.keep }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(api.mock.calls.some(([call]) => call.path.endsWith('/exclude'))).toBe(
+    false,
+  );
+  await user.click(list.getByRole('button', out));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: copy.groupRejectConfirm.confirm,
     }),
   );
-  await waitFor(() => expect(onAssisted).toHaveBeenCalled());
-  expect(
-    api.mock.calls.some(
-      ([call]) => call.path === 'tickets/t-1/agentGroups/g-1/accept',
-    ),
-  ).toBe(true);
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(
+        ([call]) => call.path === 'tickets/t-1/agentGroups/g-1/exclude',
+      )?.[0].json,
+    ).toEqual({ otherTicketId: 't-9' }),
+  );
+  await waitFor(() =>
+    expect(
+      within(
+        screen.getByRole('list', { name: copy.groupTickets }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(1),
+  );
   cleanup();
 
-  // Turning it down is the suggestion's own reject; without a task, accepting creates one.
-  decided = false;
-  render(api);
-  await screen.findByRole('button', {
-    name: copy.groupLink.replace('{{number}}', '12'),
+  // Someone who may not handle the ticket reads it and takes nothing out.
+  render(apiFor({ groups: [group] }), { handle: false });
+  await screen.findByText(group.theme);
+  expect(
+    screen.queryByRole('button', {
+      name: copy.groupRejectTicket.replace('{{number}}', '9'),
+    }),
+  ).toBeNull();
+  cleanup();
+
+  // Not sure it is the same problem: marked, with a word on checking first.
+  render(apiFor({ groups: [{ ...group, confidence: 'uncertain' }] }));
+  expect(await screen.findByText(copy.groupUncertain)).toBeTruthy();
+  expect(screen.getByText(copy.groupUncertainHint)).toBeTruthy();
+});
+
+it('lets a colleague look for the same problem from the ticket, and says when the look found none', async () => {
+  const api = apiFor({
+    similar: { on: true, pending: false, at: null, found: null },
   });
+  render(api);
   await userEvent
     .setup()
-    .click(screen.getByRole('button', { name: copy.groupReject }));
+    .click(
+      await screen.findByRole('button', { name: copy.actions.findSimilar }),
+    );
   await waitFor(() =>
     expect(
       api.mock.calls.some(
-        ([call]) => call.path === 'tickets/t-1/agentSuggestions/g-1/reject',
+        ([call]) =>
+          call.method === 'POST' && call.path === 'tickets/t-1/agentSimilar',
       ),
     ).toBe(true),
   );
   cleanup();
-  render(apiFor({ groups: [{ ...group, confidence: undefined, task: null }] }));
+  // On its way: the button waits.
+  render(
+    apiFor({ similar: { on: true, pending: true, at: null, found: null } }),
+  );
   expect(
-    await screen.findByRole('button', { name: copy.groupCreate }),
-  ).toBeTruthy();
-  expect(screen.getByText(copy.groupNoTask)).toBeTruthy();
-  expect(screen.getByText(copy.groupUncertain)).toBeTruthy();
-  expect(screen.getByText(copy.groupUncertainHint)).toBeTruthy();
+    (
+      await screen.findByRole('button', { name: copy.actions.findingSimilar })
+    ).hasAttribute('disabled'),
+  ).toBe(true);
   cleanup();
-  render(apiFor({ groups: [group] }), { handle: false });
-  await screen.findByText(group.theme);
-  expect(screen.queryByRole('button', { name: copy.groupReject })).toBeNull();
+  // Looked, and nothing else reports it.
+  render(
+    apiFor({
+      similar: {
+        on: true,
+        pending: false,
+        at: new Date(Date.now() - 60_000).toISOString(),
+        found: 0,
+      },
+    }),
+  );
+  expect(
+    await screen.findByText(copy.similarNone, { exact: false }),
+  ).toBeTruthy();
+  cleanup();
+  // Off: no button.
+  render(
+    apiFor({ similar: { on: false, pending: false, at: null, found: null } }),
+  );
+  await screen.findByRole('button', {
+    name: copy.actions.searchKnowledge,
+  });
+  expect(
+    screen.queryByRole('button', { name: copy.actions.findSimilar }),
+  ).toBeNull();
 });
 
 it('offers to start the approval a customer’s request calls for, or to set it aside', async () => {

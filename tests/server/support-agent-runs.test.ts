@@ -14,10 +14,13 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
-import { groupingSubject } from '../../server/providers/support-agents/grouping.js';
 import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { writeGroupingOutcome } from '../../server/support/agent-runs.js';
+import { writeSimilarOutcome } from '../../server/support/agent-runs.js';
+import {
+  MOST_CANDIDATES,
+  similarSubject,
+} from '../../server/providers/support-agents/grouping.js';
 import { appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
@@ -143,6 +146,8 @@ async function world(testApp: TestApp) {
         model: { modelService: service.name, model: 'fake-chat' },
         // Translation has tests of its own; here the model answers only what each test asks of it.
         translate: 'off',
+        // So is the look for the same problem, which every new ticket would otherwise queue.
+        grouping: 'off',
         ...overrides,
       },
     });
@@ -995,7 +1000,7 @@ test('the next step reads what an investigation concluded, with what it said not
   expect(later2.investigation.outdated).toBe(true);
 });
 
-test('a next step reads the same problem other customers report: it offers no task of its own, and is out of date once a grouping arrives after it', async ({
+test('a next step reads the other tickets that report the same problem and their tasks: with a task among them it offers none of its own, and it is out of date once they are found', async ({
   app,
   testApp,
 }) => {
@@ -1018,7 +1023,7 @@ test('a next step reads the same problem other customers report: it offers no ta
     }),
   );
 
-  // A grouping finds another company reporting the same, and asks this ticket's owner to link it.
+  // Another company's ticket is found to report the same, and it already has a task.
   const other = (
     await send(lead, 'POST', '/companies', {
       name: `远洋货运${worlds}`,
@@ -1036,29 +1041,43 @@ test('a next step reads the same problem other customers report: it offers no ta
       ownerId: agent.user.id,
     })
   ).body.data.id as string;
+  const task = (
+    await send(lead, 'POST', '/tasks', {
+      title: `排查报表导出超时${worlds}`,
+      description: '导出时转圈后失败。',
+      ownerId: lead.user.id,
+      ticketIds: [second],
+    })
+  ).body.data;
   const connection = app.container.resolve(databaseManagerToken).connection();
   expect(
-    await writeGroupingOutcome(
+    await writeSimilarOutcome(
       connection,
       `g${randomUUID().slice(0, 34)}`,
-      [
-        {
-          theme: '报表导出超时',
-          reason: '两家客户都在报导出时转圈后失败。',
-          ticketIds: [ticketId, second],
-          taskId: null,
-          confidence: 'certain',
-        },
-      ],
+      ticketId,
+      {
+        theme: '报表导出超时',
+        reason: '两家客户都在报导出时转圈后失败。',
+        ticketIds: [second],
+        confidence: 'certain',
+      },
       new Date(),
     ),
-  ).toBe(1);
-  // The other ticket is named to whoever may open it, read under the same policy as the ticket's own page.
+  ).toMatchObject({ added: 2 });
+  // The other ticket is named to whoever may open it, with the task it is linked to.
   expect((await insightsOf(agent, ticketId)).groups).toMatchObject([
     {
       theme: '报表导出超时',
       others: 1,
-      tickets: [{ id: second, title: '报表下载不了', linked: false }],
+      tickets: [
+        {
+          id: second,
+          title: '报表下载不了',
+          sameCompany: false,
+          done: false,
+          tasks: [{ id: task.id, done: false }],
+        },
+      ],
     },
   ]);
   // Nothing was said on the ticket, yet what it proposes no longer holds.
@@ -1090,11 +1109,13 @@ test('a next step reads the same problem other customers report: it offers no ta
       ).find((message) => message.role === 'user')?.content,
     ),
   );
+  // What the owner is shown, as facts: who else reports it, and the task they have.
   expect(sent.sameProblem).toEqual([
     {
       theme: '报表导出超时',
       reason: '两家客户都在报导出时转圈后失败。',
-      task: null,
+      tickets: 1,
+      tasks: [{ number: task.number, title: task.title, open: true }],
     },
   ]);
   expect(sent.actions).not.toContain('newTask');
@@ -1606,6 +1627,8 @@ async function customerAgent(
       nextStep: 'off',
       customerAgent: mode,
       translate: 'off',
+      // So is the look for the same problem, which every new ticket would otherwise queue.
+      grouping: 'off',
     },
   });
   expect(saved.status).toBe(200);
@@ -2129,456 +2152,449 @@ test('a task done for a ticket has the customer’s follow-up drafted for its ow
   expect(queued).toEqual([]);
 });
 
-test('one problem reported by several customers is put to each owner, and the first to accept creates the task', async ({
-  app,
-  testApp,
-}) => {
-  const { lead, agent, newTicket, turn } = await world(testApp);
-  await turn(true);
-  await customerAgent(app, lead, await modelOf(lead), 'off');
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  // Earlier tests leave runs and tickets about: start this one's grouping afresh.
-  await connection.query
-    .deleteFrom('supportAgentRuns')
-    .where('capability', '=', 'grouping')
-    .execute();
-  const other = (
-    await send(lead, 'POST', '/companies', {
-      name: `近海物流${worlds}`,
-      ownerId: lead.user.id,
-    })
-  ).body.data;
-  const otherContact = (
-    await send(lead, 'POST', '/contacts', {
-      name: '韩梅梅',
-      companyId: other.id,
-    })
-  ).body.data;
-  const first = await newTicket();
-  const sameCompany = await newTicket();
-  const second = (
-    await send(lead, 'POST', '/tickets', {
-      title: '报表下载不了',
-      companyId: other.id,
-      contactId: otherContact.id,
-      ownerId: agent.user.id,
-    })
-  ).body.data.id as string;
-  const numberOf = async (id: string) =>
-    (await send(agent, 'GET', `/tickets/${id}`)).body.data.number as number;
-  const service = app.container.resolve(supportAgentsToken);
-
-  expect(await service.group()).toBe(true);
-  // One waits: no second.
-  expect(await service.group()).toBe(false);
-  model.script = [
-    {
-      text: JSON.stringify({
-        groups: [
-          {
-            theme: '报表导出超时',
-            reason: '两家客户都在报导出时转圈后失败。',
-            tickets: [await numberOf(first), await numberOf(second), 999999],
-            task: null,
-          },
-          // One company alone is that customer's own matter.
-          {
-            theme: '同一家',
-            reason: '',
-            tickets: [await numberOf(sameCompany), await numberOf(first)],
-            task: null,
-          },
-        ],
-      }),
-    },
-  ];
-  await service.drain(later(1));
-  // What it read: companies by letter, never by name.
-  const prompt = JSON.stringify(model.requests.at(-1)?.messages);
-  expect(prompt).not.toContain('近海物流');
-
-  // A run from before processes were recorded: its drawer shows the groups' visible tickets and no instruction.
-  const groupRun = await connection.query
-    .selectFrom('supportAgentRuns')
-    .select(['id', 'trace'])
-    .where('capability', '=', 'grouping')
-    .where('status', '=', 'succeeded')
-    .executeTakeFirstOrThrow();
-  await connection.query
-    .updateTable('supportAgentRuns')
-    .set({ trace: null })
-    .where('id', '=', groupRun.id)
-    .execute();
-  const legacy = (
-    await send(agent, 'GET', `/tickets/${first}/agentRuns/${groupRun.id}`)
-  ).body.data;
-  expect(legacy).toMatchObject({ legacy: true, instruction: null, steps: [] });
-  expect(
-    legacy.conclusion.groups.flatMap((g: Body) =>
-      g.tickets.map((ref: Body) => ref.id),
-    ),
-  ).toEqual(expect.arrayContaining([first, second]));
-  await connection.query
-    .updateTable('supportAgentRuns')
-    .set({ trace: groupRun.trace })
-    .where('id', '=', groupRun.id)
-    .execute();
-
-  const [group] = (await insightsOf(agent, first)).groups;
-  expect(group).toMatchObject({
-    theme: '报表导出超时',
-    confidence: 'uncertain',
-    others: 1,
-    // The other ticket is named, since this person may open it, with its company.
-    tickets: [
-      {
-        id: second,
-        number: await numberOf(second),
-        title: '报表下载不了',
-        company: other.name,
-        linked: false,
-      },
-    ],
-    task: null,
-  });
-  expect((await insightsOf(agent, sameCompany)).groups).toEqual([]);
-
-  const accepted = await send(
-    agent,
-    'POST',
-    `/tickets/${first}/agentGroups/${group.suggestionId}/accept`,
-  );
-  expect(accepted.status).toBe(200);
-  expect(accepted.body.data).toMatchObject({
-    created: true,
-    task: { title: '报表导出超时' },
-  });
-  const links = await connection.query
-    .selectFrom('ticketTaskLinks')
-    .select('ticketId')
-    .where('taskId', '=', accepted.body.data.task.id)
-    .execute();
-  expect(links.map((row: Body) => row.ticketId)).toEqual([first]);
-  // Decided once.
-  expect(
-    (
-      await send(
-        agent,
-        'POST',
-        `/tickets/${first}/agentGroups/${group.suggestionId}/accept`,
-      )
-    ).body.error.reason,
-  ).toBe('SUGGESTION_DECIDED');
-
-  // The other owner now links to the task the first created.
-  const [theirs] = (await insightsOf(agent, second)).groups;
-  expect(theirs.task).toMatchObject({ id: accepted.body.data.task.id });
-  const linked = await send(
-    agent,
-    'POST',
-    `/tickets/${second}/agentGroups/${theirs.suggestionId}/accept`,
-  );
-  expect(linked.body.data.created).toBe(false);
-  expect((await insightsOf(agent, second)).groups).toEqual([]);
-
-  // Nothing new since: not read again, however long it has been.
-  expect(await service.group(later(120))).toBe(false);
-  await newTicket();
-  expect(await service.group(later(120))).toBe(true);
-});
-
-test('grouping sends a full candidate list and can link a finished fix without a new follow-up', async ({
-  app,
-  testApp,
-}) => {
-  const { lead, agent, newTicket, turn } = await world(testApp);
-  await turn(false);
-  const original = await newTicket();
-  const fix = await taskDone(
-    agent,
-    original,
-    'Fix E417 in monthly CSV exports',
-  );
-  const first = await newTicket();
-  const second = await ticketAtAnotherCompany(
-    lead,
-    agent,
-    'Monthly CSV export fails with E417',
-  );
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  const now = new Date();
-  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
-  await connection.query
-    .updateTable('tasks')
-    .set({ createdAt: daysAgo(90) })
-    .where('id', '=', fix.id)
-    .execute();
-  const fixture = (
-    number: number,
-    status: 'todo' | 'done',
-    completedAt: Date | null,
-  ) => ({
-    id: randomUUID(),
-    number,
-    title: `Fixture task ${number}`,
-    status,
-    completedAt,
-    createdAt: daysAgo(60),
-    updatedAt: now,
-    statusChangedAt: now,
-    ownerId: agent.user.id,
-  });
-  const boundary = fixture(19_998, 'done', daysAgo(14));
-  const old = fixture(19_999, 'done', new Date(daysAgo(14).getTime() - 1));
-  const open = Array.from({ length: 41 }, (_, index) => ({
-    ...fixture(20_000 + index, 'todo', null),
-    createdAt: new Date(now.getTime() - index * 1_000),
-  }));
-  const completed = Array.from({ length: 20 }, (_, index) =>
-    fixture(21_000 + index, 'done', daysAgo(index / 10 + 1)),
-  );
-  const originalRow = await connection.query
-    .selectFrom('tickets')
-    .selectAll()
-    .where('id', '=', first)
-    .executeTakeFirstOrThrow();
-  const olderTickets = Array.from({ length: 79 }, (_, index) => ({
-    ...originalRow,
-    id: randomUUID(),
-    number: 30_000 + index,
-    title: `Fixture ticket ${index}`,
-    createdAt: daysAgo(1),
-  }));
-  try {
-    await connection.query
-      .insertInto('tasks')
-      .values([boundary, old])
-      .execute();
-    const inWindow = await groupingSubject(connection, now);
-    expect(inWindow?.tasks.map(({ id }) => id)).toContain(boundary.id);
-    expect(inWindow?.tasks.map(({ id }) => id)).not.toContain(old.id);
-    await connection.query
-      .insertInto('tasks')
-      .values([...open, ...completed])
-      .execute();
-    await connection.query.insertInto('tickets').values(olderTickets).execute();
-    await connection.query
-      .deleteFrom('supportAgentRuns')
-      .where('capability', '=', 'grouping')
-      .where('status', '=', 'queued')
-      .execute();
-    await turn(true, { followUp: 'suggest' });
-    await customerAgent(app, lead, await modelOf(lead), 'off');
-    const numberOf = async (id: string) =>
-      (await send(agent, 'GET', `/tickets/${id}`)).body.data.number as number;
-    model.script = [
-      {
-        text: JSON.stringify({
-          groups: [
-            {
-              theme: 'Monthly CSV export E417',
-              reason: 'Both reports name the same export error.',
-              tickets: [await numberOf(first), await numberOf(second)],
-              task: fix.number,
-              confidence: 'certain',
-            },
-          ],
-        }),
-      },
-    ];
-    const service = app.container.resolve(supportAgentsToken);
-    expect(await service.group(later(120))).toBe(true);
-    await service.drain(later(121));
-    const request = model.requests.find((request) =>
-      request.messages.some(
-        ({ role, content }) =>
-          role === 'system' && String(content).includes('What makes a group'),
-      ),
-    );
-    const prompt = JSON.parse(
-      String(request?.messages.find(({ role }) => role === 'user')?.content),
-    );
-    expect(request).toMatchObject({ max_tokens: 32_000 });
-    expect(prompt.tickets).toHaveLength(80);
-    expect(
-      prompt.tasks.filter((task: Body) => task.status === 'todo'),
-    ).toHaveLength(40);
-    expect(
-      prompt.tasks.filter((task: Body) => task.status === 'done'),
-    ).toHaveLength(20);
-    expect(prompt.tasks).toContainEqual(
-      expect.objectContaining({ number: fix.number, status: 'done' }),
-    );
-    expect(prompt.tasks.map((task: Body) => task.number)).not.toContain(21_019);
-    expect(prompt.tasks.map((task: Body) => task.number)).not.toContain(20_040);
-
-    const [group] = (await insightsOf(agent, first)).groups;
-    expect(group).toMatchObject({
-      confidence: 'certain',
-      task: { id: fix.id, done: true },
-    });
-    expect(
+/** What the model was last asked, as the run put it: the user message's JSON. */
+const lastAsked = () =>
+  JSON.parse(
+    String(
       (
-        await send(
-          agent,
-          'POST',
-          `/tickets/${first}/agentGroups/${group.suggestionId}/accept`,
-        )
-      ).body.data,
-    ).toMatchObject({ created: false, task: { id: fix.id } });
-    expect(
-      (await runsOf(app, first)).some((run) => run.capability === 'followUp'),
-    ).toBe(false);
-  } finally {
-    await connection.query
-      .deleteFrom('tickets')
-      .where(
-        'id',
-        'in',
-        olderTickets.map(({ id }) => id),
-      )
-      .execute();
-    await connection.query
-      .deleteFrom('tasks')
-      .where(
-        'id',
-        'in',
-        [boundary, old, ...open, ...completed].map(({ id }) => id),
-      )
-      .execute();
-  }
-});
+        model.requests.at(-1)?.messages as { role: string; content: string }[]
+      ).find((message) => message.role === 'user')?.content,
+    ),
+  );
 
-async function ticketAtAnotherCompany(
-  lead: Session,
-  agent: Session,
-  title: string,
-): Promise<string> {
+/** A second company with a contact, for a ticket somebody else's customer sends. */
+async function otherCompany(lead: Session, name: string) {
   const company = (
-    await send(lead, 'POST', '/companies', {
-      name: `Grouping fixture ${randomUUID()}`,
-      ownerId: lead.user.id,
-    })
+    await send(lead, 'POST', '/companies', { name, ownerId: lead.user.id })
   ).body.data;
   const contact = (
     await send(lead, 'POST', '/contacts', {
-      name: 'Test contact',
+      name: '韩梅梅',
       companyId: company.id,
     })
   ).body.data;
-  const ticket = await send(lead, 'POST', '/tickets', {
-    title,
-    companyId: company.id,
-    contactId: contact.id,
-    ownerId: agent.user.id,
-  });
-  expect(ticket.status).toBe(201);
-  return ticket.body.data.id;
+  return { company, contact };
 }
 
-test('grouping rejections follow the task or overlapping members and concurrent transactions leave one pending card', async ({
+test('a new ticket is compared with the other recent tickets after its triage, and those reporting the same problem show each other with the tasks they have', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { admin, lead, agent, company, newTicket, turn } = await world(testApp);
+  const outsider = await person(testApp, admin, `apart${worlds}`, []);
+  await turn(true, { grouping: 'suggest' });
+  await setAsideOtherRuns(app);
+  const service = app.container.resolve(supportAgentsToken);
+  const numberOf = async (id: string) =>
+    (await send(agent, 'GET', `/tickets/${id}`)).body.data.number as number;
+  const { company: second, contact: secondContact } = await otherCompany(
+    lead,
+    `近海物流${worlds}`,
+  );
+  const ticketOf = async (
+    from: { company: Body; contact: Body },
+    title: string,
+  ) =>
+    (
+      await send(lead, 'POST', '/tickets', {
+        title,
+        description: '导出时转圈两分钟然后报错。',
+        companyId: from.company.id,
+        contactId: from.contact.id,
+        ownerId: agent.user.id,
+      })
+    ).body.data.id as string;
+
+  // The first to report it: nothing else reports the same, so nothing is written.
+  const first = await newTicket();
+  model.requests.length = 0;
+  model.script = [triageAnswer([]), { text: JSON.stringify({ tickets: [] }) }];
+  await service.drain(later(1));
+  const firstRuns = await runsOf(app, first);
+  const look = firstRuns.find((run) => run.capability === 'grouping')!;
+  const triage = firstRuns.find((run) => run.capability === 'triage')!;
+  expect(look).toMatchObject({ status: 'succeeded', trigger: 'ticketCreated' });
+  expect(JSON.parse(look.result)).toEqual({
+    theme: null,
+    tickets: 0,
+    added: 0,
+  });
+  // Queued with the triage and after it, so the tags triage sets can order what the ticket is compared with.
+  expect(new Date(look.nextAttemptAt).getTime()).toBeGreaterThan(
+    new Date(triage.nextAttemptAt).getTime(),
+  );
+  expect(await insightsOf(agent, first)).toMatchObject({
+    groups: [],
+    similar: { on: true, pending: false, found: 0 },
+  });
+
+  // Another company's ticket comes in and is found to report the same.
+  const secondTicket = await ticketOf(
+    { company: second, contact: secondContact },
+    '报表下载不了',
+  );
+  model.requests.length = 0;
+  model.script = [
+    triageAnswer([]),
+    {
+      text: JSON.stringify({
+        // A number it was never shown is dropped.
+        tickets: [await numberOf(first), 999999],
+        theme: '登录页一直转圈',
+        reason: '两张工单都在报页面一直转圈。',
+        confidence: 'certain',
+      }),
+    },
+  ];
+  await service.drain(later(2));
+  // What it read: the ticket itself, and the others by number, each open or done, companies by letter only. No task.
+  const asked = lastAsked();
+  expect(asked.ticket).toMatchObject({ title: '报表下载不了' });
+  expect(asked.candidates.map((one: Body) => one.number)).toContain(
+    await numberOf(first),
+  );
+  expect(
+    asked.candidates.every((one: Body) =>
+      ['open', 'done'].includes(one.status),
+    ),
+  ).toBe(true);
+  expect(asked).not.toHaveProperty('tasks');
+  expect(JSON.stringify(asked)).not.toContain(second.name);
+  expect(JSON.stringify(asked)).not.toContain(company.name);
+
+  // Both show the other, whichever of them was the one looked at.
+  const [onFirst] = (await insightsOf(agent, first)).groups;
+  expect(onFirst).toMatchObject({
+    theme: '登录页一直转圈',
+    reason: '两张工单都在报页面一直转圈。',
+    confidence: 'certain',
+    others: 1,
+    tickets: [
+      {
+        id: secondTicket,
+        title: '报表下载不了',
+        company: second.name,
+        sameCompany: false,
+        done: false,
+        tasks: [],
+      },
+    ],
+  });
+  const [onSecond] = (await insightsOf(agent, secondTicket)).groups;
+  expect(onSecond).toMatchObject({
+    others: 1,
+    tickets: [{ id: first, sameCompany: false }],
+  });
+
+  // The first is given a task by hand: the second now sees it on the first's row, as a task that ticket has.
+  const task = (
+    await send(lead, 'POST', '/tasks', {
+      title: `排查页面一直转圈${worlds}`,
+      description: '多家客户反映。',
+      ownerId: agent.user.id,
+      ticketIds: [first],
+    })
+  ).body.data;
+  expect((await insightsOf(agent, secondTicket)).groups[0]).toMatchObject({
+    tickets: [
+      { id: first, tasks: [{ id: task.id, number: task.number, done: false }] },
+    ],
+  });
+  // The grouping names no task and links none: nothing of the kind is in its answer.
+  expect((await insightsOf(agent, secondTicket)).groups[0]).not.toHaveProperty(
+    'tasks',
+  );
+
+  const statsOf = async () =>
+    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
+      (row: Body) => row.action === 'linkTask',
+    );
+  const before = await statsOf();
+
+  // The second's owner says the first is not the same thing: that ticket leaves the grouping, for everyone, and one
+  // ticket alone is no grouping.
+  const exclude = `/tickets/${secondTicket}/agentGroups/${onSecond.suggestionId}/exclude`;
+  expect(
+    (
+      await request(exclude, {
+        method: 'POST',
+        body: JSON.stringify({ otherTicketId: first }),
+      })
+    ).status,
+  ).toBe(401);
+  expect(
+    (await send(outsider, 'POST', exclude, { otherTicketId: first })).status,
+  ).toBe(403);
+  const excluded = await send(agent, 'POST', exclude, { otherTicketId: first });
+  expect(excluded.status).toBe(200);
+  expect(excluded.body.data).toEqual({ excluded: true });
+  expect((await insightsOf(agent, first)).groups).toEqual([]);
+  expect((await insightsOf(agent, secondTicket)).groups).toEqual([]);
+  // Once: it is out already.
+  expect(
+    (await send(agent, 'POST', exclude, { otherTicketId: first })).status,
+  ).toBe(409);
+  // It counts against what the agent found, by who said so.
+  const after = await statsOf();
+  expect(after.rejected).toBe(before.rejected + 1);
+  expect(after.pending).toBe(before.pending - 1);
+  const turnedDown = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportAgentSuggestions')
+    .select(['status', 'decidedById'])
+    .where('id', '=', onFirst.suggestionId)
+    .executeTakeFirstOrThrow();
+  expect(turnedDown).toMatchObject({
+    status: 'rejected',
+    decidedById: agent.user.id,
+  });
+
+  // A third reports it and is matched to both: it joins the grouping that stands, and the ticket taken out stays out.
+  const third = await otherCompany(lead, `远洋货运${worlds}`);
+  const thirdTicket = await ticketOf(third, '导出一直超时');
+  model.script = [
+    triageAnswer([]),
+    {
+      text: JSON.stringify({
+        tickets: [await numberOf(first), await numberOf(secondTicket)],
+        theme: '另起的名字',
+        reason: '三张都在报页面一直转圈。',
+        confidence: 'uncertain',
+      }),
+    },
+  ];
+  await service.drain(later(3));
+  const [onThird] = (await insightsOf(agent, thirdTicket)).groups;
+  // The problem keeps its group, and so its name, rather than being found anew each time.
+  expect(onThird).toMatchObject({
+    theme: '登录页一直转圈',
+    others: 1,
+    tickets: [{ id: secondTicket }],
+  });
+  expect((await insightsOf(agent, first)).groups).toEqual([]);
+  expect((await insightsOf(agent, secondTicket)).groups).toMatchObject([
+    { others: 1, tickets: [{ id: thirdTicket }] },
+  ]);
+
+  // Nobody accepts a grouping by a click: left standing until its ticket was finished, it held, and counts so.
+  const standing = await statsOf();
+  const done = await send(agent, 'POST', `/tickets/${thirdTicket}/entries`, {
+    type: 'reply',
+    content: '已修复。',
+    then: { transition: 'complete' },
+  });
+  expect(done.body.data.ticket).toMatchObject({ status: 'done' });
+  const held = await statsOf();
+  expect(held.accepted).toBe(standing.accepted + 1);
+  expect(held.pending).toBe(standing.pending - 1);
+  // A finished ticket keeps its grouping, and is shown as finished on the other's card.
+  expect((await insightsOf(agent, thirdTicket)).groups).toHaveLength(1);
+  expect((await insightsOf(agent, secondTicket)).groups[0]).toMatchObject({
+    tickets: [{ id: thirdTicket, done: true }],
+  });
+});
+
+test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({
   app,
   testApp,
 }) => {
-  const { lead, agent, newTicket, turn } = await world(testApp);
-  await turn(false);
-  const first = await newTicket();
-  const [second, third, fourth, fifth] = await Promise.all(
-    ['Second', 'Third', 'Fourth', 'Fifth'].map((title) =>
-      ticketAtAnotherCompany(lead, agent, title),
-    ),
-  );
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  const propose = (ticketIds: string[], taskId: string | null = null) =>
-    connection.transaction((tx) =>
-      writeGroupingOutcome(
-        tx,
-        randomUUID(),
-        [
-          {
-            theme: 'Proposed issue',
-            reason: '',
-            ticketIds,
-            taskId,
-            confidence: 'certain',
-          },
-        ],
-        new Date(),
-      ),
+  const { newTicket, turn } = await world(testApp);
+  await turn(true, { grouping: 'suggest' });
+  await setAsideOtherRuns(app);
+  const service = app.container.resolve(supportAgentsToken);
+  const ticketId = await newTicket();
+  const of = async (capability: string) =>
+    (await runsOf(app, ticketId)).find((run) => run.capability === capability)!;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  model.script = [
+    { ...triageAnswer([]), hold },
+    { text: JSON.stringify({ tickets: [] }) },
+  ];
+  // One pass takes the triage up, and the model is slow to answer, as a real one is.
+  const pass = service.drain(later(1));
+  try {
+    await vi.waitFor(async () =>
+      expect((await of('triage')).status).toBe('running'),
     );
-  const reject = async (ticketId: string) => {
-    const [group] = (await insightsOf(agent, ticketId)).groups;
-    expect(
-      (
-        await send(
-          agent,
-          'POST',
-          `/tickets/${ticketId}/agentSuggestions/${group.suggestionId}/reject`,
-        )
-      ).body.data,
-    ).toEqual({ rejected: true });
-  };
-  expect(await propose([first, second, third])).toBe(1);
-  await reject(first);
-  const [theirs] = (await insightsOf(agent, second)).groups;
-  const accepted = await send(
-    agent,
-    'POST',
-    `/tickets/${second}/agentGroups/${theirs.suggestionId}/accept`,
-  );
-  expect(accepted.status).toBe(200);
-  expect(accepted.body.data.created).toBe(true);
-  const task = accepted.body.data.task;
+    // Another pass comes meanwhile, as passes do: the look is due, and is left queued, untouched.
+    expect(await service.drain(later(1))).toBe(0);
+    expect(await of('grouping')).toMatchObject({
+      status: 'queued',
+      attempts: 0,
+    });
+  } finally {
+    release();
+  }
+  await pass;
+  // The triage through, the look goes ahead.
+  await service.drain(later(2));
+  expect(await of('triage')).toMatchObject({ status: 'succeeded' });
+  expect(await of('grouping')).toMatchObject({ status: 'succeeded' });
+  expect(
+    new Date((await of('grouping')).startedAt).getTime(),
+  ).toBeGreaterThanOrEqual(new Date((await of('triage')).finishedAt).getTime());
+});
 
-  // One of two other members still matches (1/2), even though a task was assigned after rejection.
-  expect(await propose([first, second])).toBe(0);
-  expect(await propose([first, fifth], task.id)).toBe(1);
-  expect((await insightsOf(agent, first)).groups).toEqual([]);
+test('a colleague asks for the look from a ticket, once at a time, and it is off with grouping off', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { admin, agent, newTicket, turn } = await world(testApp);
+  const outsider = await person(testApp, admin, `away${worlds}`, []);
+  await turn(true, { triage: 'off' });
+  const ticketId = await newTicket();
+  const path = `/tickets/${ticketId}/agentSimilar`;
+  expect((await request(path, { method: 'POST' })).status).toBe(401);
+  expect((await send(outsider, 'POST', path)).status).toBe(403);
+  // Off: nothing is queued, for a new ticket or on anyone's word.
+  expect(await runsOf(app, ticketId)).toEqual([]);
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: false,
+  });
+  expect((await insightsOf(agent, ticketId)).similar).toMatchObject({
+    on: false,
+  });
 
-  // A single shared member with three in the union (1/3) is an issue the owner can decide separately.
-  expect(await propose([first, second, fourth])).toBe(1);
-  const [other] = (await insightsOf(agent, first)).groups;
-  expect(other.task).toBeNull();
-  expect(other.tickets.map((ticket: Body) => ticket.id)).toEqual(
-    expect.arrayContaining([second, fourth]),
-  );
-  await reject(first);
-
-  const tasks = await Promise.all(
-    ['Different problem A', 'Different problem B'].map(async (title) => {
-      const result = await send(agent, 'POST', '/tasks', {
-        title,
-        ownerId: agent.user.id,
-        ticketIds: [fifth],
-      });
-      expect(result.status).toBe(201);
-      return result.body.data;
+  await turn(true, { triage: 'off', grouping: 'suggest' });
+  await setAsideOtherRuns(app);
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  model.script = [{ text: JSON.stringify({ tickets: [] }), hold }];
+  try {
+    expect((await send(agent, 'POST', path)).body.data).toEqual({
+      queued: true,
+    });
+    // One on its way: a second person's click does not start another.
+    await vi.waitFor(async () =>
+      expect((await insightsOf(agent, ticketId)).similar).toMatchObject({
+        on: true,
+        pending: true,
+      }),
+    );
+    expect((await send(agent, 'POST', path)).body.data).toEqual({
+      queued: false,
+    });
+  } finally {
+    release();
+  }
+  // On the word of whoever asked, and what it found is told, none here.
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).similar).toMatchObject({
+      pending: false,
+      found: 0,
+      at: expect.any(String),
     }),
   );
-  const results = await Promise.all(
-    tasks.map((otherTask) => propose([first, fifth], otherTask.id)),
+  const [run] = (await runsOf(app, ticketId)).filter(
+    (one) => one.capability === 'grouping',
   );
-  expect(results.sort()).toEqual([0, 1]);
-  const recorded = await connection.query
-    .selectFrom('supportAgentGroups')
-    .select('id')
-    .where(
-      'taskId',
-      'in',
-      tasks.map(({ id }) => id),
-    )
+  expect(run).toMatchObject({
+    status: 'succeeded',
+    trigger: 'person',
+    authorizedById: agent.user.id,
+  });
+});
+
+test('a ticket is compared with those sharing a tag first, finished ones too, and a group needs two tickets and holds each ticket once', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, tag, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const tagged = async (ticketId: string) =>
+    connection.query
+      .insertInto('ticketTags')
+      .values({
+        id: randomUUID(),
+        ticketId,
+        tagId: tag.id,
+        createdAt: new Date(),
+      })
+      .execute();
+  // An earlier ticket with the tag, finished since, then enough others to push it out of the most recent.
+  const earlier = await newTicket();
+  await tagged(earlier);
+  const done = await send(agent, 'POST', `/tickets/${earlier}/entries`, {
+    type: 'reply',
+    content: '已修复。',
+    then: { transition: 'complete' },
+  });
+  expect(done.body.data.ticket).toMatchObject({ status: 'done' });
+  for (let n = 0; n < MOST_CANDIDATES; n += 1) await newTicket();
+  const ticketId = await newTicket();
+  await tagged(ticketId);
+
+  const subject = (await similarSubject(connection, ticketId, new Date()))!;
+  expect(subject.candidates).toHaveLength(MOST_CANDIDATES);
+  // First, though forty came in after it: the tag orders the list.
+  expect(subject.candidates[0]!.id).toBe(earlier);
+  const shown = JSON.parse(subject.prompt);
+  expect(shown.candidates[0]).toMatchObject({ status: 'done' });
+  expect(shown.candidates.map((one: Body) => one.number)).not.toContain(
+    shown.ticket.number,
+  );
+  // A ticket merged into another is not compared, and is not looked at itself.
+  await connection.query
+    .updateTable('tickets')
+    .set({ mergedIntoId: ticketId })
+    .where('id', '=', earlier)
     .execute();
-  expect(recorded).toHaveLength(1);
-  const next = (await insightsOf(agent, first)).groups;
-  expect(next).toHaveLength(1);
-  expect(tasks.map(({ id }) => id)).toContain(next[0].task.id);
-  await reject(first);
-  expect(await propose([first, fifth], next[0].task.id)).toBe(0);
-  const remaining = tasks.find(({ id }) => id !== next[0].task.id);
-  expect(await propose([first, fifth], remaining.id)).toBe(1);
-  expect((await insightsOf(agent, first)).groups).toMatchObject([
-    { task: { id: remaining.id } },
-  ]);
+  expect(
+    (await similarSubject(connection, ticketId, new Date()))!.candidates.map(
+      (one) => one.id,
+    ),
+  ).not.toContain(earlier);
+  expect(await similarSubject(connection, earlier, new Date())).toBeNull();
+
+  // The outcome: nothing for a ticket alone, one group for two, and a ticket already in one is left there.
+  const found = (ticketIds: string[]) => ({
+    theme: '同一个问题',
+    reason: '说的是同一件事。',
+    ticketIds,
+    confidence: 'uncertain' as const,
+  });
+  const [a, b, c] = [await newTicket(), await newTicket(), await newTicket()];
+  const run = () => `g${randomUUID().slice(0, 34)}`;
+  expect(
+    await writeSimilarOutcome(connection, run(), a, found([]), new Date()),
+  ).toBeNull();
+  const made = await writeSimilarOutcome(
+    connection,
+    run(),
+    a,
+    found([b]),
+    new Date(),
+  );
+  expect(made).toMatchObject({ added: 2 });
+  // Found again: both are in it already, so nothing is written twice.
+  expect(
+    await writeSimilarOutcome(connection, run(), b, found([a]), new Date()),
+  ).toBeNull();
+  // A third joins the same group rather than making another.
+  expect(
+    await writeSimilarOutcome(connection, run(), c, found([a]), new Date()),
+  ).toEqual({ groupId: made!.groupId, added: 1 });
+  const places = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['ticketId', 'value', 'status'])
+    .where('action', '=', 'linkTask')
+    .where('ticketId', 'in', [a, b, c])
+    .execute();
+  expect(places).toHaveLength(3);
+  expect(new Set(places.map((row: Body) => row.value))).toEqual(
+    new Set([made!.groupId]),
+  );
+  // Whoever may see them reads the two others on each.
+  expect((await insightsOf(lead, a)).groups).toMatchObject([{ others: 2 }]);
 });
 
 test('replies customers were sent are sampled for review, for the team only, and a poor one counts against the agent sending', async ({

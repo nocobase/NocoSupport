@@ -201,20 +201,18 @@ export interface DemoTicket {
 }
 
 /**
- * What a grouping run found among the story's open tickets: one problem reported by several companies, put to each
- * ticket's owner to link to one task. Recorded from a real run of the shipped skill, so the story shows it without
- * waiting for a model to find it again.
+ * Tickets of the story that report the same problem, as the look for it found when the last of them came in. Recorded
+ * from a real run of the shipped skill, so the story shows it without waiting for a model to find it again. No task is
+ * named: each ticket's card shows the tasks the others are linked to.
  */
 export interface DemoGrouping {
   /** Hours before the import that the run finished. */
   readonly hoursAgo: number;
-  /** The problem's name, as a task's title. */
+  /** The problem's name. */
   readonly theme: string;
   readonly reason: string;
-  /** The tickets it grouped, by key. One already linked to the task is not asked again, as after a real run. */
+  /** The tickets that report it, by key, in the order they came in: the look is the last one's. */
   readonly tickets: readonly string[];
-  /** The open task it named for the problem, by key; null when it named none. */
-  readonly task: string | null;
   /**
    * How sure the grouping is, as the card tells the owner: `certain` when the tickets describe the same distinctive
    * symptom, `uncertain` when they only seem alike and the owner should check before linking.

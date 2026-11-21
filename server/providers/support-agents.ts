@@ -130,15 +130,6 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
         await service.drain();
       },
     });
-    // Whether the open tickets are due to be read for one problem from several customers; `queueGrouping` decides.
-    await this.schedule.addJob({
-      name: 'group',
-      options: { every: GROUP_CHECK_EVERY_MS },
-      payload: {},
-      execute: async () => {
-        await service.group();
-      },
-    });
     // Whether replies are due to be sampled for review; `queueReviews` decides.
     await this.schedule.addJob({
       name: 'review',

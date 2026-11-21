@@ -224,6 +224,8 @@ async function world(
           enabled: true,
           model: { modelService: service.name, model: 'fake-chat' },
           translate: 'off',
+          // So is the look for the same problem, which every new ticket would otherwise queue.
+          grouping: 'off',
           triage: 'off',
           nextStep: 'off',
         },

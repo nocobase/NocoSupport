@@ -46,7 +46,7 @@ import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
-import { writeGroupingOutcome } from '../agent-runs.js';
+import { writeSimilarOutcome } from '../agent-runs.js';
 import { type AgentTrace, traceRead } from '../agent-trace.js';
 import { applyTriage } from '../triage-apply.js';
 import {
@@ -84,7 +84,7 @@ import {
   saidInChat,
 } from './im.js';
 import { storeDemoAttachments } from './files.js';
-import { groupingSubject } from '../../providers/support-agents/grouping.js';
+import { similarSubject } from '../../providers/support-agents/grouping.js';
 import {
   OPENING,
   writeTranslation,
@@ -575,7 +575,6 @@ export async function importDemo(
       const id = await context.studioConnection!(connection);
       if (id) await track(connection, 'supportStudioApps', [id]);
     });
-  const taskIds = new Map<string, string>();
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -600,7 +599,6 @@ export async function importDemo(
         created,
       );
       await track(connection, 'tasks', [id]);
-      taskIds.set(task.key, id);
       if (task.github || task.linear || task.jira || task.studio)
         await followDemoIssue(connection, context, id, task, created, ownerId);
       for (const note of task.notes)
@@ -634,13 +632,10 @@ export async function importDemo(
           });
       }
     });
-  // After the tickets and the tasks with their links: a grouping asks only the tickets not yet linked to its task.
+  // After the tickets and the tasks with their links, which the card shows beside each ticket of the group.
   for (const grouping of content.groupings ?? [])
     await database.transaction((connection) =>
-      recordGrouping(connection, context, grouping, {
-        tickets,
-        tasks: taskIds,
-      }),
+      recordGrouping(connection, context, grouping, tickets),
     );
   await context.progress(88);
 
@@ -1962,43 +1957,36 @@ async function recordTriage(
 const GROUPING_SKILL_VERSION = 'v1';
 
 /**
- * A grouping that ran over the open tickets, as a finished run: through the same write a real run's result goes through
- * (`writeGroupingOutcome`), so a ticket already linked to the group's task is not asked again and the rest each wait
- * on their owner, on the Agent card. On the word of whoever turned the agents on, as a real run is, and tracked by its
- * own id since it belongs to no ticket. A real run later leaves these tickets alone: they are already asked.
+ * A look for the same problem that ran on a demo ticket, as a finished run: the last ticket of the story's grouping,
+ * as it came in, found to report the same problem as the ones before it. Written through the same write a real run's
+ * result goes through (`writeSimilarOutcome`), so the tickets stand in one group and each shows the others on its
+ * Agent card, with the tasks they are linked to. On the word of whoever turned the agents on, as a real run is. The
+ * run is the ticket's, and is tracked by its own id too, for the group it wrote to go with it.
  *
- * It keeps its process as a real run does: the skill it followed and the tickets and tasks it read, which are
- * those a run would read now (`groupingSubject`), the story's being among them.
+ * It keeps its process as a real run does: the skill it followed and the other recent tickets it was compared with,
+ * which are those a run would read now (`similarSubject`), the story's being among them.
  */
 async function recordGrouping(
   connection: DatabaseConnection,
   context: DemoImportContext,
   grouping: DemoGrouping,
-  ids: {
-    readonly tickets: ReadonlyMap<string, string>;
-    readonly tasks: ReadonlyMap<string, string>;
-  },
+  tickets: ReadonlyMap<string, string>,
 ): Promise<void> {
   const ticketIds = grouping.tickets
-    .map((key) => ids.tickets.get(key))
+    .map((key) => tickets.get(key))
     .filter((id): id is string => Boolean(id));
   if (ticketIds.length < 2) return;
-  const taskId = grouping.task ? (ids.tasks.get(grouping.task) ?? null) : null;
+  const ticketId = ticketIds.at(-1)!;
+  const others = ticketIds.slice(0, -1);
   const at = hoursAgo(context, grouping.hoursAgo);
   const setting = await readSetting(connection, 'agent');
   const slash = grouping.model.indexOf('/');
   const runId = sortableId();
-  const subject = await groupingSubject(connection, context.now);
-  const readTickets = [
+  const subject = await similarSubject(connection, ticketId, context.now);
+  const compared = [
     ...new Set([
-      ...(subject?.tickets.map((ticket) => ticket.id) ?? []),
-      ...ticketIds,
-    ]),
-  ];
-  const readTasks = [
-    ...new Set([
-      ...(subject?.tasks.map((task) => task.id) ?? []),
-      ...(taskId ? [taskId] : []),
+      ...(subject?.candidates.map((ticket) => ticket.id) ?? []),
+      ...others,
     ]),
   ];
   const trace: AgentTrace = {
@@ -2006,25 +1994,24 @@ async function recordGrouping(
       skill: 'ticket-grouping',
       skillVersion: GROUPING_SKILL_VERSION,
       settingVersion: setting.version,
-      backgroundIncluded: Boolean(setting.values.background),
-      inputs: { ticketIds: readTickets, taskIds: readTasks },
+      backgroundIncluded: false,
+      inputs: { ticketIds: compared },
     },
     steps: [],
   };
+  traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
   traceRead(
     trace,
-    'read_open_tickets',
-    readTickets.map((id) => ({ type: 'ticket' as const, id })),
+    'read_recent_tickets',
+    compared.map((id) => ({ type: 'ticket' as const, id })),
   );
-  const result = {
-    groups: [{ theme: grouping.theme, tickets: ticketIds.length }],
-  };
+  const result = { theme: grouping.theme, tickets: others.length };
   await connection.query
     .insertInto('supportAgentRuns')
     .values({
       id: runId,
       capability: 'grouping',
-      ticketId: null,
+      ticketId,
       status: 'succeeded',
       settingVersion: setting.version,
       authorizedById: setting.updatedById,
@@ -2033,31 +2020,29 @@ async function recordGrouping(
       skillVersion: GROUPING_SKILL_VERSION,
       attempts: 1,
       nextAttemptAt: at,
-      trigger: 'schedule',
-      result: JSON.stringify({ ...result, proposed: 0 }),
+      trigger: 'ticketCreated',
+      result: JSON.stringify({ ...result, added: 0 }),
       trace: JSON.stringify(trace),
       createdAt: at,
       startedAt: at,
       finishedAt: at,
     })
     .execute();
-  const proposed = await writeGroupingOutcome(
+  const written = await writeSimilarOutcome(
     connection,
     runId,
-    [
-      {
-        theme: grouping.theme,
-        reason: grouping.reason,
-        ticketIds,
-        taskId,
-        confidence: grouping.confidence,
-      },
-    ],
+    ticketId,
+    {
+      theme: grouping.theme,
+      reason: grouping.reason,
+      ticketIds: others,
+      confidence: grouping.confidence,
+    },
     at,
   );
   await connection.query
     .updateTable('supportAgentRuns')
-    .set({ result: JSON.stringify({ ...result, proposed }) })
+    .set({ result: JSON.stringify({ ...result, added: written?.added ?? 0 }) })
     .where('id', '=', runId)
     .execute();
   await track(connection, 'supportAgentRuns', [runId]);

@@ -45,10 +45,11 @@ export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 export const AGENT_ACTIONS = [
   'addTag',
   'setPriority',
+  // After triage's two, which it follows on every new ticket: the acceptance figures list them in this order.
+  'linkTask',
   'draftReply',
   'customerReply',
   'followUpReply',
-  'linkTask',
   'requestApproval',
   'nextStep',
 ] as const;
@@ -95,6 +96,8 @@ async function insertRun(
     readonly sourceEntryId?: string | null;
     readonly trigger: AgentTrigger;
     readonly now: Date;
+    /** When it may first be taken up, for a run that should follow another queued at the same moment. */
+    readonly notBefore?: Date;
   },
 ): Promise<void> {
   await connection.query
@@ -109,7 +112,7 @@ async function insertRun(
       authorizedById: values.authorizedById,
       sourceEntryId: values.sourceEntryId ?? null,
       attempts: 0,
-      nextAttemptAt: values.now,
+      nextAttemptAt: values.notBefore ?? values.now,
       createdAt: values.now,
     })
     .execute();
@@ -208,6 +211,7 @@ export async function queueTicketAgentRuns(
     // Read once for all of them: a new ticket pays one settings read whatever the agents owe it.
     const setting = await readSetting(savepoint, 'agent');
     await queueTriage(savepoint, ticketId, now, 'ticketCreated', setting);
+    await queueSimilar(savepoint, ticketId, now, { read: setting });
     await queueTranslation(savepoint, ticketId, null, now, undefined, setting);
     if (source !== 'manual') {
       await queueCustomerReply(
@@ -864,208 +868,142 @@ export async function writeFollowUpOutcome(
 }
 
 /** How often the open tickets are read for the same problem from several customers, at most. */
-export const GROUPING_EVERY_MS = 60 * 60 * 1000;
+/**
+ * How long after a ticket comes in its look for the same problem may start, so one pass takes its triage up first. The
+ * service also holds the look back while that triage is queued or running (`awaitsTriage`), since passes overlap.
+ */
+const SIMILAR_AFTER_TRIAGE_MS = 1000;
 
 /**
- * Queues a grouping run when the agents and grouping are on, none is waiting, and a ticket has come in since the last
- * one: with nothing new, the answer would be the same.
+ * Queues the look for other tickets reporting the same problem as this one, while the agents and grouping are on and
+ * none is on its way for the ticket. A new ticket's follows its triage, so the tags triage sets can order what it is
+ * compared with; a person's, asked from the ticket, starts at once on their word. Answers whether one was queued.
  */
-export async function queueGrouping(
+export async function queueSimilar(
   connection: DatabaseConnection,
+  ticketId: string,
   now: Date,
+  options: {
+    /** Who asked, from the ticket; absent for a ticket that just came in. */
+    readonly personId?: string;
+    readonly read?: AgentSettingRecord;
+  } = {},
 ): Promise<boolean> {
-  const setting = await readSetting(connection, 'agent');
+  const setting = options.read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.grouping === 'off')
     return false;
-  const last = await connection.query
+  const waiting = await connection.query
     .selectFrom('supportAgentRuns')
-    .select(['status', 'createdAt'])
+    .select('id')
     .where('capability', '=', 'grouping' satisfies AgentCapability)
-    .orderBy('createdAt', 'desc')
-    .limit(1)
+    .where('ticketId', '=', ticketId)
+    .where('status', 'in', ['queued', 'running'])
     .executeTakeFirst();
-  if (last?.status === 'queued' || last?.status === 'running') return false;
-  if (last) {
-    const since = toDate(last.createdAt) ?? now;
-    if (now.getTime() - since.getTime() < GROUPING_EVERY_MS) return false;
-    const fresh = await connection.query
-      .selectFrom('tickets')
-      .select('id')
-      .where('createdAt', '>', since)
-      .limit(1)
-      .execute();
-    if (!fresh.length) return false;
-  }
+  if (waiting) return false;
   await insertRun(connection, {
     capability: 'grouping',
-    trigger: 'schedule',
-    ticketId: null,
+    trigger: options.personId ? 'person' : 'ticketCreated',
+    ticketId,
     settingVersion: setting.version,
-    authorizedById: setting.updatedById,
+    authorizedById: options.personId ?? setting.updatedById,
     now,
+    ...(options.personId
+      ? {}
+      : { notBefore: new Date(now.getTime() + SIMILAR_AFTER_TRIAGE_MS) }),
   });
   return true;
 }
 
-function sameOtherMembers(
-  ticketId: string,
-  candidates: ReadonlySet<string>,
-  previous: ReadonlySet<string>,
-): boolean {
-  let shared = 0;
-  for (const id of previous)
-    if (id !== ticketId && candidates.has(id)) shared += 1;
-  // Both sets contain this ticket. Compare the intersection and union of their other members.
-  const union = candidates.size + previous.size - shared - 2;
-  return shared > 0 && shared * 2 >= union;
-}
+/** A ticket's place in a group, while it stands: asked and not yet answered, or linked to a task from its card. */
+const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
 
-/** Records groups inside the caller's transaction, asking only tickets without a pending or matching rejection. */
-export async function writeGroupingOutcome(
+/**
+ * Records that a ticket reports the same problem as others, inside the caller's transaction. A group is the problem,
+ * and each ticket's `linkTask` suggestion is its place in it (`value` the group): `pending` while its owner has not
+ * said otherwise, `accepted` once they linked it to a task from the card, `rejected` when they said it is not the same
+ * thing, which keeps that ticket out of that group for good and leaves every other problem open to it.
+ *
+ * The tickets found join the group most of them already belong to, so a problem keeps one group as tickets come in,
+ * rather than a new one each time; with none, a group is made of the ticket judged and those found. A ticket belongs
+ * to one group at a time: one already in another is left there. A group needs two tickets to stand. Answers the group
+ * and how many tickets joined it, or null when nothing was written.
+ */
+export async function writeSimilarOutcome(
   connection: DatabaseConnection,
   runId: string,
-  groups: readonly {
+  ticketId: string,
+  found: {
     readonly theme: string;
     readonly reason: string;
     readonly ticketIds: readonly string[];
-    readonly taskId: string | null;
     readonly confidence: GroupingConfidence;
-  }[],
+  },
   now: Date,
-): Promise<number> {
-  const ticketIds = [...new Set(groups.flatMap((group) => group.ticketIds))];
-  if (!ticketIds.length) return 0;
-  const candidatesWithoutTask = new Set(
-    groups.flatMap((group) => (group.taskId ? [] : group.ticketIds)),
-  );
-  const asked = await connection.query
-    .selectFrom('supportAgentSuggestions as suggestion')
-    .leftJoin(
-      'supportAgentGroups as previous',
-      'previous.id',
-      'suggestion.value',
-    )
-    .leftJoin('tasks as task', 'task.id', 'previous.taskId')
-    .select([
-      'suggestion.ticketId as ticketId',
-      'suggestion.status as status',
-      'suggestion.decidedAt as decidedAt',
-      'previous.id as groupId',
-      'previous.taskId as taskId',
-      'task.createdAt as taskCreatedAt',
-    ])
-    .where('suggestion.action', '=', 'linkTask' satisfies AgentAction)
-    .where('suggestion.status', 'in', ['pending', 'rejected'])
-    .where('suggestion.ticketId', 'in', ticketIds)
+): Promise<{ readonly groupId: string; readonly added: number } | null> {
+  const ids = [...new Set([ticketId, ...found.ticketIds])];
+  if (ids.length < 2) return null;
+  const rows = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['ticketId', 'value', 'status'])
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('ticketId', 'in', ids)
+    .where('status', 'in', [...IN_GROUP, 'rejected'])
     .execute();
-  const pending = new Set<string>();
-  const rejected = new Map<
-    string,
-    { groupId: string; taskId: string; hadNoTask: boolean }[]
-  >();
-  const rejectedWithoutTask = new Set<string>();
-  for (const row of asked) {
-    const ticketId = str(row.ticketId);
-    if (row.status === 'pending') pending.add(ticketId);
-    else if (row.groupId) {
-      // Another member may have accepted the proposal and created its task after this owner rejected it.
-      const created = toDate(row.taskCreatedAt);
-      const decided = toDate(row.decidedAt);
-      const taskId = str(row.taskId);
-      const groupId = str(row.groupId);
-      const hadNoTask =
-        !taskId || Boolean(created && decided && created > decided);
-      const history = rejected.get(ticketId) ?? [];
-      history.push({ groupId, taskId, hadNoTask });
-      rejected.set(ticketId, history);
-      if (hadNoTask && candidatesWithoutTask.has(ticketId))
-        rejectedWithoutTask.add(groupId);
-    }
+  const placed = new Map<string, string>();
+  const turnedDown = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const ticket = str(row.ticketId);
+    const group = str(row.value);
+    if (row.status === 'rejected') {
+      const groups = turnedDown.get(ticket) ?? new Set<string>();
+      groups.add(group);
+      turnedDown.set(ticket, groups);
+    } else placed.set(ticket, group);
   }
-  const previousMembers = new Map<string, Set<string>>();
-  if (rejectedWithoutTask.size) {
-    const members = await connection.query
-      .selectFrom('supportAgentSuggestions')
-      .select(['value', 'ticketId'])
-      .where('action', '=', 'linkTask' satisfies AgentAction)
-      .where('value', 'in', [...rejectedWithoutTask])
-      .execute();
-    for (const member of members) {
-      const groupId = str(member.value);
-      const ids = previousMembers.get(groupId) ?? new Set<string>();
-      ids.add(str(member.ticketId));
-      previousMembers.set(groupId, ids);
-    }
-  }
-
-  let written = 0;
-  for (const group of groups) {
-    const candidates = new Set(group.ticketIds);
-    const eligible = [...candidates].filter((ticketId) => {
-      if (pending.has(ticketId)) return false;
-      return !(rejected.get(ticketId) ?? []).some((row) => {
-        if (group.taskId) return row.taskId === group.taskId;
-        const previous = previousMembers.get(row.groupId);
-        return (
-          row.hadNoTask &&
-          previous &&
-          sameOtherMembers(ticketId, candidates, previous)
-        );
-      });
-    });
-    if (!eligible.length) continue;
-    const [linked, tickets] = await Promise.all([
-      group.taskId
-        ? connection.query
-            .selectFrom('ticketTaskLinks')
-            .select('ticketId')
-            .where('taskId', '=', group.taskId)
-            .where('ticketId', 'in', eligible)
-            .execute()
-        : Promise.resolve([]),
-      connection.query
-        .selectFrom('tickets')
-        .select(['id', 'companyId'])
-        .where('id', 'in', eligible)
-        .execute(),
-    ]);
-    const skip = new Set(linked.map((row) => str(row.ticketId)));
-    const members = tickets.filter((row) => !skip.has(str(row.id)));
-    const companies = new Set(members.map((row) => str(row.companyId)));
-    if (!members.length || (!group.taskId && companies.size < 2)) continue;
-    const groupId = sortableId();
+  // The group most of them are in already, the newest of those when it is a tie.
+  const counts = new Map<string, number>();
+  for (const group of placed.values())
+    counts.set(group, (counts.get(group) ?? 0) + 1);
+  const existing = [...counts.entries()].sort(
+    ([a, countA], [b, countB]) => countB - countA || (a < b ? 1 : -1),
+  )[0]?.[0];
+  // Its owner said it is not this problem: it is not asked again, whoever else reports it.
+  if (existing && turnedDown.get(ticketId)?.has(existing)) return null;
+  const joining = ids.filter(
+    (id) => !placed.has(id) && !(existing && turnedDown.get(id)?.has(existing)),
+  );
+  if (!joining.length) return null;
+  // A new group stands on two tickets: one alone reports nothing in common.
+  if (!existing && joining.length < 2) return null;
+  const groupId = existing ?? sortableId();
+  if (!existing)
     await connection.query
       .insertInto('supportAgentGroups')
       .values({
         id: groupId,
         runId,
-        theme: group.theme,
-        reason: group.reason,
-        taskId: group.taskId,
-        confidence: group.confidence,
+        theme: found.theme,
+        reason: found.reason,
+        taskId: null,
+        confidence: found.confidence,
         createdAt: now,
       })
       .execute();
-    for (const member of members) {
-      const ticketId = str(member.id);
-      await connection.query
-        .insertInto('supportAgentSuggestions')
-        .values({
-          id: sortableId(),
-          runId,
-          ticketId,
-          action: 'linkTask' satisfies AgentAction,
-          value: groupId,
-          reason: group.reason,
-          status: 'pending' satisfies SuggestionStatus,
-          createdAt: now,
-        })
-        .execute();
-      pending.add(ticketId);
-    }
-    written += 1;
-  }
-  return written;
+  for (const id of joining)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId,
+        ticketId: id,
+        action: 'linkTask' satisfies AgentAction,
+        value: groupId,
+        reason: found.reason,
+        status: 'pending' satisfies SuggestionStatus,
+        createdAt: now,
+      })
+      .execute();
+  return { groupId, added: joining.length };
 }
 
 /** How often replies are sampled for review, at most, and how many colleagues' replies each time. */

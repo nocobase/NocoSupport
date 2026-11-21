@@ -783,7 +783,6 @@ function TicketPageContent({
             <TicketAssistantPanel
               ticket={ticket}
               revision={request.revision}
-              onAssisted={refreshAll}
               onSettled={showAside}
               drawers={customerDrawers}
               onFollowUp={followUpOn}

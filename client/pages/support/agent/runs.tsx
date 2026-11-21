@@ -59,7 +59,7 @@ interface AgentRun {
     readonly mode?: 'test' | 'suggest' | 'auto';
     readonly sent?: boolean;
     readonly held?: 'trust' | 'personReplied' | 'notGrounded';
-    /** For a grouping: what it found, and how many were put to owners. */
+    /** For a grouping: the problem it found the ticket to share, and how many tickets joined its group. */
     readonly groups?: readonly {
       readonly theme: string;
       readonly tickets: number;
@@ -233,8 +233,8 @@ export default function AgentRunsPage(): ReactElement {
       header: t('agentRuns.ticket'),
       cell: ({ row }) => {
         const { ticket, capability } = row.original;
-        // A grouping and a weekly summary read the tickets at large.
-        if (capability === 'grouping' || capability === 'insight')
+        // A weekly summary reads the tickets at large, as a grouping did before each ticket looked for its own.
+        if ((capability === 'grouping' && !ticket) || capability === 'insight')
           return (
             <span className='text-muted-foreground'>
               {t(

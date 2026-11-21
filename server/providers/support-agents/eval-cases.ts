@@ -17,14 +17,16 @@ import {
   judgeCustomerReply,
   judgeGrouping,
   judgeReview,
+  judgeSimilar,
   reportOf,
   type CustomerReplyExpectation,
   type GroupingExpectation,
   type ReviewExpectation,
+  type SimilarExpectation,
 } from './eval.js';
 import { addAttempt, startCase } from './eval-record.js';
 import { evalHash, type EvalRunContext } from './eval-runner.js';
-import { groupingRequest, parseGrouping } from './grouping.js';
+import { parseSimilar, similarRequest } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
 import { parseReview, reviewRequest } from './review.js';
 import { readSkill, type ShippedSkill, type Skill } from './skills.js';
@@ -173,46 +175,40 @@ interface Shown {
 export const groupingEval = defineCaseEval<{
   cases: {
     id: string;
-    tickets: (Shown & { company: string })[];
-    tasks: (Shown & { status?: 'todo' | 'done' })[];
-    expect: GroupingExpectation;
+    /** The ticket judged, as a run shows it. */
+    ticket: { company: string; title: string; description: string };
+    /** The other recent tickets it is compared with. */
+    candidates: (Shown & { company: string; status: 'open' | 'done' })[];
+    expect: SimilarExpectation;
   }[];
 }>({
   file: 'ticket-grouping.json',
   skill: 'ticket-grouping',
   async attempt(item, { gateway, model, skill }) {
-    // Older fixtures list only open tasks. All tasks reach the model with a status, as in a run.
+    // The same shape the run gives the model: one ticket, and the candidates by number.
     const subject = {
       prompt: JSON.stringify({
-        tickets: item.tickets,
-        tasks: item.tasks.map((task) => ({
-          ...task,
-          status: task.status ?? 'todo',
-        })),
+        ticket: item.ticket,
+        candidates: item.candidates,
       }),
-      tickets: item.tickets.map((row) => ({
-        id: String(row.number),
-        number: row.number,
-        companyId: row.company,
-      })),
-      tasks: item.tasks.map((row) => ({
+      candidates: item.candidates.map((row) => ({
         id: String(row.number),
         number: row.number,
       })),
     };
     const { text } = await gateway.generate({
-      ...groupingRequest(skill.text, subject),
+      ...similarRequest(skill.text, subject),
       model,
       source: 'nocosupport.eval',
-      // As the run asks: the work reads many tickets at once.
+      // As the run asks.
       maxOutputTokens: MOST_OUTPUT_TOKENS_OVER_MANY,
     });
-    return judgeGrouping(
-      parseGrouping(text, subject).map((group) => ({
-        tickets: group.ticketIds.map(Number),
-        task: group.taskId === null ? null : Number(group.taskId),
-        confidence: group.confidence,
-      })),
+    const found = parseSimilar(text, subject);
+    return judgeSimilar(
+      found && {
+        tickets: found.ticketIds.map(Number),
+        confidence: found.confidence,
+      },
       item.expect,
     );
   },

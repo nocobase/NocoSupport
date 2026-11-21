@@ -11,14 +11,13 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
   customerTrustOf,
   markedAsAgents,
-  queueGrouping,
   queueInsight,
   queueReviews,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeFollowUpOutcome,
-  writeGroupingOutcome,
   writeInsightOutcome,
+  writeSimilarOutcome,
   writeReviewOutcome,
   writeNextSteps,
   type AgentAction,
@@ -67,10 +66,10 @@ import {
   parseFollowUp,
 } from './follow-up.js';
 import {
-  groupingRequest,
-  groupingSubject,
-  parseGrouping,
-  type FoundGroup,
+  parseSimilar,
+  similarRequest,
+  similarSubject,
+  type FoundSimilar,
 } from './grouping.js';
 import {
   insightRequest,
@@ -150,6 +149,12 @@ const LEASE_MS = 5 * 60_000;
 const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
 /** Roomy, because a reasoning model spends these on thinking before it says anything. */
 const MOST_OUTPUT_TOKENS = 4000;
+/**
+ * An investigation weighs everything gathered for it before writing a note of four parts. With 4000 a reasoning model
+ * was found to spend them all on thinking and answer nothing on its first attempt, time after time, so every ticket
+ * waited a minute for the retry. Three times as much leaves it room, and still fits the time one call is given.
+ */
+const MOST_OUTPUT_TOKENS_INVESTIGATION = 12_000;
 /**
  * Work that reads many tickets at once: a reasoning model thinks for longer over them, so it is allowed more output
  * (`MOST_OUTPUT_TOKENS_OVER_MANY`) and more time, which it was found to need: over 90 seconds for 16000 tokens. Within
@@ -312,11 +317,6 @@ export class SupportAgentService {
     return this.databases.connection();
   }
 
-  /** Asks for a grouping run when one is due; the drain then takes it up. */
-  async group(now: Date = new Date()): Promise<boolean> {
-    return queueGrouping(this.root(), now);
-  }
-
   /** Asks for the week's summary when one is due; the drain then takes it up. */
   async summarize(now: Date = new Date()): Promise<boolean> {
     return queueInsight(this.root(), now, WEEK_MS);
@@ -360,11 +360,31 @@ export class SupportAgentService {
       .execute();
     let taken = 0;
     for (const run of due) {
+      // Left for a later pass, still queued: its triage is not through.
+      if (await this.awaitsTriage(run)) continue;
       if (!(await this.claim(run, now))) continue;
       taken += 1;
       await this.carryOut(run, now);
     }
     return taken;
+  }
+
+  /**
+   * Whether a ticket's look for the same problem should wait: its triage is queued or running. Triage sets the tags
+   * that order what the ticket is compared with, and several passes take up runs at once, so being queued a moment
+   * later does not put the look after it. Once the triage has ended, however it ended, the look goes ahead.
+   */
+  private async awaitsTriage(run: Row): Promise<boolean> {
+    if (run.capability !== 'grouping' || !run.ticketId) return false;
+    const triage = await this.root()
+      .query.selectFrom('supportAgentRuns')
+      .select('id')
+      .where('ticketId', '=', str(run.ticketId))
+      .where('capability', '=', 'triage')
+      .where('status', 'in', ['queued', 'running'] satisfies AgentRunStatus[])
+      .limit(1)
+      .executeTakeFirst();
+    return triage !== undefined;
   }
 
   private async claim(run: Row, now: Date): Promise<boolean> {
@@ -460,7 +480,10 @@ export class SupportAgentService {
               signal: AbortSignal.timeout(MODEL_TIMEOUT_OVER_MANY_MS),
             }
           : {
-              maxOutputTokens: MOST_OUTPUT_TOKENS,
+              maxOutputTokens:
+                run.capability === 'investigation'
+                  ? MOST_OUTPUT_TOKENS_INVESTIGATION
+                  : MOST_OUTPUT_TOKENS,
               signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
             }),
       });
@@ -998,50 +1021,47 @@ export class SupportAgentService {
       };
     }
     if (run.capability === 'grouping') {
+      // A run over every open ticket at once, queued before each ticket looked for its own: not carried out.
+      if (!ticketId) return null;
       const skill = await skillOf('ticket-grouping');
-      const subject = await groupingSubject(this.root(), new Date());
+      const subject = await similarSubject(this.root(), ticketId, new Date());
       const finish =
-        (groups: readonly FoundGroup[]) => async (tx: DatabaseConnection) => {
-          const written = await writeGroupingOutcome(
-            tx,
-            id,
-            groups,
-            new Date(),
-          );
+        (found: FoundSimilar | null) => async (tx: DatabaseConnection) => {
+          const written = found
+            ? await writeSimilarOutcome(tx, id, ticketId, found, new Date())
+            : null;
           await this.finish(
             id,
             'succeeded',
             null,
             {
-              groups: groups.map((group) => ({
-                theme: group.theme,
-                tickets: group.ticketIds.length,
-              })),
-              proposed: written,
+              theme: found?.theme ?? null,
+              // How many other tickets it found to report the same problem, and how many tickets joined the group.
+              tickets: found?.ticketIds.length ?? 0,
+              added: written?.added ?? 0,
             },
             tx,
           );
         };
-      // Fewer than two companies with an open ticket: nothing can be reported by several.
+      // Gone, merged into another, or with nothing recent to compare it with: settled without asking a model.
       if (!subject)
         return {
           prompt: '',
           skillVersion: skill.version,
-          answered: finish([]),
+          answered: finish(null),
         };
       traceRead(
         trace,
-        'read_open_tickets',
-        subject.tickets.map((ticket) => ({ type: 'ticket', id: ticket.id })),
+        'read_recent_tickets',
+        subject.candidates.map((ticket) => ({ type: 'ticket', id: ticket.id })),
       );
       trace.instruction.inputs = {
-        ticketIds: subject.tickets.map((ticket) => ticket.id),
-        taskIds: subject.tasks.map((task) => task.id),
+        ticketIds: subject.candidates.map((ticket) => ticket.id),
       };
       return {
-        ...groupingRequest(skill.text, subject),
+        ...similarRequest(skill.text, subject),
         skillVersion: skill.version,
-        finish: (tx, text) => finish(parseGrouping(text, subject))(tx),
+        finish: (tx, text) => finish(parseSimilar(text, subject))(tx),
       };
     }
     if (run.capability === 'followUp') {
@@ -1130,7 +1150,7 @@ export class SupportAgentService {
           : queryRequest(subject.ticket, background)),
         model,
         source: 'nocosupport.investigation',
-        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        maxOutputTokens: MOST_OUTPUT_TOKENS_INVESTIGATION,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
       const asked = repos.length

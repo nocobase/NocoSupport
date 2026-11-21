@@ -836,6 +836,7 @@ const enUS = {
     sections: {
       status: 'Where it stands',
       waiting: 'Waiting on people',
+      similar: 'Same problem elsewhere',
       actions: 'Quick actions',
       conversation: 'Ask the assistant',
     },
@@ -881,7 +882,11 @@ const enUS = {
     actions: {
       searchKnowledge: 'Search knowledge base',
       companyTickets: "This company's tickets",
+      findSimilar: 'Find the same problem',
+      findingSimilar: 'Looking for the same problem…',
     },
+    similarNone: 'No other ticket reports this problem. Looked',
+    similarFailed: 'It could not be started. Try again shortly.',
     skillsTitle: 'Methods',
     skillHint: 'Type / to choose a method',
     skillClear: 'Remove the method',
@@ -1006,22 +1011,24 @@ const enUS = {
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
     groupLabel: 'Same problem',
     groupUncertain: 'Uncertain match',
-    groupUncertainHint:
-      'Check whether the tickets describe the same problem before linking.',
-    groupOthers_one: '{{count}} other customer’s ticket reports the same thing',
-    groupOthers_other:
-      '{{count}} other customers’ tickets report the same thing',
+    groupUncertainHint: 'Check whether the tickets describe the same problem.',
+    groupOthers_one: '{{count}} other ticket reports the same thing',
+    groupOthers_other: '{{count}} other tickets report the same thing',
     groupTickets: 'The other tickets that report it',
-    groupTicketLinked: 'Linked to T-{{number}}',
+    groupTicketLinked: 'Linked to',
+    groupSameCompany: 'Same company',
+    groupTicketDone: 'Done',
     groupUnlisted_one: '{{count}} more is not listed',
     groupUnlisted_other: '{{count}} more are not listed',
-    groupTask: 'Its task',
-    groupNoTask: 'No task covers it yet: linking creates one.',
-    groupLink: 'Link to task T-{{number}}',
-    groupCreate: 'Create a task and link',
-    groupReject: 'Not the same thing',
-    groupLinked: 'Linked to task T-{{number}}',
-    groupCreated: 'Created task T-{{number}} and linked it',
+    groupReject: 'Not the same problem',
+    groupRejectTicket: '#{{number}} is not the same problem',
+    groupRejectConfirm: {
+      title: 'Is #{{number}} not the same problem?',
+      description:
+        'It is taken out of this group: none of the group’s tickets will show it, and it will not be put back in this group.',
+      keep: 'Cancel',
+      confirm: 'Take it out',
+    },
     groupFailed: 'It did not go through. Try again shortly.',
     draftUse: 'Put in the editor',
     draftFailed: 'The draft could not be written. You can try again.',
@@ -1134,6 +1141,7 @@ const enUS = {
       read_timeline: 'Read the timeline',
       search_knowledge: 'Searched the knowledge base',
       read_open_tickets: 'Read the open tickets',
+      read_recent_tickets: 'Read the other recent tickets',
       read_company_tickets: "Read the company's recent tickets",
       read_tasks: 'Read the linked tasks',
       search_github_issues: 'Searched GitHub issues',
@@ -1168,7 +1176,7 @@ const enUS = {
       basics: 'Basics',
       team: 'Support agent',
       teamHint:
-        'Works on tickets for the team: triage, translation, where a ticket stands, investigation, follow-up drafts and the same problem in other tickets. It never writes to a customer itself: what goes to one is sent by a person.',
+        'Works on tickets for the team: triage, the same problem in other tickets, translation, where a ticket stands, investigation and follow-up drafts. It never writes to a customer itself: what goes to one is sent by a person.',
       customer: 'Customer agent',
       reports: 'Review and insights',
       reportsHint:
@@ -1196,6 +1204,9 @@ const enUS = {
     sent: '{{count}} sent directly',
     keptRate: '{{percent}}% kept',
     kept: '{{set}} set, {{kept}} kept, {{changed}} changed by a person',
+    groupedRate: '{{percent}}% held',
+    grouped:
+      '{{held}} still grouped when the ticket was finished, {{rejected}} marked not the same problem',
     trust: {
       met: 'The figures are there: the customer agent may send directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
@@ -1246,7 +1257,8 @@ const enUS = {
         investigation:
           "When a customer's ticket comes in, not one a colleague entered by hand",
         followUp: 'When a task linked to the ticket is done',
-        grouping: 'When tickets have come in, at most hourly',
+        grouping:
+          'Once when a ticket comes in, after its triage is done, and again when a support agent chooses Find the same problem on a ticket',
         customerAgent:
           'When a customer writes or opens a ticket from a channel',
         review: 'At most hourly, over replies sent in the last day',
@@ -1279,9 +1291,9 @@ const enUS = {
     review: 'Review replies',
     reviewHint:
       'Every hour, replies customers were sent are checked: all those an agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for an agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
-    grouping: 'Find the same problem across customers',
+    grouping: 'Find the same problem in other tickets',
     groupingHint:
-      'An agent reads the open tickets of the last two weeks. When several customers report the same thing, it suggests each owner link their ticket to one task. It reads only when tickets have come in, at most once an hour.',
+      'Finds the other tickets of the last 30 days, finished ones included, that report the same problem as a new ticket. Each of them then lists the others on its Agent card.',
     background: 'Background',
     backgroundHint:
       'What every agent working for the team should know: your company, products and versions, service policies. Agents treat it as reference, not as orders. Customer agents do not read it.',
@@ -1538,9 +1550,9 @@ const enUS = {
       },
       'ticket-grouping': {
         capability:
-          'Grouping: finds tickets from several companies about the same problem.',
+          'Same problem: finds the other tickets that report the same problem as one ticket.',
         checks:
-          'Tickets are grouped with the expected confidence, unrelated tickets stay apart, and an open or completed task is named only when it fits.',
+          'Every ticket it should find is found, unrelated ones stay out, and its confidence is as expected; finished tickets and those of the same company count too.',
       },
       'weekly-insight': {
         capability: 'Weekly insight: names the themes of a week’s tickets.',

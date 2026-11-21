@@ -5406,9 +5406,9 @@ const content: DemoContent = {
   // from NocoBase 2, resale, offline delivery) in the help space, as the website and the license state them; the
   // team's runbooks and rules in the internal one. How-tos are answered from the documentation (`sources` below), and
   // nothing covers connecting a Kingdee ERP, which is the gap. Anything the website does not state says it decides.
-  // What a real run of the shipped grouping skill found among these open tickets (deepseek-flash, 2026-11-16): the
-  // three companies' scheduled workflows firing twice are one fault, already a task. The ticket linked to that task is
-  // not asked again, so the owners of the other two are.
+  // What a real run of the shipped grouping skill found among these tickets (deepseek-flash, 2026-11-16): the three
+  // companies' scheduled workflows firing twice are one fault. One of the three is linked to the task that fixes it,
+  // which the other two see on their cards and may link to.
   groupings: [
     {
       hoursAgo: 29.5,
@@ -5420,7 +5420,6 @@ const content: DemoContent = {
         'scheduleTwiceLvyuan',
         'scheduleTwiceYuelai',
       ],
-      task: 'scheduleFix',
       // Recorded before a grouping said how sure it was. The three describe the same distinctive symptom after the
       // same upgrade, a scheduled workflow firing twice at its planned time, which is what `certain` means.
       confidence: 'certain',

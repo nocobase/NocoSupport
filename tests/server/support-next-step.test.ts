@@ -53,7 +53,8 @@ describe('next step', () => {
           {
             theme: '报表导出超时',
             reason: '两家客户都在报导出时转圈后失败。',
-            task: { number: 10, title: '排查导出超时', open: true },
+            tickets: 1,
+            tasks: [{ number: 10, title: '排查导出超时', open: true }],
           },
         ],
       }),
@@ -62,7 +63,7 @@ describe('next step', () => {
     expect(subject.offered).toContain('reply');
     // The model reads what the owner is asked, with the task that covers it.
     expect(JSON.parse(subject.prompt).sameProblem).toMatchObject([
-      { theme: '报表导出超时', task: { number: 10 } },
+      { theme: '报表导出超时', tasks: [{ number: 10 }] },
     ]);
     expect(
       parseNextStep(
@@ -76,6 +77,23 @@ describe('next step', () => {
         subject,
       ).actions,
     ).toEqual([{ kind: 'wait', reason: '等任务 #10 修复' }]);
+  });
+
+  it('still offers a task of the ticket’s own when the others reporting the problem have none', () => {
+    // Nobody has a task for it yet: someone has to make one, and the others can then be linked to it.
+    const subject = nextStepPrompt(
+      state({
+        sameProblem: [
+          {
+            theme: '报表导出超时',
+            reason: '两家客户都在报导出时转圈后失败。',
+            tickets: 1,
+            tasks: [],
+          },
+        ],
+      }),
+    );
+    expect(subject.offered).toContain('newTask');
   });
 
   it('offers a finished ticket nothing to do, and keeps none of what is proposed for it', () => {

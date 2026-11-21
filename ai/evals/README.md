@@ -23,7 +23,7 @@ Each set freezes `languages.workingLanguage` and `languages.customerLanguage`; f
 
 Every case runs three times. `passOnce` is the fraction of attempts that pass; `passAll` is the fraction of cases passing all attempts. The default gate requires 80% of cases to pass every attempt. Retain failures without weakening expectations or lowering the gate to obtain a passing baseline.
 
-Grouping checks which tickets are grouped, which are kept apart, and which existing task fits, including a completed task. The confidence cases require a certain match for the same error and accept either an uncertain match or no group when the evidence is weaker.
+Grouping is one ticket against a list of other recent tickets (`ticket` and `candidates` in a case): each candidate in `expect.same` must be named and no other may be, with finished candidates and those of the ticket's own company counting. No task is shown or named. The confidence cases require a certain match for the same error and accept an uncertain match, or none, where the symptoms are only similar (`optional`).
 
 Every command returns `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. The customer reply, grouping, weekly insight and reply review commands keep their own requests and judgments; their `EVAL_BELOW_GATE` details also keep `percent` beside the report.
 
@@ -53,7 +53,7 @@ Required fact groups accept any of their listed alternatives, case-insensitively
 
 ## Cost and local verification
 
-The evaluation commands make one model call per case per attempt, capped at 4000 output tokens each, including triage to match the product budget. When these six sets were first saved as the historical baseline, they held 6 summary, 7 draft and 7 assistant cases (60 calls for three attempts) plus 15 triage, 9 next-step and 10 follow-up cases (102 calls), 162 calls in all. The summary set has since been merged into the next-step set, whose cases judge the summary too. The sets now hold 10 draft, 11 assistant, 20 triage, 19 next-step and 10 follow-up cases, plus 8 investigation cases: 78 cases, 234 calls at three attempts and 468 for a before/after comparison. They add no request, polling, claim, lock or write to product hot paths. The extracted system assembler performs no I/O. Model usage recording and the application's normal CLI startup still apply.
+The evaluation commands make one model call per case per attempt, capped at 4000 output tokens each, including triage to match the product budget. When these six sets were first saved as the historical baseline, they held 6 summary, 7 draft and 7 assistant cases (60 calls for three attempts) plus 15 triage, 9 next-step and 10 follow-up cases (102 calls), 162 calls in all. The summary set has since been merged into the next-step set, whose cases judge the summary too. The sets now hold 10 draft, 11 assistant, 20 triage, 20 next-step and 10 follow-up cases, plus 8 investigation cases: 79 cases, 237 calls at three attempts and 474 for a before/after comparison. They add no request, polling, claim, lock or write to product hot paths. The extracted system assembler performs no I/O. Model usage recording and the application's normal CLI startup still apply.
 
 ```bash
 pnpm exec vitest run tests/cli/ticket-evals.test.ts tests/server/support-agent-eval.test.ts tests/server/support-agent-request-system.test.ts tests/server/support-eval-runs.test.ts tests/client/support-agent-evals.test.tsx
@@ -63,7 +63,7 @@ These tests verify scoring, failure reports, metadata, absent/invalid model hand
 
 ## Startup evaluation and local integration
 
-Startup `sets=all` runs all six sets, the investigation set below included: 78 cases, 234 calls at three attempts. In the historical baseline, the six original fixture files and their judges were unchanged; cases added since (draft `investigation-*`, the assistant's `github-fix-in-release`, the later triage cases, the ten next-step cases that judge a summary, an investigated ticket, a finished one or a problem other customers report too, and the investigation set) are compared by case id and have no result from before they were added. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
+Startup `sets=all` runs all six sets, the investigation set below included: 79 cases, 237 calls at three attempts. In the historical baseline, the six original fixture files and their judges were unchanged; cases added since (draft `investigation-*`, the assistant's `github-fix-in-release`, the later triage cases, the ten next-step cases that judge a summary, an investigated ticket, a finished one or a problem other customers report too, and the investigation set) are compared by case id and have no result from before they were added. Local integration tests additionally exercise the runtime state loader, changed background settings and tool permissions; the fixed-source quality cases remain comparable with their saved baseline.
 
 ## Investigation coverage
 

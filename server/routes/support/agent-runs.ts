@@ -16,9 +16,7 @@ import {
   describeRoute,
   listResponse,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
-import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import {
@@ -46,6 +44,7 @@ import {
   AGENT_RUN_STATUSES,
   customerTrustOf,
   HANDOFF_REASONS,
+  queueSimilar,
   APPROVAL_REQUESTS,
   HELD_REASONS,
   POOR_REVIEW_SCORE,
@@ -56,17 +55,14 @@ import {
 } from '../../support/agent-runs.js';
 import {
   AGENT_SETTINGS,
-  TASKS_RESOURCE,
   TICKETS_RESOURCE,
   WEB_FORM_SETTINGS,
 } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
-import { createTask, linkTask } from '../../support/tasks.js';
 import { byIds, userNames } from '../../support/tickets.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
-  authorizeAction,
   Page,
   PageSize,
   requireAction,
@@ -75,7 +71,6 @@ import {
   userIdOf,
   type SupportEnv,
 } from './shared.js';
-import { reachesTask, taskHandleDenied } from './task-access.js';
 import {
   handleDenied,
   reachesTicket,
@@ -89,6 +84,8 @@ import {
 const tags = ['Agents'];
 /** How many of a group's other tickets are named on a ticket's page; more than that is a list to open elsewhere. */
 const MOST_GROUP_TICKETS = 5;
+/** A ticket's place in a group while it stands (`IN_GROUP` in `agent-runs.ts`). */
+const IN_GROUP = ['pending', 'accepted'] as const;
 const Id = z.string().min(1).max(36);
 
 const TagView = z.object({
@@ -145,7 +142,7 @@ const AgentRun = z
           .optional()
           .meta({
             description:
-              'For a grouping, what it found; `proposed` of them were put to owners.',
+              'For a grouping, the problem it found the ticket to share, with how many tickets report it; none when no other ticket does. `proposed` tickets joined the group.',
           }),
         proposed: z.number().int().optional(),
         themes: z
@@ -237,6 +234,18 @@ const Source = z.object({
   runId: z.string(),
   trigger: z.string().nullable(),
   authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+
+/** A task as a grouping's card shows it. */
+const GroupTask = z.object({
+  id: z.string(),
+  number: z.number(),
+  title: z.string(),
+  done: z.boolean(),
+  external: z.boolean().meta({
+    description:
+      'Whether it follows an issue on another platform, which is what completes it.',
+  }),
 });
 
 const Insights = z
@@ -386,7 +395,7 @@ const Insights = z
           confidence: z.enum(GROUPING_CONFIDENCES),
           others: z.number().int().meta({
             description:
-              'How many other tickets report it: those the agent asked, whatever their owners decided, and those already linked to the task it named.',
+              'How many other tickets report it, whether or not the viewer may see them.',
           }),
           tickets: z
             .array(
@@ -395,8 +404,13 @@ const Insights = z
                 number: z.number(),
                 title: z.string(),
                 company: z.string().nullable(),
-                linked: z.boolean().meta({
-                  description: 'Already linked to the task the group names.',
+                sameCompany: z.boolean().meta({
+                  description:
+                    'From this ticket’s own company: likely the same report sent twice rather than a fault others share.',
+                }),
+                done: z.boolean(),
+                tasks: z.array(GroupTask).meta({
+                  description: 'The tasks that ticket is linked to.',
                 }),
               }),
             )
@@ -404,27 +418,27 @@ const Insights = z
               description:
                 'Those of the other tickets the viewer may see, by number, five at most; the rest are only counted in `others`.',
             }),
-          task: z
-            .object({
-              id: z.string(),
-              number: z.number(),
-              title: z.string(),
-              done: z.boolean(),
-              external: z.boolean().meta({
-                description:
-                  'Whether it follows an issue on another platform, which is what completes it.',
-              }),
-            })
-            .nullable()
-            .meta({
-              description:
-                'The task to link to; null when accepting creates one.',
-            }),
         }),
       )
       .meta({
         description:
-          'The same problem reported by other customers, waiting for this ticket’s owner to link it to one task.',
+          'The other tickets found to report the same problem as this one, each with the tasks it is linked to. Any of them can be taken out with `agentGroups/:suggestionId/exclude`.',
+      }),
+    similar: z
+      .object({
+        on: z.boolean(),
+        pending: z.boolean(),
+        at: z.iso.datetime().nullable().meta({
+          description:
+            'When the ticket was last looked at for the same problem.',
+        }),
+        found: z.number().int().nullable().meta({
+          description: 'How many other tickets that look found.',
+        }),
+      })
+      .meta({
+        description:
+          'The look for other tickets reporting the same problem: whether it is on, on its way, and what the last one found.',
       }),
   })
   .meta({ ref: 'SupportTicketAgentInsights' });
@@ -443,18 +457,22 @@ export function agentRunRoutes(
   authenticate: MiddlewareHandler,
   authorization: MiddlewareHandler,
   service: () => SupportAgentService,
-  /** Creates the task a grouping proposes, through the task lifecycle. */
-  runtime: () => LifecycleRuntime,
 ): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
   const root = () => database.connection();
 
   /**
-   * The groupings waiting on a ticket, each with its task and the other tickets that share it: those the viewer may
-   * see are named, so they can judge whether it is one problem, and the rest are only counted.
+   * The problems a ticket shares with other tickets: for each group it stands in, the other tickets in it and the
+   * tasks they are linked to. Those the viewer may see are named, so they can open one and judge whether it is one
+   * problem; the rest are only counted. Which task covers the problem is never judged here: a task is shown because a
+   * ticket of the group is linked to it, which is a fact, and linking this ticket to it is its owner's call.
    */
-  const groupsWaitingOn = async (c: Context<SupportEnv>, ticketId: string) => {
-    const waiting = await root()
+  const groupsOf = async (
+    c: Context<SupportEnv>,
+    ticket: Record<string, unknown>,
+  ) => {
+    const ticketId = str(ticket.id);
+    const places = await root()
       .query.selectFrom('supportAgentSuggestions')
       .innerJoin(
         'supportAgentGroups',
@@ -472,63 +490,43 @@ export function agentRunRoutes(
         'supportAgentRuns.authorizedById as authorizedById',
         'user.name as authorizedByName',
         'supportAgentSuggestions.id as suggestionId',
+        'supportAgentSuggestions.status as status',
         'supportAgentGroups.id as groupId',
         'supportAgentGroups.runId as runId',
         'supportAgentGroups.theme as theme',
         'supportAgentGroups.reason as reason',
-        'supportAgentGroups.taskId as taskId',
         'supportAgentGroups.confidence as confidence',
       ])
       .where('supportAgentSuggestions.ticketId', '=', ticketId)
       .where('supportAgentSuggestions.action', '=', 'linkTask')
-      .where('supportAgentSuggestions.status', '=', 'pending')
+      .where('supportAgentSuggestions.status', 'in', [...IN_GROUP])
       .orderBy('supportAgentSuggestions.id')
       .execute();
-    if (!waiting.length) return [];
-    const taskIds = [
-      ...new Set(waiting.map((row) => str(row.taskId)).filter(Boolean)),
-    ];
-    const [members, linked, tasks] = await Promise.all([
-      root()
-        .query.selectFrom('supportAgentSuggestions')
-        .select(['value', 'ticketId'])
-        .where('action', '=', 'linkTask')
-        .where(
-          'value',
-          'in',
-          waiting.map((row) => str(row.groupId)),
-        )
-        .execute(),
-      // A ticket already linked to the group's task was not asked, so it has no suggestion: it reports the same
-      // problem all the same, and counts among the others.
-      taskIds.length
-        ? root()
-            .query.selectFrom('ticketTaskLinks')
-            .select(['taskId', 'ticketId'])
-            .where('taskId', 'in', taskIds)
-            .execute()
-        : Promise.resolve([]),
-      byIds(
-        root(),
-        'tasks',
-        ['id', 'number', 'title', 'status', 'externalPlatform'],
-        waiting.map((row) => row.taskId).filter(Boolean),
-      ),
-    ]);
-    const othersOf = (row: (typeof waiting)[number]) => {
-      const others = new Set([
-        ...members
-          .filter((member) => member.value === row.groupId)
+    if (!places.length) return [];
+    const members = await root()
+      .query.selectFrom('supportAgentSuggestions')
+      .select(['value', 'ticketId'])
+      .where('action', '=', 'linkTask')
+      .where('status', 'in', [...IN_GROUP])
+      .where(
+        'value',
+        'in',
+        places.map((row) => str(row.groupId)),
+      )
+      .execute();
+    const othersOf = (groupId: unknown) => {
+      const others = new Set(
+        members
+          .filter((member) => member.value === groupId)
           .map((member) => str(member.ticketId)),
-        ...linked
-          .filter((link) => row.taskId && link.taskId === row.taskId)
-          .map((link) => str(link.ticketId)),
-      ]);
+      );
       others.delete(ticketId);
       return others;
     };
     // Only what this person may open is named: a ticket's existence is no more theirs to learn here than anywhere.
-    const otherIds = [...new Set(waiting.flatMap((row) => [...othersOf(row)]))];
+    const otherIds = [
+      ...new Set(places.flatMap((row) => [...othersOf(row.groupId)])),
+    ];
     const policy = otherIds.length
       ? await ticketPolicy(c.get('authz'), 'view')
       : null;
@@ -540,27 +538,47 @@ export function agentRunRoutes(
             filter: (f) => f.or(otherIds.map((id) => f.string('id').eq(id))),
           })) as readonly Record<string, unknown>[])
       : [];
-    const companies = await byIds(
-      root(),
-      'companies',
-      ['id', 'name'],
-      seen.map((ticket) => ticket.companyId).filter(Boolean),
-    );
-    const visible = new Map(seen.map((ticket) => [str(ticket.id), ticket]));
-    const linkedTo = (taskId: unknown) =>
-      new Set(
-        linked
-          .filter((link) => taskId && link.taskId === taskId)
-          .map((link) => str(link.ticketId)),
-      );
-    return waiting.map((row) => {
-      const task = tasks.get(str(row.taskId));
-      const others = othersOf(row);
-      const alreadyLinked = linkedTo(row.taskId);
+    const visible = new Map(seen.map((one) => [str(one.id), one]));
+    const [companies, links] = await Promise.all([
+      byIds(
+        root(),
+        'companies',
+        ['id', 'name'],
+        seen.map((one) => one.companyId).filter(Boolean),
+      ),
+      // What each of them, and this ticket, is linked to: the tasks are shown as those tickets have them.
+      root()
+        .query.selectFrom('ticketTaskLinks')
+        .innerJoin('tasks', 'tasks.id', 'ticketTaskLinks.taskId')
+        .select([
+          'ticketTaskLinks.ticketId as ticketId',
+          'tasks.id as id',
+          'tasks.number as number',
+          'tasks.title as title',
+          'tasks.status as status',
+          'tasks.externalPlatform as externalPlatform',
+        ])
+        .where('ticketTaskLinks.ticketId', 'in', [...visible.keys()])
+        .orderBy('tasks.number')
+        .execute(),
+    ]);
+    const taskOf = (row: (typeof links)[number]) => ({
+      id: str(row.id),
+      number: Number(row.number),
+      title: str(row.title),
+      done: row.status === 'done',
+      external: Boolean(row.externalPlatform),
+    });
+    const tasksOf = (id: string) =>
+      links.filter((row) => row.ticketId === id).map(taskOf);
+    // A group every other ticket has left says nothing: one ticket alone shares a problem with nobody.
+    const standing = places.filter((row) => othersOf(row.groupId).size > 0);
+    return standing.map((row) => {
+      const others = othersOf(row.groupId);
       const named = [...others]
         .flatMap((id) => {
-          const ticket = visible.get(id);
-          return ticket ? [ticket] : [];
+          const one = visible.get(id);
+          return one ? [one] : [];
         })
         .sort((a, b) => Number(a.number) - Number(b.number));
       return {
@@ -574,22 +592,16 @@ export function agentRunRoutes(
         reason: str(row.reason),
         confidence: groupingConfidence(row.confidence),
         others: others.size,
-        tickets: named.slice(0, MOST_GROUP_TICKETS).map((ticket) => ({
-          id: str(ticket.id),
-          number: Number(ticket.number),
-          title: str(ticket.title),
-          company: str(companies.get(str(ticket.companyId))?.name) || null,
-          linked: alreadyLinked.has(str(ticket.id)),
+        tickets: named.slice(0, MOST_GROUP_TICKETS).map((one) => ({
+          id: str(one.id),
+          number: Number(one.number),
+          title: str(one.title),
+          company: str(companies.get(str(one.companyId))?.name) || null,
+          sameCompany:
+            Boolean(one.companyId) && one.companyId === ticket.companyId,
+          done: one.status === 'done',
+          tasks: tasksOf(str(one.id)),
         })),
-        task: task
-          ? {
-              id: str(task.id),
-              number: Number(task.number),
-              title: str(task.title),
-              done: task.status === 'done',
-              external: Boolean(task.externalPlatform),
-            }
-          : null,
       };
     });
   };
@@ -707,6 +719,21 @@ export function agentRunRoutes(
               note: string;
             }[],
           };
+        // One ticket's look for the same problem: the problem it found, with how many tickets report it, this one
+        // counted, and how many of them joined its group. Shown as the groupings of before are.
+        if ('added' in result)
+          return {
+            groups:
+              typeof result.theme === 'string' && Number(result.tickets) > 0
+                ? [
+                    {
+                      theme: result.theme,
+                      tickets: Number(result.tickets) + 1,
+                    },
+                  ]
+                : [],
+            proposed: Number(result.added ?? 0),
+          };
         if (Array.isArray(result.groups))
           return {
             groups: (result.groups as Record<string, unknown>[]).map(
@@ -805,7 +832,7 @@ export function agentRunRoutes(
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
-      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. A ticket found to report the same problem as others (\`linkTask\`) is never accepted by a click: it counts as rejected when a person takes it out of the grouping, and as accepted once the ticket is finished with nobody having done so. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(
           z.array(
@@ -841,6 +868,20 @@ export function agentRunRoutes(
           ) as Record<SuggestionStatus, number>),
         })),
       );
+      // A ticket's place in a grouping has no accept to click: left standing until the ticket was finished, it held.
+      const held = await root()
+        .query.selectFrom('supportAgentSuggestions')
+        .innerJoin('tickets', 'tickets.id', 'supportAgentSuggestions.ticketId')
+        .select('supportAgentSuggestions.id')
+        .where('supportAgentSuggestions.action', '=', 'linkTask')
+        .where('supportAgentSuggestions.status', '=', 'pending')
+        .where('tickets.status', '=', 'done')
+        .execute();
+      const grouped = data.find((row) => row.action === 'linkTask');
+      if (grouped) {
+        grouped.pending -= held.length;
+        grouped.accepted += held.length;
+      }
       return c.json({ data });
     },
   );
@@ -1248,7 +1289,18 @@ export function agentRunRoutes(
             .orderBy('supportAgentSuggestions.id', 'desc')
             .executeTakeFirst()
         : undefined;
-      const groups = await groupsWaitingOn(c, ticketId);
+      const groups = await groupsOf(c, ticket);
+      // The look for the same problem: whether one is on its way, and what the last one found.
+      const looks = await root()
+        .query.selectFrom('supportAgentRuns')
+        .select(['status', 'result', 'finishedAt'])
+        .where('ticketId', '=', ticketId)
+        .where('capability', '=', 'grouping')
+        .orderBy('id', 'desc')
+        .limit(5)
+        .execute();
+      const looked = looks.find((run) => run.status === 'succeeded');
+      const lookedFound = agentRunResult(looked?.result)?.tickets;
       const asked = await root()
         .query.selectFrom('supportAgentSuggestions')
         .select(['id', 'runId', 'value', 'reason'])
@@ -1319,10 +1371,16 @@ export function agentRunRoutes(
             ticket.status === 'done' || !shownReply
               ? null
               : { ...shownReply, ...source(shownReply.runId) },
-          groups:
-            ticket.status === 'done'
-              ? []
-              : groups.map((group) => ({ ...group, ...source(group.runId) })),
+          // A finished ticket keeps them: how the others were solved is as much use after as before.
+          groups: groups.map((group) => ({ ...group, ...source(group.runId) })),
+          similar: {
+            on: values.enabled && values.grouping !== 'off',
+            pending: looks.some(
+              (run) => run.status === 'queued' || run.status === 'running',
+            ),
+            at: toDate(looked?.finishedAt)?.toISOString() ?? null,
+            found: typeof lookedFound === 'number' ? lookedFound : null,
+          },
           request:
             asked && ticket.status !== 'done'
               ? {
@@ -2390,150 +2448,101 @@ export function agentRunRoutes(
   );
 
   routes.post(
-    '/tickets/:ticketId/agentGroups/:suggestionId/accept',
+    '/tickets/:ticketId/agentGroups/:suggestionId/exclude',
     authenticate,
     authorization,
     handleTickets,
     describeRoute({
       tags,
-      summary: 'Link a ticket to the task its grouping proposes',
-      operationId: 'acceptTicketAgentGroup',
+      summary:
+        'Say another ticket of a grouping does not report the same problem',
+      operationId: 'excludeTicketAgentGroupMember',
       description:
-        'Requires `support.tickets` `handle` on this ticket, and `support.tasks` `handle` on the task to link to, or `support.tasks` `create` when the grouping has no task yet: the first owner to accept creates it, owned by them and titled by the grouping, and the others link to it. Linking writes what linking by hand does. Turn it down with the suggestion’s `reject`.',
+        'Takes `otherTicketId` out of the grouping this ticket stands in (`suggestionId` is this ticket’s place in it): it was found to report the same problem and a person says it does not. That ticket is not put back in this grouping, and stays open to any other. It counts as the suggestion turned down, in the figures of how often what the agents found held. Requires `support.tickets` `handle` on this ticket.',
       responses: {
-        '200': dataResponse(
-          z.object({
-            task: z.object({
-              id: z.string(),
-              number: z.number(),
-              title: z.string(),
-            }),
-            created: z.boolean(),
-          }),
-        ),
+        '200': dataResponse(z.object({ excluded: z.boolean() })),
         ...apiErrorResponses,
         '404': NotFound,
         '409': apiErrorResponse(
           409,
-          'It was decided already (`SUGGESTION_DECIDED`).',
+          'This ticket, or the other, is no longer in the grouping (`SUGGESTION_DECIDED`).',
         ),
       },
     }),
     apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    apiValidator('json', z.strictObject({ otherTicketId: Id })),
     async (c) => {
       const { ticketId, suggestionId } = c.req.valid('param');
-      const authz = c.get('authz');
+      const { otherTicketId } = c.req.valid('json');
       await viewable(c, ticketId);
-      if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
         throw handleDenied();
       const me = userIdOf(c);
-      const readGrouping = (connection: DatabaseConnection) =>
-        connection.query
+      const excluded = await database.transaction(async (tx) => {
+        const place = await tx.query
           .selectFrom('supportAgentSuggestions')
-          .innerJoin(
-            'supportAgentGroups',
-            'supportAgentGroups.id',
-            'supportAgentSuggestions.value',
-          )
-          .select([
-            'supportAgentSuggestions.status as status',
-            'supportAgentGroups.id as groupId',
-            'supportAgentGroups.runId as runId',
-            'supportAgentGroups.theme as theme',
-            'supportAgentGroups.reason as reason',
-            'supportAgentGroups.taskId as taskId',
-          ])
-          .where('supportAgentSuggestions.id', '=', suggestionId)
-          .where('supportAgentSuggestions.ticketId', '=', ticketId)
-          .where('supportAgentSuggestions.action', '=', 'linkTask')
-          .executeTakeFirst();
-      const decided = () =>
-        new ApiError({
-          status: 'ABORTED',
-          reason: 'SUGGESTION_DECIDED',
-          domain: SUPPORT_DOMAIN,
-          message: 'This grouping was decided already.',
-        });
-      // Permissions first, outside the transaction: what they read is the caller's view, not the write's.
-      const asked = await readGrouping(root());
-      if (!asked) throw ticketNotFound(ticketId);
-      if (asked.status !== 'pending') throw decided();
-      const existing = asked.taskId
-        ? await root()
-            .query.selectFrom('tasks')
-            .select('id')
-            .where('id', '=', str(asked.taskId))
-            .executeTakeFirst()
-        : undefined;
-      if (existing) {
-        if (!(await reachesTask(database, authz, 'handle', str(existing.id))))
-          throw taskHandleDenied();
-      } else {
-        // A task deleted since is no task: the first to accept creates another.
-        const allowed = await authorizeAction(
-          authz,
-          { resource: TASKS_RESOURCE, action: 'create' },
-          [],
-        );
-        if (!allowed.policies)
-          throw new AuthorizationDeniedError(allowed.decision);
-      }
-      const result = await database.transaction(async (tx) => {
-        const suggestion = await readGrouping(tx);
-        if (suggestion?.status !== 'pending') throw decided();
-        const ticket = await tx
-          .repository('tickets')
-          .findOne({ filter: { id: ticketId } });
-        if (!ticket) throw ticketNotFound(ticketId);
-        const now = new Date();
-        let task = existing
-          ? await tx
-              .repository('tasks')
-              .findOne({ filter: { id: str(existing.id) } })
-          : null;
-        let created = false;
-        if (task) await linkTask(tx, ticket, task, me, now);
-        else {
-          const { id } = await createTask(
-            tx,
-            runtime(),
-            {
-              title: str(suggestion.theme),
-              description: str(suggestion.reason),
-              ownerId: me,
-              dueAt: null,
-              ticketIds: [ticketId],
-            },
-            me,
-            now,
-          );
-          created = true;
-          task = await tx.repository('tasks').findOne({ filter: { id } });
-          await tx.query
-            .updateTable('supportAgentGroups')
-            .set({ taskId: id })
-            .where('id', '=', str(suggestion.groupId))
-            .execute();
-        }
-        await tx.query
-          .updateTable('supportAgentSuggestions')
-          .set({
-            status: 'accepted' satisfies SuggestionStatus,
-            decidedById: me,
-            decidedAt: now,
-          })
+          .select(['status', 'value'])
           .where('id', '=', suggestionId)
-          .execute();
-        return {
-          task: {
-            id: str(task!.id),
-            number: Number(task!.number),
-            title: str(task!.title),
-          },
-          created,
-        };
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'linkTask')
+          .executeTakeFirst();
+        if (!place) throw ticketNotFound(ticketId);
+        const result =
+          (IN_GROUP as readonly string[]).includes(str(place.status)) &&
+          otherTicketId !== ticketId
+            ? await tx.query
+                .updateTable('supportAgentSuggestions')
+                .set({
+                  status: 'rejected' satisfies SuggestionStatus,
+                  decidedById: me,
+                  decidedAt: new Date(),
+                })
+                .where('action', '=', 'linkTask')
+                .where('value', '=', str(place.value))
+                .where('ticketId', '=', otherTicketId)
+                .where('status', 'in', [...IN_GROUP])
+                .execute()
+            : { updatedCount: 0 };
+        if (result.updatedCount !== 1)
+          throw new ApiError({
+            status: 'ABORTED',
+            reason: 'SUGGESTION_DECIDED',
+            domain: SUPPORT_DOMAIN,
+            message: 'That ticket is no longer in the grouping.',
+          });
+        return true;
       });
-      return c.json({ data: result });
+      return c.json({ data: { excluded } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentSimilar',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Look for other tickets reporting the same problem',
+      operationId: 'findTicketAgentSimilar',
+      description:
+        'Queues one look for other recent tickets, open or finished, that report the same problem as this one, on the word of whoever asks, unless one is on its way. A new ticket is looked at by itself as it comes in; this is for a ticket whose problem became clear only later. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read what it found from `agentInsights`.',
+      responses: {
+        '200': dataResponse(z.object({ queued: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      const queued = await queueSimilar(root(), ticketId, new Date(), {
+        personId: userIdOf(c),
+      });
+      // Whoever asked is looking at the page: taken up without waiting for the schedule.
+      if (queued) service().kick();
+      return c.json({ data: { queued } });
     },
   );
 

@@ -161,6 +161,8 @@ test('the shipped skills are in the library from the start, and a run follows th
       model: { modelService: service.name, model: 'fake-chat' },
       // Its own tests: here the model answers only what each test asks of it.
       translate: 'off',
+      // So is the look for the same problem, which every new ticket would otherwise queue.
+      grouping: 'off',
     },
   });
   const company = (

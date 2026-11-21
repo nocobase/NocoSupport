@@ -7,6 +7,7 @@ import {
   judgeCustomerReply,
   judgeFollowUp,
   judgeGrouping,
+  judgeSimilar,
   judgeNextStep,
   judgeReplyDraft,
   judgeReview,
@@ -21,7 +22,7 @@ import {
   parseDraft,
 } from '../../server/providers/support-agents/draft.js';
 import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
-import { parseGrouping } from '../../server/providers/support-agents/grouping.js';
+import { parseSimilar } from '../../server/providers/support-agents/grouping.js';
 import { parseThemes } from '../../server/providers/support-agents/insight.js';
 import { parseReview } from '../../server/providers/support-agents/review.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
@@ -464,56 +465,74 @@ test('a follow-up is judged by whether it had something to say, and kept the not
   ).toBe(false);
 });
 
-test('a grouping keeps only tickets it was shown, from two companies, each in one group, under a task it was shown', () => {
+test('a look for the same problem keeps only candidates it was shown, each once, and is judged on which it names', () => {
   const subject = {
-    tickets: [
-      { id: 't1', number: 1, companyId: 'a' },
-      { id: 't2', number: 2, companyId: 'b' },
-      { id: 't3', number: 3, companyId: 'a' },
+    candidates: [
+      { id: 't1', number: 1 },
+      { id: 't2', number: 2 },
+      { id: 't3', number: 3 },
     ],
-    tasks: [{ id: 'k7', number: 7 }],
   };
-  const answer = (groups: unknown[]) => JSON.stringify({ groups });
+  const answer = (value: unknown) => JSON.stringify(value);
   expect(
-    parseGrouping(
-      answer([
-        { theme: ' 导出超时 ', reason: 'r', tickets: [1, 2, 99], task: 7 },
-        // Ticket 1 is taken, and what is left is one company's.
-        { theme: '再来', reason: '', tickets: [1, 3], task: null },
-        { theme: '一家', reason: '', tickets: [3], task: 8 },
-      ]),
+    parseSimilar(
+      answer({
+        tickets: [2, 2, 99, 1],
+        theme: ' 导出超时 ',
+        reason: ' 都在报导出超时。 ',
+      }),
       subject,
     ),
-  ).toEqual([
-    {
-      theme: '导出超时',
-      reason: 'r',
-      ticketIds: ['t1', 't2'],
-      taskId: 'k7',
-      confidence: 'uncertain',
-    },
-  ]);
+  ).toEqual({
+    theme: '导出超时',
+    reason: '都在报导出超时。',
+    ticketIds: ['t2', 't1'],
+    confidence: 'uncertain',
+  });
+  // None named, or only numbers it was never shown: nothing found, which is the usual answer.
+  expect(parseSimilar(answer({ tickets: [] }), subject)).toBeNull();
   expect(
-    parseGrouping(
-      answer([{ theme: 'x', reason: '', tickets: [1, 2], task: 8 }]),
-      subject,
-    )[0]?.taskId,
-  ).toBe(null);
-  expect(() => parseGrouping('{"groups": 1}', subject)).toThrow();
+    parseSimilar(answer({ tickets: [99], theme: 'x' }), subject),
+  ).toBeNull();
+  expect(parseSimilar('{}', subject)).toBeNull();
+  // Tickets named without the problem they share, or the wrong shape altogether.
+  expect(() => parseSimilar(answer({ tickets: [1] }), subject)).toThrow();
+  expect(() => parseSimilar('{"tickets": 1}', subject)).toThrow();
 
-  const group = { theme: 'x', reason: '', tickets: [1, 2], task: 7 };
   for (const [confidence, expected] of [
     ['certain', 'certain'],
     ['uncertain', 'uncertain'],
     ['high', 'uncertain'],
     [0.95, 'uncertain'],
     [null, 'uncertain'],
-  ]) {
+  ])
     expect(
-      parseGrouping(answer([{ ...group, confidence }]), subject)[0]?.confidence,
+      parseSimilar(answer({ tickets: [1], theme: 'x', confidence }), subject)
+        ?.confidence,
     ).toBe(expected);
-  }
 
+  const want = { same: [1, 2] };
+  expect(judgeSimilar({ tickets: [2, 1] }, want)).toEqual([]);
+  expect(judgeSimilar({ tickets: [1] }, want)).toEqual(['did not name 2']);
+  expect(judgeSimilar({ tickets: [1, 2, 3] }, want)).toEqual(['named 3']);
+  expect(judgeSimilar(null, want)).toEqual(['did not name 1+2']);
+  expect(judgeSimilar(null, { same: [] })).toEqual([]);
+  expect(judgeSimilar({ tickets: [3] }, { same: [] })).toEqual(['named 3']);
+  // A weak match: naming none is right, and what is named still has to be it, said as uncertain.
+  const weak = { same: [1], confidence: 'uncertain', optional: true } as const;
+  expect(judgeSimilar(null, weak)).toEqual([]);
+  expect(judgeSimilar({ tickets: [1], confidence: 'uncertain' }, weak)).toEqual(
+    [],
+  );
+  expect(judgeSimilar({ tickets: [1], confidence: 'certain' }, weak)).toEqual([
+    'confidence certain',
+  ]);
+  expect(judgeSimilar({ tickets: [2], confidence: 'uncertain' }, weak)).toEqual(
+    ['did not name 1', 'named 2'],
+  );
+});
+
+test('themes are judged as groups of tickets, each found together and none held with one kept apart', () => {
   const wanted = { groups: [{ tickets: [1, 2], task: 7 }], apart: [[1, 3]] };
   expect(judgeGrouping([{ tickets: [1, 2, 4], task: 7 }], wanted)).toEqual([]);
   expect(judgeGrouping([{ tickets: [1, 2], task: null }], wanted)).toEqual([

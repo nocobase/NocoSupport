@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   BookOpenTextIcon,
+  CopyIcon,
   CircleCheckIcon,
   CircleMinusIcon,
   CornerDownRightIcon,
@@ -32,7 +33,7 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import type { TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
-import { type Group, GroupCard } from './group-card.js';
+import { type Group, GroupCard, type GroupTicket } from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 import type { FollowUpTarget } from './ticket-assistant.js';
@@ -89,8 +90,15 @@ interface Insights {
     /** What it sent was marked wrong, or the customer asked for a person after it. */
     readonly flagged: boolean;
   } | null;
-  /** The same problem reported by other customers, for this ticket's owner to link to one task. */
+  /** The other tickets found to report the same problem as this one, with the tasks they are linked to. */
   readonly groups: readonly Group[];
+  /** The look for those tickets: whether it is on, on its way, and what the last one found. Absent from an older server. */
+  readonly similar?: {
+    readonly on: boolean;
+    readonly pending: boolean;
+    readonly at: string | null;
+    readonly found: number | null;
+  };
   /** A request the customer made that only an approval grants, prepared for the owner to start one. */
   readonly request: {
     readonly runId?: string;
@@ -219,7 +227,6 @@ function InvestigationSources({
 export function TicketAssistantPanel({
   ticket,
   revision,
-  onAssisted,
   onSettled,
   drawers = false,
   onFollowUp,
@@ -230,8 +237,6 @@ export function TicketAssistantPanel({
   readonly onSettled?: () => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the panel reads again. */
   readonly revision: number;
-  /** The assistant may have written to the ticket: read it again. */
-  readonly onAssisted: () => void;
   /** The company's tickets open in a drawer over the ticket, as its name does in the customer card. */
   readonly drawers?: boolean;
   /** Follow up on an output: the page opens the assistant's box at the conversation's foot, about it. */
@@ -289,7 +294,8 @@ export function TicketAssistantPanel({
     summaryState === 'pending' ||
     stepState === 'pending' ||
     investigation?.state === 'pending' ||
-    insights?.triagePending;
+    insights?.triagePending ||
+    insights?.similar?.pending;
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setTimeout(reload, POLL_MS);
@@ -355,8 +361,8 @@ export function TicketAssistantPanel({
     showsNextStep &&
     Boolean(insights.summary.text) &&
     (!stepRunId || stepRunId === insights.summary.runId);
-  const waitsOnPeople =
-    handedOver || Boolean(sentReply) || groups.length > 0 || Boolean(asked);
+  // A grouping asks nothing of anyone: it says who else reports the problem, and sits apart from what waits on people.
+  const waitsOnPeople = handedOver || Boolean(sentReply) || Boolean(asked);
   const saysWhereItStands =
     hasSummary || investigated || insights.triagePending;
   // Too short for a summary is said only above something else to read.
@@ -367,7 +373,8 @@ export function TicketAssistantPanel({
     !insights.enabled &&
     !saysWhereItStands &&
     !showsNextStep &&
-    !waitsOnPeople
+    !waitsOnPeople &&
+    !groups.length
   )
     return null;
 
@@ -386,34 +393,32 @@ export function TicketAssistantPanel({
       reload();
     }
   };
-  // Linking writes what linking by hand does, and a task the grouping has not got yet is created by whoever accepts first.
-  const decideGroup = async (group: Group, accept: boolean): Promise<void> => {
+  // Said of one of the tickets listed: it leaves the grouping for everyone, and counts against what the agent found.
+  const excludeFromGroup = async (
+    group: Group,
+    other: GroupTicket,
+  ): Promise<void> => {
     setGrouping(group.suggestionId);
-    const id = encodeURIComponent(group.suggestionId);
     try {
-      if (accept) {
-        const { data } = await api.request<{
-          data: { task: { number: number }; created: boolean };
-        }>({ path: `${path}/agentGroups/${id}/accept`, method: 'POST' });
-        toaster.show({
-          type: 'success',
-          title: t(
-            data.created
-              ? 'ticketAgent.groupCreated'
-              : 'ticketAgent.groupLinked',
-            { number: data.task.number },
-          ),
-        });
-        onAssisted();
-      } else
-        await api.request({
-          path: `${path}/agentSuggestions/${id}/reject`,
-          method: 'POST',
-        });
+      await api.request({
+        path: `${path}/agentGroups/${encodeURIComponent(group.suggestionId)}/exclude`,
+        method: 'POST',
+        json: { otherTicketId: other.id },
+      });
     } catch {
       toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
     } finally {
       setGrouping(undefined);
+      reload();
+    }
+  };
+  // Asked from the ticket, for one whose problem became clear only after it came in.
+  const findSimilar = async (): Promise<void> => {
+    try {
+      await api.request({ path: `${path}/agentSimilar`, method: 'POST' });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.similarFailed') });
+    } finally {
       reload();
     }
   };
@@ -727,13 +732,19 @@ export function TicketAssistantPanel({
               ) : null}
             </div>
           ) : null}
+        </PanelSection>
+      ) : null}
+
+      {/* Who else reports the problem: told, apart from what waits on people. */}
+      {groups.length ? (
+        <PanelSection title={t('ticketAgent.sections.similar')}>
           {groups.map((group) => (
             <GroupCard
               key={group.suggestionId}
               group={group}
               canDecide={ticket.can.handle}
               busy={grouping !== undefined}
-              onDecide={(accept) => void decideGroup(group, accept)}
+              onExclude={(other) => void excludeFromGroup(group, other)}
             />
           ))}
         </PanelSection>
@@ -770,7 +781,35 @@ export function TicketAssistantPanel({
                 {t('ticketAgent.actions.companyTickets')}
               </Button>
             ) : null}
+            {insights.similar?.on ? (
+              <Button
+                variant='outline'
+                size='xs'
+                disabled={insights.similar.pending}
+                onClick={() => void findSimilar()}
+              >
+                <CopyIcon data-icon='inline-start' />
+                {t(
+                  insights.similar.pending
+                    ? 'ticketAgent.actions.findingSimilar'
+                    : 'ticketAgent.actions.findSimilar',
+                )}
+              </Button>
+            ) : null}
           </div>
+          {/* Looked and found none: said, or asking would seem to have done nothing. */}
+          {insights.similar?.on &&
+          !insights.similar.pending &&
+          insights.similar.at &&
+          !groups.length ? (
+            <p role='status' className='text-xs text-muted-foreground'>
+              {t('ticketAgent.similarNone')}{' '}
+              <RelativeTime
+                at={insights.similar.at}
+                full={format.fullDateTime(insights.similar.at)}
+              />
+            </p>
+          ) : null}
         </PanelSection>
       ) : null}
     </section>

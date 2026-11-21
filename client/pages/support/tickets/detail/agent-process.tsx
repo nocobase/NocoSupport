@@ -94,6 +94,7 @@ const QUEUED_TOOLS = [
   'read_timeline',
   'search_knowledge',
   'read_open_tickets',
+  'read_recent_tickets',
   'read_company_tickets',
   'read_tasks',
   'search_github_issues',

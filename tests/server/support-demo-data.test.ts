@@ -1032,15 +1032,15 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       { tool: 'read_timeline', status: 'completed', refs: [] },
     ],
   });
-  // One fault three companies reported was found by a grouping run: the two tickets not yet linked to its task each
-  // wait on their owner, and the one already linked is not asked again.
+  // One fault three companies reported was found when the last of them came in: the three stand in one group, and
+  // each shows the other two with the tasks they are linked to.
   const [grouping] = zhCN.groupings!;
   const groupedId = (key: string) =>
     listed.body.data.find(
       (t: Body) =>
         t.title === zhCN.tickets.find((one) => one.key === key)!.title,
     ).id as string;
-  const groupTask = zhCN.tasks.find((one) => one.key === grouping.task)!;
+  const groupTask = zhCN.tasks.find((one) => one.key === 'scheduleFix')!;
   const asked = await query()
     .selectFrom('supportAgentSuggestions')
     .innerJoin(
@@ -1059,44 +1059,45 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(
     asked.map((row: Body) => [row.ticketId, row.status, row.theme]).sort(),
   ).toEqual(
-    ['scheduleTwiceJinhe', 'scheduleTwiceYuelai']
+    grouping.tickets
       .map((key) => [groupedId(key), 'pending', grouping.theme])
       .sort(),
   );
-  const waiting = (
-    await send(
-      demoLead,
-      'GET',
-      `/tickets/${groupedId('scheduleTwiceJinhe')}/agentInsights`,
-    )
-  ).body.data.groups;
-  expect(waiting).toMatchObject([
+  const groupsOn = async (key: string) =>
+    (await send(demoLead, 'GET', `/tickets/${groupedId(key)}/agentInsights`))
+      .body.data.groups;
+  // A ticket with no task of its own sees, on the row of the one that has it, the task that ticket is linked to.
+  expect(await groupsOn('scheduleTwiceJinhe')).toMatchObject([
     {
       theme: grouping.theme,
       reason: grouping.reason,
       // As the story says of it: the three describe the same distinctive symptom, so the card asks for no extra check.
       confidence: grouping.confidence,
-      // The other ticket asked, and the one already linked to the task, which was not asked and counts all the same.
       others: 2,
-      // Both are named, by number, the one already linked to the task marked so.
+      // Both are named, by number, each with what it is linked to.
       tickets: [
-        { id: groupedId('scheduleTwiceLvyuan'), linked: true },
-        { id: groupedId('scheduleTwiceYuelai'), linked: false },
+        {
+          id: groupedId('scheduleTwiceLvyuan'),
+          sameCompany: false,
+          tasks: [{ title: groupTask.title }],
+        },
+        { id: groupedId('scheduleTwiceYuelai'), tasks: [] },
       ],
-      trigger: 'schedule',
-      task: { title: groupTask.title },
+      trigger: 'ticketCreated',
     },
   ]);
-  expect(
-    (
-      await send(
-        demoLead,
-        'GET',
-        `/tickets/${groupedId('scheduleTwiceLvyuan')}/agentInsights`,
-      )
-    ).body.data.groups,
-  ).toEqual([]);
-  // The run behind it says what it found and keeps its process, as a real one does.
+  // The one that has the task shows the others too: it knows who else its task concerns.
+  expect(await groupsOn('scheduleTwiceLvyuan')).toMatchObject([
+    {
+      theme: grouping.theme,
+      others: 2,
+      tickets: [
+        { id: groupedId('scheduleTwiceJinhe') },
+        { id: groupedId('scheduleTwiceYuelai') },
+      ],
+    },
+  ]);
+  // The run behind it is the last ticket's, says what it found and keeps its process, as a real one does.
   const groupingRun = await query()
     .selectFrom('supportAgentRuns')
     .selectAll()
@@ -1105,16 +1106,20 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(groupingRun).toMatchObject({
     capability: 'grouping',
     status: 'succeeded',
-    ticketId: null,
-    trigger: 'schedule',
+    ticketId: groupedId(grouping.tickets.at(-1)!),
+    trigger: 'ticketCreated',
   });
   expect(JSON.parse(String(groupingRun.result))).toEqual({
-    groups: [{ theme: grouping.theme, tickets: 3 }],
-    proposed: 1,
+    theme: grouping.theme,
+    tickets: 2,
+    added: 3,
   });
   expect(JSON.parse(String(groupingRun.trace))).toMatchObject({
     instruction: { skill: 'ticket-grouping', skillVersion: 'v1' },
-    steps: [{ tool: 'read_open_tickets', status: 'completed' }],
+    steps: [
+      { tool: 'read_ticket', status: 'completed' },
+      { tool: 'read_recent_tickets', status: 'completed' },
+    ],
   });
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(

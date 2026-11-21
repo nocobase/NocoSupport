@@ -504,6 +504,16 @@ function Form({
             disabled={!editable}
             onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
           />
+          {/* Beside triage, which it follows on every new ticket: the two things done to a ticket as it comes in. */}
+          <SwitchField
+            id='agent-grouping'
+            label={t('agentSettings.grouping')}
+            hint={t('agentSettings.groupingHint')}
+            facts={facts('grouping')}
+            checked={grouping === 'suggest'}
+            disabled={!editable}
+            onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
+          />
           {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after triage:
               both act on a message as it arrives. One setting, `translate`, covers the customer's messages into the
               team's language, a reply into the customer's, and finding the customer's language, which the name and
@@ -543,15 +553,6 @@ function Form({
             checked={followUp === 'suggest'}
             disabled={!editable}
             onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
-          />
-          <SwitchField
-            id='agent-grouping'
-            label={t('agentSettings.grouping')}
-            hint={t('agentSettings.groupingHint')}
-            facts={facts('grouping')}
-            checked={grouping === 'suggest'}
-            disabled={!editable}
-            onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
           />
         </FieldGroup>
       </CardForm>
@@ -698,6 +699,20 @@ function Form({
                         set,
                         kept,
                         changed: row.rejected,
+                      })}`
+                    ) : (
+                      t('agentSettings.noDecisions')
+                    )
+                  ) : row.action === 'linkTask' ? (
+                    // A ticket found to report the same problem as others is accepted by nobody's click: it held
+                    // when it was still in its group once the ticket was finished, and did not when a person said
+                    // it is not the same problem.
+                    decided ? (
+                      `${t('agentSettings.groupedRate', {
+                        percent: Math.round((row.accepted / decided) * 100),
+                      })} · ${t('agentSettings.grouped', {
+                        held: row.accepted,
+                        rejected: row.rejected,
                       })}`
                     ) : (
                       t('agentSettings.noDecisions')

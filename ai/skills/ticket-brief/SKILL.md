@@ -20,6 +20,8 @@ Entries from `settled` are what happened elsewhere for this ticket: a linked tas
 
 Write a task as `T-` and its number (`T-10`) and an approval as `A-` and its number, as the pages show them. `#` is how tickets are numbered, so a task written `#10` reads as a ticket.
 
+`slaHoursUntilDue` is the team's own time left to respond to or resolve the ticket under its service level, negative once overdue. It may tell you how pressing the ticket is for the team. It is not the customer's deadline: a customer who says something cannot be put off has given no time, so write what they said and no hour of your own.
+
 Say only what the ticket says. When something is unknown, leave it out rather than guessing. Do not give advice in the summary, and do not repeat the customer's or colleague's names unless it matters who said what.
 
 ## What to propose
@@ -43,12 +45,13 @@ Choose at most three actions from the list you are given, in the order to do the
 - Never propose what `avoid` says not to do. When it says not to ask the customer again for something, do not propose `askInfo` for it.
 - When it is `outdated`, more was said after its note. What was said since comes first; what it found still holds where nothing said since contradicts it.
 
-## When other customers report the same problem
+## When other tickets report the same problem
 
-`sameProblem` is a problem this ticket shares with other customers' tickets: its `theme`, what they have in common (`reason`), and the `task` that covers it, or none when one is still to be created for all of them. The ticket's owner is already asked to link this ticket to that task, in the same panel, under what you write.
+`sameProblem` is a problem this ticket was found to share with other tickets: its `theme`, what they have in common (`reason`), how many other `tickets` report it, and `tasks`, the tasks those tickets are linked to and this one is not. The ticket's owner sees the same on the panel, under what you write, and may link this ticket to one of those tasks.
 
-- Say in the summary that other customers report the same problem, and name the task when there is one (`T-` and its number), saying in plain words whether it is still open.
-- Do not propose a task of the ticket's own for that problem. Linking is decided where the owner is asked, so it is not yours to propose either, and neither is `followTask` for that task: this ticket is not linked to it until its owner says so.
+- Say in the summary that other tickets report the same problem.
+- `tasks` are what those tickets happen to be linked to, not all of them about the shared problem: one may be a single customer's own follow-up. When one is plainly about fixing the shared problem, name it in the summary (`T-` and its number), saying in plain words whether it is still open, and do not propose a task of the ticket's own for that problem. Linking is the owner's to do from the panel, so it is not yours to propose, and neither is `followTask` for a task this ticket is not linked to yet.
+- When `tasks` is empty, nobody has a task for the problem yet. If it needs work from another team, `newTask` is right: the other tickets can then be linked to it.
 - Propose what this customer still needs meanwhile. When their last message asks something and nobody has answered, that is `reply`: they are owed an answer whatever the task's state.
 
 ## The reason
