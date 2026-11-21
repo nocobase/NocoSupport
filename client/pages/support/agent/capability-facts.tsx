@@ -1,9 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ClockIcon, ScrollTextIcon, WorkflowIcon, ZapIcon } from 'lucide-react';
+import { ArrowUpRightIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
-
-import { Badge } from '#components/ui/badge';
 
 /**
  * How each thing the agents do is carried out, as the server does it (`server/providers/support-agents/service.ts`):
@@ -34,9 +32,9 @@ export interface SkillPlace {
 }
 
 /**
- * Under a capability's description, a row of what it rests on: each skill it follows as a badge that opens it in the
- * skill library, where it is read and edited (one the library has no place for is a badge that opens nothing); how it
- * is carried out, with what that means on hover; and when it runs.
+ * What a capability rests on, as three rows whose names line up from card to card: the skills it follows, each opening
+ * in the skill library where it is read and edited (one the library has no place for is named without a link); how it
+ * is carried out, with what that means beside it; and when it runs.
  */
 export function CapabilityFacts({
   capability,
@@ -47,40 +45,52 @@ export function CapabilityFacts({
 }): ReactElement {
   const { t } = useTranslation();
   const { skills, mode } = CAPABILITY_FACTS[capability];
-  const ModeIcon = mode === 'run' ? WorkflowIcon : ZapIcon;
   return (
-    <div
+    <dl
       data-capability-facts={capability}
-      className='flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-muted-foreground'
+      className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs'
     >
-      {skills.map((slug) => {
-        const place = places.find((entry) => entry.slug === slug);
-        const name = t(`agentProcess.skills.${slug}`);
-        return (
-          <Badge
-            key={slug}
-            variant='outline'
-            title={t('agentSettings.facts.skill', { name })}
-            render={
-              place ? <Link to={`/skills/${place.skillId}`} /> : undefined
-            }
-          >
-            <ScrollTextIcon data-icon='inline-start' aria-hidden='true' />
-            {name}
-          </Badge>
-        );
-      })}
-      <Badge
-        variant='secondary'
-        title={t(`agentSettings.facts.modeHints.${mode}`)}
-      >
-        <ModeIcon data-icon='inline-start' aria-hidden='true' />
-        {t(`agentSettings.facts.modes.${mode}`)}
-      </Badge>
-      <span className='inline-flex items-center gap-1'>
-        <ClockIcon className='size-3 shrink-0' aria-hidden='true' />
-        {t(`agentSettings.facts.when.${capability}`)}
-      </span>
-    </div>
+      <dt className='text-muted-foreground'>
+        {t('agentSettings.facts.labels.skill')}
+      </dt>
+      <dd className='flex flex-wrap gap-x-3 gap-y-1'>
+        {skills.map((slug) => {
+          const place = places.find((entry) => entry.slug === slug);
+          const name = t(`agentProcess.skills.${slug}`);
+          return place ? (
+            <Link
+              key={slug}
+              to={`/skills/${place.skillId}`}
+              className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
+            >
+              {name}
+              <ArrowUpRightIcon
+                className='size-3 text-muted-foreground'
+                aria-hidden='true'
+              />
+            </Link>
+          ) : (
+            <span key={slug} className='font-medium'>
+              {name}
+            </span>
+          );
+        })}
+      </dd>
+      <dt className='text-muted-foreground'>
+        {t('agentSettings.facts.labels.mode')}
+      </dt>
+      <dd>
+        <span className='font-medium'>
+          {t(`agentSettings.facts.modes.${mode}`)}
+        </span>
+        <span className='ml-2 text-muted-foreground'>
+          {t(`agentSettings.facts.modeHints.${mode}`)}
+        </span>
+      </dd>
+      <dt className='text-muted-foreground'>
+        {t('agentSettings.facts.labels.when')}
+      </dt>
+      <dd>{t(`agentSettings.facts.when.${capability}`)}</dd>
+    </dl>
   );
 }

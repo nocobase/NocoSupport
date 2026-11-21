@@ -1158,14 +1158,14 @@ const zhCN: AppResource = {
     triage: '分诊',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
-      skill: '技能：{{name}}',
+      labels: { skill: '技能', mode: '方式', when: '时机' },
       modes: {
         call: '模型调用',
         run: 'Agent 运行',
       },
       modeHints: {
-        call: '调用一次模型，不查其他资料',
-        run: '先查资料，再作答，共调用两次模型',
+        call: '调用一次，不查其他资料',
+        run: '先查资料，再作答',
       },
       when: {
         triage: '新工单进来时，只运行一次',

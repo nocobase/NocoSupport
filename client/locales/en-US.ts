@@ -1228,14 +1228,14 @@ const enUS = {
     triage: 'Triage',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
-      skill: 'Skill: {{name}}',
+      labels: { skill: 'Skill', mode: 'How', when: 'When' },
       modes: {
         call: 'Model call',
         run: 'Agent run',
       },
       modeHints: {
-        call: 'One call to the model, reading nothing else',
-        run: 'Looks things up first, then answers: two calls to the model',
+        call: 'One call, reading nothing else',
+        run: 'Looks things up, then answers',
       },
       when: {
         triage: 'When a ticket comes in, once',

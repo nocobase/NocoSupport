@@ -197,11 +197,13 @@ it('says under each thing the agents do which skill it follows, linked to the li
   for (const capability of Object.keys(copy.facts.when)) {
     const row = factsOf(capability);
     const run = ['investigation', 'customerAgent'].includes(capability);
+    expect(within(row).getByText(copy.facts.labels.skill)).toBeTruthy();
     expect(
-      within(row)
-        .getByText(copy.facts.modes[run ? 'run' : 'call'])
-        .getAttribute('title'),
-    ).toBe(copy.facts.modeHints[run ? 'run' : 'call']);
+      within(row).getByText(copy.facts.modes[run ? 'run' : 'call']),
+    ).toBeTruthy();
+    expect(
+      within(row).getByText(copy.facts.modeHints[run ? 'run' : 'call']),
+    ).toBeTruthy();
   }
   // A skill the library has no place for is named without a link.
   const insights = within(factsOf('insights'));

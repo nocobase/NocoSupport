@@ -560,7 +560,9 @@ function Form({
         title={t('agentSettings.sections.customer')}
         hint={t('agentSettings.customerAgentHint')}
       >
-        {facts('customerAgent')}
+        <div className='rounded-lg border bg-muted/40 px-4 py-3'>
+          {facts('customerAgent')}
+        </div>
         <FieldGroup className={twoColumnFields}>
           <Field>
             <FieldLabel htmlFor='agent-customer'>
@@ -810,12 +812,12 @@ function CardForm({
 }
 
 /** The things the agents do, each a card of its own, two to a row from small screens up. */
-const capabilityCards = 'grid gap-3 sm:grid-cols-2';
+const capabilityCards = 'grid gap-4 sm:grid-cols-2';
 
 /**
- * One thing the agents do, on or off, as a card: its name with the switch at the end of the same line, what it does
- * under them, and at the card's foot what it rests on (its skill, how it is carried out, when it runs), so the feet
- * of two cards in a row line up whatever their hints' lengths.
+ * One thing the agents do, on or off, as a card in two parts: its name with the switch at the end of the same line and
+ * what it does under them; then, set apart at the card's foot, what it rests on (its skill, how it is carried out,
+ * when it runs). The upper part takes the room left, so the feet of two cards in a row line up whatever their hints.
  */
 function SwitchField({
   id,
@@ -836,18 +838,25 @@ function SwitchField({
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <div className='flex h-full flex-col gap-2 rounded-lg border p-3'>
-      <Field orientation='horizontal' className='items-center justify-between'>
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <Switch
-          id={id}
-          disabled={disabled}
-          checked={checked}
-          onCheckedChange={onChange}
-        />
-      </Field>
-      <FieldDescription>{hint}</FieldDescription>
-      {facts ? <div className='mt-auto'>{facts}</div> : null}
+    <div className='flex h-full flex-col overflow-hidden rounded-lg border'>
+      <div className='flex flex-1 flex-col gap-1.5 p-4'>
+        <Field
+          orientation='horizontal'
+          className='items-center justify-between gap-3'
+        >
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Switch
+            id={id}
+            disabled={disabled}
+            checked={checked}
+            onCheckedChange={onChange}
+          />
+        </Field>
+        <FieldDescription>{hint}</FieldDescription>
+      </div>
+      {facts ? (
+        <div className='border-t bg-muted/40 px-4 py-3'>{facts}</div>
+      ) : null}
     </div>
   );
 }
