@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { useLocation } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
@@ -30,6 +31,7 @@ export interface Group {
   readonly suggestionId: string;
   readonly theme: string;
   readonly reason: string;
+  readonly confidence?: 'certain' | 'uncertain';
   /** How many other tickets report it, whether or not they are named in `tickets`. */
   readonly others: number;
   /** Absent from an older server. */
@@ -75,6 +77,7 @@ export function GroupCard({
   const { t } = useTranslation();
   const location = useLocation();
   const tickets = group.tickets ?? [];
+  const uncertain = group.confidence !== 'certain';
   // Those the viewer may not see, and those past the few a card names.
   const unlisted = group.others - tickets.length;
   return (
@@ -95,7 +98,19 @@ export function GroupCard({
             />
           ) : null}
         </div>
-        <p className='text-sm font-medium break-words'>{group.theme}</p>
+        <p className='text-sm font-medium break-words'>
+          {group.theme}
+          {uncertain ? (
+            <StatusBadge tone='warning' size='sm' className='ms-2 align-middle'>
+              {t('ticketAgent.groupUncertain')}
+            </StatusBadge>
+          ) : null}
+        </p>
+        {uncertain ? (
+          <p className='text-muted-foreground'>
+            {t('ticketAgent.groupUncertainHint')}
+          </p>
+        ) : null}
         {group.reason ? (
           <p className='break-words text-muted-foreground'>{group.reason}</p>
         ) : null}

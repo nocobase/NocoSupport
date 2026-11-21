@@ -1005,6 +1005,9 @@ const enUS = {
     draftTitle: 'Reply drafted by an agent',
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
     groupLabel: 'Same problem',
+    groupUncertain: 'Uncertain match',
+    groupUncertainHint:
+      'Check whether the tickets describe the same problem before linking.',
     groupOthers_one: '{{count}} other customer’s ticket reports the same thing',
     groupOthers_other:
       '{{count}} other customers’ tickets report the same thing',
@@ -1510,7 +1513,7 @@ const enUS = {
         capability:
           'Grouping: finds tickets from several companies about the same problem.',
         checks:
-          'Tickets about one problem are grouped, those that only share a topic are kept apart, and a task is named only when it fits.',
+          'Tickets are grouped with the expected confidence, unrelated tickets stay apart, and an open or completed task is named only when it fits.',
       },
       'weekly-insight': {
         capability: 'Weekly insight: names the themes of a week’s tickets.',

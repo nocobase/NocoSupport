@@ -14,6 +14,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
+import { groupingSubject } from '../../server/providers/support-agents/grouping.js';
 import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { writeGroupingOutcome } from '../../server/support/agent-runs.js';
@@ -1046,6 +1047,7 @@ test('a next step reads the same problem other customers report: it offers no ta
           reason: '两家客户都在报导出时转圈后失败。',
           ticketIds: [ticketId, second],
           taskId: null,
+          confidence: 'certain',
         },
       ],
       new Date(),
@@ -2225,6 +2227,7 @@ test('one problem reported by several customers is put to each owner, and the fi
   const [group] = (await insightsOf(agent, first)).groups;
   expect(group).toMatchObject({
     theme: '报表导出超时',
+    confidence: 'uncertain',
     others: 1,
     // The other ticket is named, since this person may open it, with its company.
     tickets: [
@@ -2282,6 +2285,300 @@ test('one problem reported by several customers is put to each owner, and the fi
   expect(await service.group(later(120))).toBe(false);
   await newTicket();
   expect(await service.group(later(120))).toBe(true);
+});
+
+test('grouping sends a full candidate list and can link a finished fix without a new follow-up', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const original = await newTicket();
+  const fix = await taskDone(
+    agent,
+    original,
+    'Fix E417 in monthly CSV exports',
+  );
+  const first = await newTicket();
+  const second = await ticketAtAnotherCompany(
+    lead,
+    agent,
+    'Monthly CSV export fails with E417',
+  );
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const now = new Date();
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  await connection.query
+    .updateTable('tasks')
+    .set({ createdAt: daysAgo(90) })
+    .where('id', '=', fix.id)
+    .execute();
+  const fixture = (
+    number: number,
+    status: 'todo' | 'done',
+    completedAt: Date | null,
+  ) => ({
+    id: randomUUID(),
+    number,
+    title: `Fixture task ${number}`,
+    status,
+    completedAt,
+    createdAt: daysAgo(60),
+    updatedAt: now,
+    statusChangedAt: now,
+    ownerId: agent.user.id,
+  });
+  const boundary = fixture(19_998, 'done', daysAgo(14));
+  const old = fixture(19_999, 'done', new Date(daysAgo(14).getTime() - 1));
+  const open = Array.from({ length: 41 }, (_, index) => ({
+    ...fixture(20_000 + index, 'todo', null),
+    createdAt: new Date(now.getTime() - index * 1_000),
+  }));
+  const completed = Array.from({ length: 20 }, (_, index) =>
+    fixture(21_000 + index, 'done', daysAgo(index / 10 + 1)),
+  );
+  const originalRow = await connection.query
+    .selectFrom('tickets')
+    .selectAll()
+    .where('id', '=', first)
+    .executeTakeFirstOrThrow();
+  const olderTickets = Array.from({ length: 79 }, (_, index) => ({
+    ...originalRow,
+    id: randomUUID(),
+    number: 30_000 + index,
+    title: `Fixture ticket ${index}`,
+    createdAt: daysAgo(1),
+  }));
+  try {
+    await connection.query
+      .insertInto('tasks')
+      .values([boundary, old])
+      .execute();
+    const inWindow = await groupingSubject(connection, now);
+    expect(inWindow?.tasks.map(({ id }) => id)).toContain(boundary.id);
+    expect(inWindow?.tasks.map(({ id }) => id)).not.toContain(old.id);
+    await connection.query
+      .insertInto('tasks')
+      .values([...open, ...completed])
+      .execute();
+    await connection.query.insertInto('tickets').values(olderTickets).execute();
+    await connection.query
+      .deleteFrom('supportAgentRuns')
+      .where('capability', '=', 'grouping')
+      .where('status', '=', 'queued')
+      .execute();
+    await turn(true, { followUp: 'suggest' });
+    await customerAgent(app, lead, await modelOf(lead), 'off');
+    const numberOf = async (id: string) =>
+      (await send(agent, 'GET', `/tickets/${id}`)).body.data.number as number;
+    model.script = [
+      {
+        text: JSON.stringify({
+          groups: [
+            {
+              theme: 'Monthly CSV export E417',
+              reason: 'Both reports name the same export error.',
+              tickets: [await numberOf(first), await numberOf(second)],
+              task: fix.number,
+              confidence: 'certain',
+            },
+          ],
+        }),
+      },
+    ];
+    const service = app.container.resolve(supportAgentsToken);
+    expect(await service.group(later(120))).toBe(true);
+    await service.drain(later(121));
+    const request = model.requests.find((request) =>
+      request.messages.some(
+        ({ role, content }) =>
+          role === 'system' && String(content).includes('What makes a group'),
+      ),
+    );
+    const prompt = JSON.parse(
+      String(request?.messages.find(({ role }) => role === 'user')?.content),
+    );
+    expect(request).toMatchObject({ max_tokens: 32_000 });
+    expect(prompt.tickets).toHaveLength(80);
+    expect(
+      prompt.tasks.filter((task: Body) => task.status === 'todo'),
+    ).toHaveLength(40);
+    expect(
+      prompt.tasks.filter((task: Body) => task.status === 'done'),
+    ).toHaveLength(20);
+    expect(prompt.tasks).toContainEqual(
+      expect.objectContaining({ number: fix.number, status: 'done' }),
+    );
+    expect(prompt.tasks.map((task: Body) => task.number)).not.toContain(21_019);
+    expect(prompt.tasks.map((task: Body) => task.number)).not.toContain(20_040);
+
+    const [group] = (await insightsOf(agent, first)).groups;
+    expect(group).toMatchObject({
+      confidence: 'certain',
+      task: { id: fix.id, done: true },
+    });
+    expect(
+      (
+        await send(
+          agent,
+          'POST',
+          `/tickets/${first}/agentGroups/${group.suggestionId}/accept`,
+        )
+      ).body.data,
+    ).toMatchObject({ created: false, task: { id: fix.id } });
+    expect(
+      (await runsOf(app, first)).some((run) => run.capability === 'followUp'),
+    ).toBe(false);
+  } finally {
+    await connection.query
+      .deleteFrom('tickets')
+      .where(
+        'id',
+        'in',
+        olderTickets.map(({ id }) => id),
+      )
+      .execute();
+    await connection.query
+      .deleteFrom('tasks')
+      .where(
+        'id',
+        'in',
+        [boundary, old, ...open, ...completed].map(({ id }) => id),
+      )
+      .execute();
+  }
+});
+
+async function ticketAtAnotherCompany(
+  lead: Session,
+  agent: Session,
+  title: string,
+): Promise<string> {
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `Grouping fixture ${randomUUID()}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'Test contact',
+      companyId: company.id,
+    })
+  ).body.data;
+  const ticket = await send(lead, 'POST', '/tickets', {
+    title,
+    companyId: company.id,
+    contactId: contact.id,
+    ownerId: agent.user.id,
+  });
+  expect(ticket.status).toBe(201);
+  return ticket.body.data.id;
+}
+
+test('grouping rejections follow the task or overlapping members and concurrent transactions leave one pending card', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const first = await newTicket();
+  const [second, third, fourth, fifth] = await Promise.all(
+    ['Second', 'Third', 'Fourth', 'Fifth'].map((title) =>
+      ticketAtAnotherCompany(lead, agent, title),
+    ),
+  );
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const propose = (ticketIds: string[], taskId: string | null = null) =>
+    connection.transaction((tx) =>
+      writeGroupingOutcome(
+        tx,
+        randomUUID(),
+        [
+          {
+            theme: 'Proposed issue',
+            reason: '',
+            ticketIds,
+            taskId,
+            confidence: 'certain',
+          },
+        ],
+        new Date(),
+      ),
+    );
+  const reject = async (ticketId: string) => {
+    const [group] = (await insightsOf(agent, ticketId)).groups;
+    expect(
+      (
+        await send(
+          agent,
+          'POST',
+          `/tickets/${ticketId}/agentSuggestions/${group.suggestionId}/reject`,
+        )
+      ).body.data,
+    ).toEqual({ rejected: true });
+  };
+  expect(await propose([first, second, third])).toBe(1);
+  await reject(first);
+  const [theirs] = (await insightsOf(agent, second)).groups;
+  const accepted = await send(
+    agent,
+    'POST',
+    `/tickets/${second}/agentGroups/${theirs.suggestionId}/accept`,
+  );
+  expect(accepted.status).toBe(200);
+  expect(accepted.body.data.created).toBe(true);
+  const task = accepted.body.data.task;
+
+  // One of two other members still matches (1/2), even though a task was assigned after rejection.
+  expect(await propose([first, second])).toBe(0);
+  expect(await propose([first, fifth], task.id)).toBe(1);
+  expect((await insightsOf(agent, first)).groups).toEqual([]);
+
+  // A single shared member with three in the union (1/3) is an issue the owner can decide separately.
+  expect(await propose([first, second, fourth])).toBe(1);
+  const [other] = (await insightsOf(agent, first)).groups;
+  expect(other.task).toBeNull();
+  expect(other.tickets.map((ticket: Body) => ticket.id)).toEqual(
+    expect.arrayContaining([second, fourth]),
+  );
+  await reject(first);
+
+  const tasks = await Promise.all(
+    ['Different problem A', 'Different problem B'].map(async (title) => {
+      const result = await send(agent, 'POST', '/tasks', {
+        title,
+        ownerId: agent.user.id,
+        ticketIds: [fifth],
+      });
+      expect(result.status).toBe(201);
+      return result.body.data;
+    }),
+  );
+  const results = await Promise.all(
+    tasks.map((otherTask) => propose([first, fifth], otherTask.id)),
+  );
+  expect(results.sort()).toEqual([0, 1]);
+  const recorded = await connection.query
+    .selectFrom('supportAgentGroups')
+    .select('id')
+    .where(
+      'taskId',
+      'in',
+      tasks.map(({ id }) => id),
+    )
+    .execute();
+  expect(recorded).toHaveLength(1);
+  const next = (await insightsOf(agent, first)).groups;
+  expect(next).toHaveLength(1);
+  expect(tasks.map(({ id }) => id)).toContain(next[0].task.id);
+  await reject(first);
+  expect(await propose([first, fifth], next[0].task.id)).toBe(0);
+  const remaining = tasks.find(({ id }) => id !== next[0].task.id);
+  expect(await propose([first, fifth], remaining.id)).toBe(1);
+  expect((await insightsOf(agent, first)).groups).toMatchObject([
+    { task: { id: remaining.id } },
+  ]);
 });
 
 test('replies customers were sent are sampled for review, for the team only, and a poor one counts against the agent sending', async ({

@@ -68,3 +68,45 @@ describeMigration('202611070080_create_support_agent_groups', {
     ).rejects.toThrow();
   },
 });
+
+describeMigration('202611200300_add_support_grouping_confidence', {
+  sources,
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('supportAgentGroups')
+      .values({
+        id: 'legacy-group',
+        runId: 'legacy-run',
+        theme: 'Export fails',
+        reason: '',
+        createdAt: new Date(),
+      })
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('supportAgentGroups').toHaveField('confidence', {
+      type: 'string',
+      nullable: true,
+    });
+    const legacy = await connection.query
+      .selectFrom('supportAgentGroups')
+      .select('confidence')
+      .where('id', '=', 'legacy-group')
+      .executeTakeFirstOrThrow();
+    expect(legacy.confidence).toBeNull();
+    await connection.query
+      .updateTable('supportAgentGroups')
+      .set({ confidence: 'certain' })
+      .where('id', '=', 'legacy-group')
+      .execute();
+  },
+  down: async ({ connection }) => {
+    const legacy = await connection.query
+      .selectFrom('supportAgentGroups')
+      .selectAll()
+      .where('id', '=', 'legacy-group')
+      .executeTakeFirstOrThrow();
+    expect(legacy.theme).toBe('Export fails');
+    expect(legacy).not.toHaveProperty('confidence');
+  },
+});

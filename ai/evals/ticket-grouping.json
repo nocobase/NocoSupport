@@ -191,6 +191,70 @@
           [601, 604]
         ]
       }
+    },
+    {
+      "id": "matches-completed-task-with-certain-confidence",
+      "tickets": [
+        {
+          "number": 701,
+          "company": "C1",
+          "title": "Monthly export fails with E417",
+          "description": "Exporting a monthly report as CSV fails with E417: Unquoted header."
+        },
+        {
+          "number": 702,
+          "company": "C2",
+          "title": "CSV download error on monthly report",
+          "description": "When exporting the monthly report as CSV, the app says E417: Unquoted header."
+        }
+      ],
+      "tasks": [
+        {
+          "number": 61,
+          "title": "Fix E417: Unquoted header in monthly CSV exports",
+          "description": "Quoted the generated headers for monthly report CSV exports.",
+          "status": "done"
+        },
+        {
+          "number": 62,
+          "title": "Speed up loading the monthly report",
+          "description": "The monthly report opens slowly in the browser.",
+          "status": "todo"
+        }
+      ],
+      "expect": {
+        "groups": [
+          { "tickets": [701, 702], "task": 61, "confidence": "certain" }
+        ]
+      }
+    },
+    {
+      "id": "weak-match-is-uncertain-or-apart",
+      "tickets": [
+        {
+          "number": 801,
+          "company": "C1",
+          "title": "CSV import preview disappeared after I uploaded a file",
+          "description": "The preview panel went blank. I did not see an error and haven't checked whether the rows were imported."
+        },
+        {
+          "number": 802,
+          "company": "C2",
+          "title": "CSV import preview sometimes opens blank",
+          "description": "I see an empty preview after choosing a file. Refreshing the page brought it back once."
+        }
+      ],
+      "tasks": [],
+      "expect": {
+        "groups": [
+          {
+            "tickets": [801, 802],
+            "task": null,
+            "confidence": "uncertain",
+            "optional": true
+          }
+        ]
+      }
     }
   ]
 }

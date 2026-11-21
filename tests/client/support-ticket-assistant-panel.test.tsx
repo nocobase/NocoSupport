@@ -568,6 +568,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
     suggestionId: 'g-1',
     theme: 'Export times out',
     reason: 'Both spin, then fail.',
+    confidence: 'certain',
     others: 3,
     // Those the viewer may see: one already linked to the task, one not. The third is only counted.
     tickets: [
@@ -586,7 +587,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
         linked: false,
       },
     ],
-    task: { id: 'task-1', number: 12, title: 'Fix export' },
+    task: { id: 'task-1', number: 12, title: 'Fix export', done: true },
   };
   let decided = false;
   const api = vi.fn((call: ApiCall) => {
@@ -608,6 +609,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
   );
   expect(await screen.findByText(group.theme)).toBeTruthy();
   expect(screen.getByText(copy.groupLabel)).toBeTruthy();
+  expect(screen.queryByText(copy.groupUncertain)).toBeNull();
   // The other tickets are named, each a way to open it, so the owner can judge whether it is one problem.
   const list = within(screen.getByRole('list', { name: copy.groupTickets }));
   expect(
@@ -632,7 +634,7 @@ it('puts the same problem from other customers to the owner, who links it or tur
   const task = screen.getByRole('link', { name: 'Fix export' });
   expect(task.getAttribute('href')).toContain('tasks/task-1');
   expect(task.parentElement!.textContent).toContain('T-12');
-  expect(task.parentElement!.textContent).toContain(enUS.tasks.status.todo);
+  expect(task.parentElement!.textContent).toContain(enUS.tasks.status.done);
   await userEvent.setup().click(
     screen.getByRole('button', {
       name: copy.groupLink.replace('{{number}}', '12'),
@@ -663,11 +665,13 @@ it('puts the same problem from other customers to the owner, who links it or tur
     ).toBe(true),
   );
   cleanup();
-  render(apiFor({ groups: [{ ...group, task: null }] }));
+  render(apiFor({ groups: [{ ...group, confidence: undefined, task: null }] }));
   expect(
     await screen.findByRole('button', { name: copy.groupCreate }),
   ).toBeTruthy();
   expect(screen.getByText(copy.groupNoTask)).toBeTruthy();
+  expect(screen.getByText(copy.groupUncertain)).toBeTruthy();
+  expect(screen.getByText(copy.groupUncertainHint)).toBeTruthy();
   cleanup();
   render(apiFor({ groups: [group] }), { handle: false });
   await screen.findByText(group.theme);

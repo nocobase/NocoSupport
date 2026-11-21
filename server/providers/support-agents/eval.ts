@@ -1,6 +1,7 @@
 // Judges what triage answered against what a person says is right. It compares the end result, not the words, and a case
 // passes only if every one of its attempts does: an agent that is right two times in three is not yet reliable.
 
+import type { GroupingConfidence } from '../../support/ai-values.js';
 import type { Priority, TicketImpact } from '../../support/values.js';
 import type { TriageResult } from './triage.js';
 import { jsonOf } from './triage.js';
@@ -181,6 +182,9 @@ export interface GroupingExpectation {
   readonly groups: readonly {
     readonly tickets: readonly number[];
     readonly task?: number | null;
+    readonly confidence?: GroupingConfidence;
+    /** May be left apart, but must meet the expectations if grouped. */
+    readonly optional?: boolean;
   }[];
   /** Tickets no group may hold together. */
   readonly apart?: readonly (readonly number[])[];
@@ -191,6 +195,7 @@ export function judgeGrouping(
   found: readonly {
     readonly tickets: readonly number[];
     readonly task: number | null;
+    readonly confidence?: GroupingConfidence;
   }[],
   expect: GroupingExpectation,
 ): string[] {
@@ -199,10 +204,21 @@ export function judgeGrouping(
     const match = found.find((group) =>
       wanted.tickets.every((number) => group.tickets.includes(number)),
     );
-    if (!match) problems.push(`did not group ${wanted.tickets.join('+')}`);
-    else if (wanted.task !== undefined && match.task !== wanted.task)
+    if (!match) {
+      if (!wanted.optional)
+        problems.push(`did not group ${wanted.tickets.join('+')}`);
+      continue;
+    }
+    if (wanted.task !== undefined && match.task !== wanted.task)
       problems.push(
         `grouped ${wanted.tickets.join('+')} under ${match.task ?? 'no task'}`,
+      );
+    if (
+      wanted.confidence !== undefined &&
+      match.confidence !== wanted.confidence
+    )
+      problems.push(
+        `expected ${wanted.confidence} confidence for ${wanted.tickets.join('+')}`,
       );
   }
   for (const pair of expect.apart ?? [])
