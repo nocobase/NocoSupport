@@ -102,6 +102,9 @@ interface ActionStats {
   readonly expired: number;
   readonly sent: number;
 }
+/** What triage sets on a ticket without asking: judged by how much of it stays, not by who accepted it. */
+const SET_DIRECTLY: ReadonlySet<string> = new Set(['addTag', 'setPriority']);
+
 /** `GET /api/agents/models`: the enabled services with their chat models. */
 interface ModelService {
   readonly name: string;
@@ -650,6 +653,11 @@ function Form({
         <dl className='flex flex-col divide-y rounded-lg border text-sm'>
           {stats.map((row) => {
             const decided = row.accepted + row.edited + row.rejected;
+            // Triage sets a tag or a priority itself, so nobody accepts one: what tells how it did is how much of
+            // what it set a person left alone. A row a person took back is `rejected`; the rest still stand
+            // (`sent`, or accepted from when triage only proposed).
+            const set = decided + row.sent;
+            const kept = set - row.rejected;
             return (
               <div
                 key={row.action}
@@ -657,25 +665,35 @@ function Form({
               >
                 <dt>{t(`agentSettings.actions.${row.action}`)}</dt>
                 <dd className='text-muted-foreground tabular-nums'>
-                  {decided
-                    ? `${Math.round((row.accepted / decided) * 100)}% · ${t(
-                        'agentSettings.decided',
-                        {
-                          accepted: row.accepted,
-                          edited: row.edited,
-                          rejected: row.rejected,
-                        },
-                      )}`
-                    : t('agentSettings.noDecisions')}
-                  {row.sent
-                    ? ` · ${t(
-                        // A reply is sent; a tag or a priority is set.
-                        row.action === 'customerReply'
-                          ? 'agentSettings.sent'
-                          : 'agentSettings.applied',
-                        { count: row.sent },
-                      )}`
-                    : null}
+                  {SET_DIRECTLY.has(row.action) ? (
+                    set ? (
+                      `${t('agentSettings.keptRate', {
+                        percent: Math.round((kept / set) * 100),
+                      })} · ${t('agentSettings.kept', {
+                        set,
+                        kept,
+                        changed: row.rejected,
+                      })}`
+                    ) : (
+                      t('agentSettings.noDecisions')
+                    )
+                  ) : (
+                    <>
+                      {decided
+                        ? `${Math.round((row.accepted / decided) * 100)}% · ${t(
+                            'agentSettings.decided',
+                            {
+                              accepted: row.accepted,
+                              edited: row.edited,
+                              rejected: row.rejected,
+                            },
+                          )}`
+                        : t('agentSettings.noDecisions')}
+                      {row.sent
+                        ? ` · ${t('agentSettings.sent', { count: row.sent })}`
+                        : null}
+                    </>
+                  )}
                 </dd>
               </div>
             );

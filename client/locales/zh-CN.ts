@@ -1124,7 +1124,8 @@ const zhCN: AppResource = {
       detailTitle: '技能详情',
     },
     sent: '直接发送 {{count}} 条',
-    applied: '直接执行 {{count}} 条',
+    keptRate: '保留率 {{percent}}%',
+    kept: '共执行 {{set}} 条，保留 {{kept}} 条，被改掉 {{changed}} 条',
     trust: {
       met: '数据已达标，可以让客户 Agent 直接发送。',
       notYet: '数据还没达标，暂时不能直接发送。',
@@ -1143,8 +1144,8 @@ const zhCN: AppResource = {
     },
     decided: '接受 {{accepted}}，改后采用 {{edited}}，驳回 {{rejected}}',
     actions: {
-      addTag: '加标签',
-      setPriority: '设优先级',
+      addTag: '分诊：加标签',
+      setPriority: '分诊：设优先级',
       draftReply: '起草回复',
       customerReply: '客户 Agent 的回复',
       followUpReply: '跟进回复',

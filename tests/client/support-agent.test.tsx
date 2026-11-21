@@ -88,13 +88,15 @@ function settingsApi(
     if (call.path === 'supportAgentStats')
       return {
         data: [
+          // Triage set four tags itself; a person took one off.
           {
             action: 'addTag',
-            pending: 1,
-            accepted: 3,
+            pending: 0,
+            accepted: 0,
             edited: 0,
             rejected: 1,
-            expired: 2,
+            expired: 0,
+            sent: 3,
           },
           {
             action: 'setPriority',
@@ -103,6 +105,17 @@ function settingsApi(
             edited: 0,
             rejected: 0,
             expired: 0,
+            sent: 0,
+          },
+          // A draft waits for a person, who sends it as written, changed, or not at all.
+          {
+            action: 'draftReply',
+            pending: 1,
+            accepted: 2,
+            edited: 1,
+            rejected: 1,
+            expired: 2,
+            sent: 0,
           },
         ],
       };
@@ -315,10 +328,18 @@ it('lists what the agents did, what came of it and why it failed', async () => {
   expect(screen.getByText(runs.ticketGone)).toBeTruthy();
 });
 
-it('shows acceptance per action, counting only what was decided', async () => {
+it('shows what triage set by how much of it a person left alone, and what waits for a person by how it was answered', async () => {
   renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
-  expect(await screen.findByText(/75%/)).toBeTruthy();
+  // Nobody accepts what triage sets itself: three of the four tags still stand, which is what tells how it did.
+  expect(
+    await screen.findByText('75% kept · 4 set, 3 kept, 1 changed by a person'),
+  ).toBeTruthy();
+  // Nothing set yet says so, rather than 0%.
   expect(screen.getByText(copy.noDecisions)).toBeTruthy();
+  // A draft is counted by what people decided of it; pending and overtaken ones are left out.
+  expect(
+    screen.getByText('50% · 2 accepted, 1 edited, 1 rejected'),
+  ).toBeTruthy();
 });
 
 it('offers sending directly only once the figures meet the bar, and says how far they are', async () => {

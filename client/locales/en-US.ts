@@ -1191,7 +1191,8 @@ const enUS = {
       detailTitle: 'Skill',
     },
     sent: '{{count}} sent directly',
-    applied: '{{count}} set directly',
+    keptRate: '{{percent}}% kept',
+    kept: '{{set}} set, {{kept}} kept, {{changed}} changed by a person',
     trust: {
       met: 'The figures are there: the customer agent may send directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
@@ -1212,8 +1213,8 @@ const enUS = {
     },
     decided: '{{accepted}} accepted, {{edited}} edited, {{rejected}} rejected',
     actions: {
-      addTag: 'Add tag',
-      setPriority: 'Set priority',
+      addTag: 'Triage: add tag',
+      setPriority: 'Triage: set priority',
       draftReply: 'Draft a reply',
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
