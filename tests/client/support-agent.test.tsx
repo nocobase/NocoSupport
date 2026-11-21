@@ -73,6 +73,21 @@ function settingsApi(
   return vi.fn((call: ApiCall) => {
     if (call.path === 'supportAgentTrust')
       return { data: trustFigures(options.trustMet ?? false) };
+    if (call.path === 'supportAgentSkills')
+      // The library has a place for every skill but the weekly insight's, as when someone deleted it there.
+      return {
+        data: [
+          'ticket-triage',
+          'message-translation',
+          'reply-translation',
+          'ticket-brief',
+          'ticket-investigation',
+          'follow-up',
+          'ticket-grouping',
+          'customer-reply',
+          'reply-review',
+        ].map((slug) => ({ slug, skillId: `id-${slug}` })),
+      };
     if (call.path === 'supportSettings/agent' && call.method === 'PUT')
       // Saved as sent, as the server answers.
       return (
@@ -138,6 +153,60 @@ it('asks for a model before the agent can be turned on, and says where ticket co
 
   expect(await screen.findByText(copy.modelRequired)).toBeTruthy();
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+});
+
+it('says under each thing the agents do which skill it follows, linked to the library, how it is carried out and when it runs', async () => {
+  const api = settingsApi({ enabled: true });
+  renderSupport(<AgentSettingsPage />, { api, grants: lead });
+  await screen.findByRole('switch', { name: copy.triage });
+  const factsOf = (capability: string) => {
+    const line = document.querySelector(
+      `[data-capability-facts="${capability}"]`,
+    );
+    if (!(line instanceof HTMLElement)) throw new Error(capability);
+    return line;
+  };
+  const skillNames = enUS.agentProcess.skills;
+  // One call to the model, with the skill opening where it is read and edited.
+  const triage = factsOf('triage');
+  await waitFor(() =>
+    expect(
+      within(triage)
+        .getByRole('link', { name: skillNames['ticket-triage'] })
+        .getAttribute('href'),
+    ).toBe('/skills/id-ticket-triage'),
+  );
+  expect(triage.textContent).toContain(copy.facts.modes.call);
+  expect(triage.textContent).toContain(copy.facts.when.triage);
+  // Translating follows two skills, both named.
+  const translate = within(factsOf('translate'));
+  expect(
+    translate.getByRole('link', { name: skillNames['message-translation'] }),
+  ).toBeTruthy();
+  expect(
+    translate.getByRole('link', { name: skillNames['reply-translation'] }),
+  ).toBeTruthy();
+  // What looks things up before answering says so: the investigation and the customer agent.
+  for (const capability of ['investigation', 'customerAgent'] as const) {
+    expect(factsOf(capability).textContent).toContain(copy.facts.modes.run);
+    expect(factsOf(capability).textContent).toContain(
+      copy.facts.when[capability],
+    );
+  }
+  // Every switch and the customer agent have the row, each saying what the way it is carried out means.
+  for (const capability of Object.keys(copy.facts.when)) {
+    const row = factsOf(capability);
+    const run = ['investigation', 'customerAgent'].includes(capability);
+    expect(
+      within(row)
+        .getByText(copy.facts.modes[run ? 'run' : 'call'])
+        .getAttribute('title'),
+    ).toBe(copy.facts.modeHints[run ? 'run' : 'call']);
+  }
+  // A skill the library has no place for is named without a link.
+  const insights = within(factsOf('insights'));
+  expect(insights.getByText(skillNames['weekly-insight'])).toBeTruthy();
+  expect(insights.queryByRole('link')).toBeNull();
 });
 
 it('turns triage on or off with one switch, saying that it sets tags and priority itself', async () => {

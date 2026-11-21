@@ -260,6 +260,27 @@ export class SupportAgentService {
     return (await this.skill(name)).version;
   }
 
+  /**
+   * Where each skill this application shipped is in the library now, for a page to link what an agent does to its
+   * method. One deleted from the library since is left out, as is every one without a library.
+   */
+  async skillPlaces(): Promise<{ slug: string; skillId: string }[]> {
+    const library = this.skills();
+    if (!library) return [];
+    const [rows, listed] = await Promise.all([
+      this.root()
+        .query.selectFrom('supportAgentSkills')
+        .select(['slug', 'skillId'])
+        .orderBy('slug')
+        .execute(),
+      library.list(),
+    ]);
+    const there = new Set(listed.map((item) => item.id));
+    return rows
+      .map((row) => ({ slug: str(row.slug), skillId: str(row.skillId) }))
+      .filter(({ skillId }) => there.has(skillId));
+  }
+
   /** The method a run follows: the library's current version, else what shipped. */
   private skill(name: ShippedSkill): Promise<Skill> {
     return readSkill(name, { library: this.skills(), connection: this.root() });

@@ -34,6 +34,11 @@ import { reasonOf, statusOf } from '../errors.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
 import { LoadError } from '../load-error.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  CapabilityFacts,
+  type Capability,
+  type SkillPlace,
+} from './capability-facts.js';
 import { FormSkeleton } from '../skeletons.js';
 
 interface ModelRef {
@@ -144,6 +149,8 @@ export default function AgentSettingsPage(): ReactElement {
   );
   const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
   const trust = useListData<{ data: Trust }>('supportAgentTrust');
+  // Where each skill is in the library, to link what an agent does to its method; without it they are named unlinked.
+  const skills = useListData<{ data: SkillPlace[] }>('supportAgentSkills');
   const failure = setting.error ?? services.error;
   return (
     <PageContainer>
@@ -167,6 +174,7 @@ export default function AgentSettingsPage(): ReactElement {
           editable={can.can}
           stats={stats.data?.data ?? []}
           trust={trust.data?.data ?? null}
+          places={skills.data?.data ?? []}
           onSaved={() => trust.reload()}
         />
       ) : (
@@ -181,6 +189,7 @@ function Form({
   services,
   stats,
   trust,
+  places,
   editable,
   onSaved,
 }: {
@@ -188,6 +197,7 @@ function Form({
   readonly services: readonly ModelService[];
   readonly stats: readonly ActionStats[];
   readonly trust: Trust | null;
+  readonly places: readonly SkillPlace[];
   readonly editable: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
@@ -258,6 +268,10 @@ function Form({
     bar.unchangedPercent <= PERCENT.max;
   // Sending is offered once the figures allow it, and kept on view while it is the saved level.
   const mayAuto = Boolean(trust?.met) || saved.values.customerAgent === 'auto';
+  /** Under what an agent does: the skill it follows, how it is carried out and when it runs. */
+  const facts = (capability: Capability): ReactElement => (
+    <CapabilityFacts capability={capability} places={places} />
+  );
 
   // Off, the customer agent has no bar to set: the saved one goes back as it is.
   const customerWorks = customerAgent !== 'off';
@@ -480,11 +494,12 @@ function Form({
         title={t('agentSettings.sections.team')}
         hint={t('agentSettings.sections.teamHint')}
       >
-        <FieldGroup className={twoColumnFields}>
+        <FieldGroup className={capabilityCards}>
           <SwitchField
             id='agent-triage'
             label={t('agentSettings.triage')}
             hint={t('agentSettings.triageHint')}
+            facts={facts('triage')}
             checked={triage !== 'off'}
             disabled={!editable}
             onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
@@ -497,6 +512,7 @@ function Form({
             id='agent-translate'
             label={t('agentSettings.translate')}
             hint={t('agentSettings.translateHint')}
+            facts={facts('translate')}
             checked={translate === 'on'}
             disabled={!editable}
             onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
@@ -505,6 +521,7 @@ function Form({
             id='agent-next-step'
             label={t('agentSettings.nextStep')}
             hint={t('agentSettings.nextStepHint')}
+            facts={facts('nextStep')}
             checked={nextStep === 'on'}
             disabled={!editable}
             onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
@@ -513,6 +530,7 @@ function Form({
             id='agent-investigation'
             label={t('agentSettings.investigation')}
             hint={t('agentSettings.investigationHint')}
+            facts={facts('investigation')}
             checked={investigation === 'on'}
             disabled={!editable}
             onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
@@ -521,6 +539,7 @@ function Form({
             id='agent-follow-up'
             label={t('agentSettings.followUp')}
             hint={t('agentSettings.followUpHint')}
+            facts={facts('followUp')}
             checked={followUp === 'suggest'}
             disabled={!editable}
             onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
@@ -529,6 +548,7 @@ function Form({
             id='agent-grouping'
             label={t('agentSettings.grouping')}
             hint={t('agentSettings.groupingHint')}
+            facts={facts('grouping')}
             checked={grouping === 'suggest'}
             disabled={!editable}
             onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
@@ -540,6 +560,7 @@ function Form({
         title={t('agentSettings.sections.customer')}
         hint={t('agentSettings.customerAgentHint')}
       >
+        {facts('customerAgent')}
         <FieldGroup className={twoColumnFields}>
           <Field>
             <FieldLabel htmlFor='agent-customer'>
@@ -626,11 +647,12 @@ function Form({
         title={t('agentSettings.sections.reports')}
         hint={t('agentSettings.sections.reportsHint')}
       >
-        <FieldGroup className={twoColumnFields}>
+        <FieldGroup className={capabilityCards}>
           <SwitchField
             id='agent-review'
             label={t('agentSettings.review')}
             hint={t('agentSettings.reviewHint')}
+            facts={facts('review')}
             checked={review === 'on'}
             disabled={!editable}
             onChange={(checked) => setReview(checked ? 'on' : 'off')}
@@ -639,6 +661,7 @@ function Form({
             id='agent-insights'
             label={t('agentSettings.insights')}
             hint={t('agentSettings.insightsHint')}
+            facts={facts('insights')}
             checked={insights === 'on'}
             disabled={!editable}
             onChange={(checked) => setInsights(checked ? 'on' : 'off')}
@@ -786,14 +809,19 @@ function CardForm({
   );
 }
 
+/** The things the agents do, each a card of its own, two to a row from small screens up. */
+const capabilityCards = 'grid gap-3 sm:grid-cols-2';
+
 /**
- * A setting that is on or off: the switch before its name and level with it, what it does under the name. However
- * many lines the hint takes, the switch stays on the name's line rather than centred against the whole text.
+ * One thing the agents do, on or off, as a card: its name with the switch at the end of the same line, what it does
+ * under them, and at the card's foot what it rests on (its skill, how it is carried out, when it runs), so the feet
+ * of two cards in a row line up whatever their hints' lengths.
  */
 function SwitchField({
   id,
   label,
   hint,
+  facts,
   checked,
   disabled,
   onChange,
@@ -801,24 +829,26 @@ function SwitchField({
   readonly id: string;
   readonly label: string;
   readonly hint: string;
+  /** Its skill, how it is carried out and when it runs, under the hint. */
+  readonly facts?: ReactNode;
   readonly checked: boolean;
   readonly disabled: boolean;
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <Field orientation='horizontal' className='items-start'>
-      <Switch
-        id={id}
-        disabled={disabled}
-        checked={checked}
-        onCheckedChange={onChange}
-        className='mt-px'
-      />
-      <div className='flex flex-col gap-1'>
+    <div className='flex h-full flex-col gap-2 rounded-lg border p-3'>
+      <Field orientation='horizontal' className='items-center justify-between'>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <FieldDescription>{hint}</FieldDescription>
-      </div>
-    </Field>
+        <Switch
+          id={id}
+          disabled={disabled}
+          checked={checked}
+          onCheckedChange={onChange}
+        />
+      </Field>
+      <FieldDescription>{hint}</FieldDescription>
+      {facts ? <div className='mt-auto'>{facts}</div> : null}
+    </div>
   );
 }
 

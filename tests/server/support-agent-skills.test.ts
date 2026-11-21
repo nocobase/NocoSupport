@@ -407,3 +407,39 @@ test('a skill that changed its name is renamed where it is in the library, keepi
     .where('slug', '=', 'ticket-brief')
     .execute();
 });
+
+test('the Agent settings are told where each skill is in the library, and only whoever may read them', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, ['support-supervisor']);
+  const agent = await person(testApp, admin, ['support-agent']);
+  expect((await request('/supportAgentSkills')).status).toBe(401);
+  expect((await send(agent, 'GET', '/supportAgentSkills')).status).toBe(403);
+
+  const listed = await send(lead, 'GET', '/supportAgentSkills');
+  expect(listed.status).toBe(200);
+  const places = listed.body.data as { slug: string; skillId: string }[];
+  // Each id is the library's own for that skill, so a link built from it opens the skill.
+  const skills = app.container.resolve(agentsToken).skills;
+  const library = await skills.list();
+  expect(places.length).toBeGreaterThan(0);
+  for (const { slug, skillId } of places)
+    expect(library.find((item) => item.id === skillId)?.slug).toBe(slug);
+  // Every shipped skill still in the library is listed, and one deleted there is not: its link would open nothing.
+  const kept: string[] = [];
+  for (const slug of SHIPPED_SKILLS) {
+    const row = await rowOf(app, slug);
+    if (library.some((item) => item.id === row?.skillId)) kept.push(slug);
+  }
+  expect(places.map(({ slug }) => slug).sort()).toEqual(kept.sort());
+  const gone = places[0];
+  await skills.remove(gone.skillId);
+  const after = (await send(lead, 'GET', '/supportAgentSkills')).body.data as {
+    slug: string;
+  }[];
+  expect(after.map(({ slug }) => slug)).not.toContain(gone.slug);
+  expect(after.length).toBe(places.length - 1);
+});

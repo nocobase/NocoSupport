@@ -2358,6 +2358,29 @@ export function agentRunRoutes(
     },
   );
 
+  routes.get(
+    '/supportAgentSkills',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'Where the agents’ skills are in the skill library',
+      operationId: 'listSupportAgentSkills',
+      description:
+        'The skills this application put in the skill library, each by the name the agents follow it under with the library’s id it was given, so the Agent settings can link what an agent does to the method it follows. A skill deleted from the library since is not listed. Requires `support.agent` `read`.',
+      responses: {
+        '200': dataResponse(
+          z
+            .array(z.object({ slug: z.string(), skillId: z.string() }))
+            .meta({ ref: 'SupportAgentSkills' }),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => c.json({ data: await service().skillPlaces() }),
+  );
+
   routes.post(
     '/tickets/:ticketId/agentGroups/:suggestionId/accept',
     authenticate,

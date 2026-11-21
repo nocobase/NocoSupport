@@ -1226,6 +1226,33 @@ const enUS = {
       nextStep: 'Next step',
     },
     triage: 'Triage',
+    // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
+    facts: {
+      skill: 'Skill: {{name}}',
+      modes: {
+        call: 'Model call',
+        run: 'Agent run',
+      },
+      modeHints: {
+        call: 'One call to the model, reading nothing else',
+        run: 'Looks things up first, then answers: two calls to the model',
+      },
+      when: {
+        triage: 'When a ticket comes in, once',
+        translate:
+          "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
+        nextStep:
+          'When someone opens a ticket whose summary or next step is missing or out of date',
+        investigation:
+          "When a customer's ticket comes in, not one a colleague entered by hand",
+        followUp: 'When a task linked to the ticket is done',
+        grouping: 'When tickets have come in, at most hourly',
+        customerAgent:
+          'When a customer writes or opens a ticket from a channel',
+        review: 'At most hourly, over replies sent in the last day',
+        insights: 'Weekly, when tickets came in that week',
+      },
+    },
     triageHint:
       'The agent adds tags to a new ticket and sets its priority itself, each change written on the ticket’s timeline. It fills only what nobody has set, and does not set again what a person took back.',
     customerAgent: 'Customer agent',

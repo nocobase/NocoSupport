@@ -1156,6 +1156,29 @@ const zhCN: AppResource = {
       nextStep: '下一步建议',
     },
     triage: '分诊',
+    // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
+    facts: {
+      skill: '技能：{{name}}',
+      modes: {
+        call: '模型调用',
+        run: 'Agent 运行',
+      },
+      modeHints: {
+        call: '调用一次模型，不查其他资料',
+        run: '先查资料，再作答，共调用两次模型',
+      },
+      when: {
+        triage: '新工单进来时，只运行一次',
+        translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
+        nextStep: '有人打开工单，且现状或下一步还没有或已过期时',
+        investigation: '客户的新工单进来时，同事手工录入的除外',
+        followUp: '工单关联的任务完成时',
+        grouping: '有新工单时，最多每小时一次',
+        customerAgent: '客户来信或从渠道提交工单时',
+        review: '最多每小时一次，抽查最近一天发出的回复',
+        insights: '每周一次，这一周有新工单才运行',
+      },
+    },
     triageHint:
       'Agent 自己给新工单加标签、设优先级，每项改动写在工单的时间线上。只补人没填过的值；人改回去后，不再重设。',
     customerAgent: '客户 Agent',
