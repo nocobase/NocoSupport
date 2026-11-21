@@ -2050,7 +2050,7 @@ async function recordGrouping(
         reason: grouping.reason,
         ticketIds,
         taskId,
-        confidence: 'uncertain', // The recorded v1 result did not give a confidence level.
+        confidence: grouping.confidence,
       },
     ],
     at,

@@ -1074,7 +1074,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     {
       theme: grouping.theme,
       reason: grouping.reason,
-      confidence: 'uncertain',
+      // As the story says of it: the three describe the same distinctive symptom, so the card asks for no extra check.
+      confidence: grouping.confidence,
       // The other ticket asked, and the one already linked to the task, which was not asked and counts all the same.
       others: 2,
       // Both are named, by number, the one already linked to the task marked so.

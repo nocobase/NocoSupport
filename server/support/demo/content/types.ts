@@ -215,6 +215,11 @@ export interface DemoGrouping {
   readonly tickets: readonly string[];
   /** The open task it named for the problem, by key; null when it named none. */
   readonly task: string | null;
+  /**
+   * How sure the grouping is, as the card tells the owner: `certain` when the tickets describe the same distinctive
+   * symptom, `uncertain` when they only seem alike and the owner should check before linking.
+   */
+  readonly confidence: 'certain' | 'uncertain';
   /** The model it ran on, as service/model. */
   readonly model: string;
 }
