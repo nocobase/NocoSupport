@@ -14,6 +14,11 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import type { Named } from '../../types.js';
 import { allTicketsLink } from '../all-tickets-link.js';
@@ -203,28 +208,35 @@ export function GroupCard({
                     </span>
                   </div>
                   {removable ? (
-                    <Button
-                      // Over the link that fills the row.
-                      className='relative z-10 shrink-0 text-muted-foreground'
-                      variant='ghost'
-                      size='icon-xs'
-                      disabled={busy}
-                      title={
-                        isOwn
+                    // A mark alone does not say what it does: the words come up over it, at once.
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            // Over the link that fills the row.
+                            className='relative z-10 shrink-0 text-muted-foreground'
+                            variant='ghost'
+                            size='icon-xs'
+                            disabled={busy}
+                            aria-label={
+                              isOwn
+                                ? t('ticketAgent.groupLeave')
+                                : t('ticketAgent.groupRejectTicket', {
+                                    number: ticket.number,
+                                  })
+                            }
+                            onClick={() => setAsking(isOwn ? 'self' : ticket)}
+                          />
+                        }
+                      >
+                        <XIcon aria-hidden />
+                      </TooltipTrigger>
+                      <TooltipContent side='left'>
+                        {isOwn
                           ? t('ticketAgent.groupLeave')
-                          : t('ticketAgent.groupReject')
-                      }
-                      aria-label={
-                        isOwn
-                          ? t('ticketAgent.groupLeave')
-                          : t('ticketAgent.groupRejectTicket', {
-                              number: ticket.number,
-                            })
-                      }
-                      onClick={() => setAsking(isOwn ? 'self' : ticket)}
-                    >
-                      <XIcon aria-hidden />
-                    </Button>
+                          : t('ticketAgent.groupReject')}
+                      </TooltipContent>
+                    </Tooltip>
                   ) : null}
                 </li>
               );
