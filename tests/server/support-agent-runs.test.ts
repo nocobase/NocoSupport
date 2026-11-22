@@ -2284,6 +2284,14 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   const [onSecond] = (await insightsOf(agent, secondTicket)).groups;
   expect(onSecond).toMatchObject({
     others: 1,
+    // The ticket itself, so a card can list the whole group.
+    own: {
+      id: secondTicket,
+      title: '报表下载不了',
+      company: second.name,
+      done: false,
+      tasks: [],
+    },
     tickets: [{ id: first, sameCompany: false }],
   });
 
@@ -2335,11 +2343,11 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect(
     (await send(agent, 'POST', exclude, { otherTicketId: first })).status,
   ).toBe(409);
-  // It counts against what the agent found, by who said so. So does the ticket left alone: the grouping was of the
-  // two, and was wrong of both, though nothing was pressed on this one and its row stays as it was.
+  // It counts against what the agent found, by who said so: two tickets put together were one judgement, and it is
+  // that one turned down, not one of two.
   const after = await statsOf();
-  expect(after.rejected).toBe(before.rejected + 2);
-  expect(after.pending).toBe(before.pending - 2);
+  expect(after.rejected).toBe(before.rejected + 1);
+  expect(after.pending).toBe(before.pending - 1);
   expect(after.accepted).toBe(before.accepted);
   const turnedDown = await app.container
     .resolve(databaseManagerToken)
@@ -2379,7 +2387,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect((await insightsOf(agent, secondTicket)).groups).toMatchObject([
     { others: 1, tickets: [{ id: thirdTicket }] },
   ]);
-  // The ticket that was left alone stands with another again, so it is no longer counted as turned down.
+  // Another ticket put with the one that stands is another judgement, still to be borne out.
   const joined = await statsOf();
   expect(joined.rejected).toBe(before.rejected + 1);
   expect(joined.pending).toBe(before.pending);
@@ -2400,6 +2408,46 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect((await insightsOf(agent, secondTicket)).groups[0]).toMatchObject({
     tickets: [{ id: thirdTicket, done: true }],
   });
+
+  // A fourth joins: three stand together. The second turns out to be the odd one, and its owner takes it out itself
+  // rather than the other two one by one, which would part two tickets that do report one problem.
+  const fourth = await otherCompany(lead, `山海物流${worlds}`);
+  const fourthTicket = await ticketOf(fourth, '导出转圈后报错');
+  model.script = [
+    triageAnswer([]),
+    {
+      text: JSON.stringify({
+        tickets: [await numberOf(secondTicket), await numberOf(thirdTicket)],
+        theme: '又一个名字',
+        reason: '都在报页面一直转圈。',
+        confidence: 'certain',
+      }),
+    },
+  ];
+  await service.drain(later(6));
+  const [amongThree] = (await insightsOf(agent, secondTicket)).groups;
+  expect(amongThree).toMatchObject({ theme: '登录页一直转圈', others: 2 });
+  const three = await statsOf();
+  expect(three.pending).toBe(held.pending + 1);
+  const leave = `/tickets/${secondTicket}/agentGroups/${amongThree.suggestionId}/leave`;
+  expect((await request(leave, { method: 'POST' })).status).toBe(401);
+  expect((await send(outsider, 'POST', leave)).status).toBe(403);
+  const left = await send(agent, 'POST', leave);
+  expect(left.status).toBe(200);
+  expect(left.body.data).toEqual({ left: true });
+  expect((await insightsOf(agent, secondTicket)).groups).toEqual([]);
+  expect((await insightsOf(agent, thirdTicket)).groups).toMatchObject([
+    { others: 1, tickets: [{ id: fourthTicket }] },
+  ]);
+  expect((await insightsOf(agent, fourthTicket)).groups).toMatchObject([
+    { others: 1, tickets: [{ id: thirdTicket }] },
+  ]);
+  expect((await send(agent, 'POST', leave)).status).toBe(409);
+  // One judgement turned down, the one that put it there; the two left together are untouched.
+  const parted = await statsOf();
+  expect(parted.rejected).toBe(three.rejected + 1);
+  expect(parted.pending).toBe(three.pending - 1);
+  expect(parted.accepted).toBe(three.accepted);
 });
 
 test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({

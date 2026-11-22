@@ -561,13 +561,22 @@ it('says the agent replied by itself, and lets whoever handles the ticket mark i
   expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
 });
 
-it('shows the other tickets that report the same problem, each with what it is linked to and a way to say it is not the same thing', async () => {
+it('shows the whole group of tickets that report the same problem, this one first, each with what it is linked to and a way to take it out', async () => {
   const group = {
     suggestionId: 'g-1',
     theme: 'Export times out',
     reason: 'Both spin, then fail.',
     confidence: 'certain',
     others: 3,
+    // This ticket itself, listed with the rest.
+    own: {
+      id: 't-1',
+      number: 1,
+      title: 'Exports fail for us',
+      company: 'Northwind',
+      done: false,
+      tasks: [],
+    },
     // Those the viewer may see, each with the tasks it is linked to. The third is only counted.
     tickets: [
       {
@@ -591,15 +600,24 @@ it('shows the other tickets that report the same problem, each with what it is l
     ],
   };
   let excluded = false;
+  let left = false;
   const api = vi.fn((call: ApiCall) => {
     if (call.path.endsWith('/exclude')) {
       excluded = true;
       return { data: { excluded: true } };
     }
+    if (call.path.endsWith('/leave')) {
+      left = true;
+      return { data: { left: true } };
+    }
     return apiFor({
-      groups: [
-        excluded ? { ...group, others: 2, tickets: [group.tickets[0]] } : group,
-      ],
+      groups: left
+        ? []
+        : [
+            excluded
+              ? { ...group, others: 2, tickets: [group.tickets[0]] }
+              : group,
+          ],
     })(call);
   });
   render(api);
@@ -615,12 +633,20 @@ it('shows the other tickets that report the same problem, each with what it is l
   expect(
     screen.queryByRole('group', { name: copy.sections.waiting }),
   ).toBeNull();
-  // The other tickets are named, each a way to open it, so the owner can judge whether it is one problem.
+  // The whole group is counted and listed: this ticket first, marked as such and opening nothing, then the others,
+  // each a way to open it, so the owner can judge whether it is one problem.
+  expect(
+    screen.getByText(copy.groupAll_other.replace('{{count}}', '4')),
+  ).toBeTruthy();
   const list = within(screen.getByRole('list', { name: copy.groupTickets }));
   expect(
     list.getAllByRole('link').map((link) => link.getAttribute('href')),
   ).toEqual(['/tickets/everything/t-7', '/tickets/everything/t-9']);
-  const rows = list.getAllByRole('listitem');
+  const [ownRow, ...rows] = list.getAllByRole('listitem');
+  expect(ownRow!.textContent).toContain('#1');
+  expect(ownRow!.textContent).toContain('Exports fail for us');
+  expect(ownRow!.textContent).toContain(copy.groupOwn);
+  expect(within(ownRow!).queryByRole('link')).toBeNull();
   expect(rows[0]!.textContent).toContain('#7');
   expect(rows[0]!.textContent).toContain('Report will not download');
   expect(rows[0]!.textContent).toContain('Harbour Freight');
@@ -643,6 +669,10 @@ it('shows the other tickets that report the same problem, each with what it is l
   const asked = within(await screen.findByRole('alertdialog'));
   expect(
     asked.getByText(copy.groupRejectConfirm.title.replace('{{number}}', '9')),
+  ).toBeTruthy();
+  // Among several, the odd one may be this ticket: the question says how to take that one out instead.
+  expect(
+    asked.getByText(copy.groupRejectConfirm.leaveHint, { exact: false }),
   ).toBeTruthy();
   // Thought better of: nothing is sent.
   await user.click(
@@ -670,8 +700,44 @@ it('shows the other tickets that report the same problem, each with what it is l
       within(
         screen.getByRole('list', { name: copy.groupTickets }),
       ).getAllByRole('listitem'),
-    ).toHaveLength(1),
+    ).toHaveLength(2),
   );
+
+  // This ticket is the odd one: its own row takes it out and leaves the others together, once it is confirmed.
+  await user.click(
+    within(screen.getByRole('list', { name: copy.groupTickets })).getByRole(
+      'button',
+      { name: copy.groupLeave },
+    ),
+  );
+  const leaving = within(await screen.findByRole('alertdialog'));
+  expect(leaving.getByText(copy.groupLeaveConfirm.title)).toBeTruthy();
+  await user.click(
+    leaving.getByRole('button', { name: copy.groupRejectConfirm.confirm }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) => call.path === 'tickets/t-1/agentGroups/g-1/leave',
+      ),
+    ).toBe(true),
+  );
+  await waitFor(() => expect(screen.queryByText(group.theme)).toBeNull());
+  cleanup();
+
+  // With one other ticket, taking that one out is the only way offered: leaving would be the same thing.
+  render(
+    apiFor({
+      groups: [{ ...group, others: 1, tickets: [group.tickets[0]] }],
+    }),
+  );
+  await screen.findByText(group.theme);
+  expect(screen.queryByRole('button', { name: copy.groupLeave })).toBeNull();
+  expect(
+    screen.getByRole('button', {
+      name: copy.groupRejectTicket.replace('{{number}}', '7'),
+    }),
+  ).toBeTruthy();
   cleanup();
 
   // Someone who may not handle the ticket reads it and takes nothing out.
@@ -682,6 +748,7 @@ it('shows the other tickets that report the same problem, each with what it is l
       name: copy.groupRejectTicket.replace('{{number}}', '9'),
     }),
   ).toBeNull();
+  expect(screen.queryByRole('button', { name: copy.groupLeave })).toBeNull();
   cleanup();
 
   // Not sure it is the same problem: marked, with a word on checking first.

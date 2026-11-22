@@ -1014,7 +1014,10 @@ const enUS = {
     groupUncertainHint: 'Check whether the tickets describe the same problem.',
     groupOthers_one: '{{count}} other ticket reports the same thing',
     groupOthers_other: '{{count}} other tickets report the same thing',
-    groupTickets: 'The other tickets that report it',
+    groupAll_one: '{{count}} ticket reports the same thing',
+    groupAll_other: '{{count}} tickets report the same thing',
+    groupOwn: 'This ticket',
+    groupTickets: 'The tickets that report it',
     groupTicketLinked: 'Linked to',
     groupSameCompany: 'Same company',
     groupTicketDone: 'Done',
@@ -1028,6 +1031,14 @@ const enUS = {
         'It is taken out of this group: none of the group’s tickets will show it, and it will not be put back in this group.',
       keep: 'Cancel',
       confirm: 'Take it out',
+      leaveHint:
+        'If it is this ticket that differs from the others, cancel and take out this ticket’s own row instead.',
+    },
+    groupLeave: 'This ticket does not belong here',
+    groupLeaveConfirm: {
+      title: 'Does this ticket not belong to this group?',
+      description:
+        'It is taken out of this group, the other tickets stay together, and it will not be put back in this group.',
     },
     groupFailed: 'It did not go through. Try again shortly.',
     draftUse: 'Put in the editor',
@@ -1206,7 +1217,7 @@ const enUS = {
     kept: '{{set}} set, {{kept}} kept, {{changed}} changed by a person',
     groupedRate: '{{percent}}% held',
     grouped:
-      '{{held}} still grouped when the ticket was finished, {{rejected}} marked not the same problem',
+      '{{held}} held when a ticket was finished, {{rejected}} marked not the same problem',
     trust: {
       met: 'The figures are there: the customer agent may send directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',

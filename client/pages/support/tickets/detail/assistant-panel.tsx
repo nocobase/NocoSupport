@@ -412,6 +412,21 @@ export function TicketAssistantPanel({
       reload();
     }
   };
+  // Said of this ticket, the odd one of several: it leaves and the others stay together.
+  const leaveGroup = async (group: Group): Promise<void> => {
+    setGrouping(group.suggestionId);
+    try {
+      await api.request({
+        path: `${path}/agentGroups/${encodeURIComponent(group.suggestionId)}/leave`,
+        method: 'POST',
+      });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
+    } finally {
+      setGrouping(undefined);
+      reload();
+    }
+  };
   // Asked from the ticket, for one whose problem became clear only after it came in.
   const findSimilar = async (): Promise<void> => {
     try {
@@ -745,6 +760,7 @@ export function TicketAssistantPanel({
               canDecide={ticket.can.handle}
               busy={grouping !== undefined}
               onExclude={(other) => void excludeFromGroup(group, other)}
+              onLeave={() => void leaveGroup(group)}
             />
           ))}
         </PanelSection>

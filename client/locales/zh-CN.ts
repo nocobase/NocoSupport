@@ -968,7 +968,10 @@ const zhCN: AppResource = {
     groupUncertainHint: '请核对这些工单是否在报同一个问题。',
     groupOthers_one: '另有 {{count}} 张工单在报同一件事',
     groupOthers_other: '另有 {{count}} 张工单在报同一件事',
-    groupTickets: '在报同一件事的其他工单',
+    groupAll_one: '共 {{count}} 张工单在报同一件事',
+    groupAll_other: '共 {{count}} 张工单在报同一件事',
+    groupOwn: '本工单',
+    groupTickets: '在报同一件事的工单',
     groupTicketLinked: '已关联',
     groupSameCompany: '同一家公司',
     groupTicketDone: '已结束',
@@ -982,6 +985,14 @@ const zhCN: AppResource = {
         '确认后，它会从这组同类工单里移出：这组里的每张工单都不再显示它，以后也不会再把它归到这一组。',
       keep: '取消',
       confirm: '移出',
+      leaveHint:
+        '如果是本工单和其他几张不是同类，请取消，改为移出本工单那一行。',
+    },
+    groupLeave: '本工单不属于这一组',
+    groupLeaveConfirm: {
+      title: '本工单不属于这一组？',
+      description:
+        '确认后，本工单从这组同类工单里移出，其他几张仍然归在一起，以后也不会再把本工单归到这一组。',
     },
     groupFailed: '没有处理成功，请稍后重试。',
     draftUse: '放入编辑器',
@@ -1140,7 +1151,7 @@ const zhCN: AppResource = {
     keptRate: '保留率 {{percent}}%',
     kept: '共执行 {{set}} 条，保留 {{kept}} 条，被改掉 {{changed}} 条',
     groupedRate: '认可率 {{percent}}%',
-    grouped: '工单结束时仍算同类 {{held}} 张，被标为不是同类 {{rejected}} 张',
+    grouped: '工单结束时仍算同类 {{held}} 次，被标为不是同类 {{rejected}} 次',
     trust: {
       met: '数据已达标，可以让客户 Agent 直接发送。',
       notYet: '数据还没达标，暂时不能直接发送。',

@@ -397,6 +397,19 @@ const Insights = z
             description:
               'How many other tickets report it, whether or not the viewer may see them.',
           }),
+          own: z
+            .object({
+              id: z.string(),
+              number: z.number(),
+              title: z.string(),
+              company: z.string().nullable(),
+              done: z.boolean(),
+              tasks: z.array(GroupTask),
+            })
+            .meta({
+              description:
+                'This ticket itself as one of the group, so a card can list the whole group and take this one out from its own row.',
+            }),
           tickets: z
             .array(
               z.object({
@@ -422,7 +435,7 @@ const Insights = z
       )
       .meta({
         description:
-          'The other tickets found to report the same problem as this one, each with the tasks it is linked to. Any of them can be taken out with `agentGroups/:suggestionId/exclude`.',
+          'The other tickets found to report the same problem as this one, each with the tasks it is linked to. Any of them can be taken out with `agentGroups/:suggestionId/exclude`, and this ticket with `agentGroups/:suggestionId/leave`.',
       }),
     similar: z
       .object({
@@ -544,7 +557,7 @@ export function agentRunRoutes(
         root(),
         'companies',
         ['id', 'name'],
-        seen.map((one) => one.companyId).filter(Boolean),
+        [...seen.map((one) => one.companyId), ticket.companyId].filter(Boolean),
       ),
       // What each of them, and this ticket, is linked to: the tasks are shown as those tickets have them.
       root()
@@ -558,7 +571,7 @@ export function agentRunRoutes(
           'tasks.status as status',
           'tasks.externalPlatform as externalPlatform',
         ])
-        .where('ticketTaskLinks.ticketId', 'in', [...visible.keys()])
+        .where('ticketTaskLinks.ticketId', 'in', [...visible.keys(), ticketId])
         .orderBy('tasks.number')
         .execute(),
     ]);
@@ -592,6 +605,14 @@ export function agentRunRoutes(
         reason: str(row.reason),
         confidence: groupingConfidence(row.confidence),
         others: others.size,
+        own: {
+          id: ticketId,
+          number: Number(ticket.number),
+          title: str(ticket.title),
+          company: str(companies.get(str(ticket.companyId))?.name) || null,
+          done: ticket.status === 'done',
+          tasks: tasksOf(ticketId),
+        },
         tickets: named.slice(0, MOST_GROUP_TICKETS).map((one) => ({
           id: str(one.id),
           number: Number(one.number),
@@ -832,7 +853,7 @@ export function agentRunRoutes(
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
-      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. A ticket found to report the same problem as others (\`linkTask\`) is never accepted by a click: it counts as rejected when a person takes it out of the grouping, or when it is left alone in a grouping every other ticket was taken out of, and as accepted once the ticket is finished with neither having happened. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. The look for the same problem (\`linkTask\`) is counted by what it judged, not by ticket: a group of n tickets is n - 1 judgements, the first ticket having been put with nothing. None is accepted by a click: one counts as rejected for each ticket a person took out of the group, and as accepted for each ticket finished while still in it, up to as many judgements as the group still stands for; the rest are pending. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(
           z.array(
@@ -868,10 +889,11 @@ export function agentRunRoutes(
           ) as Record<SuggestionStatus, number>),
         })),
       );
-      // A ticket's place in a grouping has no accept to click: left standing until the ticket was finished, it held.
-      // One left alone because every other ticket was taken out did not: the grouping was wrong for it as well, though
-      // nobody pressed anything on it. Its row stays as it is, so the ticket taken out is not grouped with it again;
-      // only the count reads it as turned down, until another ticket joins it.
+      // What the look for the same problem judged is each ticket it put with others: the first ticket of a group was
+      // put with nothing, so a group of n tickets is n - 1 judgements, and two tickets taken apart is one of them
+      // turned down rather than one of two. Nobody accepts one by a click: each ticket finished while still in its
+      // group is one that held, up to as many as the group still stands for, and each ticket taken out is one that
+      // did not.
       const places = await root()
         .query.selectFrom('supportAgentSuggestions')
         .leftJoin('tickets', 'tickets.id', 'supportAgentSuggestions.ticketId')
@@ -886,26 +908,39 @@ export function agentRunRoutes(
           'rejected',
         ])
         .execute();
-      const standing = new Map<string, number>();
-      const takenOut = new Set<string>();
+      const groups = new Map<
+        string,
+        { standing: number; finished: number; takenOut: number }
+      >();
       for (const place of places) {
-        const group = str(place.groupId);
-        if (place.status === 'rejected') takenOut.add(group);
-        else standing.set(group, (standing.get(group) ?? 0) + 1);
-      }
-      let held = 0;
-      let alone = 0;
-      for (const place of places) {
-        if (place.status !== 'pending') continue;
-        const group = str(place.groupId);
-        if (standing.get(group) === 1 && takenOut.has(group)) alone += 1;
-        else if (place.ticketStatus === 'done') held += 1;
+        const id = str(place.groupId);
+        const group = groups.get(id) ?? {
+          standing: 0,
+          finished: 0,
+          takenOut: 0,
+        };
+        if (place.status === 'rejected') group.takenOut += 1;
+        else {
+          group.standing += 1;
+          // `accepted` is from when a card could link a task: a person acted on the grouping.
+          if (place.status === 'accepted' || place.ticketStatus === 'done')
+            group.finished += 1;
+        }
+        groups.set(id, group);
       }
       const grouped = data.find((row) => row.action === 'linkTask');
       if (grouped) {
-        grouped.pending -= held + alone;
-        grouped.accepted += held;
-        grouped.rejected += alone;
+        grouped.pending = 0;
+        grouped.accepted = 0;
+        grouped.rejected = 0;
+        for (const group of groups.values()) {
+          const judged = Math.max(0, group.standing + group.takenOut - 1);
+          const rejected = Math.min(group.takenOut, judged);
+          const accepted = Math.min(group.finished, judged - rejected);
+          grouped.rejected += rejected;
+          grouped.accepted += accepted;
+          grouped.pending += judged - rejected - accepted;
+        }
       }
       return c.json({ data });
     },
@@ -2538,6 +2573,67 @@ export function agentRunRoutes(
         return true;
       });
       return c.json({ data: { excluded } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentGroups/:suggestionId/leave',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Say this ticket does not report the problem of its grouping',
+      operationId: 'leaveTicketAgentGroup',
+      description:
+        'Takes this ticket out of the grouping it stands in (`suggestionId` is its place in it), leaving the other tickets together: for the ticket that is the odd one of several, where taking the others out one by one would part tickets that do report one problem. The ticket is not put back in this grouping, and stays open to any other. It counts as one judgement turned down. Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ left: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+        '409': apiErrorResponse(
+          409,
+          'This ticket is no longer in the grouping (`SUGGESTION_DECIDED`).',
+        ),
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      await database.transaction(async (tx) => {
+        const result = await tx.query
+          .updateTable('supportAgentSuggestions')
+          .set({
+            status: 'rejected' satisfies SuggestionStatus,
+            decidedById: me,
+            decidedAt: new Date(),
+          })
+          .where('id', '=', suggestionId)
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'linkTask')
+          .where('status', 'in', [...IN_GROUP])
+          .execute();
+        if (result.updatedCount === 1) return;
+        const place = await tx.query
+          .selectFrom('supportAgentSuggestions')
+          .select('id')
+          .where('id', '=', suggestionId)
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'linkTask')
+          .executeTakeFirst();
+        if (!place) throw ticketNotFound(ticketId);
+        throw new ApiError({
+          status: 'ABORTED',
+          reason: 'SUGGESTION_DECIDED',
+          domain: SUPPORT_DOMAIN,
+          message: 'This ticket is no longer in the grouping.',
+        });
+      });
+      return c.json({ data: { left: true } });
     },
   );
 
