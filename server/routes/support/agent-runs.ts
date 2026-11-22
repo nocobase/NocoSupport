@@ -832,7 +832,7 @@ export function agentRunRoutes(
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
-      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. A ticket found to report the same problem as others (\`linkTask\`) is never accepted by a click: it counts as rejected when a person takes it out of the grouping, and as accepted once the ticket is finished with nobody having done so. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. A ticket found to report the same problem as others (\`linkTask\`) is never accepted by a click: it counts as rejected when a person takes it out of the grouping, or when it is left alone in a grouping every other ticket was taken out of, and as accepted once the ticket is finished with neither having happened. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(
           z.array(
@@ -869,18 +869,43 @@ export function agentRunRoutes(
         })),
       );
       // A ticket's place in a grouping has no accept to click: left standing until the ticket was finished, it held.
-      const held = await root()
+      // One left alone because every other ticket was taken out did not: the grouping was wrong for it as well, though
+      // nobody pressed anything on it. Its row stays as it is, so the ticket taken out is not grouped with it again;
+      // only the count reads it as turned down, until another ticket joins it.
+      const places = await root()
         .query.selectFrom('supportAgentSuggestions')
-        .innerJoin('tickets', 'tickets.id', 'supportAgentSuggestions.ticketId')
-        .select('supportAgentSuggestions.id')
+        .leftJoin('tickets', 'tickets.id', 'supportAgentSuggestions.ticketId')
+        .select([
+          'supportAgentSuggestions.value as groupId',
+          'supportAgentSuggestions.status as status',
+          'tickets.status as ticketStatus',
+        ])
         .where('supportAgentSuggestions.action', '=', 'linkTask')
-        .where('supportAgentSuggestions.status', '=', 'pending')
-        .where('tickets.status', '=', 'done')
+        .where('supportAgentSuggestions.status', 'in', [
+          ...IN_GROUP,
+          'rejected',
+        ])
         .execute();
+      const standing = new Map<string, number>();
+      const takenOut = new Set<string>();
+      for (const place of places) {
+        const group = str(place.groupId);
+        if (place.status === 'rejected') takenOut.add(group);
+        else standing.set(group, (standing.get(group) ?? 0) + 1);
+      }
+      let held = 0;
+      let alone = 0;
+      for (const place of places) {
+        if (place.status !== 'pending') continue;
+        const group = str(place.groupId);
+        if (standing.get(group) === 1 && takenOut.has(group)) alone += 1;
+        else if (place.ticketStatus === 'done') held += 1;
+      }
       const grouped = data.find((row) => row.action === 'linkTask');
       if (grouped) {
-        grouped.pending -= held.length;
-        grouped.accepted += held.length;
+        grouped.pending -= held + alone;
+        grouped.accepted += held;
+        grouped.rejected += alone;
       }
       return c.json({ data });
     },

@@ -2335,10 +2335,12 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect(
     (await send(agent, 'POST', exclude, { otherTicketId: first })).status,
   ).toBe(409);
-  // It counts against what the agent found, by who said so.
+  // It counts against what the agent found, by who said so. So does the ticket left alone: the grouping was of the
+  // two, and was wrong of both, though nothing was pressed on this one and its row stays as it was.
   const after = await statsOf();
-  expect(after.rejected).toBe(before.rejected + 1);
-  expect(after.pending).toBe(before.pending - 1);
+  expect(after.rejected).toBe(before.rejected + 2);
+  expect(after.pending).toBe(before.pending - 2);
+  expect(after.accepted).toBe(before.accepted);
   const turnedDown = await app.container
     .resolve(databaseManagerToken)
     .connection()
@@ -2377,6 +2379,10 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect((await insightsOf(agent, secondTicket)).groups).toMatchObject([
     { others: 1, tickets: [{ id: thirdTicket }] },
   ]);
+  // The ticket that was left alone stands with another again, so it is no longer counted as turned down.
+  const joined = await statsOf();
+  expect(joined.rejected).toBe(before.rejected + 1);
+  expect(joined.pending).toBe(before.pending);
 
   // Nobody accepts a grouping by a click: left standing until its ticket was finished, it held, and counts so.
   const standing = await statsOf();
