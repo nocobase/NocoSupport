@@ -564,6 +564,8 @@ it('says the agent replied by itself, and lets whoever handles the ticket mark i
 it('shows the whole group of tickets that report the same problem, this one first, each with what it is linked to and a way to take it out', async () => {
   const group = {
     suggestionId: 'g-1',
+    runId: 'run-9',
+    at: '2026-11-20T08:00:00.000Z',
     theme: 'Export times out',
     reason: 'Both spin, then fail.',
     confidence: 'certain',
@@ -622,17 +624,23 @@ it('shows the whole group of tickets that report the same problem, this one firs
   });
   render(api);
   expect(await screen.findByText(group.theme)).toBeTruthy();
-  expect(screen.getByText(copy.groupLabel)).toBeTruthy();
   expect(screen.queryByText(copy.groupUncertain)).toBeNull();
-  // It tells who else reports the problem and asks for nothing: apart from what waits on people.
+  // It tells who else reports the problem and asks for nothing: a card of its own after the assistant's, not a part
+  // of the panel, and apart from what waits on people.
+  const card = screen.getByRole('region', { name: copy.sections.similar });
+  expect(within(card).getByText(group.theme)).toBeTruthy();
   expect(
-    within(
-      screen.getByRole('group', { name: copy.sections.similar }),
-    ).getByText(group.theme),
-  ).toBeTruthy();
+    within(screen.getByRole('region', { name: copy.panelTitle })).queryByText(
+      group.theme,
+    ),
+  ).toBeNull();
   expect(
     screen.queryByRole('group', { name: copy.sections.waiting }),
   ).toBeNull();
+  // When it was found, and the way to how, at the card's top: a group grows after it is found.
+  expect(card.textContent).toContain(copy.similarAt);
+  expect(card.querySelector('time')).toBeTruthy();
+  expect(card.querySelector('[data-agent-source] a')).toBeTruthy();
   // The whole group is counted and listed: this ticket first, marked as such and opening nothing, then the others,
   // each a way to open it, so the owner can judge whether it is one problem.
   expect(
@@ -757,11 +765,17 @@ it('shows the whole group of tickets that report the same problem, this one firs
   expect(screen.getByText(copy.groupUncertainHint)).toBeTruthy();
 });
 
-it('lets a colleague look for the same problem from the ticket, and says when the look found none', async () => {
+it('lets a colleague look for the same problem from the ticket’s own card of it, and says when the look found none', async () => {
   const api = apiFor({
     similar: { on: true, pending: false, at: null, found: null },
   });
   render(api);
+  // The card stands with nothing found, as the ticket’s tasks do with none linked: not looked for yet, said so.
+  expect(
+    within(
+      await screen.findByRole('region', { name: copy.sections.similar }),
+    ).getByText(copy.similarNever),
+  ).toBeTruthy();
   await userEvent
     .setup()
     .click(
@@ -797,11 +811,17 @@ it('lets a colleague look for the same problem from the ticket, and says when th
       },
     }),
   );
+  const none = await screen.findByRole('region', {
+    name: copy.sections.similar,
+  });
+  expect(within(none).getByText(copy.similarEmpty)).toBeTruthy();
+  // When it looked, at the card's top, and asking again reads as another look.
+  expect(none.querySelector('time')).toBeTruthy();
   expect(
-    await screen.findByText(copy.similarNone, { exact: false }),
+    within(none).getByRole('button', { name: copy.similarAgain }),
   ).toBeTruthy();
   cleanup();
-  // Off: no button.
+  // Off: no card of it at all.
   render(
     apiFor({ similar: { on: false, pending: false, at: null, found: null } }),
   );
@@ -811,6 +831,86 @@ it('lets a colleague look for the same problem from the ticket, and says when th
   expect(
     screen.queryByRole('button', { name: copy.actions.findSimilar }),
   ).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: copy.sections.similar }),
+  ).toBeNull();
+  cleanup();
+
+  // With a group found, looking again is on its card, beside when it was last looked for and the way to that look:
+  // the later of the look that found the group and this ticket's own.
+  const group = {
+    suggestionId: 'g-1',
+    runId: 'run-1',
+    at: '2026-11-20T08:00:00.000Z',
+    theme: 'Export times out',
+    reason: 'Both spin, then fail.',
+    confidence: 'certain',
+    others: 1,
+    tickets: [
+      {
+        id: 't-7',
+        number: 7,
+        title: 'Report will not download',
+        company: null,
+      },
+    ],
+  };
+  const again = apiFor({
+    groups: [group],
+    similar: {
+      on: true,
+      pending: false,
+      at: '2026-11-21T08:00:00.000Z',
+      runId: 'run-2',
+      found: 1,
+    },
+  });
+  render(again);
+  const card = await screen.findByRole('region', {
+    name: copy.sections.similar,
+  });
+  expect(
+    screen.queryByRole('button', { name: copy.actions.findSimilar }),
+  ).toBeNull();
+  expect(card.querySelector('time')?.getAttribute('datetime')).toBe(
+    '2026-11-21T08:00:00.000Z',
+  );
+  expect(
+    card.querySelector('[data-agent-source] a')?.getAttribute('href'),
+  ).toContain('run-2');
+  await userEvent
+    .setup()
+    .click(within(card).getByRole('button', { name: copy.similarAgain }));
+  await waitFor(() =>
+    expect(
+      again.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' && call.path === 'tickets/t-1/agentSimilar',
+      ),
+    ).toBe(true),
+  );
+  cleanup();
+  // On its way: the button waits. Off: none.
+  render(
+    apiFor({
+      groups: [group],
+      similar: { on: true, pending: true, at: null, found: null },
+    }),
+  );
+  expect(
+    (
+      await screen.findByRole('button', { name: copy.actions.findingSimilar })
+    ).hasAttribute('disabled'),
+  ).toBe(true);
+  cleanup();
+  render(
+    apiFor({
+      groups: [group],
+      similar: { on: false, pending: false, at: null, found: null },
+    }),
+  );
+  await screen.findByText(group.theme);
+  expect(screen.queryByRole('button', { name: copy.similarAgain })).toBeNull();
 });
 
 it('offers to start the approval a customer’s request calls for, or to set it aside', async () => {

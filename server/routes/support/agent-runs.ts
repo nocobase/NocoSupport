@@ -393,6 +393,10 @@ const Insights = z
           theme: z.string(),
           reason: z.string(),
           confidence: z.enum(GROUPING_CONFIDENCES),
+          at: z.string().nullable().meta({
+            description:
+              'When the group was found, by the run `runId` names: tickets may have joined it since.',
+          }),
           others: z.number().int().meta({
             description:
               'How many other tickets report it, whether or not the viewer may see them.',
@@ -444,6 +448,9 @@ const Insights = z
         at: z.iso.datetime().nullable().meta({
           description:
             'When the ticket was last looked at for the same problem.',
+        }),
+        runId: z.string().nullable().meta({
+          description: 'That look, to open how it went.',
         }),
         found: z.number().int().nullable().meta({
           description: 'How many other tickets that look found.',
@@ -509,6 +516,7 @@ export function agentRunRoutes(
         'supportAgentGroups.theme as theme',
         'supportAgentGroups.reason as reason',
         'supportAgentGroups.confidence as confidence',
+        'supportAgentGroups.createdAt as createdAt',
       ])
       .where('supportAgentSuggestions.ticketId', '=', ticketId)
       .where('supportAgentSuggestions.action', '=', 'linkTask')
@@ -604,6 +612,7 @@ export function agentRunRoutes(
         theme: str(row.theme),
         reason: str(row.reason),
         confidence: groupingConfidence(row.confidence),
+        at: toDate(row.createdAt)?.toISOString() ?? null,
         others: others.size,
         own: {
           id: ticketId,
@@ -853,7 +862,7 @@ export function agentRunRoutes(
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
-      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. The look for the same problem (\`linkTask\`) is counted by what it judged, not by ticket: a group of n tickets is n - 1 judgements, the first ticket having been put with nothing. None is accepted by a click: one counts as rejected for each ticket a person took out of the group, and as accepted for each ticket finished while still in it, up to as many judgements as the group still stands for; the rest are pending. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. The look for the same problem (\`linkTask\`) is counted by what it judged, not by ticket: a group of n tickets is n - 1 judgements, the first ticket having been put with nothing. None is accepted by a click and none is pending: one counts as rejected for each ticket a person took out of the group, and the rest as accepted, as what triage set counts as kept until a person changes it. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(
           z.array(
@@ -891,41 +900,21 @@ export function agentRunRoutes(
       );
       // What the look for the same problem judged is each ticket it put with others: the first ticket of a group was
       // put with nothing, so a group of n tickets is n - 1 judgements, and two tickets taken apart is one of them
-      // turned down rather than one of two. Nobody accepts one by a click: each ticket finished while still in its
-      // group is one that held, up to as many as the group still stands for, and each ticket taken out is one that
-      // did not.
+      // turned down rather than one of two. Nobody accepts one by a click, and none waits to be accepted: as with
+      // what triage sets, a judgement holds until a person takes its ticket out, so what was found shows in the
+      // figures at once.
       const places = await root()
         .query.selectFrom('supportAgentSuggestions')
-        .leftJoin('tickets', 'tickets.id', 'supportAgentSuggestions.ticketId')
-        .select([
-          'supportAgentSuggestions.value as groupId',
-          'supportAgentSuggestions.status as status',
-          'tickets.status as ticketStatus',
-        ])
-        .where('supportAgentSuggestions.action', '=', 'linkTask')
-        .where('supportAgentSuggestions.status', 'in', [
-          ...IN_GROUP,
-          'rejected',
-        ])
+        .select(['value as groupId', 'status'])
+        .where('action', '=', 'linkTask')
+        .where('status', 'in', [...IN_GROUP, 'rejected'])
         .execute();
-      const groups = new Map<
-        string,
-        { standing: number; finished: number; takenOut: number }
-      >();
+      const groups = new Map<string, { standing: number; takenOut: number }>();
       for (const place of places) {
         const id = str(place.groupId);
-        const group = groups.get(id) ?? {
-          standing: 0,
-          finished: 0,
-          takenOut: 0,
-        };
+        const group = groups.get(id) ?? { standing: 0, takenOut: 0 };
         if (place.status === 'rejected') group.takenOut += 1;
-        else {
-          group.standing += 1;
-          // `accepted` is from when a card could link a task: a person acted on the grouping.
-          if (place.status === 'accepted' || place.ticketStatus === 'done')
-            group.finished += 1;
-        }
+        else group.standing += 1;
         groups.set(id, group);
       }
       const grouped = data.find((row) => row.action === 'linkTask');
@@ -936,10 +925,8 @@ export function agentRunRoutes(
         for (const group of groups.values()) {
           const judged = Math.max(0, group.standing + group.takenOut - 1);
           const rejected = Math.min(group.takenOut, judged);
-          const accepted = Math.min(group.finished, judged - rejected);
           grouped.rejected += rejected;
-          grouped.accepted += accepted;
-          grouped.pending += judged - rejected - accepted;
+          grouped.accepted += judged - rejected;
         }
       }
       return c.json({ data });
@@ -1353,7 +1340,7 @@ export function agentRunRoutes(
       // The look for the same problem: whether one is on its way, and what the last one found.
       const looks = await root()
         .query.selectFrom('supportAgentRuns')
-        .select(['status', 'result', 'finishedAt'])
+        .select(['id', 'status', 'result', 'finishedAt'])
         .where('ticketId', '=', ticketId)
         .where('capability', '=', 'grouping')
         .orderBy('id', 'desc')
@@ -1439,6 +1426,7 @@ export function agentRunRoutes(
               (run) => run.status === 'queued' || run.status === 'running',
             ),
             at: toDate(looked?.finishedAt)?.toISOString() ?? null,
+            runId: looked ? str(looked.id) : null,
             found: typeof lookedFound === 'number' ? lookedFound : null,
           },
           request:

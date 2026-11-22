@@ -3,7 +3,6 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   BookOpenTextIcon,
-  CopyIcon,
   CircleCheckIcon,
   CircleMinusIcon,
   CornerDownRightIcon,
@@ -21,10 +20,17 @@ import {
   useState,
 } from 'react';
 
+import { cn } from 'cn';
 import { Link, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
+import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
 import { RelativeTime } from '../../relative-time.js';
@@ -33,7 +39,13 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import type { TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
-import { type Group, GroupCard, type GroupTicket } from './group-card.js';
+import { SideCard } from '../../tasks/side-card.js';
+import {
+  type Group,
+  GroupCard,
+  GroupFound,
+  type GroupTicket,
+} from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
 import type { FollowUpTarget } from './ticket-assistant.js';
@@ -97,6 +109,8 @@ interface Insights {
     readonly on: boolean;
     readonly pending: boolean;
     readonly at: string | null;
+    /** That look. Absent from an older server. */
+    readonly runId?: string | null;
     readonly found: number | null;
   };
   /** A request the customer made that only an approval grants, prepared for the owner to start one. */
@@ -112,6 +126,19 @@ interface Insights {
 }
 /** Long enough not to press on the server, short enough that what someone is waiting for appears as it is written. */
 const POLL_MS = 3000;
+
+/**
+ * When the tickets reporting the same problem were last looked for, and by which run: the look that found the group,
+ * or a later one of this ticket, which may have added to it or found nothing; with no group, this ticket's own.
+ */
+function lastLook(
+  group: Group | undefined,
+  similar: Insights['similar'],
+): { readonly at?: string | null; readonly runId?: string | null } {
+  return similar?.at && (!group?.at || similar.at > group.at)
+    ? { at: similar.at, runId: similar.runId ?? group?.runId }
+    : { at: group?.at, runId: group?.runId };
+}
 
 /** One part of the panel, headed as the side column's cards head their rows. */
 function PanelSection({
@@ -368,15 +395,11 @@ export function TicketAssistantPanel({
   // Too short for a summary is said only above something else to read.
   const hasStatus =
     saysWhereItStands || (summaryState === 'none' && showsNextStep);
-  // With the agents off, only what they said before is left to show.
-  if (
-    !insights.enabled &&
-    !saysWhereItStands &&
-    !showsNextStep &&
-    !waitsOnPeople &&
-    !groups.length
-  )
-    return null;
+  // With the agents off, only what they said before is left to show. The tickets reporting the same problem have a
+  // card of their own after the panel, and may be all there is.
+  const showsPanel =
+    insights.enabled || saysWhereItStands || showsNextStep || waitsOnPeople;
+  if (!showsPanel && !groups.length) return null;
 
   // The reply stays with the customer; marking it counts against the agent sending again.
   const flag = async (runId: string): Promise<void> => {
@@ -453,6 +476,13 @@ export function TicketAssistantPanel({
     }
   };
 
+  // Asking for a look reads as what it would be: the first, another, or one already on its way.
+  const similarAction = insights.similar?.pending
+    ? 'ticketAgent.actions.findingSimilar'
+    : groups.length || insights.similar?.at
+      ? 'ticketAgent.similarAgain'
+      : 'ticketAgent.actions.findSimilar';
+
   const company = ticket.company;
   const companyTickets = company
     ? drawers
@@ -461,298 +491,396 @@ export function TicketAssistantPanel({
     : null;
 
   return (
-    <section
-      aria-label={t('ticketAgent.panelTitle')}
-      // An unframed card of the side column, as the property cards are: the rule under it runs the column's full width
-      // (styles.css), not stopping at the column's padding.
-      data-framed='false'
-      className='flex flex-col gap-4'
-    >
-      {/* Titled as the side column's other cards are. */}
-      <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
-        <SparklesIcon className='size-3.5 text-(--ai)' aria-hidden />
-        {t('ticketAgent.panelTitle')}
-      </h2>
+    <>
+      {showsPanel ? (
+        <section
+          aria-label={t('ticketAgent.panelTitle')}
+          // An unframed card of the side column, as the property cards are: the rule under it runs the column's full width
+          // (styles.css), not stopping at the column's padding.
+          data-framed='false'
+          className='flex flex-col gap-4'
+        >
+          {/* Titled as the side column's other cards are. */}
+          <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
+            <SparklesIcon className='size-3.5 text-(--ai)' aria-hidden />
+            {t('ticketAgent.panelTitle')}
+          </h2>
 
-      {hasStatus ? (
-        <PanelSection title={t('ticketAgent.sections.status')}>
-          {/* When the summary shown was written, so whoever reads it knows what it can have read. */}
-          {insights.summary.text && insights.summary.at ? (
-            <div className='flex items-center justify-between gap-2'>
-              <span className='shrink-0 text-xs font-medium'>
-                {fromInvestigation
-                  ? t('ticketAgent.investigation.from')
-                  : t('ticketAgent.summary')}
-              </span>
-              <p className='ml-auto text-xs text-muted-foreground'>
-                {t('ticketAgent.summaryAt')}{' '}
-                <RelativeTime
-                  at={insights.summary.at}
-                  full={format.fullDateTime(insights.summary.at)}
-                />
-                {summaryState === 'pending'
-                  ? ` · ${t('ticketAgent.summaryUpdating')}`
-                  : ''}
-              </p>
-              {/* Written again on the asker's word, when it reads wrong or is out of date. */}
-              {summaryState === 'ready' ||
-              summaryState === 'failed' ||
-              (insights.summary.stale && summaryState !== 'pending') ? (
-                <Button
-                  variant='ghost'
-                  size='icon-xs'
-                  aria-label={t('ticketAgent.summaryAgain')}
-                  title={t('ticketAgent.summaryAgain')}
-                  onClick={() => void request(true)}
-                >
-                  <RefreshCwIcon />
-                </Button>
+          {hasStatus ? (
+            <PanelSection title={t('ticketAgent.sections.status')}>
+              {/* When the summary shown was written, so whoever reads it knows what it can have read. */}
+              {insights.summary.text && insights.summary.at ? (
+                <div className='flex items-center justify-between gap-2'>
+                  <span className='shrink-0 text-xs font-medium'>
+                    {fromInvestigation
+                      ? t('ticketAgent.investigation.from')
+                      : t('ticketAgent.summary')}
+                  </span>
+                  <p className='ml-auto text-xs text-muted-foreground'>
+                    {t('ticketAgent.summaryAt')}{' '}
+                    <RelativeTime
+                      at={insights.summary.at}
+                      full={format.fullDateTime(insights.summary.at)}
+                    />
+                    {summaryState === 'pending'
+                      ? ` · ${t('ticketAgent.summaryUpdating')}`
+                      : ''}
+                  </p>
+                  {/* Written again on the asker's word, when it reads wrong or is out of date. */}
+                  {summaryState === 'ready' ||
+                  summaryState === 'failed' ||
+                  (insights.summary.stale && summaryState !== 'pending') ? (
+                    <Button
+                      variant='ghost'
+                      size='icon-xs'
+                      aria-label={t('ticketAgent.summaryAgain')}
+                      title={t('ticketAgent.summaryAgain')}
+                      onClick={() => void request(true)}
+                    >
+                      <RefreshCwIcon />
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
-            </div>
-          ) : null}
-          {insights.summary.text ? (
-            <div className='flex flex-col gap-1'>
-              <p className='text-sm' title={t('ticketAgent.source')}>
-                {insights.summary.text}
-              </p>
-              <div className='flex flex-wrap items-center justify-between gap-1'>
-                <AgentStateMeta
-                  stale={insights.summary.stale}
-                  source={insights.summary}
-                  runId={insights.summary.runId}
+              {insights.summary.text ? (
+                <div className='flex flex-col gap-1'>
+                  <p className='text-sm' title={t('ticketAgent.source')}>
+                    {insights.summary.text}
+                  </p>
+                  <div className='flex flex-wrap items-center justify-between gap-1'>
+                    <AgentStateMeta
+                      stale={insights.summary.stale}
+                      source={insights.summary}
+                      runId={insights.summary.runId}
+                    />
+                    {insights.enabled && insights.summary.runId ? (
+                      <FollowUpButton
+                        onClick={() =>
+                          setFollowUp({
+                            runId: insights.summary.runId!,
+                            label: fromInvestigation
+                              ? t('ticketAgent.investigation.name')
+                              : t('ticketAgent.summary'),
+                          })
+                        }
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              ) : investigation?.state === 'pending' ? (
+                <div
+                  role='status'
+                  aria-label={t('ticketAgent.investigation.pending')}
+                  className='flex flex-col gap-1.5'
+                >
+                  <p className='text-xs text-muted-foreground'>
+                    {t('ticketAgent.investigation.pending')}
+                  </p>
+                  <Skeleton className='h-3.5 w-full' />
+                  <Skeleton className='h-3.5 w-4/5' />
+                </div>
+              ) : summaryState === 'none' ? (
+                <p className='text-xs text-muted-foreground'>
+                  {t('ticketAgent.summaryNone')}
+                </p>
+              ) : summaryState === 'pending' ? (
+                <div
+                  role='status'
+                  aria-label={t('ticketAgent.summarizing')}
+                  className='flex flex-col gap-1.5'
+                >
+                  <Skeleton className='h-3.5 w-full' />
+                  <Skeleton className='h-3.5 w-4/5' />
+                </div>
+              ) : null}
+              {fromInvestigation && investigation?.avoid.length ? (
+                <div
+                  role='note'
+                  className='flex flex-col gap-0.5 rounded-md bg-(--status-warning-background) p-2 text-xs'
+                >
+                  <p className='font-medium text-(--status-warning)'>
+                    {t('ticketAgent.investigation.avoid')}
+                  </p>
+                  <ul className='list-disc pl-4'>
+                    {investigation.avoid.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {investigation?.state === 'ready' ? (
+                <InvestigationSources sources={investigation.sources} />
+              ) : null}
+              {investigation?.failure ? (
+                <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
+                  {t('ticketAgent.investigation.failed')}{' '}
+                  {t(`agentRuns.failure.${investigation.failure.code}`, {
+                    defaultValue: t('agentRuns.failure.unknown'),
+                  })}
+                  <AgentSource
+                    source={{}}
+                    target={{ runId: investigation.failure.runId }}
+                  />
+                </div>
+              ) : null}
+              {summaryState === 'failed' ? (
+                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+                  {t('ticketAgent.summaryFailed')}
+                  <Button
+                    variant='link'
+                    size='xs'
+                    onClick={() => void request()}
+                  >
+                    {t('ticketAgent.retry')}
+                  </Button>
+                </div>
+              ) : null}
+              {/* A triage on its way: what it sets shows on the timeline and in the properties. */}
+              {insights.triagePending ? (
+                <p role='status' className='text-xs text-muted-foreground'>
+                  {t('ticketAgent.thinking')}
+                </p>
+              ) : null}
+              {/* The other half of the same answer: at most three things to do, under where the ticket stands. */}
+              {insights.nextStep && stepUnderSummary ? (
+                <NextSteps
+                  embedded
+                  ticket={ticket}
+                  step={insights.nextStep}
+                  onDecided={reload}
                 />
-                {insights.enabled && insights.summary.runId ? (
+              ) : null}
+            </PanelSection>
+          ) : null}
+
+          {/* With no summary of the same run above to sit under, the next step stands alone, with its own time and source. */}
+          {insights.nextStep && showsNextStep && !stepUnderSummary ? (
+            <div className='flex flex-col gap-1'>
+              <NextSteps
+                ticket={ticket}
+                step={insights.nextStep}
+                onDecided={reload}
+              />
+              {insights.enabled && insights.nextStep.runId ? (
+                <div className='flex justify-end'>
                   <FollowUpButton
                     onClick={() =>
                       setFollowUp({
-                        runId: insights.summary.runId!,
-                        label: fromInvestigation
-                          ? t('ticketAgent.investigation.name')
-                          : t('ticketAgent.summary'),
+                        runId: insights.nextStep!.runId!,
+                        label: t('ticketAgent.nextStep.title'),
                       })
                     }
                   />
-                ) : null}
-              </div>
-            </div>
-          ) : investigation?.state === 'pending' ? (
-            <div
-              role='status'
-              aria-label={t('ticketAgent.investigation.pending')}
-              className='flex flex-col gap-1.5'
-            >
-              <p className='text-xs text-muted-foreground'>
-                {t('ticketAgent.investigation.pending')}
-              </p>
-              <Skeleton className='h-3.5 w-full' />
-              <Skeleton className='h-3.5 w-4/5' />
-            </div>
-          ) : summaryState === 'none' ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('ticketAgent.summaryNone')}
-            </p>
-          ) : summaryState === 'pending' ? (
-            <div
-              role='status'
-              aria-label={t('ticketAgent.summarizing')}
-              className='flex flex-col gap-1.5'
-            >
-              <Skeleton className='h-3.5 w-full' />
-              <Skeleton className='h-3.5 w-4/5' />
-            </div>
-          ) : null}
-          {fromInvestigation && investigation?.avoid.length ? (
-            <div
-              role='note'
-              className='flex flex-col gap-0.5 rounded-md bg-(--status-warning-background) p-2 text-xs'
-            >
-              <p className='font-medium text-(--status-warning)'>
-                {t('ticketAgent.investigation.avoid')}
-              </p>
-              <ul className='list-disc pl-4'>
-                {investigation.avoid.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {investigation?.state === 'ready' ? (
-            <InvestigationSources sources={investigation.sources} />
-          ) : null}
-          {investigation?.failure ? (
-            <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-              {t('ticketAgent.investigation.failed')}{' '}
-              {t(`agentRuns.failure.${investigation.failure.code}`, {
-                defaultValue: t('agentRuns.failure.unknown'),
-              })}
-              <AgentSource
-                source={{}}
-                target={{ runId: investigation.failure.runId }}
-              />
-            </div>
-          ) : null}
-          {summaryState === 'failed' ? (
-            <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-              {t('ticketAgent.summaryFailed')}
-              <Button variant='link' size='xs' onClick={() => void request()}>
-                {t('ticketAgent.retry')}
-              </Button>
-            </div>
-          ) : null}
-          {/* A triage on its way: what it sets shows on the timeline and in the properties. */}
-          {insights.triagePending ? (
-            <p role='status' className='text-xs text-muted-foreground'>
-              {t('ticketAgent.thinking')}
-            </p>
-          ) : null}
-          {/* The other half of the same answer: at most three things to do, under where the ticket stands. */}
-          {insights.nextStep && stepUnderSummary ? (
-            <NextSteps
-              embedded
-              ticket={ticket}
-              step={insights.nextStep}
-              onDecided={reload}
-            />
-          ) : null}
-        </PanelSection>
-      ) : null}
-
-      {/* With no summary of the same run above to sit under, the next step stands alone, with its own time and source. */}
-      {insights.nextStep && showsNextStep && !stepUnderSummary ? (
-        <div className='flex flex-col gap-1'>
-          <NextSteps
-            ticket={ticket}
-            step={insights.nextStep}
-            onDecided={reload}
-          />
-          {insights.enabled && insights.nextStep.runId ? (
-            <div className='flex justify-end'>
-              <FollowUpButton
-                onClick={() =>
-                  setFollowUp({
-                    runId: insights.nextStep!.runId!,
-                    label: t('ticketAgent.nextStep.title'),
-                  })
-                }
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {waitsOnPeople ? (
-        <PanelSection title={t('ticketAgent.sections.waiting')}>
-          {insights.customerReply?.handoff ? (
-            <div
-              role='note'
-              className='flex flex-col gap-1 rounded-md bg-(--status-warning-background) p-2 text-xs'
-            >
-              <p className='font-medium text-(--status-warning)'>
-                {t('ticketAgent.handoffTitle', {
-                  reason: t(
-                    `ticketAgent.handoffReasons.${insights.customerReply.handoff.reason}`,
-                    {
-                      defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
-                    },
-                  ),
-                })}
-              </p>
-              {insights.customerReply.handoff.note ? (
-                <p>{insights.customerReply.handoff.note}</p>
-              ) : null}
-              <AgentSource
-                source={insights.customerReply}
-                target={{ runId: insights.customerReply.runId }}
-              />
-            </div>
-          ) : null}
-          {sentReply ? (
-            <div
-              role='note'
-              className='flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-2 text-xs'
-            >
-              <div className='flex flex-col gap-0.5'>
-                <p>
-                  {sentReply.flagged
-                    ? t('ticketAgent.sentFlagged')
-                    : t('ticketAgent.sentReply')}
-                </p>
-                <AgentSource
-                  source={sentReply}
-                  target={{ runId: sentReply.runId }}
-                />
-              </div>
-              {sentReply.flagged || !ticket.can.handle ? null : (
-                <Button
-                  variant='outline'
-                  size='xs'
-                  disabled={flagging}
-                  onClick={() => void flag(sentReply.runId)}
-                >
-                  {t('ticketAgent.flag')}
-                </Button>
-              )}
-            </div>
-          ) : null}
-          {asked ? (
-            <div
-              role='note'
-              className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
-            >
-              <p className='font-medium'>
-                {t('ticketAgent.requestTitle', {
-                  item: t(`approvals.items.${asked.item}`, {
-                    defaultValue: asked.item,
-                  }),
-                })}
-              </p>
-              <p className='text-muted-foreground'>{asked.summary}</p>
-              <AgentSource
-                source={asked}
-                target={asked.runId ? { runId: asked.runId } : null}
-              />
-              {ticket.can.handle ? (
-                <div className='flex flex-wrap items-center gap-2'>
-                  <Button
-                    size='xs'
-                    nativeButton={false}
-                    render={
-                      <Link
-                        to={{
-                          pathname: 'new-approval',
-                          search: location.search,
-                        }}
-                        state={{
-                          agentRequest: {
-                            suggestionId: asked.suggestionId,
-                            itemKey: asked.item,
-                            amount: asked.amount,
-                            description: asked.summary,
-                          },
-                        }}
-                      />
-                    }
-                  >
-                    {t('ticketAgent.requestStart')}
-                  </Button>
-                  <Button
-                    variant='ghost'
-                    size='xs'
-                    disabled={dismissing}
-                    onClick={() => void dismissRequest(asked.suggestionId)}
-                  >
-                    {t('ticketAgent.requestDismiss')}
-                  </Button>
                 </div>
               ) : null}
             </div>
           ) : null}
-        </PanelSection>
-      ) : null}
 
-      {/* Who else reports the problem: told, apart from what waits on people. */}
-      {groups.length ? (
-        <PanelSection title={t('ticketAgent.sections.similar')}>
+          {waitsOnPeople ? (
+            <PanelSection title={t('ticketAgent.sections.waiting')}>
+              {insights.customerReply?.handoff ? (
+                <div
+                  role='note'
+                  className='flex flex-col gap-1 rounded-md bg-(--status-warning-background) p-2 text-xs'
+                >
+                  <p className='font-medium text-(--status-warning)'>
+                    {t('ticketAgent.handoffTitle', {
+                      reason: t(
+                        `ticketAgent.handoffReasons.${insights.customerReply.handoff.reason}`,
+                        {
+                          defaultValue: t(
+                            'ticketAgent.handoffReasons.noKnowledge',
+                          ),
+                        },
+                      ),
+                    })}
+                  </p>
+                  {insights.customerReply.handoff.note ? (
+                    <p>{insights.customerReply.handoff.note}</p>
+                  ) : null}
+                  <AgentSource
+                    source={insights.customerReply}
+                    target={{ runId: insights.customerReply.runId }}
+                  />
+                </div>
+              ) : null}
+              {sentReply ? (
+                <div
+                  role='note'
+                  className='flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-2 text-xs'
+                >
+                  <div className='flex flex-col gap-0.5'>
+                    <p>
+                      {sentReply.flagged
+                        ? t('ticketAgent.sentFlagged')
+                        : t('ticketAgent.sentReply')}
+                    </p>
+                    <AgentSource
+                      source={sentReply}
+                      target={{ runId: sentReply.runId }}
+                    />
+                  </div>
+                  {sentReply.flagged || !ticket.can.handle ? null : (
+                    <Button
+                      variant='outline'
+                      size='xs'
+                      disabled={flagging}
+                      onClick={() => void flag(sentReply.runId)}
+                    >
+                      {t('ticketAgent.flag')}
+                    </Button>
+                  )}
+                </div>
+              ) : null}
+              {asked ? (
+                <div
+                  role='note'
+                  className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
+                >
+                  <p className='font-medium'>
+                    {t('ticketAgent.requestTitle', {
+                      item: t(`approvals.items.${asked.item}`, {
+                        defaultValue: asked.item,
+                      }),
+                    })}
+                  </p>
+                  <p className='text-muted-foreground'>{asked.summary}</p>
+                  <AgentSource
+                    source={asked}
+                    target={asked.runId ? { runId: asked.runId } : null}
+                  />
+                  {ticket.can.handle ? (
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <Button
+                        size='xs'
+                        nativeButton={false}
+                        render={
+                          <Link
+                            to={{
+                              pathname: 'new-approval',
+                              search: location.search,
+                            }}
+                            state={{
+                              agentRequest: {
+                                suggestionId: asked.suggestionId,
+                                itemKey: asked.item,
+                                amount: asked.amount,
+                                description: asked.summary,
+                              },
+                            }}
+                          />
+                        }
+                      >
+                        {t('ticketAgent.requestStart')}
+                      </Button>
+                      <Button
+                        variant='ghost'
+                        size='xs'
+                        disabled={dismissing}
+                        onClick={() => void dismissRequest(asked.suggestionId)}
+                      >
+                        {t('ticketAgent.requestDismiss')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </PanelSection>
+          ) : null}
+
+          {insights.enabled ? (
+            <PanelSection title={t('ticketAgent.sections.actions')}>
+              <div className='flex flex-wrap gap-1.5'>
+                <Button
+                  variant='outline'
+                  size='xs'
+                  nativeButton={false}
+                  render={<Link to='/knowledge' />}
+                >
+                  <BookOpenTextIcon data-icon='inline-start' />
+                  {t('ticketAgent.actions.searchKnowledge')}
+                </Button>
+                {companyTickets && companiesView.can ? (
+                  <Button
+                    variant='outline'
+                    size='xs'
+                    nativeButton={false}
+                    render={
+                      <Link
+                        to={
+                          drawers
+                            ? {
+                                pathname: companyTickets,
+                                search: location.search,
+                              }
+                            : companyTickets
+                        }
+                      />
+                    }
+                  >
+                    <HistoryIcon data-icon='inline-start' />
+                    {t('ticketAgent.actions.companyTickets')}
+                  </Button>
+                ) : null}
+              </div>
+            </PanelSection>
+          ) : null}
+        </section>
+      ) : null}
+      {/* Who else reports the problem is a fact about the ticket, as its tasks are, not something the assistant asks:
+        a card of the column in its own right, after the assistant's, read from what the assistant read. It stands
+        while the look is on even with nothing found, as the ticket's tasks do with none linked: that is where to
+        ask for a look, and where it says that one found nothing. */}
+      {groups.length || insights.similar?.on ? (
+        <SideCard
+          title={t('ticketAgent.sections.similar')}
+          framed={false}
+          actions={
+            <>
+              {groups.length <= 1 ? (
+                <GroupFound
+                  {...lastLook(groups[0], insights.similar)}
+                  // Alone, its words end where the rows do: the card pulls its actions out by a button's padding.
+                  className={cn('self-center', !insights.similar?.on && 'mr-2')}
+                />
+              ) : null}
+              {/* Looked for again on the asker's word, as a summary is written again: tickets have come in since. */}
+              {insights.similar?.on ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant='ghost'
+                        size='icon-xs'
+                        className='text-muted-foreground'
+                        aria-label={t(similarAction)}
+                        disabled={insights.similar.pending}
+                        onClick={() => void findSimilar()}
+                      />
+                    }
+                  >
+                    {insights.similar.pending ? <Spinner /> : <RefreshCwIcon />}
+                  </TooltipTrigger>
+                  <TooltipContent side='left'>
+                    {t(similarAction)}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+            </>
+          }
+        >
+          {/* Nothing found, or not looked for yet: said, or the card would seem empty by mistake. */}
+          {groups.length ? null : (
+            <p role='status' className='text-sm text-muted-foreground'>
+              {t(
+                insights.similar?.pending
+                  ? 'ticketAgent.actions.findingSimilar'
+                  : insights.similar?.at
+                    ? 'ticketAgent.similarEmpty'
+                    : 'ticketAgent.similarNever',
+              )}
+            </p>
+          )}
           {groups.map((group) => (
             <GroupCard
               key={group.suggestionId}
@@ -761,73 +889,11 @@ export function TicketAssistantPanel({
               busy={grouping !== undefined}
               onExclude={(other) => void excludeFromGroup(group, other)}
               onLeave={() => void leaveGroup(group)}
+              showSource={groups.length > 1}
             />
           ))}
-        </PanelSection>
+        </SideCard>
       ) : null}
-
-      {insights.enabled ? (
-        <PanelSection title={t('ticketAgent.sections.actions')}>
-          <div className='flex flex-wrap gap-1.5'>
-            <Button
-              variant='outline'
-              size='xs'
-              nativeButton={false}
-              render={<Link to='/knowledge' />}
-            >
-              <BookOpenTextIcon data-icon='inline-start' />
-              {t('ticketAgent.actions.searchKnowledge')}
-            </Button>
-            {companyTickets && companiesView.can ? (
-              <Button
-                variant='outline'
-                size='xs'
-                nativeButton={false}
-                render={
-                  <Link
-                    to={
-                      drawers
-                        ? { pathname: companyTickets, search: location.search }
-                        : companyTickets
-                    }
-                  />
-                }
-              >
-                <HistoryIcon data-icon='inline-start' />
-                {t('ticketAgent.actions.companyTickets')}
-              </Button>
-            ) : null}
-            {insights.similar?.on ? (
-              <Button
-                variant='outline'
-                size='xs'
-                disabled={insights.similar.pending}
-                onClick={() => void findSimilar()}
-              >
-                <CopyIcon data-icon='inline-start' />
-                {t(
-                  insights.similar.pending
-                    ? 'ticketAgent.actions.findingSimilar'
-                    : 'ticketAgent.actions.findSimilar',
-                )}
-              </Button>
-            ) : null}
-          </div>
-          {/* Looked and found none: said, or asking would seem to have done nothing. */}
-          {insights.similar?.on &&
-          !insights.similar.pending &&
-          insights.similar.at &&
-          !groups.length ? (
-            <p role='status' className='text-xs text-muted-foreground'>
-              {t('ticketAgent.similarNone')}{' '}
-              <RelativeTime
-                at={insights.similar.at}
-                full={format.fullDateTime(insights.similar.at)}
-              />
-            </p>
-          ) : null}
-        </PanelSection>
-      ) : null}
-    </section>
+    </>
   );
 }

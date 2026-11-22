@@ -704,13 +704,13 @@ function Form({
                       t('agentSettings.noDecisions')
                     )
                   ) : row.action === 'linkTask' ? (
-                    // A ticket found to report the same problem as others is accepted by nobody's click: it held
-                    // when it was still in its group once the ticket was finished, and did not when a person said
-                    // it is not the same problem.
+                    // What the look for the same problem judged holds until a person takes its ticket out, as what
+                    // triage set does: nobody accepts one by a click, and none waits to be accepted.
                     decided ? (
                       `${t('agentSettings.groupedRate', {
                         percent: Math.round((row.accepted / decided) * 100),
                       })} · ${t('agentSettings.grouped', {
+                        total: decided,
                         held: row.accepted,
                         rejected: row.rejected,
                       })}`

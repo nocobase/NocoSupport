@@ -2265,6 +2265,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
 
   // Both show the other, whichever of them was the one looked at.
   const [onFirst] = (await insightsOf(agent, first)).groups;
+  expect(Date.parse(onFirst.at)).not.toBeNaN();
   expect(onFirst).toMatchObject({
     theme: '登录页一直转圈',
     reason: '两张工单都在报页面一直转圈。',
@@ -2347,8 +2348,8 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   // that one turned down, not one of two.
   const after = await statsOf();
   expect(after.rejected).toBe(before.rejected + 1);
-  expect(after.pending).toBe(before.pending - 1);
-  expect(after.accepted).toBe(before.accepted);
+  expect(after.accepted).toBe(before.accepted - 1);
+  expect(after.pending).toBe(0);
   const turnedDown = await app.container
     .resolve(databaseManagerToken)
     .connection()
@@ -2387,12 +2388,13 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect((await insightsOf(agent, secondTicket)).groups).toMatchObject([
     { others: 1, tickets: [{ id: thirdTicket }] },
   ]);
-  // Another ticket put with the one that stands is another judgement, still to be borne out.
+  // Another ticket put with the one that stands is another judgement, and holds from the start: nobody accepts a
+  // grouping by a click, so it counts as kept until a person takes its ticket out.
   const joined = await statsOf();
   expect(joined.rejected).toBe(before.rejected + 1);
-  expect(joined.pending).toBe(before.pending);
+  expect(joined.accepted).toBe(before.accepted);
 
-  // Nobody accepts a grouping by a click: left standing until its ticket was finished, it held, and counts so.
+  // Finishing a ticket changes nothing in the figures: its grouping counted as kept already.
   const standing = await statsOf();
   const done = await send(agent, 'POST', `/tickets/${thirdTicket}/entries`, {
     type: 'reply',
@@ -2401,8 +2403,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   });
   expect(done.body.data.ticket).toMatchObject({ status: 'done' });
   const held = await statsOf();
-  expect(held.accepted).toBe(standing.accepted + 1);
-  expect(held.pending).toBe(standing.pending - 1);
+  expect(held).toEqual(standing);
   // A finished ticket keeps its grouping, and is shown as finished on the other's card.
   expect((await insightsOf(agent, thirdTicket)).groups).toHaveLength(1);
   expect((await insightsOf(agent, secondTicket)).groups[0]).toMatchObject({
@@ -2428,7 +2429,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   const [amongThree] = (await insightsOf(agent, secondTicket)).groups;
   expect(amongThree).toMatchObject({ theme: '登录页一直转圈', others: 2 });
   const three = await statsOf();
-  expect(three.pending).toBe(held.pending + 1);
+  expect(three.accepted).toBe(held.accepted + 1);
   const leave = `/tickets/${secondTicket}/agentGroups/${amongThree.suggestionId}/leave`;
   expect((await request(leave, { method: 'POST' })).status).toBe(401);
   expect((await send(outsider, 'POST', leave)).status).toBe(403);
@@ -2446,8 +2447,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   // One judgement turned down, the one that put it there; the two left together are untouched.
   const parted = await statsOf();
   expect(parted.rejected).toBe(three.rejected + 1);
-  expect(parted.pending).toBe(three.pending - 1);
-  expect(parted.accepted).toBe(three.accepted);
+  expect(parted.accepted).toBe(three.accepted - 1);
 });
 
 test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({

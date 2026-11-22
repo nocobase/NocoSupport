@@ -2,6 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
+import { cn } from 'cn';
+
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import {
@@ -20,8 +22,10 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { RelativeTime } from '../../relative-time.js';
 import type { Named } from '../../types.js';
 import { allTicketsLink } from '../all-tickets-link.js';
+import { useTicketFormat } from '../format.js';
 import { AgentSource } from './agent-source.js';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
@@ -46,12 +50,49 @@ export interface Group {
   readonly theme: string;
   readonly reason: string;
   readonly confidence?: 'certain' | 'uncertain';
+  /** When the group was found. Absent from an older server. */
+  readonly at?: string | null;
   /** How many other tickets report it, whether or not they are named in `tickets`. */
   readonly others: number;
   /** This ticket itself, as one of the group. Absent from an older server. */
   readonly own?: GroupTicket;
   /** Absent from an older server. */
   readonly tickets?: readonly GroupTicket[];
+}
+
+/**
+ * When the tickets reporting one problem were last looked for and the way to how, as a summary says when it was
+ * written: whoever reads the group should know how old the finding is.
+ */
+export function GroupFound({
+  at,
+  runId,
+  className,
+}: {
+  readonly at?: string | null;
+  readonly runId?: string | null;
+  readonly className?: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  if (!at && !runId) return null;
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground',
+        className,
+      )}
+    >
+      {at ? (
+        <span>
+          {t('ticketAgent.similarAt')}{' '}
+          <RelativeTime at={at} full={format.fullDateTime(at)} />
+        </span>
+      ) : null}
+      {at && runId ? <span aria-hidden='true'>·</span> : null}
+      {runId ? <AgentSource source={{}} target={{ runId }} /> : null}
+    </span>
+  );
 }
 
 /**
@@ -63,6 +104,10 @@ export interface Group {
  * for everyone and counts against what the agent found. It is asked again before it is done: the ticket does not come
  * back to the group, and a small mark on a row is easy to press by mistake.
  *
+ * It is drawn as part of a card of the side column, not as a box of the assistant's: the column's own type and rows,
+ * as the ticket's tasks are listed. The way to how it was found is the card's to place at its top right; only when a
+ * ticket stands in more than one group does each say its own.
+ *
  * This ticket is listed with the others because among three or more the odd one may be this one, and taking the
  * others out one by one would part tickets that do report one problem: its own row takes it out and leaves them
  * together, and the question asked before another row is taken out says so.
@@ -73,6 +118,7 @@ export function GroupCard({
   busy,
   onExclude,
   onLeave,
+  showSource = false,
 }: {
   readonly group: Group;
   /** Only someone who may handle the ticket says another does not report the same problem. */
@@ -81,6 +127,8 @@ export function GroupCard({
   readonly onExclude: (ticket: GroupTicket) => void;
   /** Takes this ticket out and leaves the others together. */
   readonly onLeave: () => void;
+  /** Says how it was found beside its name, where the card around it does not. */
+  readonly showSource?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   // The ticket somebody is about to take out, or this ticket itself, while they are asked whether they mean it.
@@ -95,43 +143,38 @@ export function GroupCard({
   // Those the viewer may not see, and those past the few a card names.
   const unlisted = group.others - tickets.length;
   return (
-    <div
-      role='note'
-      className='flex flex-col gap-3 rounded-md bg-muted p-3 text-xs'
-    >
+    <div role='note' className='flex flex-col gap-3 text-sm'>
       <div className='flex flex-col gap-1'>
-        {/* What started it is not said here: only the way to how it got there, at the top right, out of the reading
-            order. */}
         <div className='flex items-baseline justify-between gap-2'>
-          <p className='text-muted-foreground'>{t('ticketAgent.groupLabel')}</p>
-          {group.runId ? (
-            <AgentSource
-              source={{}}
-              target={{ runId: group.runId }}
-              className='shrink-0'
-            />
-          ) : null}
+          <p className='min-w-0 font-medium break-words'>
+            {group.theme}
+            {uncertain ? (
+              <StatusBadge
+                tone='warning'
+                size='sm'
+                className='ms-2 align-middle'
+              >
+                {t('ticketAgent.groupUncertain')}
+              </StatusBadge>
+            ) : null}
+          </p>
+          {showSource ? <GroupFound at={group.at} runId={group.runId} /> : null}
         </div>
-        <p className='text-sm font-medium break-words'>
-          {group.theme}
-          {uncertain ? (
-            <StatusBadge tone='warning' size='sm' className='ms-2 align-middle'>
-              {t('ticketAgent.groupUncertain')}
-            </StatusBadge>
-          ) : null}
-        </p>
         {uncertain ? (
-          <p className='text-muted-foreground'>
+          <p className='text-xs text-muted-foreground'>
             {t('ticketAgent.groupUncertainHint')}
           </p>
         ) : null}
         {group.reason ? (
-          <p className='break-words text-muted-foreground'>{group.reason}</p>
+          <p className='text-xs break-words text-muted-foreground'>
+            {group.reason}
+          </p>
         ) : null}
       </div>
 
-      <div className='flex flex-col gap-1.5'>
-        <p className='font-medium'>
+      {/* Less the rows' hover padding at its foot, as the ticket's tasks end. */}
+      <div className='-mb-1.5 flex flex-col gap-1'>
+        <p className='text-xs text-muted-foreground'>
           {own
             ? t('ticketAgent.groupAll', { count: group.others + 1 })
             : t('ticketAgent.groupOthers', { count: group.others })}
@@ -139,7 +182,7 @@ export function GroupCard({
         {rows.length ? (
           <ul
             aria-label={t('ticketAgent.groupTickets')}
-            className='flex flex-col divide-y divide-border overflow-hidden rounded-md border border-border bg-background'
+            className='flex flex-col gap-0.5'
           >
             {rows.map((ticket) => {
               const isOwn = ticket === own;
@@ -152,8 +195,8 @@ export function GroupCard({
                   key={ticket.id}
                   className={
                     isOwn
-                      ? 'relative flex items-start gap-2 py-1.5 ps-2 pe-1'
-                      : 'relative flex items-start gap-2 py-1.5 ps-2 pe-1 transition-colors hover:bg-hover has-focus-visible:bg-hover'
+                      ? 'relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5'
+                      : 'relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-hover has-focus-visible:bg-hover'
                   }
                 >
                   <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -174,7 +217,7 @@ export function GroupCard({
                         </RecordLink>
                       )}
                     </span>
-                    <span className='flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground'>
+                    <span className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
                       {isOwn ? (
                         <span className='shrink-0 font-medium text-foreground'>
                           {t('ticketAgent.groupOwn')}
@@ -214,7 +257,8 @@ export function GroupCard({
                         render={
                           <Button
                             // Over the link that fills the row.
-                            className='relative z-10 shrink-0 text-muted-foreground'
+                            // The mark, not the button around it, ends where the column's other actions do.
+                            className='relative z-10 -mr-1 shrink-0 text-muted-foreground'
                             variant='ghost'
                             size='icon-xs'
                             disabled={busy}
@@ -244,7 +288,7 @@ export function GroupCard({
           </ul>
         ) : null}
         {unlisted > 0 && tickets.length ? (
-          <p className='text-muted-foreground'>
+          <p className='pb-1.5 text-xs text-muted-foreground'>
             {t('ticketAgent.groupUnlisted', { count: unlisted })}
           </p>
         ) : null}
