@@ -4181,12 +4181,16 @@ test('company ticket tools and drawer references apply the same record scope on 
         refs: [
           { type: 'ticket', id: visibleId },
           { type: 'ticket', id: hiddenId },
+          // Read by the run and deleted since: there for nobody.
+          { type: 'ticket', id: 'deleted-since' },
         ],
       },
     ],
   );
   expect(steps[0].refs.map((ref) => ref.id)).toEqual([visibleId]);
+  // One the viewer may not see, and one that is gone: counted apart, so nobody asks for access to what is deleted.
   expect(steps[0].hidden).toBe(1);
+  expect(steps[0].gone).toBe(1);
 });
 
 test('AI state adds at most nine database reads to drafting and marks new timeline information stale', async ({

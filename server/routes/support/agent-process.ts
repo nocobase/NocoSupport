@@ -46,7 +46,13 @@ const Step = z.object({
       contentTruncated: z.boolean().optional(),
     }),
   ),
-  hidden: z.number(),
+  hidden: z.number().meta({
+    description: 'How many more items it read that the viewer may not see.',
+  }),
+  gone: z.number().optional().meta({
+    description:
+      'How many more items it read that have been deleted since; absent when none.',
+  }),
 });
 const Process = z.object({
   id: z.string(),

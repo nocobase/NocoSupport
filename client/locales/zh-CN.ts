@@ -1080,6 +1080,8 @@ const zhCN: AppResource = {
     searched: '搜索“{{q}}”',
     hidden_one: '另有 {{count}} 项你无权查看',
     hidden_other: '另有 {{count}} 项你无权查看',
+    gone_one: '另有 {{count}} 项已被删除',
+    gone_other: '另有 {{count}} 项已被删除',
     untitled: '无标题',
     activities_one: '{{count}} 条无正文的时间线动态（如状态变更）',
     activities_other: '{{count}} 条无正文的时间线动态（如状态变更）',

@@ -40,6 +40,8 @@ export interface ProcessStep {
   readonly refs: readonly ProcessRef[];
   /** References the viewer may not see, counted only. */
   readonly hidden: number;
+  /** References deleted since they were read, counted only; absent when none. */
+  readonly gone?: number;
 }
 /** `GET tickets/:id/agentRuns/:runId` and `GET tickets/:id/assistant/executions/:executionId`. */
 export interface AgentProcess {
@@ -404,6 +406,12 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
       {step.hidden ? (
         <p className='text-xs text-muted-foreground'>
           {t('agentProcess.hidden', { count: step.hidden })}
+        </p>
+      ) : null}
+      {/* Deleted since it was read: gone for everyone, so not counted with what the viewer may not see. */}
+      {step.gone ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('agentProcess.gone', { count: step.gone })}
         </p>
       ) : null}
     </li>

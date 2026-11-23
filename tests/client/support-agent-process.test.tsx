@@ -84,6 +84,8 @@ const queuedRun = {
         },
       ],
       hidden: 2,
+      // One more it read has been deleted since.
+      gone: 1,
     },
     {
       seq: 4,
@@ -189,6 +191,8 @@ it('opens how an output came about from its source, in one click, with every ste
     within(drawer).getByText('Upload fails').closest('details'),
   ).toBeNull();
   expect(within(drawer).getByText('2 more items you cannot see')).toBeTruthy();
+  // What was deleted since is said as that, apart from what the viewer may not see.
+  expect(within(drawer).getByText('1 more item deleted since')).toBeTruthy();
   expect(within(drawer).getByText('KNOWLEDGE_UNAVAILABLE')).toBeTruthy();
   expect(within(drawer).getByText(copy.status.failed)).toBeTruthy();
   expect(

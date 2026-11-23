@@ -1140,6 +1140,8 @@ const enUS = {
     searched: 'Searched for “{{q}}”',
     hidden_one: '{{count}} more item you cannot see',
     hidden_other: '{{count}} more items you cannot see',
+    gone_one: '{{count}} more item deleted since',
+    gone_other: '{{count}} more items deleted since',
     untitled: 'Untitled',
     activities_one:
       '{{count}} timeline activity without text, such as a status change',

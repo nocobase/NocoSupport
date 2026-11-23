@@ -181,6 +181,32 @@ export async function projectTrace(
         content: typeof row.content === 'string' ? row.content : '',
       });
   }
+  // What is no longer there, told apart from what the viewer may not see: a ticket, a task or an entry deleted since
+  // the run read it is gone for everyone, and counting it as one the viewer has no access to sends them asking for
+  // access nobody can give. Only that it is gone is said, never what it was. An article is asked of the knowledge
+  // base, which answers the same for one that is gone and one that is closed to the viewer, so it stays hidden.
+  const gone = new Set<string>();
+  for (const [type, table, ids] of [
+    ['ticket', 'tickets', tickets],
+    ['task', 'tasks', tasks],
+    ['entry', 'ticketEntries', entries],
+  ] as const) {
+    const missing = ids.filter((id) => !visible.has(`${type}:${id}`));
+    if (!missing.length) continue;
+    const rows = await database
+      .connection()
+      .query.selectFrom(table)
+      .select('id')
+      .where('id', 'in', missing)
+      .execute();
+    const there = new Set(rows.map((row) => str(row.id)));
+    for (const id of missing) if (!there.has(id)) gone.add(`${type}:${id}`);
+  }
+  const unseen = (step: TraceStep, deleted: boolean): number =>
+    step.refs.filter((ref) => {
+      const key = `${ref.type}:${ref.id}`;
+      return !visible.has(key) && gone.has(key) === deleted;
+    }).length;
   return steps.map((step) => ({
     seq: step.seq,
     tool: step.tool,
@@ -205,7 +231,8 @@ export async function projectTrace(
         },
       ];
     }),
-    hidden: step.refs.filter((ref) => !visible.has(`${ref.type}:${ref.id}`))
-      .length,
+    hidden: unseen(step, false),
+    // Left out when nothing is gone, which is nearly always.
+    ...(unseen(step, true) ? { gone: unseen(step, true) } : {}),
   }));
 }
