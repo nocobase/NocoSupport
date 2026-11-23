@@ -1040,8 +1040,11 @@ export async function writeSimilarOutcome(
   const joining = ids.filter(
     (id) => !placed.has(id) && !(existing && turnedDown.get(id)?.has(existing)),
   );
-  if (!joining.length)
-    return existing && moved ? { groupId: existing, added: moved } : null;
+  if (!joining.length) {
+    if (!(existing && moved)) return null;
+    await dropSettledDoubts(connection, existing);
+    return { groupId: existing, added: moved };
+  }
   // A new group stands on two tickets: one alone reports nothing in common.
   if (!existing && joining.length < 2) return null;
   const groupId = existing ?? sortableId();
@@ -1078,7 +1081,35 @@ export async function writeSimilarOutcome(
         createdAt: now,
       })
       .execute();
+  await dropSettledDoubts(connection, groupId);
   return { groupId, added: joining.length + moved };
+}
+
+/**
+ * Drops what a look left unanswered between tickets that stand in one group by now: whether they report the same
+ * problem is settled, so nobody is asked, and it does not go on counting as waiting for an answer.
+ */
+async function dropSettledDoubts(
+  connection: DatabaseConnection,
+  groupId: string,
+): Promise<void> {
+  const members = (
+    await connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select('ticketId')
+      .where('action', '=', 'linkTask' satisfies AgentAction)
+      .where('value', '=', groupId)
+      .where('status', 'in', IN_GROUP)
+      .execute()
+  ).map((row) => str(row.ticketId));
+  if (members.length < 2) return;
+  await connection.query
+    .deleteFrom('supportAgentSuggestions')
+    .where('action', '=', 'maybeSame' satisfies AgentAction)
+    .where('status', '=', 'pending' satisfies SuggestionStatus)
+    .where('ticketId', 'in', members)
+    .where('value', 'in', members)
+    .execute();
 }
 
 /**

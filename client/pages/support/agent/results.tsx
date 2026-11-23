@@ -1,0 +1,580 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { RefreshCwIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useState } from 'react';
+import {
+  Link,
+  useParams,
+  useResolvedPath,
+  useSearchParams,
+} from 'react-router';
+
+import { DataTable } from '#components/data-table';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { RouteChildPage } from '#components/route-child-page';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { useListData } from '#hooks/use-list-data';
+
+import { PriorityBadge, TagBadge } from '../badges.js';
+import { LoadError } from '../load-error.js';
+import { TableSkeleton } from '../skeletons.js';
+import { useTicketFormat } from '../tickets/format.js';
+import type { TagRef } from '../tickets/types.js';
+import type { Priority } from '../values.js';
+import { AcceptanceFigure } from './acceptance.js';
+import {
+  type ActionStats,
+  RESULT_ACTIONS,
+  RESULT_CAPABILITIES,
+  type ResultCapability,
+} from './results-types.js';
+import { AgentRunsTable } from './runs.js';
+
+interface TicketRef {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+}
+
+interface Person {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** One group as `GET /supportAgentGroups` answers it. */
+interface GroupRow {
+  readonly id: string;
+  readonly runId: string;
+  readonly theme: string;
+  readonly reason: string;
+  readonly at: string;
+  readonly tickets: readonly (TicketRef & {
+    /** Put there by the look, put there by a person, or taken out by a person. */
+    readonly state: 'found' | 'person' | 'out';
+    readonly decidedBy: Person | null;
+    readonly decidedAt: string | null;
+  })[];
+}
+
+/** One suggestion as `GET /supportAgentAnswers` answers it. */
+interface AnswerRow {
+  readonly id: string;
+  readonly runId: string;
+  readonly action: 'addTag' | 'setPriority' | 'linkTask' | 'maybeSame';
+  readonly status: string;
+  readonly ticket: TicketRef | null;
+  readonly tag: {
+    readonly id: string;
+    readonly name: string;
+    readonly color: TagRef['color'];
+  } | null;
+  readonly priority: Priority | null;
+  readonly group: { readonly id: string; readonly theme: string } | null;
+  readonly other: TicketRef | null;
+  readonly reason: string;
+  readonly decidedBy: Person | null;
+  readonly decidedAt: string | null;
+  readonly createdAt: string;
+}
+
+interface Page<T> {
+  readonly data: T[];
+  readonly meta: { readonly total: number };
+}
+
+/** The tabs of each capability's page, the first shown when none is asked for. */
+const TABS = {
+  similar: ['groups', 'doubted', 'takenOut', 'runs'],
+  triage: ['changed', 'runs'],
+} as const satisfies Record<ResultCapability, readonly string[]>;
+
+/** The capability whose runs each page lists. */
+const RUNS = { similar: 'grouping', triage: 'triage' } as const;
+
+/** A ticket by its number and title, opening it; said to be gone when it was deleted. */
+function TicketLink({
+  ticket,
+}: {
+  readonly ticket: TicketRef | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  if (!ticket)
+    return (
+      <span className='text-muted-foreground'>{t('agentRuns.ticketGone')}</span>
+    );
+  return (
+    <Link
+      className='font-medium hover:text-primary'
+      to={`/tickets/everything/${ticket.id}`}
+    >
+      {format.number(ticket.number)} {ticket.title}
+    </Link>
+  );
+}
+
+/** A list of one of the page's endpoints, with its paging, loading and failure. */
+function PagedTable<T>({
+  path,
+  columns,
+  empty,
+}: {
+  /** The endpoint with its own filters; the paging is added here. */
+  readonly path: string;
+  readonly columns: ColumnDef<T>[];
+  readonly empty: string;
+}): ReactElement {
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+  const request = useListData<Page<T>>(
+    `${path}${path.includes('?') ? '&' : '?'}page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
+  );
+  return request.error ? (
+    <LoadError error={request.error} onRetry={request.reload} />
+  ) : request.loading ? (
+    <TableSkeleton />
+  ) : (
+    <DataTable
+      columns={columns}
+      data={request.data?.data ?? []}
+      manualPagination
+      rowCount={request.data?.meta.total ?? 0}
+      paginationState={pagination}
+      onPaginationChange={setPagination}
+      pageSizeOptions={[20, 50, 100]}
+      emptyMessage={empty}
+    />
+  );
+}
+
+/** Who answered and when, or a dash while nobody has. */
+function Answered({
+  by,
+  at,
+}: {
+  readonly by: Person | null;
+  readonly at: string | null;
+}): ReactElement {
+  const format = useTicketFormat();
+  if (!at) return <span className='text-muted-foreground'>—</span>;
+  return (
+    <div className='flex flex-col'>
+      <span>{by?.name ?? '—'}</span>
+      <span className='text-xs text-muted-foreground'>
+        {format.dateTime(at)}
+      </span>
+    </div>
+  );
+}
+
+/** Why the agent set or found it, wide enough to read as a sentence: the table scrolls before it squeezes this. */
+function Reason({ children }: { readonly children: ReactNode }): ReactElement {
+  return (
+    <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+      {children || '—'}
+    </p>
+  );
+}
+
+/** The way to how a run went, from the ticket it ran on. */
+function ProcessLink({
+  ticket,
+  runId,
+}: {
+  readonly ticket: TicketRef | null;
+  readonly runId: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!ticket) return null;
+  return (
+    <Link
+      className='text-xs whitespace-nowrap text-muted-foreground hover:text-primary'
+      to={`/tickets/everything/${ticket.id}/agent-runs/${runId}`}
+    >
+      {t('agentResults.process')}
+    </Link>
+  );
+}
+
+/** The groups found, each with every ticket in it and those taken out. */
+function Groups(): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const columns: ColumnDef<GroupRow>[] = [
+    {
+      id: 'theme',
+      header: t('agentResults.group'),
+      cell: ({ row }) => (
+        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+          <span className='font-medium'>{row.original.theme}</span>
+          <span className='text-xs text-muted-foreground'>
+            {row.original.reason}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'tickets',
+      header: t('agentResults.tickets'),
+      cell: ({ row }) => (
+        <ul className='flex w-80 flex-col gap-1 whitespace-normal'>
+          {row.original.tickets.map((ticket) => (
+            <li
+              key={ticket.id}
+              className='flex flex-wrap items-baseline gap-x-2'
+            >
+              <span
+                className={
+                  ticket.state === 'out' ? 'line-through opacity-60' : undefined
+                }
+              >
+                <TicketLink ticket={ticket} />
+              </span>
+              {ticket.state === 'found' ? null : (
+                // Who said so: the look put the others there by itself.
+                <span className='text-xs text-muted-foreground'>
+                  {t(`agentResults.states.${ticket.state}`, {
+                    name: ticket.decidedBy?.name ?? '—',
+                  })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    {
+      id: 'at',
+      header: t('agentResults.foundAt'),
+      cell: ({ row }) => (
+        <div className='flex flex-col'>
+          <span>{format.dateTime(row.original.at)}</span>
+          <ProcessLink
+            ticket={row.original.tickets[0] ?? null}
+            runId={row.original.runId}
+          />
+        </div>
+      ),
+    },
+  ];
+  return (
+    <PagedTable
+      path='supportAgentGroups'
+      columns={columns}
+      empty={t('agentResults.empty.groups')}
+    />
+  );
+}
+
+const DOUBT_TONES = {
+  pending: 'neutral',
+  accepted: 'success',
+  rejected: 'danger',
+} as const;
+
+/** What the look was not sure of, with how people answered. */
+function Doubted(): ReactElement {
+  const { t } = useTranslation();
+  const columns: ColumnDef<AnswerRow>[] = [
+    {
+      id: 'ticket',
+      header: t('agentRuns.ticket'),
+      cell: ({ row }) => (
+        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+          <TicketLink ticket={row.original.ticket} />
+          <ProcessLink
+            ticket={row.original.ticket}
+            runId={row.original.runId}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'other',
+      header: t('agentResults.other'),
+      cell: ({ row }) => (
+        <div className='w-72 whitespace-normal'>
+          <TicketLink ticket={row.original.other} />
+        </div>
+      ),
+    },
+    {
+      id: 'reason',
+      header: t('agentResults.reason'),
+      cell: ({ row }) => <Reason>{row.original.reason}</Reason>,
+    },
+    {
+      id: 'answer',
+      header: t('agentResults.answer'),
+      cell: ({ row }) => {
+        const status = row.original.status;
+        return (
+          <StatusBadge
+            tone={
+              status === 'accepted' || status === 'rejected'
+                ? DOUBT_TONES[status]
+                : DOUBT_TONES.pending
+            }
+            size='sm'
+          >
+            {t(
+              `agentResults.answers.${
+                status === 'accepted' || status === 'rejected'
+                  ? status
+                  : 'pending'
+              }`,
+            )}
+          </StatusBadge>
+        );
+      },
+    },
+    {
+      id: 'answered',
+      header: t('agentResults.answered'),
+      cell: ({ row }) => (
+        <Answered by={row.original.decidedBy} at={row.original.decidedAt} />
+      ),
+    },
+  ];
+  return (
+    <PagedTable
+      path='supportAgentAnswers?action=maybeSame'
+      columns={columns}
+      empty={t('agentResults.empty.doubted')}
+    />
+  );
+}
+
+/** The tickets a person took out of a group. */
+function TakenOut(): ReactElement {
+  const { t } = useTranslation();
+  const columns: ColumnDef<AnswerRow>[] = [
+    {
+      id: 'ticket',
+      header: t('agentRuns.ticket'),
+      cell: ({ row }) => (
+        <div className='w-72 whitespace-normal'>
+          <TicketLink ticket={row.original.ticket} />
+        </div>
+      ),
+    },
+    {
+      id: 'group',
+      header: t('agentResults.group'),
+      cell: ({ row }) => (
+        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+          <span>
+            {row.original.group?.theme ?? t('agentResults.groupGone')}
+          </span>
+          <span className='text-xs text-muted-foreground'>
+            {row.original.reason}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'answered',
+      header: t('agentResults.takenOutBy'),
+      cell: ({ row }) => (
+        <Answered by={row.original.decidedBy} at={row.original.decidedAt} />
+      ),
+    },
+  ];
+  return (
+    <PagedTable
+      path='supportAgentAnswers?action=linkTask&status=rejected'
+      columns={columns}
+      empty={t('agentResults.empty.takenOut')}
+    />
+  );
+}
+
+/** What triage set that a person took back. */
+function Changed(): ReactElement {
+  const { t } = useTranslation();
+  const columns: ColumnDef<AnswerRow>[] = [
+    {
+      id: 'ticket',
+      header: t('agentRuns.ticket'),
+      cell: ({ row }) => (
+        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+          <TicketLink ticket={row.original.ticket} />
+          <ProcessLink
+            ticket={row.original.ticket}
+            runId={row.original.runId}
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'set',
+      header: t('agentResults.set'),
+      cell: ({ row }) =>
+        row.original.priority ? (
+          <PriorityBadge priority={row.original.priority} />
+        ) : row.original.tag ? (
+          <TagBadge tag={row.original.tag} />
+        ) : (
+          <span className='text-muted-foreground'>
+            {t('agentResults.tagGone')}
+          </span>
+        ),
+    },
+    {
+      id: 'reason',
+      header: t('agentResults.reason'),
+      cell: ({ row }) => <Reason>{row.original.reason}</Reason>,
+    },
+    {
+      id: 'answered',
+      header: t('agentResults.changedBy'),
+      cell: ({ row }) => (
+        <Answered by={row.original.decidedBy} at={row.original.decidedAt} />
+      ),
+    },
+  ];
+  return (
+    <PagedTable
+      path='supportAgentAnswers?action=addTag,setPriority&status=rejected'
+      columns={columns}
+      empty={t('agentResults.empty.changed')}
+    />
+  );
+}
+
+/**
+ * Route `/agent-settings/results/:capability`: one capability's figures taken apart, opened from its rows of the
+ * acceptance table. It covers Agent settings, whose form keeps what was typed. At its head the same figures; under
+ * them, tab by tab, what they are made of: what the agent found or set, what people took back or answered, and its
+ * runs. It is where someone reads how the agent did and picks what to make an eval case of; it changes nothing.
+ * Read with the Agent settings' `read`, as its endpoints check.
+ */
+export default function AgentResultsPage(): ReactElement {
+  const { t } = useTranslation();
+  const params = useParams();
+  const capability = (RESULT_CAPABILITIES as readonly string[]).includes(
+    params.capability ?? '',
+  )
+    ? (params.capability as ResultCapability)
+    : null;
+  const settings = useResolvedPath('../..', { relative: 'path' }).pathname;
+  const title = capability
+    ? t(`agentResults.capabilities.${capability}.title`)
+    : t('agentResults.title');
+  usePageBreadcrumb([
+    { label: t('navigation.agentSettings'), to: settings },
+    { label: title },
+  ]);
+  const [search, setSearch] = useSearchParams();
+  const [reloadKey, setReloadKey] = useState(0);
+  const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
+  if (!capability)
+    return (
+      <RouteChildPage>
+        <PageContainer>
+          <PageHeader title={title} />
+          <p className='text-sm text-muted-foreground'>
+            {t('agentResults.unknown')}
+          </p>
+        </PageContainer>
+      </RouteChildPage>
+    );
+  const tabs: readonly string[] = TABS[capability];
+  const asked = search.get('tab') ?? '';
+  const tab = tabs.includes(asked) ? asked : tabs[0];
+  const rows = RESULT_ACTIONS[capability].flatMap((action) => {
+    const row = stats.data?.data.find((one) => one.action === action);
+    return row ? [row] : [];
+  });
+  return (
+    <RouteChildPage>
+      <PageContainer>
+        <PageHeader
+          title={title}
+          description={t(`agentResults.capabilities.${capability}.description`)}
+          actions={
+            <Button
+              variant='outline'
+              onClick={() => {
+                stats.reload();
+                setReloadKey((key) => key + 1);
+              }}
+            >
+              <RefreshCwIcon data-icon='inline-start' />
+              {t('agentRuns.refresh')}
+            </Button>
+          }
+        />
+        <div className='flex flex-col gap-6'>
+          {stats.error ? (
+            <LoadError error={stats.error} onRetry={stats.reload} />
+          ) : (
+            <dl className='flex flex-col divide-y rounded-lg border text-sm'>
+              {rows.map((row) => (
+                <div
+                  key={row.action}
+                  className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2'
+                >
+                  <dt>{t(`agentSettings.actions.${row.action}`)}</dt>
+                  <dd className='text-muted-foreground tabular-nums sm:text-right'>
+                    <AcceptanceFigure
+                      row={row}
+                      doubts={
+                        row.action === 'linkTask'
+                          ? stats.data?.data.find(
+                              (one) => one.action === 'maybeSame',
+                            )
+                          : undefined
+                      }
+                    />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <Tabs
+            value={tab}
+            onValueChange={(next) =>
+              setSearch(
+                (current) => {
+                  const params = new URLSearchParams(current);
+                  params.set('tab', String(next));
+                  return params;
+                },
+                { replace: true },
+              )
+            }
+          >
+            {/* Several tabs scroll sideways on a narrow screen instead of widening the page. */}
+            <div className='overflow-x-auto'>
+              <TabsList variant='line' aria-label={title}>
+                {tabs.map((one) => (
+                  <TabsTrigger key={one} value={one}>
+                    {t(`agentResults.tabs.${one}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+            {/* Another key asks each list again when the page is refreshed. */}
+            <TabsContent value={tab} key={`${tab}:${reloadKey}`}>
+              {tab === 'groups' ? (
+                <Groups />
+              ) : tab === 'doubted' ? (
+                <Doubted />
+              ) : tab === 'takenOut' ? (
+                <TakenOut />
+              ) : tab === 'changed' ? (
+                <Changed />
+              ) : (
+                <AgentRunsTable capability={RUNS[capability]} />
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+      </PageContainer>
+    </RouteChildPage>
+  );
+}

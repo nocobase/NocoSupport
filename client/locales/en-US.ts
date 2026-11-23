@@ -1251,9 +1251,10 @@ const enUS = {
     groupedRate: '{{percent}}% kept',
     grouped:
       '{{total}} grouped, {{held}} kept, {{rejected}} marked not the same problem',
-    doubtedRate: '{{percent}}% were the same problem',
-    doubted:
-      '{{total}} answered, {{same}} the same problem, {{apart}} not, {{pending}} not answered yet',
+    doubts_one:
+      '{{count}} more it was not sure of: {{same}} the same problem, {{apart}} not, {{pending}} not answered',
+    doubts_other:
+      '{{count}} more it was not sure of: {{same}} the same problem, {{apart}} not, {{pending}} not answered',
     trust: {
       met: 'The figures are there: the customer agent may send directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
@@ -1280,7 +1281,6 @@ const enUS = {
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
       linkTask: 'Same-problem grouping',
-      maybeSame: 'Possibly related tickets',
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
     },
@@ -1675,6 +1675,57 @@ const enUS = {
       tone: 'Tone',
     },
   },
+  agentResults: {
+    title: 'Agent results',
+    unknown: 'There is no such page of results.',
+    process: 'View process',
+    group: 'Group',
+    tickets: 'Tickets',
+    foundAt: 'Found',
+    other: 'Possibly related ticket',
+    reason: 'Reason',
+    answer: 'Answer',
+    answered: 'Answered by',
+    takenOutBy: 'Taken out by',
+    changedBy: 'Changed by',
+    set: 'Set by triage',
+    groupGone: 'The group no longer exists',
+    tagGone: 'Tag deleted',
+    states: {
+      person: 'put in by {{name}}',
+      out: 'taken out by {{name}}',
+    },
+    answers: {
+      pending: 'Not answered yet',
+      accepted: 'Same problem',
+      rejected: 'Not the same problem',
+    },
+    tabs: {
+      groups: 'Groups',
+      doubted: 'Possibly related',
+      takenOut: 'Taken out',
+      changed: 'Changed by a person',
+      runs: 'Runs',
+    },
+    empty: {
+      groups: 'No tickets have been found to report one problem yet.',
+      doubted: 'The look has not been unsure of anything yet.',
+      takenOut: 'No ticket has been taken out of a group yet.',
+      changed: 'Nobody has changed a tag or a priority triage set yet.',
+    },
+    capabilities: {
+      similar: {
+        title: 'Same-problem grouping',
+        description:
+          'Everything the look for the same problem did: the groups it made, the tickets taken out, what it was not sure of and how people answered. What was taken out or answered is what to adjust the rules and add eval cases from.',
+      },
+      triage: {
+        title: 'Triage',
+        description:
+          'Which of the tags and priorities triage set a person changed, and every run of triage. What was changed is what to adjust the rules and add eval cases from.',
+      },
+    },
+  },
   agentRuns: {
     title: 'Runs',
     description:
@@ -1695,6 +1746,9 @@ const enUS = {
     group_one: '{{theme}} ({{count}} ticket)',
     group_other: '{{theme}} ({{count}} tickets)',
     noGroups: 'No shared problem found',
+    leftGroup: 'Its group was not found again, so the ticket was taken out',
+    doubted_one: 'Not sure about {{count}} ticket',
+    doubted_other: 'Not sure about {{count}} tickets',
     translation: {
       language: 'Written in {{language}}',
       noWords: 'No words of the customer’s own',

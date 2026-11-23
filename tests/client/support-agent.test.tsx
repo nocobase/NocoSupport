@@ -137,8 +137,17 @@ function settingsApi(
             expired: 2,
             sent: 0,
           },
-          // What the look for the same problem was not sure of: people said three were the same problem and one
-          // was not, and two wait.
+          // The look for the same problem grouped four tickets and one was taken out; of what it was not sure of,
+          // people said three were the same problem and one was not, and two wait.
+          {
+            action: 'linkTask',
+            pending: 0,
+            accepted: 3,
+            edited: 0,
+            rejected: 1,
+            expired: 0,
+            sent: 0,
+          },
           {
             action: 'maybeSame',
             pending: 2,
@@ -427,13 +436,27 @@ it('shows what triage set by how much of it a person left alone, and what waits 
   expect(
     screen.getByText('50% · 2 accepted, 1 edited, 1 rejected'),
   ).toBeTruthy();
-  // What the look doubted is counted by how people answered: the share that was the same problem after all tells
-  // how much a look that groups only what it is sure of leaves out.
+  // The look for the same problem is one row: what it grouped, and under it what it was not sure of, by how people
+  // answered. What it doubted has no row of its own.
+  const look = screen
+    .getByRole('link', { name: copy.actions.linkTask })
+    .closest('div')!;
   expect(
-    screen.getByText(
-      '75% were the same problem · 4 answered, 3 the same problem, 1 not, 2 not answered yet',
+    within(look).getByText(
+      '75% kept · 4 grouped, 3 kept, 1 marked not the same problem',
+      { exact: false },
     ),
   ).toBeTruthy();
+  expect(
+    within(look).getByText(
+      '6 more it was not sure of: 3 the same problem, 1 not, 2 not answered',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: copy.actions.linkTask })
+      .getAttribute('href'),
+  ).toContain('results/similar');
 });
 
 it('offers sending directly only once the figures meet the bar, and says how far they are', async () => {

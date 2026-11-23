@@ -838,6 +838,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.agentSettings', icon: Bot },
         componentLoader: () => import('./pages/support/agent/index.js'),
+        children: [
+          {
+            // One capability's figures taken apart, covering the settings: what it found or set, what people took
+            // back or answered, and its runs. Opened from its rows of the acceptance table; read as the settings are,
+            // which its endpoints check.
+            name: 'agentResults',
+            path: 'results/:capability',
+            authz: 'skip',
+            breadcrumb: { title: 'agentResults.title' },
+            componentLoader: () => import('./pages/support/agent/results.js'),
+          },
+        ],
       },
       {
         // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.

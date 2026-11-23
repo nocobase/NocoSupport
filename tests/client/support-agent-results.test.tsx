@@ -1,0 +1,313 @@
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import AgentResultsPage from '../../client/pages/support/agent/results.js';
+import { renderSupport, type Grants } from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const copy = enUS.agentResults;
+const runs = enUS.agentRuns;
+const reader: Grants = { 'settings:support.agent': ['read'] };
+
+const figures = (action: string, values: Record<string, number>) => ({
+  action,
+  pending: 0,
+  accepted: 0,
+  edited: 0,
+  rejected: 0,
+  expired: 0,
+  sent: 0,
+  ...values,
+});
+const stats = [
+  figures('addTag', { rejected: 1, sent: 3 }),
+  figures('setPriority', {}),
+  figures('linkTask', { accepted: 3, rejected: 1 }),
+  figures('maybeSame', { pending: 2, accepted: 3, rejected: 1 }),
+];
+const person = { id: 'u-1', name: 'Wang Siqi' };
+const groups = [
+  {
+    id: 'g-1',
+    runId: 'run-1',
+    theme: 'Export times out',
+    reason: 'All spin, then fail with a timeout.',
+    at: '2026-11-21T08:00:00.000Z',
+    tickets: [
+      {
+        id: 't-3',
+        number: 3,
+        title: 'Report spins',
+        state: 'found',
+        decidedBy: null,
+        decidedAt: null,
+      },
+      {
+        id: 't-6',
+        number: 6,
+        title: 'Export keeps turning',
+        state: 'person',
+        decidedBy: person,
+        decidedAt: '2026-11-22T08:00:00.000Z',
+      },
+      {
+        id: 't-2',
+        number: 2,
+        title: 'Login page spins',
+        state: 'out',
+        decidedBy: person,
+        decidedAt: '2026-11-22T09:00:00.000Z',
+      },
+    ],
+  },
+];
+const answer = (overrides: Record<string, unknown>) => ({
+  id: 's-1',
+  runId: 'run-2',
+  action: 'maybeSame',
+  status: 'pending',
+  ticket: { id: 't-9', number: 9, title: 'CSV headers garbled' },
+  tag: null,
+  priority: null,
+  group: null,
+  other: null,
+  reason: '',
+  decidedBy: null,
+  decidedAt: null,
+  createdAt: '2026-11-23T08:00:00.000Z',
+  ...overrides,
+});
+const run = {
+  id: 'run-9',
+  capability: 'grouping',
+  status: 'succeeded',
+  ticket: { id: 't-9', number: 9, title: 'CSV headers garbled' },
+  authorizedBy: person,
+  skillVersion: 'v9',
+  failureCode: null,
+  result: { groups: [], proposed: 0, doubted: 1, left: true },
+  createdAt: '2026-11-23T08:00:00.000Z',
+};
+
+/** The page's reads, each list by its own query. */
+function resultsApi() {
+  return vi.fn((call: ApiCall) => {
+    const path = call.path;
+    const query = (call.query ?? {}) as Record<string, string>;
+    if (path === 'supportAgentStats') return { data: stats };
+    if (path === 'supportAgentGroups')
+      return { data: groups, meta: { total: 1 } };
+    if (path === 'supportAgentRuns')
+      return {
+        data: [{ ...run, capability: query.capability }],
+        meta: { total: 1 },
+      };
+    if (path === 'supportAgentAnswers') {
+      const action = query.action;
+      if (action === 'maybeSame')
+        return {
+          data: [
+            answer({
+              status: 'accepted',
+              other: { id: 't-7', number: 7, title: 'Excel headers garbled' },
+              reason: 'Another file format.',
+              decidedBy: person,
+              decidedAt: '2026-11-23T09:00:00.000Z',
+            }),
+            answer({
+              id: 's-2',
+              other: { id: 't-8', number: 8, title: 'Import preview blank' },
+              reason: 'Comes and goes.',
+            }),
+          ],
+          meta: { total: 2 },
+        };
+      if (action === 'linkTask')
+        return {
+          data: [
+            answer({
+              id: 's-3',
+              action: 'linkTask',
+              status: query.status,
+              ticket: { id: 't-2', number: 2, title: 'Login page spins' },
+              group: { id: 'g-1', theme: 'Export times out' },
+              reason: 'All spin, then fail with a timeout.',
+              decidedBy: person,
+              decidedAt: '2026-11-22T09:00:00.000Z',
+            }),
+          ],
+          meta: { total: 1 },
+        };
+      return {
+        data: [
+          answer({
+            id: 's-4',
+            action: 'addTag',
+            status: 'rejected',
+            tag: { id: 'tag-1', name: 'Billing', color: 'blue' },
+            reason: 'Mentions an invoice.',
+            decidedBy: person,
+            decidedAt: '2026-11-22T10:00:00.000Z',
+          }),
+          answer({
+            id: 's-5',
+            action: 'setPriority',
+            status: 'rejected',
+            priority: 'urgent',
+            reason: 'Says production is down.',
+            decidedBy: person,
+            decidedAt: '2026-11-22T11:00:00.000Z',
+          }),
+        ],
+        meta: { total: 2 },
+      };
+    }
+    throw new Error(`Unexpected call: ${call.path}`);
+  });
+}
+
+const render = (api: ReturnType<typeof resultsApi>, route: string) =>
+  renderSupport(
+    <Routes>
+      <Route path='/agent-settings' element={<p>settings</p>} />
+      <Route
+        path='/agent-settings/results/:capability'
+        element={<AgentResultsPage />}
+      />
+    </Routes>,
+    { api, grants: reader, route },
+  );
+
+/** Whether a list was asked for with these filters. */
+const asked = (
+  api: ReturnType<typeof resultsApi>,
+  path: string,
+  query: Record<string, string> = {},
+) =>
+  api.mock.calls.some(
+    ([call]) =>
+      call.path === path &&
+      Object.entries(query).every(
+        ([key, value]) =>
+          (call.query as Record<string, unknown> | undefined)?.[key] === value,
+      ),
+  );
+
+it('takes the look for the same problem apart: its figures, its groups with who put a ticket in or took it out, what it doubted with the answers, what was taken out, and its runs', async () => {
+  const api = resultsApi();
+  render(api, '/agent-settings/results/similar');
+  expect(
+    await screen.findByRole('heading', {
+      name: copy.capabilities.similar.title,
+    }),
+  ).toBeTruthy();
+  // The same sentences as the acceptance table: the one row this page is about, with what the look doubted under it.
+  expect(
+    await screen.findByText(
+      '75% kept · 4 grouped, 3 kept, 1 marked not the same problem',
+      { exact: false },
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      '6 more it was not sure of: 3 the same problem, 1 not, 2 not answered',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(enUS.agentSettings.actions.addTag)).toBeNull();
+
+  // The groups first: every ticket, a link to it, and who said so where a person did.
+  const tabs = within(
+    screen.getByRole('tablist', { name: copy.capabilities.similar.title }),
+  );
+  expect(
+    tabs
+      .getByRole('tab', { name: copy.tabs.groups })
+      .getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(await screen.findByText('Export times out')).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: /Report spins/u }).getAttribute('href'),
+  ).toContain('/tickets/everything/t-3');
+  expect(
+    screen.getByText(copy.states.person.replace('{{name}}', person.name)),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(copy.states.out.replace('{{name}}', person.name)),
+  ).toBeTruthy();
+
+  // What it doubted, each with the other ticket, why, and the answer or that there is none yet.
+  const user = userEvent.setup();
+  await user.click(tabs.getByRole('tab', { name: copy.tabs.doubted }));
+  expect(await screen.findByText('Another file format.')).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: /Excel headers garbled/u }),
+  ).toBeTruthy();
+  expect(screen.getByText(copy.answers.accepted)).toBeTruthy();
+  expect(screen.getByText(copy.answers.pending)).toBeTruthy();
+  expect(asked(api, 'supportAgentAnswers', { action: 'maybeSame' })).toBe(true);
+
+  // What a person took out of a group, with the group it left.
+  await user.click(tabs.getByRole('tab', { name: copy.tabs.takenOut }));
+  expect(
+    await screen.findByRole('link', { name: /Login page spins/u }),
+  ).toBeTruthy();
+  expect(
+    asked(api, 'supportAgentAnswers', {
+      action: 'linkTask',
+      status: 'rejected',
+    }),
+  ).toBe(true);
+
+  // Its runs alone, with what a look did besides grouping.
+  await user.click(tabs.getByRole('tab', { name: copy.tabs.runs }));
+  expect(await screen.findByText(runs.leftGroup)).toBeTruthy();
+  expect(
+    screen.getByText(runs.doubted_one.replace('{{count}}', '1')),
+  ).toBeTruthy();
+  expect(asked(api, 'supportAgentRuns', { capability: 'grouping' })).toBe(true);
+});
+
+it('takes triage apart: how much of what it set stayed, what a person changed, and its runs; a tab asked for by the address opens on it', async () => {
+  const api = resultsApi();
+  render(api, '/agent-settings/results/triage');
+  expect(
+    await screen.findByRole('heading', {
+      name: copy.capabilities.triage.title,
+    }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText('75% kept · 4 set, 3 kept, 1 changed by a person'),
+  ).toBeTruthy();
+  // What triage set and a person took back: the tag or the priority, why it was set, and who changed it.
+  expect(await screen.findByText('Billing')).toBeTruthy();
+  expect(screen.getByText('Mentions an invoice.')).toBeTruthy();
+  expect(screen.getByText('Says production is down.')).toBeTruthy();
+  expect(screen.getAllByText(person.name).length).toBe(2);
+  expect(
+    asked(api, 'supportAgentAnswers', {
+      action: 'addTag,setPriority',
+      status: 'rejected',
+    }),
+  ).toBe(true);
+  expect(screen.queryByRole('tab', { name: copy.tabs.groups })).toBeNull();
+  cleanup();
+
+  const direct = resultsApi();
+  render(direct, '/agent-settings/results/triage?tab=runs');
+  await waitFor(() =>
+    expect(asked(direct, 'supportAgentRuns', { capability: 'triage' })).toBe(
+      true,
+    ),
+  );
+  expect(asked(direct, 'supportAgentAnswers')).toBe(false);
+});
+
+it('says there is no such page for a capability it does not take apart', async () => {
+  render(resultsApi(), '/agent-settings/results/nothing');
+  expect(await screen.findByText(copy.unknown)).toBeTruthy();
+});

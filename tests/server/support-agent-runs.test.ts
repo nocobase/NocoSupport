@@ -18,6 +18,7 @@ import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js'
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   leaveUnfoundGroup,
+  writeMaybeSame,
   writeSimilarOutcome,
 } from '../../server/support/agent-runs.js';
 import {
@@ -2625,6 +2626,103 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect((await insightsOf(agent, sixthTicket)).groups).toMatchObject([
     { others: 2 },
   ]);
+
+  // The page of what the look did reads it one by one, with the Agent settings' `read`: its runs alone, the groups
+  // with every ticket and who put it in or took it out, and what was doubted or taken out with how people answered.
+  for (const path of [
+    '/supportAgentRuns?capability=grouping',
+    '/supportAgentGroups',
+    '/supportAgentAnswers?action=maybeSame',
+  ]) {
+    expect((await request(path)).status).toBe(401);
+    expect((await send(agent, 'GET', path)).status).toBe(403);
+  }
+  const runsOfLook = await send(
+    lead,
+    'GET',
+    '/supportAgentRuns?capability=grouping&pageSize=100',
+  );
+  expect(runsOfLook.status).toBe(200);
+  expect(runsOfLook.body.data.length).toBeGreaterThan(0);
+  expect(
+    new Set(runsOfLook.body.data.map((run: Body) => run.capability)),
+  ).toEqual(new Set(['grouping']));
+  // A look that doubted says so in the list, and so does one that grouped.
+  expect(
+    runsOfLook.body.data.find(
+      (run: Body) => run.ticket?.id === sixthTicket && run.result?.doubted,
+    ),
+  ).toMatchObject({ result: { groups: [], doubted: 1 } });
+  expect(
+    (await send(lead, 'GET', '/supportAgentRuns?capability=nothing')).status,
+  ).toBe(400);
+
+  const groupList = await send(lead, 'GET', '/supportAgentGroups');
+  expect(groupList.status).toBe(200);
+  const standingGroup = groupList.body.data.find((group: Body) =>
+    group.tickets.some((ticket: Body) => ticket.id === sixthTicket),
+  );
+  // The third and fourth as the look found them, the sixth as its owner put it there, the second as taken out.
+  expect(
+    Object.fromEntries(
+      standingGroup.tickets.map((ticket: Body) => [ticket.id, ticket.state]),
+    ),
+  ).toMatchObject({
+    [thirdTicket]: 'found',
+    [fourthTicket]: 'found',
+    [sixthTicket]: 'person',
+    [secondTicket]: 'out',
+  });
+  expect(
+    standingGroup.tickets.find((ticket: Body) => ticket.id === sixthTicket),
+  ).toMatchObject({
+    decidedBy: { id: agent.user.id },
+    decidedAt: expect.any(String),
+  });
+  expect(groupList.body.meta.total).toBeGreaterThanOrEqual(
+    groupList.body.data.length,
+  );
+
+  const doubts = await send(
+    lead,
+    'GET',
+    '/supportAgentAnswers?action=maybeSame&pageSize=100',
+  );
+  expect(doubts.status).toBe(200);
+  expect(
+    doubts.body.data.find((row: Body) => row.ticket?.id === sixthTicket),
+  ).toMatchObject({
+    action: 'maybeSame',
+    status: 'accepted',
+    other: { id: fourthTicket },
+    reason: '都是导出时一直转圈，但没有说报什么错。',
+    decidedBy: { id: agent.user.id },
+  });
+  expect(
+    doubts.body.data.find((row: Body) => row.ticket?.id === fifthTicket),
+  ).toMatchObject({ status: 'rejected', other: { id: thirdTicket } });
+  // What was taken out of a group, with the group it was taken out of and who did.
+  const takenOut = await send(
+    lead,
+    'GET',
+    '/supportAgentAnswers?action=linkTask&status=rejected&pageSize=100',
+  );
+  expect(
+    takenOut.body.data.find((row: Body) => row.ticket?.id === secondTicket),
+  ).toMatchObject({
+    action: 'linkTask',
+    status: 'rejected',
+    group: { id: standingGroup.id, theme: standingGroup.theme },
+    decidedBy: { id: agent.user.id },
+  });
+  expect(
+    takenOut.body.data.every((row: Body) => row.status === 'rejected'),
+  ).toBe(true);
+  // Only the actions a page lists one by one, and one is required.
+  expect(
+    (await send(lead, 'GET', '/supportAgentAnswers?action=draftReply')).status,
+  ).toBe(400);
+  expect((await send(lead, 'GET', '/supportAgentAnswers')).status).toBe(400);
 });
 
 test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({
@@ -3062,6 +3160,34 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   expect(await leaveUnfoundGroup(connection, q, [r], [])).toBe(true);
   expect((await groupsOfTickets([q, r])).size).toBe(0);
   expect(await groupExists(three.groupId)).toBe(false);
+  // What a look left unanswered between two tickets goes once they stand in one group: it is settled, and does not
+  // go on counting as waiting for an answer. What a person answered stays.
+  const [x, y, z] = [await newTicket(), await newTicket(), await newTicket()];
+  const doubtsOf = async (ticket: string) =>
+    connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select(['value', 'status'])
+      .where('action', '=', 'maybeSame')
+      .where('ticketId', '=', ticket)
+      .orderBy('value')
+      .execute();
+  expect(
+    await writeMaybeSame(connection, run(), x, [y, z], '也许。', new Date()),
+  ).toBe(2);
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'rejected' })
+    .where('action', '=', 'maybeSame')
+    .where('ticketId', '=', x)
+    .where('value', '=', z)
+    .execute();
+  await writeSimilarOutcome(connection, run(), y, found([x]), new Date());
+  expect(await doubtsOf(x)).toEqual([{ value: z, status: 'rejected' }]);
+  // And the next look does not ask again about a ticket of its own group, or one a person answered for.
+  expect(
+    await writeMaybeSame(connection, run(), x, [y, z], '也许。', new Date()),
+  ).toBe(0);
+
   // Unless a person took a ticket out of it: that is remembered, so the one left keeps its place and the group.
   const [u, v, w] = [await newTicket(), await newTicket(), await newTicket()];
   const kept = (await writeSimilarOutcome(

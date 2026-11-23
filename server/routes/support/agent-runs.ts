@@ -176,6 +176,11 @@ const AgentRun = z
               'For a grouping, the problem it found the ticket to share, with how many tickets report it; none when no other ticket does. `proposed` tickets joined the group.',
           }),
         proposed: z.number().int().optional(),
+        doubted: z.number().int().optional().meta({
+          description:
+            'For one ticket’s look for the same problem, how many tickets it was not sure of; `left` when it took the ticket out of a group it no longer found.',
+        }),
+        left: z.boolean().optional(),
         themes: z
           .array(z.object({ theme: z.string(), tickets: z.number().int() }))
           .optional()
@@ -841,7 +846,7 @@ export function agentRunRoutes(
       tags,
       summary: 'List what the agents did',
       operationId: 'listSupportAgentRuns',
-      description: `Newest first. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Newest first, of every capability or of one. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentRun),
         ...apiErrorResponses,
@@ -853,13 +858,24 @@ export function agentRunRoutes(
         page: Page,
         pageSize: PageSize,
         status: z.enum(AGENT_RUN_STATUSES).optional(),
+        capability: z.enum(AGENT_CAPABILITIES).optional().meta({
+          description: 'Only the runs of one capability, for its own page.',
+        }),
       }),
     ),
     async (c) => {
-      const { page, pageSize, status } = c.req.valid('query');
+      const { page, pageSize, status, capability } = c.req.valid('query');
       const repository = root().repository('supportAgentRuns');
       // Left out rather than empty, which a repository refuses.
-      const where = status ? { filter: { status } } : {};
+      const where =
+        status || capability
+          ? {
+              filter: {
+                ...(status ? { status } : {}),
+                ...(capability ? { capability } : {}),
+              },
+            }
+          : {};
       const total = await repository.count(where);
       const rows = await repository.findMany({
         ...where,
@@ -935,6 +951,17 @@ export function agentRunRoutes(
                   ]
                 : [],
             proposed: Number(result.added ?? 0),
+            // What it did besides: how many tickets it was not sure of, and whether it took the ticket out of the
+            // group it no longer found.
+            ...(Array.isArray(
+              (result.unsure as { tickets?: unknown } | undefined)?.tickets,
+            )
+              ? {
+                  doubted: (result.unsure as { tickets: unknown[] }).tickets
+                    .length,
+                }
+              : {}),
+            ...(result.left === true ? { left: true } : {}),
           };
         if (Array.isArray(result.groups))
           return {
@@ -1104,6 +1131,287 @@ export function agentRunRoutes(
         }
       }
       return c.json({ data });
+    },
+  );
+
+  const GroupTicketState = ['found', 'person', 'out'] as const;
+  const AgentGroupRow = z
+    .object({
+      id: z.string(),
+      runId: z.string(),
+      theme: z.string(),
+      reason: z.string(),
+      at: z.iso.datetime(),
+      tickets: z.array(
+        z.object({
+          id: z.string(),
+          number: z.number(),
+          title: z.string(),
+          state: z.enum(GroupTicketState).meta({
+            description:
+              'How it stands in the group: put there by the look (`found`), put there by a person who said a doubted ticket is the same problem (`person`), or taken out by a person (`out`).',
+          }),
+          decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+          decidedAt: z.iso.datetime().nullable(),
+        }),
+      ),
+    })
+    .meta({ ref: 'SupportAgentGroup' });
+
+  routes.get(
+    '/supportAgentGroups',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List the groups of tickets found to report one problem',
+      operationId: 'listSupportAgentGroups',
+      description: `Newest first, each with every ticket that stands in it or was taken out of it, and by whom. For the page of what the look for the same problem did. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': listResponse(AgentGroupRow),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    async (c) => {
+      const { page, pageSize } = c.req.valid('query');
+      const repository = root().repository('supportAgentGroups');
+      const total = await repository.count({});
+      const groups = await repository.findMany({
+        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      });
+      const places = groups.length
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select(['ticketId', 'value', 'status', 'decidedById', 'decidedAt'])
+            .where('action', '=', 'linkTask')
+            .where('status', 'in', [...IN_GROUP, 'rejected'])
+            .where(
+              'value',
+              'in',
+              groups.map((group) => str(group.id)),
+            )
+            .orderBy('id')
+            .execute()
+        : [];
+      const [tickets, people] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          places.map((place) => str(place.ticketId)),
+        ),
+        userNames(
+          root(),
+          places.map((place) => str(place.decidedById)).filter(Boolean),
+        ),
+      ]);
+      return c.json({
+        data: groups.map((group) => ({
+          id: str(group.id),
+          runId: str(group.runId),
+          theme: str(group.theme),
+          reason: str(group.reason),
+          at: toDate(group.createdAt)!.toISOString(),
+          tickets: places
+            .filter((place) => place.value === group.id)
+            .flatMap((place) => {
+              // A ticket deleted since is no longer anything to show.
+              const ticket = tickets.get(str(place.ticketId));
+              if (!ticket) return [];
+              const state: (typeof GroupTicketState)[number] =
+                place.status === 'rejected'
+                  ? 'out'
+                  : place.status === 'accepted'
+                    ? 'person'
+                    : 'found';
+              return [
+                {
+                  id: str(ticket.id),
+                  number: Number(ticket.number),
+                  title: str(ticket.title),
+                  state,
+                  decidedBy: people.get(str(place.decidedById)) ?? null,
+                  decidedAt: toDate(place.decidedAt)?.toISOString() ?? null,
+                },
+              ];
+            })
+            .sort((a, b) => a.number - b.number),
+        })),
+        meta: { total, page, pageSize },
+      });
+    },
+  );
+
+  /** The actions whose answers a capability's page lists one by one. */
+  const ANSWERED_ACTIONS = [
+    'addTag',
+    'setPriority',
+    'linkTask',
+    'maybeSame',
+  ] as const satisfies readonly (typeof AGENT_ACTIONS)[number][];
+  const TicketRef = z.object({
+    id: z.string(),
+    number: z.number(),
+    title: z.string(),
+  });
+  const AgentAnswer = z
+    .object({
+      id: z.string(),
+      runId: z.string(),
+      action: z.enum(ANSWERED_ACTIONS),
+      status: z.enum(SUGGESTION_STATUSES),
+      ticket: TicketRef.nullable(),
+      tag: TagView.nullable().meta({
+        description: 'For `addTag`, the tag triage set; null once deleted.',
+      }),
+      priority: z.enum(PRIORITIES).nullable().meta({
+        description: 'For `setPriority`, the priority triage set.',
+      }),
+      group: z.object({ id: z.string(), theme: z.string() }).nullable().meta({
+        description: 'For `linkTask`, the group the ticket was put in.',
+      }),
+      other: TicketRef.nullable().meta({
+        description:
+          'For `maybeSame`, the ticket the look was not sure reports the same problem.',
+      }),
+      reason: z.string(),
+      decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+      decidedAt: z.iso.datetime().nullable(),
+      createdAt: z.iso.datetime(),
+    })
+    .meta({ ref: 'SupportAgentAnswer' });
+
+  routes.get(
+    '/supportAgentAnswers',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: 'List what the agents set or found, with how people answered',
+      operationId: 'listSupportAgentAnswers',
+      description: `One action’s suggestions, newest first, each with its ticket, what it set or found, why, and who answered it when: what a person took back of what triage set (\`addTag\`, \`setPriority\` with \`status=rejected\`), the tickets taken out of a group (\`linkTask\` with \`status=rejected\`), and the tickets a look was not sure of with their answers (\`maybeSame\`). The figures of \`supportAgentStats\` one by one, for choosing what to make an eval case of. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': listResponse(AgentAnswer),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator(
+      'query',
+      z.object({
+        page: Page,
+        pageSize: PageSize,
+        action: z
+          .string()
+          .transform((value) => value.split(',').filter(Boolean))
+          .pipe(z.array(z.enum(ANSWERED_ACTIONS)).min(1))
+          .meta({ description: 'One action, or several joined by commas.' }),
+        status: z.enum(SUGGESTION_STATUSES).optional(),
+      }),
+    ),
+    async (c) => {
+      const { page, pageSize, action, status } = c.req.valid('query');
+      const base = () => {
+        const query = root()
+          .query.selectFrom('supportAgentSuggestions')
+          .where('action', 'in', action);
+        return status ? query.where('status', '=', status) : query;
+      };
+      const counted = await base()
+        .select((eb) => [eb.fn.countAll<number>().as('total')])
+        .executeTakeFirst();
+      const total = Number(counted?.total ?? 0);
+      const listed = base().select([
+        'id',
+        'runId',
+        'ticketId',
+        'action',
+        'value',
+        'reason',
+        'status',
+        'decidedById',
+        'decidedAt',
+        'createdAt',
+      ]);
+      // Of one status that people give, by when they gave it; otherwise by when it was found, since what nobody
+      // answered has no such time and databases place those differently.
+      const rows = await (
+        status === 'rejected' || status === 'accepted' || status === 'edited'
+          ? listed.orderBy('decidedAt', 'desc').orderBy('id', 'desc')
+          : listed.orderBy('id', 'desc')
+      )
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute();
+      const valuesOf = (wanted: (typeof ANSWERED_ACTIONS)[number]) =>
+        rows
+          .filter((row) => row.action === wanted)
+          .map((row) => str(row.value));
+      const [tickets, people, tagRows, groups] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          [...rows.map((row) => str(row.ticketId)), ...valuesOf('maybeSame')],
+        ),
+        userNames(
+          root(),
+          rows.map((row) => str(row.decidedById)).filter(Boolean),
+        ),
+        byIds(root(), 'tags', ['id', 'name', 'color'], valuesOf('addTag')),
+        byIds(
+          root(),
+          'supportAgentGroups',
+          ['id', 'theme'],
+          valuesOf('linkTask'),
+        ),
+      ]);
+      const ticketOf = (id: unknown) => {
+        const ticket = tickets.get(str(id));
+        return ticket
+          ? {
+              id: str(ticket.id),
+              number: Number(ticket.number),
+              title: str(ticket.title),
+            }
+          : null;
+      };
+      return c.json({
+        data: rows.map((row) => {
+          const tag =
+            row.action === 'addTag' ? tagRows.get(str(row.value)) : null;
+          const group =
+            row.action === 'linkTask' ? groups.get(str(row.value)) : null;
+          return {
+            id: str(row.id),
+            runId: str(row.runId),
+            action: row.action as (typeof ANSWERED_ACTIONS)[number],
+            status: row.status as SuggestionStatus,
+            ticket: ticketOf(row.ticketId),
+            tag: tag
+              ? { id: str(tag.id), name: str(tag.name), color: str(tag.color) }
+              : null,
+            priority:
+              row.action === 'setPriority' &&
+              (PRIORITIES as readonly string[]).includes(str(row.value))
+                ? (row.value as (typeof PRIORITIES)[number])
+                : null,
+            group: group
+              ? { id: str(group.id), theme: str(group.theme) }
+              : null,
+            other: row.action === 'maybeSame' ? ticketOf(row.value) : null,
+            reason: str(row.reason),
+            decidedBy: people.get(str(row.decidedById)) ?? null,
+            decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
+            createdAt: toDate(row.createdAt)!.toISOString(),
+          };
+        }),
+        meta: { total, page, pageSize },
+      });
     },
   );
 
@@ -2876,6 +3184,17 @@ export function agentRunRoutes(
           )?.theme,
         );
         const now = new Date();
+        // Answered first: writing the group drops what is still unanswered between its tickets, and this answer is
+        // to be kept. A refusal below undoes it with the rest of the transaction.
+        await tx.query
+          .updateTable('supportAgentSuggestions')
+          .set({
+            status: 'accepted' satisfies SuggestionStatus,
+            decidedById: me,
+            decidedAt: now,
+          })
+          .where('id', '=', suggestionId)
+          .execute();
         const written = await writeSimilarOutcome(
           tx,
           str(doubt.runId),
@@ -2910,15 +3229,6 @@ export function agentRunRoutes(
                 'One of these tickets was taken out of the other’s group by a person.',
             });
         }
-        await tx.query
-          .updateTable('supportAgentSuggestions')
-          .set({
-            status: 'accepted' satisfies SuggestionStatus,
-            decidedById: me,
-            decidedAt: now,
-          })
-          .where('id', '=', suggestionId)
-          .execute();
       });
       return c.json({ data: { confirmed: true } });
     },

@@ -1180,9 +1180,10 @@ const zhCN: AppResource = {
     groupedRate: '保留率 {{percent}}%',
     grouped:
       '共归类 {{total}} 次，保留 {{held}} 次，被标为不是同类 {{rejected}} 次',
-    doubtedRate: '其中 {{percent}}% 是同类',
-    doubted:
-      '已判断 {{total}} 次，是同类 {{same}} 次，不是同类 {{apart}} 次，还有 {{pending}} 次没人判断',
+    doubts_one:
+      '另有 {{count}} 条不确定：是同类 {{same}}，不是同类 {{apart}}，未判断 {{pending}}',
+    doubts_other:
+      '另有 {{count}} 条不确定：是同类 {{same}}，不是同类 {{apart}}，未判断 {{pending}}',
     trust: {
       met: '数据已达标，可以让客户 Agent 直接发送。',
       notYet: '数据还没达标，暂时不能直接发送。',
@@ -1207,7 +1208,6 @@ const zhCN: AppResource = {
       customerReply: '客户 Agent 的回复',
       followUpReply: '跟进回复',
       linkTask: '找同类工单',
-      maybeSame: '可能相关的工单',
       requestApproval: '发起审批',
       nextStep: '下一步建议',
     },
@@ -1579,6 +1579,57 @@ const zhCN: AppResource = {
       tone: '语气',
     },
   },
+  agentResults: {
+    title: 'Agent 效果明细',
+    unknown: '没有这一项的明细。',
+    process: '查看过程',
+    group: '同类组',
+    tickets: '工单',
+    foundAt: '找到时间',
+    other: '可能相关的工单',
+    reason: '理由',
+    answer: '判断',
+    answered: '判断人',
+    takenOutBy: '移出人',
+    changedBy: '改掉的人',
+    set: '分诊设置的',
+    groupGone: '这一组已不存在',
+    tagGone: '标签已删除',
+    states: {
+      person: '由 {{name}} 确认归入',
+      out: '被 {{name}} 移出',
+    },
+    answers: {
+      pending: '还没人判断',
+      accepted: '是同类',
+      rejected: '不是同类',
+    },
+    tabs: {
+      groups: '同类组',
+      doubted: '可能相关',
+      takenOut: '被移出的',
+      changed: '被改掉的',
+      runs: '运行记录',
+    },
+    empty: {
+      groups: '还没有找到过同类工单。',
+      doubted: '还没有不确定的结果。',
+      takenOut: '还没有工单被移出。',
+      changed: '分诊设置的标签和优先级还没有被人改掉过。',
+    },
+    capabilities: {
+      similar: {
+        title: '找同类工单',
+        description:
+          '找同类工单做过的每一件事：归了哪些组、哪些工单被移出、哪些不确定以及客服怎么判断的。被移出的和被判断过的，是调整规则和补评测用例的依据。',
+      },
+      triage: {
+        title: '分诊',
+        description:
+          '分诊设置的标签和优先级里，哪些被人改掉了，以及分诊的每次运行。被改掉的是调整规则和补评测用例的依据。',
+      },
+    },
+  },
   agentRuns: {
     title: '运行记录',
     description: 'Agent 做过的每件事：谁授权的、结果如何、为什么失败。',
@@ -1598,6 +1649,9 @@ const zhCN: AppResource = {
     group_one: '{{theme}}（{{count}} 张工单）',
     group_other: '{{theme}}（{{count}} 张工单）',
     noGroups: '没有发现同类问题',
+    leftGroup: '没有再找到原来的组，已把工单移出',
+    doubted_one: '有 {{count}} 张工单不确定是不是同类',
+    doubted_other: '有 {{count}} 张工单不确定是不是同类',
     translation: {
       language: '客户用{{language}}',
       noWords: '没有客户自己的话',

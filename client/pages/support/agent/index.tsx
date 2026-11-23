@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, Outlet } from 'react-router';
 import { Settings2Icon } from 'lucide-react';
 
 import { PageContainer } from '#components/page-container';
@@ -31,6 +31,8 @@ import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
+import { AcceptanceFigure } from './acceptance.js';
+import { type ActionStats, RESULT_PAGES } from './results-types.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
 import { LoadError } from '../load-error.js';
 import { settingsCard, twoColumnFields } from '../settings-layout.js';
@@ -89,28 +91,6 @@ const SAMPLE = { min: 20, max: 500 } as const;
 const PERCENT = { min: 70, max: 100 } as const;
 /** The background's limit, as the server checks it. */
 const BACKGROUND_MAX = 4000;
-/** `GET /supportAgentStats`: how people have answered what was proposed, per action. */
-interface ActionStats {
-  readonly action:
-    | 'addTag'
-    | 'setPriority'
-    | 'draftReply'
-    | 'customerReply'
-    | 'followUpReply'
-    | 'linkTask'
-    | 'maybeSame'
-    | 'requestApproval'
-    | 'nextStep';
-  readonly pending: number;
-  readonly accepted: number;
-  readonly edited: number;
-  readonly rejected: number;
-  readonly expired: number;
-  readonly sent: number;
-}
-/** What triage sets on a ticket without asking: judged by how much of it stays, not by who accepted it. */
-const SET_DIRECTLY: ReadonlySet<string> = new Set(['addTag', 'setPriority']);
-
 /** `GET /api/agents/models`: the enabled services with their chat models. */
 interface ModelService {
   readonly name: string;
@@ -181,6 +161,8 @@ export default function AgentSettingsPage(): ReactElement {
       ) : (
         <FormSkeleton />
       )}
+      {/* A capability's page of results covers this one, which keeps what was typed. */}
+      <Outlet />
     </PageContainer>
   );
 }
@@ -680,83 +662,36 @@ function Form({
         />
         <dl className='flex flex-col divide-y rounded-lg border text-sm'>
           {stats.map((row) => {
-            const decided = row.accepted + row.edited + row.rejected;
-            // Triage sets a tag or a priority itself, so nobody accepts one: what tells how it did is how much of
-            // what it set a person left alone. A row a person took back is `rejected`; the rest still stand
-            // (`sent`, or accepted from when triage only proposed).
-            const set = decided + row.sent;
-            const kept = set - row.rejected;
+            // What the look for the same problem was not sure of is the second line of that look's own row.
+            if (row.action === 'maybeSame') return null;
+            const page = RESULT_PAGES[row.action];
             return (
               <div
                 key={row.action}
                 className='flex items-center justify-between gap-4 px-3 py-2'
               >
-                <dt>{t(`agentSettings.actions.${row.action}`)}</dt>
-                <dd className='text-muted-foreground tabular-nums'>
-                  {SET_DIRECTLY.has(row.action) ? (
-                    set ? (
-                      `${t('agentSettings.keptRate', {
-                        percent: Math.round((kept / set) * 100),
-                      })} · ${t('agentSettings.kept', {
-                        set,
-                        kept,
-                        changed: row.rejected,
-                      })}`
-                    ) : (
-                      t('agentSettings.noDecisions')
-                    )
-                  ) : row.action === 'linkTask' ? (
-                    // What the look for the same problem judged holds until a person takes its ticket out, as what
-                    // triage set does: nobody accepts one by a click, and none waits to be accepted.
-                    decided ? (
-                      `${t('agentSettings.groupedRate', {
-                        percent: Math.round((row.accepted / decided) * 100),
-                      })} · ${t('agentSettings.grouped', {
-                        total: decided,
-                        held: row.accepted,
-                        rejected: row.rejected,
-                      })}`
-                    ) : (
-                      t('agentSettings.noDecisions')
-                    )
-                  ) : row.action === 'maybeSame' ? (
-                    // What the look was not sure of, by how people answered: the share that was the same problem
-                    // after all says how much the look, which groups only what it is sure of, leaves out.
-                    decided || row.pending ? (
-                      `${
-                        decided
-                          ? `${t('agentSettings.doubtedRate', {
-                              percent: Math.round(
-                                (row.accepted / decided) * 100,
-                              ),
-                            })} · `
-                          : ''
-                      }${t('agentSettings.doubted', {
-                        total: decided,
-                        same: row.accepted,
-                        apart: row.rejected,
-                        pending: row.pending,
-                      })}`
-                    ) : (
-                      t('agentSettings.noDecisions')
-                    )
+                <dt>
+                  {page ? (
+                    // The figure one by one: what was set or found, and how people answered it.
+                    <Link
+                      className='font-medium hover:text-primary'
+                      to={`results/${page}`}
+                    >
+                      {t(`agentSettings.actions.${row.action}`)}
+                    </Link>
                   ) : (
-                    <>
-                      {decided
-                        ? `${Math.round((row.accepted / decided) * 100)}% · ${t(
-                            'agentSettings.decided',
-                            {
-                              accepted: row.accepted,
-                              edited: row.edited,
-                              rejected: row.rejected,
-                            },
-                          )}`
-                        : t('agentSettings.noDecisions')}
-                      {row.sent
-                        ? ` · ${t('agentSettings.sent', { count: row.sent })}`
-                        : null}
-                    </>
+                    t(`agentSettings.actions.${row.action}`)
                   )}
+                </dt>
+                <dd className='text-right text-muted-foreground tabular-nums'>
+                  <AcceptanceFigure
+                    row={row}
+                    doubts={
+                      row.action === 'linkTask'
+                        ? stats.find((one) => one.action === 'maybeSame')
+                        : undefined
+                    }
+                  />
                 </dd>
               </div>
             );

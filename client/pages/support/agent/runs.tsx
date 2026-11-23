@@ -65,6 +65,9 @@ interface AgentRun {
       readonly tickets: number;
     }[];
     readonly proposed?: number;
+    /** For one ticket's look: how many tickets it was not sure of, and whether it took the ticket out of its group. */
+    readonly doubted?: number;
+    readonly left?: boolean;
     /** For a review: its score from 1 to 5. */
     readonly steps?: readonly {
       readonly kind: string;
@@ -159,9 +162,14 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
               })}
             </li>
           ))
-        ) : (
+        ) : run.result.doubted || run.result.left ? null : (
           <li>{t('agentRuns.noGroups')}</li>
         )}
+        {/* What a look did besides grouping: it is why a ticket shows no group, or lost one. */}
+        {run.result.left ? <li>{t('agentRuns.leftGroup')}</li> : null}
+        {run.result.doubted ? (
+          <li>{t('agentRuns.doubted', { count: run.result.doubted })}</li>
+        ) : null}
       </ul>
     );
   if (run.result?.handoff)
@@ -219,13 +227,22 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
   );
 }
 
-/** Route `/agent-runs`: everything the agents did, newest first. */
-export default function AgentRunsPage(): ReactElement {
+/**
+ * What the agents did, newest first: all of it on the runs page, or one capability's on that capability's own page.
+ * The page around it asks again by giving it another `key`.
+ */
+export function AgentRunsTable({
+  capability,
+}: {
+  readonly capability?: AgentRun['capability'];
+}): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
-    `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
+    `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}${
+      capability ? `&capability=${capability}` : ''
+    }`,
   );
   const columns: ColumnDef<AgentRun>[] = [
     {
@@ -307,34 +324,44 @@ export default function AgentRunsPage(): ReactElement {
       cell: ({ row }) => format.dateTime(row.original.createdAt),
     },
   ];
+  return request.error ? (
+    <LoadError error={request.error} onRetry={request.reload} />
+  ) : request.loading ? (
+    <TableSkeleton />
+  ) : (
+    <DataTable
+      columns={columns}
+      data={request.data?.data ?? []}
+      manualPagination
+      rowCount={request.data?.meta.total ?? 0}
+      paginationState={pagination}
+      onPaginationChange={setPagination}
+      pageSizeOptions={[20, 50, 100]}
+      emptyMessage={t('agentRuns.empty')}
+    />
+  );
+}
+
+/** Route `/agent-runs`: everything the agents did, newest first. */
+export default function AgentRunsPage(): ReactElement {
+  const { t } = useTranslation();
+  const [reloadKey, setReloadKey] = useState(0);
   return (
     <PageContainer>
       <PageHeader
         title={t('agentRuns.title')}
         description={t('agentRuns.description')}
         actions={
-          <Button variant='outline' onClick={request.reload}>
+          <Button
+            variant='outline'
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             <RefreshCwIcon data-icon='inline-start' />
             {t('agentRuns.refresh')}
           </Button>
         }
       />
-      {request.error ? (
-        <LoadError error={request.error} onRetry={request.reload} />
-      ) : request.loading ? (
-        <TableSkeleton />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={request.data?.data ?? []}
-          manualPagination
-          rowCount={request.data?.meta.total ?? 0}
-          paginationState={pagination}
-          onPaginationChange={setPagination}
-          pageSizeOptions={[20, 50, 100]}
-          emptyMessage={t('agentRuns.empty')}
-        />
-      )}
+      <AgentRunsTable key={reloadKey} />
     </PageContainer>
   );
 }

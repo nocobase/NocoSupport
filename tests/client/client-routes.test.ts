@@ -309,6 +309,8 @@ describe('app client routes', () => {
       ]),
       // Agent settings, first with the agents.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
+      // One capability's results taken apart, over the settings and read as they are.
+      { name: 'agentResults', authorizedAs: null },
       { name: 'knowledge', authorizedAs: 'knowledge' },
       { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
       { name: 'knowledgeSources', authorizedAs: 'knowledge' },
