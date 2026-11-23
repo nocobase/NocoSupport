@@ -512,49 +512,69 @@ function ConclusionView({
     ) : (
       <p>{t('agentProcess.triageNothing')}</p>
     );
-  if (Array.isArray(value.groups))
-    return (
-      <ul className='flex flex-col gap-2'>
-        {(value.groups as { id: string; tickets: ProcessRef[] }[]).map(
-          (group) => (
-            <li key={group.id} className='flex flex-col gap-1'>
-              <p className='text-xs text-muted-foreground'>
-                {t('agentProcess.group', { count: group.tickets.length })}
-              </p>
-              <ul className='list-disc pl-5'>
-                {group.tickets.map((ticket) => (
-                  <li key={ticket.id}>
-                    {ticket.number !== undefined ? (
-                      <span className='text-muted-foreground'>
-                        #{ticket.number}{' '}
-                      </span>
-                    ) : null}
-                    {ticket.title ?? ticket.id}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ),
-        )}
-      </ul>
-    );
   // A look for the same problem that was not sure of what it found: no grouping was made of it, and it is said
-  // here, where whoever wonders why a ticket was not grouped can find it.
+  // here, where whoever wonders why a ticket was not grouped can find it. One a person asked for that no longer
+  // found the group the ticket stood in took the ticket out of it: said first, since it is what changed on the
+  // ticket.
   const unsure = value.unsure as
     { readonly tickets?: unknown; readonly reason?: unknown } | undefined;
-  if (unsure && Array.isArray(unsure.tickets) && unsure.tickets.length)
-    return (
+  const doubted =
+    unsure && Array.isArray(unsure.tickets) && unsure.tickets.length
+      ? unsure
+      : null;
+  const notes =
+    value.left === true || doubted ? (
       <div className='flex flex-col gap-1'>
-        <p>
-          {t('agentProcess.similarUnsure', {
-            tickets: unsure.tickets.map((number) => `#${number}`).join(' '),
-          })}
-        </p>
-        {typeof unsure.reason === 'string' && unsure.reason ? (
-          <p className='break-words text-muted-foreground'>{unsure.reason}</p>
+        {value.left === true ? <p>{t('agentProcess.similarLeft')}</p> : null}
+        {doubted ? (
+          <p>
+            {t('agentProcess.similarUnsure', {
+              tickets: (doubted.tickets as unknown[])
+                .map((number) => `#${String(number)}`)
+                .join(' '),
+            })}
+          </p>
+        ) : null}
+        {doubted && typeof doubted.reason === 'string' && doubted.reason ? (
+          // In the conclusion's own colour: the reason is what the reader came for, not a note beside it.
+          <p className='break-words'>{doubted.reason}</p>
         ) : null}
       </div>
+    ) : null;
+  if (Array.isArray(value.groups)) {
+    // A look that grouped nothing says so, or what it did instead: an empty list would read as no conclusion.
+    if (!value.groups.length)
+      return notes ?? <p>{t('ticketAgent.similarEmpty')}</p>;
+    return (
+      <div className='flex flex-col gap-2'>
+        {notes}
+        <ul className='flex flex-col gap-2'>
+          {(value.groups as { id: string; tickets: ProcessRef[] }[]).map(
+            (group) => (
+              <li key={group.id} className='flex flex-col gap-1'>
+                <p className='text-xs text-muted-foreground'>
+                  {t('agentProcess.group', { count: group.tickets.length })}
+                </p>
+                <ul className='list-disc pl-5'>
+                  {group.tickets.map((ticket) => (
+                    <li key={ticket.id}>
+                      {ticket.number !== undefined ? (
+                        <span className='text-muted-foreground'>
+                          #{ticket.number}{' '}
+                        </span>
+                      ) : null}
+                      {ticket.title ?? ticket.id}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ),
+          )}
+        </ul>
+      </div>
     );
+  }
+  if (notes) return notes;
   return <ResultView value={value} />;
 }
 

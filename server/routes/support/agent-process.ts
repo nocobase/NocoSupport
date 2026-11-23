@@ -203,6 +203,34 @@ async function triageSet(
   };
 }
 
+/**
+ * What a look for the same problem was not sure of, for this viewer: the tickets they may see, by number, and why
+ * only when they may see every one of them, since the reason speaks of what each ticket says.
+ */
+function unsureOf(
+  result: Record<string, unknown> | null,
+  visible: ReadonlyMap<string, { readonly number?: number }>,
+): { unsure: { tickets: number[]; reason?: string } } | null {
+  const unsure = result?.unsure as
+    { readonly tickets?: unknown; readonly reason?: unknown } | undefined;
+  if (!unsure || !Array.isArray(unsure.tickets)) return null;
+  const seen = new Set([...visible.values()].map((ref) => ref.number));
+  const tickets = unsure.tickets.filter(
+    (number): number is number =>
+      typeof number === 'number' && seen.has(number),
+  );
+  if (!tickets.length) return null;
+  const all = tickets.length === unsure.tickets.length;
+  return {
+    unsure: {
+      tickets,
+      ...(all && typeof unsure.reason === 'string' && unsure.reason
+        ? { reason: unsure.reason }
+        : {}),
+    },
+  };
+}
+
 export function agentProcessRoutes(deps: {
   database: DatabaseManager;
   authenticate: MiddlewareHandler;
@@ -342,6 +370,10 @@ export function agentProcessRoutes(deps: {
                 }),
             }),
           ),
+          // What the look did besides grouping: took the ticket out of a group it no longer found, or was not sure
+          // of what it found, naming only the tickets this person may see.
+          ...(result?.left === true ? { left: true } : {}),
+          ...(unsureOf(result, visibleTickets) ?? {}),
         };
       }
       return c.json({

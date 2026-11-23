@@ -10,6 +10,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import {
   customerTrustOf,
+  leaveUnfoundGroup,
   markedAsAgents,
   queueInsight,
   queueReviews,
@@ -1030,6 +1031,18 @@ export class SupportAgentService {
           // Only what it is sure of is a group. What it is not sure of is kept here, with the run, and shown to
           // nobody as a grouping.
           const sure = found?.confidence === 'certain' ? found : null;
+          // A look a person asked for says what it found now: where it read tickets of the group this one stands
+          // in and is sure of none, the ticket leaves that group first, free to join whatever it did find. A look
+          // made by itself when a ticket comes in takes nothing out.
+          const left =
+            run.trigger === 'person' && subject
+              ? await leaveUnfoundGroup(
+                  tx,
+                  ticketId,
+                  subject.candidates.map((one) => one.id),
+                  sure?.ticketIds ?? [],
+                )
+              : false;
           const written = sure
             ? await writeSimilarOutcome(tx, id, ticketId, sure, new Date())
             : null;
@@ -1045,6 +1058,8 @@ export class SupportAgentService {
               // How many other tickets it found to report the same problem, and how many tickets joined the group.
               tickets: sure?.ticketIds.length ?? 0,
               added: written?.added ?? 0,
+              // It no longer found the group the ticket stood in, and took the ticket out of it.
+              ...(left ? { left: true } : {}),
               ...(found && !sure
                 ? {
                     unsure: {

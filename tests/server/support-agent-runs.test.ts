@@ -16,7 +16,10 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { writeSimilarOutcome } from '../../server/support/agent-runs.js';
+import {
+  leaveUnfoundGroup,
+  writeSimilarOutcome,
+} from '../../server/support/agent-runs.js';
 import {
   MOST_CANDIDATES,
   MOST_PER_GROUP,
@@ -2484,6 +2487,22 @@ test('a new ticket is compared with the other recent tickets after its triage, a
       reason: '都提到页面慢，但不清楚是不是同一个原因。',
     },
   });
+  // Its process says so to whoever may see the tickets named: it grouped nothing, and what it doubted and why.
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/tickets/${fifthTicket}/agentRuns/${unsureRun.id}`,
+      )
+    ).body.data.conclusion,
+  ).toEqual({
+    groups: [],
+    unsure: {
+      tickets: [await numberOf(thirdTicket)],
+      reason: '都提到页面慢，但不清楚是不是同一个原因。',
+    },
+  });
   // Nothing was judged of it, so nothing counts.
   expect(await statsOf()).toEqual(parted);
 });
@@ -2593,6 +2612,62 @@ test('a colleague asks for the look from a ticket, once at a time, and it is off
     trigger: 'person',
     authorizedById: agent.user.id,
   });
+
+  // Asked again on a ticket standing in a group: the look read the other ticket and is sure of none, so the ticket
+  // leaves the group, which two made and one cannot keep, and the run says so. Whoever asks for another look sees
+  // what that look found, not what an earlier one did.
+  const other = await newTicket();
+  await setAsideOtherRuns(app);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const stood = (await writeSimilarOutcome(
+    connection,
+    `g${randomUUID().slice(0, 34)}`,
+    ticketId,
+    {
+      theme: '同一个问题',
+      reason: '说的是同一件事。',
+      ticketIds: [other],
+      confidence: 'certain',
+    },
+    new Date(),
+  ))!;
+  expect((await insightsOf(agent, ticketId)).groups).toMatchObject([
+    { others: 1 },
+  ]);
+  model.script = [{ text: JSON.stringify({ tickets: [] }) }];
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: true,
+  });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).groups).toEqual([]),
+  );
+  expect((await insightsOf(agent, other)).groups).toEqual([]);
+  expect(
+    await connection.query
+      .selectFrom('supportAgentGroups')
+      .select('id')
+      .where('id', '=', stood.groupId)
+      .executeTakeFirst(),
+  ).toBeUndefined();
+  const leaving = (await runsOf(app, ticketId)).filter(
+    (one) =>
+      one.capability === 'grouping' &&
+      one.result &&
+      JSON.parse(String(one.result)).left,
+  );
+  expect(leaving.map((one) => JSON.parse(String(one.result)))).toEqual([
+    { theme: null, tickets: 0, added: 0, left: true },
+  ]);
+  // And its process tells whoever opens it.
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/tickets/${ticketId}/agentRuns/${leaving[0]!.id}`,
+      )
+    ).body.data.conclusion,
+  ).toEqual({ groups: [], left: true });
 });
 
 test('a ticket is compared with those sharing a tag first, finished ones too, and a group needs two tickets and holds each ticket once', async ({
@@ -2832,6 +2907,60 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   expect(apart.get(j)).toBe(right.groupId);
   expect(apart.get(k)).toBe(right.groupId);
   expect(apart.get(h)).toBe(left.groupId);
+
+  // A look a person asked for that no longer finds a ticket's group takes that ticket out, and only that one.
+  const [p, q, r] = [await newTicket(), await newTicket(), await newTicket()];
+  const three = (await writeSimilarOutcome(
+    connection,
+    run(),
+    p,
+    found([q, r]),
+    new Date(),
+  ))!;
+  // None of the group was read: not judged, so it stays.
+  expect(await leaveUnfoundGroup(connection, p, [a], [])).toBe(false);
+  // Read, and sure of one of them: it stays.
+  expect(await leaveUnfoundGroup(connection, p, [q, r], [r])).toBe(false);
+  // Read, and sure of none: it leaves, as if never found, and the two others stay together.
+  expect(await leaveUnfoundGroup(connection, p, [q], [a])).toBe(true);
+  const afterLeaving = await groupsOfTickets([p, q, r]);
+  expect(afterLeaving.has(p)).toBe(false);
+  expect(afterLeaving.get(q)).toBe(three.groupId);
+  expect(afterLeaving.get(r)).toBe(three.groupId);
+  expect(
+    await connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select('id')
+      .where('action', '=', 'linkTask')
+      .where('ticketId', '=', p)
+      .where('value', '=', three.groupId)
+      .execute(),
+  ).toEqual([]);
+  // Standing in no group: nothing to leave.
+  expect(await leaveUnfoundGroup(connection, p, [q], [])).toBe(false);
+  // One of two leaves: a group of one reports nothing in common, and goes with its last ticket's place.
+  expect(await leaveUnfoundGroup(connection, q, [r], [])).toBe(true);
+  expect((await groupsOfTickets([q, r])).size).toBe(0);
+  expect(await groupExists(three.groupId)).toBe(false);
+  // Unless a person took a ticket out of it: that is remembered, so the one left keeps its place and the group.
+  const [u, v, w] = [await newTicket(), await newTicket(), await newTicket()];
+  const kept = (await writeSimilarOutcome(
+    connection,
+    run(),
+    u,
+    found([v, w]),
+    new Date(),
+  ))!;
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'rejected' })
+    .where('action', '=', 'linkTask')
+    .where('ticketId', '=', w)
+    .where('value', '=', kept.groupId)
+    .execute();
+  expect(await leaveUnfoundGroup(connection, u, [v], [])).toBe(true);
+  expect((await groupsOfTickets([u, v])).get(v)).toBe(kept.groupId);
+  expect(await groupExists(kept.groupId)).toBe(true);
 });
 
 test('replies customers were sent are sampled for review, for the team only, and a poor one counts against the agent sending', async ({

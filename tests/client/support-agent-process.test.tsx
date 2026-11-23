@@ -297,9 +297,7 @@ it('says of a look for the same problem that was not sure which tickets it found
       data: {
         ...queuedRun,
         conclusion: {
-          theme: null,
-          tickets: 0,
-          added: 0,
+          groups: [],
           unsure: { tickets: [7, 9], reason: 'Both slow; cause unclear.' },
         },
       },
@@ -313,6 +311,37 @@ it('says of a look for the same problem that was not sure which tickets it found
     ),
   ).toBeTruthy();
   expect(within(drawer).getByText('Both slow; cause unclear.')).toBeTruthy();
+  expect(within(drawer).queryByText(copy.similarLeft)).toBeNull();
+});
+
+it('says of a look asked for again that it took the ticket out of the group it no longer found', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        conclusion: {
+          groups: [],
+          left: true,
+          unsure: { tickets: [7], reason: 'Another file format.' },
+        },
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(await within(drawer).findByText(copy.similarLeft)).toBeTruthy();
+  expect(within(drawer).getByText('Another file format.')).toBeTruthy();
+});
+
+it('says of a look that grouped nothing that it found no ticket reporting the same problem', async () => {
+  renderTicket(
+    drawerApi(() => ({ data: { ...queuedRun, conclusion: { groups: [] } } })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(
+    await within(drawer).findByText(enUS.ticketAgent.similarEmpty),
+  ).toBeTruthy();
 });
 
 it('says what it can for a run still going, an old run, a hidden conclusion and one the viewer may not see', async () => {

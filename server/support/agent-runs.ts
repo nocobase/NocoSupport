@@ -1026,6 +1026,62 @@ export async function writeSimilarOutcome(
 }
 
 /**
+ * Takes a ticket out of the group it stands in when a look a person asked for read tickets of that group and was sure
+ * of none of them, inside the caller's transaction. Whoever asks for another look means to see what that look found:
+ * a group left standing under the new time would say it was found again. Answers whether the ticket left.
+ *
+ * `shown` are the tickets the look read and `found` those it is sure report the same problem. A group none of whose
+ * tickets was read is not judged, and stays: its tickets may be too old or too many to have been among those shown.
+ *
+ * It is the look correcting itself, not a person's word: the ticket's place is deleted rather than marked taken out,
+ * so it counts as no rejection and a later look may put it back. The others stay together; one left alone, with
+ * nobody taken out of the group to remember, goes with its group, which reports nothing in common any more.
+ */
+export async function leaveUnfoundGroup(
+  connection: DatabaseConnection,
+  ticketId: string,
+  shown: readonly string[],
+  found: readonly string[],
+): Promise<boolean> {
+  const own = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['id', 'value'])
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('ticketId', '=', ticketId)
+    .where('status', 'in', IN_GROUP)
+    .executeTakeFirst();
+  if (!own) return false;
+  const groupId = str(own.value);
+  const rest = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['id', 'ticketId', 'status'])
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('value', '=', groupId)
+    .where('ticketId', '!=', ticketId)
+    .where('status', 'in', [...IN_GROUP, 'rejected'])
+    .execute();
+  const standing = rest.filter((row) => row.status !== 'rejected');
+  const read = new Set(shown);
+  if (!standing.some((row) => read.has(str(row.ticketId)))) return false;
+  const sure = new Set(found);
+  if (standing.some((row) => sure.has(str(row.ticketId)))) return false;
+  const alone = standing.length <= 1 && standing.length === rest.length;
+  await connection.query
+    .deleteFrom('supportAgentSuggestions')
+    .where('id', 'in', [
+      str(own.id),
+      ...(alone ? standing.map((row) => str(row.id)) : []),
+    ])
+    .execute();
+  if (alone)
+    await connection.query
+      .deleteFrom('supportAgentGroups')
+      .where('id', '=', groupId)
+      .execute();
+  return true;
+}
+
+/**
  * Moves the tickets of other groups into one, and answers how many standing tickets moved. A group is left as it is
  * when a ticket standing in it was taken out of the target, or one standing in the target was taken out of it: a
  * person said those do not report one problem. Tickets taken out of a group that moves stay taken out of the target.

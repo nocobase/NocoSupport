@@ -1127,6 +1127,8 @@ const enUS = {
     triageNothing: 'Nothing to set: no tag to add, and the priority stands.',
     similarUnsure:
       'Similar symptoms, but not surely the same problem, so left ungrouped: {{tickets}}',
+    similarLeft:
+      'This look no longer found the tickets it was grouped with, so the ticket was taken out of that group.',
     redacted:
       'Hidden, because it rests on knowledge base articles you cannot see.',
     sharedEntries_one: 'It wrote {{count}} entry on this ticket.',

@@ -1069,6 +1069,7 @@ const zhCN: AppResource = {
     triageNothing: '没有需要添加的标签，优先级保持不变。',
     similarUnsure:
       '有工单症状相似，但不确定是同一个问题，没有归为同类：{{tickets}}',
+    similarLeft: '这次没有再找到原来那一组里的工单，本工单已从那一组移出。',
     redacted: '结论依据了你无权查看的知识库文章，因此不显示。',
     sharedEntries_one: '它在这张工单上写了 {{count}} 条记录。',
     sharedEntries_other: '它在这张工单上写了 {{count}} 条记录。',
