@@ -2596,6 +2596,21 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   expect(shown.candidates.map((one: Body) => one.number)).not.toContain(
     shown.ticket.number,
   );
+  // What a customer wrote after a ticket came in is read with it, on the ticket judged and on a candidate alike, and
+  // nothing a colleague wrote is: a problem is often said only in the answer to a question.
+  await customerWrites(app, ticketId, '具体是升级后定时任务触发了两次。');
+  await customerWrites(app, earlier, '我们这边也是定时任务重复执行。');
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '内部备注不该被读到。',
+  });
+  const told = JSON.parse(
+    (await similarSubject(connection, ticketId, new Date()))!.prompt,
+  );
+  expect(told.ticket.later).toEqual(['具体是升级后定时任务触发了两次。']);
+  expect(told.candidates[0].later).toEqual(['我们这边也是定时任务重复执行。']);
+  expect(told.candidates[1].later).toEqual([]);
+  expect(JSON.stringify(told)).not.toContain('内部备注');
   // A ticket merged into another is not compared, and is not looked at itself.
   await connection.query
     .updateTable('tickets')

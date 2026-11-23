@@ -23,7 +23,7 @@ Each set freezes `languages.workingLanguage` and `languages.customerLanguage`; f
 
 Every case runs three times. `passOnce` is the fraction of attempts that pass; `passAll` is the fraction of cases passing all attempts. The default gate requires 80% of cases to pass every attempt. Retain failures without weakening expectations or lowering the gate to obtain a passing baseline.
 
-Grouping is one ticket against a list of other recent tickets (`ticket` and `candidates` in a case): each candidate in `expect.same` must be named and no other may be, with finished candidates and those of the ticket's own company counting. No task is shown or named. The confidence cases require a certain match for the same error and accept an uncertain match, or none, where the symptoms are only similar (`optional`).
+Grouping is one ticket against a list of other recent tickets (`ticket` and `candidates` in a case, each with an optional `later`, what its customer wrote after it came in): each candidate in `expect.same` must be named and no other may be, with finished candidates and those of the ticket's own company counting. No task is shown or named. The confidence cases require a certain match for the same error and accept an uncertain match, or none, where the symptoms are only similar (`optional`).
 
 Every command returns `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. The customer reply, grouping, weekly insight and reply review commands keep their own requests and judgments; their `EVAL_BELOW_GATE` details also keep `percent` beside the report.
 

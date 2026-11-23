@@ -170,13 +170,20 @@ interface Shown {
   number: number;
   title: string;
   description: string;
+  /** What its customer wrote after it came in, as a run shows it. */
+  later?: string[];
 }
 
 export const groupingEval = defineCaseEval<{
   cases: {
     id: string;
     /** The ticket judged, as a run shows it. */
-    ticket: { company: string; title: string; description: string };
+    ticket: {
+      company: string;
+      title: string;
+      description: string;
+      later?: string[];
+    };
     /** The other recent tickets it is compared with. */
     candidates: (Shown & { company: string; status: 'open' | 'done' })[];
     expect: SimilarExpectation;

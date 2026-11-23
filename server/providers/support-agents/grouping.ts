@@ -1,6 +1,9 @@
 // Finding the other tickets that report the same problem as one ticket, when it comes in or when someone asks. The
 // run reads that ticket and a list of other recent tickets, open or finished, and the model says which of them report
-// the same underlying problem, judging by what they say rather than by their words or tags. What it names is checked
+// the same underlying problem, judging by what they say rather than by their words or tags. What a ticket says is
+// what its customer wrote: how it was entered and what they wrote after, since a problem is often made clear only in
+// the answers to a colleague's questions. Nothing a colleague or an agent wrote is read, a summary least of all: a
+// summary reads what this look found, and reading it back would have a wrong finding bear itself out. What it names is checked
 // against what it was shown, so it can only name tickets it read. It reads no tasks: which task covers a problem is
 // shown as a fact, the tasks those tickets are already linked to, and is a person's to judge. It has no tools and
 // writes nothing but its own outcome.
@@ -27,13 +30,19 @@ export const MOST_CANDIDATES = 40;
 const TEXT_CHARACTERS = 300;
 /** Of the ticket itself, which is what the others are compared with. */
 const DESCRIPTION_CHARACTERS = 4000;
+/** What the customer wrote after, on the ticket itself: the latest of it, each message cut. */
+const MOST_MESSAGES = 10;
+const MESSAGE_CHARACTERS = 800;
+/** And on each ticket it is compared with: the first few, cut to this much between them. */
+const MOST_CANDIDATE_MESSAGES = 3;
+const CANDIDATE_MESSAGES_CHARACTERS = 300;
 /** More tickets than this reporting one problem at once is a list to read elsewhere. */
 const MOST_MATCHES = 10;
 const THEME_CHARACTERS = 120;
 const REASON_CHARACTERS = 500;
 
 const RULES = `Rules that always hold:
-- "ticket" is the one to judge. "candidates" are other recent tickets, each open or done. Name the candidates that report the same underlying problem as the ticket: the same error, the same feature failing in the same way, the same outage.
+- "ticket" is the one to judge. "candidates" are other recent tickets, each open or done. "later" on any of them is what its customer wrote after it came in, oldest first, and counts as much as its description. Name the candidates that report the same underlying problem as the ticket: the same error, the same feature failing in the same way, the same outage.
 - Tickets that only share a topic, such as two different billing questions, do not report the same problem. Neither do a how-to question and a fault.
 - A candidate of the same company counts too: the same customer may have reported it twice.
 - Use only the candidate numbers you were given.
@@ -77,8 +86,8 @@ const text = (value: unknown, most: number): string =>
  * The ticket and the other tickets it is compared with: those that came in or were written on in the last thirty days,
  * finished ones too, whatever their company, and not merged into another. Those sharing a tag with the ticket come
  * first, since triage has usually said what area each is about, and the most recent of the rest fill what is left: a
- * tag orders the list and never closes it, because one fault can be tagged two ways. Companies are shown by a letter
- * rather than a name. Null for a ticket that is gone or merged, or when there is nothing to compare it with.
+ * tag orders the list and never closes it, because one fault can be tagged two ways. Each is shown with what its
+ * customer wrote after it came in, so a ticket whose problem became clear later is judged by that too. Companies are shown by a letter rather than a name. Null for a ticket that is gone or merged, or when there is nothing to compare it with.
  */
 export async function similarSubject(
   connection: DatabaseConnection,
@@ -147,6 +156,36 @@ export async function similarSubject(
     })
     .slice(0, MOST_CANDIDATES);
   if (!rows.length) return null;
+  // What the customers wrote after it came in, read once for all of them.
+  const written = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['ticketId', 'content'])
+    .where('ticketId', 'in', [ticketId, ...rows.map((row) => String(row.id))])
+    .where('type', '=', 'customerMessage')
+    .orderBy('id')
+    .execute();
+  const saidOn = (id: string) =>
+    written
+      .filter((entry) => String(entry.ticketId) === id)
+      .map((entry) => (typeof entry.content === 'string' ? entry.content : ''))
+      .map((said) => said.trim())
+      .filter(Boolean);
+  // Of the ticket judged, the latest: the whole of a conversation of ordinary length, the end of a long one.
+  const laterOfTicket = saidOn(ticketId)
+    .slice(-MOST_MESSAGES)
+    .map((said) => said.slice(0, MESSAGE_CHARACTERS));
+  // Of a candidate, the first: what a customer adds first is usually the answer to "which version, what error",
+  // where the last is as often thanks or impatience. Cut to an allowance between them.
+  const laterOfCandidate = (id: string) => {
+    const kept: string[] = [];
+    let left = CANDIDATE_MESSAGES_CHARACTERS;
+    for (const said of saidOn(id).slice(0, MOST_CANDIDATE_MESSAGES)) {
+      if (left <= 0) break;
+      kept.push(said.slice(0, left));
+      left -= said.length;
+    }
+    return kept;
+  };
   const letters = new Map<string, string>();
   const letterOf = (companyId: unknown) => {
     const key = typeof companyId === 'string' ? companyId : '';
@@ -159,6 +198,7 @@ export async function similarSubject(
         company: letterOf(ticket.companyId),
         title: text(ticket.title, TEXT_CHARACTERS),
         description: text(ticket.description, DESCRIPTION_CHARACTERS),
+        later: laterOfTicket,
       },
       candidates: rows.map((row) => ({
         number: Number(row.number),
@@ -166,6 +206,7 @@ export async function similarSubject(
         status: row.status === 'done' ? 'done' : 'open',
         title: text(row.title, TEXT_CHARACTERS),
         description: text(row.description, TEXT_CHARACTERS),
+        later: laterOfCandidate(String(row.id)),
       })),
     }),
     candidates: rows.map((row) => ({

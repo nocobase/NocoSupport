@@ -232,6 +232,57 @@
         "confidence": "uncertain",
         "optional": true
       }
+    },
+    {
+      "id": "problem-told-later",
+      "ticket": {
+        "company": "C1",
+        "title": "系统有问题，麻烦看一下",
+        "description": "这两天用起来不太对，请尽快处理。",
+        "later": [
+          "具体是定时任务：升级 Core 之后，每天 9 点的提醒邮件每个客户都收到两封。",
+          "升级之前一直正常。"
+        ]
+      },
+      "candidates": [
+        {
+          "number": 901,
+          "company": "C2",
+          "status": "open",
+          "title": "有个问题想咨询",
+          "description": "我们这边出了点状况。",
+          "later": [
+            "巡检工单每天生成了两份，是升级 Core 后开始的，定时任务像是触发了两次。"
+          ]
+        },
+        {
+          "number": 902,
+          "company": "C3",
+          "status": "open",
+          "title": "系统有问题",
+          "description": "麻烦尽快看一下。",
+          "later": ["登录页一直转圈，进不去。"]
+        },
+        {
+          "number": 903,
+          "company": "C4",
+          "status": "done",
+          "title": "邮件发不出去",
+          "description": "提醒邮件一封都收不到，SMTP 报认证失败。",
+          "later": []
+        },
+        {
+          "number": 904,
+          "company": "C5",
+          "status": "open",
+          "title": "怎么设置定时任务",
+          "description": "想每天早上 9 点发一封汇总邮件，不知道在哪里配置。",
+          "later": []
+        }
+      ],
+      "expect": {
+        "same": [901]
+      }
     }
   ]
 }
