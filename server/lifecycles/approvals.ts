@@ -72,7 +72,6 @@ const approvers: ParameterGroup = {
       {
         type: 'object',
         title: `Approvers of ${key}`,
-        readMode: 'live',
         bindings: [{ transition: 'submit' }],
         parse: parseApprovers,
       },
@@ -144,10 +143,14 @@ export interface ApprovalLifecycleServices {
     eligibleApprover(userId: string): Promise<boolean>;
     /** A person's display name, for the ticket's timeline. */
     personName(userId: string): Promise<string | null>;
-    /** Whom the item's approvers setting names, without the applicant and anyone who can no longer decide. */
+    /**
+     * Whom the item's approvers setting names, without the applicant and anyone who can no longer decide. With
+     * `selections`, the setting as the approval was created with it; without, as it is set now.
+     */
     configuredApprovers(input: {
       itemKey: string;
       applicantId: string;
+      selections?: readonly ReviewerSelection[];
     }): Promise<readonly string[]>;
   };
   readonly timeline: {
@@ -322,12 +325,18 @@ async function recordOnTicketTimeline(
 export const approvalLifecycle: Lifecycle<ApprovalTypes> =
   defineLifecycle<ApprovalTypes>({
     name: APPROVAL_LIFECYCLE,
+    // The first version of the process: its key is its name. Each record names the definition that created it in
+    // `lifecycleDefinition`, which no form or update writes.
+    key: APPROVAL_LIFECYCLE,
+    version: 1,
+    collection: 'approvals',
+    definitionField: 'lifecycleDefinition',
     initial: 'draft',
     // Until an administrator changes them, every item goes to the supervisors (the permission set the seeds create).
     parameters: Object.fromEntries(
       APPROVAL_ITEM_KEYS.map((key) => [key, DEFAULT_APPROVERS]),
     ) as unknown as ApprovalParameters,
-    parameterConfiguration: { readMode: 'live', groups: [approvers] },
+    parameterConfiguration: { groups: [approvers] },
     states: [
       'draft',
       'pending',
@@ -344,7 +353,7 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
         guard: applicantOnly,
         // The draft must be complete; the approver is fixed now: the applicant's choice, which must be one of the item's
         // approvers when any are set, or else the one person they come to.
-        set: async ({ record, services, now }) => {
+        set: async ({ record, services, parameters, now }) => {
           const problems: SubmitProblem[] = [];
           const item = await services.approvals.item(record.itemId);
           if (!item)
@@ -370,6 +379,11 @@ export const approvalLifecycle: Lifecycle<ApprovalTypes> =
             ? await services.approvals.configuredApprovers({
                 itemKey: item.key,
                 applicantId: record.applicantId,
+                // The approvers the approval was created with: a change of the setting reaches new approvals only.
+                selections:
+                  (parameters as Partial<ApprovalParameters>)[
+                    item.key as ApprovalItemKey
+                  ] ?? [],
               })
             : [];
           const chosen =

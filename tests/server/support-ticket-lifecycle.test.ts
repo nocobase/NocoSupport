@@ -65,13 +65,14 @@ const policy = {
   resolution: 600,
 };
 
-function setup() {
+async function setup() {
   const fake = services();
   const kit = createLifecycleTestKit(ticketLifecycle, {
     services: fake,
     now: '2026-10-30T00:00:00.000Z',
   });
-  const ticket = kit.create({
+  // Through the runtime, as the application creates one: a ticket keeps the parameters it was created with.
+  const ticket = await kit.start({
     substatusId: 'substatus-new',
     slaPolicy: policy,
     createdAt: '2026-10-30T00:00:00.000Z',
@@ -85,7 +86,7 @@ const lisa = { actor: 'lisa' };
 
 describe('the tickets lifecycle', () => {
   it('pauses with the default sub-status and records the change', async () => {
-    const { kit, ticket, log } = setup();
+    const { kit, ticket, log } = await setup();
     const paused = await kit.fire(ticket, 'pause', {}, lisa);
     expect(paused).toMatchObject({
       status: 'paused',
@@ -107,7 +108,7 @@ describe('the tickets lifecycle', () => {
   });
 
   it('requires a future time for a scheduled pause and refuses a disabled sub-status', async () => {
-    const { kit, ticket } = setup();
+    const { kit, ticket } = await setup();
     await expect(
       kit.fire(ticket, 'pause', { substatusId: 'substatus-scheduled' }, lisa),
     ).rejects.toMatchObject({
@@ -147,7 +148,7 @@ describe('the tickets lifecycle', () => {
   });
 
   it('wakes a scheduled ticket only once its time has come, as the system', async () => {
-    const { kit, ticket } = setup();
+    const { kit, ticket } = await setup();
     await kit.fire(
       ticket,
       'pause',
@@ -184,7 +185,7 @@ describe('the tickets lifecycle', () => {
   });
 
   it('completes, and a person reopens at any time', async () => {
-    const { kit, ticket } = setup();
+    const { kit, ticket } = await setup();
     await kit.fire(
       ticket,
       'complete',
@@ -212,7 +213,7 @@ describe('the tickets lifecycle', () => {
   });
 
   it('moves a done ticket straight to waiting, its time done left out', async () => {
-    const { kit, ticket } = setup();
+    const { kit, ticket } = await setup();
     await kit.fire(ticket, 'complete', {}, lisa);
     kit.advance({ days: 30 });
     await kit.fire(ticket, 'pause', {}, lisa);
@@ -227,7 +228,7 @@ describe('the tickets lifecycle', () => {
   });
 
   it('says why a ticket was postponed on its timeline, not on the ticket', async () => {
-    const { kit, ticket, log } = setup();
+    const { kit, ticket, log } = await setup();
     await kit.fire(
       ticket,
       'pause',
@@ -258,7 +259,7 @@ describe('the tickets lifecycle', () => {
   });
 
   it('refuses system-only transitions to people and keeps a history', async () => {
-    const { kit, ticket } = setup();
+    const { kit, ticket } = await setup();
     await kit.fire(ticket, 'pause', {}, lisa);
     await expect(
       kit.runtime.fire('tickets', ticket.id, 'customerReplied', {
@@ -283,6 +284,7 @@ describe('the tickets lifecycle', () => {
       lisa,
     );
     expect(await kit.history(ticket)).toEqual([
+      '$create',
       'pause',
       'customerReplied',
       'changeOpenSubstatus',

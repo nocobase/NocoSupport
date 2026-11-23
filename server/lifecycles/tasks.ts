@@ -105,6 +105,12 @@ const takeUp = ({ now }: { now: Date }) => ({
 
 export const taskLifecycle: Lifecycle<TaskTypes> = defineLifecycle<TaskTypes>({
   name: TASK_LIFECYCLE,
+  // The first version of the process: its key is its name. Each record names the definition that created it in
+  // `lifecycleDefinition`, which no form or update writes.
+  key: TASK_LIFECYCLE,
+  version: 1,
+  collection: 'tasks',
+  definitionField: 'lifecycleDefinition',
   initial: 'todo',
   states: ['todo', 'done'],
   transitions: {

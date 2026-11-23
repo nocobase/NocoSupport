@@ -24,8 +24,11 @@ import {
   slaRecordOf,
   toDate,
 } from './ticket-rows.js';
-import { WAITING_CUSTOMER_SUBSTATUS } from '../lifecycles/tickets.js';
-import { ticketParameters } from './presets.js';
+import {
+  MIN_REMIND_AFTER_DAYS,
+  WAITING_CUSTOMER_SUBSTATUS,
+} from '../lifecycles/tickets.js';
+import { ticketParametersOf } from './presets.js';
 import { readSetting } from './settings.js';
 import { addDays, localDate, serviceTermStatus } from './values.js';
 
@@ -573,11 +576,7 @@ export async function sweepReminders(
   let slaWarnings = 0;
   let slaBreaches = 0;
   // The administrators' presets, read on every sweep: a change applies from the next one.
-  const [settings, parameters] = await Promise.all([
-    readSetting(connection, 'reminders'),
-    // The sweep runs on the root connection, not in a transaction.
-    ticketParameters(),
-  ]);
+  const settings = await readSetting(connection, 'reminders');
   const reminders = settings.values;
 
   const tickets = await connection.query
@@ -719,9 +718,10 @@ export async function sweepReminders(
   }
 
   // Tickets waiting for the customer for `remindAfterDays` calendar days since their last status or sub-status
-  // change: once per wait and owner.
+  // change: once per wait and owner. The switch and the days are each ticket's own, as it was created with them,
+  // the same ones `autoClose` closes it by; a ticket is looked at from the fewest days the setting allows.
   let customerSilent = 0;
-  if (parameters.waitingCustomerEnabled) {
+  {
     const waiting = await connection.query
       .selectFrom('tickets')
       .innerJoin(
@@ -742,13 +742,17 @@ export async function sweepReminders(
       .where(
         'tickets.statusChangedAt',
         '<=',
-        new Date(now.getTime() - parameters.remindAfterDays * DAY_MS),
+        new Date(now.getTime() - MIN_REMIND_AFTER_DAYS * DAY_MS),
       )
       .limit(1000)
       .execute();
+    const frozen = await ticketParametersOf(waiting.map((row) => str(row.id)));
     for (const row of waiting) {
       const since = toDate(row.statusChangedAt);
-      if (!since) continue;
+      const parameters = frozen.get(str(row.id));
+      if (!since || !parameters?.waitingCustomerEnabled) continue;
+      if (since.getTime() > now.getTime() - parameters.remindAfterDays * DAY_MS)
+        continue;
       customerSilent += 1;
       const label = ticketLabel(row.number);
       const days = Math.floor((now.getTime() - since.getTime()) / DAY_MS);
@@ -765,7 +769,7 @@ export async function sweepReminders(
           },
           waitingSince: since.toISOString(),
           days,
-          // When `autoClose` will close it, as the parameters are now.
+          // When `autoClose` will close it, by the ticket's own parameters.
           closeAt: new Date(
             since.getTime() + parameters.closeAfterDays * DAY_MS,
           ).toISOString(),

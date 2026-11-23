@@ -1,11 +1,12 @@
-// The preset workflows' server logic that sits outside a single lifecycle transition: reading the tickets
-// lifecycle's live parameters where no transition is running (the reminder sweep), and telling tickets' owners that a
-// linked task is complete.
+// The preset workflows' server logic that sits outside a single lifecycle transition: reading what the tickets
+// lifecycle's parameters are set to now, which is what a new ticket is created with, and telling tickets' owners
+// that a linked task is complete.
 
 import type { DatabaseConnection } from '@nocobase/db';
 import type { JsonObject } from '@nocobase/lifecycle';
 
 import {
+  TICKET_LIFECYCLE,
   TICKET_PARAMETER_DEFAULTS,
   type TicketParameters,
 } from '../lifecycles/tickets.js';
@@ -19,36 +20,55 @@ const str = (value: unknown): string =>
       : '';
 
 /**
- * Reads a stored parameter group of the default scope, inside `transaction` when one is given; filled by the
- * lifecycle provider with its parameter store. Undefined while the group was never saved.
+ * Reads a lifecycle's saved parameters of the default scope, every group of it, inside `transaction` when one is
+ * given; filled by the lifecycle provider with its parameter store. Undefined while nothing of it was ever saved.
  */
 export const presetParameters: {
   current:
     | ((
-        groupKey: string,
+        lifecycle: string,
         transaction?: DatabaseConnection,
       ) => Promise<JsonObject | undefined>)
     | null;
-} = { current: null };
-
-const TICKET_GROUPS = ['reopening', 'waitingCustomer'] as const;
+  /**
+   * The parameters each of a lifecycle's records was created with, by record id; a record without them is absent.
+   * Inside a transaction, pass it: a read beside it would wait on it. Filled by the lifecycle provider too.
+   */
+  frozen:
+    | ((
+        lifecycle: string,
+        recordIds: readonly string[],
+        transaction?: DatabaseConnection,
+      ) => Promise<ReadonlyMap<string, JsonObject>>)
+    | null;
+} = { current: null, frozen: null };
 
 /**
- * The tickets lifecycle's current parameters: the code defaults, then every saved group over them. Pass the
- * transaction when reading inside one; outside, the store reads on its own.
+ * What the tickets lifecycle's parameters are set to now: the code defaults, then what was saved over them. A ticket
+ * keeps the values it was created with; these are what the next one gets. Pass the transaction
+ * when reading inside one; outside, the store reads on its own.
  */
 export async function ticketParameters(
   transaction?: DatabaseConnection,
 ): Promise<TicketParameters> {
   const read = presetParameters.current;
   if (!read) return TICKET_PARAMETER_DEFAULTS;
-  const groups = await Promise.all(
-    TICKET_GROUPS.map((key) => read(key, transaction)),
-  );
-  return Object.assign(
-    { ...TICKET_PARAMETER_DEFAULTS },
-    ...groups.filter(Boolean),
-  ) as TicketParameters;
+  return {
+    ...TICKET_PARAMETER_DEFAULTS,
+    ...(await read(TICKET_LIFECYCLE, transaction)),
+  };
+}
+
+/** The parameters each of these tickets was created with, which it keeps whatever is saved later. */
+export async function ticketParametersOf(
+  ticketIds: readonly string[],
+): Promise<ReadonlyMap<string, TicketParameters>> {
+  const read = presetParameters.frozen;
+  if (!read || !ticketIds.length) return new Map();
+  return (await read(TICKET_LIFECYCLE, ticketIds)) as unknown as ReadonlyMap<
+    string,
+    TicketParameters
+  >;
 }
 
 export interface CompletedTask {

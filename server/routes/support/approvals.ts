@@ -836,10 +836,11 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
               approverSource: 'manual',
             });
           } else if (!manual) {
-            // Following the setting: the item's one configured approver, if it has exactly one.
+            // Following the setting as the approval was created with it: the item's one approver, if exactly one.
             const { approvers } = await approverOptions(connection, {
               itemId,
               applicantId: me,
+              approvalId,
             });
             const only = approvers.length === 1 ? approvers[0] : null;
             Object.assign(values, {

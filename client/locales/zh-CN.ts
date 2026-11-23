@@ -4580,7 +4580,7 @@ const zhCN: AppResource = {
       },
       enabled: '启用',
       approversDescription:
-        '为每个事项指定人或角色：只有一位时直接由他审批，有多位时由申请人从中选择，没有设置时由申请人自己选择。',
+        '为每个事项指定人或角色：只有一位时直接由他审批，有多位时由申请人从中选择，没有设置时由申请人自己选择。改动只对之后新建的审批生效。',
       approversPlaceholder: '选择人或角色',
       approversNone: '没有设置，由申请人选择',
       optionGroups: { role: '角色', user: '人员' },
@@ -5101,7 +5101,8 @@ const zhCN: AppResource = {
     },
     waiting: {
       title: '等客户超时',
-      description: '工单等客户回复太久时，先提醒负责人，再自动关闭。',
+      description:
+        '工单等客户回复太久时，先提醒负责人，再自动关闭。改动只对之后新建的工单生效。',
     },
     portalImpact: {
       title: '按影响范围定优先级',
@@ -5112,7 +5113,8 @@ const zhCN: AppResource = {
     },
     reopen: {
       title: '重新打开期限',
-      description: '已完成的工单在期限内可重新打开，过期需新建工单。',
+      description:
+        '已完成的工单在期限内可重新打开，过期需新建工单。改动只对之后新建的工单生效。',
     },
     reminders: {
       title: '提醒',

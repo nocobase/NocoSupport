@@ -27,6 +27,11 @@ import {
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { ticketLifecycle, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
+import {
+  groupValues,
+  saveGroup,
+  savedConfiguration,
+} from '../../support/lifecycle-parameters.js';
 import { WORKFLOWS_SETTINGS } from '../../support/resources.js';
 import { toDate } from '../../support/ticket-rows.js';
 import { userNames } from '../../support/tickets.js';
@@ -266,14 +271,13 @@ export function workflowRoutes(
     `Requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`${action}\`.`;
 
   const groupView = async (workflow: Workflow, group: ParameterGroup) => {
-    const stored = await parameters().read(
-      LIFECYCLE_PARAMETER_SCOPE,
-      group.key,
-    );
-    const defaults = runtime().parameters(workflow.name) as Record<
-      string,
-      unknown
-    >;
+    // The definition's saved revision holds every group; the group shows its own fields of it, under its revision.
+    const stored = await savedConfiguration(parameters(), workflow.name);
+    const configured = {
+      name: workflow.name,
+      parameters: runtime().parameters(workflow.name),
+      groups: workflow.groups,
+    };
     const fields = Object.fromEntries(
       Object.entries(group.fields).map(([key, { parse: _parse, ...field }]) => [
         key,
@@ -286,11 +290,7 @@ export function workflowRoutes(
       schemaVersion: group.schemaVersion,
       fields,
       revision: stored?.revision ?? 0,
-      values: stored
-        ? (stored.values as Record<string, unknown>)
-        : Object.fromEntries(
-            Object.keys(group.fields).map((key) => [key, defaults[key]]),
-          ),
+      values: groupValues(configured, group, stored?.values),
       origin: stored ? ('configuration' as const) : ('default' as const),
       updatedAt: stored ? iso(stored.at) : null,
       updatedBy: stored ? stored.actorId : null,
@@ -389,7 +389,7 @@ export function workflowRoutes(
       tags,
       summary: 'Save a workflow parameter group',
       operationId: 'saveWorkflowParameters',
-      description: `${description('update')} Saves the whole group against the \`revision\` that was read. The same \`requestId\` with the same values answers the version it saved.`,
+      description: `${description('update')} Saves the whole group against the \`revision\` that was read, which is the workflow's: its groups are saved as one revision, so a save of another group since then conflicts too. Records already created keep the values they were created with. The same \`requestId\` with the same values answers the version it saved.`,
       responses: {
         '200': dataResponse(ParameterGroupView, 'The group as saved.'),
         ...apiErrorResponses,
@@ -403,7 +403,7 @@ export function workflowRoutes(
         ),
         '409': apiErrorResponse(
           409,
-          'Someone saved the group since it was read (`CONFIGURATION_CONFLICT`); `metadata.current` is the group now.',
+          'Someone saved the workflow’s parameters since they were read (`CONFIGURATION_CONFLICT`); `metadata.current` is the group now.',
         ),
       },
     }),
@@ -421,10 +421,15 @@ export function workflowRoutes(
         );
       try {
         await database.transaction((connection) =>
-          parameters().save(
+          saveGroup(
+            parameters(),
             {
-              scope: LIFECYCLE_PARAMETER_SCOPE,
-              group,
+              name: workflow.name,
+              parameters: runtime().parameters(workflow.name),
+              groups: workflow.groups,
+            },
+            group,
+            {
               values: input.values as JsonObject,
               expectedRevision: input.revision,
               requestId: input.requestId,

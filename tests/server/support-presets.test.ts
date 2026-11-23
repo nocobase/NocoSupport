@@ -114,11 +114,22 @@ async function substatusId(app: unknown, key: string): Promise<string> {
   return String(row.id);
 }
 
-/** Moves a ticket's last status change back in time, as if it had waited that long. */
-async function waited(app: unknown, ticketId: string, days: number) {
+/**
+ * Moves a ticket's last status change back in time, as if it had waited that long, and with it when its trigger is
+ * due: that many days after the change as the ticket closes after, 7 unless it was created with another number.
+ */
+async function waited(
+  app: unknown,
+  ticketId: string,
+  days: number,
+  closeAfterDays = 7,
+) {
   await db(app)
     .query.updateTable('tickets')
-    .set({ statusChangedAt: new Date(Date.now() - days * DAY) })
+    .set({
+      statusChangedAt: new Date(Date.now() - days * DAY),
+      lifecycleDueAt: new Date(Date.now() + (closeAfterDays - days) * DAY),
+    })
     .where('id', '=', ticketId)
     .execute();
 }
@@ -407,7 +418,7 @@ test('auto-assignment: the first matching rule chooses among eligible colleagues
   expect((await ticketFor(lead, w)).ownerId).toBeNull();
 });
 
-test('waiting for the customer: the owner is reminded, then the ticket closes, per the live parameters', async ({
+test('waiting for the customer: the owner is reminded, then the ticket closes, by the parameters it was created with', async ({
   app,
   testApp,
 }) => {
@@ -468,7 +479,7 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
     (await send(lead, 'GET', `/tickets/${submitted.id}`)).body.data.status,
   ).toBe('paused');
 
-  // A longer close time applies to the next check: 8 days are not enough for 10.
+  // A longer close time is for tickets created from now on: this one keeps the 7 days it was created with.
   const group = (
     await send(lead, 'GET', '/workflows/tickets')
   ).body.data.parameterGroups.find((g: Body) => g.key === 'waitingCustomer');
@@ -502,10 +513,18 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
       })
     ).status,
   ).toBe(409);
-  await waited(app, submitted.id, 8);
+  await waited(app, submitted.id, 6);
   await runtime(app).runTriggers();
   expect(
     (await send(lead, 'GET', `/tickets/${submitted.id}`)).body.data.status,
+  ).toBe('paused');
+  // One created after the save waits the 10 days: 8 are not enough for it.
+  const later = await ticketFor(lead, w, { ownerId: agent.user.id });
+  await fire(agent, 'tickets', later.id, 'pause');
+  await waited(app, later.id, 8, 10);
+  await runtime(app).runTriggers();
+  expect(
+    (await send(lead, 'GET', `/tickets/${later.id}`)).body.data.status,
   ).toBe('paused');
 
   // A sub-status change starts the wait again: the reminder no longer holds, and a scheduled ticket is never closed.
@@ -531,11 +550,12 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
       .resolvedAt,
   ).toBeTruthy();
 
-  // Back to waiting for the customer, 11 days ago: closed by the system with the `closed` sub-status.
+  // Back to waiting for the customer, 8 days ago, past its own 7 though short of the 10 saved since: closed by the
+  // system with the `closed` sub-status.
   await fire(agent, 'tickets', submitted.id, 'changePausedSubstatus', {
     substatusId: await substatusId(app, 'waitingCustomer'),
   });
-  await waited(app, submitted.id, 11);
+  await waited(app, submitted.id, 8);
   await runtime(app).runTriggers();
   const closed = (await send(lead, 'GET', `/tickets/${submitted.id}`)).body
     .data;
@@ -551,7 +571,7 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
     actorType: 'system',
     changes: expect.arrayContaining([
       { field: 'status', from: 'paused', to: 'done' },
-      { field: 'closeAfterDays', from: null, to: 10 },
+      { field: 'closeAfterDays', from: null, to: 7 },
     ]),
   });
   // The customer sees it closed for no reply.
@@ -573,7 +593,7 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
     },
   ]);
 
-  // Switched off: nothing is reminded or closed.
+  // Switched off: nothing created from then on is reminded or closed.
   const current = (
     await send(lead, 'GET', '/workflows/tickets')
   ).body.data.parameterGroups.find((g: Body) => g.key === 'waitingCustomer');
@@ -584,7 +604,7 @@ test('waiting for the customer: the owner is reminded, then the ticket closes, p
   });
   const quiet = await ticketFor(lead, w, { ownerId: agent.user.id });
   await fire(agent, 'tickets', quiet.id, 'pause');
-  await waited(app, quiet.id, 20);
+  await waited(app, quiet.id, 20, 10);
   await runtime(app).runTriggers();
   await inbox(app).remind();
   expect(

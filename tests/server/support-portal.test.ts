@@ -810,7 +810,8 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
     canReply: true,
     reopensOnReply: true,
   });
-  // What the customer is told beforehand follows the setting.
+  // What the customer is told beforehand is the period the ticket was created with: a change of the setting reaches
+  // new tickets only.
   const period = await send(
     lead,
     'PUT',
@@ -824,10 +825,10 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   expect(period.status).toBe(200);
   const told = (await send(customer, 'GET', `/portal/tickets/${ticket.id}`))
     .body.data;
-  expect(told.reopenWithinDays).toBe(14);
+  expect(told.reopenWithinDays).toBe(7);
   const left = Date.parse(told.reopensUntil) - Date.now();
-  expect(left).toBeGreaterThan(13 * 86_400_000);
-  expect(left).toBeLessThanOrEqual(14 * 86_400_000);
+  expect(left).toBeGreaterThan(6 * 86_400_000);
+  expect(left).toBeLessThanOrEqual(7 * 86_400_000);
   expect(
     (await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`)).body
       .error.reason,

@@ -108,7 +108,10 @@ export const TICKET_PARAMETER_DEFAULTS: TicketParameters = {
   closeAfterDays: 7,
 };
 
-/** The fewest days `closeAfterDays` allows: the auto-close trigger looks at tickets idle at least this long. */
+/** The fewest days `remindAfterDays` allows: the reminder sweep looks at tickets waiting at least this long. */
+export const MIN_REMIND_AFTER_DAYS = 1;
+
+/** The fewest days `closeAfterDays` allows. */
 export const MIN_CLOSE_AFTER_DAYS = 2;
 
 const reopening: ParameterGroup = {
@@ -121,7 +124,6 @@ const reopening: ParameterGroup = {
       title: 'Reopen within (days)',
       minimum: 1,
       maximum: 90,
-      readMode: 'live',
       bindings: [{ transition: 'reopen' }],
       parse: (value) => z.number().int().min(1).max(90).parse(value),
     },
@@ -141,31 +143,28 @@ const waitingCustomer: ParameterGroup = {
     waitingCustomerEnabled: {
       type: 'boolean',
       title: 'Remind and close automatically',
-      readMode: 'live',
       bindings: [{ state: 'paused' }, { transition: 'autoClose' }],
       parse: (value) => z.boolean().parse(value),
     },
     remindAfterDays: {
       type: 'number',
       title: 'Remind the owner after (days)',
-      minimum: 1,
+      minimum: MIN_REMIND_AFTER_DAYS,
       maximum: 60,
-      readMode: 'live',
       bindings: [{ state: 'paused' }],
-      parse: (value) => z.number().int().min(1).max(60).parse(value),
+      parse: (value) =>
+        z.number().int().min(MIN_REMIND_AFTER_DAYS).max(60).parse(value),
     },
     closeAfterDays: {
       type: 'number',
       title: 'Close after (days)',
       minimum: MIN_CLOSE_AFTER_DAYS,
       maximum: 90,
-      readMode: 'live',
       bindings: [{ transition: 'autoClose' }],
       parse: (value) =>
         z.number().int().min(MIN_CLOSE_AFTER_DAYS).max(90).parse(value),
     },
   },
-  sameReadMode: [['remindAfterDays', 'closeAfterDays']],
   validate: (values) => {
     if (Number(values.closeAfterDays) <= Number(values.remindAfterDays))
       throw new Error('closeAfterDays must be greater than remindAfterDays.');
@@ -386,11 +385,18 @@ export function reopenUntil(
 export const ticketLifecycle: Lifecycle<TicketTypes> =
   defineLifecycle<TicketTypes>({
     name: TICKET_LIFECYCLE,
+    // The first version of the process: its key is its name. Each record names the definition that created it in
+    // `lifecycleDefinition`, which no form or update writes.
+    key: TICKET_LIFECYCLE,
+    version: 1,
+    collection: 'tickets',
+    definitionField: 'lifecycleDefinition',
+    // When the state's trigger is next due, written as the ticket enters the state.
+    dueAtField: 'lifecycleDueAt',
     initial: 'open',
     states: ['open', 'paused', 'done'],
     parameters: TICKET_PARAMETER_DEFAULTS,
     parameterConfiguration: {
-      readMode: 'live',
       groups: [reopening, waitingCustomer],
     },
     transitions: {
@@ -570,12 +576,12 @@ export const ticketLifecycle: Lifecycle<TicketTypes> =
       changeDoneSubstatus: changeSubstatus('done', 'Change sub-status'),
     },
     triggers: {
-      // Looks at tickets paused for at least the fewest days `closeAfterDays` allows; `autoClose`'s guard then reads
-      // the configured days, the switch and the sub-status, so the trigger follows the live parameters.
+      // Due once a ticket has been paused for the days it was created with; `autoClose`'s guard then reads the
+      // switch and the sub-status, so the trigger follows the parameters the ticket was created with.
       closeSilent: {
         transition: 'autoClose',
         when: 'paused',
-        after: () => MIN_CLOSE_AFTER_DAYS * DAY,
+        after: (parameters) => parameters.closeAfterDays * DAY,
       },
     },
   });

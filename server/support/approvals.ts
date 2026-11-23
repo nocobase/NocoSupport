@@ -19,7 +19,6 @@ import {
   APPROVAL_LIFECYCLE,
   approvalLifecycle,
   APPLICANT_STATES,
-  APPROVERS_GROUP,
   type ApprovalState,
   isApplicantState,
 } from '../lifecycles/approvals.js';
@@ -144,15 +143,25 @@ export async function decidesApprovals(
  */
 export async function configuredApprovers(
   connection: DatabaseConnection,
-  input: { readonly itemKey: string; readonly applicantId: string },
+  input: {
+    readonly itemKey: string;
+    readonly applicantId: string;
+    /** The item's approvers as an approval was created with them; absent, they are read as set now. */
+    readonly selections?: readonly ReviewerSelection[];
+  },
 ): Promise<string[]> {
-  const read = presetParameters.current;
-  const stored = read ? await read(APPROVERS_GROUP, connection) : undefined;
-  // Never saved: the definition's defaults, as the workflow page shows them.
-  const values: Record<string, unknown> =
-    stored ?? approvalLifecycle.parameters;
-  const selections = (values[input.itemKey] ??
-    []) as unknown as ReviewerSelection[];
+  let selections = input.selections;
+  if (!selections) {
+    const read = presetParameters.current;
+    const stored = read
+      ? await read(APPROVAL_LIFECYCLE, connection)
+      : undefined;
+    // Never saved: the definition's defaults, as the workflow page shows them.
+    const values: Record<string, unknown> =
+      stored ?? approvalLifecycle.parameters;
+    selections = (values[input.itemKey] ??
+      []) as unknown as ReviewerSelection[];
+  }
   if (!selections.length) return [];
   const people = await resolveReviewerSelections(
     selections,
@@ -183,16 +192,36 @@ export async function configuredApprovers(
   return [...people];
 }
 
-/** The people an item's approvers setting gives the caller to choose from, by name; empty means anyone. */
+/**
+ * The people an item's approvers setting gives the caller to choose from, by name; empty means anyone. For an
+ * approval already there (`approvalId`), the setting as the approval was created with it, which is what its
+ * submission checks against; for one not created yet, the setting as it is now.
+ */
 export async function approverOptions(
   connection: DatabaseConnection,
-  request: { itemId: string; applicantId: string },
+  request: { itemId: string; applicantId: string; approvalId?: string },
 ): Promise<{ approvers: Named[] }> {
   const itemKey = await itemKeyOf(connection, request.itemId);
+  const frozen =
+    request.approvalId && presetParameters.frozen
+      ? (
+          await presetParameters.frozen(
+            APPROVAL_LIFECYCLE,
+            [request.approvalId],
+            connection,
+          )
+        ).get(request.approvalId)
+      : undefined;
   const ids = itemKey
     ? await configuredApprovers(connection, {
         itemKey,
         applicantId: request.applicantId,
+        ...(frozen
+          ? {
+              selections: (frozen[itemKey] ??
+                []) as unknown as ReviewerSelection[],
+            }
+          : {}),
       })
     : [];
   const names = await userNames(connection, ids);

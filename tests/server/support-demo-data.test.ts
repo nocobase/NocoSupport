@@ -11,7 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, beforeAll, expect } from 'vitest';
+import { afterAll, beforeAll, expect, vi } from 'vitest';
 
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
@@ -29,6 +29,10 @@ import { DEMO_LOGOS } from '../../server/support/demo/logos.js';
 import { demoAgentBackground } from '../../server/support/demo/content/agent-background/index.js';
 
 // Without sample data: the dataset brings the services it needs and must not rely on the example catalog.
+// The import writes a whole dataset through the application: it takes longer than the default while other test
+// files run beside it.
+vi.setConfig({ testTimeout: 120_000 });
+
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {

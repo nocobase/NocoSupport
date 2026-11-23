@@ -4880,7 +4880,7 @@ const enUS = {
       },
       enabled: 'Enabled',
       approversDescription:
-        'Name people or roles for each item: one person decides it; from several, the applicant picks one; with none set, the applicant picks anyone.',
+        'Name people or roles for each item: one person decides it; from several, the applicant picks one; with none set, the applicant picks anyone. A change applies to approvals created afterwards.',
       approversPlaceholder: 'Choose people or roles',
       approversNone: 'None set: the applicant chooses',
       optionGroups: { role: 'Roles', user: 'People' },
@@ -5439,7 +5439,7 @@ const enUS = {
     waiting: {
       title: 'Waiting for the customer',
       description:
-        'When a ticket waits too long for the customer, remind its owner, then close it.',
+        'When a ticket waits too long for the customer, remind its owner, then close it. A change applies to tickets created afterwards.',
     },
     portalImpact: {
       title: 'Priority by impact',
@@ -5452,7 +5452,7 @@ const enUS = {
     reopen: {
       title: 'Reopening window',
       description:
-        'A done ticket can be reopened within the window; after it, open a new ticket.',
+        'A done ticket can be reopened within the window; after it, open a new ticket. A change applies to tickets created afterwards.',
     },
     reminders: {
       title: 'Reminders',

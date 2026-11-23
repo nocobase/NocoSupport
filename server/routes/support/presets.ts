@@ -28,6 +28,7 @@ import {
   ticketLifecycle,
 } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
+import { savedConfiguration } from '../../support/lifecycle-parameters.js';
 import {
   ASSIGNMENT_STRATEGIES,
   assignmentRuleOf,
@@ -1088,7 +1089,8 @@ export function presetRoutes(
           .execute(),
       ]);
       const group = async (workflow: string, key: string) => {
-        const stored = await parameters().read(LIFECYCLE_PARAMETER_SCOPE, key);
+        // The workflow's saved revision holds every group of it.
+        const stored = await savedConfiguration(parameters(), workflow);
         const fields =
           GROUPS[workflow]?.find((item) => item.key === key)?.fields ?? {};
         const defaults = TICKET_PARAMETER_DEFAULTS as unknown as Record<
@@ -1100,11 +1102,14 @@ export function presetRoutes(
           workflow,
           group: key,
           revision: stored?.revision ?? 0,
-          values:
-            (stored?.values as Record<string, unknown> | undefined) ??
-            Object.fromEntries(
-              Object.keys(fields).map((field) => [field, defaults[field]]),
-            ),
+          values: Object.fromEntries(
+            Object.keys(fields).map((field) => [
+              field,
+              stored && Object.hasOwn(stored.values, field)
+                ? stored.values[field]
+                : defaults[field],
+            ]),
+          ),
         };
       };
       const ticket = await ticketParameters();
@@ -1213,12 +1218,17 @@ export function presetRoutes(
           'PARAMETER_GROUP_NOT_FOUND',
           `Parameter group ${groupKey} was not found.`,
         );
-      const head = await parameters().read(LIFECYCLE_PARAMETER_SCOPE, groupKey);
+      // The workflow's revisions, each holding every group: the group's own fields of each are answered.
+      const head = await savedConfiguration(parameters(), workflowName);
       if (!head) return c.json({ data: [] });
+      const own = Object.keys(
+        GROUPS[workflowName]?.find((item) => item.key === groupKey)?.fields ??
+          {},
+      );
       const ids = Array.from({ length: head.revision }, (_, index) =>
         parameterIdentity(
           LIFECYCLE_PARAMETER_SCOPE,
-          groupKey,
+          workflowName,
           head.revision - index,
         ),
       );
@@ -1237,7 +1247,11 @@ export function presetRoutes(
       return c.json({
         data: versions.map((version) => ({
           revision: Number(version.revision),
-          values: (version.values as Record<string, unknown>) ?? {},
+          values: Object.fromEntries(
+            Object.entries(
+              (version.values as Record<string, unknown>) ?? {},
+            ).filter(([field]) => own.includes(field)),
+          ),
           actorId: str(version.actorId),
           actor: people.get(str(version.actorId)) ?? null,
           at: toDate(version.at)?.toISOString() ?? '',

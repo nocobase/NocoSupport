@@ -47,13 +47,16 @@ import {
   type TicketLifecycleServices,
 } from '../lifecycles/tickets.js';
 import { sortableId } from '../support/ticket-rows.js';
+import {
+  LIFECYCLE_PARAMETER_SCOPE,
+  savedConfiguration,
+} from '../support/lifecycle-parameters.js';
 import type { TicketState } from '../support/values.js';
 
 /** The application's package name, which scopes its jobs. */
 const SCOPE = 'nocosupport';
 
-/** Every stored lifecycle parameter of this application lives in this one scope. */
-export const LIFECYCLE_PARAMETER_SCOPE = 'default';
+export { LIFECYCLE_PARAMETER_SCOPE };
 
 export const lifecycleRuntimeToken: ServiceToken<LifecycleRuntime> =
   createServiceToken<LifecycleRuntime>('app/lifecycle-runtime');
@@ -382,18 +385,31 @@ export default class LifecycleProvider extends ServiceProvider<Application> {
     this.app.container.singleton(lifecycleParametersToken, () =>
       this.parameters(),
     );
-    // The preset workflows read the tickets lifecycle's saved groups where no transition runs (the reminder sweep).
-    // A caller may hand the root connection, which is no transaction: the store reads on its own then.
-    presetParameters.current = async (groupKey, transaction) =>
+    // What a lifecycle's parameters are set to now, read where no record is at hand: what a new record would be
+    // created with. A caller may hand the root connection, which is no transaction: the store reads on its own then.
+    presetParameters.current = async (lifecycle, transaction) =>
       (
-        await this.parameters().read(
-          LIFECYCLE_PARAMETER_SCOPE,
-          groupKey,
+        await savedConfiguration(
+          this.parameters(),
+          lifecycle,
           transaction && transaction !== this.database().connection()
             ? transaction
             : undefined,
         )
       )?.values;
+    presetParameters.frozen = async (lifecycle, recordIds, transaction) =>
+      new Map(
+        [
+          ...(await this.parameters().snapshots(
+            LIFECYCLE_PARAMETER_SCOPE,
+            lifecycle,
+            recordIds,
+            transaction && transaction !== this.database().connection()
+              ? transaction
+              : undefined,
+          )),
+        ].map(([id, snapshot]) => [id, snapshot.values]),
+      );
   }
 
   public override async start(): Promise<void> {

@@ -38,8 +38,9 @@ function setup(configured: readonly string[] = ['wang']) {
     services,
     now: '2026-10-30T00:00:00.000Z',
   });
+  // Through the runtime, as the application creates one: an approval keeps the parameters it was created with.
   const draft = (values: Record<string, unknown> = {}) =>
-    kit.create({
+    kit.start({
       number: 1001,
       itemId: 'refund',
       ticketId: 'ticket-1',
@@ -58,7 +59,7 @@ const as = (id: string) => ({ actor: id });
 describe('the approvals lifecycle', () => {
   it('submits with the one approver the item’s setting names, fixed from then on, and tells the ticket', async () => {
     const { kit, draft, log } = setup();
-    const approval = draft();
+    const approval = await draft();
     await expect(
       kit.fire(approval, 'submit', {}, as('wang')),
     ).rejects.toMatchObject({
@@ -91,14 +92,17 @@ describe('the approvals lifecycle', () => {
 
   it('keeps the applicant’s own choice of approver, and refuses themselves or a customer', async () => {
     const { kit, draft } = setup([]);
-    const manual = draft({ approverId: 'zhao', approverSource: 'manual' });
+    const manual = await draft({
+      approverId: 'zhao',
+      approverSource: 'manual',
+    });
     expect(await kit.fire(manual, 'submit', {}, as('lin'))).toMatchObject({
       approverId: 'zhao',
       approverSource: 'manual',
     });
     await expect(
       kit.fire(
-        draft({ approverId: 'lin', approverSource: 'manual' }),
+        await draft({ approverId: 'lin', approverSource: 'manual' }),
         'submit',
         {},
         as('lin'),
@@ -109,7 +113,7 @@ describe('the approvals lifecycle', () => {
     });
     await expect(
       kit.fire(
-        draft({ approverId: 'customer', approverSource: 'manual' }),
+        await draft({ approverId: 'customer', approverSource: 'manual' }),
         'submit',
         {},
         as('lin'),
@@ -123,13 +127,13 @@ describe('the approvals lifecycle', () => {
   it('with several approvers set, the applicant picks one of them, never someone else', async () => {
     const { kit, draft } = setup(['wang', 'zhao']);
     await expect(
-      kit.fire(draft(), 'submit', {}, as('lin')),
+      kit.fire(await draft(), 'submit', {}, as('lin')),
     ).rejects.toMatchObject({
       submitProblems: [{ field: 'approverId', reason: 'APPROVER_REQUIRED' }],
     });
     await expect(
       kit.fire(
-        draft({ approverId: 'qian', approverSource: 'manual' }),
+        await draft({ approverId: 'qian', approverSource: 'manual' }),
         'submit',
         {},
         as('lin'),
@@ -141,7 +145,7 @@ describe('the approvals lifecycle', () => {
     });
     expect(
       await kit.fire(
-        draft({ approverId: 'zhao', approverSource: 'manual' }),
+        await draft({ approverId: 'zhao', approverSource: 'manual' }),
         'submit',
         {},
         as('lin'),
@@ -152,7 +156,7 @@ describe('the approvals lifecycle', () => {
   it('needs an approver, a description and an item in use to submit', async () => {
     const { kit, draft } = setup(['lin']);
     await expect(
-      kit.fire(draft(), 'submit', {}, as('lin')),
+      kit.fire(await draft(), 'submit', {}, as('lin')),
     ).rejects.toMatchObject({
       problems: [{ field: 'approverId' }],
       submitProblems: [{ field: 'approverId', reason: 'APPROVER_REQUIRED' }],
@@ -161,7 +165,7 @@ describe('the approvals lifecycle', () => {
     // Every problem at once, each with its reason.
     await expect(
       ok.kit.fire(
-        ok.draft({
+        await ok.draft({
           itemId: 'old',
           description: null,
           approverId: 'lin',
@@ -180,16 +184,21 @@ describe('the approvals lifecycle', () => {
       ],
     });
     await expect(
-      ok.kit.fire(ok.draft({ description: '  ' }), 'submit', {}, as('lin')),
+      ok.kit.fire(
+        await ok.draft({ description: '  ' }),
+        'submit',
+        {},
+        as('lin'),
+      ),
     ).rejects.toMatchObject({ problems: [{ field: 'description' }] });
     await expect(
-      ok.kit.fire(ok.draft({ itemId: 'old' }), 'submit', {}, as('lin')),
+      ok.kit.fire(await ok.draft({ itemId: 'old' }), 'submit', {}, as('lin')),
     ).rejects.toMatchObject({ problems: [{ field: 'itemId' }] });
   });
 
   it('lets only the approver decide, never on their own request, and a rejection needs a reason', async () => {
     const { kit, draft, log } = setup();
-    const approval = draft();
+    const approval = await draft();
     await kit.fire(approval, 'submit', {}, as('lin'));
     for (const actor of ['lin', 'zhao'])
       await expect(
@@ -221,7 +230,7 @@ describe('the approvals lifecycle', () => {
       'approvalRejected',
     ]);
 
-    const second = draft();
+    const second = await draft();
     await kit.fire(second, 'submit', {}, as('lin'));
     expect(await kit.fire(second, 'approve', {}, as('wang'))).toMatchObject({
       status: 'approved',
@@ -231,7 +240,7 @@ describe('the approvals lifecycle', () => {
 
   it('lets the applicant withdraw a pending request, and nobody else', async () => {
     const { kit, draft, log, told } = setup();
-    const approval = draft();
+    const approval = await draft();
     await kit.fire(approval, 'submit', {}, as('lin'));
     await expect(
       kit.fire(approval, 'withdraw', {}, as('wang')),
@@ -247,6 +256,10 @@ describe('the approvals lifecycle', () => {
       ['submitted', 'wang', 'lin'],
       ['withdrawn', 'wang', 'lin'],
     ]);
-    expect(await kit.history(approval)).toEqual(['submit', 'withdraw']);
+    expect(await kit.history(approval)).toEqual([
+      '$create',
+      'submit',
+      'withdraw',
+    ]);
   });
 });

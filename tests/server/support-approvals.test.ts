@@ -444,7 +444,7 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
   ).toBe(403);
 });
 
-test('save and submit in one request; a refusal saves nothing, and submission reads the approvers setting again', async ({
+test('save and submit in one request; a refusal saves nothing, and a draft keeps the approvers it was created with', async ({
   testApp,
 }) => {
   const { admin, agent, other, lead, boss, ticket, refund } =
@@ -535,16 +535,41 @@ test('save and submit in one request; a refusal saves nothing, and submission re
     (await send(agent, 'DELETE', `/approvals/${direct.body.data.id}`)).status,
   ).toBe(204);
 
-  // A draft follows the setting; when it changes before submission, the submission takes the new approver.
+  // A draft follows the setting as it was when the draft was created: a change before submission reaches new
+  // approvals only.
   await setApprovers(admin, { refund: [user(lead.user.id)] });
+  const earlier = (
+    await send(agent, 'POST', '/approvals', {
+      ticketId: ticket.id,
+      itemId: refund.id,
+    })
+  ).body.data;
+  expect(earlier.approver.id).toBe(lead.user.id);
+  await setApprovers(admin, { refund: [user(boss.user.id)] });
+  const submitted = await send(agent, 'PATCH', `/approvals/${earlier.id}`, {
+    version: earlier.version,
+    description: '规则变之前建的',
+    submit: true,
+  });
+  expect(submitted.body.data).toMatchObject({
+    status: 'pending',
+    approver: { id: lead.user.id },
+    approverSource: 'rule',
+  });
+  expect((await fire(agent, earlier.id, 'withdraw')).body.data.state).toBe(
+    'withdrawn',
+  );
+  expect((await send(agent, 'DELETE', `/approvals/${earlier.id}`)).status).toBe(
+    204,
+  );
+  // One created now takes the setting as it is now.
   const draft = (
     await send(agent, 'POST', '/approvals', {
       ticketId: ticket.id,
       itemId: refund.id,
     })
   ).body.data;
-  expect(draft.approver.id).toBe(lead.user.id);
-  await setApprovers(admin, { refund: [user(boss.user.id)] });
+  expect(draft.approver.id).toBe(boss.user.id);
 
   // Only the applicant changes it; a stale version is refused with the latest.
   expect(

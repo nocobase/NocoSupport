@@ -104,6 +104,8 @@ Put a package your **server** code (`server/`, `database/`, `cli/`) imports in `
 
 ### Plugins
 
+A preinstalled plugin provides Skills before it is registered. Check its Client, Server and CLI registrations before relying on runtime features. See the [plugin lifecycle](.agents/skills/nocobase-app-development/references/plugins.md).
+
 **Read a plugin's Skill before building what it already does.** Building a permission system, a notification sender, or a job scheduler by hand when a registered plugin already provides one is the most expensive mistake available here. Register and update plugins with `pnpm nocobase plugin register` and `pnpm nocobase plugin update`; customize a plugin's page through its options or an explicitly registered route component override, never by redeclaring its route. `.agents/skills/` is generated output; never edit a file there. See [plugins](.agents/skills/nocobase-app-development/references/plugins.md).
 
 ### Running the application
@@ -148,6 +150,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/live-updates.md](.agents/rules/live-updates.md)           | Adding a page over tickets, tasks or channel intake, or writing those tables outside a Repository            |
 | [.agents/rules/accounts.md](.agents/rules/accounts.md)                   | Deleting accounts, or adding a table that holds a user id                                                    |
 | [.agents/rules/knowledge-sources.md](.agents/rules/knowledge-sources.md) | Changing how external documents are read into the help space, or their citations                             |
+| [.agents/rules/lifecycles.md](.agents/rules/lifecycles.md)               | Changing a lifecycle definition, its parameters, or anything that reads or saves them                        |
 
 ## Visible and manageable role assignments
 
