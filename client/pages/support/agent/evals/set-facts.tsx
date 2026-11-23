@@ -7,9 +7,10 @@ import type { SkillPlace } from '../capability-facts.js';
 import { useVersionLabel, type EvalSetInfo } from './types.js';
 
 /**
- * What a set rests on, as a set's card and its own page both show it: the skill it evaluates, opening in the skill
- * library where it is read and edited, with the version an evaluation started now would use; what it checks; and the
- * set itself, by how many cases it has and the hash an evaluation started now would be recorded with.
+ * What a set rests on, as a set's card and its own page both show it: what the capability it evaluates does; the skill
+ * it follows, opening in the skill library where it is read and edited, with the version an evaluation started now
+ * would use; what it checks; and the set itself, by how many cases it has and the hash an evaluation started now would
+ * be recorded with.
  */
 export function EvalSetFacts({
   info,
@@ -29,7 +30,17 @@ export function EvalSetFacts({
   const version = useVersionLabel();
   return (
     <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg bg-muted/50 px-3 py-2 text-sm'>
-      <dt className='text-muted-foreground'>{t('agentEvals.skill')}</dt>
+      <dt className='whitespace-nowrap text-muted-foreground'>
+        {t('agentEvals.capability')}
+      </dt>
+      <dd>
+        {t(`agentEvals.setTexts.${info.evalSet}.capability`, {
+          defaultValue: '—',
+        })}
+      </dd>
+      <dt className='whitespace-nowrap text-muted-foreground'>
+        {t('agentEvals.skill')}
+      </dt>
       <dd
         className='flex flex-wrap items-center gap-x-2'
         title={info.skillHash}
@@ -48,20 +59,24 @@ export function EvalSetFacts({
         ) : (
           <span className='font-medium'>{info.skill}</span>
         )}
-        <span className='inline-flex items-center gap-1.5 tabular-nums'>
+        <span className='inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums'>
           {version(info.skillVersion)}
           <span className='text-xs text-muted-foreground'>
             {t('agentEvals.latestSkill')}
           </span>
         </span>
       </dd>
-      <dt className='text-muted-foreground'>{t('agentEvals.checks')}</dt>
+      <dt className='whitespace-nowrap text-muted-foreground'>
+        {t('agentEvals.checks')}
+      </dt>
       <dd>
         {t(`agentEvals.setTexts.${info.evalSet}.checks`, {
           defaultValue: '—',
         })}
       </dd>
-      <dt className='text-muted-foreground'>{t('agentEvals.evalSetHash')}</dt>
+      <dt className='whitespace-nowrap text-muted-foreground'>
+        {t('agentEvals.evalSetHash')}
+      </dt>
       <dd className='flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums'>
         {casesTo ? (
           <Link className='font-medium hover:text-primary' to={casesTo}>
@@ -73,7 +88,7 @@ export function EvalSetFacts({
         <span aria-hidden className='text-muted-foreground'>
           ·
         </span>
-        <span className='inline-flex items-center gap-1.5'>
+        <span className='inline-flex items-center gap-1.5 whitespace-nowrap'>
           <span className='font-mono text-xs' title={info.evalSetHash}>
             {info.evalSetHash.slice(0, 12)}
           </span>

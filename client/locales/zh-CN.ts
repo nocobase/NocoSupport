@@ -1366,6 +1366,7 @@ const zhCN: AppResource = {
     emptyCanRun:
       '点「运行评测」可以在这个页面选模型评测，也可以用命令行运行评测命令（详见 ai/evals/README.md），例如：',
     run: '运行评测',
+    runSet: '运行',
     guide: {
       title: '评测怎么做',
       what: '评测是什么',
@@ -1384,6 +1385,7 @@ const zhCN: AppResource = {
       compareText:
         '同一评测集的两次评测，只有模型、技能版本、技能内容和评测集都相同才能直接比较；否则通过率的变化可能来自这些差异，页面会标出来。',
     },
+    capability: '能力',
     checks: '检查点',
     caseCount_one: '{{count}} 个用例',
     caseCount_other: '{{count}} 个用例',
@@ -1441,15 +1443,14 @@ const zhCN: AppResource = {
       failed: '没能开始评测，请重试。',
     },
     setPage: {
-      title: '{{set}}：用例',
+      title: '{{set}}评测集',
       shared: '每个用例都会给的内容',
       sharedHint:
         '除了自己的输入，每个用例还会给模型这些内容，比如语言、标签或知识来源。',
       input: '输入',
       expect: '期望',
       recent: '最近几次评测',
-      recentHint:
-        '每个标记是这个用例在该评测集最近一次评测里的结果，最新的在前。',
+      recentHint: '每个圆点是这个用例在最近几次评测里的结果，最新的在最左边。',
       showInput: '查看完整输入',
       hideInput: '收起输入',
       noExpect: '没有检查项',
@@ -1496,55 +1497,55 @@ const zhCN: AppResource = {
     },
     setTexts: {
       'ticket-triage': {
-        capability: '分诊：为新工单提出优先级和标签。',
+        capability: '为新工单提出优先级和标签。',
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
       'ticket-brief': {
-        capability: '现状和下一步：概括工单进展到哪，并建议接下来做什么。',
+        capability: '概括工单进展到哪，并建议接下来做什么。',
         checks:
           '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
       },
       'reply-draft': {
-        capability: '回复草稿：根据知识来源为同事起草回复。',
+        capability: '根据知识来源为同事起草回复。',
         checks:
           '能否回答、必须包含的事实、引用准确且不编造、知识缺口、不泄露内部信息、不听注入的指令、不能给的建议。',
       },
       'ticket-assistant': {
-        capability: '工单助手：根据工具结果回答同事关于工单的问题。',
+        capability: '根据工具结果回答同事关于工单的问题。',
         checks:
           '当前状态、文章内容的出处、缺少的证据、不声称已经发送、注入的指令、过时的状态。',
       },
       'follow-up': {
-        capability: '跟进：判断能否就关联任务回复客户，并写出消息。',
+        capability: '判断能否就关联任务回复客户，并写出消息。',
         checks: '是否可以跟进、必须包含或避免的内容、客户的语言。',
       },
       'ticket-investigation': {
-        capability: '调查：结合这家公司的工单、文章和任务调查新工单。',
+        capability: '结合这家公司的工单、文章和任务调查新工单。',
         checks:
           '笔记的四个部分、必须和不能出现的内容、摘要和要避免的事、引用的来源（编造的引用算失败）、英文。',
       },
       'customer-reply': {
-        capability: '客户 Agent：自己回复客户，或转给人工。',
+        capability: '自己回复客户，或转给人工。',
         checks:
           '按预期起草或转人工、必须引用的来源、转人工的原因、不能做的承诺、请求需要的审批项。',
       },
       'ticket-grouping': {
-        capability: '找同类工单：找出和一张工单在报同一个问题的其他工单。',
+        capability: '找出和一张工单在报同一个问题的其他工单。',
         checks:
           '该找出的工单都找到，无关的不混进来，把握程度符合预期；已结束的和同一家公司的工单也算。',
       },
       'group-description': {
-        capability: '同类分组描述：组里的工单变化后，重写这组工单的共同表现。',
+        capability: '组里的工单变化后，重写这组工单的共同表现。',
         checks:
           '写出工单的共同表现，用团队的工作语言，不逐张点名或计数，不写只有一张提到的内容，不写没人确认的原因；没有共同点时留空。',
       },
       'weekly-insight': {
-        capability: '每周洞察：总结一周工单的主题。',
+        capability: '总结一周工单的主题。',
         checks: '每个主题包含应有的工单，没有共同点的工单不放在一起。',
       },
       'reply-review': {
-        capability: '回复评审：给发给客户的回复打分并找出问题。',
+        capability: '给发给客户的回复打分并找出问题。',
         checks: '分数在预期范围内，应找出的问题都找到了。',
       },
     },

@@ -179,12 +179,11 @@ it('explains how evaluations work and what each set checks, and offers a reader 
   const triage = screen.getByRole('region', {
     name: copy.sets['ticket-triage'],
   });
-  // What it evaluates heads the set's own page, not its card.
-  expect(
-    within(triage).queryByText(copy.setTexts['ticket-triage'].capability),
-  ).toBeNull();
   expect(
     within(triage).getByText(copy.setTexts['ticket-triage'].checks),
+  ).toBeTruthy();
+  expect(
+    within(triage).getByText(copy.setTexts['ticket-triage'].capability),
   ).toBeTruthy();
   expect(within(triage).getByText('10 cases')).toBeTruthy();
   // The skill it evaluates, opening in the skill library, with the version an evaluation would use now.
@@ -201,6 +200,38 @@ it('explains how evaluations work and what each set checks, and offers a reader 
     screen.getAllByRole('button').map((button) => button.textContent),
   ).toEqual([enUS.agentRuns.refresh]);
   expect(api.mock.calls.every(([call]) => call.method === 'GET')).toBe(true);
+});
+
+it('starts one set from its card with that set already chosen', async () => {
+  const user = userEvent.setup();
+  render(
+    vi.fn(
+      page([], (call) =>
+        call.path.startsWith('agents/models')
+          ? { data: [] }
+          : new Response(null, { status: 404 }),
+      ),
+    ),
+    '/agent-evals',
+    evaluator,
+  );
+  const triage = await screen.findByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  await user.click(within(triage).getByRole('link', { name: copy.runSet }));
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.runDialog.title,
+  });
+  expect(
+    within(dialog)
+      .getAllByRole('checkbox')
+      .filter((box) => box.getAttribute('aria-checked') === 'true'),
+  ).toHaveLength(1);
+  expect(
+    within(dialog)
+      .getByRole('checkbox', { name: /Triage/u })
+      .getAttribute('aria-checked'),
+  ).toBe('true');
 });
 
 it('lets whoever may evaluate choose sets, a model and attempts, confirm the calls, and start them', async () => {

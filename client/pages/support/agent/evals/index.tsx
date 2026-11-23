@@ -8,7 +8,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { TaskProgress } from '#components/task-progress';
-import { Button } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
 import {
   Card,
   CardContent,
@@ -171,6 +171,7 @@ export default function AgentEvalsPage(): ReactElement {
                 info={set}
                 place={places.find((entry) => entry.slug === set.skill)}
                 runs={history.get(set.evalSet) ?? []}
+                canRun={canEvaluate}
               />
             ))}
             {retired.map((name) => (
@@ -326,6 +327,7 @@ function EvalSet({
   info,
   place,
   runs,
+  canRun = false,
 }: {
   readonly evalSet: string;
   /** Null for a set this version no longer ships: only its results are left. */
@@ -333,6 +335,8 @@ function EvalSet({
   /** Where the skill it evaluates is in the skill library; absent when the library has no place for it. */
   readonly place?: SkillPlace;
   readonly runs: readonly EvalRunSummary[];
+  /** Whoever may evaluate starts this set alone from its card; a set no longer shipped cannot be run. */
+  readonly canRun?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -350,43 +354,57 @@ function EvalSet({
       className='flex flex-col gap-4 rounded-xl bg-card p-4 text-sm ring-1 ring-foreground/10'
     >
       <header className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
-        <h2 className='min-w-0 flex-1 text-base font-medium'>
-          {setName(evalSet)}
-        </h2>
-        {latest ? (
-          <span className='flex items-baseline gap-2'>
-            <span className='text-xs text-muted-foreground'>
-              {t('agentEvals.latestLabel')}
-            </span>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type='button'
-                    className={cn(
-                      'text-2xl leading-none font-semibold tabular-nums',
-                      LATEST_TONES[latest.status],
-                    )}
-                  />
-                }
+        <h2 className='shrink-0 text-base font-medium'>{setName(evalSet)}</h2>
+        <div className='flex items-center gap-4'>
+          {latest ? (
+            <div className='flex flex-col items-end gap-1'>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type='button'
+                      className={cn(
+                        'text-2xl leading-none font-semibold tabular-nums',
+                        LATEST_TONES[latest.status],
+                      )}
+                    />
+                  }
+                >
+                  {latest.status === 'unverified'
+                    ? '—'
+                    : rates.rate(latest.passAll)}
+                </TooltipTrigger>
+                <TooltipContent className='max-w-xs'>
+                  {latest.status === 'unverified'
+                    ? t('agentEvals.latestNoScoreHint', {
+                        time: format.dateTime(latest.startedAt),
+                      })
+                    : t('agentEvals.latestHint', {
+                        time: format.dateTime(latest.startedAt),
+                        minPass: latest.minPass,
+                      })}
+                </TooltipContent>
+              </Tooltip>
+              <span className='text-xs whitespace-nowrap text-muted-foreground'>
+                {t('agentEvals.latestLabel')}
+              </span>
+            </div>
+          ) : null}
+          {canRun && info ? (
+            <div className={cn('flex self-stretch', latest && 'border-l pl-4')}>
+              <Link
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'self-center border-primary/40 text-primary hover:bg-primary/10 hover:text-primary',
+                )}
+                to={`run?set=${encodeURIComponent(evalSet)}`}
               >
-                {latest.status === 'unverified'
-                  ? '—'
-                  : rates.rate(latest.passAll)}
-              </TooltipTrigger>
-              <TooltipContent className='max-w-xs'>
-                {latest.status === 'unverified'
-                  ? t('agentEvals.latestNoScoreHint', {
-                      time: format.dateTime(latest.startedAt),
-                    })
-                  : t('agentEvals.latestHint', {
-                      time: format.dateTime(latest.startedAt),
-                      minPass: latest.minPass,
-                    })}
-              </TooltipContent>
-            </Tooltip>
-          </span>
-        ) : null}
+                <PlayIcon data-icon='inline-start' />
+                {t('agentEvals.runSet')}
+              </Link>
+            </div>
+          ) : null}
+        </div>
       </header>
       {info ? (
         <>
@@ -488,16 +506,15 @@ function EvalSet({
             </TableBody>
           </Table>
           {runs.length > RECENT_RUNS ? (
-            <Button
-              variant='ghost'
-              size='sm'
-              className='self-start text-muted-foreground'
+            <button
+              type='button'
+              className='self-start text-sm text-muted-foreground hover:text-foreground'
               onClick={() => setShowAll((value) => !value)}
             >
               {showAll
                 ? t('agentEvals.showFewerRuns')
                 : t('agentEvals.showAllRuns', { count: runs.length })}
-            </Button>
+            </button>
           ) : null}
         </div>
       ) : (

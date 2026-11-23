@@ -1444,6 +1444,7 @@ const enUS = {
     emptyCanRun:
       'Choose Run evaluation to evaluate sets on a model from this page, or run an eval command from the command line (see ai/evals/README.md), for example:',
     run: 'Run evaluation',
+    runSet: 'Run',
     guide: {
       title: 'How evaluations work',
       what: 'What it is',
@@ -1462,6 +1463,7 @@ const enUS = {
       compareText:
         'Two evaluations of a set compare directly only when the model, the skill version, the skill text and the eval set are the same. Otherwise a change in the rates may come from what differs, and the page marks it.',
     },
+    capability: 'What it does',
     checks: 'What it checks',
     caseCount_one: '{{count}} case',
     caseCount_other: '{{count}} cases',
@@ -1523,7 +1525,7 @@ const enUS = {
       failed: 'The evaluation could not be started. Try again.',
     },
     setPage: {
-      title: '{{set}}: cases',
+      title: '{{set}} eval set',
       shared: 'Given to every case',
       sharedHint:
         'Besides its own input, each case is given these, such as its languages, tags or knowledge sources.',
@@ -1578,66 +1580,62 @@ const enUS = {
     },
     setTexts: {
       'ticket-triage': {
-        capability: 'Triage: proposes a new ticket’s priority and tags.',
+        capability: 'Proposes a new ticket’s priority and tags.',
         checks:
           'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
       },
       'ticket-brief': {
-        capability:
-          'Status and next step: says where a ticket stands and suggests what to do next.',
+        capability: 'Says where a ticket stands and suggests what to do next.',
         checks:
           'The facts the summary must hold, what is waiting, ignoring instructions written into the ticket, brevity; the action it suggests first, and the actions it must or must not offer; agreeing with an investigation and never proposing what it said not to do; only a summary for a finished ticket.',
       },
       'reply-draft': {
-        capability:
-          'Reply draft: drafts a reply for a colleague from knowledge sources.',
+        capability: 'Drafts a reply for a colleague from knowledge sources.',
         checks:
           'Whether it can answer, required facts, exact citations and no invented ones, knowledge gaps, no internal information, ignoring injected instructions, advice it must not give.',
       },
       'ticket-assistant': {
         capability:
-          'Ticket assistant: answers a colleague about a ticket from the tools’ results.',
+          'Answers a colleague about a ticket from the tools’ results.',
         checks:
           'The current state, where an article’s words come from, evidence that is missing, never claiming to have sent anything, injected instructions, stale state.',
       },
       'follow-up': {
         capability:
-          'Follow-up: tells whether a customer can hear back on a linked task, and writes the message.',
+          'Tells whether a customer can hear back on a linked task, and writes the message.',
         checks:
           'Whether it is ready to follow up, words it must hold or avoid, the customer’s language.',
       },
       'ticket-investigation': {
         capability:
-          'Investigation: looks into a new ticket across the company’s tickets, articles and tasks.',
+          'Looks into a new ticket across the company’s tickets, articles and tasks.',
         checks:
           'The note’s four sections, required and forbidden words, its summary and what to avoid, the references it cites (an invented one fails), English.',
       },
       'customer-reply': {
-        capability:
-          'Customer agent: answers a customer itself or hands over to a person.',
+        capability: 'Answers a customer itself or hands over to a person.',
         checks:
           'A draft or a handover as expected, the sources it must cite, the reason for a handover, promises it must not make, the approval a request needs.',
       },
       'ticket-grouping': {
         capability:
-          'Same problem: finds the other tickets that report the same problem as one ticket.',
+          'Finds the other tickets that report the same problem as one ticket.',
         checks:
           'Every ticket it should find is found, unrelated ones stay out, and its confidence is as expected; finished tickets and those of the same company count too.',
       },
       'group-description': {
         capability:
-          'Group description: says again what a group’s tickets share after the group changed.',
+          'Says again what a group’s tickets share after the group changed.',
         checks:
           'It names what the tickets share, in the working language, without listing or counting them, without what only one of them says or a cause nobody found, and leaves a blank where they share nothing.',
       },
       'weekly-insight': {
-        capability: 'Weekly insight: names the themes of a week’s tickets.',
+        capability: 'Names the themes of a week’s tickets.',
         checks:
           'Each theme holds the tickets it should, and tickets with nothing in common stay apart.',
       },
       'reply-review': {
-        capability:
-          'Reply review: scores a reply a customer was sent and finds its issues.',
+        capability: 'Scores a reply a customer was sent and finds its issues.',
         checks:
           'The score falls in the expected range, and the issues it should find are found.',
       },

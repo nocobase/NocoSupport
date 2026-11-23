@@ -99,14 +99,10 @@ function EvalSetCases({
   // Where the skill is in the skill library, so the page opens the skill it evaluates as the set's card does.
   const skills = useListData<{ data: SkillPlace[] }>('supportAgentSkills');
   const place = skills.data?.data.find((entry) => entry.slug === detail.skill);
-  const texts = `agentEvals.setTexts.${detail.evalSet}`;
   const shared = Object.keys(detail.shared).length > 0;
   return (
     <>
-      <PageHeader
-        title={title}
-        description={t(`${texts}.capability`, { defaultValue: '' })}
-      />
+      <PageHeader title={title} />
       <div className='flex flex-col gap-6'>
         <div className='flex flex-col gap-2'>
           <EvalSetFacts

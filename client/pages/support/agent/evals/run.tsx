@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { useOutletContext, useSearchParams } from 'react-router';
 
 import { markFormSaved } from '#components/discard-guard';
 import { RouteDialog } from '#components/route-dialog';
@@ -101,7 +101,16 @@ function RunEvalForm(): ReactElement {
     'agents/models?kind=chat',
   );
   const busy = new Set(jobs.map((job) => job.evalSet));
-  const [chosen, setChosen] = useState<readonly string[]>([]);
+  // A set's card opens the dialog with that set (`?set=`) already chosen, unless it is under way.
+  const [params] = useSearchParams();
+  const [chosen, setChosen] = useState<readonly string[]>(() => {
+    const named = params.get('set');
+    return named &&
+      !busy.has(named) &&
+      sets.some((set) => set.evalSet === named)
+      ? [named]
+      : [];
+  });
   const [model, setModel] = useState('');
   const [runs, setRuns] = useState(String(DEFAULT_RUNS));
   const [errors, setErrors] = useState<{
