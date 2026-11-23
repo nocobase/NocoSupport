@@ -45,6 +45,7 @@ import {
   customerTrustOf,
   HANDOFF_REASONS,
   queueInvestigationAgain,
+  queueGroupBrief,
   queueSimilar,
   APPROVAL_REQUESTS,
   HELD_REASONS,
@@ -431,7 +432,20 @@ const Insights = z
           ...Source.shape,
           suggestionId: z.string(),
           theme: z.string(),
-          reason: z.string(),
+          reason: z.string().meta({
+            description:
+              'What the group’s tickets share, written again whenever a ticket joins or leaves it. Empty for a group a person just made by their word, until it is written.',
+          }),
+          describing: z.boolean().meta({
+            description:
+              'Its tickets changed and what they share is being written again: `reason` is what was said of the tickets before, and a page shows that one is on its way instead.',
+          }),
+          confirmedBy: z
+            .array(z.object({ id: z.string(), name: z.string().nullable() }))
+            .meta({
+              description:
+                'The people whose word put tickets in the group, by saying a ticket a look doubted reports the same problem. Empty where every ticket was found by a look.',
+            }),
           confidence: z.enum(GROUPING_CONFIDENCES),
           at: z.string().nullable().meta({
             description:
@@ -602,7 +616,7 @@ export function agentRunRoutes(
     if (!places.length) return [];
     const members = await root()
       .query.selectFrom('supportAgentSuggestions')
-      .select(['value', 'ticketId'])
+      .select(['value', 'ticketId', 'decidedById', 'decidedAt', 'createdAt'])
       .where('action', '=', 'linkTask')
       .where('status', 'in', [...IN_GROUP])
       .where(
@@ -611,6 +625,43 @@ export function agentRunRoutes(
         places.map((row) => str(row.groupId)),
       )
       .execute();
+    // Whose word put tickets in a group, where it was a person's: a place written already answered, by them, as
+    // saying a doubted ticket reports the same problem writes it. The card says so, beside or in place of what the
+    // tickets share.
+    const saidBy = (groupId: unknown): string[] => [
+      ...new Set(
+        members
+          .filter(
+            (member) =>
+              member.value === groupId &&
+              member.decidedById &&
+              toDate(member.decidedAt)?.getTime() ===
+                toDate(member.createdAt)?.getTime(),
+          )
+          .map((member) => str(member.decidedById)),
+      ),
+    ];
+    const confirmers = await userNames(
+      root(),
+      places.flatMap((row) => saidBy(row.groupId)),
+    );
+    // The groups whose description is being written again: what they said before spoke of other tickets, so the
+    // card says one is on its way in its place.
+    const describing = new Set(
+      (
+        await root()
+          .query.selectFrom('supportAgentRuns')
+          .select('sourceEntryId')
+          .where('capability', '=', 'groupBrief')
+          .where('status', 'in', ['queued', 'running'])
+          .where(
+            'sourceEntryId',
+            'in',
+            places.map((row) => str(row.groupId)),
+          )
+          .execute()
+      ).map((row) => str(row.sourceEntryId)),
+    );
     const othersOf = (groupId: unknown) => {
       const others = new Set(
         members
@@ -694,6 +745,11 @@ export function agentRunRoutes(
           : null,
         theme: str(row.theme),
         reason: str(row.reason),
+        describing: describing.has(str(row.groupId)),
+        confirmedBy: saidBy(row.groupId).flatMap((personId) => {
+          const person = confirmers.get(personId);
+          return person ? [person] : [];
+        }),
         confidence: groupingConfidence(row.confidence),
         at: toDate(row.createdAt)?.toISOString() ?? null,
         others: others.size,
@@ -1140,7 +1196,20 @@ export function agentRunRoutes(
       id: z.string(),
       runId: z.string(),
       theme: z.string(),
-      reason: z.string(),
+      reason: z.string().meta({
+        description:
+          'What the group’s tickets share. Empty for a group a person just made by their word, until it is written.',
+      }),
+      describing: z.boolean().meta({
+        description:
+          'Its tickets changed and what they share is being written again: `reason` speaks of the tickets before.',
+      }),
+      confirmedBy: z
+        .array(z.object({ id: z.string(), name: z.string() }))
+        .meta({
+          description:
+            'The people whose word put tickets in the group. Empty where a look found every ticket.',
+        }),
       at: z.iso.datetime(),
       tickets: z.array(
         z.object({
@@ -1186,7 +1255,14 @@ export function agentRunRoutes(
       const places = groups.length
         ? await root()
             .query.selectFrom('supportAgentSuggestions')
-            .select(['ticketId', 'value', 'status', 'decidedById', 'decidedAt'])
+            .select([
+              'ticketId',
+              'value',
+              'status',
+              'decidedById',
+              'decidedAt',
+              'createdAt',
+            ])
             .where('action', '=', 'linkTask')
             .where('status', 'in', [...IN_GROUP, 'rejected'])
             .where(
@@ -1197,7 +1273,7 @@ export function agentRunRoutes(
             .orderBy('id')
             .execute()
         : [];
-      const [tickets, people] = await Promise.all([
+      const [tickets, people, rewrites] = await Promise.all([
         byIds(
           root(),
           'tickets',
@@ -1208,13 +1284,50 @@ export function agentRunRoutes(
           root(),
           places.map((place) => str(place.decidedById)).filter(Boolean),
         ),
+        // The groups whose description is being written again, told as the ticket's own card tells it.
+        groups.length
+          ? root()
+              .query.selectFrom('supportAgentRuns')
+              .select('sourceEntryId')
+              .where('capability', '=', 'groupBrief')
+              .where('status', 'in', ['queued', 'running'])
+              .where(
+                'sourceEntryId',
+                'in',
+                groups.map((group) => str(group.id)),
+              )
+              .execute()
+          : [],
       ]);
+      const describing = new Set(rewrites.map((row) => str(row.sourceEntryId)));
+      // Whose word put tickets in a group: a place written already answered, by them, as saying a doubted ticket
+      // reports the same problem writes it. The same reading as the card's.
+      const saidBy = (groupId: unknown) =>
+        [
+          ...new Set(
+            places
+              .filter(
+                (place) =>
+                  place.value === groupId &&
+                  place.status !== 'rejected' &&
+                  place.decidedById &&
+                  toDate(place.decidedAt)?.getTime() ===
+                    toDate(place.createdAt)?.getTime(),
+              )
+              .map((place) => str(place.decidedById)),
+          ),
+        ].flatMap((id) => {
+          const person = people.get(id);
+          return person ? [person] : [];
+        });
       return c.json({
         data: groups.map((group) => ({
           id: str(group.id),
           runId: str(group.runId),
           theme: str(group.theme),
           reason: str(group.reason),
+          describing: describing.has(str(group.id)),
+          confirmedBy: saidBy(group.id),
           at: toDate(group.createdAt)!.toISOString(),
           tickets: places
             .filter((place) => place.value === group.id)
@@ -3048,6 +3161,8 @@ export function agentRunRoutes(
             domain: SUPPORT_DOMAIN,
             message: 'That ticket is no longer in the grouping.',
           });
+        // One ticket fewer: what the others share is written again.
+        await queueGroupBrief(tx, str(place.value), new Date(), me);
         return true;
       });
       return c.json({ data: { excluded } });
@@ -3095,7 +3210,16 @@ export function agentRunRoutes(
           .where('action', '=', 'linkTask')
           .where('status', 'in', [...IN_GROUP])
           .execute();
-        if (result.updatedCount === 1) return;
+        if (result.updatedCount === 1) {
+          // The others stay together, one ticket fewer: what they share is written again.
+          const left = await tx.query
+            .selectFrom('supportAgentSuggestions')
+            .select('value')
+            .where('id', '=', suggestionId)
+            .executeTakeFirst();
+          if (left) await queueGroupBrief(tx, str(left.value), new Date(), me);
+          return;
+        }
         const place = await tx.query
           .selectFrom('supportAgentSuggestions')
           .select('id')
@@ -3202,7 +3326,9 @@ export function agentRunRoutes(
           {
             // The look's name for the problem; an older run kept none, and the other ticket's title stands in.
             theme: theme || str(other.title),
-            reason: str(doubt.reason),
+            // No description of the look's: what it wrote was why it was not sure, which a person's word answers.
+            // Until the two are described anew (`queueGroupBrief`), the card says who said so in its place.
+            reason: '',
             ticketIds: [otherId],
             confidence: 'certain',
           },

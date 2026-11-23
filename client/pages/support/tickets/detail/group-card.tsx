@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
 import {
   Tooltip,
   TooltipContent,
@@ -178,6 +179,13 @@ export interface Group {
   readonly authorizedBy?: Named | null;
   readonly suggestionId: string;
   readonly theme: string;
+  /** What its tickets share is being written again. Absent from an older server. */
+  readonly describing?: boolean;
+  /**
+   * The people whose word put tickets in the group. The card does not say so: the look's process, a click away on
+   * the time it ran, does. Absent from an older server.
+   */
+  readonly confirmedBy?: readonly Named[];
   readonly reason: string;
   /** When the group was found. Absent from an older server. */
   readonly at?: string | null;
@@ -447,7 +455,17 @@ export function GroupCard({
           <p className='min-w-0 font-medium break-words'>{group.theme}</p>
           {showSource ? <GroupFound at={group.at} runId={group.runId} /> : null}
         </div>
-        {group.reason ? (
+        {group.describing ? (
+          // Its tickets changed: what it said spoke of the tickets before, so it is not shown while what these
+          // share is written.
+          <p
+            role='status'
+            className='flex items-center gap-1.5 text-xs text-muted-foreground'
+          >
+            <Spinner className='size-3' />
+            {t('ticketAgent.groupDescribing')}
+          </p>
+        ) : group.reason ? (
           <p className='text-xs break-words text-muted-foreground'>
             {group.reason}
           </p>

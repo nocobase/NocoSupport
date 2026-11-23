@@ -1021,6 +1021,9 @@ const enUS = {
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
     groupOthers_one: '{{count}} other ticket',
     groupOthers_other: '{{count}} other tickets',
+    groupDescribing: 'Writing what these tickets share…',
+    groupConfirmedBy: '{{names}} said these report the same problem',
+    groupConfirmedBySeparator: ', ',
     groupTickets: 'The tickets that report it',
     groupSameCompany: 'Same company',
     groupTicketDone: 'Done',
@@ -1104,6 +1107,7 @@ const enUS = {
     ticketCreated: 'Automatic, when the ticket came in',
     customerMessage: 'Automatic, when the customer wrote',
     taskCompleted: 'Automatic, when a linked task was done',
+    groupChanged: 'By itself when a group of tickets changed',
     approvalDecided: 'Automatic, when an approval was decided',
     schedule: 'Automatic, on a schedule',
     person: 'Asked by {{name}}',
@@ -1130,10 +1134,12 @@ const enUS = {
     backgroundNone: 'No background was set in Agent settings',
     readEntries_one: 'Read {{count}} timeline entry',
     readEntries_other: 'Read {{count}} timeline entries',
-    readTickets_one:
-      'Read {{count}} open ticket; you can see {{visible}} of them',
-    readTickets_other:
-      'Read {{count}} open tickets; you can see {{visible}} of them',
+    readTickets_one: 'Compared it with {{count}} other ticket',
+    readTickets_other: 'Compared it with {{count}} other tickets',
+    readTicketsHidden_one:
+      'Compared it with {{count}} other ticket, which you may not see',
+    readTicketsHidden_other:
+      'Compared it with {{count}} other tickets, {{hidden}} of which you may not see',
     steps: 'What it looked up',
     noSteps: 'It looked nothing up.',
     noStepsYet: 'No steps saved yet.',
@@ -1158,6 +1164,8 @@ const enUS = {
       'Similar symptoms, but not surely the same problem, so left ungrouped: {{tickets}}',
     similarLeft:
       'This look no longer found the tickets it was grouped with, so the ticket was taken out of that group.',
+    similarConfirmed:
+      'Later {{name}} said these report the same problem: {{tickets}}',
     redacted:
       'Hidden, because it rests on knowledge base articles you cannot see.',
     sharedEntries_one: 'It wrote {{count}} entry on this ticket.',
@@ -1203,6 +1211,7 @@ const enUS = {
       'customer-reply': 'Customer agent reply',
       'follow-up': 'Follow-up',
       'ticket-grouping': 'Same problem across customers',
+      'group-description': 'Group description',
       'reply-review': 'Reply review',
       'weekly-insight': 'Weekly insight',
       'ticket-assistant': 'Ticket assistant',
@@ -1604,6 +1613,12 @@ const enUS = {
         checks:
           'Every ticket it should find is found, unrelated ones stay out, and its confidence is as expected; finished tickets and those of the same company count too.',
       },
+      'group-description': {
+        capability:
+          'Group description: says again what a group’s tickets share after the group changed.',
+        checks:
+          'It names what the tickets share, in the working language, without listing or counting them, without what only one of them says or a cause nobody found, and leaves a blank where they share nothing.',
+      },
       'weekly-insight': {
         capability: 'Weekly insight: names the themes of a week’s tickets.',
         checks:
@@ -1625,6 +1640,7 @@ const enUS = {
       'follow-up': 'Follow-up',
       'customer-reply': 'Customer agent',
       'ticket-grouping': 'Grouping',
+      'group-description': 'Group description',
       'weekly-insight': 'Weekly insight',
       'reply-review': 'Reply review',
       'ticket-investigation': 'Investigation',
@@ -1744,6 +1760,7 @@ const enUS = {
     testMode: 'trying',
     openTickets: 'Open tickets',
     weekTickets: 'This week’s tickets',
+    groupTickets: 'A group of tickets',
     insight: '{{themes}} themes, {{spikes}} companies jumped',
     group_one: '{{theme}} ({{count}} ticket)',
     group_other: '{{theme}} ({{count}} tickets)',
@@ -1772,6 +1789,7 @@ const enUS = {
       reply: 'Customer agent',
       followUp: 'Follow-up',
       grouping: 'Grouping',
+      groupBrief: 'Group description',
       review: 'Review',
       insight: 'Weekly insight',
       nextStep: 'Status and next step',

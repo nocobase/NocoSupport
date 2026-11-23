@@ -31,6 +31,7 @@ interface AgentRun {
     | 'reply'
     | 'followUp'
     | 'grouping'
+    | 'groupBrief'
     | 'review'
     | 'insight'
     | 'nextStep'
@@ -251,13 +252,20 @@ export function AgentRunsTable({
       cell: ({ row }) => {
         const { ticket, capability } = row.original;
         // A weekly summary reads the tickets at large, as a grouping did before each ticket looked for its own.
-        if ((capability === 'grouping' && !ticket) || capability === 'insight')
+        // And a group's description is of the group's tickets, not of one.
+        if (
+          (capability === 'grouping' && !ticket) ||
+          capability === 'insight' ||
+          capability === 'groupBrief'
+        )
           return (
             <span className='text-muted-foreground'>
               {t(
                 capability === 'insight'
                   ? 'agentRuns.weekTickets'
-                  : 'agentRuns.openTickets',
+                  : capability === 'groupBrief'
+                    ? 'agentRuns.groupTickets'
+                    : 'agentRuns.openTickets',
               )}
             </span>
           );

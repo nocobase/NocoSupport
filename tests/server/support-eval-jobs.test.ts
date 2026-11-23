@@ -183,6 +183,7 @@ test('the sets, their cases and what is under way are read with Agent settings r
     'ticket-investigation',
     'customer-reply',
     'ticket-grouping',
+    'group-description',
     'weekly-insight',
     'reply-review',
   ]);

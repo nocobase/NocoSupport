@@ -1,5 +1,5 @@
-// The four evaluations that keep their own request and judgment per case (customer reply, grouping, weekly insight and
-// reply review), run alike from their command and from the Evaluations page. They read no frozen languages and score
+// The five evaluations that keep their own request and judgment per case (customer reply, grouping, group description,
+// weekly insight and reply review), run alike from their command and from the Evaluations page. They read no frozen languages and score
 // any failed call, whatever its cause, as a failed attempt; what they share with the others is the report and its record.
 
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
@@ -15,20 +15,27 @@ import {
 } from './draft.js';
 import {
   judgeCustomerReply,
+  judgeGroupDescription,
   judgeGrouping,
   judgeReview,
   judgeSimilar,
   reportOf,
   type CustomerReplyExpectation,
+  type GroupDescriptionExpectation,
   type GroupingExpectation,
   type ReviewExpectation,
   type SimilarExpectation,
 } from './eval.js';
 import { addAttempt, startCase } from './eval-record.js';
 import { evalHash, type EvalRunContext } from './eval-runner.js';
+import {
+  groupDescriptionRequest,
+  parseGroupDescription,
+} from './group-description.js';
 import { parseSimilar, similarRequest } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
 import { parseReview, reviewRequest } from './review.js';
+import { agentRequestSystem } from './request-system.js';
 import { readSkill, type ShippedSkill, type Skill } from './skills.js';
 import { MOST_OUTPUT_TOKENS_OVER_MANY } from './triage.js';
 
@@ -218,6 +225,52 @@ export const groupingEval = defineCaseEval<{
       },
       item.expect,
     );
+  },
+});
+
+export const groupDescriptionEval = defineCaseEval<{
+  cases: {
+    id: string;
+    /** The team's working language, which the description is written in. */
+    language: string;
+    /** The group's name. */
+    theme: string;
+    /** The group's tickets, as a run shows them. */
+    tickets: {
+      company: string;
+      status: 'open' | 'done';
+      title: string;
+      description: string;
+      later?: string[];
+    }[];
+    expect: GroupDescriptionExpectation;
+  }[];
+}>({
+  file: 'group-description.json',
+  skill: 'group-description',
+  async attempt(item, { gateway, model, skill }) {
+    // The same shape the run gives the model, and the same word on the language to write in.
+    const request = groupDescriptionRequest(skill.text, {
+      prompt: JSON.stringify({
+        theme: item.theme,
+        tickets: item.tickets.map((ticket) => ({
+          ...ticket,
+          later: ticket.later ?? [],
+        })),
+      }),
+    });
+    const { text } = await gateway.generate({
+      ...request,
+      system: agentRequestSystem(
+        request.system,
+        'groupBrief',
+        item.language,
+        null,
+      ),
+      model,
+      source: 'nocosupport.eval',
+    });
+    return judgeGroupDescription(parseGroupDescription(text), item.expect);
   },
 });
 

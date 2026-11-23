@@ -326,12 +326,30 @@ export function agentProcessRoutes(deps: {
           reason: str(result.reason),
         };
       if (grouping) {
-        const members = await root()
+        const placed = await root()
           .query.selectFrom('supportAgentSuggestions')
-          .select(['value', 'ticketId'])
+          .select([
+            'value',
+            'ticketId',
+            'decidedById',
+            'decidedAt',
+            'createdAt',
+          ])
           .where('runId', '=', runId)
           .where('action', '=', 'linkTask')
           .execute();
+        // A place a person made, by saying a ticket this look doubted reports the same problem, is theirs and not
+        // what the look concluded: it was written already answered, by them (`writeSimilarOutcome` with a person).
+        // The look's own places are those it wrote unanswered, whatever was said of them since.
+        const byPerson = (row: (typeof placed)[number]): boolean =>
+          Boolean(row.decidedById) &&
+          toDate(row.decidedAt)?.getTime() === toDate(row.createdAt)?.getTime();
+        const members = placed.filter((row) => !byPerson(row));
+        const confirmedRows = placed.filter(byPerson);
+        const confirmers = await userNames(
+          root(),
+          confirmedRows.map((row) => row.decidedById),
+        );
         // A run from before processes were recorded has no steps that name its tickets: project its members
         // directly, under the same view policy, so an old group still shows the tickets this person may see.
         const projected = trace
@@ -348,7 +366,7 @@ export function agentProcessRoutes(deps: {
                   tool: 'groupMembers',
                   status: 'completed',
                   refs: uniqueRefs(
-                    members.map((row) => ({
+                    placed.map((row) => ({
                       type: 'ticket' as const,
                       id: str(row.ticketId),
                     })),
@@ -364,6 +382,25 @@ export function agentProcessRoutes(deps: {
               .map((ref) => [ref.id, ref] as const),
           ),
         );
+        // Who said so since, and of which tickets: one line per person, apart from what the look found.
+        const confirmed = [
+          ...new Set(confirmedRows.map((row) => str(row.decidedById))),
+        ].map((personId) => {
+          const rows = confirmedRows.filter(
+            (row) => str(row.decidedById) === personId,
+          );
+          return {
+            by: confirmers.get(personId) ?? null,
+            at: toDate(rows[0]?.decidedAt)?.toISOString() ?? null,
+            tickets: rows.flatMap((row) => {
+              const ref = visibleTickets.get(str(row.ticketId));
+              // The ticket the look was on is the page read: the tickets said to be the same are the others.
+              return ref && str(row.ticketId) !== str(run.ticketId)
+                ? [ref]
+                : [];
+            }),
+          };
+        });
         conclusion = {
           groups: [...new Set(members.map((row) => str(row.value)))].map(
             (id) => ({
@@ -376,6 +413,7 @@ export function agentProcessRoutes(deps: {
                 }),
             }),
           ),
+          ...(confirmed.length ? { confirmed } : {}),
           // What the look did besides grouping: took the ticket out of a group it no longer found, or was not sure
           // of what it found, naming only the tickets this person may see.
           ...(result?.left === true ? { left: true } : {}),
@@ -404,9 +442,18 @@ export function agentProcessRoutes(deps: {
           instruction: grouping
             ? trace && {
                 readTickets: trace?.instruction.inputs?.ticketIds?.length ?? 0,
-                visibleTickets: steps.flatMap((step) =>
-                  step.refs.filter((ref) => ref.type === 'ticket'),
-                ).length,
+                // Of the tickets it was compared with, those this person may see: the ticket itself, which the
+                // first step read, is not one of them.
+                visibleTickets: new Set(
+                  steps.flatMap((step) =>
+                    step.refs
+                      .filter(
+                        (ref) =>
+                          ref.type === 'ticket' && ref.id !== str(run.ticketId),
+                      )
+                      .map((ref) => ref.id),
+                  ),
+                ).size,
               }
             : (trace?.instruction ?? null),
           steps,

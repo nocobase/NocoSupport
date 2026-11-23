@@ -129,6 +129,11 @@ import {
   translationSubject,
   writeTranslation,
 } from './translate.js';
+import {
+  groupDescriptionRequest,
+  groupSubject,
+  parseGroupDescription,
+} from './group-description.js';
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   InvalidModelOutput,
@@ -1065,6 +1070,55 @@ export class SupportAgentService {
             new Date(),
           );
         },
+      };
+    }
+    if (run.capability === 'groupBrief') {
+      // What a group's tickets share, written again after the group gained or lost one. The group is the run's
+      // `sourceEntryId`; gone, or down to one ticket, there is nothing to say and it settles without a call.
+      const groupId = str(run.sourceEntryId);
+      const skill = await skillOf('group-description');
+      const subject = groupId ? await groupSubject(this.root(), groupId) : null;
+      const finish =
+        (description: string | null) => async (tx: DatabaseConnection) => {
+          // An answer that names nothing in common leaves what the group said before: an honest blank from the
+          // model is no reason to take a description away.
+          if (subject && description)
+            await tx.query
+              .updateTable('supportAgentGroups')
+              .set({ reason: description })
+              .where('id', '=', groupId)
+              .execute();
+          await this.finish(
+            id,
+            'succeeded',
+            null,
+            {
+              groupId,
+              tickets: subject?.ticketIds.length ?? 0,
+              written: Boolean(subject && description),
+              // What it wrote, for the list of runs to show as any run's words.
+              ...(subject && description ? { text: description } : {}),
+            },
+            tx,
+          );
+        };
+      if (!subject)
+        return {
+          prompt: '',
+          skillVersion: skill.version,
+          answered: finish(null),
+        };
+      traceRead(
+        trace,
+        'read_recent_tickets',
+        subject.ticketIds.map((ticket) => ({ type: 'ticket', id: ticket })),
+      );
+      trace.instruction.inputs = { ticketIds: [...subject.ticketIds] };
+      return {
+        ...groupDescriptionRequest(skill.text, subject),
+        skillVersion: skill.version,
+        sourceEntryId: groupId,
+        finish: (tx, text) => finish(parseGroupDescription(text))(tx),
       };
     }
     if (run.capability === 'grouping') {

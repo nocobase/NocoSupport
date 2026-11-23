@@ -16,6 +16,7 @@ import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useListData } from '#hooks/use-list-data';
 
@@ -50,7 +51,12 @@ interface GroupRow {
   readonly id: string;
   readonly runId: string;
   readonly theme: string;
+  /** What its tickets share; empty for a group a person just made, until it is written. */
   readonly reason: string;
+  /** Its tickets changed and what they share is being written again. */
+  readonly describing: boolean;
+  /** Whose word put tickets in it; empty where a look found every ticket. */
+  readonly confirmedBy: readonly Person[];
   readonly at: string;
   readonly tickets: readonly (TicketRef & {
     /** Put there by the look, put there by a person, or taken out by a person. */
@@ -173,7 +179,7 @@ function Answered({
 /** Why the agent set or found it, wide enough to read as a sentence: the table scrolls before it squeezes this. */
 function Reason({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+    <p className='min-w-56 text-xs whitespace-normal text-muted-foreground'>
       {children || '—'}
     </p>
   );
@@ -200,6 +206,40 @@ function ProcessLink({
 }
 
 /** The groups found, each with every ticket in it and those taken out. */
+/**
+ * What a group's tickets share, as the ticket's own card says it: that it is being written while its tickets have
+ * just changed, since what it said spoke of the tickets before; and whose word the group is until a description is
+ * written for one a person made. Once written, who said so stays on that person's ticket in the next column.
+ */
+function GroupDescription({
+  group,
+}: {
+  readonly group: GroupRow;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (group.describing)
+    return (
+      <span
+        role='status'
+        className='flex items-center gap-1.5 text-xs text-muted-foreground'
+      >
+        <Spinner className='size-3' />
+        {t('ticketAgent.groupDescribing')}
+      </span>
+    );
+  const names = group.confirmedBy.map((person) => person.name).filter(Boolean);
+  const said = group.reason
+    ? group.reason
+    : names.length
+      ? t('ticketAgent.groupConfirmedBy', {
+          names: names.join(t('ticketAgent.groupConfirmedBySeparator')),
+        })
+      : '';
+  return said ? (
+    <span className='text-xs text-muted-foreground'>{said}</span>
+  ) : null;
+}
+
 function Groups(): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -208,11 +248,9 @@ function Groups(): ReactElement {
       id: 'theme',
       header: t('agentResults.group'),
       cell: ({ row }) => (
-        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
           <span className='font-medium'>{row.original.theme}</span>
-          <span className='text-xs text-muted-foreground'>
-            {row.original.reason}
-          </span>
+          <GroupDescription group={row.original} />
         </div>
       ),
     },
@@ -220,7 +258,7 @@ function Groups(): ReactElement {
       id: 'tickets',
       header: t('agentResults.tickets'),
       cell: ({ row }) => (
-        <ul className='flex w-80 flex-col gap-1 whitespace-normal'>
+        <ul className='flex min-w-56 flex-col gap-1 whitespace-normal'>
           {row.original.tickets.map((ticket) => (
             <li
               key={ticket.id}
@@ -283,7 +321,7 @@ function Doubted(): ReactElement {
       id: 'ticket',
       header: t('agentRuns.ticket'),
       cell: ({ row }) => (
-        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
           <TicketLink ticket={row.original.ticket} />
           <ProcessLink
             ticket={row.original.ticket}
@@ -296,7 +334,7 @@ function Doubted(): ReactElement {
       id: 'other',
       header: t('agentResults.other'),
       cell: ({ row }) => (
-        <div className='w-72 whitespace-normal'>
+        <div className='min-w-56 whitespace-normal'>
           <TicketLink ticket={row.original.other} />
         </div>
       ),
@@ -356,7 +394,7 @@ function TakenOut(): ReactElement {
       id: 'ticket',
       header: t('agentRuns.ticket'),
       cell: ({ row }) => (
-        <div className='w-72 whitespace-normal'>
+        <div className='min-w-56 whitespace-normal'>
           <TicketLink ticket={row.original.ticket} />
         </div>
       ),
@@ -365,7 +403,7 @@ function TakenOut(): ReactElement {
       id: 'group',
       header: t('agentResults.group'),
       cell: ({ row }) => (
-        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
           <span>
             {row.original.group?.theme ?? t('agentResults.groupGone')}
           </span>
@@ -400,7 +438,7 @@ function Changed(): ReactElement {
       id: 'ticket',
       header: t('agentRuns.ticket'),
       cell: ({ row }) => (
-        <div className='flex w-72 flex-col gap-1 whitespace-normal'>
+        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
           <TicketLink ticket={row.original.ticket} />
           <ProcessLink
             ticket={row.original.ticket}

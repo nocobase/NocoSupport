@@ -338,13 +338,22 @@ function InstructionView({
     lines.push(
       t('agentProcess.readEntries', { count: instruction.entryCount }),
     );
-  if (instruction.readTickets !== undefined)
-    lines.push(
-      t('agentProcess.readTickets', {
-        count: instruction.readTickets,
-        visible: instruction.visibleTickets ?? 0,
-      }),
+  if (instruction.readTickets !== undefined) {
+    // How many other tickets it was compared with, and only where some are kept from this reader, how many.
+    const hidden = Math.max(
+      0,
+      instruction.readTickets -
+        (instruction.visibleTickets ?? instruction.readTickets),
     );
+    lines.push(
+      hidden
+        ? t('agentProcess.readTicketsHidden', {
+            count: instruction.readTickets,
+            hidden,
+          })
+        : t('agentProcess.readTickets', { count: instruction.readTickets }),
+    );
+  }
   return (
     <div className='flex flex-col gap-1.5'>
       {instruction.question ? (
@@ -560,10 +569,41 @@ function ConclusionView({
         ) : null}
       </div>
     ) : null;
+  // What a person said since of the tickets this look doubted: theirs, set apart from what the look concluded.
+  const confirmed = (Array.isArray(value.confirmed) ? value.confirmed : []) as {
+    readonly by: { readonly name?: string | null } | null;
+    readonly tickets: readonly ProcessRef[];
+  }[];
+  const said = confirmed.filter((one) => one.tickets.length);
+  const later = said.length ? (
+    <div className='flex flex-col gap-1 border-t pt-2 text-muted-foreground'>
+      {said.map((one) => (
+        <p
+          key={`${one.by?.name ?? ''}:${one.tickets.map((ticket) => ticket.id).join(',')}`}
+        >
+          {t('agentProcess.similarConfirmed', {
+            name: one.by?.name ?? t('agentProcess.someone'),
+            tickets: one.tickets
+              .map((ticket) =>
+                ticket.number !== undefined
+                  ? `#${String(ticket.number)}`
+                  : (ticket.title ?? ticket.id),
+              )
+              .join(' '),
+          })}
+        </p>
+      ))}
+    </div>
+  ) : null;
   if (Array.isArray(value.groups)) {
     // A look that grouped nothing says so, or what it did instead: an empty list would read as no conclusion.
     if (!value.groups.length)
-      return notes ?? <p>{t('ticketAgent.similarEmpty')}</p>;
+      return (
+        <div className='flex flex-col gap-2'>
+          {notes ?? <p>{t('ticketAgent.similarEmpty')}</p>}
+          {later}
+        </div>
+      );
     return (
       <div className='flex flex-col gap-2'>
         {notes}
@@ -571,7 +611,8 @@ function ConclusionView({
           {(value.groups as { id: string; tickets: ProcessRef[] }[]).map(
             (group) => (
               <li key={group.id} className='flex flex-col gap-1'>
-                <p className='text-xs text-muted-foreground'>
+                {/* In the conclusion's own size and colour: it is the conclusion, with the tickets under it. */}
+                <p>
                   {t('agentProcess.group', { count: group.tickets.length })}
                 </p>
                 <ul className='list-disc pl-5'>
@@ -590,6 +631,7 @@ function ConclusionView({
             ),
           )}
         </ul>
+        {later}
       </div>
     );
   }

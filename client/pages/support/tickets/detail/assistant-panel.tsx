@@ -26,6 +26,7 @@ import { Link, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
+import { Separator } from '#components/ui/separator';
 import { Spinner } from '#components/ui/spinner';
 import {
   Tooltip,
@@ -330,7 +331,9 @@ export function TicketAssistantPanel({
     stepState === 'pending' ||
     investigation?.state === 'pending' ||
     insights?.triagePending ||
-    insights?.similar?.pending;
+    insights?.similar?.pending ||
+    // A group's description is on its way: read again until it is written.
+    insights?.groups?.some((group) => group.describing);
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setTimeout(reload, POLL_MS);
@@ -980,19 +983,24 @@ export function TicketAssistantPanel({
             />
           ))}
           {maybeSame ? (
-            <MaybeSameList
-              maybe={maybeSame}
-              canDecide={ticket.can.handle}
-              busy={
-                grouping !== undefined || Boolean(insights.similar?.pending)
-              }
-              onConfirm={(one) =>
-                void answerMaybeSame(one.suggestionId, 'confirm')
-              }
-              onDismiss={(one) =>
-                void answerMaybeSame(one.suggestionId, 'dismiss')
-              }
-            />
+            <>
+              {/* Under a group, a line sets the leads apart: what is found above, what still asks to be judged
+                  below. */}
+              {groups.length ? <Separator /> : null}
+              <MaybeSameList
+                maybe={maybeSame}
+                canDecide={ticket.can.handle}
+                busy={
+                  grouping !== undefined || Boolean(insights.similar?.pending)
+                }
+                onConfirm={(one) =>
+                  void answerMaybeSame(one.suggestionId, 'confirm')
+                }
+                onDismiss={(one) =>
+                  void answerMaybeSame(one.suggestionId, 'dismiss')
+                }
+              />
+            </>
           ) : null}
         </SideCard>
       ) : null}

@@ -374,6 +374,20 @@ export function judgeText(text: string, expect: TextExpectation): string[] {
   return problems;
 }
 
+/** What a group's description should say; `empty` where the tickets share nothing a description could name. */
+export type GroupDescriptionExpectation =
+  { readonly empty: true } | (TextExpectation & { readonly empty?: false });
+
+/** What is wrong with a group's description; empty when it is right. */
+export function judgeGroupDescription(
+  description: string,
+  expect: GroupDescriptionExpectation,
+): string[] {
+  if (expect.empty)
+    return description.trim() ? ['described tickets that share nothing'] : [];
+  return judgeText(description, expect);
+}
+
 /** Conservative English action check: every occurrence needs its own explicit rejection, including quoted advice.
  * Unknown wording still fails. A negation elsewhere, a bare quote, or "not only" never clears a recommendation.
  */

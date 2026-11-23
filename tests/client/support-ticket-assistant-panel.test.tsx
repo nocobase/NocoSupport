@@ -861,6 +861,48 @@ it('shows the whole group of tickets that report the same problem, this one firs
   ]);
 });
 
+it('says a group’s description is on its way in its place, and leaves whose word it is to the look’s process', async () => {
+  const group = {
+    suggestionId: 's-1',
+    theme: 'Export headers garbled',
+    reason: 'Both exports show garbled headers in Excel.',
+    confidence: 'certain',
+    confirmedBy: [{ id: 'u-2', name: 'Lee' }],
+    others: 1,
+    tickets: [
+      {
+        id: 't-7',
+        number: 7,
+        title: 'Headers garbled after export',
+        company: 'Northwind',
+        sameCompany: false,
+        done: false,
+        tasks: [],
+      },
+    ],
+  };
+  // Its tickets just changed: what it said before is not shown while what these share is written.
+  render(vi.fn(apiFor({ groups: [{ ...group, describing: true }] })));
+  const card = await screen.findByRole('region', {
+    name: copy.sections.similar,
+  });
+  expect(await within(card).findByText(copy.groupDescribing)).toBeTruthy();
+  expect(within(card).queryByText(group.reason)).toBeNull();
+  // Whose word put the tickets together is not said on the card: the look's process says it.
+  const theirs = copy.groupConfirmedBy.replace('{{names}}', 'Lee');
+  expect(within(card).queryByText(theirs)).toBeNull();
+  cleanup();
+
+  // Written: the description alone.
+  render(vi.fn(apiFor({ groups: [{ ...group, describing: false }] })));
+  const written = await screen.findByRole('region', {
+    name: copy.sections.similar,
+  });
+  expect(await within(written).findByText(group.reason)).toBeTruthy();
+  expect(within(written).queryByText(copy.groupDescribing)).toBeNull();
+  expect(within(written).queryByText(theirs)).toBeNull();
+});
+
 it('lists the first five of a large group and unfolds the rest in place', async () => {
   const user = userEvent.setup();
   const other = (number: number) => ({

@@ -6,6 +6,7 @@ const FOR_THE_TEAM = new Set([
   'summary',
   'nextStep',
   'grouping',
+  'groupBrief',
   'insight',
   'review',
   'investigation',

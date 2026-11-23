@@ -326,6 +326,48 @@ it('says of a look for the same problem that was not sure which tickets it found
   expect(within(drawer).queryByText(copy.similarLeft)).toBeNull();
 });
 
+it('sets what a person said since apart from what the look concluded', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        conclusion: {
+          // The look grouped nothing: it was not sure of two tickets.
+          groups: [],
+          unsure: { tickets: [7, 9], reason: 'Both slow; cause unclear.' },
+          // A colleague then said one of them reports the same problem.
+          confirmed: [
+            {
+              by: { id: 'u-2', name: 'Lee' },
+              at: '2026-11-23T06:39:01.574Z',
+              tickets: [{ type: 'ticket', id: 't-7', number: 7 }],
+            },
+          ],
+        },
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  // Its own conclusion stands as it was, and names no group.
+  expect(
+    await within(drawer).findByText(
+      copy.similarUnsure.replace('{{tickets}}', '#7 #9'),
+    ),
+  ).toBeTruthy();
+  expect(
+    within(drawer).queryByText(copy.group_other.replace('{{count}}', '2')),
+  ).toBeNull();
+  // The colleague's word is a line of its own.
+  expect(
+    within(drawer).getByText(
+      copy.similarConfirmed
+        .replace('{{name}}', 'Lee')
+        .replace('{{tickets}}', '#7'),
+    ),
+  ).toBeTruthy();
+});
+
 it('says of a look asked for again that it took the ticket out of the group it no longer found', async () => {
   renderTicket(
     drawerApi(() => ({

@@ -13,6 +13,7 @@ pnpm nocobase app eval-reply-draft --runs 3 --model service/model --json
 pnpm nocobase app eval-assistant --runs 3 --model service/model --json
 pnpm nocobase app eval-follow-up --runs 3 --model service/model
 pnpm nocobase app eval-grouping --runs 3 --model service/model
+pnpm nocobase app eval-group-description --runs 3 --model service/model
 ```
 
 Redirect stdout and stderr to separate files, and retain each exit code. A missing model or failed startup is **unverified**, with no quality score. Do not replace it with fake-model test results. The CLI starts the application's providers, workers and schedules just as the existing eval commands do; run it in the authorized evaluation installation.

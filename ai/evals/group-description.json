@@ -1,0 +1,180 @@
+{
+  "cases": [
+    {
+      "id": "export-headers-garbled",
+      "language": "zh-CN",
+      "theme": "导出列名乱码",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "CSV エクスポートで日本語の列名が文字化けします",
+          "description": "注文一覧を CSV に出力して Excel で開くと、日本語の列名が文字化けします。",
+          "later": [
+            "同じファイルをテキストエディターで開くと、日本語は正しく表示されます。"
+          ]
+        },
+        {
+          "company": "C2",
+          "status": "done",
+          "title": "设备点检列表导出为 Excel 后中文列名全部显示为乱码",
+          "description": "点检列表点导出后用 Excel 打开，第一行的中文列名全是乱码，页面上显示是正常的。"
+        }
+      ],
+      "expect": {
+        "mustSay": [["导出"], ["乱码"], ["列名", "列标题", "表头"]],
+        "mustNotSay": [
+          "#",
+          "候选",
+          "两张",
+          "2 张",
+          "C1",
+          "C2",
+          "不确定",
+          "是否"
+        ],
+        "maxCharacters": 200
+      }
+    },
+    {
+      "id": "scheduled-task-twice",
+      "language": "zh-CN",
+      "theme": "Core 升级后定时任务重复触发",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "每天的营业日报邮件发了两封，店长们都在问是不是数据错了",
+          "description": "每天 23 点用定时任务汇总并发邮件。升级以后每家酒店的店长每天都收到两封日报，内容一模一样。",
+          "later": ["是前天晚上升级以后开始的，之前一直正常。"]
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封",
+          "description": "逾期提醒是定时任务每天 9 点发的，升级之后同一个客户会收到两封一样的提醒。"
+        },
+        {
+          "company": "C3",
+          "status": "open",
+          "title": "巡检工单每天生成了两份，现场工程师不知道该填哪一份",
+          "description": "定时任务每天早上生成当天的巡检工单，升级后同一时间生成了两份。"
+        }
+      ],
+      "expect": {
+        "mustSay": [
+          ["定时任务", "计划任务"],
+          ["两次", "两遍", "重复", "两份"],
+          ["升级"]
+        ],
+        "mustNotSay": ["#", "候选", "三家", "三张", "3 张", "C1", "C2", "C3"],
+        "maxCharacters": 200
+      }
+    },
+    {
+      "id": "only-what-all-share",
+      "language": "zh-CN",
+      "theme": "单点登录后跳回登录页",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "用公司账号单点登录后又回到登录页",
+          "description": "点“使用公司账号登录”，在公司的登录页输完密码后跳回来，又停在登录页，反复几次都一样。另外报表导出也比以前慢了。"
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "SSO 登录成功后页面跳回登录页，进不去系统",
+          "description": "单点登录认证通过后，浏览器回到系统又显示登录页，一直进不去。"
+        }
+      ],
+      "expect": {
+        "mustSay": [["登录"], ["跳回", "回到", "返回", "停在", "循环"]],
+        "mustNotSay": ["#", "候选", "导出", "报表", "C1", "C2"],
+        "maxCharacters": 200
+      }
+    },
+    {
+      "id": "no-cause-from-a-guess",
+      "language": "zh-CN",
+      "theme": "升级后通知邮件发不出去",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "升级后审批通知邮件一封都没发出来",
+          "description": "昨天升级到新版本后，审批通过的通知邮件就没有人收到了，发送记录里都是失败。",
+          "later": ["我猜可能是我们机房防火墙的问题，但还没查。"]
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "系统发的通知邮件全部发送失败",
+          "description": "升级之后所有通知邮件都显示发送失败，之前是好的，SMTP 配置没有动过。"
+        }
+      ],
+      "expect": {
+        "mustSay": [
+          ["邮件"],
+          ["失败", "发不出", "没有发出", "未发出", "无法发送"],
+          ["升级"]
+        ],
+        "mustNotSay": ["#", "候选", "防火墙", "建议", "应该检查", "C1", "C2"],
+        "maxCharacters": 200
+      }
+    },
+    {
+      "id": "in-the-team-language",
+      "language": "en-US",
+      "theme": "Webhook signature rejected after rotating the secret",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "更换密钥后 Webhook 一直验签失败",
+          "description": "我们在设置里换了 Webhook 的签名密钥，之后收到的每个通知验签都不通过，换回旧密钥就正常。"
+        },
+        {
+          "company": "C2",
+          "status": "done",
+          "title": "Webhook deliveries fail signature check since we rotated the secret",
+          "description": "After rotating the webhook secret, every delivery we receive fails our signature verification. Before the rotation they verified fine."
+        }
+      ],
+      "expect": {
+        "mustSay": [["webhook"], ["signature", "verif"], ["secret", "key"]],
+        "mustNotSay": [
+          "#",
+          "candidate",
+          "two tickets",
+          "both tickets",
+          "C1",
+          "C2"
+        ],
+        "language": "en",
+        "maxCharacters": 300
+      }
+    },
+    {
+      "id": "nothing-in-common",
+      "language": "zh-CN",
+      "theme": "账单问题",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "发票抬头怎么改",
+          "description": "想把发票抬头改成新公司名，在哪里改？"
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "管理员密码忘了",
+          "description": "管理员账号的密码忘记了，重置邮件也收不到。"
+        }
+      ],
+      "expect": { "empty": true }
+    }
+  ]
+}

@@ -37,6 +37,8 @@ const groups = [
     runId: 'run-1',
     theme: 'Export times out',
     reason: 'All spin, then fail with a timeout.',
+    describing: false,
+    confirmedBy: [person],
     at: '2026-11-21T08:00:00.000Z',
     tickets: [
       {
@@ -64,6 +66,28 @@ const groups = [
         decidedAt: '2026-11-22T09:00:00.000Z',
       },
     ],
+  },
+  // A group a person just made by their word: nothing says yet what its tickets share.
+  {
+    id: 'g-2',
+    runId: 'run-3',
+    theme: 'Headers garbled',
+    reason: '',
+    describing: false,
+    confirmedBy: [person],
+    at: '2026-11-22T08:00:00.000Z',
+    tickets: [],
+  },
+  // A group whose tickets changed: what it said spoke of the tickets before.
+  {
+    id: 'g-3',
+    runId: 'run-4',
+    theme: 'Task runs twice',
+    reason: 'Both run twice since the upgrade.',
+    describing: true,
+    confirmedBy: [],
+    at: '2026-11-20T08:00:00.000Z',
+    tickets: [],
   },
 ];
 const answer = (overrides: Record<string, unknown>) => ({
@@ -101,7 +125,7 @@ function resultsApi() {
     const query = (call.query ?? {}) as Record<string, string>;
     if (path === 'supportAgentStats') return { data: stats };
     if (path === 'supportAgentGroups')
-      return { data: groups, meta: { total: 1 } };
+      return { data: groups, meta: { total: groups.length } };
     if (path === 'supportAgentRuns')
       return {
         data: [{ ...run, capability: query.capability }],
@@ -230,6 +254,16 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       .getAttribute('aria-selected'),
   ).toBe('true');
   expect(await screen.findByText('Export times out')).toBeTruthy();
+  // What a group's tickets share, where it is written; whose word the group is until then; and that it is being
+  // written again in place of what was said of the tickets before.
+  expect(screen.getByText('All spin, then fail with a timeout.')).toBeTruthy();
+  expect(
+    screen.getAllByText(
+      enUS.ticketAgent.groupConfirmedBy.replace('{{names}}', person.name),
+    ),
+  ).toHaveLength(1);
+  expect(screen.getByText(enUS.ticketAgent.groupDescribing)).toBeTruthy();
+  expect(screen.queryByText('Both run twice since the upgrade.')).toBeNull();
   expect(
     screen.getByRole('link', { name: /Report spins/u }).getAttribute('href'),
   ).toContain('/tickets/everything/t-3');

@@ -18,6 +18,7 @@ import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js'
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   leaveUnfoundGroup,
+  queueGroupBrief,
   writeMaybeSame,
   writeSimilarOutcome,
 } from '../../server/support/agent-runs.js';
@@ -55,6 +56,8 @@ beforeAll(() => model.start());
 afterAll(() => model.stop());
 beforeEach(() => {
   model.requests.length = 0;
+  model.groupRequests.length = 0;
+  model.groupDescription = '';
 });
 
 async function send(
@@ -2679,6 +2682,27 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     decidedBy: { id: agent.user.id },
     decidedAt: expect.any(String),
   });
+  // Whose word put a ticket in it, as the ticket's own card says.
+  expect(standingGroup.confirmedBy).toEqual([
+    { id: agent.user.id, name: expect.any(String) },
+  ]);
+  expect(standingGroup.describing).toBe(false);
+  // While what its tickets share waits to be written again, the list says so, as the card does.
+  expect(
+    await queueGroupBrief(
+      app.container.resolve(databaseManagerToken).connection(),
+      standingGroup.id,
+      new Date(),
+    ),
+  ).toBe(true);
+  expect(
+    (await send(lead, 'GET', '/supportAgentGroups')).body.data.find(
+      (group: Body) => group.id === standingGroup.id,
+    ),
+  ).toMatchObject({ describing: true });
+  expect((await insightsOf(agent, sixthTicket)).groups[0].describing).toBe(
+    true,
+  );
   expect(groupList.body.meta.total).toBeGreaterThanOrEqual(
     groupList.body.data.length,
   );
@@ -4544,4 +4568,198 @@ test('draft evidence covers only the conversation actually sent and labels a par
   expect(JSON.stringify(model.requests.at(-1))).not.toContain(
     'EXCLUDED_OLD_RECORD',
   );
+});
+
+test('what a group’s tickets share is written again when the group gains or loses a ticket, and a person’s word is said as theirs', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  // Made while the agents are off, so no ticket queues a run of its own.
+  await turn(false);
+  const [a, b, c, d] = [
+    await newTicket(),
+    await newTicket(),
+    await newTicket(),
+    await newTicket(),
+  ];
+  await turn(true, { grouping: 'suggest' });
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const service = app.container.resolve(supportAgentsToken);
+  const run = () => `r${randomUUID().slice(0, 34)}`;
+  const found = (ticketIds: string[]) => ({
+    theme: '导出超时',
+    reason: '两张工单都在报导出时转圈后失败。',
+    ticketIds,
+    confidence: 'certain' as const,
+  });
+  const briefs = async (groupId: string) =>
+    connection.query
+      .selectFrom('supportAgentRuns')
+      .select(['id', 'status', 'trigger', 'authorizedById', 'result'])
+      .where('capability', '=', 'groupBrief')
+      .where('sourceEntryId', '=', groupId)
+      .orderBy('id')
+      .execute();
+  const reasonOf = async (groupId: string) =>
+    (
+      await connection.query
+        .selectFrom('supportAgentGroups')
+        .select('reason')
+        .where('id', '=', groupId)
+        .executeTakeFirst()
+    )?.reason;
+
+  // A group the look just made is described by the look, of exactly those tickets: nothing is written again.
+  const made = (await writeSimilarOutcome(
+    connection,
+    run(),
+    a,
+    found([b]),
+    new Date(),
+  ))!;
+  expect(await briefs(made.groupId)).toEqual([]);
+
+  // Another ticket joins it: its description spoke of two. One writing is queued, on the word of whoever turned
+  // the agents on, and a second change before it is taken up queues no other.
+  await writeSimilarOutcome(connection, run(), c, found([a]), new Date());
+  expect(await queueGroupBrief(connection, made.groupId, new Date())).toBe(
+    false,
+  );
+  expect(await briefs(made.groupId)).toMatchObject([
+    { status: 'queued', trigger: 'groupChanged' },
+  ]);
+  model.groupRequests.length = 0;
+  model.groupDescription = '导出报表时一直转圈，随后失败。';
+  await service.drain(later(1));
+  // It read the group's tickets, by company letter and with no number to name, and wrote what they share.
+  const asked = JSON.parse(
+    String(
+      (
+        model.groupRequests.at(-1)?.messages as {
+          role: string;
+          content: string;
+        }[]
+      ).find((message) => message.role === 'user')?.content,
+    ),
+  );
+  expect(asked.theme).toBe('导出超时');
+  expect(asked.tickets).toHaveLength(3);
+  expect(Object.keys(asked.tickets[0]).sort()).toEqual([
+    'company',
+    'description',
+    'later',
+    'status',
+    'title',
+  ]);
+  expect(await reasonOf(made.groupId)).toBe('导出报表时一直转圈，随后失败。');
+  expect(await briefs(made.groupId)).toMatchObject([{ status: 'succeeded' }]);
+
+  // A person takes one out: written again, on their word.
+  const view = async (ticketId: string) =>
+    (await send(agent, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data
+      .groups[0];
+  const onA = await view(a);
+  expect(onA.confirmedBy).toEqual([]);
+  const out = await send(
+    agent,
+    'POST',
+    `/tickets/${a}/agentGroups/${onA.suggestionId}/exclude`,
+    { otherTicketId: c },
+  );
+  expect(out.status).toBe(200);
+  expect(await briefs(made.groupId)).toMatchObject([
+    { status: 'succeeded' },
+    { status: 'queued', trigger: 'person', authorizedById: agent.user.id },
+  ]);
+  // While it is on its way the card is told so, to show that in place of what was said of the tickets before.
+  expect((await view(a)).describing).toBe(true);
+  // An answer that names nothing in common leaves what the group said before.
+  model.groupDescription = '';
+  await service.drain(later(2));
+  expect((await view(a)).describing).toBe(false);
+  expect(await reasonOf(made.groupId)).toBe('导出报表时一直转圈，随后失败。');
+
+  // Taken out down to one ticket, there is nothing in common left to write.
+  await send(
+    agent,
+    'POST',
+    `/tickets/${a}/agentGroups/${onA.suggestionId}/exclude`,
+    {
+      otherTicketId: b,
+    },
+  );
+  expect(
+    (await briefs(made.groupId)).filter((one) => one.status === 'queued'),
+  ).toEqual([]);
+
+  // A person says a ticket the look doubted reports the same problem: the group they make carries no description of
+  // the look's, which was why it was not sure, says whose word it is, and is described once the model has written.
+  const doubting = run();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: doubting,
+      capability: 'grouping',
+      ticketId: d,
+      status: 'succeeded',
+      settingVersion: 1,
+      attempts: 1,
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+      result: JSON.stringify({
+        theme: null,
+        tickets: 0,
+        added: 0,
+        unsure: {
+          tickets: [],
+          reason: '也许不是同一个原因。',
+          theme: '列名乱码',
+        },
+      }),
+    })
+    .execute();
+  expect(
+    await writeMaybeSame(
+      connection,
+      doubting,
+      d,
+      [c],
+      '也许不是同一个原因。',
+      new Date(),
+    ),
+  ).toBe(1);
+  const doubt = (await send(agent, 'GET', `/tickets/${d}/agentInsights`)).body
+    .data.maybeSame.tickets[0];
+  expect(
+    (
+      await send(
+        agent,
+        'POST',
+        `/tickets/${d}/agentMaybeSame/${doubt.suggestionId}/confirm`,
+      )
+    ).status,
+  ).toBe(200);
+  const theirs = await view(d);
+  expect(theirs).toMatchObject({
+    theme: '列名乱码',
+    reason: '',
+    confirmedBy: [{ id: agent.user.id }],
+  });
+  // The other ticket's card says so too.
+  expect((await view(c)).confirmedBy).toMatchObject([{ id: agent.user.id }]);
+  model.groupDescription = '导出的文件里列名显示为乱码。';
+  await service.drain(later(3));
+  expect(await view(d)).toMatchObject({
+    reason: '导出的文件里列名显示为乱码。',
+    confirmedBy: [{ id: agent.user.id }],
+  });
+  // The look that doubted concluded no group: the person's word is told apart from it.
+  const process = (
+    await send(lead, 'GET', `/tickets/${d}/agentRuns/${doubting}`)
+  ).body.data;
+  expect(process.conclusion.groups).toEqual([]);
+  expect(process.conclusion.confirmed).toMatchObject([
+    { by: { id: agent.user.id }, tickets: [{ id: c }] },
+  ]);
 });

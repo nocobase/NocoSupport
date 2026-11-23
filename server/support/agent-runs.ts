@@ -22,6 +22,8 @@ export const AGENT_CAPABILITIES = [
   'reply',
   'followUp',
   'grouping',
+  // A group's description written again after its tickets changed (`queueGroupBrief`).
+  'groupBrief',
   'review',
   'insight',
   'nextStep',
@@ -959,6 +961,51 @@ export async function queueSimilar(
 }
 
 /**
+ * Queues the writing again of what a group's tickets share, after the group gained or lost one, inside the caller's
+ * transaction: while the agents and grouping are on, two tickets or more still stand in it, and none is waiting for
+ * it already, so several changes in a row are written of once. One being carried out read the tickets as they were,
+ * so another follows it. The group is the run's `sourceEntryId`: it is of no one ticket. `personId` is whoever's word
+ * changed the group; without one it is a look's finding, on the word of whoever turned the agents on. Answers whether
+ * one was queued.
+ */
+export async function queueGroupBrief(
+  connection: DatabaseConnection,
+  groupId: string,
+  now: Date,
+  personId?: string,
+): Promise<boolean> {
+  const setting = await readSetting(connection, 'agent');
+  if (!setting.values.enabled || setting.values.grouping === 'off')
+    return false;
+  const standing = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select('ticketId')
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('value', '=', groupId)
+    .where('status', 'in', [...IN_GROUP])
+    .execute();
+  if (standing.length < 2) return false;
+  const waiting = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('id')
+    .where('capability', '=', 'groupBrief' satisfies AgentCapability)
+    .where('sourceEntryId', '=', groupId)
+    .where('status', '=', 'queued' satisfies AgentRunStatus)
+    .executeTakeFirst();
+  if (waiting) return false;
+  await insertRun(connection, {
+    capability: 'groupBrief',
+    trigger: personId ? 'person' : 'groupChanged',
+    ticketId: null,
+    sourceEntryId: groupId,
+    settingVersion: setting.version,
+    authorizedById: personId ?? setting.updatedById,
+    now,
+  });
+  return true;
+}
+
+/**
  * A ticket's place in a group, while it stands: `pending` as the look found it, or `accepted` where a person put it
  * there, by saying a ticket the look was not sure of does report the same problem (or, before, by linking a task
  * from the card). The figures of how often the look was right count only what the look itself placed.
@@ -1043,6 +1090,7 @@ export async function writeSimilarOutcome(
   if (!joining.length) {
     if (!(existing && moved)) return null;
     await dropSettledDoubts(connection, existing);
+    await queueGroupBrief(connection, existing, now, personId);
     return { groupId: existing, added: moved };
   }
   // A new group stands on two tickets: one alone reports nothing in common.
@@ -1082,6 +1130,10 @@ export async function writeSimilarOutcome(
       })
       .execute();
   await dropSettledDoubts(connection, groupId);
+  // A group the look just made is described by the look, of exactly these tickets. One that was there before now
+  // holds more than its description spoke of, and one a person made by their word has none: written again.
+  if (existing || personId)
+    await queueGroupBrief(connection, groupId, now, personId);
   return { groupId, added: joining.length + moved };
 }
 
@@ -1170,6 +1222,8 @@ export async function leaveUnfoundGroup(
       .deleteFrom('supportAgentGroups')
       .where('id', '=', groupId)
       .execute();
+  // The others stay together, one ticket fewer: what they share is written again.
+  else await queueGroupBrief(connection, groupId, new Date());
   return true;
 }
 

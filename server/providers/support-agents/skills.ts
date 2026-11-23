@@ -30,6 +30,7 @@ export const SHIPPED_SKILLS = [
   'customer-reply',
   'follow-up',
   'ticket-grouping',
+  'group-description',
   'reply-review',
   'weekly-insight',
   'ticket-assistant',

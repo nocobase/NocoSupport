@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   customerReplyEval,
+  groupDescriptionEval,
   groupingEval,
   insightEval,
   loadCaseEvaluation,
@@ -120,6 +121,7 @@ export const followUpSet = ticketSet(followUpEval);
 export const investigationSet = ticketSet(investigationEval);
 export const customerReplySet = caseSet(customerReplyEval);
 export const groupingSet = caseSet(groupingEval);
+export const groupDescriptionSet = caseSet(groupDescriptionEval);
 export const insightSet = caseSet(insightEval);
 export const replyReviewSet = caseSet(replyReviewEval);
 
@@ -133,6 +135,7 @@ export const EVAL_SETS: readonly EvalSetEntry[] = [
   investigationSet,
   customerReplySet,
   groupingSet,
+  groupDescriptionSet,
   insightSet,
   replyReviewSet,
 ];

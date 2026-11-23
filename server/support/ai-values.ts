@@ -5,6 +5,8 @@ export const AGENT_TRIGGERS = [
   'approvalDecided',
   'schedule',
   'person',
+  // A group of tickets reporting one problem gained or lost a ticket: its description is written again.
+  'groupChanged',
 ] as const;
 export type AgentTrigger = (typeof AGENT_TRIGGERS)[number];
 

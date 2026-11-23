@@ -17,6 +17,7 @@ const AUTOMATIC = [
   'ticketCreated',
   'customerMessage',
   'taskCompleted',
+  'groupChanged',
   'approvalDecided',
   'schedule',
 ] as const;

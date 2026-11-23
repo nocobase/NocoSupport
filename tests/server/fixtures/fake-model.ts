@@ -29,6 +29,13 @@ export class FakeModel {
   /** Answers for the next requests in turn, ahead of `answer`, for work that asks more than once. */
   script: FakeModelAnswer[] = [];
   readonly requests: ChatRequest[] = [];
+  /**
+   * What a request to say what a group's tickets share is answered, apart from `script` and `answer`. Such a run is
+   * queued by what a test does to a group, beside the run the test is about, and would otherwise take the answer
+   * meant for that one and stand as the last request asked. Its requests are kept in `groupRequests`.
+   */
+  groupDescription = '';
+  readonly groupRequests: ChatRequest[] = [];
 
   async start(): Promise<void> {
     this.server = createServer((request, response) => {
@@ -38,8 +45,17 @@ export class FakeModel {
       });
       request.on('end', async () => {
         const request = JSON.parse(raw) as ChatRequest;
-        this.requests.push(request);
-        const answer = this.script.shift() ?? this.answer;
+        const describesGroup = request.messages.some(
+          (message) =>
+            message.role === 'system' &&
+            typeof message.content === 'string' &&
+            message.content.includes('# Group description'),
+        );
+        if (describesGroup) this.groupRequests.push(request);
+        else this.requests.push(request);
+        const answer: FakeModelAnswer = describesGroup
+          ? { text: JSON.stringify({ description: this.groupDescription }) }
+          : (this.script.shift() ?? this.answer);
         if ('hold' in answer && answer.hold) {
           await Promise.race([
             answer.hold,
