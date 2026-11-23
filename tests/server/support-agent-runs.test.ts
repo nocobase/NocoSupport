@@ -1073,10 +1073,14 @@ test('a next step reads the other tickets that report the same problem and their
     {
       theme: '报表导出超时',
       others: 1,
+      // Each names its company by id, for the logo a row shows before the name; neither has one yet.
+      own: { companyId: expect.any(String), companyLogo: null },
       tickets: [
         {
           id: second,
           title: '报表下载不了',
+          companyId: other.id,
+          companyLogo: null,
           sameCompany: false,
           done: false,
           tasks: [{ id: task.id, done: false }],

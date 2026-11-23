@@ -22,7 +22,8 @@ import {
 } from '#components/ui/tooltip';
 
 import { RelativeTime } from '../../relative-time.js';
-import type { Named } from '../../types.js';
+import { CompanyLogo } from '../../companies/company-logo.js';
+import type { CompanyLogo as CompanyLogoFile, Named } from '../../types.js';
 import { allTicketsLink } from '../all-tickets-link.js';
 import { useTicketFormat } from '../format.js';
 import { AgentSource } from './agent-source.js';
@@ -33,11 +34,36 @@ export interface GroupTicket {
   readonly number: number;
   readonly title: string;
   readonly company: string | null;
+  /** The company's id and logo, for the mark before its name. Absent from an older server. */
+  readonly companyId?: string | null;
+  readonly companyLogo?: CompanyLogoFile | null;
   /** From this ticket's own company: likely the same report sent twice. Absent from an older server. */
   readonly sameCompany?: boolean;
   readonly done?: boolean;
   /** The tasks that ticket is linked to. Absent from an older server. */
   readonly tasks?: readonly { readonly id: string; readonly number: number }[];
+}
+
+/** A ticket's company on its row: its logo, as every list that names a company shows it, then its name. */
+function CompanyMark({
+  ticket,
+}: {
+  readonly ticket: Pick<GroupTicket, 'company' | 'companyId' | 'companyLogo'>;
+}): ReactElement | null {
+  if (!ticket.company) return null;
+  return (
+    <span className='flex min-w-0 items-center gap-1'>
+      {ticket.companyId ? (
+        <CompanyLogo
+          company={{ id: ticket.companyId, logo: ticket.companyLogo ?? null }}
+          size='sm'
+          // A size below the text's, so the name, not the mark, carries the line.
+          className='size-3.5 rounded-sm [&_svg]:size-2'
+        />
+      ) : null}
+      <span className='min-w-0 truncate'>{ticket.company}</span>
+    </span>
+  );
 }
 
 /** The tickets found to report one problem, this one among them (`agentInsights.groups`). */
@@ -126,10 +152,8 @@ export function MaybeSameList({
                 </RecordLink>
               </span>
               {ticket.company || ticket.sameCompany || ticket.done ? (
-                <span className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
-                  {ticket.company ? (
-                    <span className='min-w-0 truncate'>{ticket.company}</span>
-                  ) : null}
+                <span className='flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
+                  <CompanyMark ticket={ticket} />
                   {ticket.sameCompany ? (
                     <span className='shrink-0'>
                       {t('ticketAgent.groupSameCompany')}
@@ -337,17 +361,13 @@ export function GroupCard({
                         </RecordLink>
                       )}
                     </span>
-                    <span className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
+                    <span className='flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
                       {isOwn ? (
                         <span className='shrink-0 font-medium text-foreground'>
                           {t('ticketAgent.groupOwn')}
                         </span>
                       ) : null}
-                      {ticket.company ? (
-                        <span className='min-w-0 truncate'>
-                          {ticket.company}
-                        </span>
-                      ) : null}
+                      <CompanyMark ticket={ticket} />
                       {ticket.sameCompany ? (
                         <span className='shrink-0'>
                           {t('ticketAgent.groupSameCompany')}

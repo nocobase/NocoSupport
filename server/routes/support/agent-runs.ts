@@ -62,7 +62,9 @@ import {
 } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
+import { companyLogos } from '../../support/files.js';
 import { byIds, userNames } from '../../support/tickets.js';
+import { CompanyLogo } from './schemas.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
   Page,
@@ -413,6 +415,8 @@ const Insights = z
               number: z.number(),
               title: z.string(),
               company: z.string().nullable(),
+              companyId: z.string().nullable(),
+              companyLogo: CompanyLogo.nullable(),
               done: z.boolean(),
               tasks: z.array(GroupTask),
             })
@@ -427,6 +431,11 @@ const Insights = z
                 number: z.number(),
                 title: z.string(),
                 company: z.string().nullable(),
+                companyId: z.string().nullable(),
+                companyLogo: CompanyLogo.nullable().meta({
+                  description:
+                    'The company’s logo, shown before its name as every list that names a company does.',
+                }),
                 sameCompany: z.boolean().meta({
                   description:
                     'From this ticket’s own company: likely the same report sent twice rather than a fault others share.',
@@ -461,6 +470,8 @@ const Insights = z
             number: z.number(),
             title: z.string(),
             company: z.string().nullable(),
+            companyId: z.string().nullable(),
+            companyLogo: CompanyLogo.nullable(),
             sameCompany: z.boolean(),
             done: z.boolean(),
           }),
@@ -594,7 +605,7 @@ export function agentRunRoutes(
       byIds(
         root(),
         'companies',
-        ['id', 'name'],
+        ['id', 'name', 'logoFileId'],
         [...seen.map((one) => one.companyId), ticket.companyId].filter(Boolean),
       ),
       // What each of them, and this ticket, is linked to: the tasks are shown as those tickets have them.
@@ -613,6 +624,7 @@ export function agentRunRoutes(
         .orderBy('tasks.number')
         .execute(),
     ]);
+    const logos = await companyLogos(root(), [...companies.values()]);
     const taskOf = (row: (typeof links)[number]) => ({
       id: str(row.id),
       number: Number(row.number),
@@ -649,6 +661,8 @@ export function agentRunRoutes(
           number: Number(ticket.number),
           title: str(ticket.title),
           company: str(companies.get(str(ticket.companyId))?.name) || null,
+          companyId: str(ticket.companyId) || null,
+          companyLogo: logos.get(str(ticket.companyId)) ?? null,
           done: ticket.status === 'done',
           tasks: tasksOf(ticketId),
         },
@@ -657,6 +671,8 @@ export function agentRunRoutes(
           number: Number(one.number),
           title: str(one.title),
           company: str(companies.get(str(one.companyId))?.name) || null,
+          companyId: str(one.companyId) || null,
+          companyLogo: logos.get(str(one.companyId)) ?? null,
           sameCompany:
             Boolean(one.companyId) && one.companyId === ticket.companyId,
           done: one.status === 'done',
@@ -716,9 +732,10 @@ export function agentRunRoutes(
     const companies = await byIds(
       root(),
       'companies',
-      ['id', 'name'],
+      ['id', 'name', 'logoFileId'],
       seen.map((one) => one.companyId).filter(Boolean),
     );
+    const logos = await companyLogos(root(), [...companies.values()]);
     const shown = doubted.flatMap((row) => {
       const one = visible.get(str(row.value));
       return one ? [{ row, one }] : [];
@@ -736,6 +753,8 @@ export function agentRunRoutes(
           number: Number(one.number),
           title: str(one.title),
           company: str(companies.get(str(one.companyId))?.name) || null,
+          companyId: str(one.companyId) || null,
+          companyLogo: logos.get(str(one.companyId)) ?? null,
           sameCompany:
             Boolean(one.companyId) && one.companyId === ticket.companyId,
           done: one.status === 'done',

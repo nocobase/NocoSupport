@@ -652,6 +652,8 @@ it('shows the whole group of tickets that report the same problem, this one firs
         number: 7,
         title: 'Report will not download',
         company: 'Harbour Freight',
+        companyId: 'c-2',
+        companyLogo: null,
         sameCompany: false,
         done: true,
         tasks: [{ id: 'task-1', number: 12 }],
@@ -661,6 +663,7 @@ it('shows the whole group of tickets that report the same problem, this one firs
         number: 9,
         title: 'Export spins forever',
         company: 'Northwind',
+        // As an older server answers it, without the company's id: the name stands alone.
         sameCompany: true,
         done: false,
         tasks: [],
@@ -694,6 +697,12 @@ it('shows the whole group of tickets that report the same problem, this one firs
   // of the panel, and apart from what waits on people.
   const card = screen.getByRole('region', { name: copy.sections.similar });
   expect(within(card).getByText(group.theme)).toBeTruthy();
+  // A row shows its company's logo before the name, as every list that names a company does: one for the ticket
+  // whose company is known by id, none where only the name came.
+  expect(
+    within(card).getByText('Harbour Freight').previousElementSibling,
+  ).toHaveAttribute('data-slot', 'company-logo');
+  expect(card.querySelectorAll('[data-slot="company-logo"]')).toHaveLength(1);
   expect(
     within(screen.getByRole('region', { name: copy.panelTitle })).queryByText(
       group.theme,
