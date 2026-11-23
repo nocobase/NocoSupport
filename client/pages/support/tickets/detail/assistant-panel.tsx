@@ -886,7 +886,11 @@ export function TicketAssistantPanel({
               key={group.suggestionId}
               group={group}
               canDecide={ticket.can.handle}
-              busy={grouping !== undefined}
+              // A look on its way may add to the group or make two into one: nothing is taken out of a list that is
+              // about to change under the pointer.
+              busy={
+                grouping !== undefined || Boolean(insights.similar?.pending)
+              }
               onExclude={(other) => void excludeFromGroup(group, other)}
               onLeave={() => void leaveGroup(group)}
               showSource={groups.length > 1}

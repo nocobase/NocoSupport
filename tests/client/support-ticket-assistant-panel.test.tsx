@@ -897,8 +897,12 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
       ),
     ).toBe(true),
   );
+  const taking = { name: copy.groupRejectTicket.replace('{{number}}', '7') };
+  expect(
+    within(card).getByRole('button', taking).hasAttribute('disabled'),
+  ).toBe(false);
   cleanup();
-  // On its way: the button waits. Off: none.
+  // On its way: the button waits, and so does taking a ticket out of a group the look may change. Off: none.
   render(
     apiFor({
       groups: [group],
@@ -910,6 +914,9 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
       await screen.findByRole('button', { name: copy.actions.findingSimilar })
     ).hasAttribute('disabled'),
   ).toBe(true);
+  expect(screen.getByRole('button', taking).hasAttribute('disabled')).toBe(
+    true,
+  );
   cleanup();
   render(
     apiFor({
