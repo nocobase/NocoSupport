@@ -1081,6 +1081,11 @@ test('a next step reads the other tickets that report the same problem and their
           title: '报表下载不了',
           companyId: other.id,
           companyLogo: null,
+          // What a ticket row shows of it: where it stands and when it last changed.
+          companyShortName: null,
+          status: 'open',
+          substatus: { status: 'open' },
+          updatedAt: expect.any(String),
           sameCompany: false,
           done: false,
           tasks: [{ id: task.id, done: false }],

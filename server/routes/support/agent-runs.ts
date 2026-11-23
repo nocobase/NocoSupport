@@ -63,8 +63,9 @@ import {
 import { readSetting } from '../../support/settings.js';
 import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
 import { companyLogos } from '../../support/files.js';
-import { byIds, userNames } from '../../support/tickets.js';
+import { byIds, substatusesById, userNames } from '../../support/tickets.js';
 import { CompanyLogo } from './schemas.js';
+import { SubstatusRef } from './ticket-schemas.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
   Page,
@@ -86,8 +87,34 @@ import {
 // ticket's ordinary update, so its SLA, timeline and webhooks stay one rule.
 
 const tags = ['Agents'];
-/** How many of a group's other tickets are named on a ticket's page; more than that is a list to open elsewhere. */
-const MOST_GROUP_TICKETS = 5;
+/** What a row of the card of tickets reporting one problem shows of a ticket, as the page's other ticket rows do. */
+const GroupRowState = {
+  companyShortName: z.string().nullable().meta({
+    description: 'The name the team uses for the company, shown in its place.',
+  }),
+  status: z.enum(['open', 'paused', 'done']),
+  substatus: SubstatusRef.nullable(),
+  updatedAt: z.string().meta({ description: 'When the ticket last changed.' }),
+};
+
+function rowState(
+  row: Record<string, unknown>,
+  companies: ReadonlyMap<string, Record<string, unknown>>,
+  substatuses: Awaited<ReturnType<typeof substatusesById>>,
+) {
+  return {
+    companyShortName: str(companies.get(str(row.companyId))?.shortName) || null,
+    status: str(row.status) as 'open' | 'paused' | 'done',
+    substatus: substatuses.get(str(row.substatusId)) ?? null,
+    updatedAt: toDate(row.updatedAt)?.toISOString() ?? '',
+  };
+}
+
+/**
+ * How many of a group's other tickets are answered for a ticket's page, which lists the first few and unfolds the rest;
+ * more than that are only counted.
+ */
+const MOST_GROUP_TICKETS = 50;
 /** A ticket's place in a group while it stands (`IN_GROUP` in `agent-runs.ts`). */
 const IN_GROUP = ['pending', 'accepted'] as const;
 const Id = z.string().min(1).max(36);
@@ -417,6 +444,7 @@ const Insights = z
               company: z.string().nullable(),
               companyId: z.string().nullable(),
               companyLogo: CompanyLogo.nullable(),
+              ...GroupRowState,
               done: z.boolean(),
               tasks: z.array(GroupTask),
             })
@@ -436,6 +464,7 @@ const Insights = z
                   description:
                     'The company’s logo, shown before its name as every list that names a company does.',
                 }),
+                ...GroupRowState,
                 sameCompany: z.boolean().meta({
                   description:
                     'From this ticket’s own company: likely the same report sent twice rather than a fault others share.',
@@ -448,7 +477,7 @@ const Insights = z
             )
             .meta({
               description:
-                'Those of the other tickets the viewer may see, by number, five at most; the rest are only counted in `others`.',
+                'Those of the other tickets the viewer may see, by number, fifty at most; the rest are only counted in `others`. A card lists the first five and unfolds the rest.',
             }),
         }),
       )
@@ -472,6 +501,7 @@ const Insights = z
             company: z.string().nullable(),
             companyId: z.string().nullable(),
             companyLogo: CompanyLogo.nullable(),
+            ...GroupRowState,
             sameCompany: z.boolean(),
             done: z.boolean(),
           }),
@@ -605,7 +635,7 @@ export function agentRunRoutes(
       byIds(
         root(),
         'companies',
-        ['id', 'name', 'logoFileId'],
+        ['id', 'name', 'shortName', 'logoFileId'],
         [...seen.map((one) => one.companyId), ticket.companyId].filter(Boolean),
       ),
       // What each of them, and this ticket, is linked to: the tasks are shown as those tickets have them.
@@ -624,7 +654,13 @@ export function agentRunRoutes(
         .orderBy('tasks.number')
         .execute(),
     ]);
-    const logos = await companyLogos(root(), [...companies.values()]);
+    const [logos, substatuses] = await Promise.all([
+      companyLogos(root(), [...companies.values()]),
+      substatusesById(root(), [
+        ...seen.map((one) => one.substatusId),
+        ticket.substatusId,
+      ]),
+    ]);
     const taskOf = (row: (typeof links)[number]) => ({
       id: str(row.id),
       number: Number(row.number),
@@ -663,6 +699,7 @@ export function agentRunRoutes(
           company: str(companies.get(str(ticket.companyId))?.name) || null,
           companyId: str(ticket.companyId) || null,
           companyLogo: logos.get(str(ticket.companyId)) ?? null,
+          ...rowState(ticket, companies, substatuses),
           done: ticket.status === 'done',
           tasks: tasksOf(ticketId),
         },
@@ -673,6 +710,7 @@ export function agentRunRoutes(
           company: str(companies.get(str(one.companyId))?.name) || null,
           companyId: str(one.companyId) || null,
           companyLogo: logos.get(str(one.companyId)) ?? null,
+          ...rowState(one, companies, substatuses),
           sameCompany:
             Boolean(one.companyId) && one.companyId === ticket.companyId,
           done: one.status === 'done',
@@ -732,10 +770,16 @@ export function agentRunRoutes(
     const companies = await byIds(
       root(),
       'companies',
-      ['id', 'name', 'logoFileId'],
+      ['id', 'name', 'shortName', 'logoFileId'],
       seen.map((one) => one.companyId).filter(Boolean),
     );
-    const logos = await companyLogos(root(), [...companies.values()]);
+    const [logos, substatuses] = await Promise.all([
+      companyLogos(root(), [...companies.values()]),
+      substatusesById(
+        root(),
+        seen.map((one) => one.substatusId),
+      ),
+    ]);
     const shown = doubted.flatMap((row) => {
       const one = visible.get(str(row.value));
       return one ? [{ row, one }] : [];
@@ -755,6 +799,7 @@ export function agentRunRoutes(
           company: str(companies.get(str(one.companyId))?.name) || null,
           companyId: str(one.companyId) || null,
           companyLogo: logos.get(str(one.companyId)) ?? null,
+          ...rowState(one, companies, substatuses),
           sameCompany:
             Boolean(one.companyId) && one.companyId === ticket.companyId,
           done: one.status === 'done',

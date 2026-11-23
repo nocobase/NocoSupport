@@ -21,7 +21,7 @@ Most tickets report a problem nobody else has. Naming none is the usual answer, 
 
 - `tickets`: the numbers of the candidates that report the same problem as the ticket. Empty when none does.
 - `theme`: a short name for the problem, such as "report export times out". In the team's working language.
-- `reason`: one or two sentences naming the symptom the tickets share, for the owners to judge.
+- `reason`: one or two sentences naming the symptom the tickets share, for the owners to judge. The owners read it on the ticket's own page, where there are tickets and no candidates: call the ticket you were given "this ticket", and a candidate by `#` and its number: "ticket #7" where you first name it, then "#7", each in the language you write in. Never write "candidate" or a bare number, and never call the ticket you were given just "the ticket".
 - `confidence`: `certain` only when all three of these hold.
   - The tickets fail in the same operation: the same feature at the same step, and the same file format where a file is involved. The operation is the mechanism that goes wrong, not what each customer uses it for: a scheduled task that runs twice since the same upgrade is one operation, whether it sends a reminder twice or creates an inspection order twice.
   - They say the same specific thing goes wrong: the same error text or code, or the same concrete result.

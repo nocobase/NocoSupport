@@ -11,7 +11,6 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../../load-error.js';
-import { RelativeTime } from '../../relative-time.js';
 import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { agentSourceText } from './agent-source-data.js';
@@ -223,11 +222,14 @@ export function ProcessBody({
         </StatusBadge>
         {source ? <span className='font-medium'>{source}</span> : null}
         {process.at ? (
-          <RelativeTime
-            at={process.at}
-            full={format.fullDateTime(process.at)}
+          // The time itself, not how long ago: what led here said only "2 hours ago", and this is where to read when.
+          <time
+            dateTime={process.at}
+            title={format.fullDateTime(process.at)}
             className='text-xs text-muted-foreground'
-          />
+          >
+            {format.dateTime(process.at)}
+          </time>
         ) : null}
         {unfinished ? (
           <Button

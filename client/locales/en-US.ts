@@ -1019,15 +1019,14 @@ const enUS = {
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by an agent',
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
-    groupOthers_one: '{{count}} other ticket reports the same thing',
-    groupOthers_other: '{{count}} other tickets report the same thing',
-    groupAll_one: '{{count}} ticket reports the same thing',
-    groupAll_other: '{{count}} tickets report the same thing',
-    groupOwn: 'This ticket',
+    groupOthers_one: '{{count}} other ticket',
+    groupOthers_other: '{{count}} other tickets',
     groupTickets: 'The tickets that report it',
-    groupTicketLinked: 'Linked to',
     groupSameCompany: 'Same company',
     groupTicketDone: 'Done',
+    groupUnfold_one: 'Show all ({{count}} more)',
+    groupUnfold_other: 'Show all ({{count}} more)',
+    groupFold: 'Show fewer',
     groupUnlisted_one: '{{count}} more is not listed',
     groupUnlisted_other: '{{count}} more are not listed',
     groupReject: 'Not the same problem',
@@ -1039,9 +1038,9 @@ const enUS = {
       keep: 'Cancel',
       confirm: 'Take it out',
       leaveHint:
-        'If it is this ticket that differs from the others, cancel and take out this ticket’s own row instead.',
+        'If it is this ticket that differs from the others, cancel and choose This ticket is not the same instead.',
     },
-    groupLeave: 'This ticket does not belong here',
+    groupLeave: 'This ticket is not the same',
     groupLeaveConfirm: {
       title: 'Does this ticket not belong to this group?',
       description:
@@ -1055,6 +1054,18 @@ const enUS = {
     maybeSameConfirmTicket: '#{{number}} is the same problem',
     maybeSameDismiss: 'Not the same problem',
     maybeSameDismissTicket: '#{{number}} is not the same problem',
+    maybeSameConfirmAsk: {
+      title: 'Does #{{number}} report the same problem as this ticket?',
+      description:
+        'The two tickets are put in one group and each shows the other, for everyone who may see them.',
+      confirm: 'Put them together',
+    },
+    maybeSameDismissAsk: {
+      title: 'Is #{{number}} not the same problem as this ticket?',
+      description:
+        'It is no longer shown here, and no later look will name the two tickets together again.',
+      confirm: 'Not the same',
+    },
     maybeSameRefused:
       'A person took one of these tickets out of the other’s group, so they were not put together.',
     draftUse: 'Put in the editor',

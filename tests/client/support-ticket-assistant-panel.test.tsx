@@ -651,9 +651,13 @@ it('shows the whole group of tickets that report the same problem, this one firs
         id: 't-7',
         number: 7,
         title: 'Report will not download',
-        company: 'Harbour Freight',
+        company: 'Harbour Freight Lines Ltd',
         companyId: 'c-2',
         companyLogo: null,
+        companyShortName: 'Harbour Freight',
+        status: 'done',
+        substatus: null,
+        updatedAt: '2026-11-20T08:00:00.000Z',
         sameCompany: false,
         done: true,
         tasks: [{ id: 'task-1', number: 12 }],
@@ -712,33 +716,46 @@ it('shows the whole group of tickets that report the same problem, this one firs
     screen.queryByRole('group', { name: copy.sections.waiting }),
   ).toBeNull();
   // When it was found, and the way to how, at the card's top: a group grows after it is found.
-  expect(card.textContent).toContain(copy.similarAt);
   expect(card.querySelector('time')).toBeTruthy();
-  expect(card.querySelector('[data-agent-source] a')).toBeTruthy();
-  // The whole group is counted and listed: this ticket first, marked as such and opening nothing, then the others,
-  // each a way to open it, so the owner can judge whether it is one problem.
+  // When it was looked for is itself the way to how: the time alone as one link, named for what it is the time of
+  // and what it opens, with no words before it and no second link beside it.
+  const found = card.querySelector('a[data-agent-source]');
+  expect(found?.querySelector('time')).toBeTruthy();
+  expect(found?.getAttribute('aria-label')).toContain(
+    `${enUS.agentSource.view}: ${copy.similarAt}`,
+  );
+  expect(card.textContent).not.toContain(copy.similarAt);
+  expect(card.textContent).not.toContain(enUS.agentSource.view);
+  // The others are counted and listed, each a way to open it, so the owner can judge whether it is one problem. This
+  // ticket itself has no row: the page is it.
   expect(
-    screen.getByText(copy.groupAll_other.replace('{{count}}', '4')),
+    screen.getByText(copy.groupOthers_other.replace('{{count}}', '3')),
   ).toBeTruthy();
   const list = within(screen.getByRole('list', { name: copy.groupTickets }));
   expect(
     list.getAllByRole('link').map((link) => link.getAttribute('href')),
   ).toEqual(['/tickets/everything/t-7', '/tickets/everything/t-9']);
-  const [ownRow, ...rows] = list.getAllByRole('listitem');
-  expect(ownRow!.textContent).toContain('#1');
-  expect(ownRow!.textContent).toContain('Exports fail for us');
-  expect(ownRow!.textContent).toContain(copy.groupOwn);
-  expect(within(ownRow!).queryByRole('link')).toBeNull();
+  const rows = list.getAllByRole('listitem');
+  expect(rows).toHaveLength(2);
+  expect(card.textContent).not.toContain('Exports fail for us');
   expect(rows[0]!.textContent).toContain('#7');
   expect(rows[0]!.textContent).toContain('Report will not download');
   expect(rows[0]!.textContent).toContain('Harbour Freight');
-  // Finished, and what it is linked to, said on its row.
-  expect(rows[0]!.textContent).toContain(copy.groupTicketDone);
-  expect(rows[0]!.textContent).toContain(`${copy.groupTicketLinked}T-12`);
+  // As the task page lists a task's tickets: its status as an icon named for a screen reader, in place of the word,
+  // the name the team uses for the company with the full one on hover, and when it last changed. The task it is
+  // linked to is not said, which that ticket's own page shows.
+  expect(rows[0]!.querySelector('.sr-only')?.textContent).toBeTruthy();
+  // The word is not said again beside the company: it is the icon's own name alone.
+  expect(within(rows[0]!).getAllByText(copy.groupTicketDone)).toHaveLength(1);
+  expect(within(rows[0]!).getByText('Harbour Freight')).toHaveAttribute(
+    'title',
+    'Harbour Freight Lines Ltd',
+  );
+  expect(rows[0]!.querySelector('time')).not.toBeNull();
+  expect(rows[0]!.textContent).not.toContain('T-12');
   expect(rows[0]!.textContent).not.toContain(copy.groupSameCompany);
   expect(rows[1]!.textContent).toContain(copy.groupSameCompany);
   expect(rows[1]!.textContent).not.toContain(copy.groupTicketDone);
-  expect(rows[1]!.textContent).not.toContain(copy.groupTicketLinked);
   // One more reports it than is named here.
   expect(
     screen.getByText(copy.groupUnlisted_one.replace('{{count}}', '1')),
@@ -782,16 +799,12 @@ it('shows the whole group of tickets that report the same problem, this one firs
       within(
         screen.getByRole('list', { name: copy.groupTickets }),
       ).getAllByRole('listitem'),
-    ).toHaveLength(2),
+    ).toHaveLength(1),
   );
 
-  // This ticket is the odd one: its own row takes it out and leaves the others together, once it is confirmed.
-  await user.click(
-    within(screen.getByRole('list', { name: copy.groupTickets })).getByRole(
-      'button',
-      { name: copy.groupLeave },
-    ),
-  );
+  // This ticket is the odd one: the way out at the end of the count takes it out and leaves the others together,
+  // once it is confirmed.
+  await user.click(screen.getByRole('button', { name: copy.groupLeave }));
   const leaving = within(await screen.findByRole('alertdialog'));
   expect(leaving.getByText(copy.groupLeaveConfirm.title)).toBeTruthy();
   await user.click(
@@ -840,12 +853,64 @@ it('shows the whole group of tickets that report the same problem, this one firs
   expect(
     within(screen.getByRole('region', { name: copy.sections.similar }))
       .getAllByRole('button')
-      .map((button) => button.getAttribute('aria-label')),
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
   ).toEqual([
     copy.groupLeave,
     copy.groupRejectTicket.replace('{{number}}', '7'),
     copy.groupRejectTicket.replace('{{number}}', '9'),
   ]);
+});
+
+it('lists the first five of a large group and unfolds the rest in place', async () => {
+  const user = userEvent.setup();
+  const other = (number: number) => ({
+    id: `t-${number}`,
+    number,
+    title: `Export fails ${number}`,
+    company: 'Northwind',
+    companyId: 'c-1',
+    companyLogo: null,
+    sameCompany: false,
+    done: false,
+    tasks: [],
+  });
+  const group = {
+    suggestionId: 's-1',
+    theme: 'Report export times out',
+    reason: 'All spin, then fail.',
+    confidence: 'certain',
+    // Nine others report it: seven the viewer may see, two only counted.
+    others: 9,
+    own: { ...other(1), title: 'Exports fail for us' },
+    tickets: [2, 3, 4, 5, 6, 7, 8].map(other),
+  };
+  render(vi.fn(apiFor({ groups: [group] })));
+  const card = await screen.findByRole('region', {
+    name: copy.sections.similar,
+  });
+  const list = within(card).getByRole('list', { name: copy.groupTickets });
+  const titles = () =>
+    within(list)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent ?? '');
+  // The first five of the others; the two past them wait behind the way to all of them.
+  expect(titles()).toHaveLength(5);
+  expect(within(list).queryByText('Export fails 7')).toBeNull();
+  const unfold = within(card).getByRole('button', {
+    name: copy.groupUnfold_other.replace('{{count}}', '2'),
+  });
+  expect(unfold).toHaveAttribute('aria-expanded', 'false');
+  // Those the viewer may not see stay counted, unfolded or not.
+  const unlisted = copy.groupUnlisted_other.replace('{{count}}', '2');
+  expect(within(card).getByText(unlisted)).toBeTruthy();
+
+  await user.click(unfold);
+  expect(titles()).toHaveLength(7);
+  expect(within(list).getByText('Export fails 8')).toBeTruthy();
+  expect(within(card).getByText(unlisted)).toBeTruthy();
+  // And folds back to the first five.
+  await user.click(within(card).getByRole('button', { name: copy.groupFold }));
+  expect(titles()).toHaveLength(5);
 });
 
 it('lets a colleague look for the same problem from the ticket’s own card of it, and says when the look found none', async () => {
@@ -974,7 +1039,7 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
     '2026-11-21T08:00:00.000Z',
   );
   expect(
-    card.querySelector('[data-agent-source] a')?.getAttribute('href'),
+    card.querySelector('a[data-agent-source]')?.getAttribute('href'),
   ).toContain('run-2');
   await userEvent
     .setup()
@@ -1068,6 +1133,27 @@ it('lists the tickets the look was not sure of, and tells the server what whoeve
       name: copy.maybeSameConfirmTicket.replace('{{number}}', '7'),
     }),
   );
+  // Either answer is asked for once more before it is sent: nothing is posted on the first press, and cancelling
+  // sends nothing.
+  const sure = await screen.findByRole('alertdialog', {
+    name: copy.maybeSameConfirmAsk.title.replace('{{number}}', '7'),
+  });
+  expect(posted('tickets/t-1/agentMaybeSame/m-1/confirm')).toBe(false);
+  await user.click(
+    within(sure).getByRole('button', { name: copy.groupRejectConfirm.keep }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(posted('tickets/t-1/agentMaybeSame/m-1/confirm')).toBe(false);
+  await user.click(
+    within(list).getByRole('button', {
+      name: copy.maybeSameConfirmTicket.replace('{{number}}', '7'),
+    }),
+  );
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: copy.maybeSameConfirmAsk.confirm,
+    }),
+  );
   await waitFor(() =>
     expect(posted('tickets/t-1/agentMaybeSame/m-1/confirm')).toBe(true),
   );
@@ -1083,6 +1169,15 @@ it('lists the tickets the look was not sure of, and tells the server what whoeve
   await user.click(
     screen.getByRole('button', {
       name: copy.maybeSameDismissTicket.replace('{{number}}', '9'),
+    }),
+  );
+  const unsure = await screen.findByRole('alertdialog', {
+    name: copy.maybeSameDismissAsk.title.replace('{{number}}', '9'),
+  });
+  expect(posted('tickets/t-1/agentMaybeSame/m-2/dismiss')).toBe(false);
+  await user.click(
+    within(unsure).getByRole('button', {
+      name: copy.maybeSameDismissAsk.confirm,
     }),
   );
   await waitFor(() =>

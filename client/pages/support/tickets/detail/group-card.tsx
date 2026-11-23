@@ -1,10 +1,12 @@
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 
 import { cn } from 'cn';
 
 import { RecordLink } from '#components/record-link';
+import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,12 +23,16 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { relativeTime } from '../../list-row-styles.js';
 import { RelativeTime } from '../../relative-time.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
 import type { CompanyLogo as CompanyLogoFile, Named } from '../../types.js';
 import { allTicketsLink } from '../all-tickets-link.js';
 import { useTicketFormat } from '../format.js';
+import { SubstatusIcon } from '../substatus-icon.js';
+import type { SubstatusRef, TicketState } from '../types.js';
 import { AgentSource } from './agent-source.js';
+import { agentProcessPath } from './agent-source-data.js';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
 export interface GroupTicket {
@@ -37,31 +43,133 @@ export interface GroupTicket {
   /** The company's id and logo, for the mark before its name. Absent from an older server. */
   readonly companyId?: string | null;
   readonly companyLogo?: CompanyLogoFile | null;
+  /** The name the team uses for the company, shown in its place. Absent from an older server. */
+  readonly companyShortName?: string | null;
+  /** Where the ticket stands and when it last changed, as a ticket row shows them. Absent from an older server. */
+  readonly status?: TicketState;
+  readonly substatus?: SubstatusRef | null;
+  readonly updatedAt?: string;
   /** From this ticket's own company: likely the same report sent twice. Absent from an older server. */
   readonly sameCompany?: boolean;
   readonly done?: boolean;
-  /** The tasks that ticket is linked to. Absent from an older server. */
+  /** The tasks that ticket is linked to, which the card does not show. Absent from an older server. */
   readonly tasks?: readonly { readonly id: string; readonly number: number }[];
 }
 
-/** A ticket's company on its row: its logo, as every list that names a company shows it, then its name. */
-function CompanyMark({
+/** How many other tickets a card lists before the rest unfold. */
+const LISTED_TICKETS = 5;
+
+/**
+ * A ticket's status as its icon at the head of its row, named under the pointer, as the task page lists a task's
+ * tickets. Over the link that fills the row, so the pointer reaches it. Nothing from an older server.
+ */
+function RowStatus({
   ticket,
 }: {
-  readonly ticket: Pick<GroupTicket, 'company' | 'companyId' | 'companyLogo'>;
+  readonly ticket: Pick<GroupTicket, 'status' | 'substatus'>;
 }): ReactElement | null {
-  if (!ticket.company) return null;
+  const format = useTicketFormat();
+  if (!ticket.status) return null;
+  const line = format.statusLine(ticket.status, ticket.substatus ?? null);
   return (
-    <span className='flex min-w-0 items-center gap-1'>
-      {ticket.companyId ? (
-        <CompanyLogo
-          company={{ id: ticket.companyId, logo: ticket.companyLogo ?? null }}
-          size='sm'
-          // A size below the text's, so the name, not the mark, carries the line.
-          className='size-3.5 rounded-sm [&_svg]:size-2'
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span className='relative z-10 mt-0.5 flex shrink-0 text-muted-foreground' />
+        }
+      >
+        <SubstatusIcon
+          status={ticket.status}
+          substatusKey={ticket.substatus?.key}
+          className='size-4'
         />
+        <span className='sr-only'>{line}</span>
+      </TooltipTrigger>
+      <TooltipContent>{line}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A ticket's number then its title, on two lines at most: a link that fills the row. */
+function RowTitle({ ticket }: { readonly ticket: GroupTicket }): ReactElement {
+  return (
+    <RecordLink
+      to={allTicketsLink(ticket)}
+      className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
+    >
+      <span className='text-muted-foreground tabular-nums'>
+        #{ticket.number}
+      </span>{' '}
+      {ticket.title}
+    </RecordLink>
+  );
+}
+
+/**
+ * Under the title: the company with its logo and the name the team uses (the full name on hover), then when the
+ * ticket last changed, and that it is from this ticket's own company.
+ */
+function RowFacts({
+  ticket,
+}: {
+  readonly ticket: GroupTicket;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  // Said in words only where no status icon says it (an older server).
+  const done = !ticket.status && ticket.done;
+  if (!ticket.company && !ticket.updatedAt && !ticket.sameCompany && !done)
+    return null;
+  const facts: ReactElement[] = [];
+  if (ticket.updatedAt)
+    facts.push(
+      <RelativeTime
+        key='at'
+        at={ticket.updatedAt}
+        full={format.fullDateTime(ticket.updatedAt)}
+        className='shrink-0'
+      />,
+    );
+  if (ticket.sameCompany)
+    facts.push(
+      <span key='same' className='shrink-0'>
+        {t('ticketAgent.groupSameCompany')}
+      </span>,
+    );
+  if (done)
+    facts.push(
+      <span key='done' className='shrink-0'>
+        {t('ticketAgent.groupTicketDone')}
+      </span>,
+    );
+  return (
+    <span className='flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
+      {ticket.company ? (
+        <span className='flex min-w-0 items-center gap-1.5'>
+          {ticket.companyId ? (
+            <CompanyLogo
+              company={{
+                id: ticket.companyId,
+                logo: ticket.companyLogo ?? null,
+              }}
+              size='sm'
+              // A size below the text's, so the name, not the mark, carries the line.
+              className='size-3.5 rounded-sm [&_svg]:size-2'
+            />
+          ) : null}
+          <span className='min-w-0 truncate' title={ticket.company}>
+            {ticket.companyShortName || ticket.company}
+          </span>
+        </span>
       ) : null}
-      <span className='min-w-0 truncate'>{ticket.company}</span>
+      {facts.map((fact, index) => (
+        <span key={fact.key} className='flex shrink-0 items-center gap-x-1.5'>
+          {ticket.company || index > 0 ? (
+            <span aria-hidden='true'>·</span>
+          ) : null}
+          {fact}
+        </span>
+      ))}
     </span>
   );
 }
@@ -101,8 +209,7 @@ export interface MaybeSame {
  * The tickets a look was not sure report the same problem as this one: leads, under the group if there is one. They
  * are in no group, shown on this ticket alone, and ask for nothing; whoever opens one and knows says so from its
  * row, which either puts the two together for everyone or is remembered so the two are not named together again.
- * Neither is asked twice: saying it is the same problem can be undone from the group, and the other only takes a
- * lead away.
+ * Either answer is asked for once more before it is sent.
  */
 export function MaybeSameList({
   maybe,
@@ -118,18 +225,29 @@ export function MaybeSameList({
   readonly onDismiss: (ticket: MaybeSame['tickets'][number]) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // Either answer is asked for once more before it is sent: saying yes puts the two tickets together for everyone,
+  // and saying no is remembered, so no later look names the two together again.
+  const [asking, setAsking] = useState<{
+    readonly ticket: MaybeSame['tickets'][number];
+    readonly answer: 'confirm' | 'dismiss';
+  } | null>(null);
+  const copy =
+    asking?.answer === 'confirm'
+      ? 'ticketAgent.maybeSameConfirmAsk'
+      : 'ticketAgent.maybeSameDismissAsk';
   return (
     <div
       role='group'
       aria-label={t('ticketAgent.maybeSame')}
       className='flex flex-col gap-1 text-sm'
     >
-      <div className='flex flex-col gap-1'>
-        <p className='font-medium'>{t('ticketAgent.maybeSame')}</p>
-        <p className='text-xs break-words text-muted-foreground'>
-          {maybe.reason ?? t('ticketAgent.maybeSameHint')}
-        </p>
-      </div>
+      {/* What these are, as a tag at the head of why: the reason is what a person reads to decide. */}
+      <p className='text-xs break-words text-muted-foreground'>
+        <StatusBadge tone='warning' size='sm' className='mr-1.5 align-[0.5px]'>
+          {t('ticketAgent.maybeSame')}
+        </StatusBadge>
+        {maybe.reason ?? t('ticketAgent.maybeSameHint')}
+      </p>
       <ul
         aria-label={t('ticketAgent.maybeSameTickets')}
         className='-mb-1.5 flex flex-col gap-0.5'
@@ -137,35 +255,12 @@ export function MaybeSameList({
         {maybe.tickets.map((ticket) => (
           <li
             key={ticket.suggestionId}
-            className='relative -mx-2 flex items-start gap-1 rounded-md px-2 py-1.5 transition-colors hover:bg-hover has-focus-visible:bg-hover'
+            className='relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-hover has-focus-visible:bg-hover'
           >
-            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-              <span className='flex items-baseline gap-1.5'>
-                <span className='shrink-0 text-muted-foreground tabular-nums'>
-                  #{ticket.number}
-                </span>
-                <RecordLink
-                  to={allTicketsLink(ticket)}
-                  className='block min-w-0 truncate font-normal after:absolute after:inset-0 hover:no-underline'
-                >
-                  {ticket.title}
-                </RecordLink>
-              </span>
-              {ticket.company || ticket.sameCompany || ticket.done ? (
-                <span className='flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
-                  <CompanyMark ticket={ticket} />
-                  {ticket.sameCompany ? (
-                    <span className='shrink-0'>
-                      {t('ticketAgent.groupSameCompany')}
-                    </span>
-                  ) : null}
-                  {ticket.done ? (
-                    <span className='shrink-0'>
-                      {t('ticketAgent.groupTicketDone')}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
+            <RowStatus ticket={ticket} />
+            <div className='flex min-w-0 flex-1 flex-col gap-1'>
+              <RowTitle ticket={ticket} />
+              <RowFacts ticket={ticket} />
             </div>
             {canDecide ? (
               // Over the link that fills the row; the marks alone do not say what they do, so the words come up.
@@ -181,7 +276,9 @@ export function MaybeSameList({
                         aria-label={t('ticketAgent.maybeSameConfirmTicket', {
                           number: ticket.number,
                         })}
-                        onClick={() => onConfirm(ticket)}
+                        onClick={() => {
+                          setAsking({ ticket, answer: 'confirm' });
+                        }}
                       />
                     }
                   >
@@ -202,7 +299,9 @@ export function MaybeSameList({
                         aria-label={t('ticketAgent.maybeSameDismissTicket', {
                           number: ticket.number,
                         })}
-                        onClick={() => onDismiss(ticket)}
+                        onClick={() => {
+                          setAsking({ ticket, answer: 'dismiss' });
+                        }}
                       />
                     }
                   >
@@ -217,6 +316,37 @@ export function MaybeSameList({
           </li>
         ))}
       </ul>
+      <AlertDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t(`${copy}.title`, { number: asking?.ticket.number })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(`${copy}.description`)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('ticketAgent.groupRejectConfirm.keep')}
+            </AlertDialogCancel>
+            <Button
+              onClick={() => {
+                if (asking?.answer === 'confirm') onConfirm(asking.ticket);
+                else if (asking) onDismiss(asking.ticket);
+                setAsking(null);
+              }}
+            >
+              {t(`${copy}.confirm`)}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -236,6 +366,8 @@ export function GroupFound({
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
+  const location = useLocation();
+  const { locale } = useLocale();
   if (!at && !runId) return null;
   return (
     <span
@@ -244,22 +376,38 @@ export function GroupFound({
         className,
       )}
     >
-      {at ? (
-        <span>
-          {t('ticketAgent.similarAt')}{' '}
-          <RelativeTime at={at} full={format.fullDateTime(at)} />
-        </span>
+      {at && runId ? (
+        // When it was looked for is itself the way to how: the time alone, as one link, which says in its name what
+        // it is the time of and what it opens. The card's heading already says what was looked for.
+        <Link
+          data-agent-source=''
+          // The dotted line the timeline draws under words that open more (`sent-text-hover.tsx`), so the time reads
+          // as one to press.
+          className='underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary'
+          to={{
+            pathname: agentProcessPath({ runId }),
+            search: location.search,
+          }}
+          aria-label={`${t('agentSource.view')}: ${t('ticketAgent.similarAt')} ${format.fullDateTime(at)}`}
+        >
+          {/* The time in words, with no tooltip over it: the drawer it opens says the time in full. */}
+          <time dateTime={at}>{relativeTime(at, locale)}</time>
+        </Link>
+      ) : at ? (
+        <RelativeTime at={at} full={format.fullDateTime(at)} />
+      ) : runId ? (
+        // No time to say (an older server): the plain way to the process.
+        <AgentSource source={{}} target={{ runId }} />
       ) : null}
-      {at && runId ? <span aria-hidden='true'>·</span> : null}
-      {runId ? <AgentSource source={{}} target={{ runId }} /> : null}
     </span>
   );
 }
 
 /**
- * The tickets that report one problem: what the problem is and why they are taken for one, then the whole group, this
- * ticket first and marked as such, then the others, each a way to open it, with its company, whether it is finished
- * and the tasks it is linked to. It tells and asks for nothing: linking a task is done where tasks are linked.
+ * The tickets that report one problem: what the problem is and why they are taken for one, how many others there
+ * are, then those others, each a way to open it, with where it stands, its company and when it last changed. The
+ * tasks a ticket is linked to are not said here: they are on that ticket's own page, and this ticket's on its Tasks
+ * card. It tells and asks for nothing: linking a task is done where tasks are linked.
  *
  * What the agent found is judged ticket by ticket, so each row carries the way to take that ticket out, which does so
  * for everyone and counts against what the agent found. It is asked again before it is done: the ticket does not come
@@ -269,9 +417,9 @@ export function GroupFound({
  * as the ticket's tasks are listed. The way to how it was found is the card's to place at its top right; only when a
  * ticket stands in more than one group does each say its own.
  *
- * This ticket is listed with the others because among three or more the odd one may be this one, and taking the
- * others out one by one would part tickets that do report one problem: its own row takes it out and leaves them
- * together, and the question asked before another row is taken out says so.
+ * This ticket has no row of its own, the page being it. Among three or more the odd one may be this one, and taking
+ * the others out one by one would part tickets that do report one problem: the way to take this ticket out stands at
+ * the end of the count, leaves the others together, and the question asked before another row is taken out says so.
  */
 export function GroupCard({
   group,
@@ -294,12 +442,15 @@ export function GroupCard({
   const { t } = useTranslation();
   // The ticket somebody is about to take out, or this ticket itself, while they are asked whether they mean it.
   const [asking, setAsking] = useState<GroupTicket | 'self' | null>(null);
+  const [unfolded, setUnfolded] = useState(false);
   const other = asking && asking !== 'self' ? asking : null;
   // With one other ticket, taking that one out and leaving are the same thing: one way to say it is enough.
   const canLeave = canDecide && group.others >= 2;
-  const own = group.own;
   const tickets = group.tickets ?? [];
-  const rows = [...(own ? [own] : []), ...tickets];
+  // The card names the first few; the rest unfold in place, for a fault that brought many tickets in.
+  const folded = Math.max(0, tickets.length - LISTED_TICKETS);
+  // This ticket itself is not a row: the page is it. Taking it out of the group is said beside the count.
+  const rows = unfolded ? tickets : tickets.slice(0, LISTED_TICKETS);
   // Those the viewer may not see, and those past the few a card names.
   const unlisted = group.others - tickets.length;
   return (
@@ -318,79 +469,46 @@ export function GroupCard({
 
       {/* Less the rows' hover padding at its foot, as the ticket's tasks end. */}
       <div className='-mb-1.5 flex flex-col gap-1'>
-        <p className='text-xs text-muted-foreground'>
-          {own
-            ? t('ticketAgent.groupAll', { count: group.others + 1 })
-            : t('ticketAgent.groupOthers', { count: group.others })}
-        </p>
+        <div className='flex items-baseline justify-between gap-2'>
+          <p className='min-w-0 text-xs text-muted-foreground'>
+            {t('ticketAgent.groupOthers', { count: group.others })}
+          </p>
+          {canLeave ? (
+            // This ticket's own way out, which leaves the others together: a quiet line of text at the count's end.
+            <Button
+              type='button'
+              variant='link'
+              size='sm'
+              disabled={busy}
+              className='h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+              onClick={() => {
+                setAsking('self');
+              }}
+            >
+              {t('ticketAgent.groupLeave')}
+            </Button>
+          ) : null}
+        </div>
         {rows.length ? (
           <ul
             aria-label={t('ticketAgent.groupTickets')}
             className='flex flex-col gap-0.5'
           >
             {rows.map((ticket) => {
-              const isOwn = ticket === own;
-              const removable = isOwn ? canLeave : canDecide;
               return (
-                // A row that opens the ticket, as the ticket's own list of tasks draws one: the whole row answers
-                // the pointer with its background, and the title turns to the link colour rather than taking an
-                // underline. This ticket's own row opens nothing: it is the page being read.
+                // A row as the task page lists a task's tickets: the status as its icon, the number then the title
+                // on two lines at most, the company and when it last changed under it. The whole row opens the
+                // ticket and answers the pointer with its background.
                 <li
                   key={ticket.id}
-                  className={
-                    isOwn
-                      ? 'relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5'
-                      : 'relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-hover has-focus-visible:bg-hover'
-                  }
+                  className='relative -mx-2 flex items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-hover has-focus-visible:bg-hover'
                 >
-                  <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                    <span className='flex items-baseline gap-1.5'>
-                      <span className='shrink-0 text-muted-foreground tabular-nums'>
-                        #{ticket.number}
-                      </span>
-                      {isOwn ? (
-                        <span className='block min-w-0 truncate'>
-                          {ticket.title}
-                        </span>
-                      ) : (
-                        <RecordLink
-                          to={allTicketsLink(ticket)}
-                          className='block min-w-0 truncate font-normal after:absolute after:inset-0 hover:no-underline'
-                        >
-                          {ticket.title}
-                        </RecordLink>
-                      )}
-                    </span>
-                    <span className='flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
-                      {isOwn ? (
-                        <span className='shrink-0 font-medium text-foreground'>
-                          {t('ticketAgent.groupOwn')}
-                        </span>
-                      ) : null}
-                      <CompanyMark ticket={ticket} />
-                      {ticket.sameCompany ? (
-                        <span className='shrink-0'>
-                          {t('ticketAgent.groupSameCompany')}
-                        </span>
-                      ) : null}
-                      {ticket.done ? (
-                        <span className='shrink-0'>
-                          {t('ticketAgent.groupTicketDone')}
-                        </span>
-                      ) : null}
-                      {ticket.tasks?.length ? (
-                        <span className='flex shrink-0 flex-wrap gap-x-1.5'>
-                          <span>{t('ticketAgent.groupTicketLinked')}</span>
-                          {ticket.tasks.map((task) => (
-                            <span key={task.id} className='tabular-nums'>
-                              {t('tasks.numberLabel', { number: task.number })}
-                            </span>
-                          ))}
-                        </span>
-                      ) : null}
-                    </span>
+                  <RowStatus ticket={ticket} />
+                  <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                    <RowTitle ticket={ticket} />
+                    <RowFacts ticket={ticket} />
                   </div>
-                  {removable ? (
+                  {canDecide ? (
                     // A mark alone does not say what it does: the words come up over it, at once.
                     <Tooltip>
                       <TooltipTrigger
@@ -402,23 +520,17 @@ export function GroupCard({
                             variant='ghost'
                             size='icon-xs'
                             disabled={busy}
-                            aria-label={
-                              isOwn
-                                ? t('ticketAgent.groupLeave')
-                                : t('ticketAgent.groupRejectTicket', {
-                                    number: ticket.number,
-                                  })
-                            }
-                            onClick={() => setAsking(isOwn ? 'self' : ticket)}
+                            aria-label={t('ticketAgent.groupRejectTicket', {
+                              number: ticket.number,
+                            })}
+                            onClick={() => setAsking(ticket)}
                           />
                         }
                       >
                         <XIcon aria-hidden />
                       </TooltipTrigger>
                       <TooltipContent side='left'>
-                        {isOwn
-                          ? t('ticketAgent.groupLeave')
-                          : t('ticketAgent.groupReject')}
+                        {t('ticketAgent.groupReject')}
                       </TooltipContent>
                     </Tooltip>
                   ) : null}
@@ -426,6 +538,26 @@ export function GroupCard({
               );
             })}
           </ul>
+        ) : null}
+        {folded > 0 ? (
+          // A quiet line of text, as the ticket's other folds are (a message's translation): no underline, and its
+          // spacing on the line around it, so the focus ring hugs the words.
+          <div className='pb-1.5'>
+            <Button
+              type='button'
+              variant='link'
+              size='sm'
+              aria-expanded={unfolded}
+              className='h-auto p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+              onClick={() => {
+                setUnfolded((now) => !now);
+              }}
+            >
+              {unfolded
+                ? t('ticketAgent.groupFold')
+                : t('ticketAgent.groupUnfold', { count: folded })}
+            </Button>
+          </div>
         ) : null}
         {unlisted > 0 && tickets.length ? (
           <p className='pb-1.5 text-xs text-muted-foreground'>
