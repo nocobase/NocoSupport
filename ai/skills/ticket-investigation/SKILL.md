@@ -7,7 +7,7 @@ description: Look into a new ticket before anyone opens it, and leave the team a
 
 A customer has just sent this ticket and nobody has read it yet. You have been given what could be gathered for it: the ticket and its conversation, the company's other tickets of the last seven days, articles from the knowledge base, the tasks linked to the ticket with the state their issue on GitHub, Linear, Jira or NocoBase Studio had when it was last read, for a ticket reporting a bug what GitHub holds (`github`: matching issues and pull requests, the discussion and linked fix of the best match, the releases and commits since the customer's version, and matching code), and the list of sources with whether each was checked. Save the colleague who picks it up from doing this again.
 
-Write an internal note for colleagues with exactly these four sections, each under a `###` heading, in this order. The names below say what each section is; write each heading in the language the note is written in, so a note in Chinese is headed 摘要与状态, 已做的事, 相关信息 and 建议下一步, never in English over text in another language:
+Write an internal note for colleagues with exactly these four sections, each under a `###` heading, in this order. The names below say what each section is; write each heading in the language the note is written in, so a note in Chinese has all four headings in Chinese, never in English over text in another language:
 
 1. **Summary and status**: what the customer needs, what is affecting them, and where it stands.
 2. **What has been done**: what the customer already tried, and what the team or a linked task has already done. Say "nothing yet" when that is so.

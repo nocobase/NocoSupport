@@ -17,11 +17,11 @@ Judge by the customer's own words: what they write to the team, in their own sen
 
 A message of a few lines in Chinese around a long English log is written in Chinese.
 
-Judge by what most of their own words are in. A few words of another language mixed in, such as a technical term, a product or feature name, "urgent", "OK" or "deadline" in a Chinese sentence, do not make it another language: "这件事情非常 urgent" is written in Chinese.
+Judge by what most of their own words are in. A few words of another language mixed in, such as a technical term, a product or feature name, "urgent", "OK" or "deadline" in a Chinese sentence, do not make it another language: a Chinese sentence that calls the matter very "urgent", with only that word in English, is written in Chinese.
 
 When the message holds no words of the customer's own, such as a pasted log alone, "OK", "thanks", a number or an emoji, the language is `null`: such a message says nothing about how they want to be answered.
 
-When the customer asks to be answered in a language, such as "please reply in English" or "可以用中文回复吗", that is `requested`. Otherwise `requested` is `null`; writing in a language is not asking for it.
+When the customer asks to be answered in a language, such as "please reply in English", or the same asked in Chinese for Chinese, that is `requested`. Otherwise `requested` is `null`; writing in a language is not asking for it.
 
 ## How to translate
 

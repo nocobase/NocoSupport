@@ -9,7 +9,7 @@ You are given one ticket, `ticket`, and `candidates`: other recent tickets, each
 
 ## What counts as the same problem
 
-- The same underlying problem: the same error, the same feature failing in the same way, the same outage. Look past wording: "导出一直超时" and "报表下载不了，转半天然后报错" can be one problem.
+- The same underlying problem: the same error, the same feature failing in the same way, the same outage. Look past wording: "the export keeps timing out" and "the report will not download, it spins for ages and then fails" can be one problem.
 - Before naming a candidate, name the specific symptom it shares with the ticket. If all you can name is a topic (such as billing) or a generic complaint (such as "it failed"), leave it out. Also leave out how-to questions with no fault behind them and requests for different things.
 - A candidate of the same company counts: the same customer may have reported it twice. A candidate that is done counts too.
 - Tags and areas are not part of this: judge by what the tickets say.
@@ -19,7 +19,7 @@ Most tickets report a problem nobody else has. Naming none is the usual answer, 
 ## What to write
 
 - `tickets`: the numbers of the candidates that report the same problem as the ticket. Empty when none does.
-- `theme`: a short name for the problem, such as "报表导出超时". In the team's working language.
+- `theme`: a short name for the problem, such as "report export times out". In the team's working language.
 - `reason`: one or two sentences naming the symptom the tickets share, for the owners to judge.
 - `confidence`: `certain` when the same operation gives the same error or the tickets describe the same distinctive symptoms. Use `uncertain` when the tickets describe similar concrete symptoms and the owner still needs to verify that they have the same cause.
 

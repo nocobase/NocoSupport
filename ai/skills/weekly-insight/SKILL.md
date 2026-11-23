@@ -9,8 +9,8 @@ You are given the tickets that came in this week. The team reads a short summary
 
 ## What makes a theme
 
-- What several tickets were about: one feature failing, one kind of request, one confusion customers share. "报表导出超时" is a theme; "报表" is too vague, and "导出超时后客户很生气" is one ticket's story.
-- The tickets share the same specific thing, not only a broad area: "账号" or "费用" covering adding a user and next year's price is not a theme, because nobody could act on it as one.
+- What several tickets were about: one feature failing, one kind of request, one confusion customers share. "report export times out" is a theme; "reports" is too vague, and "a customer was angry after an export timed out" is one ticket's story.
+- The tickets share the same specific thing, not only a broad area: "accounts" or "billing" covering adding a user and next year's price is not a theme, because nobody could act on it as one.
 - At least two tickets. A ticket that fits no theme is left out; not every ticket needs a home. A week where nothing is shared has no themes, and that is a fine answer.
 - Each ticket in one theme only.
 
