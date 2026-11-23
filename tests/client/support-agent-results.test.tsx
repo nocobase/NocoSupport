@@ -40,6 +40,8 @@ const groups = [
     describing: false,
     confirmedBy: [person],
     at: '2026-11-21T08:00:00.000Z',
+    // The look ran on the sixth ticket, not on the one listed first.
+    foundOn: { id: 't-6', number: 6, title: 'Export keeps turning' },
     tickets: [
       {
         id: 't-3',
@@ -76,6 +78,7 @@ const groups = [
     describing: false,
     confirmedBy: [person],
     at: '2026-11-22T08:00:00.000Z',
+    foundOn: null,
     tickets: [],
   },
   // A group whose tickets changed: what it said spoke of the tickets before.
@@ -87,6 +90,7 @@ const groups = [
     describing: true,
     confirmedBy: [],
     at: '2026-11-20T08:00:00.000Z',
+    foundOn: null,
     tickets: [],
   },
 ];
@@ -124,8 +128,16 @@ function resultsApi() {
     const path = call.path;
     const query = (call.query ?? {}) as Record<string, string>;
     if (path === 'supportAgentStats') return { data: stats };
-    if (path === 'supportAgentGroups')
-      return { data: groups, meta: { total: groups.length } };
+    if (path === 'supportAgentGroups') {
+      // Only the groups a ticket was taken out of, when asked for those.
+      const shown =
+        query.takenOut === 'true'
+          ? groups.filter((group) =>
+              group.tickets.some((ticket) => ticket.state === 'out'),
+            )
+          : groups;
+      return { data: shown, meta: { total: shown.length } };
+    }
     if (path === 'supportAgentRuns')
       return {
         data: [{ ...run, capability: query.capability }],
@@ -150,22 +162,6 @@ function resultsApi() {
             }),
           ],
           meta: { total: 2 },
-        };
-      if (action === 'linkTask')
-        return {
-          data: [
-            answer({
-              id: 's-3',
-              action: 'linkTask',
-              status: query.status,
-              ticket: { id: 't-2', number: 2, title: 'Login page spins' },
-              group: { id: 'g-1', theme: 'Export times out' },
-              reason: 'All spin, then fail with a timeout.',
-              decidedBy: person,
-              decidedAt: '2026-11-22T09:00:00.000Z',
-            }),
-          ],
-          meta: { total: 1 },
         };
       return {
         data: [
@@ -254,6 +250,16 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       .getAttribute('aria-selected'),
   ).toBe('true');
   expect(await screen.findByText('Export times out')).toBeTruthy();
+  // Which ticket the look that made the group ran on, and its process opened as that ticket's: a ticket that joined
+  // later was put there by another run, and could not open this one. A group whose run is gone says neither.
+  expect(
+    screen.getByText(copy.foundOn.replace('{{number}}', '#6')),
+  ).toBeTruthy();
+  const processes = screen.getAllByRole('link', { name: copy.process });
+  expect(processes).toHaveLength(1);
+  expect(processes[0].getAttribute('href')).toContain(
+    '/tickets/everything/t-6/agent-runs/run-1',
+  );
   // What a group's tickets share, where it is written; whose word the group is until then; and that it is being
   // written again in place of what was said of the tickets before.
   expect(screen.getByText('All spin, then fail with a timeout.')).toBeTruthy();
@@ -267,15 +273,39 @@ it('takes the look for the same problem apart: its figures, its groups with who 
   expect(
     screen.getByRole('link', { name: /Report spins/u }).getAttribute('href'),
   ).toContain('/tickets/everything/t-3');
+  // Who put a ticket in or took one out, and when: a ticket taken out stays a row of its group, set back and after
+  // those that stand in it, and has no tab of its own.
   expect(
-    screen.getByText(copy.states.person.replace('{{name}}', person.name)),
+    screen.getByText(copy.states.person.replace('{{name}}', person.name), {
+      exact: false,
+    }),
   ).toBeTruthy();
+  const takenOut = screen.getByText(
+    copy.states.out.replace('{{name}}', person.name),
+    { exact: false },
+  );
+  expect(takenOut.textContent).toMatch(/ · \S/u);
+  const out = screen.getByRole('link', { name: /Login page spins/u });
+  expect(out.className).toContain('text-muted-foreground');
+  expect(out.className).toContain('line-through');
+  expect(out.className).not.toContain('font-medium');
   expect(
-    screen.getByText(copy.states.out.replace('{{name}}', person.name)),
+    screen
+      .getByRole('link', { name: /Export keeps turning/u })
+      .compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+  expect(tabs.queryAllByRole('tab')).toHaveLength(3);
+
+  // Only the groups a person took a ticket out of, which is where the look was wrong.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('switch', { name: copy.onlyTakenOut }));
+  await waitFor(() =>
+    expect(asked(api, 'supportAgentGroups', { takenOut: 'true' })).toBe(true),
+  );
+  expect(await screen.findByText('Export times out')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText('Headers garbled')).toBeNull());
 
   // What it doubted, each with the other ticket, why, and the answer or that there is none yet.
-  const user = userEvent.setup();
   await user.click(tabs.getByRole('tab', { name: copy.tabs.doubted }));
   expect(await screen.findByText('Another file format.')).toBeTruthy();
   expect(
@@ -284,18 +314,6 @@ it('takes the look for the same problem apart: its figures, its groups with who 
   expect(screen.getByText(copy.answers.accepted)).toBeTruthy();
   expect(screen.getByText(copy.answers.pending)).toBeTruthy();
   expect(asked(api, 'supportAgentAnswers', { action: 'maybeSame' })).toBe(true);
-
-  // What a person took out of a group, with the group it left.
-  await user.click(tabs.getByRole('tab', { name: copy.tabs.takenOut }));
-  expect(
-    await screen.findByRole('link', { name: /Login page spins/u }),
-  ).toBeTruthy();
-  expect(
-    asked(api, 'supportAgentAnswers', {
-      action: 'linkTask',
-      status: 'rejected',
-    }),
-  ).toBe(true);
 
   // Its runs alone, with what a look did besides grouping.
   await user.click(tabs.getByRole('tab', { name: copy.tabs.runs }));

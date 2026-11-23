@@ -2682,6 +2682,20 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     decidedBy: { id: agent.user.id },
     decidedAt: expect.any(String),
   });
+  // Which ticket the look that made the group ran on: its process is that ticket's to open.
+  expect(standingGroup.foundOn).toMatchObject({
+    id: expect.any(String),
+    number: expect.any(Number),
+  });
+  expect(
+    (
+      await send(
+        lead,
+        'GET',
+        `/tickets/${standingGroup.foundOn.id}/agentRuns/${standingGroup.runId}`,
+      )
+    ).status,
+  ).toBe(200);
   // Whose word put a ticket in it, as the ticket's own card says.
   expect(standingGroup.confirmedBy).toEqual([
     { id: agent.user.id, name: expect.any(String) },
@@ -2706,6 +2720,28 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect(groupList.body.meta.total).toBeGreaterThanOrEqual(
     groupList.body.data.length,
   );
+  // Only the groups a person took a ticket out of, when asked for those: this one, the second ticket taken out.
+  const corrected = await send(
+    lead,
+    'GET',
+    '/supportAgentGroups?takenOut=true',
+  );
+  expect(corrected.status).toBe(200);
+  expect(corrected.body.data.map((group: Body) => group.id)).toContain(
+    standingGroup.id,
+  );
+  expect(
+    corrected.body.data.every((group: Body) =>
+      group.tickets.some((ticket: Body) => ticket.state === 'out'),
+    ),
+  ).toBe(true);
+  expect(corrected.body.meta.total).toBe(corrected.body.data.length);
+  expect(corrected.body.meta.total).toBeLessThanOrEqual(
+    groupList.body.meta.total,
+  );
+  expect(
+    (await send(lead, 'GET', '/supportAgentGroups?takenOut=false')).status,
+  ).toBe(400);
 
   const doubts = await send(
     lead,
@@ -4568,6 +4604,129 @@ test('draft evidence covers only the conversation actually sent and labels a par
   expect(JSON.stringify(model.requests.at(-1))).not.toContain(
     'EXCLUDED_OLD_RECORD',
   );
+});
+
+test('a ticket a person took out of a group stays out whatever a look finds, and is put back when a person says it is the same problem after all', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  // Made while the agents are off, so no ticket queues a run of its own.
+  await turn(false);
+  const [a, b, c] = [await newTicket(), await newTicket(), await newTicket()];
+  await turn(true, { grouping: 'suggest' });
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const run = () => `r${randomUUID().slice(0, 34)}`;
+  const found = (ticketIds: string[]) => ({
+    theme: '导出超时',
+    reason: '都在报导出时转圈后失败。',
+    ticketIds,
+    confidence: 'certain' as const,
+  });
+  const placesOf = async (ticketId: string) =>
+    connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select(['status', 'value', 'decidedById'])
+      .where('action', '=', 'linkTask')
+      .where('ticketId', '=', ticketId)
+      .execute();
+  const insights = async (ticketId: string) =>
+    (await send(agent, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data;
+  const figures = async () =>
+    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
+      (row: Body) => row.action === 'linkTask',
+    );
+
+  const made = (await writeSimilarOutcome(
+    connection,
+    run(),
+    a,
+    found([b, c]),
+    new Date(),
+  ))!;
+  const before = await figures();
+  // A person takes the first out of it.
+  const onB = (await insights(b)).groups[0];
+  expect(
+    (
+      await send(
+        agent,
+        'POST',
+        `/tickets/${b}/agentGroups/${onB.suggestionId}/exclude`,
+        { otherTicketId: a },
+      )
+    ).status,
+  ).toBe(200);
+  expect(await placesOf(a)).toMatchObject([
+    { status: 'rejected', value: made.groupId },
+  ]);
+  expect(await figures()).toMatchObject({
+    accepted: before.accepted - 1,
+    rejected: before.rejected + 1,
+  });
+
+  // A look that is sure of it again does not put it back: that was a person's word.
+  expect(
+    await writeSimilarOutcome(connection, run(), a, found([b]), new Date()),
+  ).toBeNull();
+  expect(await placesOf(a)).toMatchObject([{ status: 'rejected' }]);
+
+  // A look that is not sure shows the other ticket as one to judge, and saying it is the same problem after all puts
+  // the ticket back: the later word stands, the taking out is forgotten, and it no longer counts as turned down.
+  const doubting = run();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: doubting,
+      capability: 'grouping',
+      ticketId: a,
+      status: 'succeeded',
+      settingVersion: 1,
+      attempts: 1,
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+      result: JSON.stringify({
+        theme: null,
+        tickets: 0,
+        added: 0,
+        unsure: {
+          tickets: [],
+          reason: '也许是同一个原因。',
+          theme: '导出超时',
+        },
+      }),
+    })
+    .execute();
+  expect(
+    await writeMaybeSame(
+      connection,
+      doubting,
+      a,
+      [b],
+      '也许是同一个原因。',
+      new Date(),
+    ),
+  ).toBe(1);
+  const doubt = (await insights(a)).maybeSame.tickets[0];
+  expect(
+    (
+      await send(
+        agent,
+        'POST',
+        `/tickets/${a}/agentMaybeSame/${doubt.suggestionId}/confirm`,
+      )
+    ).status,
+  ).toBe(200);
+  expect(await placesOf(a)).toMatchObject([
+    { status: 'accepted', value: made.groupId, decidedById: agent.user.id },
+  ]);
+  expect((await insights(a)).groups[0]).toMatchObject({ others: 2 });
+  expect((await insights(b)).groups[0]).toMatchObject({ others: 2 });
+  // The look judged two tickets and both stand; the place a person made is no judgement of the look's.
+  expect(await figures()).toMatchObject({
+    accepted: before.accepted - 1,
+    rejected: before.rejected,
+  });
 });
 
 test('what a group’s tickets share is written again when the group gains or loses a ticket, and a person’s word is said as theirs', async ({

@@ -66,6 +66,26 @@ describe('PageHeader keeps the phone first screen short', () => {
     expect(description).toHaveClass('line-clamp-2', 'sm:line-clamp-none');
   });
 
+  it('stops a description at a readable width unless the page asks for the heading’s whole width', () => {
+    const { rerender } = render(
+      <PageHeader title='Repairs' description='Every repair, one by one.' />,
+    );
+    expect(screen.getByText('Every repair, one by one.')).toHaveClass(
+      'max-w-4xl',
+    );
+    rerender(
+      <PageHeader
+        title='Repairs'
+        description='Every repair, one by one.'
+        wideDescription
+      />,
+    );
+    const wide = screen.getByText('Every repair, one by one.');
+    expect(wide).not.toHaveClass('max-w-4xl');
+    // The phone still shows two lines at most.
+    expect(wide).toHaveClass('line-clamp-2', 'sm:line-clamp-none');
+  });
+
   it('shows an eyebrow above the title only from 640px up', () => {
     render(<PageHeader title='Repairs' eyebrow='Maintenance workspace' />);
     const eyebrow = screen.getByText('Maintenance workspace');

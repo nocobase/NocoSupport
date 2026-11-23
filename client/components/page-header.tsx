@@ -19,6 +19,12 @@ export interface PageHeaderProps {
    * (mobile.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
    */
   readonly description?: ReactNode;
+  /**
+   * Lets the description run the heading's whole width rather than stop at `max-w-4xl` (application addition): for a
+   * page whose description is a full sentence or two over a table that spans the page, where the limit leaves a few
+   * words on a line of their own beside empty space.
+   */
+  readonly wideDescription?: boolean;
   /** A small label above the title, such as the workspace or section. Shown from 640px up; phones leave it out. */
   readonly eyebrow?: ReactNode;
   /**
@@ -61,6 +67,7 @@ export function PageHeader({
   title,
   titleActions,
   titleBadge,
+  wideDescription = false,
 }: PageHeaderProps): ReactElement {
   const h1 = (
     <h1
@@ -77,7 +84,8 @@ export function PageHeader({
       className={cn(
         // Application change: up to 4xl rather than 2xl, so a page whose parts span its width (settings cards, lists)
         // does not have a description that stops at half of it.
-        'line-clamp-2 max-w-4xl text-sm leading-6 text-muted-foreground sm:line-clamp-none',
+        'line-clamp-2 text-sm leading-6 text-muted-foreground sm:line-clamp-none',
+        wideDescription ? null : 'max-w-4xl',
         // Beside a record's avatar or logo the description is the record's subtitle, set close under its name
         // (application change); a page's description keeps its distance.
         media && !compact ? 'mt-0.5' : 'mt-1 sm:mt-2',

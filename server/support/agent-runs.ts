@@ -1016,7 +1016,7 @@ export const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
  * Records that a ticket reports the same problem as others, inside the caller's transaction. A group is the problem,
  * and each ticket's `linkTask` suggestion is its place in it (`value` the group): `pending` while its owner has not
  * said otherwise, `accepted` once they linked it to a task from the card, `rejected` when they said it is not the same
- * thing, which keeps that ticket out of that group for good and leaves every other problem open to it.
+ * thing, which keeps that ticket out of that group, whatever a look finds, and leaves every other problem open to it.
  *
  * The tickets found join the group most of them already belong to, so a problem keeps one group as tickets come in,
  * rather than a new one each time; with none, a group is made of the ticket judged and those found. A ticket belongs
@@ -1032,6 +1032,10 @@ export const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
  * tickets move into the group most of the tickets found stand in, which keeps its name, and a group left empty is
  * deleted. Never against a person's word: where a ticket standing in one group was taken out of the other, the two
  * stay apart. What a person took out of a group that moves stays taken out of the one it moves into.
+ *
+ * A person's later word undoes their earlier one: with `personId`, a ticket of these that was taken out of the group
+ * another of them stands in is put back, its taking out forgotten. It is the one way back from a ticket taken out by
+ * mistake, and it leaves no pair of tickets a person can be shown and may not put together.
  */
 export async function writeSimilarOutcome(
   connection: DatabaseConnection,
@@ -1052,21 +1056,39 @@ export async function writeSimilarOutcome(
   if (ids.length < 2) return null;
   const rows = await connection.query
     .selectFrom('supportAgentSuggestions')
-    .select(['ticketId', 'value', 'status'])
+    .select(['id', 'ticketId', 'value', 'status'])
     .where('action', '=', 'linkTask' satisfies AgentAction)
     .where('ticketId', 'in', ids)
     .where('status', 'in', [...IN_GROUP, 'rejected'])
     .execute();
   const placed = new Map<string, string>();
+  for (const row of rows)
+    if (row.status !== 'rejected')
+      placed.set(str(row.ticketId), str(row.value));
+  // The person says these report one problem: where one of them was taken out of the group another stands in, that
+  // is what they take back, and the look's own finding never does.
+  const standingIn = new Set(placed.values());
+  const takenBack = personId
+    ? rows.filter(
+        (row) => row.status === 'rejected' && standingIn.has(str(row.value)),
+      )
+    : [];
+  if (takenBack.length)
+    await connection.query
+      .deleteFrom('supportAgentSuggestions')
+      .where(
+        'id',
+        'in',
+        takenBack.map((row) => str(row.id)),
+      )
+      .execute();
   const turnedDown = new Map<string, Set<string>>();
   for (const row of rows) {
+    if (row.status !== 'rejected' || takenBack.includes(row)) continue;
     const ticket = str(row.ticketId);
-    const group = str(row.value);
-    if (row.status === 'rejected') {
-      const groups = turnedDown.get(ticket) ?? new Set<string>();
-      groups.add(group);
-      turnedDown.set(ticket, groups);
-    } else placed.set(ticket, group);
+    const groups = turnedDown.get(ticket) ?? new Set<string>();
+    groups.add(str(row.value));
+    turnedDown.set(ticket, groups);
   }
   // The group most of them are in already, the newest of those when it is a tie.
   const counts = new Map<string, number>();

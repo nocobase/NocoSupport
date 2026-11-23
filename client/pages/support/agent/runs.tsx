@@ -280,7 +280,11 @@ export function AgentRunsTable({
             className='font-medium hover:text-primary'
             to={`/tickets/everything/${ticket.id}`}
           >
-            {format.number(ticket.number)} {ticket.title}
+            {/* The number set back, as the lists of tickets draw it: the title is what is read. */}
+            <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
+              {format.number(ticket.number)}
+            </span>
+            {ticket.title}
           </Link>
         );
       },

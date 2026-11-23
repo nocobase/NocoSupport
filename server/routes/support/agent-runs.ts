@@ -1211,6 +1211,13 @@ export function agentRunRoutes(
             'The people whose word put tickets in the group. Empty where a look found every ticket.',
         }),
       at: z.iso.datetime(),
+      foundOn: z
+        .object({ id: z.string(), number: z.number(), title: z.string() })
+        .nullable()
+        .meta({
+          description:
+            'The ticket the look that made the group ran on: the run `runId` names is read as that ticket’s. Null once the run or the ticket is gone. Tickets that joined later were put there by looks on other tickets.',
+        }),
       tickets: z.array(
         z.object({
           id: z.string(),
@@ -1236,22 +1243,59 @@ export function agentRunRoutes(
       tags,
       summary: 'List the groups of tickets found to report one problem',
       operationId: 'listSupportAgentGroups',
-      description: `Newest first, each with every ticket that stands in it or was taken out of it, and by whom. For the page of what the look for the same problem did. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Newest first, each with every ticket that stands in it or was taken out of it, and by whom; all of them, or only those a person took a ticket out of. For the page of what the look for the same problem did. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentGroupRow),
         ...apiErrorResponses,
       },
     }),
-    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    apiValidator(
+      'query',
+      z.object({
+        page: Page,
+        pageSize: PageSize,
+        takenOut: z.enum(['true']).optional().meta({
+          description:
+            'Only the groups a person took a ticket out of: where the look was wrong, which is what its rules are adjusted by.',
+        }),
+      }),
+    ),
     async (c) => {
-      const { page, pageSize } = c.req.valid('query');
+      const { page, pageSize, takenOut } = c.req.valid('query');
       const repository = root().repository('supportAgentGroups');
-      const total = await repository.count({});
-      const groups = await repository.findMany({
-        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      });
+      const corrected = takenOut
+        ? [
+            ...new Set(
+              (
+                await root()
+                  .query.selectFrom('supportAgentSuggestions')
+                  .select('value')
+                  .where('action', '=', 'linkTask')
+                  .where('status', '=', 'rejected')
+                  .execute()
+              ).map((row) => str(row.value)),
+            ),
+          ]
+        : null;
+      if (corrected && !corrected.length)
+        return c.json({ data: [], meta: { total: 0, page, pageSize } });
+      const total = corrected
+        ? await repository.count({
+            filter: (f) => f.or(corrected.map((id) => f.string('id').eq(id))),
+          })
+        : await repository.count({});
+      const groups = corrected
+        ? await repository.findMany({
+            filter: (f) => f.or(corrected.map((id) => f.string('id').eq(id))),
+            sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          })
+        : await repository.findMany({
+            sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          });
       const places = groups.length
         ? await root()
             .query.selectFrom('supportAgentSuggestions')
@@ -1273,12 +1317,30 @@ export function agentRunRoutes(
             .orderBy('id')
             .execute()
         : [];
+      // The ticket each group's own look ran on: its process is that ticket's to open.
+      const lookedFrom = new Map(
+        (groups.length
+          ? await root()
+              .query.selectFrom('supportAgentRuns')
+              .select(['id', 'ticketId'])
+              .where(
+                'id',
+                'in',
+                groups.map((group) => str(group.runId)),
+              )
+              .execute()
+          : []
+        ).map((run) => [str(run.id), str(run.ticketId)]),
+      );
       const [tickets, people, rewrites] = await Promise.all([
         byIds(
           root(),
           'tickets',
           ['id', 'number', 'title'],
-          places.map((place) => str(place.ticketId)),
+          [
+            ...places.map((place) => str(place.ticketId)),
+            ...lookedFrom.values(),
+          ].filter(Boolean),
         ),
         userNames(
           root(),
@@ -1320,6 +1382,16 @@ export function agentRunRoutes(
           const person = people.get(id);
           return person ? [person] : [];
         });
+      const foundOn = (runId: unknown) => {
+        const ticket = tickets.get(lookedFrom.get(str(runId)) ?? '');
+        return ticket
+          ? {
+              id: str(ticket.id),
+              number: Number(ticket.number),
+              title: str(ticket.title),
+            }
+          : null;
+      };
       return c.json({
         data: groups.map((group) => ({
           id: str(group.id),
@@ -1329,6 +1401,7 @@ export function agentRunRoutes(
           describing: describing.has(str(group.id)),
           confirmedBy: saidBy(group.id),
           at: toDate(group.createdAt)!.toISOString(),
+          foundOn: foundOn(group.runId),
           tickets: places
             .filter((place) => place.value === group.id)
             .flatMap((place) => {
@@ -3257,14 +3330,14 @@ export function agentRunRoutes(
       summary: 'Say a ticket the look doubted reports the same problem',
       operationId: 'confirmTicketAgentMaybeSame',
       description:
-        'A look was not sure the ticket `suggestionId` names reports the same problem as this one, and a person says it does: the two are put together, in the group either stands in already or a new one, for everyone who may see them. It is a person’s word, so a later look that doubts it again does not take either out, and it counts as the doubt answered yes in the figures. Requires `support.tickets` `handle` on this ticket and `view` on the other.',
+        'A look was not sure the ticket `suggestionId` names reports the same problem as this one, and a person says it does: the two are put together, in the group either stands in already or a new one, for everyone who may see them. A ticket of the two that a person took out of the other’s group is put back by it: the later word stands. It is a person’s word, so a later look that doubts it again does not take either out, and it counts as the doubt answered yes in the figures. Requires `support.tickets` `handle` on this ticket and `view` on the other.',
       responses: {
         '200': dataResponse(z.object({ confirmed: z.boolean() })),
         ...apiErrorResponses,
         '404': NotFound,
         '409': apiErrorResponse(
           409,
-          'Already answered, or overtaken by a later look (`SUGGESTION_DECIDED`); or a person took one of the two out of the other’s group, which stands (`GROUP_REFUSED`).',
+          'Already answered, or overtaken by a later look (`SUGGESTION_DECIDED`); or the two stand in groups that cannot be made one, because a person took another ticket of one out of the other (`GROUP_REFUSED`).',
         ),
       },
     }),
@@ -3336,7 +3409,8 @@ export function agentRunRoutes(
           me,
         );
         if (!written) {
-          // Nothing to write when the two stand together by now. Otherwise a person parted them, and that stands.
+          // Nothing to write when the two stand together by now. Otherwise their two groups could not be made one: a
+          // person took another ticket of one out of the other, which this word about these two does not take back.
           const places = await tx.query
             .selectFrom('supportAgentSuggestions')
             .select(['ticketId', 'value'])
@@ -3352,7 +3426,7 @@ export function agentRunRoutes(
               reason: 'GROUP_REFUSED',
               domain: SUPPORT_DOMAIN,
               message:
-                'One of these tickets was taken out of the other’s group by a person.',
+                'These tickets stand in two groups a person keeps apart: another ticket of one was taken out of the other.',
             });
         }
       });

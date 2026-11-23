@@ -1,6 +1,7 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
+import { cn } from 'cn';
 import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import {
@@ -17,6 +18,7 @@ import { RouteChildPage } from '#components/route-child-page';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useListData } from '#hooks/use-list-data';
 
@@ -58,6 +60,8 @@ interface GroupRow {
   /** Whose word put tickets in it; empty where a look found every ticket. */
   readonly confirmedBy: readonly Person[];
   readonly at: string;
+  /** The ticket the look that made the group ran on; null once that run or ticket is gone. */
+  readonly foundOn: TicketRef | null;
   readonly tickets: readonly (TicketRef & {
     /** Put there by the look, put there by a person, or taken out by a person. */
     readonly state: 'found' | 'person' | 'out';
@@ -94,7 +98,7 @@ interface Page<T> {
 
 /** The tabs of each capability's page, the first shown when none is asked for. */
 const TABS = {
-  similar: ['groups', 'doubted', 'takenOut', 'runs'],
+  similar: ['groups', 'doubted', 'runs'],
   triage: ['changed', 'runs'],
 } as const satisfies Record<ResultCapability, readonly string[]>;
 
@@ -104,8 +108,11 @@ const RUNS = { similar: 'grouping', triage: 'triage' } as const;
 /** A ticket by its number and title, opening it; said to be gone when it was deleted. */
 function TicketLink({
   ticket,
+  quiet = false,
 }: {
   readonly ticket: TicketRef | null;
+  /** Set back and struck through, for a ticket that is no longer part of what the row is about. */
+  readonly quiet?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -115,10 +122,17 @@ function TicketLink({
     );
   return (
     <Link
-      className='font-medium hover:text-primary'
+      className={cn(
+        'hover:text-primary',
+        quiet ? 'text-muted-foreground line-through' : 'font-medium',
+      )}
       to={`/tickets/everything/${ticket.id}`}
     >
-      {format.number(ticket.number)} {ticket.title}
+      {/* The number set back, as the lists of tickets draw it: the title is what is read. */}
+      <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
+        {format.number(ticket.number)}
+      </span>
+      {ticket.title}
     </Link>
   );
 }
@@ -243,12 +257,16 @@ function GroupDescription({
 function Groups(): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
+  const [search, setSearch] = useSearchParams();
+  const onlyTakenOut = search.get('takenOut') === '1';
   const columns: ColumnDef<GroupRow>[] = [
     {
       id: 'theme',
       header: t('agentResults.group'),
       cell: ({ row }) => (
-        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
+        // Wide enough for a sentence, no wider: the tickets beside it are what is read, and when the look ran keeps
+        // its line.
+        <div className='flex max-w-sm min-w-56 flex-col gap-1 whitespace-normal'>
           <span className='font-medium'>{row.original.theme}</span>
           <GroupDescription group={row.original} />
         </div>
@@ -259,24 +277,24 @@ function Groups(): ReactElement {
       header: t('agentResults.tickets'),
       cell: ({ row }) => (
         <ul className='flex min-w-56 flex-col gap-1 whitespace-normal'>
-          {row.original.tickets.map((ticket) => (
-            <li
-              key={ticket.id}
-              className='flex flex-wrap items-baseline gap-x-2'
-            >
-              <span
-                className={
-                  ticket.state === 'out' ? 'line-through opacity-60' : undefined
-                }
-              >
-                <TicketLink ticket={ticket} />
-              </span>
+          {/* The tickets that stand in it first, then those taken out, set back: the group is read as what it is
+              now, and what a person corrected follows. */}
+          {[
+            ...row.original.tickets.filter((ticket) => ticket.state !== 'out'),
+            ...row.original.tickets.filter((ticket) => ticket.state === 'out'),
+          ].map((ticket) => (
+            <li key={ticket.id} className='flex flex-col'>
+              <TicketLink ticket={ticket} quiet={ticket.state === 'out'} />
               {ticket.state === 'found' ? null : (
-                // Who said so: the look put the others there by itself.
+                // Who said so and when, on a line of its own under the ticket: the look put the others there by
+                // itself.
                 <span className='text-xs text-muted-foreground'>
                   {t(`agentResults.states.${ticket.state}`, {
                     name: ticket.decidedBy?.name ?? '—',
                   })}
+                  {ticket.decidedAt
+                    ? ` · ${format.dateTime(ticket.decidedAt)}`
+                    : null}
                 </span>
               )}
             </li>
@@ -286,24 +304,68 @@ function Groups(): ReactElement {
     },
     {
       id: 'at',
-      header: t('agentResults.foundAt'),
+      header: t('agentResults.lookedAt'),
       cell: ({ row }) => (
         <div className='flex flex-col'>
           <span>{format.dateTime(row.original.at)}</span>
-          <ProcessLink
-            ticket={row.original.tickets[0] ?? null}
-            runId={row.original.runId}
-          />
+          {row.original.foundOn ? (
+            // Which ticket the look ran on: the tickets read as equals, and the process is that ticket's to open.
+            // A ticket that joined later was put there by a look on another ticket, whose run is not this one.
+            <span className='flex items-baseline gap-x-1 text-xs whitespace-nowrap text-muted-foreground'>
+              <span className='whitespace-nowrap'>
+                {t('agentResults.foundOn', {
+                  number: format.number(row.original.foundOn.number),
+                })}
+              </span>
+              <span aria-hidden>·</span>
+              <ProcessLink
+                ticket={row.original.foundOn}
+                runId={row.original.runId}
+              />
+            </span>
+          ) : null}
         </div>
       ),
     },
   ];
   return (
-    <PagedTable
-      path='supportAgentGroups'
-      columns={columns}
-      empty={t('agentResults.empty.groups')}
-    />
+    <div className='flex flex-col gap-3'>
+      {/* Where a person took a ticket out the look was wrong, which is what its rules are adjusted by: those groups
+          alone, kept in the address as the tab is. */}
+      <label className='flex w-fit items-center gap-2 text-sm'>
+        <Switch
+          size='sm'
+          checked={onlyTakenOut}
+          onCheckedChange={(next: boolean) =>
+            setSearch(
+              (now) => {
+                const then = new URLSearchParams(now);
+                if (next) then.set('takenOut', '1');
+                else then.delete('takenOut');
+                return then;
+              },
+              { replace: true },
+            )
+          }
+        />
+        {t('agentResults.onlyTakenOut')}
+      </label>
+      <PagedTable
+        // Another list, from its first page.
+        key={String(onlyTakenOut)}
+        path={
+          onlyTakenOut
+            ? 'supportAgentGroups?takenOut=true'
+            : 'supportAgentGroups'
+        }
+        columns={columns}
+        empty={t(
+          onlyTakenOut
+            ? 'agentResults.empty.takenOut'
+            : 'agentResults.empty.groups',
+        )}
+      />
+    </div>
   );
 }
 
@@ -382,50 +444,6 @@ function Doubted(): ReactElement {
       path='supportAgentAnswers?action=maybeSame'
       columns={columns}
       empty={t('agentResults.empty.doubted')}
-    />
-  );
-}
-
-/** The tickets a person took out of a group. */
-function TakenOut(): ReactElement {
-  const { t } = useTranslation();
-  const columns: ColumnDef<AnswerRow>[] = [
-    {
-      id: 'ticket',
-      header: t('agentRuns.ticket'),
-      cell: ({ row }) => (
-        <div className='min-w-56 whitespace-normal'>
-          <TicketLink ticket={row.original.ticket} />
-        </div>
-      ),
-    },
-    {
-      id: 'group',
-      header: t('agentResults.group'),
-      cell: ({ row }) => (
-        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
-          <span>
-            {row.original.group?.theme ?? t('agentResults.groupGone')}
-          </span>
-          <span className='text-xs text-muted-foreground'>
-            {row.original.reason}
-          </span>
-        </div>
-      ),
-    },
-    {
-      id: 'answered',
-      header: t('agentResults.takenOutBy'),
-      cell: ({ row }) => (
-        <Answered by={row.original.decidedBy} at={row.original.decidedAt} />
-      ),
-    },
-  ];
-  return (
-    <PagedTable
-      path='supportAgentAnswers?action=linkTask&status=rejected'
-      columns={columns}
-      empty={t('agentResults.empty.takenOut')}
     />
   );
 }
@@ -533,6 +551,7 @@ export default function AgentResultsPage(): ReactElement {
         <PageHeader
           title={title}
           description={t(`agentResults.capabilities.${capability}.description`)}
+          wideDescription
           actions={
             <Button
               variant='outline'
@@ -602,8 +621,6 @@ export default function AgentResultsPage(): ReactElement {
                 <Groups />
               ) : tab === 'doubted' ? (
                 <Doubted />
-              ) : tab === 'takenOut' ? (
-                <TakenOut />
               ) : tab === 'changed' ? (
                 <Changed />
               ) : (
