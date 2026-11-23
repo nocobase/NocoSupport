@@ -318,6 +318,53 @@
         "same": [901],
         "confidence": "certain"
       }
+    },
+    {
+      "id": "one-mechanism-different-uses",
+      "ticket": {
+        "company": "C1",
+        "title": "每天的营业日报邮件发了两封",
+        "description": "每天 23 点用定时任务汇总营业日报并发邮件。升级以后每家门店的店长每天都收到两封日报，内容一模一样。",
+        "later": ["是前天晚上升级 Core 以后开始的，之前一直正常。"]
+      },
+      "candidates": [
+        {
+          "number": 1001,
+          "company": "C2",
+          "status": "open",
+          "title": "逾期提醒邮件这两天每个客户都收到了两封",
+          "description": "我们用定时任务每天 9 点给逾期客户发提醒邮件。前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件。",
+          "later": ["触发记录里每天 9 点都有两条，时间只差几毫秒。"]
+        },
+        {
+          "number": 1002,
+          "company": "C3",
+          "status": "open",
+          "title": "巡检工单每天生成了两份",
+          "description": "定时任务每天 6 点按巡检计划生成当天的巡检工单。这两天每个站点都多出一份一模一样的工单。",
+          "later": ["最近的变更只有前天升级了 Core。"]
+        },
+        {
+          "number": 1003,
+          "company": "C4",
+          "status": "open",
+          "title": "日报邮件里的金额不对",
+          "description": "昨天的营业日报里合计金额比实际少了一笔，邮件只收到一封。",
+          "later": []
+        },
+        {
+          "number": 1004,
+          "company": "C5",
+          "status": "done",
+          "title": "定时任务没有执行",
+          "description": "设置了每天 8 点的定时任务，今天早上没有触发，手动执行是正常的。",
+          "later": []
+        }
+      ],
+      "expect": {
+        "same": [1001, 1002],
+        "confidence": "certain"
+      }
     }
   ]
 }

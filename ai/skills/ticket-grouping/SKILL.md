@@ -23,7 +23,7 @@ Most tickets report a problem nobody else has. Naming none is the usual answer, 
 - `theme`: a short name for the problem, such as "report export times out". In the team's working language.
 - `reason`: one or two sentences naming the symptom the tickets share, for the owners to judge.
 - `confidence`: `certain` only when all three of these hold.
-  - The tickets fail in the same operation: the same feature at the same step, and the same file format where a file is involved.
+  - The tickets fail in the same operation: the same feature at the same step, and the same file format where a file is involved. The operation is the mechanism that goes wrong, not what each customer uses it for: a scheduled task that runs twice since the same upgrade is one operation, whether it sends a reminder twice or creates an inspection order twice.
   - They say the same specific thing goes wrong: the same error text or code, or the same concrete result.
   - No ticket leaves it open. It is left open when a customer says the fault comes and goes or went away by itself, when a customer has not checked what actually happened, or when the tickets differ in something that could change the cause, such as the format exported or the way of signing in.
 
