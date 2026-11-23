@@ -1211,12 +1211,23 @@ export function agentRunRoutes(
             'The people whose word put tickets in the group. Empty where a look found every ticket.',
         }),
       at: z.iso.datetime(),
-      foundOn: z
-        .object({ id: z.string(), number: z.number(), title: z.string() })
+      updatedAt: z.iso.datetime().meta({
+        description:
+          'When its tickets last changed: a look put one in, a person said one is the same problem, or a person took one out. When it was made, where nothing has changed since.',
+      }),
+      lastLook: z
+        .object({
+          runId: z.string(),
+          ticket: z.object({
+            id: z.string(),
+            number: z.number(),
+            title: z.string(),
+          }),
+        })
         .nullable()
         .meta({
           description:
-            'The ticket the look that made the group ran on: the run `runId` names is read as that ticket’s. Null once the run or the ticket is gone. Tickets that joined later were put there by looks on other tickets.',
+            'The latest look that put a ticket in the group, with the ticket it ran on: its process is read as that ticket’s, and concludes with the group as it stood then. Null once the run or the ticket is gone.',
         }),
       tickets: z.array(
         z.object({
@@ -1243,7 +1254,7 @@ export function agentRunRoutes(
       tags,
       summary: 'List the groups of tickets found to report one problem',
       operationId: 'listSupportAgentGroups',
-      description: `Newest first, each with every ticket that stands in it or was taken out of it, and by whom; all of them, or only those a person took a ticket out of. For the page of what the look for the same problem did. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `The one whose tickets changed last first, each with every ticket that stands in it or was taken out of it, and by whom; all of them, or only those a person took a ticket out of. For the page of what the look for the same problem did. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentGroupRow),
         ...apiErrorResponses,
@@ -1262,72 +1273,77 @@ export function agentRunRoutes(
     ),
     async (c) => {
       const { page, pageSize, takenOut } = c.req.valid('query');
-      const repository = root().repository('supportAgentGroups');
-      const corrected = takenOut
-        ? [
-            ...new Set(
-              (
-                await root()
-                  .query.selectFrom('supportAgentSuggestions')
-                  .select('value')
-                  .where('action', '=', 'linkTask')
-                  .where('status', '=', 'rejected')
-                  .execute()
-              ).map((row) => str(row.value)),
-            ),
-          ]
-        : null;
-      if (corrected && !corrected.length)
-        return c.json({ data: [], meta: { total: 0, page, pageSize } });
-      const total = corrected
-        ? await repository.count({
-            filter: (f) => f.or(corrected.map((id) => f.string('id').eq(id))),
-          })
-        : await repository.count({});
-      const groups = corrected
-        ? await repository.findMany({
-            filter: (f) => f.or(corrected.map((id) => f.string('id').eq(id))),
-            sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
-            limit: pageSize,
-            offset: (page - 1) * pageSize,
-          })
-        : await repository.findMany({
-            sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
-            limit: pageSize,
-            offset: (page - 1) * pageSize,
-          });
-      const places = groups.length
-        ? await root()
-            .query.selectFrom('supportAgentSuggestions')
-            .select([
-              'ticketId',
-              'value',
-              'status',
-              'decidedById',
-              'decidedAt',
-              'createdAt',
-            ])
-            .where('action', '=', 'linkTask')
-            .where('status', 'in', [...IN_GROUP, 'rejected'])
-            .where(
-              'value',
-              'in',
-              groups.map((group) => str(group.id)),
+      // Every group's places, read once: when its tickets last changed orders the list, which no column holds.
+      const every = await root()
+        .query.selectFrom('supportAgentSuggestions')
+        .select([
+          'ticketId',
+          'runId',
+          'value',
+          'status',
+          'decidedById',
+          'decidedAt',
+          'createdAt',
+        ])
+        .where('action', '=', 'linkTask')
+        .where('status', 'in', [...IN_GROUP, 'rejected'])
+        .orderBy('id')
+        .execute();
+      const corrected = new Set(
+        every
+          .filter((place) => place.status === 'rejected')
+          .map((place) => str(place.value)),
+      );
+      const time = (value: unknown): number => toDate(value)?.getTime() ?? 0;
+      // A ticket put in by a look or a person's word is a place written then; one taken out is a place decided then.
+      const changed = new Map<string, number>();
+      for (const place of every) {
+        const id = str(place.value);
+        changed.set(
+          id,
+          Math.max(
+            changed.get(id) ?? 0,
+            time(place.createdAt),
+            time(place.decidedAt),
+          ),
+        );
+      }
+      const updatedAt = (group: Record<string, unknown>): number =>
+        Math.max(time(group.createdAt), changed.get(str(group.id)) ?? 0);
+      const listed = (
+        await root()
+          .query.selectFrom('supportAgentGroups')
+          .selectAll()
+          .execute()
+      )
+        .filter((group) => !takenOut || corrected.has(str(group.id)))
+        .sort(
+          (a, b) =>
+            updatedAt(b) - updatedAt(a) || (str(a.id) < str(b.id) ? 1 : -1),
+        );
+      const total = listed.length;
+      const groups = listed.slice((page - 1) * pageSize, page * pageSize);
+      const shown = new Set(groups.map((group) => str(group.id)));
+      const places = every.filter((place) => shown.has(str(place.value)));
+      // The latest look that put a ticket in each group, the one that made it where none has since: a place a look
+      // wrote stands unanswered, and one a person made or took out is theirs.
+      const lastRun = new Map(
+        groups.map((group) => {
+          const latest = places
+            .filter(
+              (place) => place.value === group.id && place.status === 'pending',
             )
-            .orderBy('id')
-            .execute()
-        : [];
-      // The ticket each group's own look ran on: its process is that ticket's to open.
+            .sort((a, b) => time(b.createdAt) - time(a.createdAt))[0];
+          return [str(group.id), str(latest?.runId ?? group.runId)] as const;
+        }),
+      );
+      // The ticket each of those looks ran on: its process is that ticket's to open.
       const lookedFrom = new Map(
         (groups.length
           ? await root()
               .query.selectFrom('supportAgentRuns')
               .select(['id', 'ticketId'])
-              .where(
-                'id',
-                'in',
-                groups.map((group) => str(group.runId)),
-              )
+              .where('id', 'in', [...new Set(lastRun.values())])
               .execute()
           : []
         ).map((run) => [str(run.id), str(run.ticketId)]),
@@ -1382,13 +1398,17 @@ export function agentRunRoutes(
           const person = people.get(id);
           return person ? [person] : [];
         });
-      const foundOn = (runId: unknown) => {
-        const ticket = tickets.get(lookedFrom.get(str(runId)) ?? '');
+      const lastLook = (groupId: string) => {
+        const runId = lastRun.get(groupId) ?? '';
+        const ticket = tickets.get(lookedFrom.get(runId) ?? '');
         return ticket
           ? {
-              id: str(ticket.id),
-              number: Number(ticket.number),
-              title: str(ticket.title),
+              runId,
+              ticket: {
+                id: str(ticket.id),
+                number: Number(ticket.number),
+                title: str(ticket.title),
+              },
             }
           : null;
       };
@@ -1401,7 +1421,8 @@ export function agentRunRoutes(
           describing: describing.has(str(group.id)),
           confirmedBy: saidBy(group.id),
           at: toDate(group.createdAt)!.toISOString(),
-          foundOn: foundOn(group.runId),
+          updatedAt: new Date(updatedAt(group)).toISOString(),
+          lastLook: lastLook(str(group.id)),
           tickets: places
             .filter((place) => place.value === group.id)
             .flatMap((place) => {

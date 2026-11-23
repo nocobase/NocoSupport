@@ -2236,6 +2236,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     theme: null,
     tickets: 0,
     added: 0,
+    found: [],
   });
   // Queued with the triage and after it, so the tags triage sets can order what the ticket is compared with.
   expect(new Date(look.nextAttemptAt).getTime()).toBeGreaterThan(
@@ -2405,6 +2406,29 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   expect((await insightsOf(agent, secondTicket)).groups).toMatchObject([
     { others: 1, tickets: [{ id: thirdTicket }] },
   ]);
+  // Its look placed only its own ticket, the other standing there since an earlier one: the process concludes with
+  // the tickets it found that stand with it, not with the one place it wrote, and not with the ticket a person took
+  // out, which it named too.
+  const joiningRun = (await runsOf(app, thirdTicket)).find(
+    (one) => one.capability === 'grouping',
+  )!;
+  expect(JSON.parse(String(joiningRun.result))).toMatchObject({
+    tickets: 2,
+    added: 1,
+    found: [secondTicket],
+  });
+  const joiningConclusion = (
+    await send(
+      agent,
+      'GET',
+      `/tickets/${thirdTicket}/agentRuns/${joiningRun.id}`,
+    )
+  ).body.data.conclusion;
+  expect(
+    joiningConclusion.groups.map((group: Body) =>
+      group.tickets.map((ticket: Body) => ticket.id).sort(),
+    ),
+  ).toEqual([[secondTicket, thirdTicket].sort()]);
   // Another ticket put with the one that stands is another judgement, and holds from the start: nobody accepts a
   // grouping by a click, so it counts as kept until a person takes its ticket out.
   const joined = await statsOf();
@@ -2495,6 +2519,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     theme: null,
     tickets: 0,
     added: 0,
+    found: [],
     unsure: {
       tickets: [await numberOf(thirdTicket)],
       reason: '都提到页面慢，但不清楚是不是同一个原因。',
@@ -2573,7 +2598,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
       reason: '这次确定是同一个原因。',
       confidence: 'certain',
     }),
-  ).toEqual({ theme: null, tickets: 0, added: 0 });
+  ).toEqual({ theme: null, tickets: 0, added: 0, found: [] });
   expect((await insightsOf(agent, fifthTicket)).groups).toEqual([]);
   expect((await insightsOf(agent, fifthTicket)).maybeSame).toBeNull();
 
@@ -2625,6 +2650,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     theme: null,
     tickets: 0,
     added: 0,
+    found: [],
   });
   expect((await insightsOf(agent, sixthTicket)).groups).toMatchObject([
     { others: 2 },
@@ -2682,20 +2708,28 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     decidedBy: { id: agent.user.id },
     decidedAt: expect.any(String),
   });
-  // Which ticket the look that made the group ran on: its process is that ticket's to open.
-  expect(standingGroup.foundOn).toMatchObject({
-    id: expect.any(String),
-    number: expect.any(Number),
+  // The latest look that put a ticket in it, with the ticket it ran on: its process is that ticket's to open.
+  expect(standingGroup.lastLook).toMatchObject({
+    runId: expect.any(String),
+    ticket: { id: expect.any(String), number: expect.any(Number) },
   });
   expect(
     (
       await send(
         lead,
         'GET',
-        `/tickets/${standingGroup.foundOn.id}/agentRuns/${standingGroup.runId}`,
+        `/tickets/${standingGroup.lastLook.ticket.id}/agentRuns/${standingGroup.lastLook.runId}`,
       )
     ).status,
   ).toBe(200);
+  // When its tickets last changed: a person's word put the sixth in after the group was made, and the one changed
+  // last is listed first.
+  expect(new Date(standingGroup.updatedAt).getTime()).toBeGreaterThanOrEqual(
+    new Date(
+      standingGroup.tickets.find((ticket: Body) => ticket.id === sixthTicket)
+        .decidedAt,
+    ).getTime(),
+  );
   // Whose word put a ticket in it, as the ticket's own card says.
   expect(standingGroup.confirmedBy).toEqual([
     { id: agent.user.id, name: expect.any(String) },
@@ -2934,7 +2968,7 @@ test('a colleague asks for the look from a ticket, once at a time, and it is off
       JSON.parse(String(one.result)).left,
   );
   expect(leaving.map((one) => JSON.parse(String(one.result)))).toEqual([
-    { theme: null, tickets: 0, added: 0, left: true },
+    { theme: null, tickets: 0, added: 0, found: [], left: true },
   ]);
   // And its process tells whoever opens it.
   expect(

@@ -40,8 +40,12 @@ const groups = [
     describing: false,
     confirmedBy: [person],
     at: '2026-11-21T08:00:00.000Z',
-    // The look ran on the sixth ticket, not on the one listed first.
-    foundOn: { id: 't-6', number: 6, title: 'Export keeps turning' },
+    updatedAt: '2026-11-22T09:00:00.000Z',
+    // The latest look to put a ticket in ran on the sixth ticket, by a run that is not the one that made the group.
+    lastLook: {
+      runId: 'run-9',
+      ticket: { id: 't-6', number: 6, title: 'Export keeps turning' },
+    },
     tickets: [
       {
         id: 't-3',
@@ -78,7 +82,8 @@ const groups = [
     describing: false,
     confirmedBy: [person],
     at: '2026-11-22T08:00:00.000Z',
-    foundOn: null,
+    updatedAt: '2026-11-22T08:00:00.000Z',
+    lastLook: null,
     tickets: [],
   },
   // A group whose tickets changed: what it said spoke of the tickets before.
@@ -90,7 +95,8 @@ const groups = [
     describing: true,
     confirmedBy: [],
     at: '2026-11-20T08:00:00.000Z',
-    foundOn: null,
+    updatedAt: '2026-11-20T08:00:00.000Z',
+    lastLook: null,
     tickets: [],
   },
 ];
@@ -250,15 +256,19 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       .getAttribute('aria-selected'),
   ).toBe('true');
   expect(await screen.findByText('Export times out')).toBeTruthy();
-  // Which ticket the look that made the group ran on, and its process opened as that ticket's: a ticket that joined
-  // later was put there by another run, and could not open this one. A group whose run is gone says neither.
+  // The column is when the group last changed. Under it, which ticket the latest look to put one in ran on, and
+  // that look's process opened as that ticket's, not the run that made the group. A group whose run is gone says
+  // neither.
   expect(
-    screen.getByText(copy.foundOn.replace('{{number}}', '#6')),
+    screen.getByRole('columnheader', { name: copy.updatedAt }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(copy.lastLook.replace('{{number}}', '#6')),
   ).toBeTruthy();
   const processes = screen.getAllByRole('link', { name: copy.process });
   expect(processes).toHaveLength(1);
   expect(processes[0].getAttribute('href')).toContain(
-    '/tickets/everything/t-6/agent-runs/run-1',
+    '/tickets/everything/t-6/agent-runs/run-9',
   );
   // What a group's tickets share, where it is written; whose word the group is until then; and that it is being
   // written again in place of what was said of the tickets before.

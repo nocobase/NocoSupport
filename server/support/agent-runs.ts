@@ -1160,6 +1160,33 @@ export async function writeSimilarOutcome(
 }
 
 /**
+ * Of the tickets a look found to report the same problem as this one, those that stand in one group with it once the
+ * look is written: what the look concluded, whichever look put each of them there. A look that joins a group, or finds
+ * again the tickets it already stands with, places few of them or none itself. None where a person's word kept this
+ * ticket out of their group.
+ */
+export async function standingWith(
+  connection: DatabaseConnection,
+  ticketId: string,
+  ticketIds: readonly string[],
+): Promise<string[]> {
+  if (!ticketIds.length) return [];
+  const rows = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['ticketId', 'value'])
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('ticketId', 'in', [ticketId, ...ticketIds])
+    .where('status', 'in', IN_GROUP)
+    .execute();
+  const own = rows.find((row) => str(row.ticketId) === ticketId)?.value;
+  if (!own) return [];
+  const together = new Set(
+    rows.filter((row) => row.value === own).map((row) => str(row.ticketId)),
+  );
+  return ticketIds.filter((id) => together.has(id));
+}
+
+/**
  * Drops what a look left unanswered between tickets that stand in one group by now: whether they report the same
  * problem is settled, so nobody is asked, and it does not go on counting as waiting for an answer.
  */

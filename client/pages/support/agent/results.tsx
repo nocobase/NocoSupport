@@ -60,8 +60,13 @@ interface GroupRow {
   /** Whose word put tickets in it; empty where a look found every ticket. */
   readonly confirmedBy: readonly Person[];
   readonly at: string;
-  /** The ticket the look that made the group ran on; null once that run or ticket is gone. */
-  readonly foundOn: TicketRef | null;
+  /** When its tickets last changed: one put in by a look or a person's word, or taken out. */
+  readonly updatedAt: string;
+  /** The latest look that put a ticket in it, with the ticket it ran on; null once that run or ticket is gone. */
+  readonly lastLook: {
+    readonly runId: string;
+    readonly ticket: TicketRef;
+  } | null;
   readonly tickets: readonly (TicketRef & {
     /** Put there by the look, put there by a person, or taken out by a person. */
     readonly state: 'found' | 'person' | 'out';
@@ -304,23 +309,25 @@ function Groups(): ReactElement {
     },
     {
       id: 'at',
-      header: t('agentResults.lookedAt'),
+      header: t('agentResults.updatedAt'),
       cell: ({ row }) => (
         <div className='flex flex-col'>
-          <span>{format.dateTime(row.original.at)}</span>
-          {row.original.foundOn ? (
-            // Which ticket the look ran on: the tickets read as equals, and the process is that ticket's to open.
-            // A ticket that joined later was put there by a look on another ticket, whose run is not this one.
+          {/* When the group's tickets last changed, which is what orders the list: a group grows by later looks and
+              is corrected by people, so when it was first found says little of it as it stands. */}
+          <span>{format.dateTime(row.original.updatedAt)}</span>
+          {row.original.lastLook ? (
+            // The latest look that put a ticket in, by the ticket it ran on: its process is that ticket's to open,
+            // and concludes with the group as that look left it. What a person did since is said under the ticket.
             <span className='flex items-baseline gap-x-1 text-xs whitespace-nowrap text-muted-foreground'>
               <span className='whitespace-nowrap'>
-                {t('agentResults.foundOn', {
-                  number: format.number(row.original.foundOn.number),
+                {t('agentResults.lastLook', {
+                  number: format.number(row.original.lastLook.ticket.number),
                 })}
               </span>
               <span aria-hidden>·</span>
               <ProcessLink
-                ticket={row.original.foundOn}
-                runId={row.original.runId}
+                ticket={row.original.lastLook.ticket}
+                runId={row.original.lastLook.runId}
               />
             </span>
           ) : null}

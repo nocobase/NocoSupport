@@ -401,18 +401,39 @@ export function agentProcessRoutes(deps: {
             }),
           };
         });
+        // What the look found is the tickets it named that stood with this one once it was written, which it
+        // recorded (`found`): a look that joins a group places only its own ticket, and one that finds again the
+        // tickets it already stands with places none, so the places it wrote would tell one ticket or nothing. A
+        // run from before that was recorded tells the tickets it placed.
+        const found = Array.isArray(result?.found)
+          ? (result.found as unknown[]).map((id) => str(id))
+          : null;
+        const numbered = (id: string): number =>
+          visibleTickets.get(id)?.number ?? Number.MAX_SAFE_INTEGER;
         conclusion = {
-          groups: [...new Set(members.map((row) => str(row.value)))].map(
-            (id) => ({
-              id,
-              tickets: members
-                .filter((row) => row.value === id)
-                .flatMap((row) => {
-                  const ref = visibleTickets.get(str(row.ticketId));
-                  return ref ? [ref] : [];
-                }),
-            }),
-          ),
+          groups: found
+            ? found.length
+              ? [
+                  {
+                    id: str(members[0]?.value) || runId,
+                    tickets: [str(run.ticketId), ...found]
+                      .sort((a, b) => numbered(a) - numbered(b))
+                      .flatMap((id) => {
+                        const ref = visibleTickets.get(id);
+                        return ref ? [ref] : [];
+                      }),
+                  },
+                ]
+              : []
+            : [...new Set(members.map((row) => str(row.value)))].map((id) => ({
+                id,
+                tickets: members
+                  .filter((row) => row.value === id)
+                  .flatMap((row) => {
+                    const ref = visibleTickets.get(str(row.ticketId));
+                    return ref ? [ref] : [];
+                  }),
+              })),
           ...(confirmed.length ? { confirmed } : {}),
           // What the look did besides grouping: took the ticket out of a group it no longer found, or was not sure
           // of what it found, naming only the tickets this person may see.

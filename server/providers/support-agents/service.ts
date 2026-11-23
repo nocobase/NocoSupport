@@ -15,6 +15,7 @@ import {
   queueInsight,
   queueReviews,
   saidOf,
+  standingWith,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeFollowUpOutcome,
@@ -1174,6 +1175,11 @@ export class SupportAgentService {
               // How many other tickets it found to report the same problem, and how many tickets joined the group.
               tickets: sure?.ticketIds.length ?? 0,
               added: written?.added ?? 0,
+              // Which of them stand with this ticket now, whichever look put each there: what its process tells as
+              // its conclusion, since a look that joins a group places only its own ticket.
+              found: sure
+                ? await standingWith(tx, ticketId, sure.ticketIds)
+                : [],
               // It no longer found the group the ticket stood in, and took the ticket out of it.
               ...(left ? { left: true } : {}),
               ...(doubted
