@@ -852,10 +852,18 @@ export function TicketAssistantPanel({
                       <Button
                         variant='ghost'
                         size='icon-xs'
-                        className='text-muted-foreground'
+                        // On its way it answers no press and still the pointer (`aria-disabled`, not `disabled`,
+                        // which takes no pointer at all): the turning mark alone does not say what is going on.
+                        className={cn(
+                          'text-muted-foreground',
+                          insights.similar.pending &&
+                            'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                        )}
                         aria-label={t(similarAction)}
-                        disabled={insights.similar.pending}
-                        onClick={() => void findSimilar()}
+                        aria-disabled={insights.similar.pending || undefined}
+                        onClick={() => {
+                          if (!insights.similar?.pending) void findSimilar();
+                        }}
                       />
                     }
                   >

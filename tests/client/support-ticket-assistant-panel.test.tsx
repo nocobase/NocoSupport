@@ -798,15 +798,30 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
     ).toBe(true),
   );
   cleanup();
-  // On its way: the button waits.
-  render(
-    apiFor({ similar: { on: true, pending: true, at: null, found: null } }),
+  // On its way: the button waits. It still answers the pointer with its words, and a press asks for nothing.
+  const onItsWay = apiFor({
+    similar: { on: true, pending: true, at: null, found: null },
+  });
+  render(onItsWay);
+  const waiting = await screen.findByRole('button', {
+    name: copy.actions.findingSimilar,
+  });
+  expect(waiting.getAttribute('aria-disabled')).toBe('true');
+  expect(waiting.hasAttribute('disabled')).toBe(false);
+  const pointer = userEvent.setup();
+  await pointer.hover(waiting);
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]')?.textContent,
+    ).toBe(copy.actions.findingSimilar),
   );
+  await pointer.click(waiting);
   expect(
-    (
-      await screen.findByRole('button', { name: copy.actions.findingSimilar })
-    ).hasAttribute('disabled'),
-  ).toBe(true);
+    onItsWay.mock.calls.some(
+      ([call]) =>
+        call.method === 'POST' && call.path === 'tickets/t-1/agentSimilar',
+    ),
+  ).toBe(false);
   cleanup();
   // Looked, and nothing else reports it.
   render(
@@ -912,8 +927,8 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
   expect(
     (
       await screen.findByRole('button', { name: copy.actions.findingSimilar })
-    ).hasAttribute('disabled'),
-  ).toBe(true);
+    ).getAttribute('aria-disabled'),
+  ).toBe('true');
   expect(screen.getByRole('button', taking).hasAttribute('disabled')).toBe(
     true,
   );
