@@ -97,7 +97,25 @@ const groups = [
     at: '2026-11-20T08:00:00.000Z',
     updatedAt: '2026-11-20T08:00:00.000Z',
     lastLook: null,
-    tickets: [],
+    // More tickets than a row names at once, and one taken out, which a row always shows.
+    tickets: [
+      ...[11, 12, 13, 14, 15, 16, 17].map((number) => ({
+        id: `t-${String(number)}`,
+        number,
+        title: `Runs twice ${String(number)}`,
+        state: 'found',
+        decidedBy: null,
+        decidedAt: null,
+      })),
+      {
+        id: 't-18',
+        number: 18,
+        title: 'Ran once after all',
+        state: 'out',
+        decidedBy: person,
+        decidedAt: '2026-11-20T09:00:00.000Z',
+      },
+    ],
   },
 ];
 const answer = (overrides: Record<string, unknown>) => ({
@@ -290,11 +308,12 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       exact: false,
     }),
   ).toBeTruthy();
-  const takenOut = screen.getByText(
+  const takenOuts = screen.getAllByText(
     copy.states.out.replace('{{name}}', person.name),
     { exact: false },
   );
-  expect(takenOut.textContent).toMatch(/ · \S/u);
+  expect(takenOuts).toHaveLength(2);
+  expect(takenOuts[0].textContent).toMatch(/ · \S/u);
   const out = screen.getByRole('link', { name: /Login page spins/u });
   expect(out.className).toContain('text-muted-foreground');
   expect(out.className).toContain('line-through');
@@ -305,15 +324,44 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       .compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(tabs.queryAllByRole('tab')).toHaveLength(3);
+  // Nothing on the page is selected for anything, so its pager counts no selection.
+  expect(screen.queryByText(/row\(s\) selected/u)).toBeNull();
+  // Over the table, how many groups there are at the left, the switch at the right.
+  expect(
+    screen.getByText(copy.groupCount_other.replace('{{count}}', '3')),
+  ).toBeTruthy();
+
+  // A group with many tickets names the first five that stand in it and folds the rest, so one fault does not push
+  // the other groups off the page; the ticket taken out is shown all the while, after the fold. Unfolding lists
+  // every ticket in place, and folds again.
+  const user = userEvent.setup();
+  expect(screen.getByRole('link', { name: /Runs twice 15/u })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /Runs twice 16/u })).toBeNull();
+  expect(
+    screen.getByRole('link', { name: /Ran once after all/u }),
+  ).toBeTruthy();
+  const unfold = screen.getByRole('button', {
+    name: enUS.ticketAgent.groupUnfold_other.replace('{{count}}', '2'),
+  });
+  expect(unfold.getAttribute('aria-expanded')).toBe('false');
+  await user.click(unfold);
+  expect(screen.getByRole('link', { name: /Runs twice 17/u })).toBeTruthy();
+  await user.click(
+    screen.getByRole('button', { name: enUS.ticketAgent.groupFold }),
+  );
+  expect(screen.queryByRole('link', { name: /Runs twice 17/u })).toBeNull();
 
   // Only the groups a person took a ticket out of, which is where the look was wrong.
-  const user = userEvent.setup();
   await user.click(screen.getByRole('switch', { name: copy.onlyTakenOut }));
   await waitFor(() =>
     expect(asked(api, 'supportAgentGroups', { takenOut: 'true' })).toBe(true),
   );
   expect(await screen.findByText('Export times out')).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Headers garbled')).toBeNull());
+  // The count is of the groups asked for.
+  expect(
+    screen.getByText(copy.groupCount_other.replace('{{count}}', '2')),
+  ).toBeTruthy();
 
   // What it doubted, each with the other ticket, why, and the answer or that there is none yet.
   await user.click(tabs.getByRole('tab', { name: copy.tabs.doubted }));

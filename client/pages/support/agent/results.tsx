@@ -147,17 +147,20 @@ function PagedTable<T>({
   path,
   columns,
   empty,
+  above,
 }: {
   /** The endpoint with its own filters; the paging is added here. */
   readonly path: string;
   readonly columns: ColumnDef<T>[];
   readonly empty: string;
+  /** A line over the table, told how many records the list has once it is known: a count, a filter. */
+  readonly above?: (total: number | null) => ReactNode;
 }): ReactElement {
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<Page<T>>(
     `${path}${path.includes('?') ? '&' : '?'}page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
   );
-  return request.error ? (
+  const table = request.error ? (
     <LoadError error={request.error} onRetry={request.reload} />
   ) : request.loading ? (
     <TableSkeleton />
@@ -171,7 +174,20 @@ function PagedTable<T>({
       onPaginationChange={setPagination}
       pageSizeOptions={[20, 50, 100]}
       emptyMessage={empty}
+      // No row here is selected for anything: the pager says nothing of a selection.
+      showSelectedCount={false}
     />
+  );
+  if (!above) return table;
+  return (
+    <div className='flex flex-col gap-3'>
+      {above(
+        request.error || request.loading
+          ? null
+          : (request.data?.meta.total ?? 0),
+      )}
+      {table}
+    </div>
   );
 }
 
@@ -259,6 +275,67 @@ function GroupDescription({
   ) : null;
 }
 
+/** How many of a group's standing tickets its row names before the rest fold, as the ticket's own card does. */
+const LISTED_TICKETS = 5;
+
+/**
+ * A group's tickets in its row: those that stand in it first, then those taken out, set back, so the group is read as
+ * what it is now and what a person corrected follows. A fault that brought many tickets in names the first few and
+ * unfolds the rest in place, so one group does not push the others off the page; the tickets taken out are always
+ * shown, being what the page is read for.
+ */
+function GroupTickets({
+  tickets,
+}: {
+  readonly tickets: GroupRow['tickets'];
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const [unfolded, setUnfolded] = useState(false);
+  const standing = tickets.filter((ticket) => ticket.state !== 'out');
+  const out = tickets.filter((ticket) => ticket.state === 'out');
+  const folded = Math.max(0, standing.length - LISTED_TICKETS);
+  const item = (ticket: GroupRow['tickets'][number]): ReactElement => (
+    <li key={ticket.id} className='flex flex-col'>
+      <TicketLink ticket={ticket} quiet={ticket.state === 'out'} />
+      {ticket.state === 'found' ? null : (
+        // Who said so and when, on a line of its own under the ticket: the look put the others there by itself.
+        <span className='text-xs text-muted-foreground'>
+          {t(`agentResults.states.${ticket.state}`, {
+            name: ticket.decidedBy?.name ?? '—',
+          })}
+          {ticket.decidedAt ? ` · ${format.dateTime(ticket.decidedAt)}` : null}
+        </span>
+      )}
+    </li>
+  );
+  return (
+    <ul className='flex min-w-56 flex-col gap-1 whitespace-normal'>
+      {(unfolded ? standing : standing.slice(0, LISTED_TICKETS)).map(item)}
+      {folded > 0 ? (
+        // Where the folded tickets appear, before those taken out. A quiet line of text, as the card's fold is.
+        <li>
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            aria-expanded={unfolded}
+            className='h-auto p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+            onClick={() => {
+              setUnfolded((now) => !now);
+            }}
+          >
+            {unfolded
+              ? t('ticketAgent.groupFold')
+              : t('ticketAgent.groupUnfold', { count: folded })}
+          </Button>
+        </li>
+      ) : null}
+      {out.map(item)}
+    </ul>
+  );
+}
+
 function Groups(): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -268,10 +345,12 @@ function Groups(): ReactElement {
     {
       id: 'theme',
       header: t('agentResults.group'),
+      // Wide enough for a sentence, and the tickets for a title on one line, no wider: left to itself a table
+      // shares its spare width out among the columns, which stood empty before each of them on a wide screen. The
+      // last column takes what is left, so the three read from the left as one line.
+      meta: { className: 'w-96' },
       cell: ({ row }) => (
-        // Wide enough for a sentence, no wider: the tickets beside it are what is read, and when the look ran keeps
-        // its line.
-        <div className='flex max-w-sm min-w-56 flex-col gap-1 whitespace-normal'>
+        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
           <span className='font-medium'>{row.original.theme}</span>
           <GroupDescription group={row.original} />
         </div>
@@ -280,36 +359,13 @@ function Groups(): ReactElement {
     {
       id: 'tickets',
       header: t('agentResults.tickets'),
-      cell: ({ row }) => (
-        <ul className='flex min-w-56 flex-col gap-1 whitespace-normal'>
-          {/* The tickets that stand in it first, then those taken out, set back: the group is read as what it is
-              now, and what a person corrected follows. */}
-          {[
-            ...row.original.tickets.filter((ticket) => ticket.state !== 'out'),
-            ...row.original.tickets.filter((ticket) => ticket.state === 'out'),
-          ].map((ticket) => (
-            <li key={ticket.id} className='flex flex-col'>
-              <TicketLink ticket={ticket} quiet={ticket.state === 'out'} />
-              {ticket.state === 'found' ? null : (
-                // Who said so and when, on a line of its own under the ticket: the look put the others there by
-                // itself.
-                <span className='text-xs text-muted-foreground'>
-                  {t(`agentResults.states.${ticket.state}`, {
-                    name: ticket.decidedBy?.name ?? '—',
-                  })}
-                  {ticket.decidedAt
-                    ? ` · ${format.dateTime(ticket.decidedAt)}`
-                    : null}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ),
+      meta: { className: 'w-[44rem]' },
+      cell: ({ row }) => <GroupTickets tickets={row.original.tickets} />,
     },
     {
       id: 'at',
       header: t('agentResults.updatedAt'),
+      meta: { className: 'whitespace-nowrap' },
       cell: ({ row }) => (
         <div className='flex flex-col'>
           {/* When the group's tickets last changed, which is what orders the list: a group grows by later looks and
@@ -336,43 +392,50 @@ function Groups(): ReactElement {
     },
   ];
   return (
-    <div className='flex flex-col gap-3'>
-      {/* Where a person took a ticket out the look was wrong, which is what its rules are adjusted by: those groups
-          alone, kept in the address as the tab is. */}
-      <label className='flex w-fit items-center gap-2 text-sm'>
-        <Switch
-          size='sm'
-          checked={onlyTakenOut}
-          onCheckedChange={(next: boolean) =>
-            setSearch(
-              (now) => {
-                const then = new URLSearchParams(now);
-                if (next) then.set('takenOut', '1');
-                else then.delete('takenOut');
-                return then;
-              },
-              { replace: true },
-            )
-          }
-        />
-        {t('agentResults.onlyTakenOut')}
-      </label>
-      <PagedTable
-        // Another list, from its first page.
-        key={String(onlyTakenOut)}
-        path={
-          onlyTakenOut
-            ? 'supportAgentGroups?takenOut=true'
-            : 'supportAgentGroups'
-        }
-        columns={columns}
-        empty={t(
-          onlyTakenOut
-            ? 'agentResults.empty.takenOut'
-            : 'agentResults.empty.groups',
-        )}
-      />
-    </div>
+    <PagedTable
+      // Another list, from its first page.
+      key={String(onlyTakenOut)}
+      path={
+        onlyTakenOut ? 'supportAgentGroups?takenOut=true' : 'supportAgentGroups'
+      }
+      columns={columns}
+      empty={t(
+        onlyTakenOut
+          ? 'agentResults.empty.takenOut'
+          : 'agentResults.empty.groups',
+      )}
+      above={(total) => (
+        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm'>
+          {/* How many groups the list has, of those asked for; nothing while it loads, the switch keeping its
+              place at the right. */}
+          <span className='text-muted-foreground'>
+            {total === null
+              ? null
+              : t('agentResults.groupCount', { count: total })}
+          </span>
+          {/* Where a person took a ticket out the look was wrong, which is what its rules are adjusted by: those
+              groups alone, kept in the address as the tab is. */}
+          <label className='flex w-fit items-center gap-2'>
+            <Switch
+              size='sm'
+              checked={onlyTakenOut}
+              onCheckedChange={(next: boolean) =>
+                setSearch(
+                  (now) => {
+                    const then = new URLSearchParams(now);
+                    if (next) then.set('takenOut', '1');
+                    else then.delete('takenOut');
+                    return then;
+                  },
+                  { replace: true },
+                )
+              }
+            />
+            {t('agentResults.onlyTakenOut')}
+          </label>
+        </div>
+      )}
+    />
   );
 }
 

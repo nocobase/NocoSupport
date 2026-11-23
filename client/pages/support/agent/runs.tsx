@@ -350,6 +350,8 @@ export function AgentRunsTable({
       onPaginationChange={setPagination}
       pageSizeOptions={[20, 50, 100]}
       emptyMessage={t('agentRuns.empty')}
+      // No run is selected for anything: the pager says nothing of a selection.
+      showSelectedCount={false}
     />
   );
 }
