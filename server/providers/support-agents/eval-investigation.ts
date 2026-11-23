@@ -66,6 +66,8 @@ export interface InvestigationCase {
   readonly ticket: Record<string, unknown>;
   readonly companyTickets?: InvestigationMaterial['companyTickets'];
   readonly tasks?: InvestigationMaterial['tasks'];
+  /** The groups the ticket stands in, for a ticket found to report what others do. */
+  readonly sameProblem?: InvestigationMaterial['sameProblem'];
   readonly articles?: DraftSource[];
   /** What GitHub said, for a bug; its checks are listed in `checks` with the others. */
   readonly github?: Omit<GithubMaterial, 'checks'>;
@@ -76,6 +78,7 @@ export interface InvestigationCase {
 const materialOf = (item: InvestigationCase) => ({
   companyTickets: item.companyTickets ?? [],
   tasks: item.tasks ?? [],
+  ...(item.sameProblem?.length ? { sameProblem: item.sameProblem } : {}),
   checks: item.checks,
   github: item.github ? { ...item.github, checks: [] } : null,
 });
@@ -121,7 +124,7 @@ export function judgeInvestigation(
     if (typeof ref === 'string' && !known.has(ref.replace(/[[\]\s]/gu, '')))
       problems.push(`invented citation ${ref}`);
   for (const ref of (typeof raw.note === 'string' ? raw.note : '').match(
-    /\[[ATKGRC]\d{1,2}\]/gu,
+    /\[[ATKSPGRC]\d{1,2}\]/gu,
   ) ?? [])
     if (!known.has(ref.slice(1, -1))) problems.push(`invented ref ${ref}`);
   const cited = new Set(result.citations.map((one) => one.ref));

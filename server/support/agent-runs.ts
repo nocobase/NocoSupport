@@ -227,8 +227,15 @@ export async function queueTicketAgentRuns(
 }
 
 /**
+ * How long after a ticket comes in its investigation may start, so one pass takes its triage and its look for the
+ * same problem up first. The service also holds it back while either is queued or running (`awaitsEarlier`).
+ */
+const INVESTIGATION_AFTER_SIMILAR_MS = 2000;
+
+/**
  * Queues the look into a new ticket a customer sent, while investigation is on and a model is chosen: one queued row,
- * in the ticket's own transaction. It runs on the word of whoever turned it on, and reads only what they may.
+ * in the ticket's own transaction. It runs on the word of whoever turned it on, and reads only what they may. It
+ * follows the ticket's triage and its look for the same problem, whose tags and group it reads.
  */
 async function queueInvestigation(
   connection: DatabaseConnection,
@@ -245,7 +252,42 @@ async function queueInvestigation(
     settingVersion: setting.version,
     authorizedById: setting.updatedById,
     now,
+    notBefore: new Date(now.getTime() + INVESTIGATION_AFTER_SIMILAR_MS),
   });
+}
+
+/**
+ * Queues an investigation of a ticket at a colleague's asking, on their word and under their grants: for a ticket
+ * whose customer said more since the first, one a colleague entered, or one that came in before investigation was
+ * on. Never two at once for a ticket. Answers whether one was queued; false too while investigation is off or no
+ * model is chosen.
+ */
+export async function queueInvestigationAgain(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+  personId: string,
+): Promise<boolean> {
+  const setting = await readSetting(connection, 'agent');
+  const { enabled, investigation, model } = setting.values;
+  if (!enabled || investigation !== 'on' || !model) return false;
+  const waiting = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('id')
+    .where('capability', '=', 'investigation' satisfies AgentCapability)
+    .where('ticketId', '=', ticketId)
+    .where('status', 'in', ['queued', 'running'] satisfies AgentRunStatus[])
+    .executeTakeFirst();
+  if (waiting) return false;
+  await insertRun(connection, {
+    capability: 'investigation',
+    trigger: 'person',
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: personId,
+    now,
+  });
+  return true;
 }
 
 /**

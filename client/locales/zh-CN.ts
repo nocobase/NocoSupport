@@ -802,6 +802,7 @@ const zhCN: AppResource = {
       from: '来自调查',
       pending: '正在调查这张工单…',
       failed: '调查没有完成。',
+      startFailed: '没有发起成功，请稍后重试。',
       avoid: '注意不要',
       sourcesSummary: '查了 {{checked}} 个来源，{{skipped}} 个没查',
       checked: '已查',
@@ -812,6 +813,7 @@ const zhCN: AppResource = {
       sources: {
         ticket: '本工单',
         companyTickets: '同公司 7 天内的工单',
+        sameProblem: '同类工单',
         knowledge: '知识库',
         tasks: '关联任务',
         externalIssues: '关联的外部问题',
@@ -820,7 +822,8 @@ const zhCN: AppResource = {
       },
       reasons: {
         noCompany: '没查：工单没有所属公司',
-        noAccess: '没查：开启调查的人看不到',
+        noAccess: '没查：发起调查的人看不到',
+        notLooked: '没查：还没有找过同类工单',
         noLinkedTask: '没查：没有关联任务',
         noLinkedIssue: '没查：关联任务没有跟进外部问题',
         syncFailed: '没查：上次同步没能读到这个问题',
@@ -840,6 +843,9 @@ const zhCN: AppResource = {
       companyTickets: '这家公司的历史工单',
       findSimilar: '找同类工单',
       findingSimilar: '正在找同类工单…',
+      investigate: '调查这张工单',
+      investigateAgain: '重新调查',
+      investigating: '正在调查…',
     },
     similarEmpty: '没有找到同类工单',
     similarNever: '还没有找过同类工单',
@@ -1093,6 +1099,7 @@ const zhCN: AppResource = {
       read_open_tickets: '读取开放工单',
       read_recent_tickets: '读取近期的其他工单',
       read_company_tickets: '读取同公司近期工单',
+      read_same_problem: '读取同类工单和它们关联的任务',
       read_tasks: '读取关联任务',
       search_github_issues: '搜索 GitHub Issue',
       read_github_issue: '读取 GitHub Issue',
@@ -1199,7 +1206,8 @@ const zhCN: AppResource = {
         triage: '新工单进来时自动运行一次',
         translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
         nextStep: '有人打开工单，且现状或下一步还没有或已过期时',
-        investigation: '客户的新工单进来时，同事手工录入的除外',
+        investigation:
+          '客户的新工单进来，分诊和找同类工单完成之后自动运行一次，同事手工录入的除外；客服在工单上点“重新调查”时再运行',
         followUp: '工单关联的任务完成时',
         grouping:
           '新工单进来，分诊完成之后自动运行一次；客服在工单上点“找同类工单”时再运行',
@@ -1236,7 +1244,7 @@ const zhCN: AppResource = {
       '关联的任务完成时，起草一条告诉客户进展的回复，放进回复框，由负责人确认后发出。',
     investigation: '调查工单',
     investigationHint:
-      '新工单进来时，Agent 先查同公司近 7 天的工单、知识库和关联任务；是缺陷且有 Agent 可读的仓库时，还查 GitHub 的 issue、版本改动和代码。结论、建议下一步和不该做的事写成一条内部备注，并作为工单摘要。',
+      '新工单进来时，Agent 先查同公司近 7 天的工单、同类工单和它们关联的任务、知识库和本工单关联的任务；是缺陷且有 Agent 可读的仓库时，还查 GitHub 的 issue、版本改动和代码。结论、建议下一步和不该做的事写成一条内部备注，并作为工单摘要。',
     nextStep: '工单现状和下一步',
     nextStepHint:
       '打开工单时，用一两句话说明进展，并从工单页能做的操作里建议下一步，每条附一句理由，点一下就去做。工单有新内容后重新生成，已是最新时不调用模型。',

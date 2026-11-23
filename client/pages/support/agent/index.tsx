@@ -504,7 +504,7 @@ function Form({
             disabled={!editable}
             onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
           />
-          {/* Beside triage, which it follows on every new ticket: the two things done to a ticket as it comes in. */}
+          {/* Beside triage, which it follows on every new ticket. */}
           <SwitchField
             id='agent-grouping'
             label={t('agentSettings.grouping')}
@@ -513,6 +513,16 @@ function Form({
             checked={grouping === 'suggest'}
             disabled={!editable}
             onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
+          />
+          {/* After the two it follows on a new ticket, in the order they run: it reads the tags and the group they leave. */}
+          <SwitchField
+            id='agent-investigation'
+            label={t('agentSettings.investigation')}
+            hint={t('agentSettings.investigationHint')}
+            facts={facts('investigation')}
+            checked={investigation === 'on'}
+            disabled={!editable}
+            onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
           />
           {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after triage:
               both act on a message as it arrives. One setting, `translate`, covers the customer's messages into the
@@ -535,15 +545,6 @@ function Form({
             checked={nextStep === 'on'}
             disabled={!editable}
             onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
-          />
-          <SwitchField
-            id='agent-investigation'
-            label={t('agentSettings.investigation')}
-            hint={t('agentSettings.investigationHint')}
-            facts={facts('investigation')}
-            checked={investigation === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
           />
           <SwitchField
             id='agent-follow-up'

@@ -845,6 +845,7 @@ const enUS = {
       from: 'From the investigation',
       pending: 'Looking into this ticket…',
       failed: 'The investigation did not finish.',
+      startFailed: 'It could not be started. Try again shortly.',
       avoid: 'Avoid',
       sourcesSummary: '{{checked}} sources checked, {{skipped}} not',
       checked: 'checked',
@@ -855,6 +856,7 @@ const enUS = {
       sources: {
         ticket: 'This ticket',
         companyTickets: "Company's tickets, last 7 days",
+        sameProblem: 'Tickets reporting the same problem',
         knowledge: 'Knowledge base',
         tasks: 'Linked tasks',
         externalIssues: 'Linked issues',
@@ -863,7 +865,9 @@ const enUS = {
       },
       reasons: {
         noCompany: 'not checked: the ticket has no company',
-        noAccess: 'not checked: not visible to whoever turned investigation on',
+        noAccess:
+          'not checked: not visible to whoever asked for the investigation',
+        notLooked: 'not checked: the same problem was not looked for yet',
         noLinkedTask: 'not checked: no task is linked',
         noLinkedIssue: 'not checked: no linked task follows an issue',
         syncFailed: 'not checked: the issue could not be read at its last sync',
@@ -884,6 +888,9 @@ const enUS = {
       companyTickets: "This company's tickets",
       findSimilar: 'Find the same problem',
       findingSimilar: 'Looking for the same problem…',
+      investigate: 'Investigate this ticket',
+      investigateAgain: 'Investigate again',
+      investigating: 'Investigating…',
     },
     similarEmpty: 'No other ticket reports this problem',
     similarNever: 'Not looked for yet',
@@ -1158,6 +1165,8 @@ const enUS = {
       read_open_tickets: 'Read the open tickets',
       read_recent_tickets: 'Read the other recent tickets',
       read_company_tickets: "Read the company's recent tickets",
+      read_same_problem:
+        'Read the tickets reporting the same problem and their tasks',
       read_tasks: 'Read the linked tasks',
       search_github_issues: 'Searched GitHub issues',
       read_github_issue: 'Read a GitHub issue',
@@ -1270,7 +1279,7 @@ const enUS = {
         nextStep:
           'When someone opens a ticket whose summary or next step is missing or out of date',
         investigation:
-          "When a customer's ticket comes in, not one a colleague entered by hand",
+          "Once when a customer's ticket comes in, after its triage and its look for the same problem are done, not for one a colleague entered by hand; and again when a support agent chooses Investigate again on a ticket",
         followUp: 'When a task linked to the ticket is done',
         grouping:
           'Once when a ticket comes in, after its triage is done, and again when a support agent chooses Find the same problem on a ticket',
@@ -1296,7 +1305,7 @@ const enUS = {
       'When a linked task is done, drafts a reply telling the customer where things stand, which waits in the reply box for the owner to send.',
     investigation: 'Investigate tickets',
     investigationHint:
-      'When a ticket comes in, an agent first reads the company’s tickets of the last 7 days, the knowledge base and the linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
+      'When a ticket comes in, an agent first reads the company’s tickets of the last 7 days, the tickets reporting the same problem with their tasks, the knowledge base and the ticket’s linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
     nextStep: 'Status and next steps',
     nextStepHint:
       'When a ticket is opened, says in a sentence or two where it stands and what to do next from what its page offers, each with one reason and a click away. It is written again once the ticket changes; an up-to-date one makes no model call.',

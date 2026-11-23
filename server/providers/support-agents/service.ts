@@ -22,6 +22,7 @@ import {
   writeReviewOutcome,
   writeNextSteps,
   type AgentAction,
+  type AgentCapability,
   type AgentRunStatus,
   type HeldReason,
   type SuggestionStatus,
@@ -42,7 +43,7 @@ import { reachesTicket } from '../../routes/support/ticket-access.js';
 import { readerAuthorization } from '../../support/reader-authorization.js';
 import { appendEntry } from '../../support/tickets.js';
 import { sourceUrls } from '../../support/knowledge-sources/sync.js';
-import { parseJson, sortableId } from '../../support/ticket-rows.js';
+import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
 import {
   asksForAPerson,
   customerReplyRequest,
@@ -141,6 +142,10 @@ type Row = Record<string, unknown>;
 
 /** Runs taken at each turn of the schedule: a burst of tickets waits rather than hitting a provider's limits at once. */
 const BATCH = 5;
+/** How long an investigation waits for its ticket's triage and look for the same problem before it goes without. */
+export const INVESTIGATION_WAITS_MS = 2 * 60_000;
+/** How much later a run that waits for another is looked at again. */
+const HELD_FOR_MS = 3000;
 export const MOST_ATTEMPTS = 3;
 const MODEL_TIMEOUT_MS = 90_000;
 /** How long an acknowledgement waits for its translation before it goes as written. */
@@ -361,8 +366,11 @@ export class SupportAgentService {
       .execute();
     let taken = 0;
     for (const run of due) {
-      // Left for a later pass, still queued: its triage is not through.
-      if (await this.awaitsTriage(run)) continue;
+      // Left for a later pass, still queued: what it follows on its ticket is not through.
+      if (await this.awaitsEarlier(run, now)) {
+        await this.hold(run, now);
+        continue;
+      }
       if (!(await this.claim(run, now))) continue;
       taken += 1;
       await this.carryOut(run, now);
@@ -371,21 +379,51 @@ export class SupportAgentService {
   }
 
   /**
-   * Whether a ticket's look for the same problem should wait: its triage is queued or running. Triage sets the tags
-   * that order what the ticket is compared with, and several passes take up runs at once, so being queued a moment
-   * later does not put the look after it. Once the triage has ended, however it ended, the look goes ahead.
+   * Whether a run should wait for what goes before it on its ticket. A look for the same problem follows the triage,
+   * whose tags order what the ticket is compared with; an investigation follows both, since it gives GitHub the
+   * ticket's tags and writes what the tickets reporting the same problem are linked to. Several passes take up runs at
+   * once, so being queued a moment later does not put one after another: it waits while the earlier one is queued or
+   * running, and goes ahead once that has ended, however it ended. An investigation waits no longer than
+   * `INVESTIGATION_WAITS_MS` from when it was asked for: an earlier run that keeps failing must not keep it from the
+   * ticket.
    */
-  private async awaitsTriage(run: Row): Promise<boolean> {
-    if (run.capability !== 'grouping' || !run.ticketId) return false;
-    const triage = await this.root()
+  private async awaitsEarlier(run: Row, now: Date): Promise<boolean> {
+    if (!run.ticketId) return false;
+    const earlier: readonly AgentCapability[] | null =
+      run.capability === 'grouping'
+        ? ['triage']
+        : run.capability === 'investigation'
+          ? ['triage', 'grouping']
+          : null;
+    if (!earlier) return false;
+    if (run.capability === 'investigation') {
+      const asked = toDate(run.createdAt);
+      if (asked && now.getTime() - asked.getTime() >= INVESTIGATION_WAITS_MS)
+        return false;
+    }
+    const waited = await this.root()
       .query.selectFrom('supportAgentRuns')
       .select('id')
       .where('ticketId', '=', str(run.ticketId))
-      .where('capability', '=', 'triage')
+      .where('capability', 'in', [...earlier])
+      .where('id', '!=', str(run.id))
       .where('status', 'in', ['queued', 'running'] satisfies AgentRunStatus[])
       .limit(1)
       .executeTakeFirst();
-    return triage !== undefined;
+    return waited !== undefined;
+  }
+
+  /**
+   * Puts a run that waits a little later in the queue, still queued: a pass reads the `BATCH` runs due longest, and
+   * runs left where they were would fill it turn after turn while the runs they wait for stood behind them.
+   */
+  private async hold(run: Row, now: Date): Promise<void> {
+    await this.root()
+      .query.updateTable('supportAgentRuns')
+      .set({ nextAttemptAt: new Date(now.getTime() + HELD_FOR_MS) })
+      .where('id', '=', str(run.id))
+      .where('status', '=', 'queued' satisfies AgentRunStatus)
+      .execute();
   }
 
   private async claim(run: Row, now: Date): Promise<boolean> {
@@ -1160,6 +1198,21 @@ export class SupportAgentService {
             type: 'ticket',
             id: ticket.id,
           })),
+        );
+      if (material.sameProblem?.length)
+        traceRead(
+          trace,
+          'read_same_problem',
+          material.sameProblem.flatMap((group) => [
+            ...group.tickets.map((ticket) => ({
+              type: 'ticket' as const,
+              id: ticket.id,
+            })),
+            ...group.tasks.map((task) => ({
+              type: 'task' as const,
+              id: task.id,
+            })),
+          ]),
         );
       if (material.tasks.length)
         traceRead(

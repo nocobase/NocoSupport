@@ -189,6 +189,72 @@ it('shows the investigation as where the ticket stands, with what it checked, wh
   );
 });
 
+it('offers an investigation on the asker’s word while it can be asked for: the first, another, or one on its way', async () => {
+  const investigation = {
+    state: 'none',
+    runId: null,
+    at: null,
+    summary: null,
+    avoid: [],
+    sources: [],
+    stale: false,
+    failure: null,
+  };
+  // An older server, or investigation turned off: nothing to ask for.
+  render(apiFor({ investigation }));
+  await screen.findByRole('button', { name: copy.actions.searchKnowledge });
+  expect(
+    screen.queryByRole('button', { name: copy.actions.investigate }),
+  ).toBeNull();
+  cleanup();
+
+  // A ticket never looked into, such as one a colleague entered.
+  const api = apiFor({ investigation: { ...investigation, on: true } });
+  render(api);
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: copy.actions.investigate }),
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.path.endsWith('/agentInvestigation') && call.method === 'POST',
+      ),
+    ).toBe(true),
+  );
+  cleanup();
+
+  // Looked into already: asked for again.
+  render(
+    apiFor({
+      investigation: {
+        ...investigation,
+        state: 'ready',
+        runId: 'inv-1',
+        summary: 'Known defect.',
+        on: true,
+      },
+    }),
+  );
+  expect(
+    await screen.findByRole('button', { name: copy.actions.investigateAgain }),
+  ).toBeTruthy();
+  cleanup();
+
+  // One on its way: said, and not asked for twice.
+  render(
+    apiFor({ investigation: { ...investigation, state: 'pending', on: true } }),
+  );
+  expect(
+    (
+      (await screen.findByRole('button', {
+        name: (name) => name.includes(copy.actions.investigating),
+      })) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+});
+
 it('says an investigation is under way, or that it did not finish, with its process', async () => {
   render(
     apiFor({

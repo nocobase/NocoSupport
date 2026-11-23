@@ -44,6 +44,7 @@ import {
   AGENT_RUN_STATUSES,
   customerTrustOf,
   HANDOFF_REASONS,
+  queueInvestigationAgain,
   queueSimilar,
   APPROVAL_REQUESTS,
   HELD_REASONS,
@@ -279,10 +280,14 @@ const Insights = z
           description: 'Entries came after its note.',
         }),
         failure: z.object({ runId: z.string(), code: z.string() }).nullable(),
+        on: z.boolean().meta({
+          description:
+            'Whether one can be asked for now with `agentInvestigation`: investigation is on and a model is chosen.',
+        }),
       })
       .meta({
         description:
-          'The look into the ticket as it arrived: its conclusion, which sources it checked and why it skipped the others.',
+          'The latest look into the ticket, made as it arrived or asked for since: its conclusion, which sources it checked and why it skipped the others.',
       }),
     summary: z.object({
       state: z
@@ -1398,7 +1403,13 @@ export function agentRunRoutes(
       return c.json({
         data: {
           enabled: values.enabled,
-          investigation,
+          investigation: {
+            ...investigation,
+            on:
+              values.enabled &&
+              values.investigation === 'on' &&
+              Boolean(values.model),
+          },
           summary: {
             ...summary,
             ...(summary.runId ? source(summary.runId) : { authorizedBy: null }),
@@ -2649,6 +2660,39 @@ export function agentRunRoutes(
       const queued = await queueSimilar(root(), ticketId, new Date(), {
         personId: userIdOf(c),
       });
+      // Whoever asked is looking at the page: taken up without waiting for the schedule.
+      if (queued) service().kick();
+      return c.json({ data: { queued } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentInvestigation',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Investigate a ticket again',
+      operationId: 'investigateTicketAgain',
+      description:
+        'Queues one investigation of the ticket on the word of whoever asks, read under their own grants, unless one is on its way: for a ticket whose customer said more since it was looked into, one a colleague entered, or one that came in before investigation was on. A ticket a customer sends is investigated by itself as it comes in, after its triage and its look for the same problem. It writes a new internal note and leaves the earlier one. Requires `support.tickets` `view` on this ticket. Answers whether one was queued, false too while investigation is off or no model is chosen; read what it found from `agentInsights`.',
+      responses: {
+        '200': dataResponse(z.object({ queued: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      const queued = await queueInvestigationAgain(
+        root(),
+        ticketId,
+        new Date(),
+        userIdOf(c),
+      );
       // Whoever asked is looking at the page: taken up without waiting for the schedule.
       if (queued) service().kick();
       return c.json({ data: { queued } });

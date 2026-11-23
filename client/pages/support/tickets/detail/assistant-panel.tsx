@@ -9,6 +9,7 @@ import {
   HistoryIcon,
   RefreshCwIcon,
   SparklesIcon,
+  TextSearchIcon,
 } from 'lucide-react';
 import {
   type ReactElement,
@@ -71,6 +72,8 @@ interface InvestigationView {
   readonly sources: readonly SourceCheck[];
   readonly stale: boolean;
   readonly failure: { readonly runId: string; readonly code: string } | null;
+  /** Whether one can be asked for now. Absent from an older server. */
+  readonly on?: boolean;
 }
 
 /** `GET tickets/:id/agentInsights`. */
@@ -450,6 +453,20 @@ export function TicketAssistantPanel({
       reload();
     }
   };
+  // Asked from the ticket: its customer said more since it was looked into, or it never was (a colleague entered
+  // it, or it came in before investigation was on).
+  const investigate = async (): Promise<void> => {
+    try {
+      await api.request({ path: `${path}/agentInvestigation`, method: 'POST' });
+    } catch {
+      toaster.show({
+        type: 'error',
+        title: t('ticketAgent.investigation.startFailed'),
+      });
+    } finally {
+      reload();
+    }
+  };
   // Asked from the ticket, for one whose problem became clear only after it came in.
   const findSimilar = async (): Promise<void> => {
     try {
@@ -820,6 +837,29 @@ export function TicketAssistantPanel({
                   >
                     <HistoryIcon data-icon='inline-start' />
                     {t('ticketAgent.actions.companyTickets')}
+                  </Button>
+                ) : null}
+                {/* Looked into again on the asker's word, as the same problem is looked for again: the first look is
+                    made as a customer's ticket comes in, and only then. */}
+                {investigation?.on ? (
+                  <Button
+                    variant='outline'
+                    size='xs'
+                    disabled={investigation.state === 'pending'}
+                    onClick={() => void investigate()}
+                  >
+                    {investigation.state === 'pending' ? (
+                      <Spinner data-icon='inline-start' />
+                    ) : (
+                      <TextSearchIcon data-icon='inline-start' />
+                    )}
+                    {t(
+                      investigation.state === 'pending'
+                        ? 'ticketAgent.actions.investigating'
+                        : investigation.runId || investigation.failure
+                          ? 'ticketAgent.actions.investigateAgain'
+                          : 'ticketAgent.actions.investigate',
+                    )}
                   </Button>
                 ) : null}
               </div>

@@ -16,6 +16,7 @@ import {
   renderInvestigationNote,
 } from '../../server/providers/support-agents/investigation.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { writeSimilarOutcome } from '../../server/support/agent-runs.js';
 import { createTicket, appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
@@ -380,6 +381,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   expect(result.sources).toEqual([
     { source: 'ticket', status: 'checked' },
     { source: 'companyTickets', status: 'checked', count: 1 },
+    { source: 'sameProblem', status: 'skipped', reason: 'notLooked' },
     { source: 'knowledge', status: 'checked', count: 1 },
     { source: 'tasks', status: 'checked', count: 1 },
     { source: 'externalIssues', status: 'skipped', reason: 'noLinkedIssue' },
@@ -803,6 +805,7 @@ test('what an investigation reads of other tickets and tasks follows the reader�
   expect(none.checks).toEqual([
     { source: 'ticket', status: 'checked' },
     { source: 'companyTickets', status: 'skipped', reason: 'noAccess' },
+    { source: 'sameProblem', status: 'skipped', reason: 'notLooked' },
     { source: 'tasks', status: 'skipped', reason: 'noAccess' },
     { source: 'externalIssues', status: 'skipped', reason: 'noAccess' },
   ]);
@@ -1027,4 +1030,297 @@ test('the assistant follows up on a run of this ticket, or a chosen method, for 
   );
   expect(system).not.toContain('following up on an earlier');
   expect(system).not.toContain('# Next step');
+});
+
+test('a new ticket’s investigation follows its triage and its look for the same problem, and waits for neither for long', async ({
+  app,
+  testApp,
+}) => {
+  const { fromCustomer, turn } = await world(app, testApp);
+  await turn({ investigation: 'on', triage: 'auto', grouping: 'suggest' });
+  const ticketId = await fromCustomer(
+    '导出 CSV 报错 E701',
+    '每次导出都报 E701。',
+  );
+  const runs = await runsOf(app, ticketId);
+  const of = (capability: string) =>
+    runs.find((run) => run.capability === capability)!;
+  const due = (run: Body) => new Date(run.nextAttemptAt).getTime();
+  // Queued in the order they run, so one pass takes them up in it.
+  expect(due(of('triage'))).toBeLessThan(due(of('grouping')));
+  expect(due(of('grouping'))).toBeLessThan(due(of('investigation')));
+
+  await setAsideRunsBut(app, ticketId);
+  const service = app.container.resolve(supportAgentsToken);
+  const set = (id: string, values: Body) =>
+    db(app)
+      .query.updateTable('supportAgentRuns')
+      .set(values)
+      .where('id', '=', id)
+      .execute();
+  // Its triage is being carried out by another pass: the look for the same problem and the investigation both wait,
+  // still queued, and nothing is asked of the model.
+  await set(of('triage').id, { status: 'running', leaseUntil: later(60) });
+  expect(await service.drain(later(1))).toBe(0);
+  expect(model.requests).toHaveLength(0);
+  const held = (await investigationsOf(app, ticketId))[0]!;
+  expect(held.status).toBe('queued');
+  // Put a little later, so runs that wait do not fill every pass.
+  expect(new Date(held.nextAttemptAt).getTime()).toBeGreaterThan(
+    later(1).getTime() - 1000,
+  );
+
+  // The triage ended, and the look for the same problem is on its way: the investigation still waits, for its group.
+  await set(of('triage').id, { status: 'failed', leaseUntil: null });
+  await set(of('grouping').id, { status: 'running', leaseUntil: later(60) });
+  expect(await service.drain(later(1.5))).toBe(0);
+  expect((await investigationsOf(app, ticketId))[0]!.status).toBe('queued');
+
+  // Not for ever: a look that does not end must not keep the investigation from the ticket.
+  model.script = [
+    { text: JSON.stringify({ queries: ['E701'] }) },
+    investigationAnswer('### a\nx\n### b\nx\n### c\nx\n### d\nx'),
+  ];
+  expect(await service.drain(later(3))).toBe(1);
+  expect((await investigationsOf(app, ticketId))[0]!.status).toBe('succeeded');
+});
+
+test('an investigation is given the tickets reporting the same problem and their tasks, as its reader may see them', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, other, entered, fromCustomer, turn } = await world(
+    app,
+    testApp,
+  );
+  await turn({ investigation: 'on' });
+  const elsewhere = await entered(`别家也导不出 ${worlds}`, other);
+  const hidden = await entered(`看不到的同类 ${worlds}`, other, lead.user.id);
+  const ticketId = await fromCustomer(
+    '导出 CSV 报错 E701',
+    '每次导出都报 E701。',
+  );
+  const task = (
+    await send(lead, 'POST', '/tasks', {
+      title: `修复 E701 ${worlds}`,
+      ownerId: lead.user.id,
+      ticketIds: [elsewhere],
+    })
+  ).body.data;
+  const lookId = randomUUID().slice(0, 36);
+  const connection = db(app);
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: lookId,
+      capability: 'grouping',
+      ticketId,
+      status: 'succeeded',
+      trigger: 'ticketCreated',
+      settingVersion: 1,
+      authorizedById: lead.user.id,
+      attempts: 1,
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+    })
+    .execute();
+  const none = await investigationMaterial(
+    connection,
+    ticketId,
+    null,
+    new Date(),
+  );
+  // Looked for, and nothing found: said as checked, not as skipped.
+  expect(none.sameProblem).toBeUndefined();
+  expect(none.checks).toContainEqual({
+    source: 'sameProblem',
+    status: 'checked',
+    count: 0,
+  });
+  await connection.transaction((tx: any) =>
+    writeSimilarOutcome(
+      tx,
+      lookId,
+      ticketId,
+      {
+        theme: '导出报 E701',
+        reason: '都在导出 CSV 时报 E701',
+        ticketIds: [elsewhere, hidden],
+        confidence: 'certain',
+      },
+      new Date(),
+    ),
+  );
+
+  model.script = [
+    { text: JSON.stringify({ queries: ['E701'] }) },
+    investigationAnswer(
+      [
+        '### 摘要和现状',
+        '另有工单 [S1] 报同样的问题。',
+        '### 已经做了什么',
+        '暂无。',
+        '### 相关信息',
+        '同类工单关联了任务 [P1]。',
+        '### 建议下一步',
+        '确认 [P1] 是否覆盖本工单。',
+      ].join('\n'),
+      {
+        // A ref in the summary, against the rules: it is shown as plain words, so the ref is taken out.
+        summary:
+          '导出报 E701，另有 2 张工单报同样的问题 [S1][S2]，见 [P1, S1]。',
+        citations: ['S1', 'P1'],
+      },
+    ),
+  ];
+  await setAsideRunsBut(app, ticketId);
+  await app.container.resolve(supportAgentsToken).drain(later(1));
+  const [run] = await investigationsOf(app, ticketId);
+  expect(run).toMatchObject({ status: 'succeeded' });
+  const result = JSON.parse(run!.result);
+  expect(result.sources).toContainEqual({
+    source: 'sameProblem',
+    status: 'checked',
+    count: 2,
+  });
+  expect(result.citations.map((item: Body) => item.ref)).toEqual(['S1', 'P1']);
+  expect(result.summary).toBe('导出报 E701，另有 2 张工单报同样的问题，见。');
+  // The other tickets are named by number alone: what their customers wrote is theirs.
+  const asked = JSON.parse(model.requests.at(-1)!.messages.at(-1)!.content);
+  expect(asked.sameProblem).toHaveLength(1);
+  expect(asked.sameProblem[0]).toMatchObject({
+    theme: '导出报 E701',
+    others: 2,
+  });
+  expect(asked.sameProblem[0].tasks).toEqual([
+    expect.objectContaining({ ref: 'P1', title: `修复 E701 ${worlds}` }),
+  ]);
+  expect(JSON.stringify(asked.sameProblem)).not.toContain('别家也导不出');
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    'Rules for \\"sameProblem\\"',
+  );
+  const note = (
+    await db(app)
+      .query.selectFrom('ticketEntries')
+      .select('content')
+      .where('id', '=', result.noteEntryId)
+      .executeTakeFirst()
+  ).content as string;
+  // The newest of them first.
+  expect(note).toContain(`/tickets/everything/${hidden})`);
+  expect(note).toContain(`修复 E701 ${worlds}](`);
+  expect(note).toContain(task.id);
+
+  // Read as someone who may see only their own tickets: the group is still said, with how many report it, and
+  // neither the tickets nor their tasks are named.
+  const scoped = (fields: string[]) => ({
+    read: { scope: { ownerId: agent.user.id }, fields },
+    create: false,
+    update: false,
+    delete: false,
+  });
+  const authorization = {
+    identity: { principal: { type: 'user', id: agent.user.id } },
+    authorize: async () => ({
+      effect: 'allow',
+      conditions: {
+        database: {
+          tickets: scoped([
+            'id',
+            'companyId',
+            'number',
+            'title',
+            'status',
+            'priority',
+            'createdAt',
+            'ownerId',
+          ]),
+          tasks: scoped(['id', 'number', 'title', 'status', 'ownerId']),
+        },
+      },
+    }),
+  } as unknown as AuthorizationContext;
+  const narrow = await investigationMaterial(
+    connection,
+    ticketId,
+    authorization,
+    new Date(),
+  );
+  expect(narrow.sameProblem?.[0]).toMatchObject({ others: 2, tasks: [] });
+  expect(narrow.sameProblem?.[0]?.tickets.map((one) => one.id)).toEqual([
+    elsewhere,
+  ]);
+});
+
+test('a colleague asks for an investigation again, on their own word, and never two at once', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { agent, admin, entered, turn } = await world(app, testApp);
+  const stranger = await person(testApp, admin, `inoview${worlds}`, []);
+  await turn({ investigation: 'on' });
+  // A ticket a colleague entered is not looked into by itself: this is how it gets one.
+  const ticketId = await entered(`手工录入的工单 ${worlds}`);
+  expect(await investigationsOf(app, ticketId)).toEqual([]);
+  const path = `/tickets/${ticketId}/agentInvestigation`;
+  expect((await request(path, { method: 'POST' })).status).toBe(401);
+  expect((await send(stranger, 'POST', path)).status).toBe(403);
+  expect((await insightsOf(agent, ticketId)).investigation).toMatchObject({
+    state: 'none',
+    on: true,
+  });
+
+  model.script = [
+    { text: JSON.stringify({ queries: ['E701'] }) },
+    investigationAnswer('### a\nx\n### b\nx\n### c\nx\n### d\nx', {
+      citations: [],
+    }),
+  ];
+  await setAsideOtherRuns(app);
+  const asked = await send(agent, 'POST', path);
+  expect(asked.status).toBe(200);
+  expect(asked.body.data).toEqual({ queued: true });
+  await vi.waitFor(
+    async () => {
+      const [run] = await investigationsOf(app, ticketId);
+      expect(run).toMatchObject({
+        status: 'succeeded',
+        trigger: 'person',
+        authorizedById: agent.user.id,
+      });
+    },
+    { timeout: 10_000 },
+  );
+  expect((await insightsOf(agent, ticketId)).investigation.state).toBe('ready');
+
+  // One on its way: asking again queues nothing.
+  await db(app)
+    .query.insertInto('supportAgentRuns')
+    .values({
+      id: randomUUID().slice(0, 36),
+      capability: 'investigation',
+      ticketId,
+      status: 'running',
+      trigger: 'person',
+      settingVersion: 1,
+      authorizedById: agent.user.id,
+      attempts: 1,
+      leaseUntil: later(60),
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+    })
+    .execute();
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: false,
+  });
+  expect(await investigationsOf(app, ticketId)).toHaveLength(2);
+  await setAsideOtherRuns(app);
+
+  // Turned off: nothing to ask for, and the page is told so.
+  await turn({ investigation: 'off' });
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: false,
+  });
+  expect((await insightsOf(agent, ticketId)).investigation.on).toBe(false);
 });
