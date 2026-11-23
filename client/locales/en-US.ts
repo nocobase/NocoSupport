@@ -1376,10 +1376,14 @@ const enUS = {
     emptyTitle: 'No evaluations yet',
     empty:
       'Evaluations are run from the command line, and each result appears here when it ends. See ai/evals/README.md, for example:',
-    latest:
-      'Latest: {{passAll}} of cases pass every attempt (gate {{minPass}}%) · {{time}}',
-    latestUnverified: 'Latest: unverified, no score · {{time}}',
-    latestTag: 'Latest',
+    gateHint: 'Passes when at least {{minPass}}% of cases pass every attempt',
+    attemptsHead: 'Attempts',
+    attemptsHint:
+      'How many times each case is given to the model; 3 by default.',
+    passAllHint:
+      'The share of cases judged right in every attempt. It decides whether the evaluation passes the gate.',
+    passOnceHint:
+      'The share of all attempts judged right, out of cases × attempts.',
     startedAt: 'Started',
     finishedAt: 'Finished',
     status: 'Result',
@@ -1453,12 +1457,16 @@ const enUS = {
       compareText:
         'Two evaluations of a set compare directly only when the model, the skill version, the skill text and the eval set are the same. Otherwise a change in the rates may come from what differs, and the page marks it.',
     },
-    capability: 'What it evaluates',
     checks: 'What it checks',
     caseCount_one: '{{count}} case',
     caseCount_other: '{{count}} cases',
     hash: 'Eval set {{hash}}',
     skillNow: 'Skill: {{version}}',
+    versionShipped: 'Shipped',
+    olderSkill: 'older',
+    latestSkill: 'latest',
+    showAllRuns: 'Show all {{count}} evaluations',
+    showFewerRuns: 'Show fewer',
     viewCases: 'Cases and expectations',
     notEvaluated: 'Not evaluated yet.',
     startedBy: 'Started by',

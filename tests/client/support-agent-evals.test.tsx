@@ -148,7 +148,13 @@ function page(
         ? { data: catalog }
         : call.method === 'GET' && call.path === 'supportEvalJobs'
           ? { data: [] }
-          : more(call);
+          : call.method === 'GET' && call.path === 'supportAgentSkills'
+            ? {
+                data: [
+                  { slug: 'ticket-triage', skillId: 'sk-1', name: 'Triage' },
+                ],
+              }
+            : more(call);
 }
 
 it('explains how evaluations work and what each set checks, and offers a reader no way to start one', async () => {
@@ -173,13 +179,18 @@ it('explains how evaluations work and what each set checks, and offers a reader 
   const triage = screen.getByRole('region', {
     name: copy.sets['ticket-triage'],
   });
+  // What it evaluates heads the set's own page, not its card.
   expect(
-    within(triage).getByText(copy.setTexts['ticket-triage'].capability),
-  ).toBeTruthy();
+    within(triage).queryByText(copy.setTexts['ticket-triage'].capability),
+  ).toBeNull();
   expect(
     within(triage).getByText(copy.setTexts['ticket-triage'].checks),
   ).toBeTruthy();
   expect(within(triage).getByText('10 cases')).toBeTruthy();
+  // The skill it evaluates, opening in the skill library, with the version an evaluation would use now.
+  expect(
+    within(triage).getByRole('link', { name: 'Triage' }).getAttribute('href'),
+  ).toBe('/skills/sk-1');
   expect(within(triage).getByText(copy.notEvaluated)).toBeTruthy();
   expect(
     within(triage).getByRole('link', { name: copy.viewCases }),
@@ -529,7 +540,20 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   });
   const rows = within(triage).getAllByRole('row').slice(1);
   expect(rows).toHaveLength(2);
-  expect(within(rows[0]!).getByText(copy.latestTag)).toBeTruthy();
+  // The gate is told on the result column's head, not beside the latest rate.
+  expect(
+    within(triage).getByRole('button', {
+      name: 'Passes when at least 80% of cases pass every attempt',
+    }),
+  ).toBeTruthy();
+  // Each rate's head says how it is counted, and each evaluation how many attempts it gave every case.
+  for (const hint of [
+    copy.attemptsHint,
+    copy.passAllHint,
+    copy.passOnceHint,
+  ] as const)
+    expect(within(triage).getByRole('button', { name: hint })).toBeTruthy();
+  expect(within(rows[0]!).getAllByRole('cell')[2]!.textContent).toBe('3');
   expect(within(rows[0]!).getByText(copy.statuses.belowGate)).toBeTruthy();
   expect(within(rows[0]!).getByText('50%')).toBeTruthy();
   expect(within(rows[1]!).getByText(copy.statuses.passed)).toBeTruthy();
