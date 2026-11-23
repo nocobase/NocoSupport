@@ -5467,9 +5467,6 @@ const content: DemoContent = {
         'scheduleTwiceLvyuan',
         'scheduleTwiceYuelai',
       ],
-      // Recorded before a grouping said how sure it was. The three describe the same distinctive symptom after the
-      // same upgrade, a scheduled workflow firing twice at its planned time, which is what `certain` means.
-      confidence: 'certain',
       model: 'deepseek/deepseek-flash',
     },
   ],

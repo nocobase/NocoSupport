@@ -538,6 +538,23 @@ function ConclusionView({
         )}
       </ul>
     );
+  // A look for the same problem that was not sure of what it found: no grouping was made of it, and it is said
+  // here, where whoever wonders why a ticket was not grouped can find it.
+  const unsure = value.unsure as
+    { readonly tickets?: unknown; readonly reason?: unknown } | undefined;
+  if (unsure && Array.isArray(unsure.tickets) && unsure.tickets.length)
+    return (
+      <div className='flex flex-col gap-1'>
+        <p>
+          {t('agentProcess.similarUnsure', {
+            tickets: unsure.tickets.map((number) => `#${number}`).join(' '),
+          })}
+        </p>
+        {typeof unsure.reason === 'string' && unsure.reason ? (
+          <p className='break-words text-muted-foreground'>{unsure.reason}</p>
+        ) : null}
+      </div>
+    );
   return <ResultView value={value} />;
 }
 

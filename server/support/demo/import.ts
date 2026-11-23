@@ -2135,7 +2135,8 @@ async function recordGrouping(
       theme: grouping.theme,
       reason: grouping.reason,
       ticketIds: others,
-      confidence: grouping.confidence,
+      // Only a finding that is sure is a group: the three describe one distinctive symptom after one upgrade.
+      confidence: 'certain',
     },
     at,
   );

@@ -1027,18 +1027,35 @@ export class SupportAgentService {
       const subject = await similarSubject(this.root(), ticketId, new Date());
       const finish =
         (found: FoundSimilar | null) => async (tx: DatabaseConnection) => {
-          const written = found
-            ? await writeSimilarOutcome(tx, id, ticketId, found, new Date())
+          // Only what it is sure of is a group. What it is not sure of is kept here, with the run, and shown to
+          // nobody as a grouping.
+          const sure = found?.confidence === 'certain' ? found : null;
+          const written = sure
+            ? await writeSimilarOutcome(tx, id, ticketId, sure, new Date())
             : null;
+          const numberOf = new Map(
+            subject?.candidates.map((one) => [one.id, one.number]),
+          );
           await this.finish(
             id,
             'succeeded',
             null,
             {
-              theme: found?.theme ?? null,
+              theme: sure?.theme ?? null,
               // How many other tickets it found to report the same problem, and how many tickets joined the group.
-              tickets: found?.ticketIds.length ?? 0,
+              tickets: sure?.ticketIds.length ?? 0,
               added: written?.added ?? 0,
+              ...(found && !sure
+                ? {
+                    unsure: {
+                      tickets: found.ticketIds.flatMap((one) => {
+                        const number = numberOf.get(one);
+                        return number === undefined ? [] : [number];
+                      }),
+                      reason: found.reason,
+                    },
+                  }
+                : {}),
             },
             tx,
           );

@@ -5,7 +5,6 @@ import { type ReactElement, useState } from 'react';
 import { cn } from 'cn';
 
 import { RecordLink } from '#components/record-link';
-import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -49,7 +48,6 @@ export interface Group {
   readonly suggestionId: string;
   readonly theme: string;
   readonly reason: string;
-  readonly confidence?: 'certain' | 'uncertain';
   /** When the group was found. Absent from an older server. */
   readonly at?: string | null;
   /** How many other tickets report it, whether or not they are named in `tickets`. */
@@ -139,32 +137,15 @@ export function GroupCard({
   const own = group.own;
   const tickets = group.tickets ?? [];
   const rows = [...(own ? [own] : []), ...tickets];
-  const uncertain = group.confidence !== 'certain';
   // Those the viewer may not see, and those past the few a card names.
   const unlisted = group.others - tickets.length;
   return (
     <div role='note' className='flex flex-col gap-3 text-sm'>
       <div className='flex flex-col gap-1'>
         <div className='flex items-baseline justify-between gap-2'>
-          <p className='min-w-0 font-medium break-words'>
-            {group.theme}
-            {uncertain ? (
-              <StatusBadge
-                tone='warning'
-                size='sm'
-                className='ms-2 align-middle'
-              >
-                {t('ticketAgent.groupUncertain')}
-              </StatusBadge>
-            ) : null}
-          </p>
+          <p className='min-w-0 font-medium break-words'>{group.theme}</p>
           {showSource ? <GroupFound at={group.at} runId={group.runId} /> : null}
         </div>
-        {uncertain ? (
-          <p className='text-xs text-muted-foreground'>
-            {t('ticketAgent.groupUncertainHint')}
-          </p>
-        ) : null}
         {group.reason ? (
           <p className='text-xs break-words text-muted-foreground'>
             {group.reason}

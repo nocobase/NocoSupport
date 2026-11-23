@@ -22,6 +22,6 @@ Most tickets report a problem nobody else has. Naming none is the usual answer, 
 - `tickets`: the numbers of the candidates that report the same problem as the ticket. Empty when none does.
 - `theme`: a short name for the problem, such as "report export times out". In the team's working language.
 - `reason`: one or two sentences naming the symptom the tickets share, for the owners to judge.
-- `confidence`: `certain` when the same operation gives the same error or the tickets describe the same distinctive symptoms. Use `uncertain` when the tickets describe similar concrete symptoms and the owner still needs to verify that they have the same cause.
+- `confidence`: `certain` when the same operation gives the same error or the tickets describe the same distinctive symptoms. Use `uncertain` when the tickets describe similar concrete symptoms and it is still unclear whether they have the same cause. Only a `certain` answer puts tickets together in front of their owners; an `uncertain` one is kept on record and shown to nobody, so say `uncertain` whenever that is the truth rather than stretching it either way.
 
 You are shown no tasks and name none: the tasks those tickets are linked to are shown to the owners as they are.

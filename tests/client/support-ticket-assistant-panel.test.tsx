@@ -624,7 +624,6 @@ it('shows the whole group of tickets that report the same problem, this one firs
   });
   render(api);
   expect(await screen.findByText(group.theme)).toBeTruthy();
-  expect(screen.queryByText(copy.groupUncertain)).toBeNull();
   // It tells who else reports the problem and asks for nothing: a card of its own after the assistant's, not a part
   // of the panel, and apart from what waits on people.
   const card = screen.getByRole('region', { name: copy.sections.similar });
@@ -759,10 +758,19 @@ it('shows the whole group of tickets that report the same problem, this one firs
   expect(screen.queryByRole('button', { name: copy.groupLeave })).toBeNull();
   cleanup();
 
-  // Not sure it is the same problem: marked, with a word on checking first.
+  // A grouping is always one the look was sure of: nothing marks it as doubtful and nothing asks to be confirmed,
+  // whatever an older server says of how sure it was.
   render(apiFor({ groups: [{ ...group, confidence: 'uncertain' }] }));
-  expect(await screen.findByText(copy.groupUncertain)).toBeTruthy();
-  expect(screen.getByText(copy.groupUncertainHint)).toBeTruthy();
+  await screen.findByText(group.theme);
+  expect(
+    within(screen.getByRole('region', { name: copy.sections.similar }))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual([
+    copy.groupLeave,
+    copy.groupRejectTicket.replace('{{number}}', '7'),
+    copy.groupRejectTicket.replace('{{number}}', '9'),
+  ]);
 });
 
 it('lets a colleague look for the same problem from the ticket’s own card of it, and says when the look found none', async () => {

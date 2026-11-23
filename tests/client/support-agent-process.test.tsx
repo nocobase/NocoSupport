@@ -291,6 +291,30 @@ it('shows the asker their question and the answer, and a colleague only the step
   ).toBeTruthy();
 });
 
+it('says of a look for the same problem that was not sure which tickets it found and that it grouped none', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        conclusion: {
+          theme: null,
+          tickets: 0,
+          added: 0,
+          unsure: { tickets: [7, 9], reason: 'Both slow; cause unclear.' },
+        },
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(
+    await within(drawer).findByText(
+      copy.similarUnsure.replace('{{tickets}}', '#7 #9'),
+    ),
+  ).toBeTruthy();
+  expect(within(drawer).getByText('Both slow; cause unclear.')).toBeTruthy();
+});
+
 it('says what it can for a run still going, an old run, a hidden conclusion and one the viewer may not see', async () => {
   const running = {
     ...queuedRun,

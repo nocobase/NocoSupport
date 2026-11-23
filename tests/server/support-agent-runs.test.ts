@@ -19,6 +19,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 import { writeSimilarOutcome } from '../../server/support/agent-runs.js';
 import {
   MOST_CANDIDATES,
+  MOST_PER_GROUP,
   similarSubject,
 } from '../../server/providers/support-agents/grouping.js';
 import { appendEntry } from '../../server/support/tickets.js';
@@ -2372,7 +2373,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
         tickets: [await numberOf(first), await numberOf(secondTicket)],
         theme: '另起的名字',
         reason: '三张都在报页面一直转圈。',
-        confidence: 'uncertain',
+        confidence: 'certain',
       }),
     },
   ];
@@ -2448,6 +2449,43 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   const parted = await statsOf();
   expect(parted.rejected).toBe(three.rejected + 1);
   expect(parted.accepted).toBe(three.accepted - 1);
+
+  // A look that is not sure of what it found makes no grouping: the ticket shows none, and what it found stays with
+  // the run, for whoever opens how it went.
+  const fifth = await otherCompany(lead, `北辰贸易${worlds}`);
+  const fifthTicket = await ticketOf(fifth, '页面打开有点慢');
+  model.script = [
+    triageAnswer([]),
+    {
+      text: JSON.stringify({
+        tickets: [await numberOf(thirdTicket)],
+        theme: '页面加载慢',
+        reason: '都提到页面慢，但不清楚是不是同一个原因。',
+        confidence: 'uncertain',
+      }),
+    },
+  ];
+  await service.drain(later(9));
+  const looked = await insightsOf(agent, fifthTicket);
+  expect(looked.groups).toEqual([]);
+  expect(looked.similar).toMatchObject({ pending: false, found: 0 });
+  expect((await insightsOf(agent, thirdTicket)).groups).toMatchObject([
+    { others: 1, tickets: [{ id: fourthTicket }] },
+  ]);
+  const unsureRun = (await runsOf(app, fifthTicket)).find(
+    (one) => one.capability === 'grouping',
+  )!;
+  expect(JSON.parse(String(unsureRun.result))).toEqual({
+    theme: null,
+    tickets: 0,
+    added: 0,
+    unsure: {
+      tickets: [await numberOf(thirdTicket)],
+      reason: '都提到页面慢，但不清楚是不是同一个原因。',
+    },
+  });
+  // Nothing was judged of it, so nothing counts.
+  expect(await statsOf()).toEqual(parted);
 });
 
 test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({
@@ -2629,12 +2667,20 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
     theme: '同一个问题',
     reason: '说的是同一件事。',
     ticketIds,
+    confidence: 'certain' as const,
+  });
+  // What a look is not sure of is no group, however many tickets it names.
+  const unsure = (ticketIds: string[]) => ({
+    ...found(ticketIds),
     confidence: 'uncertain' as const,
   });
   const [a, b, c] = [await newTicket(), await newTicket(), await newTicket()];
   const run = () => `g${randomUUID().slice(0, 34)}`;
   expect(
     await writeSimilarOutcome(connection, run(), a, found([]), new Date()),
+  ).toBeNull();
+  expect(
+    await writeSimilarOutcome(connection, run(), a, unsure([b]), new Date()),
   ).toBeNull();
   const made = await writeSimilarOutcome(
     connection,
@@ -2669,7 +2715,6 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   const sure = (ticketIds: string[]) => ({
     ...found(ticketIds),
     theme: '另一个名字',
-    confidence: 'certain' as const,
   });
   const [d, e, f, g] = [
     await newTicket(),
@@ -2705,17 +2750,18 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
         .where('id', '=', id)
         .executeTakeFirst(),
     );
-  // Not sure it is one problem: the new ticket joins where most of those found stand, and the groups stay two.
+  // Not sure it is one problem: nothing is written, the new ticket joins neither and the groups stay two.
   expect(
     await writeSimilarOutcome(
       connection,
       run(),
       f,
-      found([a, b, d]),
+      unsure([a, b, d]),
       new Date(),
     ),
-  ).toEqual({ groupId: made!.groupId, added: 1 });
-  expect((await groupsOfTickets([d, e])).get(d)).toBe(second.groupId);
+  ).toBeNull();
+  expect((await groupsOfTickets([d, e, f])).get(d)).toBe(second.groupId);
+  expect((await groupsOfTickets([d, e, f])).has(f)).toBe(false);
   // Sure of it: the smaller group's tickets move into the other, which keeps its name, and the emptied group goes.
   expect(
     await writeSimilarOutcome(
@@ -2731,8 +2777,17 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   ).toEqual(new Set([made!.groupId]));
   expect(await groupExists(second.groupId)).toBe(false);
   expect((await insightsOf(lead, e)).groups).toMatchObject([
-    { theme: '同一个问题', others: 6 },
+    { theme: '同一个问题', others: 5 },
   ]);
+  // Of a group of six only a few are among what a new ticket is compared with: matched to any of them it joins
+  // them all, and the others would take the place of tickets that may report something else.
+  const fresh = await newTicket();
+  const compared = (await similarSubject(connection, fresh, new Date()))!;
+  const ofTheGroup = compared.candidates.filter((one) =>
+    [a, b, c, d, e, g].includes(one.id),
+  );
+  expect(ofTheGroup).toHaveLength(MOST_PER_GROUP);
+  expect(compared.candidates).toHaveLength(MOST_CANDIDATES);
 
   // Never against a person's word: a ticket taken out of one group and standing in another keeps the two apart.
   const [h, i, j, k] = [

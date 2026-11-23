@@ -19,6 +19,7 @@ import {
   groupingConfidence,
   type GroupingConfidence,
 } from '../../support/ai-values.js';
+import { IN_GROUP } from '../../support/agent-runs.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
@@ -27,6 +28,14 @@ type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
 const WINDOW_DAYS = 30;
 /** How many other tickets one ticket is compared with: those sharing a tag first, then the most recent. */
 export const MOST_CANDIDATES = 40;
+/**
+ * How many tickets of one group are among them. A ticket matched to any ticket of a group joins the group, so the rest
+ * of a large group would only take the place of tickets that might report something else, which is when a fault
+ * brings many tickets in at once. More than one, in case the one shown happens to say little.
+ */
+export const MOST_PER_GROUP = 3;
+/** Read beyond what is shown, so that tickets set aside for their group leave the list full. */
+const READ_CANDIDATES = MOST_CANDIDATES * 3;
 const TEXT_CHARACTERS = 300;
 /** Of the ticket itself, which is what the others are compared with. */
 const DESCRIPTION_CHARACTERS = 4000;
@@ -86,7 +95,8 @@ const text = (value: unknown, most: number): string =>
  * The ticket and the other tickets it is compared with: those that came in or were written on in the last thirty days,
  * finished ones too, whatever their company, and not merged into another. Those sharing a tag with the ticket come
  * first, since triage has usually said what area each is about, and the most recent of the rest fill what is left: a
- * tag orders the list and never closes it, because one fault can be tagged two ways. Each is shown with what its
+ * tag orders the list and never closes it, because one fault can be tagged two ways. Of the tickets of one group only
+ * the first few are shown. Each is shown with what its
  * customer wrote after it came in, so a ticket whose problem became clear later is judged by that too. Companies are shown by a letter rather than a name. Null for a ticket that is gone or merged, or when there is nothing to compare it with.
  */
 export async function similarSubject(
@@ -128,7 +138,7 @@ export async function similarSubject(
     )
     .orderBy('tickets.createdAt', 'desc')
     .orderBy('tickets.id', 'desc')
-    .limit(MOST_CANDIDATES);
+    .limit(READ_CANDIDATES);
   const [tagged, latest] = await Promise.all([
     tags.length
       ? recent
@@ -147,11 +157,37 @@ export async function similarSubject(
     recent.execute(),
   ]);
   const seen = new Set<string>();
-  const rows = [...tagged, ...latest]
+  const read = [...tagged, ...latest].filter((row) => {
+    const id = String(row.id);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  // The group each stands in, to show only a few of one group.
+  const places = read.length
+    ? await connection.query
+        .selectFrom('supportAgentSuggestions')
+        .select(['ticketId', 'value'])
+        .where('action', '=', 'linkTask')
+        .where('status', 'in', [...IN_GROUP])
+        .where(
+          'ticketId',
+          'in',
+          read.map((row) => String(row.id)),
+        )
+        .execute()
+    : [];
+  const groupOf = new Map(
+    places.map((place) => [String(place.ticketId), String(place.value)]),
+  );
+  const shownOf = new Map<string, number>();
+  const rows = read
     .filter((row) => {
-      const id = String(row.id);
-      if (seen.has(id)) return false;
-      seen.add(id);
+      const group = groupOf.get(String(row.id));
+      if (!group) return true;
+      const shown = shownOf.get(group) ?? 0;
+      if (shown >= MOST_PER_GROUP) return false;
+      shownOf.set(group, shown + 1);
       return true;
     })
     .slice(0, MOST_CANDIDATES);

@@ -966,8 +966,6 @@ const zhCN: AppResource = {
     drafting: '正在起草…',
     draftTitle: 'Agent 起草的回复',
     followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
-    groupUncertain: '不太确定',
-    groupUncertainHint: '请核对这些工单是否在报同一个问题。',
     groupOthers_one: '另有 {{count}} 张工单在报同一件事',
     groupOthers_other: '另有 {{count}} 张工单在报同一件事',
     groupAll_one: '共 {{count}} 张工单在报同一件事',
@@ -1069,6 +1067,8 @@ const zhCN: AppResource = {
     noConclusion: '没有结论：运行没有完成。',
     noConclusionYet: '还没有结论。',
     triageNothing: '没有需要添加的标签，优先级保持不变。',
+    similarUnsure:
+      '有工单症状相似，但不确定是同一个问题，没有归为同类：{{tickets}}',
     redacted: '结论依据了你无权查看的知识库文章，因此不显示。',
     sharedEntries_one: '它在这张工单上写了 {{count}} 条记录。',
     sharedEntries_other: '它在这张工单上写了 {{count}} 条记录。',

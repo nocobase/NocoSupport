@@ -1116,7 +1116,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       theme: grouping.theme,
       reason: grouping.reason,
       // As the story says of it: the three describe the same distinctive symptom, so the card asks for no extra check.
-      confidence: grouping.confidence,
+      confidence: 'certain',
       others: 2,
       // Both are named, by number, each with what it is linked to.
       tickets: [
@@ -1145,7 +1145,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const groupingRun = await query()
     .selectFrom('supportAgentRuns')
     .selectAll()
-    .where('id', '=', asked[0]!.runId)
+    .where(
+      'id',
+      '=',
+      asked.find((row: Body) => row.theme === grouping.theme)!.runId,
+    )
     .executeTakeFirstOrThrow();
   expect(groupingRun).toMatchObject({
     capability: 'grouping',

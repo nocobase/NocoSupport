@@ -219,11 +219,6 @@ export interface DemoGrouping {
   readonly reason: string;
   /** The tickets that report it, by key, in the order they came in: the look is the last one's. */
   readonly tickets: readonly string[];
-  /**
-   * How sure the grouping is, as the card tells the owner: `certain` when the tickets describe the same distinctive
-   * symptom, `uncertain` when they only seem alike and the owner should check before linking.
-   */
-  readonly confidence: 'certain' | 'uncertain';
   /** The model it ran on, as service/model. */
   readonly model: string;
 }

@@ -1012,8 +1012,6 @@ const enUS = {
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by an agent',
     followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
-    groupUncertain: 'Uncertain match',
-    groupUncertainHint: 'Check whether the tickets describe the same problem.',
     groupOthers_one: '{{count}} other ticket reports the same thing',
     groupOthers_other: '{{count}} other tickets report the same thing',
     groupAll_one: '{{count}} ticket reports the same thing',
@@ -1127,6 +1125,8 @@ const enUS = {
     noConclusion: 'No conclusion: it did not finish.',
     noConclusionYet: 'No conclusion yet.',
     triageNothing: 'Nothing to set: no tag to add, and the priority stands.',
+    similarUnsure:
+      'Similar symptoms, but not surely the same problem, so left ungrouped: {{tickets}}',
     redacted:
       'Hidden, because it rests on knowledge base articles you cannot see.',
     sharedEntries_one: 'It wrote {{count}} entry on this ticket.',

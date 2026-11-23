@@ -914,8 +914,8 @@ export async function queueSimilar(
   return true;
 }
 
-/** A ticket's place in a group, while it stands: asked and not yet answered, or linked to a task from its card. */
-const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
+/** A ticket's place in a group, while it stands: `pending` as found, or `accepted` from when a card could link a task. */
+export const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
 
 /**
  * Records that a ticket reports the same problem as others, inside the caller's transaction. A group is the problem,
@@ -928,12 +928,15 @@ const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
  * to one group at a time. A group needs two tickets to stand. Answers the group and how many tickets joined it, or
  * null when nothing was written.
  *
+ * Only a finding that is sure is written. One that is not, similar symptoms whose cause may differ, is no group:
+ * shown to every ticket of it, it would ask each owner to read the others for what may be nothing, and it would count
+ * as held for being left alone. It stays in the run that made it, where how often such findings were right can be
+ * looked up.
+ *
  * Tickets found that stand in different groups say those groups are one problem, and they are made one: the others'
  * tickets move into the group most of the tickets found stand in, which keeps its name, and a group left empty is
- * deleted. Only on a `certain` finding, since one wrong match would otherwise put two problems together and each
- * ticket has to be taken out by hand; an `uncertain` one leaves each ticket where it stands. And never against a
- * person's word: where a ticket standing in one group was taken out of the other, the two stay apart. What a person
- * took out of a group that moves stays taken out of the one it moves into.
+ * deleted. Never against a person's word: where a ticket standing in one group was taken out of the other, the two
+ * stay apart. What a person took out of a group that moves stays taken out of the one it moves into.
  */
 export async function writeSimilarOutcome(
   connection: DatabaseConnection,
@@ -947,6 +950,7 @@ export async function writeSimilarOutcome(
   },
   now: Date,
 ): Promise<{ readonly groupId: string; readonly added: number } | null> {
+  if (found.confidence !== 'certain') return null;
   const ids = [...new Set([ticketId, ...found.ticketIds])];
   if (ids.length < 2) return null;
   const rows = await connection.query
@@ -976,14 +980,13 @@ export async function writeSimilarOutcome(
   )[0]?.[0];
   // Its owner said it is not this problem: it is not asked again, whoever else reports it.
   if (existing && turnedDown.get(ticketId)?.has(existing)) return null;
-  const moved =
-    existing && found.confidence === 'certain'
-      ? await mergeGroups(
-          connection,
-          existing,
-          [...new Set(placed.values())].filter((group) => group !== existing),
-        )
-      : 0;
+  const moved = existing
+    ? await mergeGroups(
+        connection,
+        existing,
+        [...new Set(placed.values())].filter((group) => group !== existing),
+      )
+    : 0;
   const joining = ids.filter(
     (id) => !placed.has(id) && !(existing && turnedDown.get(id)?.has(existing)),
   );
