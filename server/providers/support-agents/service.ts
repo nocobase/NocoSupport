@@ -366,16 +366,22 @@ export class SupportAgentService {
       .orderBy('nextAttemptAt')
       .limit(BATCH)
       .execute();
+    // The time as the pass goes on: it carries its runs out one after another, each taking as long as its model
+    // does, so a run is stamped, leased and timed from when it is taken up, not from when the pass began. That made
+    // every run of a pass start at one moment, and the later ones seem to take as long as all before them.
+    const began = Date.now();
+    const clock = (): Date => new Date(now.getTime() + (Date.now() - began));
     let taken = 0;
     for (const run of due) {
+      const at = clock();
       // Left for a later pass, still queued: what it follows on its ticket is not through.
-      if (await this.awaitsEarlier(run, now)) {
-        await this.hold(run, now);
+      if (await this.awaitsEarlier(run, at)) {
+        await this.hold(run, at);
         continue;
       }
-      if (!(await this.claim(run, now))) continue;
+      if (!(await this.claim(run, at))) continue;
       taken += 1;
-      await this.carryOut(run, now);
+      await this.carryOut(run, at);
     }
     return taken;
   }

@@ -1324,3 +1324,40 @@ test('a colleague asks for an investigation again, on their own word, and never 
   });
   expect((await insightsOf(agent, ticketId)).investigation.on).toBe(false);
 });
+
+test('each run of a pass starts when it is taken up, not when the pass began', async ({
+  app,
+  testApp,
+}) => {
+  const { fromCustomer, turn } = await world(app, testApp);
+  await turn({ investigation: 'on', triage: 'auto' });
+  const ticketId = await fromCustomer(
+    '导出 CSV 报错 E701',
+    '每次导出都报 E701。',
+  );
+  await setAsideRunsBut(app, ticketId);
+  // The triage takes a while, as a model does; the investigation is carried out after it in the same pass.
+  model.script = [
+    {
+      text: JSON.stringify({ tagIds: [], priority: 'normal', reason: 'x' }),
+      hold: new Promise((resolve) => setTimeout(resolve, 400)),
+    },
+    { text: JSON.stringify({ queries: ['E701'] }) },
+    investigationAnswer('### a\nx\n### b\nx\n### c\nx\n### d\nx', {
+      citations: [],
+    }),
+  ];
+  const pass = later(1);
+  expect(await app.container.resolve(supportAgentsToken).drain(pass)).toBe(2);
+  const runs = await runsOf(app, ticketId);
+  const started = (capability: string) =>
+    new Date(
+      runs.find((run) => run.capability === capability)!.startedAt,
+    ).getTime();
+  expect(runs.map((run) => run.status)).toEqual(['succeeded', 'succeeded']);
+  // The first run starts with the pass; the second, once the first is through.
+  expect(started('triage') - pass.getTime()).toBeLessThan(300);
+  expect(started('investigation') - started('triage')).toBeGreaterThanOrEqual(
+    400,
+  );
+});
