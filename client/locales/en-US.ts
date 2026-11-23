@@ -1717,8 +1717,6 @@ const enUS = {
     changedBy: 'Changed by',
     set: 'Set by triage',
     onlyTakenOut: 'Only groups a ticket was taken out of',
-    groupCount_one: '{{count}} group',
-    groupCount_other: '{{count}} groups',
     tagGone: 'Tag deleted',
     states: {
       person: 'put in by {{name}}',

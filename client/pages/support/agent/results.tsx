@@ -2,7 +2,13 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import { RefreshCwIcon } from 'lucide-react';
+import {
+  CircleHelpIcon,
+  HistoryIcon,
+  LayersIcon,
+  PencilLineIcon,
+  RefreshCwIcon,
+} from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import {
   Link,
@@ -19,7 +25,7 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 
 import { PriorityBadge, TagBadge } from '../badges.js';
@@ -107,8 +113,42 @@ const TABS = {
   triage: ['changed', 'runs'],
 } as const satisfies Record<ResultCapability, readonly string[]>;
 
+/** Each tab's mark, beside its name as the application's other views carry one. */
+const TAB_ICONS = {
+  groups: LayersIcon,
+  doubted: CircleHelpIcon,
+  changed: PencilLineIcon,
+  runs: HistoryIcon,
+} as const;
+
+/**
+ * The tabs that say how many records they hold, with the list each counts: the groups, and what the look was not sure
+ * of. The runs and what people changed are read by their rows, not by how many there are.
+ */
+const TAB_COUNTS: Partial<Record<keyof typeof TAB_ICONS, string>> = {
+  groups: 'supportAgentGroups',
+  doubted: 'supportAgentAnswers?action=maybeSame',
+};
+
 /** The capability whose runs each page lists. */
 const RUNS = { similar: 'grouping', triage: 'triage' } as const;
+
+/**
+ * How many records a tab's list holds, beside its name as the application's other views say theirs. Asked for by
+ * itself, one record of the list being enough to learn its total, so the page waits for none of it: the number
+ * appears when it is known.
+ */
+function TabCount({ path }: { readonly path: string }): ReactElement | null {
+  const request = useListData<Page<unknown>>(
+    `${path}${path.includes('?') ? '&' : '?'}page=1&pageSize=1`,
+  );
+  const total = request.data?.meta.total;
+  return total === undefined ? null : (
+    <span className='font-normal text-muted-foreground tabular-nums'>
+      {total}
+    </span>
+  );
+}
 
 /** A ticket by its number and title, opening it; said to be gone when it was deleted. */
 function TicketLink({
@@ -147,20 +187,17 @@ function PagedTable<T>({
   path,
   columns,
   empty,
-  above,
 }: {
   /** The endpoint with its own filters; the paging is added here. */
   readonly path: string;
   readonly columns: ColumnDef<T>[];
   readonly empty: string;
-  /** A line over the table, told how many records the list has once it is known: a count, a filter. */
-  readonly above?: (total: number | null) => ReactNode;
 }): ReactElement {
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<Page<T>>(
     `${path}${path.includes('?') ? '&' : '?'}page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}`,
   );
-  const table = request.error ? (
+  return request.error ? (
     <LoadError error={request.error} onRetry={request.reload} />
   ) : request.loading ? (
     <TableSkeleton />
@@ -177,17 +214,6 @@ function PagedTable<T>({
       // No row here is selected for anything: the pager says nothing of a selection.
       showSelectedCount={false}
     />
-  );
-  if (!above) return table;
-  return (
-    <div className='flex flex-col gap-3'>
-      {above(
-        request.error || request.loading
-          ? null
-          : (request.data?.meta.total ?? 0),
-      )}
-      {table}
-    </div>
   );
 }
 
@@ -339,7 +365,7 @@ function GroupTickets({
 function Groups(): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const onlyTakenOut = search.get('takenOut') === '1';
   const columns: ColumnDef<GroupRow>[] = [
     {
@@ -404,38 +430,37 @@ function Groups(): ReactElement {
           ? 'agentResults.empty.takenOut'
           : 'agentResults.empty.groups',
       )}
-      above={(total) => (
-        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm'>
-          {/* How many groups the list has, of those asked for; nothing while it loads, the switch keeping its
-              place at the right. */}
-          <span className='text-muted-foreground'>
-            {total === null
-              ? null
-              : t('agentResults.groupCount', { count: total })}
-          </span>
-          {/* Where a person took a ticket out the look was wrong, which is what its rules are adjusted by: those
-              groups alone, kept in the address as the tab is. */}
-          <label className='flex w-fit items-center gap-2'>
-            <Switch
-              size='sm'
-              checked={onlyTakenOut}
-              onCheckedChange={(next: boolean) =>
-                setSearch(
-                  (now) => {
-                    const then = new URLSearchParams(now);
-                    if (next) then.set('takenOut', '1');
-                    else then.delete('takenOut');
-                    return then;
-                  },
-                  { replace: true },
-                )
-              }
-            />
-            {t('agentResults.onlyTakenOut')}
-          </label>
-        </div>
-      )}
     />
+  );
+}
+
+/**
+ * Narrows the groups to those a person took a ticket out of, where the look was wrong, which is what its rules are
+ * adjusted by. Kept in the address as the tab is, and set on the tabs' own line: a line of its own between the tabs
+ * and the table held one switch.
+ */
+function TakenOutSwitch(): ReactElement {
+  const { t } = useTranslation();
+  const [search, setSearch] = useSearchParams();
+  return (
+    <label className='flex shrink-0 items-center gap-2 text-sm'>
+      <Switch
+        size='sm'
+        checked={search.get('takenOut') === '1'}
+        onCheckedChange={(next: boolean) =>
+          setSearch(
+            (now) => {
+              const then = new URLSearchParams(now);
+              if (next) then.set('takenOut', '1');
+              else then.delete('takenOut');
+              return then;
+            },
+            { replace: true },
+          )
+        }
+      />
+      {t('agentResults.onlyTakenOut')}
+    </label>
   );
 }
 
@@ -594,7 +619,7 @@ export default function AgentResultsPage(): ReactElement {
     { label: t('navigation.agentSettings'), to: settings },
     { label: title },
   ]);
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const [reloadKey, setReloadKey] = useState(0);
   const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
   if (!capability)
@@ -608,9 +633,9 @@ export default function AgentResultsPage(): ReactElement {
         </PageContainer>
       </RouteChildPage>
     );
-  const tabs: readonly string[] = TABS[capability];
+  const tabs: readonly (keyof typeof TAB_ICONS)[] = TABS[capability];
   const asked = search.get('tab') ?? '';
-  const tab = tabs.includes(asked) ? asked : tabs[0];
+  const tab = tabs.find((one) => one === asked) ?? tabs[0];
   const rows = RESULT_ACTIONS[capability].flatMap((action) => {
     const row = stats.data?.data.find((one) => one.action === action);
     return row ? [row] : [];
@@ -662,42 +687,48 @@ export default function AgentResultsPage(): ReactElement {
               ))}
             </dl>
           )}
-          <Tabs
-            value={tab}
-            onValueChange={(next) =>
-              setSearch(
-                (current) => {
-                  const params = new URLSearchParams(current);
-                  params.set('tab', String(next));
-                  return params;
-                },
-                { replace: true },
-              )
-            }
-          >
-            {/* Several tabs scroll sideways on a narrow screen instead of widening the page. */}
-            <div className='overflow-x-auto'>
-              <TabsList variant='line' aria-label={title}>
-                {tabs.map((one) => (
-                  <TabsTrigger key={one} value={one}>
+          {/* The tabs drawn as the application's other views are (`tabLinkClassName`): links, the tab in the address,
+              so a tab is what Back returns to. What narrows the tab's list stands at the end of their line, and
+              wraps under them when there is no room. */}
+          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+            <nav aria-label={title} className='flex flex-wrap gap-1'>
+              {tabs.map((one) => {
+                const Icon = TAB_ICONS[one];
+                const counted = TAB_COUNTS[one];
+                const params = new URLSearchParams(search);
+                params.set('tab', one);
+                return (
+                  <Link
+                    key={one}
+                    replace
+                    aria-current={one === tab ? 'page' : undefined}
+                    className={tabLinkClassName('default', 'gap-2')}
+                    to={{ search: params.toString() }}
+                  >
+                    <Icon aria-hidden='true' className='size-4 shrink-0' />
                     {t(`agentResults.tabs.${one}`)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-            {/* Another key asks each list again when the page is refreshed. */}
-            <TabsContent value={tab} key={`${tab}:${reloadKey}`}>
-              {tab === 'groups' ? (
-                <Groups />
-              ) : tab === 'doubted' ? (
-                <Doubted />
-              ) : tab === 'changed' ? (
-                <Changed />
-              ) : (
-                <AgentRunsTable capability={RUNS[capability]} />
-              )}
-            </TabsContent>
-          </Tabs>
+                    {/* Counted again when the page is refreshed, as the lists are. */}
+                    {counted ? (
+                      <TabCount key={reloadKey} path={counted} />
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+            {tab === 'groups' ? <TakenOutSwitch /> : null}
+          </div>
+          {/* Another key asks each list again when the page is refreshed. */}
+          <div key={`${tab}:${reloadKey}`}>
+            {tab === 'groups' ? (
+              <Groups />
+            ) : tab === 'doubted' ? (
+              <Doubted />
+            ) : tab === 'changed' ? (
+              <Changed />
+            ) : (
+              <AgentRunsTable capability={RUNS[capability]} />
+            )}
+          </div>
         </div>
       </PageContainer>
     </RouteChildPage>

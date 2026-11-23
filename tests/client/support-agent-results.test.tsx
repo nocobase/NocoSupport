@@ -266,13 +266,27 @@ it('takes the look for the same problem apart: its figures, its groups with who 
 
   // The groups first: every ticket, a link to it, and who said so where a person did.
   const tabs = within(
-    screen.getByRole('tablist', { name: copy.capabilities.similar.title }),
+    screen.getByRole('navigation', { name: copy.capabilities.similar.title }),
   );
   expect(
     tabs
-      .getByRole('tab', { name: copy.tabs.groups })
-      .getAttribute('aria-selected'),
-  ).toBe('true');
+      .getByRole('link', { name: new RegExp(`^${copy.tabs.groups}`, 'u') })
+      .getAttribute('aria-current'),
+  ).toBe('page');
+  // The first two tabs say how many records they hold, each asked for by itself; the runs say none.
+  await waitFor(() =>
+    expect(
+      tabs.getByRole('link', {
+        name: new RegExp(`^${copy.tabs.groups}\\s*3$`, 'u'),
+      }),
+    ).toBeTruthy(),
+  );
+  expect(
+    tabs.getByRole('link', {
+      name: new RegExp(`^${copy.tabs.doubted}\\s*\\d+$`, 'u'),
+    }),
+  ).toBeTruthy();
+  expect(tabs.getByRole('link', { name: copy.tabs.runs })).toBeTruthy();
   expect(await screen.findByText('Export times out')).toBeTruthy();
   // The column is when the group last changed. Under it, which ticket the latest look to put one in ran on, and
   // that look's process opened as that ticket's, not the run that made the group. A group whose run is gone says
@@ -323,13 +337,9 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       .getByRole('link', { name: /Export keeps turning/u })
       .compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  expect(tabs.queryAllByRole('tab')).toHaveLength(3);
+  expect(tabs.queryAllByRole('link')).toHaveLength(3);
   // Nothing on the page is selected for anything, so its pager counts no selection.
   expect(screen.queryByText(/row\(s\) selected/u)).toBeNull();
-  // Over the table, how many groups there are at the left, the switch at the right.
-  expect(
-    screen.getByText(copy.groupCount_other.replace('{{count}}', '3')),
-  ).toBeTruthy();
 
   // A group with many tickets names the first five that stand in it and folds the rest, so one fault does not push
   // the other groups off the page; the ticket taken out is shown all the while, after the fold. Unfolding lists
@@ -358,13 +368,11 @@ it('takes the look for the same problem apart: its figures, its groups with who 
   );
   expect(await screen.findByText('Export times out')).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Headers garbled')).toBeNull());
-  // The count is of the groups asked for.
-  expect(
-    screen.getByText(copy.groupCount_other.replace('{{count}}', '2')),
-  ).toBeTruthy();
 
   // What it doubted, each with the other ticket, why, and the answer or that there is none yet.
-  await user.click(tabs.getByRole('tab', { name: copy.tabs.doubted }));
+  await user.click(
+    tabs.getByRole('link', { name: new RegExp(`^${copy.tabs.doubted}`, 'u') }),
+  );
   expect(await screen.findByText('Another file format.')).toBeTruthy();
   expect(
     screen.getByRole('link', { name: /Excel headers garbled/u }),
@@ -374,7 +382,7 @@ it('takes the look for the same problem apart: its figures, its groups with who 
   expect(asked(api, 'supportAgentAnswers', { action: 'maybeSame' })).toBe(true);
 
   // Its runs alone, with what a look did besides grouping.
-  await user.click(tabs.getByRole('tab', { name: copy.tabs.runs }));
+  await user.click(tabs.getByRole('link', { name: copy.tabs.runs }));
   expect(await screen.findByText(runs.leftGroup)).toBeTruthy();
   expect(
     screen.getByText(runs.doubted_one.replace('{{count}}', '1')),
@@ -404,7 +412,11 @@ it('takes triage apart: how much of what it set stayed, what a person changed, a
       status: 'rejected',
     }),
   ).toBe(true);
-  expect(screen.queryByRole('tab', { name: copy.tabs.groups })).toBeNull();
+  expect(
+    screen.queryByRole('link', {
+      name: new RegExp(`^${copy.tabs.groups}`, 'u'),
+    }),
+  ).toBeNull();
   cleanup();
 
   const direct = resultsApi();

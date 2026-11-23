@@ -1622,8 +1622,6 @@ const zhCN: AppResource = {
     changedBy: '改掉的人',
     set: '分诊设置的',
     onlyTakenOut: '只看有工单被移出的',
-    groupCount_one: '共 {{count}} 组',
-    groupCount_other: '共 {{count}} 组',
     tagGone: '标签已删除',
     states: {
       person: '由 {{name}} 确认归入',
