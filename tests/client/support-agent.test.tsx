@@ -137,6 +137,17 @@ function settingsApi(
             expired: 2,
             sent: 0,
           },
+          // What the look for the same problem was not sure of: people said three were the same problem and one
+          // was not, and two wait.
+          {
+            action: 'maybeSame',
+            pending: 2,
+            accepted: 3,
+            edited: 0,
+            rejected: 1,
+            expired: 0,
+            sent: 0,
+          },
         ],
       };
     if (call.path.startsWith('agents/models'))
@@ -415,6 +426,13 @@ it('shows what triage set by how much of it a person left alone, and what waits 
   // A draft is counted by what people decided of it; pending and overtaken ones are left out.
   expect(
     screen.getByText('50% · 2 accepted, 1 edited, 1 rejected'),
+  ).toBeTruthy();
+  // What the look doubted is counted by how people answered: the share that was the same problem after all tells
+  // how much a look that groups only what it is sure of leaves out.
+  expect(
+    screen.getByText(
+      '75% were the same problem · 4 answered, 3 the same problem, 1 not, 2 not answered yet',
+    ),
   ).toBeTruthy();
 });
 

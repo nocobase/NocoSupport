@@ -1009,6 +1009,100 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
   expect(screen.queryByRole('button', { name: copy.similarAgain })).toBeNull();
 });
 
+it('lists the tickets the look was not sure of, and tells the server what whoever handles the ticket says of each', async () => {
+  const maybeSame = {
+    runId: 'run-3',
+    reason: 'Both slow; the cause may differ.',
+    tickets: [
+      {
+        suggestionId: 'm-1',
+        id: 't-7',
+        number: 7,
+        title: 'Report will not download',
+        company: 'Acme',
+        sameCompany: false,
+        done: true,
+      },
+      {
+        suggestionId: 'm-2',
+        id: 't-9',
+        number: 9,
+        title: 'Export spins',
+        company: null,
+        sameCompany: false,
+        done: false,
+      },
+    ],
+  };
+  const looked = {
+    on: true,
+    pending: false,
+    at: '2026-11-21T08:00:00.000Z',
+    runId: 'run-3',
+    found: 0,
+  };
+  const api = apiFor({ maybeSame, similar: looked });
+  render(api);
+  // Leads, in no group: the card says what the look doubted and why, and not that nothing was found.
+  const list = await screen.findByRole('group', { name: copy.maybeSame });
+  expect(within(list).getByText(maybeSame.reason)).toBeTruthy();
+  expect(within(list).getByText('Report will not download')).toBeTruthy();
+  expect(within(list).getByText(copy.groupTicketDone)).toBeTruthy();
+  expect(screen.queryByText(copy.similarEmpty)).toBeNull();
+  const posted = (path: string) =>
+    api.mock.calls.some(
+      ([call]) => call.method === 'POST' && call.path === path,
+    );
+  const user = userEvent.setup();
+  await user.click(
+    within(list).getByRole('button', {
+      name: copy.maybeSameConfirmTicket.replace('{{number}}', '7'),
+    }),
+  );
+  await waitFor(() =>
+    expect(posted('tickets/t-1/agentMaybeSame/m-1/confirm')).toBe(true),
+  );
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('button', {
+          name: copy.maybeSameDismissTicket.replace('{{number}}', '9'),
+        })
+        .hasAttribute('disabled'),
+    ).toBe(false),
+  );
+  await user.click(
+    screen.getByRole('button', {
+      name: copy.maybeSameDismissTicket.replace('{{number}}', '9'),
+    }),
+  );
+  await waitFor(() =>
+    expect(posted('tickets/t-1/agentMaybeSame/m-2/dismiss')).toBe(true),
+  );
+  cleanup();
+
+  // Without the reason, for someone who may not see every ticket it speaks of, it says what kind of lead this is.
+  render(
+    apiFor({ maybeSame: { ...maybeSame, reason: null }, similar: looked }),
+  );
+  expect(
+    within(
+      await screen.findByRole('group', { name: copy.maybeSame }),
+    ).getByText(copy.maybeSameHint),
+  ).toBeTruthy();
+  cleanup();
+
+  // Someone who may not handle the ticket reads the leads and answers none; a look on its way holds the answers.
+  render(apiFor({ maybeSame, similar: looked }), { handle: false });
+  const read = await screen.findByRole('group', { name: copy.maybeSame });
+  expect(within(read).queryAllByRole('button')).toEqual([]);
+  cleanup();
+  render(apiFor({ maybeSame, similar: { ...looked, pending: true } }));
+  const held = await screen.findByRole('group', { name: copy.maybeSame });
+  for (const button of within(held).getAllByRole('button'))
+    expect(button.hasAttribute('disabled')).toBe(true);
+});
+
 it('offers to start the approval a customer’s request calls for, or to set it aside', async () => {
   const asked = {
     suggestionId: 'r-1',

@@ -98,6 +98,7 @@ interface ActionStats {
     | 'customerReply'
     | 'followUpReply'
     | 'linkTask'
+    | 'maybeSame'
     | 'requestApproval'
     | 'nextStep';
   readonly pending: number;
@@ -714,6 +715,27 @@ function Form({
                         total: decided,
                         held: row.accepted,
                         rejected: row.rejected,
+                      })}`
+                    ) : (
+                      t('agentSettings.noDecisions')
+                    )
+                  ) : row.action === 'maybeSame' ? (
+                    // What the look was not sure of, by how people answered: the share that was the same problem
+                    // after all says how much the look, which groups only what it is sure of, leaves out.
+                    decided || row.pending ? (
+                      `${
+                        decided
+                          ? `${t('agentSettings.doubtedRate', {
+                              percent: Math.round(
+                                (row.accepted / decided) * 100,
+                              ),
+                            })} · `
+                          : ''
+                      }${t('agentSettings.doubted', {
+                        total: decided,
+                        same: row.accepted,
+                        apart: row.rejected,
+                        pending: row.pending,
                       })}`
                     ) : (
                       t('agentSettings.noDecisions')

@@ -1001,6 +1001,14 @@ const zhCN: AppResource = {
         '确认后，本工单从这组同类工单里移出，其他几张仍然归在一起，以后也不会再把本工单归到这一组。',
     },
     groupFailed: '没有处理成功，请稍后重试。',
+    maybeSame: '可能相关',
+    maybeSameHint: '症状相似，但不确定是同一个问题',
+    maybeSameTickets: '可能相关的工单',
+    maybeSameConfirm: '是同类',
+    maybeSameConfirmTicket: '#{{number}} 是同类',
+    maybeSameDismiss: '不是同类',
+    maybeSameDismissTicket: '#{{number}} 不是同类',
+    maybeSameRefused: '这两张工单曾被人工从同一组里移出，没有归为同类。',
     draftUse: '放入编辑器',
     draftFailed: '草稿没有生成出来，可以再试一次。',
     draftStale: '客户又发了新消息，这份草稿已经过时。',
@@ -1163,6 +1171,9 @@ const zhCN: AppResource = {
     groupedRate: '保留率 {{percent}}%',
     grouped:
       '共归类 {{total}} 次，保留 {{held}} 次，被标为不是同类 {{rejected}} 次',
+    doubtedRate: '其中 {{percent}}% 是同类',
+    doubted:
+      '已判断 {{total}} 次，是同类 {{same}} 次，不是同类 {{apart}} 次，还有 {{pending}} 次没人判断',
     trust: {
       met: '数据已达标，可以让客户 Agent 直接发送。',
       notYet: '数据还没达标，暂时不能直接发送。',
@@ -1187,6 +1198,7 @@ const zhCN: AppResource = {
       customerReply: '客户 Agent 的回复',
       followUpReply: '跟进回复',
       linkTask: '找同类工单',
+      maybeSame: '可能相关的工单',
       requestApproval: '发起审批',
       nextStep: '下一步建议',
     },

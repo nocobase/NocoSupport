@@ -2485,6 +2485,7 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     unsure: {
       tickets: [await numberOf(thirdTicket)],
       reason: '都提到页面慢，但不清楚是不是同一个原因。',
+      theme: '页面加载慢',
     },
   });
   // Its process says so to whoever may see the tickets named: it grouped nothing, and what it doubted and why.
@@ -2505,6 +2506,116 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   });
   // Nothing was judged of it, so nothing counts.
   expect(await statsOf()).toEqual(parted);
+
+  // What it doubted is a lead on the ticket judged alone, for a person to answer: the other ticket shows nothing.
+  const doubtsOf = async () =>
+    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
+      (row: Body) => row.action === 'maybeSame',
+    );
+  expect(looked.maybeSame).toMatchObject({
+    runId: unsureRun.id,
+    reason: '都提到页面慢，但不清楚是不是同一个原因。',
+    tickets: [{ id: thirdTicket, done: true }],
+  });
+  expect((await insightsOf(agent, thirdTicket)).maybeSame).toBeNull();
+  const doubtsBefore = await doubtsOf();
+  expect(doubtsBefore.pending).toBeGreaterThan(0);
+  // Its owner says it is not the same problem: the lead goes, it counts as answered no, and it is remembered.
+  const dismiss = `/tickets/${fifthTicket}/agentMaybeSame/${looked.maybeSame.tickets[0].suggestionId}/dismiss`;
+  expect((await request(dismiss, { method: 'POST' })).status).toBe(401);
+  expect((await send(outsider, 'POST', dismiss)).status).toBe(403);
+  const dismissal = await send(agent, 'POST', dismiss);
+  expect(dismissal.status).toBe(200);
+  expect(dismissal.body.data).toEqual({ dismissed: true });
+  expect((await send(agent, 'POST', dismiss)).status).toBe(409);
+  expect((await insightsOf(agent, fifthTicket)).maybeSame).toBeNull();
+  const doubtsAfterNo = await doubtsOf();
+  expect(doubtsAfterNo).toMatchObject({
+    pending: doubtsBefore.pending - 1,
+    rejected: doubtsBefore.rejected + 1,
+    accepted: doubtsBefore.accepted,
+  });
+  // No later look names the two together again, however sure it is: a person said they are not one problem.
+  const looksOf = async (ticketId: string) =>
+    (await runsOf(app, ticketId)).filter(
+      (one) => one.capability === 'grouping' && one.status === 'succeeded',
+    );
+  const lookAgain = async (ticketId: string, answer: Body) => {
+    const before = (await looksOf(ticketId)).length;
+    await setAsideOtherRuns(app);
+    model.script = [{ text: JSON.stringify(answer) }];
+    expect(
+      (await send(agent, 'POST', `/tickets/${ticketId}/agentSimilar`)).body
+        .data,
+    ).toEqual({ queued: true });
+    await vi.waitFor(async () =>
+      expect((await looksOf(ticketId)).length).toBe(before + 1),
+    );
+    return JSON.parse(String((await looksOf(ticketId)).at(-1)!.result));
+  };
+  expect(
+    await lookAgain(fifthTicket, {
+      tickets: [await numberOf(thirdTicket)],
+      theme: '页面加载慢',
+      reason: '这次确定是同一个原因。',
+      confidence: 'certain',
+    }),
+  ).toEqual({ theme: null, tickets: 0, added: 0 });
+  expect((await insightsOf(agent, fifthTicket)).groups).toEqual([]);
+  expect((await insightsOf(agent, fifthTicket)).maybeSame).toBeNull();
+
+  // Another ticket the look is not sure of, and this time its owner says it is the same problem: the two are put
+  // together, in the group the other stands in, for everyone.
+  const sixth = await otherCompany(lead, `青禾医疗${worlds}`);
+  const sixthTicket = await ticketOf(sixth, '导出一直在转');
+  model.script = [
+    triageAnswer([]),
+    {
+      text: JSON.stringify({
+        tickets: [await numberOf(fourthTicket)],
+        theme: '导出转圈',
+        reason: '都是导出时一直转圈，但没有说报什么错。',
+        confidence: 'uncertain',
+      }),
+    },
+  ];
+  await service.drain(later(12));
+  const sixthView = await insightsOf(agent, sixthTicket);
+  expect(sixthView.groups).toEqual([]);
+  expect(sixthView.maybeSame).toMatchObject({
+    tickets: [{ id: fourthTicket }],
+  });
+  const lookStats = await statsOf();
+  const beforeYes = await doubtsOf();
+  const confirm = `/tickets/${sixthTicket}/agentMaybeSame/${sixthView.maybeSame.tickets[0].suggestionId}/confirm`;
+  expect((await request(confirm, { method: 'POST' })).status).toBe(401);
+  expect((await send(outsider, 'POST', confirm)).status).toBe(403);
+  const confirmation = await send(agent, 'POST', confirm);
+  expect(confirmation.status).toBe(200);
+  expect(confirmation.body.data).toEqual({ confirmed: true });
+  expect((await send(agent, 'POST', confirm)).status).toBe(409);
+  const afterYes = await insightsOf(agent, sixthTicket);
+  expect(afterYes.maybeSame).toBeNull();
+  expect(afterYes.groups).toMatchObject([{ others: 2 }]);
+  expect((await insightsOf(agent, fourthTicket)).groups).toMatchObject([
+    { others: 2 },
+  ]);
+  // Answered yes where it was asked, and no judgement of the look's own: what it grouped by itself counts as before.
+  expect(await doubtsOf()).toMatchObject({
+    pending: beforeYes.pending - 1,
+    accepted: beforeYes.accepted + 1,
+    rejected: beforeYes.rejected,
+  });
+  expect(await statsOf()).toEqual(lookStats);
+  // A person's word stands against a later look that reads the group and is sure of none of it.
+  expect(await lookAgain(sixthTicket, { tickets: [] })).toEqual({
+    theme: null,
+    tickets: 0,
+    added: 0,
+  });
+  expect((await insightsOf(agent, sixthTicket)).groups).toMatchObject([
+    { others: 2 },
+  ]);
 });
 
 test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({

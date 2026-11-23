@@ -14,10 +14,12 @@ import {
   markedAsAgents,
   queueInsight,
   queueReviews,
+  saidOf,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writeFollowUpOutcome,
   writeInsightOutcome,
+  writeMaybeSame,
   writeSimilarOutcome,
   writeReviewOutcome,
   writeNextSteps,
@@ -1065,10 +1067,17 @@ export class SupportAgentService {
       const skill = await skillOf('ticket-grouping');
       const subject = await similarSubject(this.root(), ticketId, new Date());
       const finish =
-        (found: FoundSimilar | null) => async (tx: DatabaseConnection) => {
-          // Only what it is sure of is a group. What it is not sure of is kept here, with the run, and shown to
-          // nobody as a grouping.
+        (answer: FoundSimilar | null) => async (tx: DatabaseConnection) => {
+          // Never against a person's word: a ticket someone said does not report the same problem as this one is
+          // not found to again, sure or not.
+          const { apart } = await saidOf(tx, ticketId);
+          const named = answer?.ticketIds.filter((one) => !apart.has(one));
+          const found =
+            answer && named?.length ? { ...answer, ticketIds: named } : null;
+          // Only what it is sure of is a group. What it is not sure of is a lead on this ticket alone, for a
+          // person to say whether it is the same problem, and is kept here, with the run.
           const sure = found?.confidence === 'certain' ? found : null;
+          const doubted = found && !sure ? found : null;
           // A look a person asked for says what it found now: where it read tickets of the group this one stands
           // in and is sure of none, the ticket leaves that group first, free to join whatever it did find. A look
           // made by itself when a ticket comes in takes nothing out.
@@ -1084,6 +1093,15 @@ export class SupportAgentService {
           const written = sure
             ? await writeSimilarOutcome(tx, id, ticketId, sure, new Date())
             : null;
+          // Every look says anew what it doubts: with none, what an earlier look left unanswered goes.
+          await writeMaybeSame(
+            tx,
+            id,
+            ticketId,
+            doubted?.ticketIds ?? [],
+            doubted?.reason ?? '',
+            new Date(),
+          );
           const numberOf = new Map(
             subject?.candidates.map((one) => [one.id, one.number]),
           );
@@ -1098,14 +1116,16 @@ export class SupportAgentService {
               added: written?.added ?? 0,
               // It no longer found the group the ticket stood in, and took the ticket out of it.
               ...(left ? { left: true } : {}),
-              ...(found && !sure
+              ...(doubted
                 ? {
                     unsure: {
-                      tickets: found.ticketIds.flatMap((one) => {
+                      tickets: doubted.ticketIds.flatMap((one) => {
                         const number = numberOf.get(one);
                         return number === undefined ? [] : [number];
                       }),
-                      reason: found.reason,
+                      reason: doubted.reason,
+                      // What the problem would be called, for the group a person makes by saying it is the same.
+                      theme: doubted.theme,
                     },
                   }
                 : {}),

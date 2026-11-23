@@ -47,6 +47,8 @@ export const AGENT_ACTIONS = [
   'setPriority',
   // After triage's two, which it follows on every new ticket: the acceptance figures list them in this order.
   'linkTask',
+  // Beside it: what the same look was not sure of, which a person says is the same problem or is not.
+  'maybeSame',
   'draftReply',
   'customerReply',
   'followUpReply',
@@ -956,7 +958,11 @@ export async function queueSimilar(
   return true;
 }
 
-/** A ticket's place in a group, while it stands: `pending` as found, or `accepted` from when a card could link a task. */
+/**
+ * A ticket's place in a group, while it stands: `pending` as the look found it, or `accepted` where a person put it
+ * there, by saying a ticket the look was not sure of does report the same problem (or, before, by linking a task
+ * from the card). The figures of how often the look was right count only what the look itself placed.
+ */
 export const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
 
 /**
@@ -991,6 +997,8 @@ export async function writeSimilarOutcome(
     readonly confidence: GroupingConfidence;
   },
   now: Date,
+  /** The person whose word it is, where the look itself was not sure: the places made are theirs, not the look's. */
+  personId?: string,
 ): Promise<{ readonly groupId: string; readonly added: number } | null> {
   if (found.confidence !== 'certain') return null;
   const ids = [...new Set([ticketId, ...found.ticketIds])];
@@ -1060,7 +1068,13 @@ export async function writeSimilarOutcome(
         action: 'linkTask' satisfies AgentAction,
         value: groupId,
         reason: found.reason,
-        status: 'pending' satisfies SuggestionStatus,
+        ...(personId
+          ? {
+              status: 'accepted' satisfies SuggestionStatus,
+              decidedById: personId,
+              decidedAt: now,
+            }
+          : { status: 'pending' satisfies SuggestionStatus }),
         createdAt: now,
       })
       .execute();
@@ -1078,6 +1092,8 @@ export async function writeSimilarOutcome(
  * It is the look correcting itself, not a person's word: the ticket's place is deleted rather than marked taken out,
  * so it counts as no rejection and a later look may put it back. The others stay together; one left alone, with
  * nobody taken out of the group to remember, goes with its group, which reports nothing in common any more.
+ *
+ * Never against a person's word: a ticket stays with one a person said reports the same problem as it does.
  */
 export async function leaveUnfoundGroup(
   connection: DatabaseConnection,
@@ -1107,6 +1123,9 @@ export async function leaveUnfoundGroup(
   if (!standing.some((row) => read.has(str(row.ticketId)))) return false;
   const sure = new Set(found);
   if (standing.some((row) => sure.has(str(row.ticketId)))) return false;
+  // A person said one of them reports the same problem as this ticket: a look that doubts it does not undo that.
+  const { same } = await saidOf(connection, ticketId);
+  if (standing.some((row) => same.has(str(row.ticketId)))) return false;
   const alone = standing.length <= 1 && standing.length === rest.length;
   await connection.query
     .deleteFrom('supportAgentSuggestions')
@@ -1121,6 +1140,92 @@ export async function leaveUnfoundGroup(
       .where('id', '=', groupId)
       .execute();
   return true;
+}
+
+/**
+ * What people have said of this ticket and others the look was not sure of, whichever of the two the look was on:
+ * `same` are the tickets said to report the same problem, `apart` those said not to.
+ */
+export async function saidOf(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<{ readonly same: Set<string>; readonly apart: Set<string> }> {
+  const rows = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['ticketId', 'value', 'status'])
+    .where('action', '=', 'maybeSame' satisfies AgentAction)
+    .where('status', 'in', ['accepted', 'rejected'])
+    .where((eb) =>
+      eb.or([eb('ticketId', '=', ticketId), eb('value', '=', ticketId)]),
+    )
+    .execute();
+  const same = new Set<string>();
+  const apart = new Set<string>();
+  for (const row of rows) {
+    const other =
+      str(row.ticketId) === ticketId ? str(row.value) : str(row.ticketId);
+    (row.status === 'accepted' ? same : apart).add(other);
+  }
+  return { same, apart };
+}
+
+/**
+ * Records the tickets a look was not sure report the same problem as the one judged, inside the caller's
+ * transaction: one `maybeSame` suggestion each (`value` the other ticket), `pending` until a person says it is the
+ * same problem (`accepted`, which puts the two together) or is not (`rejected`, which is remembered). They are shown
+ * on the ticket judged alone, as leads: no group is made of them, so nobody else is asked to read anything.
+ *
+ * Each look says anew what it doubts: what an earlier one left unanswered goes first, whatever this one found. A
+ * ticket a person already answered for is not asked about again, and neither is one standing in the judged ticket's
+ * own group. Answers how many were recorded.
+ */
+export async function writeMaybeSame(
+  connection: DatabaseConnection,
+  runId: string,
+  ticketId: string,
+  ticketIds: readonly string[],
+  reason: string,
+  now: Date,
+): Promise<number> {
+  await connection.query
+    .deleteFrom('supportAgentSuggestions')
+    .where('action', '=', 'maybeSame' satisfies AgentAction)
+    .where('ticketId', '=', ticketId)
+    .where('status', '=', 'pending' satisfies SuggestionStatus)
+    .execute();
+  const others = [...new Set(ticketIds)].filter((id) => id !== ticketId);
+  if (!others.length) return 0;
+  const { same, apart } = await saidOf(connection, ticketId);
+  const places = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['ticketId', 'value'])
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('ticketId', 'in', [ticketId, ...others])
+    .where('status', 'in', IN_GROUP)
+    .execute();
+  const groupOf = new Map(
+    places.map((row) => [str(row.ticketId), str(row.value)]),
+  );
+  const own = groupOf.get(ticketId);
+  const asked = others.filter(
+    (id) =>
+      !same.has(id) && !apart.has(id) && !(own && groupOf.get(id) === own),
+  );
+  for (const other of asked)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: sortableId(),
+        runId,
+        ticketId,
+        action: 'maybeSame' satisfies AgentAction,
+        value: other,
+        reason,
+        status: 'pending' satisfies SuggestionStatus,
+        createdAt: now,
+      })
+      .execute();
+  return asked.length;
 }
 
 /**

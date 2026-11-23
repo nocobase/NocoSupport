@@ -38,6 +38,7 @@ import { RelativeTime } from '../../relative-time.js';
 import { useTicketFormat } from '../format.js';
 
 import type { Named } from '../../types.js';
+import { reasonOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
 import { AgentSource, AgentStateMeta } from './agent-source.js';
 import { SideCard } from '../../tasks/side-card.js';
@@ -46,6 +47,8 @@ import {
   GroupCard,
   GroupFound,
   type GroupTicket,
+  type MaybeSame,
+  MaybeSameList,
 } from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import { NextSteps, type NextStepView } from './next-steps.js';
@@ -107,6 +110,8 @@ interface Insights {
   } | null;
   /** The other tickets found to report the same problem as this one, with the tasks they are linked to. */
   readonly groups: readonly Group[];
+  /** Tickets the last look was not sure of. Absent from an older server. */
+  readonly maybeSame?: MaybeSame | null;
   /** The look for those tickets: whether it is on, on its way, and what the last one found. Absent from an older server. */
   readonly similar?: {
     readonly on: boolean;
@@ -364,6 +369,9 @@ export function TicketAssistantPanel({
   if (!insights) return null;
   const handedOver = Boolean(insights.customerReply?.handoff);
   const groups = insights.groups ?? [];
+  const maybeSame = insights.maybeSame?.tickets.length
+    ? insights.maybeSame
+    : null;
   const asked = insights.request ?? null;
   const sentReply = insights.customerReply?.sent
     ? insights.customerReply
@@ -448,6 +456,32 @@ export function TicketAssistantPanel({
       });
     } catch {
       toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
+    } finally {
+      setGrouping(undefined);
+      reload();
+    }
+  };
+  // Said of a ticket the look was not sure of: the same problem, which puts the two together for everyone, or not,
+  // which is remembered. Either way the lead is answered and leaves the list.
+  const answerMaybeSame = async (
+    suggestionId: string,
+    answer: 'confirm' | 'dismiss',
+  ): Promise<void> => {
+    setGrouping(suggestionId);
+    try {
+      await api.request({
+        path: `${path}/agentMaybeSame/${encodeURIComponent(suggestionId)}/${answer}`,
+        method: 'POST',
+      });
+    } catch (error) {
+      toaster.show({
+        type: 'error',
+        title: t(
+          answer === 'confirm' && reasonOf(error) === 'GROUP_REFUSED'
+            ? 'ticketAgent.maybeSameRefused'
+            : 'ticketAgent.groupFailed',
+        ),
+      });
     } finally {
       setGrouping(undefined);
       reload();
@@ -871,7 +905,7 @@ export function TicketAssistantPanel({
         a card of the column in its own right, after the assistant's, read from what the assistant read. It stands
         while the look is on even with nothing found, as the ticket's tasks do with none linked: that is where to
         ask for a look, and where it says that one found nothing. */}
-      {groups.length || insights.similar?.on ? (
+      {groups.length || maybeSame || insights.similar?.on ? (
         <SideCard
           title={t('ticketAgent.sections.similar')}
           framed={false}
@@ -917,8 +951,9 @@ export function TicketAssistantPanel({
             </>
           }
         >
-          {/* Nothing found, or not looked for yet: said, or the card would seem empty by mistake. */}
-          {groups.length ? null : (
+          {/* Nothing found, or not looked for yet: said, or the card would seem empty by mistake. What the look was
+              not sure of speaks for itself. */}
+          {groups.length || maybeSame ? null : (
             <p role='status' className='text-sm text-muted-foreground'>
               {t(
                 insights.similar?.pending
@@ -944,6 +979,21 @@ export function TicketAssistantPanel({
               showSource={groups.length > 1}
             />
           ))}
+          {maybeSame ? (
+            <MaybeSameList
+              maybe={maybeSame}
+              canDecide={ticket.can.handle}
+              busy={
+                grouping !== undefined || Boolean(insights.similar?.pending)
+              }
+              onConfirm={(one) =>
+                void answerMaybeSame(one.suggestionId, 'confirm')
+              }
+              onDismiss={(one) =>
+                void answerMaybeSame(one.suggestionId, 'dismiss')
+              }
+            />
+          ) : null}
         </SideCard>
       ) : null}
     </>

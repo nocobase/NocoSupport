@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { XIcon } from 'lucide-react';
+import { CheckIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { cn } from 'cn';
@@ -56,6 +56,145 @@ export interface Group {
   readonly own?: GroupTicket;
   /** Absent from an older server. */
   readonly tickets?: readonly GroupTicket[];
+}
+
+/**
+ * Tickets the last look was not sure report the same problem as this one (`agentInsights.maybeSame`), those the
+ * viewer may see.
+ */
+export interface MaybeSame {
+  readonly runId: string;
+  /** Why the look was not sure; null unless the viewer may see every ticket it speaks of. */
+  readonly reason: string | null;
+  readonly tickets: readonly (GroupTicket & {
+    readonly suggestionId: string;
+  })[];
+}
+
+/**
+ * The tickets a look was not sure report the same problem as this one: leads, under the group if there is one. They
+ * are in no group, shown on this ticket alone, and ask for nothing; whoever opens one and knows says so from its
+ * row, which either puts the two together for everyone or is remembered so the two are not named together again.
+ * Neither is asked twice: saying it is the same problem can be undone from the group, and the other only takes a
+ * lead away.
+ */
+export function MaybeSameList({
+  maybe,
+  canDecide,
+  busy,
+  onConfirm,
+  onDismiss,
+}: {
+  readonly maybe: MaybeSame;
+  readonly canDecide: boolean;
+  readonly busy: boolean;
+  readonly onConfirm: (ticket: MaybeSame['tickets'][number]) => void;
+  readonly onDismiss: (ticket: MaybeSame['tickets'][number]) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      role='group'
+      aria-label={t('ticketAgent.maybeSame')}
+      className='flex flex-col gap-1 text-sm'
+    >
+      <div className='flex flex-col gap-1'>
+        <p className='font-medium'>{t('ticketAgent.maybeSame')}</p>
+        <p className='text-xs break-words text-muted-foreground'>
+          {maybe.reason ?? t('ticketAgent.maybeSameHint')}
+        </p>
+      </div>
+      <ul
+        aria-label={t('ticketAgent.maybeSameTickets')}
+        className='-mb-1.5 flex flex-col gap-0.5'
+      >
+        {maybe.tickets.map((ticket) => (
+          <li
+            key={ticket.suggestionId}
+            className='relative -mx-2 flex items-start gap-1 rounded-md px-2 py-1.5 transition-colors hover:bg-hover has-focus-visible:bg-hover'
+          >
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+              <span className='flex items-baseline gap-1.5'>
+                <span className='shrink-0 text-muted-foreground tabular-nums'>
+                  #{ticket.number}
+                </span>
+                <RecordLink
+                  to={allTicketsLink(ticket)}
+                  className='block min-w-0 truncate font-normal after:absolute after:inset-0 hover:no-underline'
+                >
+                  {ticket.title}
+                </RecordLink>
+              </span>
+              {ticket.company || ticket.sameCompany || ticket.done ? (
+                <span className='flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground'>
+                  {ticket.company ? (
+                    <span className='min-w-0 truncate'>{ticket.company}</span>
+                  ) : null}
+                  {ticket.sameCompany ? (
+                    <span className='shrink-0'>
+                      {t('ticketAgent.groupSameCompany')}
+                    </span>
+                  ) : null}
+                  {ticket.done ? (
+                    <span className='shrink-0'>
+                      {t('ticketAgent.groupTicketDone')}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </div>
+            {canDecide ? (
+              // Over the link that fills the row; the marks alone do not say what they do, so the words come up.
+              <span className='relative z-10 -mr-1 flex shrink-0'>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        className='text-muted-foreground'
+                        variant='ghost'
+                        size='icon-xs'
+                        disabled={busy}
+                        aria-label={t('ticketAgent.maybeSameConfirmTicket', {
+                          number: ticket.number,
+                        })}
+                        onClick={() => onConfirm(ticket)}
+                      />
+                    }
+                  >
+                    <CheckIcon aria-hidden />
+                  </TooltipTrigger>
+                  <TooltipContent side='left'>
+                    {t('ticketAgent.maybeSameConfirm')}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        className='text-muted-foreground'
+                        variant='ghost'
+                        size='icon-xs'
+                        disabled={busy}
+                        aria-label={t('ticketAgent.maybeSameDismissTicket', {
+                          number: ticket.number,
+                        })}
+                        onClick={() => onDismiss(ticket)}
+                      />
+                    }
+                  >
+                    <XIcon aria-hidden />
+                  </TooltipTrigger>
+                  <TooltipContent side='left'>
+                    {t('ticketAgent.maybeSameDismiss')}
+                  </TooltipContent>
+                </Tooltip>
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /**

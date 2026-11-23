@@ -53,6 +53,7 @@ import {
   REPLY_ACTIONS,
   SUGGESTION_STATUSES,
   type SuggestionStatus,
+  writeSimilarOutcome,
 } from '../../support/agent-runs.js';
 import {
   AGENT_SETTINGS,
@@ -446,6 +447,30 @@ const Insights = z
         description:
           'The other tickets found to report the same problem as this one, each with the tasks it is linked to. Any of them can be taken out with `agentGroups/:suggestionId/exclude`, and this ticket with `agentGroups/:suggestionId/leave`.',
       }),
+    maybeSame: z
+      .object({
+        runId: z.string().meta({ description: 'The look that doubted.' }),
+        reason: z.string().nullable().meta({
+          description:
+            'Why the look was not sure, which speaks of every ticket it doubted: null unless the viewer may see them all.',
+        }),
+        tickets: z.array(
+          z.object({
+            suggestionId: z.string(),
+            id: z.string(),
+            number: z.number(),
+            title: z.string(),
+            company: z.string().nullable(),
+            sameCompany: z.boolean(),
+            done: z.boolean(),
+          }),
+        ),
+      })
+      .nullable()
+      .meta({
+        description:
+          'Tickets the last look was not sure report the same problem as this one, those the viewer may see: leads shown on this ticket alone, in no group. A person answers each with `agentMaybeSame/:suggestionId/confirm`, which puts the two together, or `agentMaybeSame/:suggestionId/dismiss`, which is remembered. Null when there is none.',
+      }),
     similar: z
       .object({
         on: z.boolean(),
@@ -639,6 +664,84 @@ export function agentRunRoutes(
         })),
       };
     });
+  };
+
+  /**
+   * The tickets the last look was not sure report the same problem as this one, those this person may open: a
+   * ticket's existence is no more theirs to learn here than anywhere, and the reason speaks of them all, so it is
+   * given only to someone who may see them all. One standing in this ticket's group by now is no longer in doubt.
+   */
+  const maybeSameOf = async (
+    c: Context<SupportEnv>,
+    ticket: Record<string, unknown>,
+  ) => {
+    const ticketId = str(ticket.id);
+    const rows = await root()
+      .query.selectFrom('supportAgentSuggestions')
+      .select(['id', 'runId', 'value', 'reason'])
+      .where('ticketId', '=', ticketId)
+      .where('action', '=', 'maybeSame')
+      .where('status', '=', 'pending')
+      .orderBy('id')
+      .execute();
+    if (!rows.length) return null;
+    const places = await root()
+      .query.selectFrom('supportAgentSuggestions')
+      .select(['ticketId', 'value'])
+      .where('action', '=', 'linkTask')
+      .where('status', 'in', [...IN_GROUP])
+      .where('ticketId', 'in', [ticketId, ...rows.map((row) => str(row.value))])
+      .execute();
+    const groupOf = new Map(
+      places.map((row) => [str(row.ticketId), str(row.value)]),
+    );
+    const own = groupOf.get(ticketId);
+    const doubted = rows.filter(
+      (row) => !(own && groupOf.get(str(row.value)) === own),
+    );
+    if (!doubted.length) return null;
+    const policy = await ticketPolicy(c.get('authz'), 'view');
+    if (!policy) return null;
+    const seen = (
+      (await root()
+        .repository('tickets')
+        .withPolicy(policy)
+        .findMany({
+          filter: (f) =>
+            f.or(doubted.map((row) => f.string('id').eq(str(row.value)))),
+        })) as readonly Record<string, unknown>[]
+    ).filter((one) => !one.mergedIntoId);
+    if (!seen.length) return null;
+    const visible = new Map(seen.map((one) => [str(one.id), one]));
+    const companies = await byIds(
+      root(),
+      'companies',
+      ['id', 'name'],
+      seen.map((one) => one.companyId).filter(Boolean),
+    );
+    const shown = doubted.flatMap((row) => {
+      const one = visible.get(str(row.value));
+      return one ? [{ row, one }] : [];
+    });
+    return {
+      runId: str(shown[0].row.runId),
+      reason:
+        shown.length === doubted.length
+          ? str(shown[0].row.reason) || null
+          : null,
+      tickets: shown
+        .map(({ row, one }) => ({
+          suggestionId: str(row.id),
+          id: str(one.id),
+          number: Number(one.number),
+          title: str(one.title),
+          company: str(companies.get(str(one.companyId))?.name) || null,
+          sameCompany:
+            Boolean(one.companyId) && one.companyId === ticket.companyId,
+          done: one.status === 'done',
+        }))
+        .sort((a, b) => a.number - b.number),
+    };
   };
 
   /** The ticket a staff member may see, or not found: its existence is no more theirs to learn than its content. */
@@ -867,7 +970,7 @@ export function agentRunRoutes(
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
-      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. The look for the same problem (\`linkTask\`) is counted by what it judged, not by ticket: a group of n tickets is n - 1 judgements, the first ticket having been put with nothing. None is accepted by a click and none is pending: one counts as rejected for each ticket a person took out of the group, and the rest as accepted, as what triage set counts as kept until a person changes it. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Per action: how many suggestions stand at each status. Expired ones were overtaken before anyone decided, so the rate of acceptance is accepted over accepted, edited and rejected. The look for the same problem (\`linkTask\`) is counted by what it judged, not by ticket: a group of n tickets is n - 1 judgements, the first ticket having been put with nothing. None is accepted by a click and none is pending: one counts as rejected for each ticket a person took out of the group, and the rest as accepted, as what triage set counts as kept until a person changes it; a ticket a person put in a group is not counted there. What the look was not sure of (\`maybeSame\`) is counted by how people answered it: accepted where they said it is the same problem, rejected where they said it is not, pending while nobody has. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(
           z.array(
@@ -919,7 +1022,9 @@ export function agentRunRoutes(
         const id = str(place.groupId);
         const group = groups.get(id) ?? { standing: 0, takenOut: 0 };
         if (place.status === 'rejected') group.takenOut += 1;
-        else group.standing += 1;
+        // A place a person made, by saying a ticket the look doubted is the same problem, is no judgement of the
+        // look's: it is counted where it was answered, under `maybeSame`.
+        else if (place.status === 'pending') group.standing += 1;
         groups.set(id, group);
       }
       const grouped = data.find((row) => row.action === 'linkTask');
@@ -1342,6 +1447,7 @@ export function agentRunRoutes(
             .executeTakeFirst()
         : undefined;
       const groups = await groupsOf(c, ticket);
+      const maybeSame = await maybeSameOf(c, ticket);
       // The look for the same problem: whether one is on its way, and what the last one found.
       const looks = await root()
         .query.selectFrom('supportAgentRuns')
@@ -1431,6 +1537,7 @@ export function agentRunRoutes(
               : { ...shownReply, ...source(shownReply.runId) },
           // A finished ticket keeps them: how the others were solved is as much use after as before.
           groups: groups.map((group) => ({ ...group, ...source(group.runId) })),
+          maybeSame,
           similar: {
             on: values.enabled && values.grouping !== 'off',
             pending: looks.some(
@@ -2633,6 +2740,179 @@ export function agentRunRoutes(
         });
       });
       return c.json({ data: { left: true } });
+    },
+  );
+
+  const maybeSameDecided = () =>
+    new ApiError({
+      status: 'ABORTED',
+      reason: 'SUGGESTION_DECIDED',
+      domain: SUPPORT_DOMAIN,
+      message: 'That ticket is no longer in doubt.',
+    });
+
+  routes.post(
+    '/tickets/:ticketId/agentMaybeSame/:suggestionId/confirm',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Say a ticket the look doubted reports the same problem',
+      operationId: 'confirmTicketAgentMaybeSame',
+      description:
+        'A look was not sure the ticket `suggestionId` names reports the same problem as this one, and a person says it does: the two are put together, in the group either stands in already or a new one, for everyone who may see them. It is a person’s word, so a later look that doubts it again does not take either out, and it counts as the doubt answered yes in the figures. Requires `support.tickets` `handle` on this ticket and `view` on the other.',
+      responses: {
+        '200': dataResponse(z.object({ confirmed: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+        '409': apiErrorResponse(
+          409,
+          'Already answered, or overtaken by a later look (`SUGGESTION_DECIDED`); or a person took one of the two out of the other’s group, which stands (`GROUP_REFUSED`).',
+        ),
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      const policy = await ticketPolicy(c.get('authz'), 'view');
+      if (!policy) throw ticketNotFound(ticketId);
+      await database.transaction(async (tx) => {
+        const doubt = await tx.query
+          .selectFrom('supportAgentSuggestions')
+          .select(['runId', 'value', 'reason', 'status'])
+          .where('id', '=', suggestionId)
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'maybeSame')
+          .executeTakeFirst();
+        if (!doubt) throw ticketNotFound(ticketId);
+        if (doubt.status !== 'pending') throw maybeSameDecided();
+        const otherId = str(doubt.value);
+        // Only a ticket this person may open: its existence is not learnt, or acted on, from here.
+        const [other] = (await tx
+          .repository('tickets')
+          .withPolicy(policy)
+          .findMany({
+            filter: (f) => f.string('id').eq(otherId),
+          })) as readonly Record<string, unknown>[];
+        if (!other || other.mergedIntoId) throw ticketNotFound(ticketId);
+        const run = await tx.query
+          .selectFrom('supportAgentRuns')
+          .select('result')
+          .where('id', '=', str(doubt.runId))
+          .executeTakeFirst();
+        const theme = str(
+          (
+            agentRunResult(run?.result)?.unsure as
+              { theme?: unknown } | undefined
+          )?.theme,
+        );
+        const now = new Date();
+        const written = await writeSimilarOutcome(
+          tx,
+          str(doubt.runId),
+          ticketId,
+          {
+            // The look's name for the problem; an older run kept none, and the other ticket's title stands in.
+            theme: theme || str(other.title),
+            reason: str(doubt.reason),
+            ticketIds: [otherId],
+            confidence: 'certain',
+          },
+          now,
+          me,
+        );
+        if (!written) {
+          // Nothing to write when the two stand together by now. Otherwise a person parted them, and that stands.
+          const places = await tx.query
+            .selectFrom('supportAgentSuggestions')
+            .select(['ticketId', 'value'])
+            .where('action', '=', 'linkTask')
+            .where('status', 'in', [...IN_GROUP])
+            .where('ticketId', 'in', [ticketId, otherId])
+            .execute();
+          const together =
+            places.length === 2 && places[0].value === places[1].value;
+          if (!together)
+            throw new ApiError({
+              status: 'ABORTED',
+              reason: 'GROUP_REFUSED',
+              domain: SUPPORT_DOMAIN,
+              message:
+                'One of these tickets was taken out of the other’s group by a person.',
+            });
+        }
+        await tx.query
+          .updateTable('supportAgentSuggestions')
+          .set({
+            status: 'accepted' satisfies SuggestionStatus,
+            decidedById: me,
+            decidedAt: now,
+          })
+          .where('id', '=', suggestionId)
+          .execute();
+      });
+      return c.json({ data: { confirmed: true } });
+    },
+  );
+
+  routes.post(
+    '/tickets/:ticketId/agentMaybeSame/:suggestionId/dismiss',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Say a ticket the look doubted does not report the same problem',
+      operationId: 'dismissTicketAgentMaybeSame',
+      description:
+        'A look was not sure the ticket `suggestionId` names reports the same problem as this one, and a person says it does not. It is remembered: no later look, on either ticket, names the two together again, sure or not. It counts as the doubt answered no in the figures. Requires `support.tickets` `handle` on this ticket.',
+      responses: {
+        '200': dataResponse(z.object({ dismissed: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+        '409': apiErrorResponse(
+          409,
+          'Already answered, or overtaken by a later look (`SUGGESTION_DECIDED`).',
+        ),
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
+    async (c) => {
+      const { ticketId, suggestionId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const me = userIdOf(c);
+      await database.transaction(async (tx) => {
+        const result = await tx.query
+          .updateTable('supportAgentSuggestions')
+          .set({
+            status: 'rejected' satisfies SuggestionStatus,
+            decidedById: me,
+            decidedAt: new Date(),
+          })
+          .where('id', '=', suggestionId)
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'maybeSame')
+          .where('status', '=', 'pending')
+          .execute();
+        if (result.updatedCount === 1) return;
+        const doubt = await tx.query
+          .selectFrom('supportAgentSuggestions')
+          .select('id')
+          .where('id', '=', suggestionId)
+          .where('ticketId', '=', ticketId)
+          .where('action', '=', 'maybeSame')
+          .executeTakeFirst();
+        if (!doubt) throw ticketNotFound(ticketId);
+        throw maybeSameDecided();
+      });
+      return c.json({ data: { dismissed: true } });
     },
   );
 

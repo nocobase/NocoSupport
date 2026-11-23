@@ -1048,6 +1048,15 @@ const enUS = {
         'It is taken out of this group, the other tickets stay together, and it will not be put back in this group.',
     },
     groupFailed: 'It did not go through. Try again shortly.',
+    maybeSame: 'Possibly related',
+    maybeSameHint: 'Similar symptoms, not surely the same problem',
+    maybeSameTickets: 'Possibly related tickets',
+    maybeSameConfirm: 'Same problem',
+    maybeSameConfirmTicket: '#{{number}} is the same problem',
+    maybeSameDismiss: 'Not the same problem',
+    maybeSameDismissTicket: '#{{number}} is not the same problem',
+    maybeSameRefused:
+      'A person took one of these tickets out of the other’s group, so they were not put together.',
     draftUse: 'Put in the editor',
     draftFailed: 'The draft could not be written. You can try again.',
     draftStale: 'The customer has written since, so this draft is out of date.',
@@ -1231,6 +1240,9 @@ const enUS = {
     groupedRate: '{{percent}}% kept',
     grouped:
       '{{total}} grouped, {{held}} kept, {{rejected}} marked not the same problem',
+    doubtedRate: '{{percent}}% were the same problem',
+    doubted:
+      '{{total}} answered, {{same}} the same problem, {{apart}} not, {{pending}} not answered yet',
     trust: {
       met: 'The figures are there: the customer agent may send directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
@@ -1257,6 +1269,7 @@ const enUS = {
       customerReply: 'Customer agent reply',
       followUpReply: 'Follow-up reply',
       linkTask: 'Same-problem grouping',
+      maybeSame: 'Possibly related tickets',
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
     },
