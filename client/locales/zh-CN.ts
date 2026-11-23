@@ -1008,8 +1008,7 @@ const zhCN: AppResource = {
     maybeSameDismissTicket: '#{{number}} 不是同类',
     maybeSameConfirmAsk: {
       title: '#{{number}} 和本工单是同类工单？',
-      description:
-        '确认后，两张工单会归为同一组，在各自的同类工单里显示对方，能看到它们的人都会看到。',
+      description: '确认后，两张工单会归为同一组，在各自的同类工单里显示对方。',
       confirm: '归为同类',
     },
     maybeSameDismissAsk: {
