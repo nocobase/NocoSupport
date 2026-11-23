@@ -424,33 +424,41 @@ function RefView({
       ? t(`agentProcess.refTypes.${reference.type}`)
       : reference.type;
   const body = reference.excerpt ?? reference.content;
+  const name = (
+    <>
+      <span className='text-muted-foreground'>
+        {/* A ticket is named by its number alone, as it is everywhere else; a task's number says its kind, so the two
+            are told apart where a step read both. */}
+        {reference.type === 'ticket' && reference.number !== undefined
+          ? `#${reference.number}`
+          : `${kind}${reference.number !== undefined ? ` #${reference.number}` : ''}`}
+      </span>{' '}
+      {reference.title ?? (body ? firstLine(body) : t('agentProcess.untitled'))}
+    </>
+  );
+  // Only what was read with words of its own opens: a ticket or a task named by its number and title has nothing
+  // under it, and an arrow that opens nothing reads as something broken.
+  if (!body) return <p className='text-xs break-words'>{name}</p>;
   return (
     <details className='group text-xs'>
       <summary className='cursor-pointer break-words select-none hover:text-primary'>
-        <span className='text-muted-foreground'>
-          {kind}
-          {reference.number !== undefined ? ` #${reference.number}` : ''}
-        </span>{' '}
-        {reference.title ??
-          (body ? firstLine(body) : t('agentProcess.untitled'))}
+        {name}
       </summary>
-      {body ? (
-        <div className='mt-1 flex flex-col gap-1 rounded-md bg-muted p-2'>
-          <p className='break-words whitespace-pre-wrap'>{body}</p>
-          {reference.excerptTruncated ? (
-            <p className='text-muted-foreground'>
-              {t('agentProcess.excerptTruncated')}
-            </p>
-          ) : null}
-          {reference.contentTruncated ? (
-            <p className='text-muted-foreground'>
-              {t('agentProcess.contentTruncated', {
-                count: reference.readCharacters ?? body.length,
-              })}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <div className='mt-1 flex flex-col gap-1 rounded-md bg-muted p-2'>
+        <p className='break-words whitespace-pre-wrap'>{body}</p>
+        {reference.excerptTruncated ? (
+          <p className='text-muted-foreground'>
+            {t('agentProcess.excerptTruncated')}
+          </p>
+        ) : null}
+        {reference.contentTruncated ? (
+          <p className='text-muted-foreground'>
+            {t('agentProcess.contentTruncated', {
+              count: reference.readCharacters ?? body.length,
+            })}
+          </p>
+        ) : null}
+      </div>
     </details>
   );
 }

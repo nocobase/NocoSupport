@@ -180,6 +180,14 @@ it('opens how an output came about from its source, in one click, with every ste
   ).toEqual(['1.', '2.', '3.', '4.']);
   expect(within(drawer).getByText('Searched for “upload limit”')).toBeTruthy();
   expect(within(drawer).getByText('Upload limits')).toBeTruthy();
+  // What was read with words of its own opens to them; a ticket named by its title alone has nothing to open, so it
+  // is a plain line and not a disclosure that opens nothing.
+  expect(
+    within(drawer).getByText('Upload limits').closest('details'),
+  ).toBeTruthy();
+  expect(
+    within(drawer).getByText('Upload fails').closest('details'),
+  ).toBeNull();
   expect(within(drawer).getByText('2 more items you cannot see')).toBeTruthy();
   expect(within(drawer).getByText('KNOWLEDGE_UNAVAILABLE')).toBeTruthy();
   expect(within(drawer).getByText(copy.status.failed)).toBeTruthy();
@@ -635,5 +643,7 @@ it('concludes a triage with what it set, tags and priority as badges, its reason
   ).toBeTruthy();
   // No raw ids or values left to open.
   expect(within(dialog).queryByText(enUS.agentProcess.details)).toBeNull();
-  expect(within(dialog).getByText(/Ticket #100/u)).toBeTruthy();
+  // The ticket it read, named by its number alone, as a ticket is everywhere else.
+  expect(within(dialog).getByText('#100')).toBeTruthy();
+  expect(within(dialog).queryByText(/Ticket #100/u)).toBeNull();
 });

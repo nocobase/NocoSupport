@@ -95,20 +95,23 @@ export function TriageSet({
             : 'ticketAgent.triage.didPriority',
         )}
       </span>
-      {tags.map((tag) => (
-        <span key={tag.name} className='flex text-foreground'>
-          {/* At the size of the words it stands among: the timeline's small line, or a drawer's larger one. */}
-          <TagBadge tag={tag} inline />
+      {tags.map((tag, index) => (
+        <span key={tag.name} className='flex'>
+          <span className='flex text-foreground'>
+            {/* At the size of the words it stands among: the timeline's small line, or a drawer's larger one. */}
+            <TagBadge tag={tag} inline />
+          </span>
+          {/* The comma closes the tags and stays with the last of them, so a narrow row never wraps it to the head
+              of the next line. */}
+          {priority && index === tags.length - 1
+            ? t('ticketAgent.triage.didSeparator')
+            : null}
         </span>
       ))}
       {priority ? (
         <>
           {tags.length ? (
-            // The comma closes the tags, hugging the last of them, and runs straight into the next words.
-            <span className='-ml-1.5'>
-              {t('ticketAgent.triage.didSeparator')}
-              {t('ticketAgent.triage.didPriority')}
-            </span>
+            <span>{t('ticketAgent.triage.didPriority')}</span>
           ) : null}
           {isPriority(priority.from) ? (
             <PriorityBadge priority={priority.from} />
