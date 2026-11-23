@@ -1,7 +1,6 @@
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
-import { Link, useLocation } from 'react-router';
 
 import { cn } from 'cn';
 
@@ -23,7 +22,6 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { relativeTime } from '../../list-row-styles.js';
 import { RelativeTime } from '../../relative-time.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
 import type { CompanyLogo as CompanyLogoFile, Named } from '../../types.js';
@@ -31,8 +29,7 @@ import { allTicketsLink } from '../all-tickets-link.js';
 import { useTicketFormat } from '../format.js';
 import { SubstatusIcon } from '../substatus-icon.js';
 import type { SubstatusRef, TicketState } from '../types.js';
-import { AgentSource } from './agent-source.js';
-import { agentProcessPath } from './agent-source-data.js';
+import { AgentSource, ProcessTime } from './agent-source.js';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
 export interface GroupTicket {
@@ -366,8 +363,6 @@ export function GroupFound({
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
-  const location = useLocation();
-  const { locale } = useLocale();
   if (!at && !runId) return null;
   return (
     <span
@@ -377,22 +372,14 @@ export function GroupFound({
       )}
     >
       {at && runId ? (
-        // When it was looked for is itself the way to how: the time alone, as one link, which says in its name what
-        // it is the time of and what it opens. The card's heading already says what was looked for.
-        <Link
-          data-agent-source=''
-          // The dotted line the timeline draws under words that open more (`sent-text-hover.tsx`), so the time reads
-          // as one to press.
-          className='underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary'
-          to={{
-            pathname: agentProcessPath({ runId }),
-            search: location.search,
-          }}
-          aria-label={`${t('agentSource.view')}: ${t('ticketAgent.similarAt')} ${format.fullDateTime(at)}`}
-        >
-          {/* The time in words, with no tooltip over it: the drawer it opens says the time in full. */}
-          <time dateTime={at}>{relativeTime(at, locale)}</time>
-        </Link>
+        // When it was looked for is itself the way to how: the time alone, as one link. The card's heading already
+        // says what was looked for.
+        <ProcessTime
+          at={at}
+          full={format.fullDateTime(at)}
+          runId={runId}
+          what={t('ticketAgent.similarAt')}
+        />
       ) : at ? (
         <RelativeTime at={at} full={format.fullDateTime(at)} />
       ) : runId ? (

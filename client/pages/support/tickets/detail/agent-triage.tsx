@@ -7,7 +7,7 @@ import { RelativeTime } from '../../relative-time.js';
 import { PRIORITIES, type Priority } from '../../values.js';
 import type { TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TagRef } from '../types.js';
-import { AgentSource } from './agent-source.js';
+import { ProcessTime } from './agent-source.js';
 import { type Triage, triageSentence } from './agent-triage-data.js';
 
 /**
@@ -39,19 +39,16 @@ export function TriageActivity({
         </span>
       </span>
       <div className='min-w-0 flex-1 px-3'>
-        {/* The time runs on after the words, as an activity's does, and after it the way into how it got there. A
+        {/* The time runs on after the words, as an activity's does, and is itself the way into how it got there. A
             triage starts one way, as a ticket comes in, so the line does not say what started it. */}
         <p className='break-words'>
           {triageSentence(triage, t)}
-          <RelativeTime
+          <ProcessTime
             at={triage.at}
             full={format.fullDateTime(triage.at)}
+            runId={triage.runId}
             className='ml-2.5 whitespace-nowrap'
           />
-          <span aria-hidden='true' className='mx-1.5'>
-            ·
-          </span>
-          <AgentSource source={{}} target={{ runId: triage.runId }} />
         </p>
       </div>
     </div>
@@ -100,7 +97,8 @@ export function TriageSet({
       </span>
       {tags.map((tag) => (
         <span key={tag.name} className='flex text-foreground'>
-          <TagBadge tag={tag} />
+          {/* At the size of the words it stands among: the timeline's small line, or a drawer's larger one. */}
+          <TagBadge tag={tag} inline />
         </span>
       ))}
       {priority ? (
@@ -184,18 +182,21 @@ export function TriageRecord({
                 : null,
             }}
           />
-          <RelativeTime
-            at={first.at}
-            full={format.fullDateTime(first.at)}
-            className='whitespace-nowrap'
-          />
-          {/* Its process, on the same line. */}
+          {/* Its process, from the time it was done. */}
           {first.agentRunId ? (
-            <>
-              <span aria-hidden='true'>·</span>
-              <AgentSource source={{}} target={{ runId: first.agentRunId }} />
-            </>
-          ) : null}
+            <ProcessTime
+              at={first.at}
+              full={format.fullDateTime(first.at)}
+              runId={first.agentRunId}
+              className='whitespace-nowrap'
+            />
+          ) : (
+            <RelativeTime
+              at={first.at}
+              full={format.fullDateTime(first.at)}
+              className='whitespace-nowrap'
+            />
+          )}
         </p>
       </div>
     </div>

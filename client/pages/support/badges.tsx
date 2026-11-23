@@ -360,14 +360,22 @@ export function TagMark({
 
 export function TagBadge({
   tag,
+  inline = false,
 }: {
   readonly tag: Pick<TagRef, 'name' | 'color'>;
+  /** Among the words of a sentence: at their size, whatever it is, in place of a label's own. */
+  readonly inline?: boolean;
 }): ReactElement {
   return (
     // A tag icon in its colour and the name, no fill: beside the status badges a tag reads as a label, not one more
     // status. Wide enough for a whole name at the limit, twenty characters; past that it is cut off.
     // In a menu it is an option like any other, at their size.
-    <span className='inline-flex max-w-[22em] min-w-0 items-center gap-1 text-xs in-data-[slot=combobox-item]:text-sm'>
+    <span
+      className={cn(
+        'inline-flex max-w-[22em] min-w-0 items-center gap-1',
+        !inline && 'text-xs in-data-[slot=combobox-item]:text-sm',
+      )}
+    >
       <TagMark color={tag.color} />
       <span className='truncate'>{tag.name}</span>
     </span>

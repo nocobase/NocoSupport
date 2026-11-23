@@ -911,7 +911,7 @@ const zhCN: AppResource = {
       item: '{{item}}（{{outcome}}）',
       separator: '、',
       reason: '理由',
-      did: '{{actor}}：',
+      did: '{{actor}}',
       didTags: '添加了标签',
       didPriority: '修改了优先级',
       didSeparator: '，',

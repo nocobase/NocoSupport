@@ -428,9 +428,13 @@ it('records a triage on the timeline with its process a click away, without a wo
   expect(await screen.findByText(/AI triage/u)).toBeTruthy();
   // A triage starts one way, so the line does not say what started it: that is in its process.
   expect(screen.queryByText(source.customerMessage)).toBeNull();
+  // The time it was done is the way into its process: one link, named for what it opens.
   expect(
-    screen.getByRole('link', { name: source.view }).getAttribute('href'),
+    screen
+      .getByRole('link', { name: new RegExp(`^${source.view}: `, 'u') })
+      .getAttribute('href'),
   ).toContain('agent-runs/run-2');
+  expect(screen.queryByText(source.view)).toBeNull();
   expect(
     screen.queryByRole('button', {
       name: `${enUS.ticketAgent.accept} ${enUS.ticketAgent.setPriority}`,
@@ -483,19 +487,22 @@ it('tells what a triage set as one line, tags and priority together, with its pr
   );
   // Named as AI triage; only the tags it added and the priority it moved, each as its badge.
   // The name runs straight into what it did, as one phrase.
-  const line = (await screen.findByText('AI triage: added the tags')).closest(
+  const line = (await screen.findByText('AI triage added the tags')).closest(
     'p',
   )!;
   expect(line.textContent).toMatch(
-    /AI triage: added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
+    /AI triage added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
   );
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
   expect(screen.queryByText(source.ticketCreated)).toBeNull();
-  // The way into its process is on the line itself, after the time, not on a row of its own.
-  expect(
-    within(line).getByRole('link', { name: source.view }).getAttribute('href'),
-  ).toContain('agent-runs/run-9');
+  // The way into its process is the time on the line itself, not words after it or a row of its own.
+  const time = within(line).getByRole('link', {
+    name: new RegExp(`^${source.view}: `, 'u'),
+  });
+  expect(time.getAttribute('href')).toContain('agent-runs/run-9');
+  expect(time.querySelector('time')).toBeTruthy();
+  expect(within(line).queryByText(source.view)).toBeNull();
   // Why is in its process, a click away: the line itself stays one line.
   expect(screen.queryByText(enUS.ticketAgent.triage.reason)).toBeNull();
 });
