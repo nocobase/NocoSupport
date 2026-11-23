@@ -1376,6 +1376,11 @@ const enUS = {
     emptyTitle: 'No evaluations yet',
     empty:
       'Evaluations are run from the command line, and each result appears here when it ends. See ai/evals/README.md, for example:',
+    latestLabel: 'Latest, every attempt',
+    latestHint:
+      'The share of cases judged right in every attempt of the latest evaluation ({{time}}). It passes at {{minPass}}% or more.',
+    latestNoScoreHint:
+      'The latest evaluation ({{time}}) is unverified and has no score.',
     gateHint: 'Passes when at least {{minPass}}% of cases pass every attempt',
     attemptsHead: 'Attempts',
     attemptsHint:
@@ -1383,12 +1388,12 @@ const enUS = {
     passAllHint:
       'The share of cases judged right in every attempt. It decides whether the evaluation passes the gate.',
     passOnceHint:
-      'The share of all attempts judged right, out of cases × attempts.',
+      'All attempts of all cases taken together: the share judged right. 20 cases run 3 times make 60 attempts; 59 right is 98%.',
     startedAt: 'Started',
     finishedAt: 'Finished',
     status: 'Result',
     passAll: 'Cases passing every attempt',
-    passOnce: 'Attempts passing',
+    passOnce: 'Single-attempt pass rate',
     model: 'Model',
     skill: 'Skill',
     environment: 'Environment',
@@ -1426,7 +1431,7 @@ const enUS = {
       evalSetHash: 'eval set',
     },
     passAllChange: 'Cases passing every attempt',
-    passOnceChange: 'Attempts passing',
+    passOnceChange: 'Single-attempt pass rate',
     points: '{{value}} pts',
     newlyFailing: 'Newly failing',
     fixed: 'Fixed',
@@ -1449,7 +1454,7 @@ const enUS = {
         'Before and after changing a skill, its prompt or the model, on the same model both times, then compare the two. Add a case for each mistake found in use.',
       pass: 'How it passes',
       passText:
-        'Every case runs several times, 3 by default. Attempts passing (passOnce) is the share of attempts judged right; cases passing every attempt (passAll) is the share of cases right every time. An evaluation passes when at least 80% of its cases pass every attempt.',
+        'Every case runs several times, 3 by default. The single-attempt pass rate (passOnce) is the share of attempts judged right; cases passing every attempt (passAll) is the share of cases right every time. An evaluation passes when at least 80% of its cases pass every attempt.',
       cost: 'What it costs',
       costText:
         'It calls the real model once per case and attempt: 3 attempts of a 10-case set are 30 calls, which the model service charges for. Ticket work is not affected.',
@@ -1460,10 +1465,7 @@ const enUS = {
     checks: 'What it checks',
     caseCount_one: '{{count}} case',
     caseCount_other: '{{count}} cases',
-    hash: 'Eval set {{hash}}',
-    skillNow: 'Skill: {{version}}',
     versionShipped: 'Shipped',
-    olderSkill: 'older',
     latestSkill: 'latest',
     showAllRuns: 'Show all {{count}} evaluations',
     showFewerRuns: 'Show fewer',
@@ -1534,6 +1536,7 @@ const enUS = {
       hideInput: 'Hide the input',
       noExpect: 'Nothing to check',
       notInRun: 'Not in this evaluation',
+      absent: 'Not in that evaluation',
       result: '{{time}}: {{state}}',
       or: ' or ',
       separator: '; ',

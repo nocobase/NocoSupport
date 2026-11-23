@@ -1,12 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ArrowUpRightIcon,
-  InfoIcon,
-  ListChecksIcon,
-  PlayIcon,
-  RefreshCwIcon,
-} from 'lucide-react';
+import { InfoIcon, PlayIcon, RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 
@@ -14,7 +8,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { TaskProgress } from '#components/task-progress';
-import { Button, buttonVariants } from '#components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   Card,
   CardContent,
@@ -49,6 +43,7 @@ import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { SkillPlace } from '../capability-facts.js';
+import { EvalSetFacts } from './set-facts.js';
 import {
   STATUS_TONES,
   useCanEvaluate,
@@ -57,6 +52,7 @@ import {
   useEvalSetName,
   useRateFormat,
   useSkillVersionLabel,
+  useVersionLabel,
   type EvalJob,
   type EvalRunSummary,
   type EvalSetInfo,
@@ -347,14 +343,7 @@ function EvalSet({
   const [showAll, setShowAll] = useState(false);
   const [latest] = runs;
   const shown = showAll ? runs : runs.slice(0, RECENT_RUNS);
-  const texts = `agentEvals.setTexts.${evalSet}`;
-  // The version alone, as written (`v6`): the label beside it or the column above it already says "skill".
-  const version = (value: string | null) =>
-    !value
-      ? '—'
-      : /^v\d+$/u.test(value)
-        ? value
-        : t('agentEvals.versionShipped');
+  const version = useVersionLabel();
   return (
     <section
       aria-label={setName(evalSet)}
@@ -365,66 +354,47 @@ function EvalSet({
           {setName(evalSet)}
         </h2>
         {latest ? (
-          <span
-            className={cn(
-              'text-2xl leading-none font-semibold tabular-nums',
-              LATEST_TONES[latest.status],
-            )}
-          >
-            {latest.status === 'unverified' ? '—' : rates.rate(latest.passAll)}
+          <span className='flex items-baseline gap-2'>
+            <span className='text-xs text-muted-foreground'>
+              {t('agentEvals.latestLabel')}
+            </span>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type='button'
+                    className={cn(
+                      'text-2xl leading-none font-semibold tabular-nums',
+                      LATEST_TONES[latest.status],
+                    )}
+                  />
+                }
+              >
+                {latest.status === 'unverified'
+                  ? '—'
+                  : rates.rate(latest.passAll)}
+              </TooltipTrigger>
+              <TooltipContent className='max-w-xs'>
+                {latest.status === 'unverified'
+                  ? t('agentEvals.latestNoScoreHint', {
+                      time: format.dateTime(latest.startedAt),
+                    })
+                  : t('agentEvals.latestHint', {
+                      time: format.dateTime(latest.startedAt),
+                      minPass: latest.minPass,
+                    })}
+              </TooltipContent>
+            </Tooltip>
           </span>
         ) : null}
       </header>
       {info ? (
         <>
-          <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg bg-muted/50 px-3 py-2'>
-            <dt className='text-muted-foreground'>{t('agentEvals.skill')}</dt>
-            <dd
-              className='flex flex-wrap items-center gap-x-2'
-              title={info.skillHash}
-            >
-              {place ? (
-                <Link
-                  to={`/skills/${place.skillId}`}
-                  className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
-                >
-                  {place.name}
-                  <ArrowUpRightIcon
-                    className='size-3 text-muted-foreground'
-                    aria-hidden='true'
-                  />
-                </Link>
-              ) : (
-                <span className='font-medium'>{info.skill}</span>
-              )}
-              <span className='inline-flex items-center gap-1.5 tabular-nums'>
-                {version(info.skillVersion)}
-                <span className='text-xs text-muted-foreground'>
-                  {t('agentEvals.latestSkill')}
-                </span>
-              </span>
-            </dd>
-            <dt className='text-muted-foreground'>{t('agentEvals.checks')}</dt>
-            <dd>{t(`${texts}.checks`, { defaultValue: '—' })}</dd>
-          </dl>
-          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-            <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums'>
-              <span>{t('agentEvals.caseCount', { count: info.cases })}</span>
-              <span aria-hidden>·</span>
-              <span title={info.evalSetHash}>
-                {t('agentEvals.hash', {
-                  hash: info.evalSetHash.slice(0, 12),
-                })}
-              </span>
-            </div>
-            <Link
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              to={`sets/${encodeURIComponent(evalSet)}`}
-            >
-              <ListChecksIcon data-icon='inline-start' />
-              {t('agentEvals.viewCases')}
-            </Link>
-          </div>
+          <EvalSetFacts
+            info={info}
+            place={place}
+            casesTo={`sets/${encodeURIComponent(evalSet)}`}
+          />
         </>
       ) : null}
       {runs.length ? (
@@ -461,68 +431,60 @@ function EvalSet({
                 </TableHead>
                 <TableHead>{t('agentEvals.model')}</TableHead>
                 <TableHead>{t('agentEvals.skill')}</TableHead>
+                <TableHead>{t('agentEvals.evalSetHash')}</TableHead>
                 <TableHead>{t('agentEvals.environment')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shown.map((run) => {
-                // Run with a skill other than the one a new evaluation would use: its rate is not today's skill's.
-                const older =
-                  info !== null &&
-                  run.skillVersion !== null &&
-                  run.skillVersion !== info.skillVersion;
-                return (
-                  <TableRow key={run.id}>
-                    <TableCell>
-                      <Link
-                        className='font-medium tabular-nums hover:text-primary'
-                        to={run.id}
-                        title={format.fullDateTime(run.startedAt)}
-                      >
-                        {format.dateTime(run.startedAt)}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge tone={STATUS_TONES[run.status]} size='sm'>
-                        {t(`agentEvals.statuses.${run.status}`)}
-                      </StatusBadge>
-                      {run.status === 'unverified' && run.failureCode ? (
-                        <span className='ml-2 text-xs text-muted-foreground'>
-                          {t(`agentEvals.failureReasons.${run.failureCode}`, {
-                            defaultValue: run.failureCode,
-                          })}
-                        </span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className='text-right text-muted-foreground tabular-nums'>
-                      {run.runs}
-                    </TableCell>
-                    <TableCell className='text-right font-medium tabular-nums'>
-                      {rates.rate(run.passAll)}
-                    </TableCell>
-                    <TableCell className='text-right text-muted-foreground tabular-nums'>
-                      {rates.rate(run.passOnce)}
-                    </TableCell>
-                    <TableCell className='font-mono text-xs'>
-                      {run.model ?? t('agentEvals.noModel')}
-                    </TableCell>
-                    <TableCell
-                      className={older ? 'text-muted-foreground' : undefined}
-                      title={skillVersion(run.skillVersion)}
+              {shown.map((run) => (
+                <TableRow key={run.id}>
+                  <TableCell>
+                    <Link
+                      className='font-medium tabular-nums hover:text-primary'
+                      to={run.id}
+                      title={format.fullDateTime(run.startedAt)}
                     >
-                      {version(run.skillVersion)}
-                      {older ? (
-                        <span className='ml-1.5 text-xs'>
-                          {t('agentEvals.olderSkill')}
-                        </span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className='text-muted-foreground'>
-                      {environment(run)}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+                      {format.dateTime(run.startedAt)}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge tone={STATUS_TONES[run.status]} size='sm'>
+                      {t(`agentEvals.statuses.${run.status}`)}
+                    </StatusBadge>
+                    {run.status === 'unverified' && run.failureCode ? (
+                      <span className='ml-2 text-xs text-muted-foreground'>
+                        {t(`agentEvals.failureReasons.${run.failureCode}`, {
+                          defaultValue: run.failureCode,
+                        })}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className='text-right text-muted-foreground tabular-nums'>
+                    {run.runs}
+                  </TableCell>
+                  <TableCell className='text-right font-medium tabular-nums'>
+                    {rates.rate(run.passAll)}
+                  </TableCell>
+                  <TableCell className='text-right text-muted-foreground tabular-nums'>
+                    {rates.rate(run.passOnce)}
+                  </TableCell>
+                  <TableCell className='font-mono text-xs'>
+                    {run.model ?? t('agentEvals.noModel')}
+                  </TableCell>
+                  <TableCell title={skillVersion(run.skillVersion)}>
+                    {version(run.skillVersion)}
+                  </TableCell>
+                  <TableCell
+                    className='font-mono text-xs text-muted-foreground'
+                    title={run.evalSetHash ?? undefined}
+                  >
+                    {run.evalSetHash?.slice(0, 12) ?? '—'}
+                  </TableCell>
+                  <TableCell className='text-muted-foreground'>
+                    {environment(run)}
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
           {runs.length > RECENT_RUNS ? (

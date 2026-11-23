@@ -200,6 +200,17 @@ export function useSkillVersionLabel(): (version: string | null) => string {
         : t('agentRuns.skillShipped');
 }
 
+/** A skill version as written (`v6`), the label beside it saying it is a skill's; one shipped without a number says so. */
+export function useVersionLabel(): (version: string | null) => string {
+  const { t } = useTranslation();
+  return (version) =>
+    !version
+      ? '—'
+      : /^v\d+$/u.test(version)
+        ? version
+        : t('agentEvals.versionShipped');
+}
+
 /** Where an evaluation ran, and who started it when that was this page. */
 export function useEnvironmentLabel(): (
   run: Pick<EvalRunSummary, 'environment' | 'startedBy'>,

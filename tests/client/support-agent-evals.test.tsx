@@ -192,9 +192,10 @@ it('explains how evaluations work and what each set checks, and offers a reader 
     within(triage).getByRole('link', { name: 'Triage' }).getAttribute('href'),
   ).toBe('/skills/sk-1');
   expect(within(triage).getByText(copy.notEvaluated)).toBeTruthy();
+  // The number of cases opens them.
   expect(
-    within(triage).getByRole('link', { name: copy.viewCases }),
-  ).toBeTruthy();
+    within(triage).getByRole('link', { name: '10 cases' }).getAttribute('href'),
+  ).toBe('/agent-evals/sets/ticket-triage');
   // Refresh is the page's only button: only whoever may evaluate starts one.
   expect(
     screen.getAllByRole('button').map((button) => button.textContent),
@@ -540,6 +541,8 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   });
   const rows = within(triage).getAllByRole('row').slice(1);
   expect(rows).toHaveLength(2);
+  // The latest rate is named beside it.
+  expect(within(triage).getByText(copy.latestLabel)).toBeTruthy();
   // The gate is told on the result column's head, not beside the latest rate.
   expect(
     within(triage).getByRole('button', {
@@ -554,6 +557,8 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   ] as const)
     expect(within(triage).getByRole('button', { name: hint })).toBeTruthy();
   expect(within(rows[0]!).getAllByRole('cell')[2]!.textContent).toBe('3');
+  // Each evaluation names the eval set it ran, by the start of its hash.
+  expect(within(rows[0]!).getByText('b'.repeat(12))).toBeTruthy();
   expect(within(rows[0]!).getByText(copy.statuses.belowGate)).toBeTruthy();
   expect(within(rows[0]!).getByText('50%')).toBeTruthy();
   expect(within(rows[1]!).getByText(copy.statuses.passed)).toBeTruthy();

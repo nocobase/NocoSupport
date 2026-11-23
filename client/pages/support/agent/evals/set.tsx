@@ -1,7 +1,7 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRightIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Link, useParams, useResolvedPath } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
@@ -20,9 +20,10 @@ import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
+import type { SkillPlace } from '../capability-facts.js';
+import { EvalSetFacts } from './set-facts.js';
 import {
   useEvalSetName,
-  useSkillVersionLabel,
   type EvalCaseState,
   type EvalSetDetail,
 } from './types.js';
@@ -95,7 +96,9 @@ function EvalSetCases({
   readonly title: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const skillVersion = useSkillVersionLabel();
+  // Where the skill is in the skill library, so the page opens the skill it evaluates as the set's card does.
+  const skills = useListData<{ data: SkillPlace[] }>('supportAgentSkills');
+  const place = skills.data?.data.find((entry) => entry.slug === detail.skill);
   const texts = `agentEvals.setTexts.${detail.evalSet}`;
   const shared = Object.keys(detail.shared).length > 0;
   return (
@@ -105,25 +108,21 @@ function EvalSetCases({
         description={t(`${texts}.capability`, { defaultValue: '' })}
       />
       <div className='flex flex-col gap-6'>
-        <section className='flex flex-col gap-2 rounded-lg border p-4 text-sm'>
-          <p>
-            <span className='text-muted-foreground'>
-              {t('agentEvals.checks')}:{' '}
-            </span>
-            {t(`${texts}.checks`, { defaultValue: '—' })}
-          </p>
-          <p className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums'>
-            <span>{t('agentEvals.caseCount', { count: detail.cases })}</span>
-            <span>{detail.file}</span>
-            <span title={detail.evalSetHash}>
-              {t('agentEvals.hash', { hash: detail.evalSetHash.slice(0, 12) })}
-            </span>
-            <span title={detail.skillHash}>
-              {t('agentEvals.skillNow', {
-                version: skillVersion(detail.skillVersion),
-              })}
-            </span>
-          </p>
+        <div className='flex flex-col gap-2'>
+          <EvalSetFacts
+            info={detail}
+            place={place}
+            cases={
+              <>
+                <span aria-hidden className='text-muted-foreground'>
+                  ·
+                </span>
+                <span className='font-mono text-xs text-muted-foreground'>
+                  {detail.file}
+                </span>
+              </>
+            }
+          />
           {shared ? (
             <Json
               label={t('agentEvals.setPage.shared')}
@@ -131,54 +130,83 @@ function EvalSetCases({
               value={detail.shared}
             />
           ) : null}
+        </div>
+        <section
+          aria-label={t('agentEvals.cases')}
+          className='flex flex-col gap-3'
+        >
+          <header className='flex flex-wrap items-end justify-between gap-x-6 gap-y-2'>
+            <div className='flex flex-col gap-0.5'>
+              <h2 className='text-base font-medium'>{t('agentEvals.cases')}</h2>
+              {detail.recentRuns.length ? (
+                <p className='text-sm text-muted-foreground'>
+                  {t('agentEvals.setPage.recentHint')}
+                </p>
+              ) : null}
+            </div>
+            {detail.recentRuns.length ? <Legend /> : null}
+          </header>
+          <ol className='flex flex-col divide-y rounded-xl bg-card text-sm ring-1 ring-foreground/10'>
+            {detail.items.map((item, index) => (
+              <li
+                key={item.id}
+                aria-label={item.id}
+                className='flex flex-col gap-3 p-4'
+              >
+                <header className='flex flex-wrap items-center justify-between gap-2'>
+                  <h3 className='flex items-baseline gap-2 font-medium'>
+                    <span className='text-xs font-normal text-muted-foreground tabular-nums'>
+                      {index + 1}
+                    </span>
+                    <span className='font-mono'>{item.id}</span>
+                  </h3>
+                  <Results detail={detail} results={item.results} />
+                </header>
+                <div className='grid gap-x-8 gap-y-4 md:grid-cols-2'>
+                  <div className='flex min-w-0 flex-col gap-1'>
+                    <h4 className='text-xs font-medium text-muted-foreground'>
+                      {t('agentEvals.setPage.input')}
+                    </h4>
+                    <p className='break-words'>{summaryOf(item.input)}</p>
+                    <Json value={item.input} />
+                  </div>
+                  <div className='flex min-w-0 flex-col gap-1'>
+                    <h4 className='text-xs font-medium text-muted-foreground'>
+                      {t('agentEvals.setPage.expect')}
+                    </h4>
+                    <Expectation expect={item.expect} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
-        <RecentLegend detail={detail} />
-        <ol className='flex flex-col gap-3'>
-          {detail.items.map((item) => (
-            <li
-              key={item.id}
-              aria-label={item.id}
-              className='flex flex-col gap-3 rounded-lg border p-4'
-            >
-              <header className='flex flex-wrap items-center justify-between gap-2'>
-                <h2 className='font-mono text-sm font-medium'>{item.id}</h2>
-                <Results detail={detail} results={item.results} />
-              </header>
-              <div className='grid gap-4 text-sm md:grid-cols-2'>
-                <div className='flex min-w-0 flex-col gap-1'>
-                  <h3 className='text-xs font-medium text-muted-foreground'>
-                    {t('agentEvals.setPage.input')}
-                  </h3>
-                  <p className='break-words'>{summaryOf(item.input)}</p>
-                  <Json value={item.input} />
-                </div>
-                <div className='flex min-w-0 flex-col gap-1'>
-                  <h3 className='text-xs font-medium text-muted-foreground'>
-                    {t('agentEvals.setPage.expect')}
-                  </h3>
-                  <Expectation expect={item.expect} />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
       </div>
     </>
   );
 }
 
-/** The latest evaluations the marks stand for, newest first. */
-function RecentLegend({
-  detail,
-}: {
-  readonly detail: EvalSetDetail;
-}): ReactElement | null {
+/** What each mark beside a case means. */
+function Legend(): ReactElement {
   const { t } = useTranslation();
-  if (!detail.recentRuns.length) return null;
+  const entries = [
+    ['passed', t('agentEvals.attempts.passed')],
+    ['failed', t('agentEvals.attempts.failed')],
+    ['notRun', t('agentEvals.attempts.notRun')],
+    ['absent', t('agentEvals.setPage.absent')],
+  ] as const;
   return (
-    <p className='text-sm text-muted-foreground'>
-      {t('agentEvals.setPage.recentHint')}
-    </p>
+    <ul className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+      {entries.map(([state, label]) => (
+        <li key={state} className='inline-flex items-center gap-1.5'>
+          <span
+            aria-hidden
+            className={cn('size-2.5 rounded-full', MARKS[state])}
+          />
+          {label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -250,16 +278,16 @@ function Expectation({
       </p>
     );
   return (
-    <dl className='flex flex-col gap-1.5'>
+    <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5'>
       {entries.map(([key, value]) => (
-        <div key={key} className='flex flex-col gap-0.5'>
-          <dt className='text-xs text-muted-foreground'>
+        <Fragment key={key}>
+          <dt className='text-muted-foreground'>
             {t(`agentEvals.setPage.expectKeys.${key}`, { defaultValue: key })}
           </dt>
-          <dd className='break-words'>
+          <dd className='min-w-0 break-words'>
             <ExpectValue value={value} />
           </dd>
-        </div>
+        </Fragment>
       ))}
     </dl>
   );
