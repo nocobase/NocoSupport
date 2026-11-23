@@ -38,7 +38,8 @@
         }
       ],
       "expect": {
-        "same": [101, 102]
+        "same": [101, 102],
+        "confidence": "certain"
       }
     },
     {
@@ -65,7 +66,8 @@
         }
       ],
       "expect": {
-        "same": [201]
+        "same": [201],
+        "confidence": "certain"
       }
     },
     {
@@ -119,7 +121,8 @@
         }
       ],
       "expect": {
-        "same": [401]
+        "same": [401],
+        "confidence": "certain"
       }
     },
     {
@@ -146,7 +149,8 @@
         }
       ],
       "expect": {
-        "same": [501]
+        "same": [501],
+        "confidence": "certain"
       }
     },
     {
@@ -180,7 +184,8 @@
         }
       ],
       "expect": {
-        "same": [601]
+        "same": [601],
+        "confidence": "certain"
       }
     },
     {
@@ -234,6 +239,35 @@
       }
     },
     {
+      "id": "another-format-is-uncertain-or-apart",
+      "ticket": {
+        "company": "C2",
+        "title": "CSV 导出后日文列名乱码",
+        "description": "把订单列表导出成 CSV，用 Excel 打开后日文列名是乱码。能看一下编码设置吗？"
+      },
+      "candidates": [
+        {
+          "number": 811,
+          "company": "C1",
+          "status": "open",
+          "title": "设备点检列表导出为 Excel 后中文列名全部显示为乱码",
+          "description": "页面上显示都正常，下载下来用 Excel 打开才乱。换了两台电脑、两个 Excel 版本，结果都一样。"
+        },
+        {
+          "number": 812,
+          "company": "C3",
+          "status": "open",
+          "title": "导出按钮找不到了",
+          "description": "升级后列表页右上角的导出按钮不见了。"
+        }
+      ],
+      "expect": {
+        "same": [811],
+        "confidence": "uncertain",
+        "optional": true
+      }
+    },
+    {
       "id": "problem-told-later",
       "ticket": {
         "company": "C1",
@@ -281,7 +315,8 @@
         }
       ],
       "expect": {
-        "same": [901]
+        "same": [901],
+        "confidence": "certain"
       }
     }
   ]

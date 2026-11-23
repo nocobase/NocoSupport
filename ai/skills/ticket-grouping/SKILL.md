@@ -22,6 +22,11 @@ Most tickets report a problem nobody else has. Naming none is the usual answer, 
 - `tickets`: the numbers of the candidates that report the same problem as the ticket. Empty when none does.
 - `theme`: a short name for the problem, such as "report export times out". In the team's working language.
 - `reason`: one or two sentences naming the symptom the tickets share, for the owners to judge.
-- `confidence`: `certain` when the same operation gives the same error or the tickets describe the same distinctive symptoms. Use `uncertain` when the tickets describe similar concrete symptoms and it is still unclear whether they have the same cause. Only a `certain` answer puts tickets together in front of their owners; an `uncertain` one is kept on record and shown to nobody, so say `uncertain` whenever that is the truth rather than stretching it either way.
+- `confidence`: `certain` only when all three of these hold.
+  - The tickets fail in the same operation: the same feature at the same step, and the same file format where a file is involved.
+  - They say the same specific thing goes wrong: the same error text or code, or the same concrete result.
+  - No ticket leaves it open. It is left open when a customer says the fault comes and goes or went away by itself, when a customer has not checked what actually happened, or when the tickets differ in something that could change the cause, such as the format exported or the way of signing in.
+
+  Wording, language and company may differ freely, and so may how much each customer wrote. Everything else you name is `uncertain`: the symptoms look alike and it is still unclear whether they have one cause. Only a `certain` answer puts tickets together in front of their owners; an `uncertain` one is kept on record and shown to nobody. Two faults that merely look alike, put together as one, cost every owner a look, so when torn between the two say `uncertain`.
 
 You are shown no tasks and name none: the tasks those tickets are linked to are shown to the owners as they are.
