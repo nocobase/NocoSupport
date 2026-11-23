@@ -2649,6 +2649,119 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   );
   // Whoever may see them reads the two others on each.
   expect((await insightsOf(lead, a)).groups).toMatchObject([{ others: 2 }]);
+
+  // Two groups of one problem: found apart, then a ticket is matched to tickets of both.
+  const sure = (ticketIds: string[]) => ({
+    ...found(ticketIds),
+    theme: '另一个名字',
+    confidence: 'certain' as const,
+  });
+  const [d, e, f, g] = [
+    await newTicket(),
+    await newTicket(),
+    await newTicket(),
+    await newTicket(),
+  ];
+  const second = (await writeSimilarOutcome(
+    connection,
+    run(),
+    d,
+    found([e]),
+    new Date(),
+  ))!;
+  expect(second.groupId).not.toBe(made!.groupId);
+  const groupsOfTickets = async (ids: string[]) =>
+    new Map(
+      (
+        await connection.query
+          .selectFrom('supportAgentSuggestions')
+          .select(['ticketId', 'value', 'status'])
+          .where('action', '=', 'linkTask')
+          .where('ticketId', 'in', ids)
+          .where('status', 'in', ['pending', 'accepted'])
+          .execute()
+      ).map((row: Body) => [row.ticketId, row.value]),
+    );
+  const groupExists = async (id: string) =>
+    Boolean(
+      await connection.query
+        .selectFrom('supportAgentGroups')
+        .select('id')
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    );
+  // Not sure it is one problem: the new ticket joins where most of those found stand, and the groups stay two.
+  expect(
+    await writeSimilarOutcome(
+      connection,
+      run(),
+      f,
+      found([a, b, d]),
+      new Date(),
+    ),
+  ).toEqual({ groupId: made!.groupId, added: 1 });
+  expect((await groupsOfTickets([d, e])).get(d)).toBe(second.groupId);
+  // Sure of it: the smaller group's tickets move into the other, which keeps its name, and the emptied group goes.
+  expect(
+    await writeSimilarOutcome(
+      connection,
+      run(),
+      g,
+      sure([a, b, d]),
+      new Date(),
+    ),
+  ).toEqual({ groupId: made!.groupId, added: 3 });
+  expect(
+    new Set((await groupsOfTickets([a, b, c, d, e, f, g])).values()),
+  ).toEqual(new Set([made!.groupId]));
+  expect(await groupExists(second.groupId)).toBe(false);
+  expect((await insightsOf(lead, e)).groups).toMatchObject([
+    { theme: '同一个问题', others: 6 },
+  ]);
+
+  // Never against a person's word: a ticket taken out of one group and standing in another keeps the two apart.
+  const [h, i, j, k] = [
+    await newTicket(),
+    await newTicket(),
+    await newTicket(),
+    await newTicket(),
+  ];
+  const left = (await writeSimilarOutcome(
+    connection,
+    run(),
+    h,
+    found([i, j]),
+    new Date(),
+  ))!;
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'rejected' })
+    .where('action', '=', 'linkTask')
+    .where('ticketId', '=', j)
+    .where('value', '=', left.groupId)
+    .execute();
+  const right = (await writeSimilarOutcome(
+    connection,
+    run(),
+    j,
+    found([k]),
+    new Date(),
+  ))!;
+  expect(right.groupId).not.toBe(left.groupId);
+  const [m] = [await newTicket()];
+  // Matched to tickets of both, and sure: it joins one, and the groups are left as they are.
+  const joined = (await writeSimilarOutcome(
+    connection,
+    run(),
+    m,
+    sure([h, i, k]),
+    new Date(),
+  ))!;
+  expect(joined).toEqual({ groupId: left.groupId, added: 1 });
+  const apart = await groupsOfTickets([h, i, j, k, m]);
+  expect(apart.get(j)).toBe(right.groupId);
+  expect(apart.get(k)).toBe(right.groupId);
+  expect(apart.get(h)).toBe(left.groupId);
 });
 
 test('replies customers were sent are sampled for review, for the team only, and a poor one counts against the agent sending', async ({

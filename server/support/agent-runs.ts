@@ -925,8 +925,15 @@ const IN_GROUP: readonly SuggestionStatus[] = ['pending', 'accepted'];
  *
  * The tickets found join the group most of them already belong to, so a problem keeps one group as tickets come in,
  * rather than a new one each time; with none, a group is made of the ticket judged and those found. A ticket belongs
- * to one group at a time: one already in another is left there. A group needs two tickets to stand. Answers the group
- * and how many tickets joined it, or null when nothing was written.
+ * to one group at a time. A group needs two tickets to stand. Answers the group and how many tickets joined it, or
+ * null when nothing was written.
+ *
+ * Tickets found that stand in different groups say those groups are one problem, and they are made one: the others'
+ * tickets move into the group most of the tickets found stand in, which keeps its name, and a group left empty is
+ * deleted. Only on a `certain` finding, since one wrong match would otherwise put two problems together and each
+ * ticket has to be taken out by hand; an `uncertain` one leaves each ticket where it stands. And never against a
+ * person's word: where a ticket standing in one group was taken out of the other, the two stay apart. What a person
+ * took out of a group that moves stays taken out of the one it moves into.
  */
 export async function writeSimilarOutcome(
   connection: DatabaseConnection,
@@ -969,10 +976,19 @@ export async function writeSimilarOutcome(
   )[0]?.[0];
   // Its owner said it is not this problem: it is not asked again, whoever else reports it.
   if (existing && turnedDown.get(ticketId)?.has(existing)) return null;
+  const moved =
+    existing && found.confidence === 'certain'
+      ? await mergeGroups(
+          connection,
+          existing,
+          [...new Set(placed.values())].filter((group) => group !== existing),
+        )
+      : 0;
   const joining = ids.filter(
     (id) => !placed.has(id) && !(existing && turnedDown.get(id)?.has(existing)),
   );
-  if (!joining.length) return null;
+  if (!joining.length)
+    return existing && moved ? { groupId: existing, added: moved } : null;
   // A new group stands on two tickets: one alone reports nothing in common.
   if (!existing && joining.length < 2) return null;
   const groupId = existing ?? sortableId();
@@ -1003,7 +1019,60 @@ export async function writeSimilarOutcome(
         createdAt: now,
       })
       .execute();
-  return { groupId, added: joining.length };
+  return { groupId, added: joining.length + moved };
+}
+
+/**
+ * Moves the tickets of other groups into one, and answers how many standing tickets moved. A group is left as it is
+ * when a ticket standing in it was taken out of the target, or one standing in the target was taken out of it: a
+ * person said those do not report one problem. Tickets taken out of a group that moves stay taken out of the target.
+ */
+async function mergeGroups(
+  connection: DatabaseConnection,
+  target: string,
+  sources: readonly string[],
+): Promise<number> {
+  if (!sources.length) return 0;
+  const rows = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['id', 'ticketId', 'value', 'status'])
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('value', 'in', [target, ...sources])
+    .where('status', 'in', [...IN_GROUP, 'rejected'])
+    .execute();
+  const out = (row: (typeof rows)[number]) => row.status === 'rejected';
+  // Where each ticket is in the target: standing there, or taken out of it.
+  const inTarget = new Map(
+    rows
+      .filter((row) => row.value === target)
+      .map((row) => [str(row.ticketId), out(row)]),
+  );
+  let moved = 0;
+  for (const source of sources) {
+    const members = rows.filter((row) => row.value === source);
+    const apart = members.some((row) => {
+      const there = inTarget.get(str(row.ticketId));
+      return there !== undefined && there !== out(row);
+    });
+    if (apart) continue;
+    // Taken out of both already: one record of it is enough, and that row stays where it is.
+    const moving = members.filter((row) => !inTarget.has(str(row.ticketId)));
+    for (const row of moving) {
+      await connection.query
+        .updateTable('supportAgentSuggestions')
+        .set({ value: target })
+        .where('id', '=', str(row.id))
+        .execute();
+      inTarget.set(str(row.ticketId), out(row));
+      if (!out(row)) moved += 1;
+    }
+    if (moving.length === members.length)
+      await connection.query
+        .deleteFrom('supportAgentGroups')
+        .where('id', '=', source)
+        .execute();
+  }
+  return moved;
 }
 
 /** How often replies are sampled for review, at most, and how many colleagues' replies each time. */
