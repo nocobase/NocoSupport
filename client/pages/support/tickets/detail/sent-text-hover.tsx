@@ -42,7 +42,8 @@ export function SentTextHover({
         <span className='text-xs text-muted-foreground'>
           {t('tickets.sentText')}
         </span>
-        <p className='max-h-72 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-line'>
+        {/* At the line height a message in the conversation has: it is one, said to the customer. */}
+        <p className='max-h-72 overflow-y-auto text-sm break-words whitespace-pre-line'>
           {text.trim()}
         </p>
       </HoverCardContent>
