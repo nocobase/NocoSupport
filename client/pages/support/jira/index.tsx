@@ -29,7 +29,11 @@ import { RepoField } from '../github/repo-field.js';
 import { JiraColorMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { jiraSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -60,7 +64,7 @@ export default function JiraPage(): ReactElement {
   });
   const app = useListData<{ data: JiraApp }>('supportJira');
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         compact
         media={<IntegrationTile icon={JiraColorMark} size='sm' />}

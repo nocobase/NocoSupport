@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
+import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
 import type {
@@ -98,10 +99,9 @@ function IntegrationCard({
         {description}
         {failed ? (
           <>
-            {' '}
-            <span className='text-destructive'>
-              {t('integrations.failed')}
-            </span>{' '}
+            <SentenceGap />
+            <span className='text-destructive'>{t('integrations.failed')}</span>
+            <SentenceGap />
             <Button type='button' variant='ghost' size='xs' onClick={onRetry}>
               {t('status.retry')}
             </Button>
@@ -355,10 +355,9 @@ function GithubAgentSource(): ReactElement {
         {t('connections.agentRead.github.description')}
         {failed ? (
           <>
-            {' '}
-            <span className='text-destructive'>
-              {t('integrations.failed')}
-            </span>{' '}
+            <SentenceGap />
+            <span className='text-destructive'>{t('integrations.failed')}</span>
+            <SentenceGap />
             <Button
               type='button'
               variant='ghost'
@@ -416,10 +415,9 @@ function DocumentSources(): ReactElement {
         {t('connections.agentRead.documents.description')}
         {failed ? (
           <>
-            {' '}
-            <span className='text-destructive'>
-              {t('integrations.failed')}
-            </span>{' '}
+            <SentenceGap />
+            <span className='text-destructive'>{t('integrations.failed')}</span>
+            <SentenceGap />
             <Button
               type='button'
               variant='ghost'

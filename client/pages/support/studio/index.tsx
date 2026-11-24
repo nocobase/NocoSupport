@@ -33,7 +33,11 @@ import { RepoField } from '../github/repo-field.js';
 import { NocoStudioMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { studioSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -67,7 +71,7 @@ export default function StudioPage(): ReactElement {
   });
   const app = useListData<{ data: StudioApp }>('supportStudio');
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         compact
         media={<IntegrationTile icon={NocoStudioMark} size='sm' />}

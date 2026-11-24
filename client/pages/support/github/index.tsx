@@ -32,7 +32,11 @@ import { type AgentRepo, AgentReposField } from './agent-repos-field.js';
 import { useScrollToHash } from '../connections/use-scroll-to-hash.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { githubSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -68,7 +72,7 @@ export default function GithubPage(): ReactElement {
   });
   const app = useListData<{ data: GithubApp }>('supportGithub');
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         compact
         media={<IntegrationTile icon={Github} size='sm' />}

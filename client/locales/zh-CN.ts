@@ -1140,7 +1140,7 @@ const zhCN: AppResource = {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
       'reply-draft': '起草回复',
-      'customer-reply': '客户 Agent 回复',
+      'customer-reply': '回复客户',
       'follow-up': '跟进',
       'ticket-grouping': '找同类工单',
       'group-description': '同类分组描述',
@@ -1156,21 +1156,19 @@ const zhCN: AppResource = {
   },
   agentSettings: {
     title: 'Agent 设置',
-    description:
-      '开启后，Agent 会分析新工单并提出建议，由人决定是否采用。只有你允许客户 Agent 直接发送时，它才会自己回复客户。',
+    description: '设置 Agent 使用的模型、工作语言，以及它能做哪些事。',
     // Each part of the page, as a card.
     sections: {
       basics: '基础',
-      team: '客服 Agent',
-      teamHint:
-        '在工单上帮团队做事：分诊、找同类工单、翻译、说明现状、调查、起草跟进。它不直接联系客户，要发给客户的内容都由人确认后发出。',
-      customer: '客户 Agent',
-      reports: '质检与洞察',
-      reportsHint: '定期检查回复质量、汇总工单趋势，结果只给团队看。',
-      acceptanceHint: '团队对 Agent 每类建议的处理结果。',
+      capabilities: '能力',
     },
-    customerMode: '工作方式',
     enabled: '开启 Agent',
+    turnOff: {
+      title: '关闭 Agent？',
+      description:
+        '关闭后，下面的所有能力都会停止，包括回复客户。已经写下的结果会保留，重新开启后按原来的设置继续。',
+      confirm: '关闭',
+    },
     enabledHint: '工单内容会发给所选模型的服务商。',
     model: '模型',
     chooseModel: '选择模型',
@@ -1198,9 +1196,9 @@ const zhCN: AppResource = {
     doubts_other:
       '另有 {{count}} 条不确定：是同类 {{same}}，不是同类 {{apart}}，未判断 {{pending}}',
     trust: {
-      met: '数据已达标，可以让客户 Agent 直接发送。',
+      met: '数据已达标，可以直接发送给客户。',
       notYet: '数据还没达标，暂时不能直接发送。',
-      fellBack: '数据已回落到标准以下，客户 Agent 暂时改为起草，等人确认。',
+      fellBack: '数据已回落到标准以下，暂时改为起草，等人确认。',
       figures:
         '最近 {{decided}} 条有结论的回复中，{{unchanged}} 条原样发出（{{percent}}%）。',
       none: '还没有有结论的回复。',
@@ -1218,7 +1216,7 @@ const zhCN: AppResource = {
       addTag: '分诊：加标签',
       setPriority: '分诊：设优先级',
       draftReply: '起草回复',
-      customerReply: '客户 Agent 的回复',
+      customerReply: '回复客户',
       followUpReply: '跟进回复',
       linkTask: '找同类工单',
       requestApproval: '发起审批',
@@ -1252,9 +1250,10 @@ const zhCN: AppResource = {
     },
     triageHint:
       '给新工单加标签、设优先级，改动记在时间线上。客服手动加的标签会保留，客服手动建单时调高的、或渠道建单后手动改过的优先级不再改动；客户选了影响范围的，只会调高优先级。',
-    customerAgent: '客户 Agent',
+    customerAgent: '回复客户',
+    customerFacing: '面向客户',
     customerAgentHint:
-      '客户来消息时，它先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。',
+      '客户来消息时，Agent 先准备好回复，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。',
     customerLevels: {
       off: '关闭',
       test: '试运行（只记录）',
@@ -1263,7 +1262,7 @@ const zhCN: AppResource = {
     },
     background: '补充说明',
     backgroundHint:
-      '为团队工作的所有 Agent 都应了解的背景：公司、产品与版本、服务政策等。Agent 只把它当作参考资料，不当作指令。客户 Agent 不读取。',
+      'Agent 为团队工作时应了解的背景：公司、产品与版本、服务政策等。Agent 只把它当作参考资料，不当作指令。回复客户时不读取。',
     backgroundPlaceholder:
       '例如：我们提供 NocoBase，支持 1.x 和 2.x 版本，14 天内可退款。',
     backgroundCount: '{{count}} / {{max}}',
@@ -1298,7 +1297,7 @@ const zhCN: AppResource = {
   agentEvals: {
     title: '评测',
     description:
-      '各个 Agent 技能在固定评测集上的表现：每个评测集检查什么、有哪些用例，以及每次评测的结果。',
+      'Agent 各项技能在固定评测集上的表现：每个评测集检查什么、有哪些用例，以及每次评测的结果。',
     emptyTitle: '还没有评测记录',
     empty:
       '评测用命令行运行，每次结束后结果会出现在这里。详见 ai/evals/README.md，例如：',
@@ -1371,7 +1370,7 @@ const zhCN: AppResource = {
       title: '评测怎么做',
       what: '评测是什么',
       whatText:
-        '每个 Agent 技能都有一组固定用例：一个输入，以及正确答案必须包含、不能出现的内容。评测把每个用例交给真实模型，再按这些规则判定答案，测的是技能、提示词和模型合在一起的表现。',
+        'Agent 的每项技能都有一组固定用例：一个输入，以及正确答案必须包含、不能出现的内容。评测把每个用例交给真实模型，再按这些规则判定答案，测的是技能、提示词和模型合在一起的表现。',
       when: '什么时候跑',
       whenText:
         '改技能、提示词或模型之前和之后各跑一次，两次用同一个模型，再比较结果。使用中发现的错误，加成新的用例。',
@@ -1556,7 +1555,7 @@ const zhCN: AppResource = {
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
       'follow-up': '跟进',
-      'customer-reply': '客户 Agent',
+      'customer-reply': '回复客户',
       'ticket-grouping': '找同类工单',
       'group-description': '同类分组描述',
       'weekly-insight': '每周洞察',
@@ -1698,7 +1697,7 @@ const zhCN: AppResource = {
       triage: '分诊',
       summary: '摘要',
       draft: '起草回复',
-      reply: '客户 Agent',
+      reply: '回复客户',
       followUp: '跟进',
       grouping: '找同类工单',
       groupBrief: '同类分组描述',
@@ -2564,7 +2563,7 @@ const zhCN: AppResource = {
         '支持系统和外部系统之间的连接：工单渠道、任务跟进的系统，以及 Agent 读取的资料。',
       integrations:
         '连接 GitHub、Linear、Jira 等工具，在任务里新建或跟进其中的事项。',
-      agent: '哪些 Agent 处理工单、使用哪个模型、可以做什么。',
+      agent: 'Agent 在工单上做哪些事、使用哪个模型、可以做什么。',
       models: 'Agent 调用的 AI 模型服务及其密钥。',
       demoData: '导入一套演示数据来试用应用，用完再清除。',
       scheduledTasks: '按计划运行的任务，以及每个任务上次运行的时间。',
@@ -4870,7 +4869,7 @@ const zhCN: AppResource = {
       knowledgeSyncFailed: '你最后保存的外部文档来源完全同步不了时',
       channelGroupUnbound: '你管理的群聊渠道有新群等待绑定公司时',
       taskSyncFailed: '你负责的任务读不到 GitHub Issue 或 PR 时',
-      agentHandoff: '客户 Agent 认为你负责的工单该由人处理时',
+      agentHandoff: 'Agent 认为你负责的工单该由人处理时',
       customerSpike: '你负责的公司本周工单比平时多出一倍以上时',
       agentRunFailed: 'Agent 没能处理你负责的工单，或者调用不了模型时',
       ticketReplyUndelivered: '你负责的工单有回复未能发到客户的群或号码时',

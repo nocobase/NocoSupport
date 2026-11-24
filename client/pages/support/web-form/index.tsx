@@ -39,7 +39,11 @@ import { SecretField } from '../api-clients/secret-field.js';
 import { AckEditor } from '../ack-editor.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 
 interface Setting {
@@ -153,7 +157,7 @@ export default function WebFormPage({
   );
   const failure = setting.error ?? mailboxes.error;
   return (
-    <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
+    <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : settingsPage}>
       <PageHeader
         compact
         media={<ChannelTile source='form' />}

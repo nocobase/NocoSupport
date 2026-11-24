@@ -33,6 +33,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
+import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
 import { RelativeTime } from '../../relative-time.js';
@@ -667,7 +668,8 @@ export function TicketAssistantPanel({
               ) : null}
               {investigation?.failure ? (
                 <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-                  {t('ticketAgent.investigation.failed')}{' '}
+                  {t('ticketAgent.investigation.failed')}
+                  <SentenceGap />
                   {t(`agentRuns.failure.${investigation.failure.code}`, {
                     defaultValue: t('agentRuns.failure.unknown'),
                   })}

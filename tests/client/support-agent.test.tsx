@@ -171,16 +171,20 @@ it('asks for a model before the agent can be turned on, and says where ticket co
   const user = userEvent.setup();
 
   expect(await screen.findByText(copy.enabledHint)).toBeTruthy();
-  await user.click(screen.getByRole('switch', { name: copy.enabled }));
-  await user.click(
-    card(copy.sections.basics).getByRole('button', { name: copy.save }),
-  );
+  // The switch stands on the page's heading, outside the parts that save.
+  const toggle = screen.getByRole('switch', { name: copy.enabled });
+  expect(toggle.closest('form')).toBeNull();
+  await user.click(toggle);
 
-  expect(await screen.findByText(copy.modelRequired)).toBeTruthy();
+  // With no model it is not sent, and the basics say so where the model is chosen.
+  expect(
+    await card(copy.sections.basics).findByText(copy.modelRequired),
+  ).toBeTruthy();
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
   expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
 });
 
-it('says under each thing the agents do which skill it follows, by the library’s name for it and linked there, how it is carried out and when it runs', async () => {
+it('says under each thing the agent does which skill it follows, by the library’s name for it and linked there, how it is carried out and when it runs', async () => {
   const api = settingsApi({ enabled: true });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   await screen.findByRole('switch', { name: copy.triage });
@@ -211,14 +215,14 @@ it('says under each thing the agents do which skill it follows, by the library�
   expect(
     translate.getByRole('link', { name: 'reply-translation' }),
   ).toBeTruthy();
-  // What looks things up before answering says so: the investigation and the customer agent.
+  // What looks things up before answering says so: the investigation and replying to the customer.
   for (const capability of ['investigation', 'customerAgent'] as const) {
     expect(factsOf(capability).textContent).toContain(copy.facts.modes.run);
     expect(factsOf(capability).textContent).toContain(
       copy.facts.when[capability],
     );
   }
-  // Every switch and the customer agent have the row, each saying what the way it is carried out means.
+  // Every switch and replying to the customer have the row, each saying what the way it is carried out means.
   for (const capability of Object.keys(copy.facts.when)) {
     const row = factsOf(capability);
     const run = ['investigation', 'customerAgent'].includes(capability);
@@ -245,7 +249,7 @@ it('turns triage on or off with one switch, saying that it sets tags and priorit
   const user = userEvent.setup();
   await user.click(triage);
   await user.click(
-    card(copy.sections.team).getByRole('button', { name: copy.save }),
+    card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
   );
   await waitFor(() =>
     expect(
@@ -254,7 +258,7 @@ it('turns triage on or off with one switch, saying that it sets tags and priorit
   );
 });
 
-it('saves the switch with the model and the version it read', async () => {
+it('turns the agent on at once, with the model and the version it read, and asks before turning it off', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const api = settingsApi({
     enabled: false,
@@ -265,11 +269,10 @@ it('saves the switch with the model and the version it read', async () => {
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   const user = userEvent.setup();
 
-  await user.click(await screen.findByRole('switch', { name: copy.enabled }));
-  await user.click(
-    card(copy.sections.basics).getByRole('button', { name: copy.save }),
-  );
+  const toggle = await screen.findByRole('switch', { name: copy.enabled });
+  await user.click(toggle);
 
+  // No Save: the switch sends what is saved with the agent on, and nothing else.
   await waitFor(() => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
     expect(saved?.[0].json).toEqual({
@@ -287,9 +290,33 @@ it('saves the switch with the model and the version it read', async () => {
         translate: 'on',
         workingLanguage: 'zh-CN',
         customerTrust: bar,
-        // Saved before there was a background: the basics card saves none.
-        background: '',
       },
+    });
+  });
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+
+  // Off stops everything it does, so it asks first, and stays on after Cancel.
+  await user.click(toggle);
+  const asking = await screen.findByRole('alertdialog', {
+    name: copy.turnOff.title,
+  });
+  expect(within(asking).getByText(copy.turnOff.description)).toBeTruthy();
+  await user.click(within(asking).getByRole('button', { name: 'Cancel' }));
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(api.mock.calls.filter(([call]) => call.method === 'PUT')).toHaveLength(
+    1,
+  );
+  await user.click(toggle);
+  await user.click(
+    within(
+      await screen.findByRole('alertdialog', { name: copy.turnOff.title }),
+    ).getByRole('button', { name: copy.turnOff.confirm }),
+  );
+  await waitFor(() => {
+    const puts = api.mock.calls.filter(([call]) => call.method === 'PUT');
+    expect(puts[1]?.[0].json).toMatchObject({
+      version: 2,
+      values: { enabled: false, model },
     });
   });
 });
@@ -333,33 +360,36 @@ it('saves each card on its own, leaving what is being changed in another as it i
   ).querySelector('button[type=submit]')!;
   expect(basicsSave.hasAttribute('disabled')).toBe(true);
 
-  await user.click(screen.getByRole('switch', { name: copy.nextStep }));
+  const box = screen.getByRole('textbox', {
+    name: copy.background,
+  }) as HTMLTextAreaElement;
+  await user.type(box, 'We sell NocoBase.');
   await user.click(screen.getByRole('switch', { name: copy.insights }));
   await user.click(
-    card(copy.sections.reports).getByRole('button', { name: copy.save }),
+    card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
   );
   await waitFor(() => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
-    // The reports card's change, over what is saved: the switch changed in another card is not sent.
+    // The capabilities' change, over what is saved: what is being typed in the basics is not sent.
     expect(saved?.[0].json).toMatchObject({
       version: 1,
-      values: { insights: 'off', nextStep: 'on' },
+      values: { insights: 'off' },
     });
+    expect(
+      (saved?.[0].json as { values: { background?: string } }).values
+        .background,
+    ).toBeUndefined();
   });
   // The other card keeps its change, still to save, now over the new version.
-  expect(
-    screen
-      .getByRole('switch', { name: copy.nextStep })
-      .getAttribute('aria-checked'),
-  ).toBe('false');
+  expect(box.value).toBe('We sell NocoBase.');
   await user.click(
-    card(copy.sections.team).getByRole('button', { name: copy.save }),
+    card(copy.sections.basics).getByRole('button', { name: copy.save }),
   );
   await waitFor(() => {
     const puts = api.mock.calls.filter(([call]) => call.method === 'PUT');
     expect(puts[1]?.[0].json).toMatchObject({
       version: 2,
-      values: { insights: 'off', nextStep: 'off' },
+      values: { insights: 'off', background: 'We sell NocoBase.' },
     });
   });
 });
@@ -369,15 +399,13 @@ it('tells who has no model yet to add a service, and who may only read cannot ch
   renderSupport(<AgentSettingsPage />, { api, grants: reader });
 
   expect(await screen.findByText(copy.noModels)).toBeTruthy();
-  expect(
-    screen
-      .getByRole('switch', { name: copy.enabled })
-      .getAttribute('aria-disabled'),
-  ).toBe('true');
+  // Whether the agent is on reads as text to who may not change it.
+  expect(screen.queryByRole('switch', { name: copy.enabled })).toBeNull();
+  expect(screen.getByText(copy.enabled)).toBeTruthy();
   expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
 });
 
-it('lists what the agents did, what came of it and why it failed', async () => {
+it('lists what the agent did, what came of it and why it failed', async () => {
   const api = vi.fn(() => ({
     data: [
       {
@@ -459,6 +487,35 @@ it('shows what triage set by how much of it a person left alone, and what waits 
   ).toContain('results/similar');
 });
 
+it('lists everything the one agent can do in one card, replying to the customer among it and marked as facing the customer', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  renderSupport(<AgentSettingsPage />, {
+    api: settingsApi({ enabled: true, model }),
+    grants: lead,
+  });
+  await screen.findByRole('form', { name: copy.sections.capabilities });
+  // Two cards save: the basics every capability shares, and the capabilities.
+  expect(screen.getAllByRole('form').length).toBe(2);
+  const list = card(copy.sections.capabilities);
+  // A part has its title and no line under it.
+  expect(document.querySelectorAll('form > p, form > div > p').length).toBe(0);
+  for (const name of [
+    copy.triage,
+    copy.grouping,
+    copy.investigation,
+    copy.translate,
+    copy.nextStep,
+    copy.followUp,
+    copy.review,
+    copy.insights,
+  ])
+    expect(list.getByRole('switch', { name })).toBeTruthy();
+  // A level in place of a switch, named as the capability is, with the one mark of its kind on the page.
+  expect(list.getByRole('combobox', { name: copy.customerAgent })).toBeTruthy();
+  expect(list.getAllByText(copy.customerFacing).length).toBe(1);
+  expect(list.getByText(copy.customerAgentHint)).toBeTruthy();
+});
+
 it('offers sending directly only once the figures meet the bar, and says how far they are', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const short = settingsApi({ enabled: true, model });
@@ -467,7 +524,7 @@ it('offers sending directly only once the figures meet the bar, and says how far
 
   expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
   expect(screen.getByText(/20 went out as drafted \(67%\)/)).toBeTruthy();
-  await user.click(screen.getByRole('combobox', { name: copy.customerMode }));
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   expect(
     (
       await screen.findByRole('option', { name: copy.customerLevels.auto })
@@ -478,12 +535,12 @@ it('offers sending directly only once the figures meet the bar, and says how far
   const met = settingsApi({ enabled: true, model }, { trustMet: true });
   renderSupport(<AgentSettingsPage />, { api: met, grants: lead });
   expect(await screen.findByText(copy.trust.met)).toBeTruthy();
-  await user.click(screen.getByRole('combobox', { name: copy.customerMode }));
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.auto }),
   );
   await user.click(
-    card(copy.sections.customer).getByRole('button', { name: copy.save }),
+    card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
   );
   await waitFor(() => {
     const saved = met.mock.calls.find(([call]) => call.method === 'PUT');
@@ -493,7 +550,7 @@ it('offers sending directly only once the figures meet the bar, and says how far
   });
 });
 
-it('asks for the bar to send directly only once the customer agent works', async () => {
+it('asks for the bar to send directly only once replying to the customer works', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   renderSupport(<AgentSettingsPage />, {
     api: settingsApi({ enabled: true, model }),
@@ -504,7 +561,7 @@ it('asks for the bar to send directly only once the customer agent works', async
   // Off: how far the figures are is said, with nothing to set.
   expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
   expect(screen.queryByLabelText(copy.trust.sample)).toBeNull();
-  await user.click(screen.getByRole('combobox', { name: copy.customerMode }));
+  await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.test }),
   );
@@ -531,13 +588,13 @@ it('says when sending was turned on but the figures have since fallen, and when 
   renderSupport(<AgentSettingsPage />, { api: refused, grants: lead });
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('combobox', { name: copy.customerMode }),
+    await screen.findByRole('combobox', { name: copy.customerAgent }),
   );
   await user.click(
     await screen.findByRole('option', { name: copy.customerLevels.auto }),
   );
   await user.click(
-    card(copy.sections.customer).getByRole('button', { name: copy.save }),
+    card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
   );
   expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
 });
@@ -647,13 +704,13 @@ it('shows each week with its themes, linked tickets and the customers whose tick
   expect(screen.getAllByRole('link', { name: /1024|1025/ })).toHaveLength(2);
 });
 
-it('offers investigating new tickets in the support agent’s card, on unless turned off, saying what it looks up', async () => {
+it('offers investigating new tickets among the capabilities, on unless turned off, saying what it looks up', async () => {
   const model = { modelService: 'deepseek', model: 'deepseek-chat' };
   const api = settingsApi({ enabled: true, model, nextStep: 'on' });
   renderSupport(<AgentSettingsPage />, { api, grants: lead });
   const user = userEvent.setup();
-  await screen.findByRole('form', { name: copy.sections.team });
-  const toggle = card(copy.sections.team).getByRole('switch', {
+  await screen.findByRole('form', { name: copy.sections.capabilities });
+  const toggle = card(copy.sections.capabilities).getByRole('switch', {
     name: copy.investigation,
   });
   // An older record has no value: on, as the server reads it.
@@ -661,7 +718,7 @@ it('offers investigating new tickets in the support agent’s card, on unless tu
   expect(screen.getByText(copy.investigationHint)).toBeTruthy();
   await user.click(toggle);
   await user.click(
-    card(copy.sections.team).getByRole('button', { name: copy.save }),
+    card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
   );
   await waitFor(() =>
     expect(

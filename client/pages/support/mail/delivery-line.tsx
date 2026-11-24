@@ -4,6 +4,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '#components/ui/button';
+import { SentenceGap } from '#components/sentence-gap';
 import { cn } from 'cn';
 
 import { RelativeTime } from '../relative-time.js';
@@ -208,7 +209,8 @@ export function TicketMailNotice(): ReactElement | null {
     <>
       {mail.mergedIntoId ? (
         <p className='rounded-md bg-muted px-3 py-2 text-sm'>
-          {t('mail.mergedHint')}{' '}
+          {t('mail.mergedHint')}
+          <SentenceGap />
           <Link
             className='text-primary hover:text-primary/80'
             to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}

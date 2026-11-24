@@ -8,6 +8,7 @@ import { Link, useHref } from 'react-router';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
+import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
 import { ImpactPriorityDialog } from './impact-priority.js';
@@ -132,10 +133,9 @@ function ManagedChannel({
           {description}
           {failed ? (
             <>
-              {' '}
-              <span className='text-destructive'>
-                {t('channels.failed')}
-              </span>{' '}
+              <SentenceGap />
+              <span className='text-destructive'>{t('channels.failed')}</span>
+              <SentenceGap />
               <Button type='button' variant='ghost' size='xs' onClick={onRetry}>
                 {t('status.retry')}
               </Button>

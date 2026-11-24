@@ -7,6 +7,7 @@ import { FIELD_GRID } from '#components/form-grid';
 import { Button } from '#components/ui/button';
 import { FieldGroup } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
+import { SentenceGap } from '#components/sentence-gap';
 import {
   BLANK_SERVER,
   type MailDetection,
@@ -155,7 +156,8 @@ export function ConnectForm({
             t('mail.detecting')
           ) : result?.kind === 'server' && !manual ? (
             <>
-              {t('mail.detected', { name: result.name })}{' '}
+              {t('mail.detected', { name: result.name })}
+              <SentenceGap />
               <Button
                 type='button'
                 variant='link'

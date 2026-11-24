@@ -151,7 +151,7 @@ const enUS = {
       token:
         'In GitHub, under Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}, choose Generate new token: set the Resource owner to the user or organization owning the repositories, and Repository access to only the repositories you use.',
       permissions:
-        'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only; for the agents to read release notes, commits and code, set Contents to Read-only.',
+        'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only; for the agent to read release notes, commits and code, set Contents to Read-only.',
       organization:
         'An organization’s repositories may need an organization owner to approve the token first.',
       save: 'Enter the token below, save, and choose the default repository for new issues.',
@@ -434,10 +434,10 @@ const enUS = {
     repoUnlisted:
       'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
     defaultRepo: 'Default repository for new issues',
-    agentRepos: 'Repositories the agents may read',
+    agentRepos: 'Repositories the agent may read',
     agentReposHint:
       'The ticket assistant and the investigation of a bug read issues, pull requests, releases and code here, and in no other repository. Only people who can see the ticket and tasks get what they read. Up to 10.',
-    agentReposNone: 'None yet: the agents read nothing on GitHub.',
+    agentReposNone: 'None yet: the agent reads nothing on GitHub.',
     agentReposFull: 'At most {{count}} repositories.',
     agentRepoAdd: 'Add',
     agentRepoRemove: 'Remove {{name}}',
@@ -743,7 +743,7 @@ const enUS = {
   knowledgeSources: {
     title: 'External documents',
     description:
-      'Let agents answer from other websites, such as your product documentation. Their pages are read in advance and kept apart from the knowledge base: agents search them and cite the page itself, and they never show in the knowledge base or the help center.',
+      'Let the agent answer from other websites, such as your product documentation. Their pages are read in advance and kept apart from the knowledge base: the agent searches them and cites the page itself, and they never show in the knowledge base or the help center.',
     add: 'Add source',
     edit: 'Edit source',
     remove: 'Remove',
@@ -759,7 +759,7 @@ const enUS = {
     required: 'Give a name and an address.',
     invalidUrl: 'Give an http or https address.',
     removeTitle: 'Remove {{title}}?',
-    removeDescription: 'Agents stop using its pages at once.',
+    removeDescription: 'The agent stops using its pages at once.',
     limits:
       'Public pages only, at most 500 per source. Pages that need a sign-in or only show their text after running scripts cannot be read.',
     titleHint: 'To tell sources apart.',
@@ -874,7 +874,7 @@ const enUS = {
         searchFailed: 'not checked: the search failed',
         notSupported: 'not checked: not available yet',
         noAgentRepos:
-          'not checked: GitHub is not connected, or has no repositories the agents may read',
+          'not checked: GitHub is not connected, or has no repositories the agent may read',
         notBug: 'not checked: not a bug report',
         noContents: 'not checked: the GitHub token cannot read the code',
         limitReached: 'not checked: the run asked GitHub all it may',
@@ -1017,8 +1017,8 @@ const enUS = {
     },
     draft: 'Draft a reply',
     drafting: 'Drafting…',
-    draftTitle: 'Reply drafted by an agent',
-    followUpTitle: 'Task “{{task}}” is done: an agent drafted the follow-up',
+    draftTitle: 'Reply drafted by the agent',
+    followUpTitle: 'Task “{{task}}” is done: the agent drafted the follow-up',
     groupOthers_one: '{{count}} other ticket',
     groupOthers_other: '{{count}} other tickets',
     groupDescribing: 'Writing what these tickets share…',
@@ -1077,7 +1077,7 @@ const enUS = {
     draftNoSource:
       'The knowledge base does not back this, so check it before sending.',
     draftGapNoted: 'The question was added to knowledge gaps.',
-    handoffTitle: 'An agent suggests a person takes this: {{reason}}',
+    handoffTitle: 'The agent suggests a person takes this: {{reason}}',
     handoffReasons: {
       requestedHuman: 'the customer asked for a person',
       frustrated: 'the customer is upset',
@@ -1092,12 +1092,12 @@ const enUS = {
     requestDismiss: 'No approval needed',
     followUpApproval: {
       approved:
-        'Approval A-{{number}} was approved: an agent drafted the reply',
+        'Approval A-{{number}} was approved: the agent drafted the reply',
       rejected:
-        'Approval A-{{number}} was rejected: an agent drafted the reply',
+        'Approval A-{{number}} was rejected: the agent drafted the reply',
     },
     sentReply:
-      'An agent replied to the customer directly, saying in the reply that AI wrote it.',
+      'The agent replied to the customer directly, saying in the reply that AI wrote it.',
     sentFlagged:
       'This reply from the agent is marked wrong, which counts in its figures.',
     flag: 'Mark as wrong',
@@ -1124,7 +1124,7 @@ const enUS = {
     runningHint:
       'Still running. Steps appear here as they are saved; refresh to see more.',
     legacy:
-      'This was written before agents kept their process, so only its conclusion is shown.',
+      'This was written before the agent kept its process, so only its conclusion is shown.',
     shared:
       'The question {{name}} asked and the answer stay in their own conversation. You see every step it took and what it wrote on this ticket.',
     someone: 'a colleague',
@@ -1208,7 +1208,7 @@ const enUS = {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
       'reply-draft': 'Reply draft',
-      'customer-reply': 'Customer agent reply',
+      'customer-reply': 'Reply to the customer',
       'follow-up': 'Follow-up',
       'ticket-grouping': 'Same problem across customers',
       'group-description': 'Group description',
@@ -1225,21 +1225,19 @@ const enUS = {
   agentSettings: {
     title: 'Agent settings',
     description:
-      'When on, an agent reads new tickets and proposes what to do, for a person to accept or reject. It replies to customers by itself only if you let the customer agent send directly.',
+      'The model the agent uses, the language it works in, and what it can do.',
     // Each part of the page, as a card.
     sections: {
       basics: 'Basics',
-      team: 'Support agent',
-      teamHint:
-        'Works on tickets for the team: triage, the same problem in other tickets, translation, where a ticket stands, investigation and follow-up drafts. It never writes to a customer itself: what goes to one is sent by a person.',
-      customer: 'Customer agent',
-      reports: 'Review and insights',
-      reportsHint:
-        'Regular checks of reply quality and summaries of ticket trends, for the team only.',
-      acceptanceHint: 'How the team has answered each kind of suggestion.',
+      capabilities: 'Capabilities',
     },
-    customerMode: 'Mode',
     enabled: 'Turn on the agent',
+    turnOff: {
+      title: 'Turn the agent off?',
+      description:
+        'Everything it does below stops, replying to customers included. What it has written stays, and turning it on again carries on with the same settings.',
+      confirm: 'Turn off',
+    },
     enabledHint: "Ticket content is sent to the selected model's provider.",
     model: 'Model',
     chooseModel: 'Choose a model',
@@ -1267,10 +1265,10 @@ const enUS = {
     doubts_other:
       '{{count}} more it was not sure of: {{same}} the same problem, {{apart}} not, {{pending}} not answered',
     trust: {
-      met: 'The figures are there: the customer agent may send directly.',
+      met: 'The figures are there: replies may be sent directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
       fellBack:
-        'The figures have fallen below the bar, so the customer agent drafts for a person until they recover.',
+        'The figures have fallen below the bar, so replies are drafted for a person until they recover.',
       figures:
         'Of the latest {{decided}} replies decided, {{unchanged}} went out as drafted ({{percent}}%).',
       none: 'No reply has been decided yet.',
@@ -1289,7 +1287,7 @@ const enUS = {
       addTag: 'Triage: add tag',
       setPriority: 'Triage: set priority',
       draftReply: 'Draft a reply',
-      customerReply: 'Customer agent reply',
+      customerReply: 'Reply to the customer',
       followUpReply: 'Follow-up reply',
       linkTask: 'Same-problem grouping',
       requestApproval: 'Start an approval',
@@ -1326,9 +1324,10 @@ const enUS = {
     },
     triageHint:
       'Tags a new ticket and sets its priority, each change on the timeline. Tags a colleague added are kept, and a priority a colleague raised when entering a ticket, or changed by hand after one came in through a channel, is left alone; where the customer said how far the problem reaches, the priority is only raised.',
-    customerAgent: 'Customer agent',
+    customerAgent: 'Reply to the customer',
+    customerFacing: 'Customer-facing',
     customerAgentHint:
-      'When a customer writes, it prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
+      'When a customer writes, the agent prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
     customerLevels: {
       off: 'Off',
       test: 'Trying (records only)',
@@ -1340,7 +1339,7 @@ const enUS = {
       'When a linked task is done, drafts a reply telling the customer where things stand, which waits in the reply box for the owner to send.',
     investigation: 'Investigate tickets',
     investigationHint:
-      'When a ticket comes in, an agent first reads the company’s tickets of the last 7 days, the tickets reporting the same problem with their tasks, the knowledge base and the ticket’s linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
+      'When a ticket comes in, the agent first reads the company’s tickets of the last 7 days, the tickets reporting the same problem with their tasks, the knowledge base and the ticket’s linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
     nextStep: 'Status and next steps',
     nextStepHint:
       'When a ticket is opened, says in a sentence or two where it stands and what to do next from what its page offers, each with one reason and a click away. It is written again once the ticket changes; an up-to-date one makes no model call.',
@@ -1349,19 +1348,19 @@ const enUS = {
       'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
     review: 'Review replies',
     reviewHint:
-      'Every hour, replies customers were sent are checked: all those an agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for an agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
+      'Every hour, replies customers were sent are checked: all those the agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for the agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
     grouping: 'Find the same problem in other tickets',
     groupingHint:
       'Finds the other tickets of the last 30 days, finished ones included, that report the same problem as a new ticket. Each of them then lists the others on its Agent card.',
     background: 'Background',
     backgroundHint:
-      'What every agent working for the team should know: your company, products and versions, service policies. Agents treat it as reference, not as orders. Customer agents do not read it.',
+      'What the agent should know when it works for the team: your company, products and versions, service policies. It treats it as reference, not as orders, and does not read it when replying to a customer.',
     backgroundPlaceholder:
       'For example: We make NocoBase. Supported versions are 1.x and 2.x. Refunds within 14 days.',
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Team working language',
     workingLanguageHint:
-      'Customers’ messages in other languages are translated into it, and what the agents write for the team, such as summaries, triage reasons and next steps, is in it.',
+      'Customers’ messages in other languages are translated into it, and what the agent writes for the team, such as summaries, triage reasons and next steps, is in it.',
     translate: 'Translation',
     translateHint:
       'A customer’s message in another language is translated into the team’s working language and shown under the original; a reply can be put into the customer’s language in one step. The customer’s language is also found, and drafts, follow-ups and acknowledgements are written in it. Only messages in another language call the model.',
@@ -1372,7 +1371,7 @@ const enUS = {
   agentEvals: {
     title: 'Evaluations',
     description:
-      'How each agent skill does on its fixed eval set: what each set checks, its cases, and the result of every evaluation.',
+      'How each of the agent’s skills does on its fixed eval set: what each set checks, its cases, and the result of every evaluation.',
     emptyTitle: 'No evaluations yet',
     empty:
       'Evaluations are run from the command line, and each result appears here when it ends. See ai/evals/README.md, for example:',
@@ -1647,7 +1646,7 @@ const enUS = {
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
       'follow-up': 'Follow-up',
-      'customer-reply': 'Customer agent',
+      'customer-reply': 'Reply to the customer',
       'ticket-grouping': 'Grouping',
       'group-description': 'Group description',
       'weekly-insight': 'Weekly insight',
@@ -1670,7 +1669,7 @@ const enUS = {
     spike: '{{tickets}} this week, about {{usual}} in a usual week',
     companyGone: 'Deleted company',
     emptyTitle: 'No insights yet',
-    empty: 'Once the agents are on, each week of tickets is summed up here.',
+    empty: 'Once the agent is on, each week of tickets is summed up here.',
   },
   replyReviews: {
     title: 'Reply review',
@@ -1687,13 +1686,13 @@ const enUS = {
     noIssues: 'Nothing found',
     createdAt: 'Reviewed',
     poorOnly: 'Poor only (2 or under)',
-    averages: 'Last 30 days: colleagues {{person}}, agents {{agent}}',
+    averages: 'Last 30 days: colleagues {{person}}, the agent {{agent}}',
     empty:
       'Nothing has been reviewed yet. Turn on Review replies in the Agent settings, and replies are checked every hour.',
     authors: {
       all: 'All replies',
       person: 'Colleagues’ replies',
-      agent: 'Agents’ replies',
+      agent: 'The agent’s replies',
     },
     kinds: {
       unanswered: 'Unanswered',
@@ -1755,7 +1754,7 @@ const enUS = {
   agentRuns: {
     title: 'Runs',
     description:
-      'Everything an agent did: who authorized it, what came of it, and why it failed.',
+      'Everything the agent did: who authorized it, what came of it, and why it failed.',
     empty: 'No runs yet. Once the agent is on, new tickets appear here.',
     refresh: 'Refresh',
     ticket: 'Ticket',
@@ -1794,7 +1793,7 @@ const enUS = {
       triage: 'Triage',
       summary: 'Summary',
       draft: 'Reply draft',
-      reply: 'Customer agent',
+      reply: 'Reply to the customer',
       followUp: 'Follow-up',
       grouping: 'Grouping',
       groupBrief: 'Group description',
@@ -1846,7 +1845,7 @@ const enUS = {
     partlyTranslated:
       'These were not translated and keep what they said: {{languages}}',
     unavailable:
-      'Turn the agents on and choose a model in the Agent settings to translate.',
+      'Turn the agent on and choose a model in the Agent settings to translate.',
     failed: 'Could not translate. Try again later.',
     separator: ', ',
   },
@@ -2594,7 +2593,7 @@ const enUS = {
       },
       documents: {
         description:
-          'Reads pages of other websites in, for the agents to answer from and cite.',
+          'Reads pages of other websites in, for the agent to answer from and cite.',
         sources_one: '{{count}} source',
         sources_other: '{{count}} sources',
         none: 'None added',
@@ -2753,12 +2752,12 @@ const enUS = {
       channels:
         'How customers send tickets: email, chat apps, the web form, the API and more.',
       connections:
-        'Everything that joins the support system to another one: ticket channels, the systems tasks follow, and what the agents read.',
+        'Everything that joins the support system to another one: ticket channels, the systems tasks follow, and what the agent reads.',
       integrations:
         'Connect GitHub, Linear, Jira and more, to open or follow their issues from tasks.',
       agent:
-        'Which agents work on tickets, the model they use and what they may do.',
-      models: 'The AI model services the agents call, and their keys.',
+        'What the agent does on tickets, the model it uses and what it may do.',
+      models: 'The AI model services the agent calls, and their keys.',
       demoData:
         'Import a demo dataset to try the application, and remove it again.',
       scheduledTasks:
@@ -3863,8 +3862,8 @@ const enUS = {
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (customer)',
       customerResolved: '{{actor}} marked it as resolved',
-      viaAgent: '(accepting an agent’s suggestion)',
-      draftedByAgent: 'Drafted by an agent',
+      viaAgent: '(accepting the agent’s suggestion)',
+      draftedByAgent: 'Drafted by the agent',
       sentByAgent: 'Sent by AI',
       assignedByRule: 'Assigned to {{to}} by the assignment rule "{{rule}}"',
       assignedByRuleNoName: 'Assigned to {{to}} by an assignment rule',
@@ -5104,7 +5103,7 @@ const enUS = {
       agentRunFailed: {
         label: 'Agent run failed',
         sentence:
-          'An agent could not analyze this ticket. Handling it is not affected.',
+          'The agent could not analyze this ticket. Handling it is not affected.',
         installation:
           'The agent cannot call its model. Check the model services. You will not be told again today.',
       },
@@ -5188,11 +5187,11 @@ const enUS = {
       taskSyncFailed:
         'When a task you own can no longer read its GitHub issue or pull request',
       agentHandoff:
-        'When the customer agent thinks a person should take a ticket you own',
+        'When the agent thinks a person should take a ticket you own',
       customerSpike:
         'When a company you own sends more than twice its usual tickets in a week',
       agentRunFailed:
-        'When an agent could not work on a ticket you own, or cannot call its model',
+        'When the agent could not work on a ticket you own, or cannot call its model',
       ticketReplyUndelivered:
         'When a reply on a ticket you own could not be sent to its group or number',
       ticketAssigned:

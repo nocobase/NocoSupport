@@ -9,6 +9,7 @@ import { PasswordResetRequestForm } from '#extensions/nocobase-auth-forms/passwo
 import { AuthPage } from './shared.js';
 import { AuthFormStatus } from '#extensions/nocobase-auth-forms/form-parts';
 import { Button } from '#components/ui/button';
+import { SentenceGap } from '#components/sentence-gap';
 
 export default function ForgotPasswordPage(): ReactElement {
   const { t } = useTranslation();
@@ -46,7 +47,8 @@ export default function ForgotPasswordPage(): ReactElement {
             {t('auth.forgotNoMail')}
           </p>
           <p className='text-center text-sm text-muted-foreground'>
-            {t('auth.rememberPassword')}{' '}
+            {t('auth.rememberPassword')}
+            <SentenceGap />
             <Link to='/login'>{t('auth.signIn')}</Link>
           </p>
         </div>
@@ -55,7 +57,8 @@ export default function ForgotPasswordPage(): ReactElement {
           error={request.error?.message}
           footer={
             <>
-              {t('auth.rememberPassword')}{' '}
+              {t('auth.rememberPassword')}
+              <SentenceGap />
               <Link to='/login'>{t('auth.signIn')}</Link>
             </>
           }

@@ -37,7 +37,11 @@ import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { feishuSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
 import type { FeishuApp } from './types.js';
 
@@ -58,7 +62,7 @@ export default function FeishuPage({
   const app = useListData<{ data: FeishuApp }>('supportFeishu');
   return (
     <>
-      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : settingsPage}>
         <PageHeader
           compact
           media={<ChannelTile source='feishu' />}

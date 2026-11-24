@@ -27,7 +27,11 @@ import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { discordSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -52,7 +56,7 @@ export default function DiscordPage({
   const app = useListData<{ data: DiscordApp }>('supportDiscord');
   return (
     <>
-      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : undefined}>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : settingsPage}>
         <PageHeader
           compact
           media={<ChannelTile source='discord' />}

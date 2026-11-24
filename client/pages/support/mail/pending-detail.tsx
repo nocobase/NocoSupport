@@ -45,6 +45,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
+import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 import { EntryFiles } from '../attachments/entry-files.js';
 import { EntryMarkdown } from '../attachments/entry-markdown.js';
@@ -629,7 +630,8 @@ function PendingBody({
         </div>
         {item.snapshot.ready && item.replyText ? (
           <p className='text-xs text-muted-foreground'>
-            {t(quoteShown ? 'mail.quoteShown' : 'mail.quoteHidden')}{' '}
+            {t(quoteShown ? 'mail.quoteShown' : 'mail.quoteHidden')}
+            <SentenceGap />
             <button
               type='button'
               className='text-primary hover:text-primary/80'

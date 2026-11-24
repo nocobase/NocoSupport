@@ -1,4 +1,5 @@
 import { useSignUpAvailable } from '@nocobase/app-plugin-authentication/client';
+import { SentenceGap } from '#components/sentence-gap';
 import { usePasswordRegistration } from '@nocobase/app-plugin-authentication/client/actions';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -40,7 +41,8 @@ export default function RegisterPage(): ReactElement {
           error={registration.error?.message}
           footer={
             <>
-              {t('auth.existingAccount')}{' '}
+              {t('auth.existingAccount')}
+              <SentenceGap />
               <Link to='/login'>{t('auth.signIn')}</Link>
             </>
           }

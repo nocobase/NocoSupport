@@ -26,7 +26,11 @@ import { ConnectionBadge } from '../im-channel/connection-badge.js';
 import { SetupGuide } from '../setup-guide.js';
 import { wechatSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { ImGroupsSection } from '../im-channel/groups-section.js';
 import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
 import { LoadError } from '../load-error.js';
@@ -61,7 +65,7 @@ export default function WechatPage(): ReactElement {
   const current = app.data?.data;
   return (
     <>
-      <PageContainer>
+      <PageContainer className={settingsPage}>
         <PageHeader
           compact
           media={<ChannelTile source='wechat' />}

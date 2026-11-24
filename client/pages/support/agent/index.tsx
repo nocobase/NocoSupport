@@ -7,6 +7,7 @@ import { Settings2Icon } from 'lucide-react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -28,14 +29,16 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
+import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { AcceptanceFigure } from './acceptance.js';
 import { type ActionStats, RESULT_PAGES } from './results-types.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
+import { ConfirmSwitch } from '../confirm-switch.js';
 import { LoadError } from '../load-error.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import { twoColumnFields, settingsPage } from '../settings-layout.js';
 import {
   CapabilityFacts,
   type Capability,
@@ -111,12 +114,14 @@ function refOf(key: string): ModelRef {
 }
 
 /** A card of the page, saved on its own. */
-type Card = 'basics' | 'team' | 'customer' | 'reports';
+type Card = 'basics' | 'capabilities';
 
 /**
- * Route `/agent-settings`: whether the agents are on, and which model they use. Laid out as a channel's settings page
- * is: a card for each part, the basics first, the customer agent's bar to set only while it works. Each card saves its
- * own settings over what is saved, leaving what is being changed in the others as it is.
+ * Route `/agent-settings`: one agent, and what it can do. Laid out as a channel's settings page is: the basics every
+ * capability shares (whether it is on, its model, its language, the background), then the capabilities as one list,
+ * each switched by itself. Replying to the customer is one of them, marked as the one that faces the customer, with
+ * its bar to set only while it works. Each card saves its own settings over what is saved, leaving what is being
+ * changed in the other as it is.
  */
 export default function AgentSettingsPage(): ReactElement {
   const { t } = useTranslation();
@@ -133,12 +138,19 @@ export default function AgentSettingsPage(): ReactElement {
   // Where each skill is in the library, to link what an agent does to its method; without it they are named unlinked.
   const skills = useListData<{ data: SkillPlace[] }>('supportAgentSkills');
   const failure = setting.error ?? services.error;
+  // The page's heading, with the agent's switch at its end once the settings are read.
+  const heading = (actions?: ReactNode): ReactElement => (
+    <PageHeader
+      title={t('agentSettings.title')}
+      description={t('agentSettings.description')}
+      // The page is one column already (`settingsPage`): the description runs its width, as the parts under it do.
+      wideDescription
+      actions={actions}
+    />
+  );
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('agentSettings.title')}
-        description={t('agentSettings.description')}
-      />
+    <PageContainer className={settingsPage}>
+      {failure || !setting.data || !services.data ? heading() : null}
       {failure ? (
         <LoadError
           error={failure}
@@ -150,6 +162,7 @@ export default function AgentSettingsPage(): ReactElement {
       ) : setting.data && services.data ? (
         // Read once: a card's save keeps the rest of the page as it is being changed.
         <Form
+          heading={heading}
           setting={setting.data.data}
           services={services.data.data}
           editable={can.can}
@@ -168,6 +181,7 @@ export default function AgentSettingsPage(): ReactElement {
 }
 
 function Form({
+  heading,
   setting,
   services,
   stats,
@@ -176,6 +190,7 @@ function Form({
   editable,
   onSaved,
 }: {
+  readonly heading: (actions?: ReactNode) => ReactElement;
   readonly setting: Setting;
   readonly services: readonly ModelService[];
   readonly stats: readonly ActionStats[];
@@ -191,7 +206,6 @@ function Form({
     resource: { type: 'settings', id: 'agents.services' },
     action: 'read',
   });
-  const [enabled, setEnabled] = useState(setting.values.enabled);
   const [model, setModel] = useState(setting.values.model);
   const [background, setBackground] = useState(setting.values.background ?? '');
   const [triage, setTriage] = useState(setting.values.triage);
@@ -256,17 +270,23 @@ function Form({
     <CapabilityFacts capability={capability} places={places} />
   );
 
-  // Off, the customer agent has no bar to set: the saved one goes back as it is.
+  // Off, replying to the customer has no bar to set: the saved one goes back as it is.
   const customerWorks = customerAgent !== 'off';
   // What each card holds, as it would be saved.
   const cards = {
-    basics: { enabled, model, workingLanguage, background },
-    team: { triage, translate, nextStep, investigation, followUp, grouping },
-    customer: {
+    basics: { model, workingLanguage, background },
+    capabilities: {
+      triage,
+      translate,
+      nextStep,
+      investigation,
+      followUp,
+      grouping,
       customerAgent,
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
+      review,
+      insights,
     },
-    reports: { review, insights },
   } satisfies Record<Card, Partial<Setting['values']>>;
   const changed = (card: Card): boolean =>
     Object.entries(cards[card]).some(
@@ -284,13 +304,24 @@ function Form({
     );
   const failed = (card: Card, message: string | undefined) =>
     setErrors((current) => ({ ...current, [card]: message }));
+  /** Why a save was refused, in the reader's words. */
+  const refusal = (failure: unknown): string =>
+    reasonOf(failure) === 'AGENT_MODEL_REQUIRED'
+      ? t('agentSettings.modelRequired')
+      : reasonOf(failure) === 'AGENT_TRUST_NOT_MET'
+        ? t('agentSettings.trust.notMet')
+        : statusOf(failure) === 409
+          ? t('agentSettings.changed')
+          : statusOf(failure) === 403
+            ? t('support.saveError.forbidden')
+            : t('supportEdit.saveFailed');
 
   async function save(card: Card): Promise<void> {
-    if (card === 'basics' && enabled && !model) {
+    if (card === 'basics' && saved.values.enabled && !model) {
       failed(card, t('agentSettings.modelRequired'));
       return;
     }
-    if (card === 'customer' && customerWorks && !barValid) {
+    if (card === 'capabilities' && customerWorks && !barValid) {
       failed(card, t('agentSettings.trust.invalid', SAMPLE));
       return;
     }
@@ -309,20 +340,41 @@ function Form({
       toaster.show({ type: 'success', title: t('agentSettings.saved') });
       onSaved();
     } catch (failure: unknown) {
-      failed(
-        card,
-        reasonOf(failure) === 'AGENT_MODEL_REQUIRED'
-          ? t('agentSettings.modelRequired')
-          : reasonOf(failure) === 'AGENT_TRUST_NOT_MET'
-            ? t('agentSettings.trust.notMet')
-            : statusOf(failure) === 409
-              ? t('agentSettings.changed')
-              : statusOf(failure) === 403
-                ? t('support.saveError.forbidden')
-                : t('supportEdit.saveFailed'),
-      );
+      failed(card, refusal(failure));
     } finally {
       setBusy(null);
+    }
+  }
+  /**
+   * Turns the agent on or off, at once and by itself: the switch stands on the page's heading, away from any Save, and
+   * what is being changed in the parts below stays as it is. Turning on needs a model, so one chosen below and not
+   * saved yet goes with it, and with none the basics say so where the model is chosen.
+   */
+  async function turn(next: boolean): Promise<void> {
+    const chosen = saved.values.model ?? model;
+    if (next && !chosen) {
+      failed('basics', t('agentSettings.modelRequired'));
+      return;
+    }
+    failed('basics', undefined);
+    try {
+      const { data } = await api.request<{ data: Setting }>({
+        path: 'supportSettings/agent',
+        method: 'PUT',
+        json: {
+          version: saved.version,
+          values: {
+            ...saved.values,
+            enabled: next,
+            ...(next ? { model: chosen } : {}),
+          },
+        },
+      });
+      setSaved(data);
+      toaster.show({ type: 'success', title: t('agentSettings.saved') });
+      onSaved();
+    } catch (failure: unknown) {
+      toaster.show({ type: 'error', title: refusal(failure) });
     }
   }
   // A card as a form of its own, with its Save.
@@ -337,400 +389,421 @@ function Form({
 
   return (
     <>
-      <CardForm
-        {...cardProps('basics')}
-        title={t('agentSettings.sections.basics')}
-        // Whether the agents are on is the card's own switch, on its heading, with what turning it on means under the
-        // title; below are the two things every capability shares, the model and the language, side by side.
-        hint={t('agentSettings.enabledHint')}
-        action={
-          <div className='flex shrink-0 items-center gap-2'>
-            <FieldLabel htmlFor='agent-enabled'>
-              {t('agentSettings.enabled')}
-            </FieldLabel>
-            <Switch
-              id='agent-enabled'
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-          </div>
-        }
-      >
-        <FieldGroup className={twoColumnFields}>
-          <Field>
-            <FieldLabel htmlFor='agent-model'>
-              {t('agentSettings.model')}
-            </FieldLabel>
-            {/* Where the models come from, beside the one chosen: Models has no sidebar entry, this is its way in. */}
-            <div className='flex items-center gap-2'>
+      {heading(
+        // The switch for the whole agent, so on the page's own heading and not in a part of it: it applies at once,
+        // and asks before turning everything the agent does off.
+        <div className='flex items-center gap-2'>
+          <FieldLabel htmlFor='agent-enabled'>
+            {t('agentSettings.enabled')}
+          </FieldLabel>
+          <ConfirmSwitch
+            id='agent-enabled'
+            editable={editable}
+            checked={saved.values.enabled}
+            confirmOff={{
+              title: t('agentSettings.turnOff.title'),
+              description: t('agentSettings.turnOff.description'),
+              action: t('agentSettings.turnOff.confirm'),
+            }}
+            onChange={turn}
+          />
+        </div>,
+      )}
+      <div className='divide-y border-t'>
+        <CardForm
+          {...cardProps('basics')}
+          title={t('agentSettings.sections.basics')}
+        >
+          <FieldGroup className={twoColumnFields}>
+            <Field>
+              <FieldLabel htmlFor='agent-model'>
+                {t('agentSettings.model')}
+              </FieldLabel>
+              {/* Where the models come from, beside the one chosen: Models has no sidebar entry, this is its way in. */}
+              <div className='flex items-center gap-2'>
+                <Select
+                  value={model ? refKey(model) : ''}
+                  disabled={!editable || !Object.keys(items).length}
+                  items={items}
+                  onValueChange={(value) =>
+                    setModel(value ? refOf(value) : null)
+                  }
+                >
+                  <SelectTrigger id='agent-model' className='min-w-0 flex-1'>
+                    <SelectValue placeholder={t('agentSettings.chooseModel')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {services.map((service) => (
+                      <SelectGroup key={service.name}>
+                        <SelectLabel>{service.title}</SelectLabel>
+                        {service.models.map((option) => (
+                          <SelectItem
+                            key={option.value}
+                            value={refKey({
+                              modelService: service.name,
+                              model: option.value,
+                            })}
+                          >
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {manages.can ? (
+                  <Button
+                    variant='outline'
+                    nativeButton={false}
+                    render={<Link to='/models' />}
+                  >
+                    <Settings2Icon data-icon='inline-start' />
+                    {t('agentSettings.manageModels')}
+                  </Button>
+                ) : null}
+              </div>
+              {/* Where a ticket's content goes is said with the model, whose provider it goes to. */}
+              <FieldDescription>
+                <span>
+                  {options.length
+                    ? t('agentSettings.modelHint')
+                    : t('agentSettings.noModels')}
+                </span>
+                <SentenceGap />
+                <span>{t('agentSettings.enabledHint')}</span>
+              </FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor='agent-language'>
+                {t('agentSettings.workingLanguage')}
+              </FieldLabel>
               <Select
-                value={model ? refKey(model) : ''}
-                disabled={!editable || !Object.keys(items).length}
-                items={items}
-                onValueChange={(value) => setModel(value ? refOf(value) : null)}
+                value={workingLanguage}
+                disabled={!editable}
+                items={Object.fromEntries(
+                  languages.map((tag) => [tag, languageName(tag)]),
+                )}
+                onValueChange={(value) => {
+                  if (value) setWorkingLanguage(value);
+                }}
               >
-                <SelectTrigger id='agent-model' className='min-w-0 flex-1'>
-                  <SelectValue placeholder={t('agentSettings.chooseModel')} />
+                <SelectTrigger id='agent-language' className='w-full'>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {services.map((service) => (
-                    <SelectGroup key={service.name}>
-                      <SelectLabel>{service.title}</SelectLabel>
-                      {service.models.map((option) => (
-                        <SelectItem
-                          key={option.value}
-                          value={refKey({
-                            modelService: service.name,
-                            model: option.value,
-                          })}
-                        >
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ))}
+                  <SelectGroup>
+                    {languages.map((tag) => (
+                      <SelectItem key={tag} value={tag}>
+                        {languageName(tag)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
-              {manages.can ? (
-                <Button
-                  variant='outline'
-                  nativeButton={false}
-                  render={<Link to='/models' />}
+              <FieldDescription>
+                {t('agentSettings.workingLanguageHint')}
+              </FieldDescription>
+            </Field>
+            {/* The whole row: a few paragraphs about the company, read by every agent working for the team. */}
+            <Field className='sm:col-span-2'>
+              <FieldLabel htmlFor='agent-background'>
+                {t('agentSettings.background')}
+              </FieldLabel>
+              <Textarea
+                id='agent-background'
+                className='min-h-28'
+                value={background}
+                maxLength={BACKGROUND_MAX}
+                disabled={!editable}
+                placeholder={t('agentSettings.backgroundPlaceholder')}
+                aria-describedby='agent-background-hint agent-background-count'
+                onChange={(event) => setBackground(event.target.value)}
+              />
+              <div className='flex items-start justify-between gap-3'>
+                <FieldDescription id='agent-background-hint'>
+                  {t('agentSettings.backgroundHint')}
+                </FieldDescription>
+                <FieldDescription
+                  id='agent-background-count'
+                  className='shrink-0 tabular-nums'
                 >
-                  <Settings2Icon data-icon='inline-start' />
-                  {t('agentSettings.manageModels')}
-                </Button>
-              ) : null}
-            </div>
-            <FieldDescription>
-              {options.length
-                ? t('agentSettings.modelHint')
-                : t('agentSettings.noModels')}
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor='agent-language'>
-              {t('agentSettings.workingLanguage')}
-            </FieldLabel>
-            <Select
-              value={workingLanguage}
+                  {t('agentSettings.backgroundCount', {
+                    count: background.length,
+                    max: BACKGROUND_MAX,
+                  })}
+                </FieldDescription>
+              </div>
+            </Field>
+          </FieldGroup>
+        </CardForm>
+        <CardForm
+          {...cardProps('capabilities')}
+          title={t('agentSettings.sections.capabilities')}
+        >
+          <FieldGroup className={capabilityCards}>
+            <SwitchField
+              id='agent-triage'
+              label={t('agentSettings.triage')}
+              hint={t('agentSettings.triageHint')}
+              facts={facts('triage')}
+              checked={triage !== 'off'}
               disabled={!editable}
-              items={Object.fromEntries(
-                languages.map((tag) => [tag, languageName(tag)]),
-              )}
-              onValueChange={(value) => {
-                if (value) setWorkingLanguage(value);
-              }}
-            >
-              <SelectTrigger id='agent-language' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {languages.map((tag) => (
-                    <SelectItem key={tag} value={tag}>
-                      {languageName(tag)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              {t('agentSettings.workingLanguageHint')}
-            </FieldDescription>
-          </Field>
-          {/* The whole row: a few paragraphs about the company, read by every agent working for the team. */}
-          <Field className='sm:col-span-2'>
-            <FieldLabel htmlFor='agent-background'>
-              {t('agentSettings.background')}
-            </FieldLabel>
-            <Textarea
-              id='agent-background'
-              className='min-h-28'
-              value={background}
-              maxLength={BACKGROUND_MAX}
-              disabled={!editable}
-              placeholder={t('agentSettings.backgroundPlaceholder')}
-              aria-describedby='agent-background-hint agent-background-count'
-              onChange={(event) => setBackground(event.target.value)}
+              onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
             />
-            <div className='flex items-start justify-between gap-3'>
-              <FieldDescription id='agent-background-hint'>
-                {t('agentSettings.backgroundHint')}
-              </FieldDescription>
-              <FieldDescription
-                id='agent-background-count'
-                className='shrink-0 tabular-nums'
-              >
-                {t('agentSettings.backgroundCount', {
-                  count: background.length,
-                  max: BACKGROUND_MAX,
-                })}
-              </FieldDescription>
-            </div>
-          </Field>
-        </FieldGroup>
-      </CardForm>
-      <CardForm
-        {...cardProps('team')}
-        title={t('agentSettings.sections.team')}
-        hint={t('agentSettings.sections.teamHint')}
-      >
-        <FieldGroup className={capabilityCards}>
-          <SwitchField
-            id='agent-triage'
-            label={t('agentSettings.triage')}
-            hint={t('agentSettings.triageHint')}
-            facts={facts('triage')}
-            checked={triage !== 'off'}
-            disabled={!editable}
-            onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
-          />
-          {/* Beside triage, which it follows on every new ticket. */}
-          <SwitchField
-            id='agent-grouping'
-            label={t('agentSettings.grouping')}
-            hint={t('agentSettings.groupingHint')}
-            facts={facts('grouping')}
-            checked={grouping === 'suggest'}
-            disabled={!editable}
-            onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
-          />
-          {/* After the two it follows on a new ticket, in the order they run: it reads the tags and the group they leave. */}
-          <SwitchField
-            id='agent-investigation'
-            label={t('agentSettings.investigation')}
-            hint={t('agentSettings.investigationHint')}
-            facts={facts('investigation')}
-            checked={investigation === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
-          />
-          {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after triage:
+            {/* Beside triage, which it follows on every new ticket. */}
+            <SwitchField
+              id='agent-grouping'
+              label={t('agentSettings.grouping')}
+              hint={t('agentSettings.groupingHint')}
+              facts={facts('grouping')}
+              checked={grouping === 'suggest'}
+              disabled={!editable}
+              onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
+            />
+            {/* After the two it follows on a new ticket, in the order they run: it reads the tags and the group they leave. */}
+            <SwitchField
+              id='agent-investigation'
+              label={t('agentSettings.investigation')}
+              hint={t('agentSettings.investigationHint')}
+              facts={facts('investigation')}
+              checked={investigation === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
+            />
+            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after triage:
               both act on a message as it arrives. One setting, `translate`, covers the customer's messages into the
               team's language, a reply into the customer's, and finding the customer's language, which the name and
               the hint say together. */}
-          <SwitchField
-            id='agent-translate'
-            label={t('agentSettings.translate')}
-            hint={t('agentSettings.translateHint')}
-            facts={facts('translate')}
-            checked={translate === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
-          />
-          <SwitchField
-            id='agent-next-step'
-            label={t('agentSettings.nextStep')}
-            hint={t('agentSettings.nextStepHint')}
-            facts={facts('nextStep')}
-            checked={nextStep === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
-          />
-          <SwitchField
-            id='agent-follow-up'
-            label={t('agentSettings.followUp')}
-            hint={t('agentSettings.followUpHint')}
-            facts={facts('followUp')}
-            checked={followUp === 'suggest'}
-            disabled={!editable}
-            onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
-          />
-        </FieldGroup>
-      </CardForm>
-      <CardForm
-        {...cardProps('customer')}
-        title={t('agentSettings.sections.customer')}
-        hint={t('agentSettings.customerAgentHint')}
-      >
-        <div className='rounded-lg border bg-muted/40 px-4 py-3'>
-          {facts('customerAgent')}
-        </div>
-        <FieldGroup className={twoColumnFields}>
-          <Field>
-            <FieldLabel htmlFor='agent-customer'>
-              {t('agentSettings.customerMode')}
-            </FieldLabel>
-            <Select
-              value={customerAgent}
+            <SwitchField
+              id='agent-translate'
+              label={t('agentSettings.translate')}
+              hint={t('agentSettings.translateHint')}
+              facts={facts('translate')}
+              checked={translate === 'on'}
               disabled={!editable}
-              items={Object.fromEntries(
-                CUSTOMER_LEVELS.map((level) => [
-                  level,
-                  t(`agentSettings.customerLevels.${level}`),
-                ]),
-              )}
-              onValueChange={(value) => {
-                const level = CUSTOMER_LEVELS.find((item) => item === value);
-                if (level) setCustomerAgent(level);
-              }}
-            >
-              <SelectTrigger id='agent-customer' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {CUSTOMER_LEVELS.map((level) => (
-                    <SelectItem
-                      key={level}
-                      value={level}
-                      disabled={level === 'auto' && !mayAuto}
+              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
+            />
+            <SwitchField
+              id='agent-next-step'
+              label={t('agentSettings.nextStep')}
+              hint={t('agentSettings.nextStepHint')}
+              facts={facts('nextStep')}
+              checked={nextStep === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
+            />
+            <SwitchField
+              id='agent-follow-up'
+              label={t('agentSettings.followUp')}
+              hint={t('agentSettings.followUpHint')}
+              facts={facts('followUp')}
+              checked={followUp === 'suggest'}
+              disabled={!editable}
+              onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
+            />
+            {/* The one capability that faces the customer, across the row: a level in place of a switch, since between
+              off and sending by itself it can try or draft, and the bar that sending by itself has to meet. */}
+            <div className='flex flex-col overflow-hidden rounded-lg border sm:col-span-2'>
+              <div className='flex flex-col gap-4 p-4'>
+                <div className='flex flex-col gap-1.5'>
+                  <div className='flex flex-wrap items-center justify-between gap-3'>
+                    <div className='flex items-center gap-2'>
+                      <FieldLabel htmlFor='agent-customer'>
+                        {t('agentSettings.customerAgent')}
+                      </FieldLabel>
+                      <Badge variant='outline'>
+                        {t('agentSettings.customerFacing')}
+                      </Badge>
+                    </div>
+                    <Select
+                      value={customerAgent}
+                      disabled={!editable}
+                      items={Object.fromEntries(
+                        CUSTOMER_LEVELS.map((level) => [
+                          level,
+                          t(`agentSettings.customerLevels.${level}`),
+                        ]),
+                      )}
+                      onValueChange={(value) => {
+                        const level = CUSTOMER_LEVELS.find(
+                          (item) => item === value,
+                        );
+                        if (level) setCustomerAgent(level);
+                      }}
                     >
-                      {t(`agentSettings.customerLevels.${level}`)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-          {/* Whether it may send directly, shown even while it is off: it says why sending is not offered yet. */}
-          <TrustFigures
-            trust={trust}
-            savedAuto={saved.values.customerAgent === 'auto'}
-          />
-          {customerWorks ? (
-            <>
-              <Field>
-                <FieldLabel htmlFor='agent-trust-sample'>
-                  {t('agentSettings.trust.sample')}
-                </FieldLabel>
-                <Input
-                  id='agent-trust-sample'
-                  type='number'
-                  inputMode='numeric'
-                  min={SAMPLE.min}
-                  max={SAMPLE.max}
-                  disabled={!editable}
-                  value={sample}
-                  onChange={(event) => setSample(event.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor='agent-trust-percent'>
-                  {t('agentSettings.trust.percent')}
-                </FieldLabel>
-                <Input
-                  id='agent-trust-percent'
-                  type='number'
-                  inputMode='numeric'
-                  min={PERCENT.min}
-                  max={PERCENT.max}
-                  disabled={!editable}
-                  value={percent}
-                  onChange={(event) => setPercent(event.target.value)}
-                />
-              </Field>
-              <FieldDescription>
-                {t('agentSettings.trust.barHint')}
-              </FieldDescription>
-            </>
-          ) : null}
-        </FieldGroup>
-      </CardForm>
-      <CardForm
-        {...cardProps('reports')}
-        title={t('agentSettings.sections.reports')}
-        hint={t('agentSettings.sections.reportsHint')}
-      >
-        <FieldGroup className={capabilityCards}>
-          <SwitchField
-            id='agent-review'
-            label={t('agentSettings.review')}
-            hint={t('agentSettings.reviewHint')}
-            facts={facts('review')}
-            checked={review === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setReview(checked ? 'on' : 'off')}
-          />
-          <SwitchField
-            id='agent-insights'
-            label={t('agentSettings.insights')}
-            hint={t('agentSettings.insightsHint')}
-            facts={facts('insights')}
-            checked={insights === 'on'}
-            disabled={!editable}
-            onChange={(checked) => setInsights(checked ? 'on' : 'off')}
-          />
-        </FieldGroup>
-      </CardForm>
-      <section className={settingsCard}>
-        <SectionHeading
-          title={t('agentSettings.acceptance')}
-          hint={t('agentSettings.sections.acceptanceHint')}
-        />
-        <dl className='flex flex-col divide-y rounded-lg border text-sm'>
-          {stats.map((row) => {
-            // What the look for the same problem was not sure of is the second line of that look's own row.
-            if (row.action === 'maybeSame') return null;
-            const page = RESULT_PAGES[row.action];
-            return (
-              <div
-                key={row.action}
-                className='flex items-center justify-between gap-4 px-3 py-2'
-              >
-                <dt>
-                  {page ? (
-                    // The figure one by one: what was set or found, and how people answered it.
-                    <Link
-                      className='font-medium hover:text-primary'
-                      to={`results/${page}`}
-                    >
-                      {t(`agentSettings.actions.${row.action}`)}
-                    </Link>
-                  ) : (
-                    t(`agentSettings.actions.${row.action}`)
-                  )}
-                </dt>
-                <dd className='text-right text-muted-foreground tabular-nums'>
-                  <AcceptanceFigure
-                    row={row}
-                    doubts={
-                      row.action === 'linkTask'
-                        ? stats.find((one) => one.action === 'maybeSame')
-                        : undefined
-                    }
+                      <SelectTrigger
+                        id='agent-customer'
+                        className='w-full sm:w-72'
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {CUSTOMER_LEVELS.map((level) => (
+                            <SelectItem
+                              key={level}
+                              value={level}
+                              disabled={level === 'auto' && !mayAuto}
+                            >
+                              {t(`agentSettings.customerLevels.${level}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <FieldDescription>
+                    {t('agentSettings.customerAgentHint')}
+                  </FieldDescription>
+                </div>
+                <FieldGroup className={twoColumnFields}>
+                  {/* Whether it may send directly, shown even while it is off: it says why sending is not offered yet. */}
+                  <TrustFigures
+                    trust={trust}
+                    savedAuto={saved.values.customerAgent === 'auto'}
                   />
-                </dd>
+                  {customerWorks ? (
+                    <>
+                      <Field>
+                        <FieldLabel htmlFor='agent-trust-sample'>
+                          {t('agentSettings.trust.sample')}
+                        </FieldLabel>
+                        <Input
+                          id='agent-trust-sample'
+                          type='number'
+                          inputMode='numeric'
+                          min={SAMPLE.min}
+                          max={SAMPLE.max}
+                          disabled={!editable}
+                          value={sample}
+                          onChange={(event) => setSample(event.target.value)}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor='agent-trust-percent'>
+                          {t('agentSettings.trust.percent')}
+                        </FieldLabel>
+                        <Input
+                          id='agent-trust-percent'
+                          type='number'
+                          inputMode='numeric'
+                          min={PERCENT.min}
+                          max={PERCENT.max}
+                          disabled={!editable}
+                          value={percent}
+                          onChange={(event) => setPercent(event.target.value)}
+                        />
+                      </Field>
+                      <FieldDescription>
+                        {t('agentSettings.trust.barHint')}
+                      </FieldDescription>
+                    </>
+                  ) : null}
+                </FieldGroup>
               </div>
-            );
-          })}
-        </dl>
-      </section>
+              <div className='border-t bg-muted/40 px-4 py-3'>
+                {facts('customerAgent')}
+              </div>
+            </div>
+            {/* Last, the two that run on a clock and report to the team. */}
+            <SwitchField
+              id='agent-review'
+              label={t('agentSettings.review')}
+              hint={t('agentSettings.reviewHint')}
+              facts={facts('review')}
+              checked={review === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setReview(checked ? 'on' : 'off')}
+            />
+            <SwitchField
+              id='agent-insights'
+              label={t('agentSettings.insights')}
+              hint={t('agentSettings.insightsHint')}
+              facts={facts('insights')}
+              checked={insights === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setInsights(checked ? 'on' : 'off')}
+            />
+          </FieldGroup>
+        </CardForm>
+        <section className={pageSection}>
+          <SectionHeading title={t('agentSettings.acceptance')} />
+          <dl className='flex flex-col divide-y rounded-lg border text-sm'>
+            {stats.map((row) => {
+              // What the look for the same problem was not sure of is the second line of that look's own row.
+              if (row.action === 'maybeSame') return null;
+              const page = RESULT_PAGES[row.action];
+              return (
+                <div
+                  key={row.action}
+                  className='flex items-center justify-between gap-4 px-3 py-2'
+                >
+                  <dt>
+                    {page ? (
+                      // The figure one by one: what was set or found, and how people answered it.
+                      <Link
+                        className='font-medium hover:text-primary'
+                        to={`results/${page}`}
+                      >
+                        {t(`agentSettings.actions.${row.action}`)}
+                      </Link>
+                    ) : (
+                      t(`agentSettings.actions.${row.action}`)
+                    )}
+                  </dt>
+                  <dd className='text-right text-muted-foreground tabular-nums'>
+                    <AcceptanceFigure
+                      row={row}
+                      doubts={
+                        row.action === 'linkTask'
+                          ? stats.find((one) => one.action === 'maybeSame')
+                          : undefined
+                      }
+                    />
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      </div>
     </>
   );
 }
 
-/** A card's title, with a line on what its settings are for under it. */
+/**
+ * A part of the page: its title, its settings and its Save, under a rule (the `divide-y border-t`
+ * around them, so the first has one too, between it and the page's heading) with room above and below, and no card
+ * around it. The things the agent does are cards already, and a card around a list of cards drew two frames around
+ * every one of them.
+ */
+const pageSection = 'flex flex-col gap-4 py-8 last:pb-0';
+
+/**
+ * A part's title, alone: no grey line under it. What a part holds is plain from what is in it, and each thing in it
+ * has its own line of help where one is needed.
+ */
 function SectionHeading({
   id,
   title,
-  hint,
 }: {
   readonly id?: string;
   readonly title: string;
-  readonly hint?: string;
 }): ReactElement {
   return (
-    <div className='flex flex-col gap-1'>
-      <h2 id={id} className='text-base font-medium'>
-        {title}
-      </h2>
-      {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
-    </div>
+    <h2 id={id} className='text-lg font-medium'>
+      {title}
+    </h2>
   );
 }
 
 /**
- * A card that saves its own settings: named by its title, with its error and its Save at its foot, as a channel's
- * settings card has them. Save waits for a change.
+ * A part of the page that saves its own settings: named by its title, with its error and its Save at its foot, as a
+ * channel's settings card has them. Save waits for a change.
  */
 function CardForm({
   card,
   title,
-  hint,
-  action,
   editable,
   busy,
   changed,
@@ -740,9 +813,6 @@ function CardForm({
 }: {
   readonly card: Card;
   readonly title: string;
-  readonly hint?: string;
-  /** At the end of the heading's row, such as the switch that turns the whole card's subject on. */
-  readonly action?: ReactNode;
   readonly editable: boolean;
   readonly busy: boolean;
   readonly changed: boolean;
@@ -756,20 +826,13 @@ function CardForm({
     <form
       noValidate
       aria-labelledby={titleId}
-      className={settingsCard}
+      className={pageSection}
       onSubmit={(event) => {
         event.preventDefault();
         onSave();
       }}
     >
-      {action ? (
-        <div className='flex items-start justify-between gap-4'>
-          <SectionHeading id={titleId} title={title} hint={hint} />
-          {action}
-        </div>
-      ) : (
-        <SectionHeading id={titleId} title={title} hint={hint} />
-      )}
+      <SectionHeading id={titleId} title={title} />
       {children}
       {error ? <FieldError errors={[{ message: error }]} /> : null}
       {editable ? (
@@ -834,7 +897,7 @@ function SwitchField({
   );
 }
 
-/** Where the customer agent stands against its bar: what sending directly needs, and whether it has it. */
+/** Where replying to the customer stands against its bar: what sending directly needs, and whether it has it. */
 function TrustFigures({
   trust,
   savedAuto,

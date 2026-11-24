@@ -33,6 +33,7 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
+import { SentenceGap } from '#components/sentence-gap';
 
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../attachments/drop.js';
@@ -459,7 +460,8 @@ function NewTicketForm({
         ) : rootError?.type === 'noService' ? (
           manageServices.can ? (
             <>
-              {t('tickets.form.noService')}{' '}
+              {t('tickets.form.noService')}
+              <SentenceGap />
               <Link
                 to='/settings/services'
                 className='font-medium hover:text-primary'

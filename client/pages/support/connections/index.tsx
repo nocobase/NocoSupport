@@ -6,6 +6,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 
 import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
+import { settingsPage } from '../settings-layout.js';
 import { ChannelsSection } from '../channels/index.js';
 import {
   AgentSourcesSection,
@@ -82,7 +83,7 @@ export default function ConnectionsPage(): ReactElement {
       </section>
     );
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         title={t('navigation.connections')}
         description={t('connections.description')}

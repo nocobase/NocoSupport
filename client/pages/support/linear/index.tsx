@@ -29,7 +29,11 @@ import { RepoField } from '../github/repo-field.js';
 import { LinearMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import {
+  settingsCard,
+  twoColumnFields,
+  settingsPage,
+} from '../settings-layout.js';
 import { linearSteps } from '../setup-guides.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
@@ -61,7 +65,7 @@ export default function LinearPage(): ReactElement {
   });
   const app = useListData<{ data: LinearApp }>('supportLinear');
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         compact
         media={<IntegrationTile icon={LinearMark} size='sm' />}

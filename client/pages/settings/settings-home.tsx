@@ -4,6 +4,8 @@ import { ChevronRight, Settings } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { cn } from 'cn';
+
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -15,6 +17,7 @@ import {
   buildSettingsCatalog,
   routeKey,
 } from '../../routing/route-navigation.js';
+import { settingsPage } from '../support/settings-layout.js';
 
 /**
  * The System settings home: the settings modules the viewer may open, as cards grouped by category. Everything shown
@@ -30,7 +33,9 @@ export default function SettingsHomePage(): ReactElement {
     [routes, denied],
   );
   return (
-    <PageContainer className='space-y-8'>
+    // Application change to the template's page: the cards keep to the centred column every settings page of this
+    // application has (`settingsPage`), where the template draws them across the page's full width.
+    <PageContainer className={cn(settingsPage, 'space-y-8')}>
       <PageHeader
         title={t('settings.title')}
         description={t('settings.home.description')}

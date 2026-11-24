@@ -131,6 +131,14 @@ A status changes in one list of them all (`client/pages/support/tickets/detail/s
 
 Only a ticket entered by hand can be deleted, by whoever holds `support.tickets` `delete`: supervisors and administrators. A customer's ticket, or one with approvals, is closed instead, as an approval is the record of a decision. `server/support/ticket-delete.ts` removes what only makes sense with the ticket; linked tasks stay, unlinked.
 
+### The gap after a translated sentence
+
+Where a translated sentence or phrase is followed on the same line by a link, a button or another translated text, put `<SentenceGap />` (`#components/sentence-gap`) between them, never `{' '}`: it is a space in English and nothing in Chinese and Japanese, whose punctuation already ends in room of its own, so a space written into the markup showed there as a gap. A space between a label and its value or a number and a title (`#12 Title`) stays a plain space, and so does one inside a locale string, which each language writes for itself. `tests/client/sentence-gap.test.tsx` holds it.
+
+### Settings pages keep to a centred column
+
+A settings page, a form read down the page (Agent settings, a channel's or an integration's settings, the System settings home, Connections, whose cards stop at three to a row for it), passes `settingsPage` from `client/pages/support/settings-layout.ts` to its `PageContainer`: a centred column of at most `max-w-5xl`, with the room left over at its sides. In a drawer the page takes `SETTINGS_IN_DRAWER` instead, the drawer setting the width. A list or a table keeps the page's full width. `client/pages/settings/settings-home.tsx` is the template's page with this as an application change, commented there.
+
 ### List feedback in application lists
 
 `DataTable` shows the standard feedback (`client/components/list-feedback.tsx`). Application lists keep their own `LoadError`, skeleton and designed empty state. A list filtered in the URL passes `listState='no-results'` when it came back empty, and `onClearFilters` unless Clear already sits beside its search; `emptyMessage` stands in place of "No data yet" and `emptyAction` follows it: `ListFeedback` departs from the template here, which drew the message under the title and said the same thing twice. A list that keeps pagination in local state corrects a page past the end itself, because `DataTable` treats an empty page of a non-empty result as still loading. A list that keeps old data after a failed refresh shows `LoadError` above it.

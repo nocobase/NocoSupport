@@ -1,5 +1,14 @@
-// How a channel's settings page is laid out: the page's full width, each part (connection, groups, automatic replies,
-// anything a channel adds) a card of its own, and a form's fields two to a row.
+// How a settings page is laid out: a column of a width that reads well, centred in the page with the room left over at
+// its sides, each part (connection, groups, automatic replies, anything a channel adds) a card of its own, and a form's
+// fields two to a row.
+
+/**
+ * A settings page's container on its own page: a form is read down, not across, so on a wide screen it keeps to a
+ * centred column and leaves the sides empty, where the page's full width drew every card and line of help text out.
+ * A list or a table is not a settings page in this sense and keeps the full width. In a drawer the drawer sets the
+ * width (`SETTINGS_IN_DRAWER`).
+ */
+export const settingsPage = 'mx-auto max-w-5xl';
 
 /** One part of a channel's settings page, as a card across the page. */
 export const settingsCard =

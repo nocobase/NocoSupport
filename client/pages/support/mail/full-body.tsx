@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { SentenceGap } from '#components/sentence-gap';
 import type { ReactElement } from 'react';
 
 import type { FullBody, RefusedFile } from './types.js';
@@ -23,7 +24,8 @@ export function FullBodyNotice({
   const { t, i18n } = useTranslation();
   return (
     <p className='text-xs text-muted-foreground'>
-      {t('mail.bodyCut', { length: body.length.toLocaleString(i18n.language) })}{' '}
+      {t('mail.bodyCut', { length: body.length.toLocaleString(i18n.language) })}
+      <SentenceGap />
       <a
         className='text-primary hover:text-primary/80'
         href={body.url}
@@ -74,7 +76,8 @@ export function QuoteHiddenNotice({
   const { t } = useTranslation();
   return (
     <p className='text-xs text-muted-foreground'>
-      {t('mail.quoteHidden')}{' '}
+      {t('mail.quoteHidden')}
+      <SentenceGap />
       <a
         className='text-primary hover:text-primary/80'
         href={url}
