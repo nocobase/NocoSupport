@@ -176,14 +176,14 @@ test('the sets, their cases and what is under way are read with Agent settings r
   expect(sets.status).toBe(200);
   expect(sets.body.data.map((set: Body) => set.evalSet)).toEqual([
     'ticket-triage',
+    'ticket-grouping',
+    'group-description',
     'ticket-brief',
     'reply-draft',
     'ticket-assistant',
     'follow-up',
     'ticket-investigation',
     'customer-reply',
-    'ticket-grouping',
-    'group-description',
     'weekly-insight',
     'reply-review',
   ]);
@@ -348,21 +348,23 @@ test('a cancelled evaluation stops before its next model call and is not recorde
   const connection = app.container.resolve(databaseManagerToken).connection();
   const release = holdNext();
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['customer-reply', 'ticket-grouping'],
+    sets: ['ticket-grouping', 'customer-reply'],
     model: chosen,
     runs: 3,
   });
   expect(started.status).toBe(200);
   await vi.waitFor(() => expect(model.requests).toHaveLength(1));
 
+  // The sets run in the order the page lists them: the second is the queued one.
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/ticket-grouping/cancel')).body,
+    (await send(lead, 'POST', '/supportEvalJobs/customer-reply/cancel')).body,
   ).toEqual({ data: { cancelled: true } });
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/customer-reply/cancel')).status,
+    (await send(lead, 'POST', '/supportEvalJobs/ticket-grouping/cancel'))
+      .status,
   ).toBe(200);
   expect((await jobsOf(lead)).map((job) => [job.evalSet, job.state])).toEqual([
-    ['customer-reply', 'cancelling'],
+    ['ticket-grouping', 'cancelling'],
   ]);
   release();
   await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {

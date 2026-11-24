@@ -128,14 +128,14 @@ export const replyReviewSet = caseSet(replyReviewEval);
 /** In the order the page lists them and a batch started from it runs them. */
 export const EVAL_SETS: readonly EvalSetEntry[] = [
   triageSet,
+  groupingSet,
+  groupDescriptionSet,
   ticketBriefSet,
   replyDraftSet,
   assistantSet,
   followUpSet,
   investigationSet,
   customerReplySet,
-  groupingSet,
-  groupDescriptionSet,
   insightSet,
   replyReviewSet,
 ];

@@ -111,7 +111,14 @@ function RunEvalForm(): ReactElement {
       ? [named]
       : [];
   });
-  const [model, setModel] = useState('');
+  // The model the agent uses, as Agent settings has it, is the one chosen until another is: `undefined` while none
+  // has been picked here.
+  const setting = useListData<{
+    data: {
+      values: { model: { modelService: string; model: string } | null };
+    };
+  }>('supportSettings/agent');
+  const [picked, setPicked] = useState<string>();
   const [runs, setRuns] = useState(String(DEFAULT_RUNS));
   const [errors, setErrors] = useState<{
     sets?: string;
@@ -123,6 +130,9 @@ function RunEvalForm(): ReactElement {
   const [starting, setStarting] = useState(false);
 
   const available = sets.filter((set) => !busy.has(set.evalSet));
+  const allChosen =
+    available.length > 0 &&
+    available.every((set) => chosen.includes(set.evalSet));
   const runCount = Number(runs);
   const runsValid =
     /^\d+$/u.test(runs.trim()) && runCount >= 1 && runCount <= 10;
@@ -138,6 +148,10 @@ function RunEvalForm(): ReactElement {
   const items = Object.fromEntries(
     options.map((option) => [option.value, option.label]),
   );
+  const used = setting.data?.data.values.model;
+  const usedValue = used ? `${used.modelService}/${used.model}` : '';
+  // A model the settings name that no enabled service offers now is not chosen for them.
+  const model = picked ?? (items[usedValue] ? usedValue : '');
 
   function check(): void {
     const next = {
@@ -201,21 +215,28 @@ function RunEvalForm(): ReactElement {
       >
         <FieldGroup>
           <FieldSet data-invalid={Boolean(errors.sets)}>
-            <div className='flex items-center justify-between gap-2'>
-              <FieldLegend variant='label'>
+            {/* Select all sits by the legend and, with every set chosen, clears them instead. */}
+            <div className='flex items-center gap-3'>
+              <FieldLegend variant='label' className='mb-0'>
                 {t('agentEvals.runDialog.sets')}
               </FieldLegend>
               <Button
                 type='button'
                 variant='link'
                 size='sm'
-                className='h-auto p-0'
+                className='h-auto p-0 font-normal hover:no-underline'
                 onClick={() => {
-                  setChosen(available.map((set) => set.evalSet));
+                  setChosen(
+                    allChosen ? [] : available.map((set) => set.evalSet),
+                  );
                   setErrors((current) => ({ ...current, sets: undefined }));
                 }}
               >
-                {t('agentEvals.runDialog.selectAll')}
+                {t(
+                  allChosen
+                    ? 'agentEvals.runDialog.clearAll'
+                    : 'agentEvals.runDialog.selectAll',
+                )}
               </Button>
             </div>
             <div className='grid gap-2 sm:grid-cols-2'>
@@ -266,7 +287,7 @@ function RunEvalForm(): ReactElement {
               items={items}
               disabled={!options.length}
               onValueChange={(value) => {
-                setModel(String(value ?? ''));
+                setPicked(String(value ?? ''));
                 setErrors((current) => ({ ...current, model: undefined }));
               }}
             >

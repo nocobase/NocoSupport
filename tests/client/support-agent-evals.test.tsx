@@ -159,7 +159,7 @@ function page(
             : more(call);
 }
 
-it('explains how evaluations work and what each set checks, and offers a reader no way to start one', async () => {
+it('says what each set checks, and offers a reader no way to start one', async () => {
   const api = vi.fn(page([]));
   render(api);
   expect(await screen.findByText(copy.emptyTitle)).toBeTruthy();
@@ -167,16 +167,6 @@ it('explains how evaluations work and what each set checks, and offers a reader 
   expect(
     screen.getByText('pnpm nocobase app eval-triage --runs 3'),
   ).toBeTruthy();
-  // The guide: what an evaluation is, when to run one, how it passes, its cost and when results compare.
-  expect(screen.getByText(copy.guide.title)).toBeTruthy();
-  for (const key of [
-    'whatText',
-    'whenText',
-    'passText',
-    'costText',
-    'compareText',
-  ] as const)
-    expect(screen.getByText(copy.guide[key])).toBeTruthy();
   // Every set the application ships, evaluated or not, with what it evaluates and checks.
   const triage = screen.getByRole('region', {
     name: copy.sets['ticket-triage'],
@@ -197,11 +187,17 @@ it('explains how evaluations work and what each set checks, and offers a reader 
   expect(
     within(triage).getByRole('link', { name: '10 cases' }).getAttribute('href'),
   ).toBe('/agent-evals/cases/ticket-triage');
-  // Refresh is the page's only button: only whoever may evaluate starts one.
-  expect(
-    screen.getAllByRole('button').map((button) => button.textContent),
-  ).toEqual([enUS.agentRuns.refresh]);
+  // The page has no button for a reader: only whoever may evaluate starts one.
+  expect(screen.queryAllByRole('button')).toEqual([]);
   expect(api.mock.calls.every(([call]) => call.method === 'GET')).toBe(true);
+  // Come back to, the page reads its evaluations again, with no button to press.
+  const reads = (): number =>
+    api.mock.calls.filter(([call]) => call.path === 'supportEvalRuns').length;
+  const before = reads();
+  document.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() => {
+    expect(reads()).toBeGreaterThan(before);
+  });
 });
 
 it('starts one set from its card with that set already chosen', async () => {
@@ -234,6 +230,61 @@ it('starts one set from its card with that set already chosen', async () => {
       .getByRole('checkbox', { name: /Triage/u })
       .getAttribute('aria-checked'),
   ).toBe('true');
+});
+
+it('starts with the model the agent uses, as Agent settings has it', async () => {
+  const user = userEvent.setup();
+  render(
+    vi.fn(
+      page([], (call) =>
+        call.path.startsWith('agents/models')
+          ? {
+              data: [
+                {
+                  name: 'fake',
+                  title: 'Fake service',
+                  models: [
+                    { value: 'fake-chat', label: 'Fake chat' },
+                    { value: 'other', label: 'Other chat' },
+                  ],
+                },
+              ],
+            }
+          : call.path === 'supportSettings/agent'
+            ? {
+                data: {
+                  version: 1,
+                  values: { model: { modelService: 'fake', model: 'other' } },
+                },
+              }
+            : new Response(null, { status: 404 }),
+      ),
+    ),
+    '/agent-evals',
+    evaluator,
+  );
+  const triage = await screen.findByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  await user.click(within(triage).getByRole('link', { name: copy.runSet }));
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.runDialog.title,
+  });
+  await waitFor(() => {
+    expect(
+      within(dialog).getByRole('combobox', { name: copy.runDialog.model })
+        .textContent,
+    ).toContain('Other chat');
+  });
+  // Nothing more to choose: the set came with the card and the model with the settings.
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.next }),
+  );
+  expect(
+    await screen.findByRole('alertdialog', {
+      name: copy.runDialog.confirmTitle,
+    }),
+  ).toBeTruthy();
 });
 
 it('lets whoever may evaluate choose sets, a model and attempts, confirm the calls, and start them', async () => {
@@ -271,6 +322,23 @@ it('lets whoever may evaluate choose sets, a model and attempts, confirm the cal
     'value',
     '3',
   );
+
+  // Select all chooses every set and then offers to clear them, which it does.
+  const boxes = (): boolean[] =>
+    within(dialog)
+      .getAllByRole('checkbox')
+      .map((box) => box.getAttribute('aria-checked') === 'true');
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.selectAll }),
+  );
+  expect(boxes().every(Boolean)).toBe(true);
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.clearAll }),
+  );
+  expect(boxes().some(Boolean)).toBe(false);
+  expect(
+    within(dialog).getByRole('button', { name: copy.runDialog.selectAll }),
+  ).toBeTruthy();
 
   await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
   await user.click(

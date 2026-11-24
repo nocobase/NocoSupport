@@ -1446,24 +1446,6 @@ const enUS = {
       'Choose Run evaluation to evaluate sets on a model from this page, or run an eval command from the command line (see ai/evals/README.md), for example:',
     run: 'Run evaluation',
     runSet: 'Run',
-    guide: {
-      title: 'How evaluations work',
-      what: 'What it is',
-      whatText:
-        'Each agent skill has a fixed set of cases: an input, and what a right answer must and must not hold. An evaluation asks the real model every case and judges each answer by those rules, so it measures the skill, its prompt and the model together.',
-      when: 'When to run one',
-      whenText:
-        'Before and after changing a skill, its prompt or the model, on the same model both times, then compare the two. Add a case for each mistake found in use.',
-      pass: 'How it passes',
-      passText:
-        'Every case runs several times, 3 by default. The single-attempt pass rate (passOnce) is the share of attempts judged right; cases passing every attempt (passAll) is the share of cases right every time. An evaluation passes when at least 80% of its cases pass every attempt.',
-      cost: 'What it costs',
-      costText:
-        'It calls the real model once per case and attempt: 3 attempts of a 10-case set are 30 calls, which the model service charges for. Ticket work is not affected.',
-      compare: 'When results do not compare',
-      compareText:
-        'Two evaluations of a set compare directly only when the model, the skill version, the skill text and the eval set are the same. Otherwise a change in the rates may come from what differs, and the page marks it.',
-    },
     capability: 'What it does',
     checks: 'What it checks',
     caseCount_one: '{{count}} case',
@@ -1499,9 +1481,10 @@ const enUS = {
     runDialog: {
       title: 'Run evaluation',
       description:
-        'Evaluates the chosen sets on a model, as the eval commands do, one after another in the background. Cases, judgments and the 80% gate are the sets’ own.',
+        'Choose the sets and a model; they run one after another in the background.',
       sets: 'Eval sets',
       selectAll: 'Select all',
+      clearAll: 'Clear all',
       underWay: 'Under way',
       model: 'Model',
       chooseModel: 'Choose a model',

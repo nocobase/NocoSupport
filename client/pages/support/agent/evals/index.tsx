@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { InfoIcon, PlayIcon, RefreshCwIcon } from 'lucide-react';
-import { type ReactElement, useCallback, useState } from 'react';
+import { InfoIcon, PlayIcon } from 'lucide-react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
@@ -89,6 +89,22 @@ export default function AgentEvalsPage(): ReactElement {
   // An evaluation that ends leaves the list under way: its result is among the evaluations now.
   const jobs = useEvalJobs(reload);
   const reloadAll = jobs.reloadThenSettle;
+  // An evaluation started elsewhere, from the command line or by someone else, is not polled for: everything is read
+  // again when the page is come back to, in place of a button to press.
+  const { reload: reloadCatalog } = catalog;
+  const { reload: reloadJobs } = jobs;
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      reload();
+      reloadCatalog();
+      reloadJobs();
+    };
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [reload, reloadCatalog, reloadJobs]);
   const sets = catalog.data?.data ?? [];
   const history = new Map(
     (request.data?.data ?? []).map((set) => [set.evalSet, set.runs]),
@@ -105,29 +121,15 @@ export default function AgentEvalsPage(): ReactElement {
         title={t('agentEvals.title')}
         description={t('agentEvals.description')}
         actions={
-          <>
-            <Button
-              variant='outline'
-              onClick={() => {
-                request.reload();
-                catalog.reload();
-                jobs.reload();
-              }}
-            >
-              <RefreshCwIcon data-icon='inline-start' />
-              {t('agentRuns.refresh')}
+          canEvaluate ? (
+            <Button nativeButton={false} render={<Link to='run' />}>
+              <PlayIcon data-icon='inline-start' />
+              {t('agentEvals.run')}
             </Button>
-            {canEvaluate ? (
-              <Button nativeButton={false} render={<Link to='run' />}>
-                <PlayIcon data-icon='inline-start' />
-                {t('agentEvals.run')}
-              </Button>
-            ) : null}
-          </>
+          ) : null
         }
       />
       <div className='flex flex-col gap-6'>
-        <EvalGuide />
         {jobs.jobs.length ? (
           <Jobs
             jobs={jobs.jobs}
@@ -195,30 +197,6 @@ export default function AgentEvalsPage(): ReactElement {
         }
       />
     </PageContainer>
-  );
-}
-
-/** What an evaluation is, when to run one, how it passes, what it costs and when two do not compare. */
-function EvalGuide(): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <Card size='sm'>
-      <CardHeader>
-        <CardTitle>{t('agentEvals.guide.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className='grid gap-x-8 gap-y-3 text-sm md:grid-cols-2'>
-          {(['what', 'when', 'pass', 'cost', 'compare'] as const).map((key) => (
-            <div key={key} className='flex flex-col gap-1'>
-              <dt className='font-medium'>{t(`agentEvals.guide.${key}`)}</dt>
-              <dd className='text-muted-foreground'>
-                {t(`agentEvals.guide.${key}Text`)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </CardContent>
-    </Card>
   );
 }
 
