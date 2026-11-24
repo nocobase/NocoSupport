@@ -303,8 +303,12 @@ export function PriorityBadge({
     <span
       className={cn('inline-flex items-center', inline ? 'gap-1' : 'gap-1.5')}
     >
-      {/* The height of the letters beside it, whatever their size, so it never stands over them. */}
-      <PriorityMark priority={priority} className='size-[1em]' />
+      {/* Among words, the height of their letters, so it never stands over them; elsewhere the size of the status's
+          icon beside it, which the letters' height made smaller. */}
+      <PriorityMark
+        priority={priority}
+        className={inline ? 'size-[1em]' : undefined}
+      />
       {t(`services.priority.${priority}`)}
     </span>
   );
@@ -400,11 +404,19 @@ export function TagBadge({
     <span
       className={cn(
         'inline-flex max-w-[22em] min-w-0 items-center gap-1',
-        !inline && 'text-xs in-data-[slot=combobox-item]:text-sm',
+        // In a ticket's properties too, at the size of the status and the priority above it.
+        !inline &&
+          'text-xs in-data-[slot=combobox-item]:text-sm in-data-[slot=property-card]:text-[length:inherit]',
       )}
     >
-      {/* The height of the letters beside it, whatever their size, so it never stands over them. */}
-      <TagMark color={tag.color} className='size-[1em]' />
+      {/* Among words, the height of their letters, so it never stands over them; elsewhere a label's own size, that
+          of the status's icon in a ticket's properties. */}
+      <TagMark
+        color={tag.color}
+        className={
+          inline ? 'size-[1em]' : 'in-data-[slot=property-card]:size-4'
+        }
+      />
       <span className='truncate'>{tag.name}</span>
     </span>
   );
