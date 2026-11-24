@@ -9,7 +9,7 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { ASSISTANT_SCOPE } from '../../server/providers/support-agents/assistant.js';
@@ -79,6 +79,22 @@ beforeAll(async () => {
     const repo = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/u.exec(pathname);
     if (pathname === '/search/issues') {
       const q = searchParams.get('q') ?? '';
+      const failure = /^fixture-(401|403|422|429|503|network)\b/u.exec(q)?.[1];
+      if (failure === 'network') return response.destroy();
+      if (failure) {
+        response.statusCode = Number(failure);
+        response.setHeader('content-type', 'application/json');
+        return response.end(
+          JSON.stringify({
+            message: `GitHub diagnostic for ${failure}`,
+            errors: [
+              { message: `Query: ${q}; bearer ${TOKEN}; person@example.test` },
+            ],
+          }),
+        );
+      }
+      if (q.startsWith('fixture-empty'))
+        return send200(response, { items: [] });
       return send200(response, {
         total_count: 1,
         items: q.includes('repo:noco/app')
@@ -725,6 +741,7 @@ test('answers are kept for ten minutes and cost nothing; a run stops at its limi
   const reader = new GithubAgentReader(
     githubOf(app),
     app.container.resolve(databaseManagerToken),
+    { warn: vi.fn() },
     () => now,
   );
   const authz = await authzOf(app, lead.user.id);
@@ -763,6 +780,56 @@ test('answers are kept for ten minutes and cost nothing; a run stops at its limi
   expect(reader.budgetFor('execution-1')).not.toBe(
     reader.budgetFor('execution-2'),
   );
+});
+
+test('issue search records redacted diagnostics and gives agents stable failure codes', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, fromCustomer } = await world(app, testApp);
+  const ticketId = await fromCustomer(
+    'Scheduled task executes twice',
+    'Automation ran twice.',
+  );
+  const warn = vi.fn();
+  const reader = new GithubAgentReader(
+    githubOf(app),
+    app.container.resolve(databaseManagerToken),
+    { warn },
+  );
+  const session = await reader.open(
+    await authzOf(app, lead.user.id),
+    ticketId,
+    new CallBudget(20),
+  );
+  for (const [status, code] of [
+    [401, 'GITHUB_UNAUTHORIZED'],
+    [403, 'GITHUB_FORBIDDEN'],
+    [422, 'GITHUB_INVALID_QUERY'],
+    [429, 'GITHUB_RATE_LIMITED'],
+    [503, 'GITHUB_UNREACHABLE'],
+    [null, 'GITHUB_UNREACHABLE'],
+  ] as const) {
+    await expect(
+      session.searchIssues(`fixture-${status ?? 'network'} sensitive search`),
+    ).rejects.toMatchObject({ code, message: code });
+    expect(warn).toHaveBeenLastCalledWith(
+      {
+        operation: 'issues',
+        code,
+        status,
+        detail: status
+          ? `GitHub diagnostic for ${status} Query: [redacted]; bearer [redacted]; [redacted email]`
+          : 'No HTTP response from GitHub.',
+      },
+      'GitHub agent read failed.',
+    );
+  }
+  await expect(session.searchIssues('fixture-empty')).resolves.toEqual([]);
+  await expect(
+    session.searchIssues('scheduled task duplicate execution'),
+  ).resolves.toMatchObject([{ ref: 'noco/app#12' }]);
+  expect(warn).toHaveBeenCalledTimes(6);
 });
 
 test("an issue's discussion and fix, the changes since the customer's version, and files at it", async ({
@@ -940,6 +1007,13 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
   expect(note.content).not.toContain('](https://evil.example');
   // The process says what it asked.
   const trace = JSON.parse(run!.trace);
+  expect(trace.steps).toContainEqual(
+    expect.objectContaining({
+      tool: 'search_github_issues',
+      status: 'completed',
+      resultCount: 1,
+    }),
+  );
   expect(trace.steps.map((step: Body) => step.tool)).toEqual(
     expect.arrayContaining([
       'search_github_issues',

@@ -112,7 +112,7 @@ export class SupportGithubService extends ExternalTaskService<GithubRef> {
 
   /** What the agents read on GitHub, one per process so that its answers are shared (`agent-reader.ts`). */
   agentReader(): GithubAgentReader {
-    this.reader ??= new GithubAgentReader(this, this.database);
+    this.reader ??= new GithubAgentReader(this, this.database, this.logger);
     return this.reader;
   }
 

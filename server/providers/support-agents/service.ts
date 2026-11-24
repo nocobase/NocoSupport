@@ -1387,6 +1387,8 @@ export class SupportAgentService {
                   [],
                   step.q ? { q: step.q } : undefined,
                 );
+                if (step.resultCount !== undefined)
+                  read.resultCount = step.resultCount;
                 if (step.failureCode) {
                   read.status = 'failed';
                   read.failureCode = step.failureCode;
