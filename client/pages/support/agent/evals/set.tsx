@@ -218,26 +218,27 @@ function CaseRow({
           <div
             className={cn(
               CASE_BY_NUMBER,
-              'flex min-w-0 flex-col gap-1.5 text-xs leading-5',
+              'flex min-w-0 flex-col gap-0.5 text-xs leading-5',
             )}
           >
             <span className='font-mono font-semibold break-words'>
               {item.id}
             </span>
-            <p className='flex items-baseline gap-2'>
-              {/* The line's own name opens the whole input, so the case needs no line more for it. */}
-              <CollapsibleTrigger
-                aria-label={t('agentEvals.setPage.showInput')}
-                title={t('agentEvals.setPage.showInput')}
-                className='group inline-flex shrink-0 items-center gap-0.5 self-start text-muted-foreground hover:text-foreground'
-              >
+            {/* The whole line opens the whole input, its name and its summary alike, so the case needs no line
+                more for it. */}
+            <CollapsibleTrigger
+              aria-label={t('agentEvals.setPage.showInput')}
+              title={t('agentEvals.setPage.showInput')}
+              className='group flex items-baseline gap-2 text-left'
+            >
+              <span className='inline-flex shrink-0 items-center gap-0.5 self-start text-muted-foreground group-hover:text-foreground'>
                 <ChevronRightIcon className='size-3.5 transition-transform group-data-[panel-open]:rotate-90' />
                 {t('agentEvals.setPage.input')}
-              </CollapsibleTrigger>
-              <span className='min-w-0 break-words'>
+              </span>
+              <span className='min-w-0 break-words group-hover:text-primary'>
                 {summaryOf(item.input)}
               </span>
-            </p>
+            </CollapsibleTrigger>
           </div>
           <div className='col-start-2 min-w-0 md:col-start-auto'>
             <Expectation expect={item.expect} />
