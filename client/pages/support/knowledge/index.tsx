@@ -3,9 +3,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
+import { cn } from 'cn';
 
 import { HelpCenterControl } from '../help-center/control.js';
 import { KnowledgeHeader } from '../knowledge-header.js';
+import { settingsPage } from '../settings-layout.js';
 
 const SPACES = {
   help: { scope: 'help', scopeId: '' },
@@ -18,13 +20,19 @@ type Space = keyof typeof SPACES;
  * help center, whose switch and address are the page's action on its heading (`HelpCenterControl`), and may back an
  * answer to them; what is in Internal stays with the team. The Articles tab of the
  * knowledge base (`KnowledgeHeader`), at the page's padding, as the gaps and the external documents are, so the tabs
- * keep their place while switching; the articles take the rest of the screen.
+ * keep their place while switching; the articles take the rest of the screen's height, in the column the pages of the
+ * agents' section keep to (`settingsPage`).
  */
 export default function KnowledgePage(): ReactElement {
   const { t } = useTranslation();
   const [space, setSpace] = useState<Space>('help');
   return (
-    <section className='flex h-[calc(100svh-4rem)] min-h-96 flex-col gap-4 p-4 sm:gap-6 sm:p-6 md:p-8'>
+    <section
+      className={cn(
+        settingsPage,
+        'flex h-[calc(100svh-4rem)] min-h-96 flex-col gap-4 p-4 sm:gap-6 sm:p-6 md:p-8',
+      )}
+    >
       {/* The help center opens the Public space to anyone: its switch is the page's own action, on the heading's line. */}
       <KnowledgeHeader current='articles' actions={<HelpCenterControl />} />
       <KnowledgeView

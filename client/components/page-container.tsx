@@ -1,6 +1,8 @@
-import type { ComponentProps, ReactElement } from 'react';
+import { useContext, type ComponentProps, type ReactElement } from 'react';
 
 import { cn } from 'cn';
+
+import { PageContainerClassContext } from './page-container-context.js';
 
 export type PageContainerProps = ComponentProps<'section'>;
 
@@ -15,11 +17,14 @@ export function PageContainer({
   className,
   ...props
 }: PageContainerProps): ReactElement {
+  // Application addition: what the shell asks of every page under it (`PageContainerClassContext`).
+  const fromShell = useContext(PageContainerClassContext);
   return (
     <section
       // Tighter on phones, so the first screen reaches the page's content (mobile.md M1.1).
       className={cn(
         'w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8',
+        fromShell,
         className,
       )}
       {...props}

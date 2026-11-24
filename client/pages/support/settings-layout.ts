@@ -5,8 +5,10 @@
 /**
  * A settings page's container on its own page: a form is read down, not across, so on a wide screen it keeps to a
  * centred column and leaves the sides empty, where the page's full width drew every card and line of help text out.
- * A list or a table is not a settings page in this sense and keeps the full width. In a drawer the drawer sets the
- * width (`SETTINGS_IN_DRAWER`).
+ * Every page under System settings takes it from the shell without asking (`PageContainerClassContext`, provided by
+ * `AppLayout`), lists included; the pages of the agents' section of the sidebar pass it themselves, the Agents
+ * plugin's own through `inSettingsColumn` in `agent/plugin-page.tsx`. Elsewhere a list or a table keeps the full
+ * width. In a drawer the drawer sets the width (`SETTINGS_IN_DRAWER`).
  */
 export const settingsPage = 'mx-auto max-w-5xl';
 

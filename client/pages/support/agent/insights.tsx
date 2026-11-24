@@ -15,6 +15,7 @@ import {
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
+import { settingsPage } from '../settings-layout.js';
 import { DetailSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
@@ -52,7 +53,7 @@ export default function InsightsPage(): ReactElement {
   );
   const weeks = request.data?.data ?? [];
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         title={t('agentInsights.title')}
         description={t('agentInsights.description')}

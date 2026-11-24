@@ -91,6 +91,8 @@ This application departs from the template's guideline L6 at the user's request:
 - `PageHeader`'s description runs up to `max-w-4xl` (application change: the template stops it at `max-w-2xl`, half the width of a page whose cards or list span it). `wideDescription` lifts the limit for one page, whose description then runs the heading's whole width: the pages of an agent capability's results use it, a sentence or two over a table that spans the page.
 - Keep the trail, the `back` slot, this placement and the description's width when merging a newer template; the template's `BackButton` and `PageHeader` will not have them.
 
+`client/layouts/app-layout.tsx` keeps every page of System settings to the settings column (application change, commented there): it provides `PageContainerClassContext` around the outlet for addresses under `/settings`, and sets the same width on a plugin page's own padded `div` from the scrolling area; [components.md](components.md) says what the column is and who else keeps to it.
+
 The page's scrolling area in `client/layouts/app-layout.tsx` carries `app-scroll` (`client/styles.css`): a thin scrollbar whose track is `--background`, so the brand tint of `app-brand-surface` does not show through the track beside full-width bands such as the company list's pinned title row.
 
 ## Page data freshness

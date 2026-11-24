@@ -41,6 +41,7 @@ import {
   usageRoute,
 } from '@nocobase/app-plugin-agents/client/routes';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
+import { inSettingsColumn } from './pages/support/agent/plugin-page.js';
 import { createAppClientConfig } from '@nocobase/app-client';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 import { includeNotificationTemplateRoutes } from './pages/settings/notification-routes.js';
@@ -942,9 +943,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       },
       {
         // The Agents plugin's skill library, where the agents' methods are read and edited (the support skills are put
-        // there at start). It declares the route and its page grant; placing it is ours.
+        // there at start). It declares the route and its page grant; placing it is ours. Its pages, the library and the
+        // two that cover it, are kept to the width the section's other pages have (`inSettingsColumn`).
         ...skillsRoute,
         navigation: { title: 'navigation.skills', icon: ScrollText },
+        componentLoader: inSettingsColumn(skillsRoute.componentLoader),
+        children: skillsRoute.children?.map((child) =>
+          child.componentLoader
+            ? {
+                ...child,
+                componentLoader: inSettingsColumn(child.componentLoader),
+              }
+            : child,
+        ),
       },
       {
         // The agents' evaluations by eval set: what each set checks, and every result. Read like the runs, with the
@@ -1058,8 +1069,10 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       },
       {
         // What the agents' model calls used and cost: the gateway records every call, triage and summaries included.
+        // The plugin's page, kept to the width the section's other pages have (`inSettingsColumn`).
         ...usageRoute,
         navigation: { title: 'navigation.usage', icon: Gauge },
+        componentLoader: inSettingsColumn(usageRoute.componentLoader),
       },
       {
         name: 'agentRuns',

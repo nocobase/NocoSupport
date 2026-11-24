@@ -22,6 +22,7 @@ import {
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
+import { settingsPage } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
@@ -158,7 +159,7 @@ export default function ReplyReviewsPage(): ReactElement {
     },
   ];
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         title={t('replyReviews.title')}
         description={t('replyReviews.description')}

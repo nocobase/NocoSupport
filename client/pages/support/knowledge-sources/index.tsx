@@ -70,6 +70,7 @@ import { useListData } from '#hooks/use-list-data';
 import { statusOf } from '../errors.js';
 import { KnowledgeHeader } from '../knowledge-header.js';
 import { LoadError } from '../load-error.js';
+import { settingsPage } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useKnowledgeSourcesChanged } from '../live.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -405,7 +406,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
   ];
 
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <KnowledgeHeader
         current='sources'
         description={t('knowledgeSources.description')}

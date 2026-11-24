@@ -14,6 +14,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { PriorityBadge, TagBadge } from '../badges.js';
 import { LoadError } from '../load-error.js';
+import { settingsPage } from '../settings-layout.js';
 import type { RunStatus } from './results-types.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
@@ -511,7 +512,7 @@ export default function AgentRunsPage(): ReactElement {
   const { t } = useTranslation();
   const [reloadKey, setReloadKey] = useState(0);
   return (
-    <PageContainer>
+    <PageContainer className={settingsPage}>
       <PageHeader
         title={t('agentRuns.title')}
         description={t('agentRuns.description')}

@@ -5,6 +5,8 @@ import { Outlet, useLocation } from 'react-router';
 
 import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
+import { PageContainerClassContext } from '#components/page-container-context';
+import { cn } from 'cn';
 
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
@@ -24,6 +26,7 @@ import {
   SearchBrandButton,
   SearchNavButton,
 } from '../pages/support/global-search.js';
+import { settingsPage } from '../pages/support/settings-layout.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import {
   useRouteNavigation,
@@ -36,6 +39,11 @@ import { AppNavigationItemsContext } from './app-navigation-items.js';
 
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
+}
+
+/** Whether the address is System settings' home or a page under it. */
+function inSettings(pathname: string): boolean {
+  return pathname === '/settings' || pathname.startsWith('/settings/');
 }
 
 export function AppLayout({ routes }: AppLayoutProps): ReactElement {
@@ -96,12 +104,27 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
                 {/* Application change (`.agents/rules/shell.md`): a thin scrollbar on the page's own ground (`app-scroll`). */}
-                <div className='app-scroll h-full overflow-y-auto'>
+                <div
+                  className={cn(
+                    'app-scroll h-full overflow-y-auto',
+                    // Application change (`.agents/rules/shell.md`): a plugin's page that frames itself with a `div`
+                    // of its own and takes no width option (App Foundation's capability guide) is kept to the
+                    // settings column from here, by the page padding only a page's frame has.
+                    inSettings(pathname) &&
+                      "[&>div[class*='md:p-8']]:mx-auto [&>div[class*='md:p-8']]:max-w-5xl",
+                  )}
+                >
                   {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
                   {banner}
-                  <RouteLeaveBoundary hidden={loading}>
-                    <Outlet />
-                  </RouteLeaveBoundary>
+                  {/* Application change (`.agents/rules/shell.md`): every page of System settings keeps to the
+                      settings column, lists and covering pages included, without asking for it itself. */}
+                  <PageContainerClassContext.Provider
+                    value={inSettings(pathname) ? settingsPage : undefined}
+                  >
+                    <RouteLeaveBoundary hidden={loading}>
+                      <Outlet />
+                    </RouteLeaveBoundary>
+                  </PageContainerClassContext.Provider>
                 </div>
               </main>
             </div>
