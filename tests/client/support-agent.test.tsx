@@ -106,10 +106,6 @@ function settingsApi(
           skillId: `id-${slug}`,
           // The library names a skill itself; someone renamed the triage there.
           name: slug === 'ticket-triage' ? 'Triage, renamed' : slug,
-          // And says which version of it is current; an older server says none of the translation's.
-          ...(slug === 'message-translation'
-            ? {}
-            : { version: slug === 'ticket-triage' ? 'v6' : 'v1' }),
         })),
       };
     if (call.path === 'supportSettings/agent' && call.method === 'PUT')
@@ -224,13 +220,16 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
         .getAttribute('href'),
     ).toMatch(/\/skills\/id-ticket-triage$/u),
   );
+  // What it does is the list's first row, under the card's name, and not a paragraph of its own.
+  expect(within(triage).getByText(copy.facts.labels.description)).toBeTruthy();
+  expect(triage.querySelector('dd')!.textContent).toBe(copy.triageHint);
   expect(triage.textContent).toContain(copy.facts.modes.call);
   expect(triage.textContent).toContain(copy.facts.when.triage);
-  // Beside it the version a run started now follows.
   const skillRow = within(triage).getByRole('link', {
     name: 'Triage, renamed',
   }).parentElement!;
-  expect(skillRow.textContent).toBe('Triage, renamedv6');
+  // Named alone: which version is followed is not said here.
+  expect(skillRow.textContent).toBe('Triage, renamed');
   // Translating follows two skills, both named.
   const translate = within(factsOf('translate'));
   expect(
@@ -239,13 +238,13 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   expect(
     translate.getByRole('link', { name: 'reply-translation' }),
   ).toBeTruthy();
-  // The two are set apart by a dot. One whose version is not known is named without one.
+  // The two are set apart by a dot.
   expect(
     translate.getByRole('link', { name: 'message-translation' }).parentElement!
       .textContent,
   ).toBe('message-translation');
-  expect(factsOf('translate').querySelector('dd')!.textContent).toBe(
-    'message-translationÂ·reply-translationv1',
+  expect(factsOf('translate').querySelectorAll('dd')[1]!.textContent).toBe(
+    'message-translationÂ·reply-translation',
   );
   // What looks things up before answering says so: the investigation and replying to the customer.
   for (const capability of ['investigation', 'customerAgent'] as const) {
@@ -264,7 +263,7 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   }
   // The eval set that checks the skill, by its size, opening in a drawer over the page as the skill does.
   const setOf = (capability: string) =>
-    factsOf(capability).querySelectorAll('dd')[1]!;
+    factsOf(capability).querySelectorAll('dd')[2]!;
   expect(within(triage).getByText(copy.facts.labels.evalSet)).toBeTruthy();
   await waitFor(() =>
     expect(

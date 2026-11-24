@@ -1224,7 +1224,13 @@ const zhCN: AppResource = {
     triage: '分诊',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
-      labels: { skill: '技能', evalSet: '评测集', mode: '方式', when: '时机' },
+      labels: {
+        description: '描述',
+        skill: '技能',
+        evalSet: '评测集',
+        mode: '方式',
+        when: '时机',
+      },
       noEvalSet: '暂无',
       modes: {
         call: '模型调用',
@@ -1245,7 +1251,7 @@ const zhCN: AppResource = {
       },
     },
     triageHint:
-      '给新工单加标签、设优先级，改动记在时间线上。客服手动加的标签会保留，客服手动建单时调高的、或渠道建单后手动改过的优先级不再改动；客户选了影响范围的，只会调高优先级。',
+      '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
     customerAgent: '回复客户',
     customerFacing: '面向客户',
     customerAgentHint:
@@ -1284,7 +1290,7 @@ const zhCN: AppResource = {
       '每小时抽查发给客户的回复：Agent 直接发送的全部检查，同事的抽几条。看有没有答非所问、说错、没依据的承诺和语气问题，并打分。结果只给团队看；Agent 的回复得分低，会计入是否允许它直接发送。会评价同事的工作，请确认团队知情后再开启。',
     grouping: '找同类工单',
     groupingHint:
-      '找出最近 30 天内和新工单报同一个问题的其他工单，已结束的也算。找到后，这些工单的客服助手里会互相列出对方。',
+      '寻找最近 30 天内报同一问题的其他工单；确定的直接归为一组，不确定的列为“可能相关”。',
     save: '保存',
     saved: 'Agent 设置已保存',
     changed: '有人刚改过这些设置，请刷新后再试。',

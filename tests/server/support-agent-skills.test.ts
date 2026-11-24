@@ -427,20 +427,17 @@ test('the Agent settings are told where each skill is in the library, and only w
     slug: string;
     skillId: string;
     name: string;
-    version: string;
   }[];
   // Each id is the library's own for that skill, so a link built from it opens the skill, and each name is the one
-  // the library shows it under, so the page says what the link opens; each version is the library's current one,
-  // which a run started now follows.
+  // the library shows it under, so the page says what the link opens.
   const skills = app.container.resolve(agentsToken).skills;
   const library = await skills.list();
   expect(places.length).toBeGreaterThan(0);
-  for (const { slug, skillId, name, version } of places) {
+  for (const { slug, skillId, name } of places) {
     const item = library.find((entry) => entry.id === skillId);
     expect(item?.slug).toBe(slug);
     expect(name).toBe(item?.name);
     expect(name).not.toBe('');
-    expect(version).toBe(`v${item?.version}`);
   }
   // Every shipped skill still in the library is listed, and one deleted there is not: its link would open nothing.
   const kept: string[] = [];

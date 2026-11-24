@@ -40,6 +40,7 @@ import { LoadError } from '../load-error.js';
 import { twoColumnFields, settingsPage } from '../settings-layout.js';
 import {
   CapabilityFacts,
+  CapabilityIcon,
   type Capability,
   type SkillEvalSet,
   type SkillPlace,
@@ -271,8 +272,13 @@ function Form({
   // Sending is offered once the figures allow it, and kept on view while it is the saved level.
   const mayAuto = Boolean(trust?.met) || saved.values.customerAgent === 'auto';
   /** Under what an agent does: the skill it follows, how it is carried out and when it runs. */
-  const facts = (capability: Capability): ReactElement => (
-    <CapabilityFacts capability={capability} places={places} sets={evalSets} />
+  const facts = (capability: Capability, description: string): ReactElement => (
+    <CapabilityFacts
+      capability={capability}
+      description={description}
+      places={places}
+      sets={evalSets}
+    />
   );
 
   // Off, replying to the customer has no bar to set: the saved one goes back as it is.
@@ -551,8 +557,8 @@ function Form({
             <SwitchField
               id='agent-triage'
               label={t('agentSettings.triage')}
-              hint={t('agentSettings.triageHint')}
-              facts={facts('triage')}
+              capability='triage'
+              facts={facts('triage', t('agentSettings.triageHint'))}
               checked={triage !== 'off'}
               disabled={!editable}
               onChange={(checked) => setTriage(checked ? 'auto' : 'off')}
@@ -561,8 +567,8 @@ function Form({
             <SwitchField
               id='agent-grouping'
               label={t('agentSettings.grouping')}
-              hint={t('agentSettings.groupingHint')}
-              facts={facts('grouping')}
+              capability='grouping'
+              facts={facts('grouping', t('agentSettings.groupingHint'))}
               checked={grouping === 'suggest'}
               disabled={!editable}
               onChange={(checked) => setGrouping(checked ? 'suggest' : 'off')}
@@ -571,8 +577,11 @@ function Form({
             <SwitchField
               id='agent-investigation'
               label={t('agentSettings.investigation')}
-              hint={t('agentSettings.investigationHint')}
-              facts={facts('investigation')}
+              capability='investigation'
+              facts={facts(
+                'investigation',
+                t('agentSettings.investigationHint'),
+              )}
               checked={investigation === 'on'}
               disabled={!editable}
               onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
@@ -584,8 +593,8 @@ function Form({
             <SwitchField
               id='agent-translate'
               label={t('agentSettings.translate')}
-              hint={t('agentSettings.translateHint')}
-              facts={facts('translate')}
+              capability='translate'
+              facts={facts('translate', t('agentSettings.translateHint'))}
               checked={translate === 'on'}
               disabled={!editable}
               onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
@@ -593,8 +602,8 @@ function Form({
             <SwitchField
               id='agent-next-step'
               label={t('agentSettings.nextStep')}
-              hint={t('agentSettings.nextStepHint')}
-              facts={facts('nextStep')}
+              capability='nextStep'
+              facts={facts('nextStep', t('agentSettings.nextStepHint'))}
               checked={nextStep === 'on'}
               disabled={!editable}
               onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
@@ -602,67 +611,65 @@ function Form({
             <SwitchField
               id='agent-follow-up'
               label={t('agentSettings.followUp')}
-              hint={t('agentSettings.followUpHint')}
-              facts={facts('followUp')}
+              capability='followUp'
+              facts={facts('followUp', t('agentSettings.followUpHint'))}
               checked={followUp === 'suggest'}
               disabled={!editable}
               onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
             />
             {/* The one capability that faces the customer, across the row: a level in place of a switch, since between
               off and sending by itself it can try or draft, and the bar that sending by itself has to meet. */}
-            <div className='flex flex-col overflow-hidden rounded-lg border bg-card sm:col-span-2'>
-              <div className='flex flex-col gap-4 p-4'>
-                <div className='flex flex-col gap-1.5'>
-                  <div className='flex flex-wrap items-center justify-between gap-3'>
-                    <div className='flex items-center gap-2'>
-                      <FieldLabel htmlFor='agent-customer'>
-                        {t('agentSettings.customerAgent')}
-                      </FieldLabel>
-                      <Badge variant='outline'>
-                        {t('agentSettings.customerFacing')}
-                      </Badge>
-                    </div>
-                    <Select
-                      value={customerAgent}
-                      disabled={!editable}
-                      items={Object.fromEntries(
-                        CUSTOMER_LEVELS.map((level) => [
-                          level,
-                          t(`agentSettings.customerLevels.${level}`),
-                        ]),
-                      )}
-                      onValueChange={(value) => {
-                        const level = CUSTOMER_LEVELS.find(
-                          (item) => item === value,
-                        );
-                        if (level) setCustomerAgent(level);
-                      }}
-                    >
-                      <SelectTrigger
-                        id='agent-customer'
-                        className='w-full sm:w-72'
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {CUSTOMER_LEVELS.map((level) => (
-                            <SelectItem
-                              key={level}
-                              value={level}
-                              disabled={level === 'auto' && !mayAuto}
-                            >
-                              {t(`agentSettings.customerLevels.${level}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <FieldDescription>
-                    {t('agentSettings.customerAgentHint')}
-                  </FieldDescription>
+            <div className='overflow-hidden rounded-lg border bg-card sm:col-span-2'>
+              <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3'>
+                <div className='flex items-center gap-2.5'>
+                  <CapabilityIcon capability='customerAgent' />
+                  <FieldLabel htmlFor='agent-customer' className='text-base'>
+                    {t('agentSettings.customerAgent')}
+                  </FieldLabel>
+                  <Badge variant='outline'>
+                    {t('agentSettings.customerFacing')}
+                  </Badge>
                 </div>
+                <Select
+                  value={customerAgent}
+                  disabled={!editable}
+                  items={Object.fromEntries(
+                    CUSTOMER_LEVELS.map((level) => [
+                      level,
+                      t(`agentSettings.customerLevels.${level}`),
+                    ]),
+                  )}
+                  onValueChange={(value) => {
+                    const level = CUSTOMER_LEVELS.find(
+                      (item) => item === value,
+                    );
+                    if (level) setCustomerAgent(level);
+                  }}
+                >
+                  <SelectTrigger id='agent-customer' className='w-full sm:w-72'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {CUSTOMER_LEVELS.map((level) => (
+                        <SelectItem
+                          key={level}
+                          value={level}
+                          disabled={level === 'auto' && !mayAuto}
+                        >
+                          {t(`agentSettings.customerLevels.${level}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className='border-t bg-muted/40 px-4 py-3'>
+                {facts('customerAgent', t('agentSettings.customerAgentHint'))}
+              </div>
+              {/* Under what it is, as every card says it, what only this one has: the bar that sending by itself
+                  has to meet, and where it stands against it. */}
+              <div className='border-t p-4'>
                 <FieldGroup className={twoColumnFields}>
                   {/* Whether it may send directly, shown even while it is off: it says why sending is not offered yet. */}
                   <TrustFigures
@@ -708,16 +715,13 @@ function Form({
                   ) : null}
                 </FieldGroup>
               </div>
-              <div className='border-t bg-muted/40 px-4 py-3'>
-                {facts('customerAgent')}
-              </div>
             </div>
             {/* Last, the two that run on a clock and report to the team. */}
             <SwitchField
               id='agent-review'
               label={t('agentSettings.review')}
-              hint={t('agentSettings.reviewHint')}
-              facts={facts('review')}
+              capability='review'
+              facts={facts('review', t('agentSettings.reviewHint'))}
               checked={review === 'on'}
               disabled={!editable}
               onChange={(checked) => setReview(checked ? 'on' : 'off')}
@@ -725,8 +729,8 @@ function Form({
             <SwitchField
               id='agent-insights'
               label={t('agentSettings.insights')}
-              hint={t('agentSettings.insightsHint')}
-              facts={facts('insights')}
+              capability='insights'
+              facts={facts('insights', t('agentSettings.insightsHint'))}
               checked={insights === 'on'}
               disabled={!editable}
               onChange={(checked) => setInsights(checked ? 'on' : 'off')}
@@ -858,14 +862,16 @@ function CardForm({
 const capabilityCards = 'grid gap-4 sm:grid-cols-2';
 
 /**
- * One thing the agents do, on or off, as a card in two parts: its name with the switch at the end of the same line and
- * what it does under them; then, set apart at the card's foot, what it rests on (its skill, how it is carried out,
- * when it runs). The upper part takes the room left, so the feet of two cards in a row line up whatever their hints.
+ * One thing the agent does, on or off, as a card in two parts: a heading that is its name with the switch at the end
+ * of the line, and under a rule everything said of it as one list of named rows (what it does, its skills, its eval
+ * sets, how it is carried out, when it runs), so nothing about it stands apart from the rest in a paragraph of its own.
+ * The two parts are two rows of the list's own grid (`grid-rows-subgrid` over two rows), so the cards of a row share
+ * the height of each part.
  */
 function SwitchField({
   id,
   label,
-  hint,
+  capability,
   facts,
   checked,
   disabled,
@@ -873,33 +879,32 @@ function SwitchField({
 }: {
   readonly id: string;
   readonly label: string;
-  readonly hint: string;
-  /** Its skill, how it is carried out and when it runs, under the hint. */
-  readonly facts?: ReactNode;
+  /** Whose mark stands before the name. */
+  readonly capability: Capability;
+  /** What it does and what it rests on: its description, skills, eval sets, how it is carried out and when it runs. */
+  readonly facts: ReactNode;
   readonly checked: boolean;
   readonly disabled: boolean;
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <div className='flex h-full flex-col overflow-hidden rounded-lg border bg-card'>
-      <div className='flex flex-1 flex-col gap-1.5 p-4'>
-        <Field
-          orientation='horizontal'
-          className='items-center justify-between gap-3'
-        >
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
-          <Switch
-            id={id}
-            disabled={disabled}
-            checked={checked}
-            onCheckedChange={onChange}
-          />
-        </Field>
-        <FieldDescription>{hint}</FieldDescription>
+    <div className='row-span-2 grid grid-rows-subgrid gap-0 overflow-hidden rounded-lg border bg-card'>
+      <div className='flex items-center justify-between gap-4 px-4 py-3'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <CapabilityIcon capability={capability} />
+          <FieldLabel htmlFor={id} className='text-base'>
+            {label}
+          </FieldLabel>
+        </div>
+        <Switch
+          id={id}
+          className='shrink-0'
+          disabled={disabled}
+          checked={checked}
+          onCheckedChange={onChange}
+        />
       </div>
-      {facts ? (
-        <div className='border-t bg-muted/40 px-4 py-3'>{facts}</div>
-      ) : null}
+      <div className='border-t bg-muted/40 px-4 py-3'>{facts}</div>
     </div>
   );
 }

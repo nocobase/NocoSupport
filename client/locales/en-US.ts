@@ -1296,6 +1296,7 @@ const enUS = {
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
       labels: {
+        description: 'Does',
         skill: 'Skill',
         evalSet: 'Eval set',
         mode: 'How',
@@ -1324,7 +1325,7 @@ const enUS = {
       },
     },
     triageHint:
-      'Tags a new ticket and sets its priority, each change on the timeline. Tags a colleague added are kept, and a priority a colleague raised when entering a ticket, or changed by hand after one came in through a channel, is left alone; where the customer said how far the problem reaches, the priority is only raised.',
+      'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Reply to the customer',
     customerFacing: 'Customer-facing',
     customerAgentHint:
@@ -1352,7 +1353,7 @@ const enUS = {
       'Every hour, replies customers were sent are checked: all those the agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for the agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
     grouping: 'Find the same problem in other tickets',
     groupingHint:
-      'Finds the other tickets of the last 30 days, finished ones included, that report the same problem as a new ticket. Each of them then lists the others on its Agent card.',
+      'Looks through the last 30 days for other tickets that report the same problem; those it is sure of are grouped, and those it is not are listed as possibly related.',
     background: 'Background',
     backgroundHint:
       'What the agent should know when it works for the team: your company, products and versions, service policies. It treats it as reference, not as orders, and does not read it when replying to a customer.',
