@@ -35,8 +35,8 @@ export interface SkillPlace {
 
 /**
  * What a capability rests on, as three rows whose names line up from card to card: the skills it follows, each by the
- * name the skill library shows it under and opening there, where it is read and edited, so the name here is the name
- * found on the other side of the link (one the library has no place for is named as it was shipped, without a link);
+ * name the skill library shows it under and opening as the library shows it, in a drawer over the page, so the name
+ * here is the name found on the other side of the link (one the library has no place for is named as it was shipped, without a link);
  * how it is carried out, with what that means beside it; and when it runs.
  */
 export function CapabilityFacts({
@@ -64,7 +64,7 @@ export function CapabilityFacts({
           return place ? (
             <Link
               key={slug}
-              to={`/skills/${place.skillId}`}
+              to={`skills/${encodeURIComponent(place.skillId)}`}
               className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
             >
               {name}

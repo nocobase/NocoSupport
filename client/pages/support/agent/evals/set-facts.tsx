@@ -8,7 +8,7 @@ import { useVersionLabel, type EvalSetInfo } from './types.js';
 
 /**
  * What a set rests on, as a set's card and its own page both show it: what the capability it evaluates does; the skill
- * it follows, opening in the skill library where it is read and edited, with the version an evaluation started now
+ * it follows, opening in a drawer as the skill library shows it, with the version an evaluation started now
  * would use; what it checks; and the set itself, by how many cases it has and the hash an evaluation started now would
  * be recorded with.
  */
@@ -47,7 +47,7 @@ export function EvalSetFacts({
       >
         {place ? (
           <Link
-            to={`/skills/${place.skillId}`}
+            to={`skills/${encodeURIComponent(place.skillId)}`}
             className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
           >
             {place.name}

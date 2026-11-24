@@ -186,15 +186,15 @@ it('explains how evaluations work and what each set checks, and offers a reader 
     within(triage).getByText(copy.setTexts['ticket-triage'].capability),
   ).toBeTruthy();
   expect(within(triage).getByText('10 cases')).toBeTruthy();
-  // The skill it evaluates, opening in the skill library, with the version an evaluation would use now.
+  // The skill it evaluates, opening in a drawer as the skill library shows it, with the version an evaluation would use now.
   expect(
     within(triage).getByRole('link', { name: 'Triage' }).getAttribute('href'),
-  ).toBe('/skills/sk-1');
+  ).toBe('/agent-evals/skills/sk-1');
   expect(within(triage).getByText(copy.notEvaluated)).toBeTruthy();
-  // The number of cases opens them.
+  // The number of cases opens them, in a drawer.
   expect(
     within(triage).getByRole('link', { name: '10 cases' }).getAttribute('href'),
-  ).toBe('/agent-evals/sets/ticket-triage');
+  ).toBe('/agent-evals/cases/ticket-triage');
   // Refresh is the page's only button: only whoever may evaluate starts one.
   expect(
     screen.getAllByRole('button').map((button) => button.textContent),

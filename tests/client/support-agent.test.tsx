@@ -191,15 +191,15 @@ it('says under each thing the agents do which skill it follows, by the libraryâ€
     if (!(line instanceof HTMLElement)) throw new Error(capability);
     return line;
   };
-  // One call to the model, with the skill opening where it is read and edited, under the name it has there, so the
-  // name clicked is the name found.
+  // One call to the model, with the skill opening in a drawer over the page as the skill library shows it, under the
+  // name it has there, so the name clicked is the name found.
   const triage = factsOf('triage');
   await waitFor(() =>
     expect(
       within(triage)
         .getByRole('link', { name: 'Triage, renamed' })
         .getAttribute('href'),
-    ).toBe('/skills/id-ticket-triage'),
+    ).toMatch(/\/skills\/id-ticket-triage$/u),
   );
   expect(triage.textContent).toContain(copy.facts.modes.call);
   expect(triage.textContent).toContain(copy.facts.when.triage);

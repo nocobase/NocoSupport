@@ -2,7 +2,7 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRightIcon } from 'lucide-react';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
-import { Link, useParams, useResolvedPath } from 'react-router';
+import { Link, Outlet, useParams, useResolvedPath } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -43,11 +43,38 @@ const SUMMARY_LENGTH = 160;
 /**
  * Route `/agent-evals/sets/:evalSet`: what a set evaluates, case by case: a summary of each case's input with the
  * whole of it on demand, what is expected of it, and how it did in the set's latest evaluations
- * (`GET /supportEvalSets/:evalSet`). Read with the Agent settings' `read`, as the list is.
+ * (`GET /supportEvalSets/:evalSet`). Read with the Agent settings' `read`, as the list is. The set's card opens the same
+ * in a drawer over the list (`./set-drawer.tsx`); the skill it evaluates opens in a drawer over either.
  */
 export default function EvalSetPage(): ReactElement {
   const { t } = useTranslation();
   const { evalSet = '' } = useParams();
+  const setName = useEvalSetName();
+  const list = useResolvedPath('../..', { relative: 'path' }).pathname;
+  usePageBreadcrumb([
+    { label: t('agentEvals.title'), to: list },
+    { label: t('agentEvals.setPage.title', { set: setName(evalSet) }) },
+  ]);
+  return (
+    <>
+      <RouteChildPage>
+        <EvalSetView evalSet={evalSet} />
+      </RouteChildPage>
+      <Outlet />
+    </>
+  );
+}
+
+/** A set's cases as its page shows them, on the page or in the drawer, where the drawer's close takes Back's place. */
+export function EvalSetView({
+  evalSet,
+  className,
+}: {
+  readonly evalSet: string;
+  /** The container's classes in a drawer. */
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
   const setName = useEvalSetName();
   const request = useListData<{ data: EvalSetDetail }>(
     `supportEvalSets/${encodeURIComponent(evalSet)}`,
@@ -55,19 +82,15 @@ export default function EvalSetPage(): ReactElement {
   const detail = request.data?.data;
   const list = useResolvedPath('../..', { relative: 'path' }).pathname;
   const title = t('agentEvals.setPage.title', { set: setName(evalSet) });
-  usePageBreadcrumb([
-    { label: t('agentEvals.title'), to: list },
-    { label: title },
-  ]);
   return (
-    <RouteChildPage>
-      <PageContainer>
-        {request.error && !detail ? (
-          <LoadError
-            error={request.error}
-            notFound={statusOf(request.error) === 404}
-            onRetry={request.reload}
-            notFoundAction={
+    <PageContainer className={className}>
+      {request.error && !detail ? (
+        <LoadError
+          error={request.error}
+          notFound={statusOf(request.error) === 404}
+          onRetry={request.reload}
+          notFoundAction={
+            className ? undefined : (
               <Button
                 variant='outline'
                 size='sm'
@@ -76,15 +99,15 @@ export default function EvalSetPage(): ReactElement {
               >
                 {t('navigation.back')}
               </Button>
-            }
-          />
-        ) : !detail ? (
-          <DetailSkeleton />
-        ) : (
-          <EvalSetCases detail={detail} title={title} />
-        )}
-      </PageContainer>
-    </RouteChildPage>
+            )
+          }
+        />
+      ) : !detail ? (
+        <DetailSkeleton />
+      ) : (
+        <EvalSetCases detail={detail} title={title} />
+      )}
+    </PageContainer>
   );
 }
 

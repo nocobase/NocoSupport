@@ -411,7 +411,7 @@ function EvalSet({
           <EvalSetFacts
             info={info}
             place={place}
-            casesTo={`sets/${encodeURIComponent(evalSet)}`}
+            casesTo={`cases/${encodeURIComponent(evalSet)}`}
           />
         </>
       ) : null}

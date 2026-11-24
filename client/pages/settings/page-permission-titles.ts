@@ -16,4 +16,10 @@ export const pagePermissionTitles: PagePermissionTitles = {
   notificationTemplate: 'settings.notificationTemplates',
   // The dialog that starts evaluations over the Evaluations page.
   agentEvalRun: 'agentEvals.runDialog.title',
+  // A skill a capability follows or a set evaluates, in a drawer over Agent settings, the Evaluations page, a set's
+  // drawer or a set's page.
+  agentSettingsSkill: 'agentSettings.skills.detailTitle',
+  agentEvalSkill: 'agentSettings.skills.detailTitle',
+  agentEvalSetDrawerSkill: 'agentSettings.skills.detailTitle',
+  agentEvalSetSkill: 'agentSettings.skills.detailTitle',
 };

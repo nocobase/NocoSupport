@@ -335,6 +335,20 @@ function taskPageRoutes(owner: string, nested = false): PageRoute {
 }
 
 /**
+ * A skill a capability follows or an eval set evaluates, in a drawer over Agent settings, the Evaluations page, a set's
+ * drawer or a set's page, as the skill library shows it. It stands behind the skill library's own page grant, as that
+ * page does.
+ */
+function skillDrawer(name: string): AppClientRoutePageDefinition {
+  return {
+    name,
+    path: 'skills/:skillId',
+    authz: skillsRoute.authz,
+    componentLoader: () => import('./pages/support/agent/skill-drawer.js'),
+  };
+}
+
+/**
  * A contact's page's tabs and the overlays each opens, named after `owner`: mounted under the contact page of the
  * contacts list (`contact-detail`) and under the contact drawer of a company's Contacts tab, which shows exactly what
  * the page shows. They are the company page's Tickets and Tasks tabs, which list the contact's own when the page
@@ -849,6 +863,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             breadcrumb: { title: 'agentResults.title' },
             componentLoader: () => import('./pages/support/agent/results.js'),
           },
+          skillDrawer('agentSettingsSkill'),
         ],
       },
       {
@@ -998,13 +1013,24 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () => import('./pages/support/agent/evals/run.js'),
           },
           {
+            // A set's cases in a drawer over the list, opened from its card, as its page shows them.
+            name: 'agentEvalSetDrawer',
+            path: 'cases/:evalSet',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/set-drawer.js'),
+            children: [skillDrawer('agentEvalSetDrawerSkill')],
+          },
+          {
             // A set's cases, covering the list: each case's input, what is expected and its latest results.
             name: 'agentEvalSet',
             path: 'sets/:evalSet',
             authz: 'skip',
             breadcrumb: { title: 'agentEvals.viewCases' },
             componentLoader: () => import('./pages/support/agent/evals/set.js'),
+            children: [skillDrawer('agentEvalSetSkill')],
           },
+          skillDrawer('agentEvalSkill'),
           {
             // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
             name: 'agentEval',
