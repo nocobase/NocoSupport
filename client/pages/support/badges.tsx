@@ -331,13 +331,15 @@ export function TagDot({
 /** A tag's icon in its colour, beside its name. */
 export function TagMark({
   color,
+  className,
 }: {
   readonly color: TagRef['color'];
+  readonly className?: string;
 }): ReactElement {
   return (
     <TagIcon
       aria-hidden='true'
-      className='size-3.5 shrink-0'
+      className={cn('size-3.5 shrink-0', className)}
       style={{ color: isPresetTagColor(color) ? `var(--tag-${color})` : color }}
     />
   );
@@ -361,7 +363,11 @@ export function TagBadge({
         !inline && 'text-xs in-data-[slot=combobox-item]:text-sm',
       )}
     >
-      <TagMark color={tag.color} />
+      {/* Among words, the height of their letters rather than a label's fixed size, so it does not stand over them. */}
+      <TagMark
+        color={tag.color}
+        className={inline ? 'size-[1em]' : undefined}
+      />
       <span className='truncate'>{tag.name}</span>
     </span>
   );

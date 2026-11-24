@@ -34,7 +34,7 @@ export function TriageActivity({
         />
         <span className='relative flex h-[1lh] items-center justify-center'>
           <span className='rounded-full bg-background p-0.5'>
-            <SparklesIcon className='size-3' />
+            <SparklesIcon className='block size-3.5' />
           </span>
         </span>
       </span>
@@ -103,9 +103,9 @@ export function TriageSet({
           </span>
           {/* The comma closes the tags and stays with the last of them, so a narrow row never wraps it to the head
               of the next line. */}
-          {priority && index === tags.length - 1
-            ? t('ticketAgent.triage.didSeparator')
-            : null}
+          {priority && index === tags.length - 1 ? (
+            <Separator text={t('ticketAgent.triage.didSeparator')} />
+          ) : null}
         </span>
       ))}
       {priority ? (
@@ -166,7 +166,7 @@ export function TriageRecord({
         />
         <span className='relative flex h-[1lh] items-center justify-center'>
           <span className='rounded-full bg-background p-0.5'>
-            <SparklesIcon className='size-3' />
+            <SparklesIcon className='block size-3.5' />
           </span>
         </span>
       </span>
@@ -203,5 +203,21 @@ export function TriageRecord({
         </p>
       </div>
     </div>
+  );
+}
+
+/**
+ * The mark between the tags and the priority. A full-width one (Chinese `，`) carries its own space, so the row's gap
+ * after it is taken back; a narrow one (`,`) keeps the gap as the space after it.
+ */
+function Separator({ text }: { readonly text: string }): ReactElement {
+  return (
+    <span
+      className={
+        /[\u3000-\u303f\uff00-\uffef]\s*$/u.test(text) ? '-me-1.5' : undefined
+      }
+    >
+      {text}
+    </span>
   );
 }
