@@ -17,6 +17,7 @@ import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { supportFeishuToken } from '../../server/providers/support-feishu.js';
+import { supportMailToken } from '../../server/providers/support-mail.js';
 import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -1319,7 +1320,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     imported.find((row) => row.reason === 'MAIL_TICKET_CLOSED')?.ticketId,
   ).toBeTruthy();
   // Without a Mail account behind the demo's mailbox, its mail is still claimed and processed again, and what it sends
-  // is recorded as accepted rather than sent.
+  // is recorded as accepted rather than sent: an acknowledgement in the customer's language, as a real mailbox picks it
+  // while putting the mail together, not in the English it was queued with.
+  testApp.application.container
+    .resolve(supportMailToken)
+    .languageAcknowledgementsWith(() => Promise.resolve('zh-CN'));
   const prospect = imported.find(
     (row) => row.from === 'sunting@qingshan-foods.example',
   )!;
@@ -1352,7 +1357,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     expect(now.find((row) => row.id === id)?.state).toBe('processed');
   const acknowledged = await query()
     .selectFrom('supportMailDeliveries')
-    .select(['status', 'submissionId'])
+    .select(['status', 'submissionId', 'text'])
     .where(
       'ticketId',
       'in',
@@ -1363,6 +1368,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .execute();
   expect(acknowledged).toHaveLength(2);
   expect(acknowledged.every((d) => d.status === 'accepted')).toBe(true);
+  for (const delivery of acknowledged)
+    expect(String(delivery.text)).toMatch(/[\u4e00-\u9fff]/u);
 
   // A real ticket now uses a demo tag: the tag stays when the dataset goes.
   const demoTag = await query()

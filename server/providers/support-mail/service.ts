@@ -1883,8 +1883,24 @@ export class SupportMailService {
     try {
       const mailbox = await this.mailbox(str(row.mailboxId));
       if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
-      // The demo's mailbox sends nothing: what it would send is recorded as accepted.
+      // The demo's mailbox sends nothing: what it would send is recorded as accepted. An acknowledgement is recorded in
+      // the customer's language, as a real mailbox picks it while putting the mail together, so the ticket shows what
+      // the customer would have read rather than the English it was queued with.
       if (await this.isDemoMailbox(str(mailbox.id))) {
+        const key = str(row.operationKey);
+        const ticket = key.startsWith('ack:')
+          ? await this.root()
+              .repository('tickets')
+              .findOne({ filter: { id: str(row.ticketId) } })
+          : null;
+        const text = ticket
+          ? await this.acknowledgementText(
+              ticket,
+              key.startsWith('ack:form:'),
+              mailbox,
+              str(row.text),
+            )
+          : null;
         await this.root()
           .repository('supportMailDeliveries')
           .updateOne({
@@ -1893,6 +1909,7 @@ export class SupportMailService {
               submissionId: `demo:${id}`,
               status: 'accepted',
               error: null,
+              ...(text === null ? {} : { text }),
             },
           });
         return;
