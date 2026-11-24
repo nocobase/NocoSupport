@@ -32,6 +32,10 @@ const Step = z.object({
   tool: z.string(),
   status: z.string(),
   failureCode: z.string().optional(),
+  resultCount: z.number().int().nonnegative().optional().meta({
+    description:
+      'Number of GitHub search results returned to the investigation.',
+  }),
   input: z.object({ q: z.string().optional() }).optional(),
   refs: z.array(
     z.object({

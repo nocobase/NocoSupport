@@ -924,7 +924,7 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
   app,
   testApp,
 }) => {
-  const { turn, fromCustomer } = await world(app, testApp);
+  const { lead, turn, fromCustomer } = await world(app, testApp);
   await turn({ investigation: 'on' });
   const ticketId = await fromCustomer(
     '导出 CSV 报错 E701',
@@ -1008,6 +1008,19 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
   // The process says what it asked.
   const trace = JSON.parse(run!.trace);
   expect(trace.steps).toContainEqual(
+    expect.objectContaining({
+      tool: 'search_github_issues',
+      status: 'completed',
+      resultCount: 1,
+    }),
+  );
+  const process = await send(
+    lead,
+    'GET',
+    `/tickets/${ticketId}/agentRuns/${run!.id}`,
+  );
+  expect(process.status).toBe(200);
+  expect(process.body.data.steps).toContainEqual(
     expect.objectContaining({
       tool: 'search_github_issues',
       status: 'completed',
