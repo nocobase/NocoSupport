@@ -7,7 +7,7 @@ import type { ActionStats } from './results-types.js';
 const SET_DIRECTLY: ReadonlySet<string> = new Set(['addTag', 'setPriority']);
 
 /**
- * How one action did, in words: the same sentence in the acceptance table of Agent settings and at the head of the
+ * How one action did, in words: the sentence at the head of the
  * page that lists what the figure is made of.
  *
  * The look for the same problem is one row of two figures: what it grouped, and under it what it was not sure of

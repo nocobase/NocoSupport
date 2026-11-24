@@ -1178,7 +1178,6 @@ const zhCN: AppResource = {
     boundary: '边界',
     action: '动作',
     level: '档位',
-    acceptance: '接受率',
     noDecisions: '暂无数据',
     skills: {
       newTitle: '新建技能',
@@ -1212,8 +1211,8 @@ const zhCN: AppResource = {
     },
     decided: '接受 {{accepted}}，改后采用 {{edited}}，驳回 {{rejected}}',
     actions: {
-      addTag: '分诊：加标签',
-      setPriority: '分诊：设优先级',
+      addTag: '加标签',
+      setPriority: '设优先级',
       draftReply: '起草回复',
       customerReply: '回复客户',
       followUpReply: '跟进回复',
@@ -1230,8 +1229,20 @@ const zhCN: AppResource = {
         evalSet: '评测集',
         mode: '方式',
         when: '时机',
+        acceptance: '接受率',
       },
       noEvalSet: '暂无',
+      // A capability with two figures names each; one with a page that lists what its figures are made of links it.
+      figures: {
+        addTag: '加标签',
+        setPriority: '设优先级',
+        customerReply: '回复',
+        requestApproval: '发起审批',
+      },
+      // A figure at its shortest: how much of it held, and of how many.
+      rate: '{{percent}}%（共 {{total}} 条）',
+      unsure: '另有 {{total}} 条不确定',
+      details: '明细',
       modes: {
         call: '模型调用',
         run: 'Agent 运行',
@@ -1240,6 +1251,7 @@ const zhCN: AppResource = {
         triage: '新工单进来时自动运行一次',
         translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
         nextStep: '有人打开工单，且现状或下一步还没有或已过期时',
+        draft: '客服在工单上点“起草回复”时',
         investigation:
           '客户的新工单进来，分诊和找同类工单完成之后自动运行一次，同事手工录入的除外；客服在工单上点“重新调查”时再运行',
         followUp: '工单关联的任务完成时',
@@ -1250,6 +1262,10 @@ const zhCN: AppResource = {
         insights: '每周一次，这一周有新工单才运行',
       },
     },
+    draft: '起草回复',
+    draftHint:
+      '客服在工单上要一份回复草稿时，查知识库并参考调查结果起草，由客服修改确认后发出。',
+    alwaysOn: '随 Agent 开启',
     triageHint:
       '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
     customerAgent: '回复客户',
@@ -1634,13 +1650,14 @@ const zhCN: AppResource = {
       changed: '分诊设置的标签和优先级还没有被人改掉过。',
     },
     capabilities: {
+      // A page of more than the rate (what was taken back, the runs): named for how the capability did.
       similar: {
-        title: '找同类工单',
+        title: '找同类工单表现',
         description:
           '找同类工单做过的每一件事：归了哪些组、哪些工单被移出、哪些不确定以及客服怎么判断的。被移出的和被判断过的，是调整规则和补评测用例的依据。',
       },
       triage: {
-        title: '分诊',
+        title: '分诊表现',
         description:
           '分诊设置的标签和优先级里，哪些被人改掉了，以及分诊的每次运行。被改掉的是调整规则和补评测用例的依据。',
       },

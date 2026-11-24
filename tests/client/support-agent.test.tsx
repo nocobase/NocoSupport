@@ -253,10 +253,12 @@ it('says under each thing the agent does which skill it follows, by the library�
       copy.facts.when[capability],
     );
   }
-  // Every switch and replying to the customer have the row, each naming the way it is carried out and no more.
+  // Every capability has the row, each naming the way it is carried out and no more.
   for (const capability of Object.keys(copy.facts.when)) {
     const row = factsOf(capability);
-    const run = ['investigation', 'customerAgent'].includes(capability);
+    const run = ['investigation', 'customerAgent', 'draft'].includes(
+      capability,
+    );
     expect(within(row).getByText(copy.facts.labels.skill)).toBeTruthy();
     const mode = within(row).getByText(copy.facts.modes[run ? 'run' : 'call']);
     expect(mode.textContent).toBe(copy.facts.modes[run ? 'run' : 'call']);
@@ -497,39 +499,65 @@ it('lists what the agent did, what came of it and why it failed', async () => {
   expect(screen.getByText(runs.ticketGone)).toBeTruthy();
 });
 
-it('shows what triage set by how much of it a person left alone, and what waits for a person by how it was answered', async () => {
+it('says on each capability’s card how people answered its work, with no table of the figures after the cards', async () => {
   renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
+  const figuresOf = (capability: string) => {
+    const row = document.querySelector(
+      `[data-capability-acceptance="${capability}"]`,
+    );
+    if (!(row instanceof HTMLElement)) throw new Error(capability);
+    return within(row);
+  };
   // Nobody accepts what triage sets itself: three of the four tags still stand, which is what tells how it did.
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-acceptance="addTag"]')?.textContent,
+    ).toBe(`${copy.facts.figures.addTag}75% of 4`),
+  );
+  // Triage has two figures on one line, each named, the second with nothing set yet, which it says rather than
+  // 0%, and after them the page that says the figures in full and lists what they are made of.
+  const triage = figuresOf('triage');
   expect(
-    await screen.findByText('75% kept · 4 set, 3 kept, 1 changed by a person'),
-  ).toBeTruthy();
-  // Nothing set yet says so, rather than 0%.
-  expect(screen.getByText(copy.noDecisions)).toBeTruthy();
-  // A draft is counted by what people decided of it; pending and overtaken ones are left out.
+    document.querySelector('[data-capability-acceptance="triage"]')!
+      .textContent,
+  ).toBe(
+    `${copy.facts.figures.addTag}75% of 4·${copy.facts.figures.setPriority}${copy.noDecisions}·${copy.facts.details}`,
+  );
   expect(
-    screen.getByText('50% · 2 accepted, 1 edited, 1 rejected'),
-  ).toBeTruthy();
-  // The look for the same problem is one row: what it grouped, and under it what it was not sure of, by how people
-  // answered. What it doubted has no row of its own.
-  const look = screen
-    .getByRole('link', { name: copy.actions.linkTask })
-    .closest('div')!;
+    triage.getByRole('link', { name: copy.facts.details }).getAttribute('href'),
+  ).toContain('results/triage');
+  // A draft is counted by what people decided of it; pending and overtaken ones are left out. It is the one
+  // capability with no switch, working whenever the agent is on, and its figure has no page of its own.
+  const draft = figuresOf('draft');
+  expect(draft.getByText('50% of 4')).toBeTruthy();
+  expect(draft.queryByRole('link')).toBeNull();
+  expect(screen.getByRole('heading', { name: copy.draft })).toBeTruthy();
+  expect(screen.queryByRole('switch', { name: copy.draft })).toBeNull();
+  expect(screen.getByText(copy.alwaysOn)).toBeTruthy();
+  // The look for the same problem says what it grouped, unnamed since it is its one figure, and after it how many
+  // it was not sure of.
+  const look = figuresOf('grouping');
   expect(
-    within(look).getByText(
-      '75% kept · 4 grouped, 3 kept, 1 marked not the same problem',
-      { exact: false },
-    ),
-  ).toBeTruthy();
+    document.querySelector('[data-capability-acceptance="grouping"]')!
+      .textContent,
+  ).toBe(`75% of 4·6 more unsure·${copy.facts.details}`);
   expect(
-    within(look).getByText(
-      '6 more it was not sure of: 3 the same problem, 1 not, 2 not answered',
-    ),
-  ).toBeTruthy();
-  expect(
-    screen
-      .getByRole('link', { name: copy.actions.linkTask })
-      .getAttribute('href'),
+    look.getByRole('link', { name: copy.facts.details }).getAttribute('href'),
   ).toContain('results/similar');
+  // A capability with nothing answered yet says so once, without a figure.
+  expect(
+    document.querySelector('[data-capability-acceptance="nextStep"]')!
+      .textContent,
+  ).toBe(copy.noDecisions);
+  // What nobody answers has no such row.
+  for (const capability of ['investigation', 'translate', 'review', 'insights'])
+    expect(
+      document.querySelector(`[data-capability-acceptance="${capability}"]`),
+    ).toBeNull();
+  // The figures are on the cards alone: only the two parts that save have a title.
+  expect(
+    screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent),
+  ).toEqual([copy.sections.basics, copy.sections.capabilities]);
 });
 
 it('lists everything the one agent can do in one card, replying to the customer among it and marked as facing the customer', async () => {

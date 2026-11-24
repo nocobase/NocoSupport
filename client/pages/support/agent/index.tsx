@@ -32,8 +32,7 @@ import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
-import { AcceptanceFigure } from './acceptance.js';
-import { type ActionStats, RESULT_PAGES } from './results-types.js';
+import type { ActionStats } from './results-types.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
 import { ConfirmSwitch } from '../confirm-switch.js';
 import { LoadError } from '../load-error.js';
@@ -271,13 +270,17 @@ function Form({
     bar.unchangedPercent <= PERCENT.max;
   // Sending is offered once the figures allow it, and kept on view while it is the saved level.
   const mayAuto = Boolean(trust?.met) || saved.values.customerAgent === 'auto';
-  /** Under what an agent does: the skill it follows, how it is carried out and when it runs. */
+  /**
+   * Under what an agent does: the skill it follows, how it is carried out, when it runs and, where people answer its
+   * work, how they have answered it.
+   */
   const facts = (capability: Capability, description: string): ReactElement => (
     <CapabilityFacts
       capability={capability}
       description={description}
       places={places}
       sets={evalSets}
+      stats={stats}
     />
   );
 
@@ -608,14 +611,21 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
             />
-            <SwitchField
-              id='agent-follow-up'
-              label={t('agentSettings.followUp')}
-              capability='followUp'
-              facts={facts('followUp', t('agentSettings.followUpHint'))}
-              checked={followUp === 'suggest'}
-              disabled={!editable}
-              onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
+            {/* Asked for on a ticket, with no setting of its own: it works whenever the agent is on, so it has no
+              switch, and stands here so that the list is everything the agent does. */}
+            <CapabilityCard
+              capability='draft'
+              heading={
+                <h3 className='text-base leading-snug font-medium'>
+                  {t('agentSettings.draft')}
+                </h3>
+              }
+              control={
+                <span className='shrink-0 text-sm text-muted-foreground'>
+                  {t('agentSettings.alwaysOn')}
+                </span>
+              }
+              facts={facts('draft', t('agentSettings.draftHint'))}
             />
             {/* The one capability that faces the customer, across the row: a level in place of a switch, since between
               off and sending by itself it can try or draft, and the bar that sending by itself has to meet. */}
@@ -716,7 +726,16 @@ function Form({
                 </FieldGroup>
               </div>
             </div>
-            {/* Last, the two that run on a clock and report to the team. */}
+            {/* After a reply, what follows a ticket's tasks; then the two that run on a clock and report to the team. */}
+            <SwitchField
+              id='agent-follow-up'
+              label={t('agentSettings.followUp')}
+              capability='followUp'
+              facts={facts('followUp', t('agentSettings.followUpHint'))}
+              checked={followUp === 'suggest'}
+              disabled={!editable}
+              onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
+            />
             <SwitchField
               id='agent-review'
               label={t('agentSettings.review')}
@@ -737,46 +756,6 @@ function Form({
             />
           </FieldGroup>
         </CardForm>
-        <section className={pageSection}>
-          <SectionHeading title={t('agentSettings.acceptance')} />
-          <dl className='flex flex-col divide-y rounded-lg border bg-card text-sm'>
-            {stats.map((row) => {
-              // What the look for the same problem was not sure of is the second line of that look's own row.
-              if (row.action === 'maybeSame') return null;
-              const page = RESULT_PAGES[row.action];
-              return (
-                <div
-                  key={row.action}
-                  className='flex items-center justify-between gap-4 px-3 py-2'
-                >
-                  <dt>
-                    {page ? (
-                      // The figure one by one: what was set or found, and how people answered it.
-                      <Link
-                        className='font-medium hover:text-primary'
-                        to={`results/${page}`}
-                      >
-                        {t(`agentSettings.actions.${row.action}`)}
-                      </Link>
-                    ) : (
-                      t(`agentSettings.actions.${row.action}`)
-                    )}
-                  </dt>
-                  <dd className='text-right text-muted-foreground tabular-nums'>
-                    <AcceptanceFigure
-                      row={row}
-                      doubts={
-                        row.action === 'linkTask'
-                          ? stats.find((one) => one.action === 'maybeSame')
-                          : undefined
-                      }
-                    />
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </section>
       </div>
     </>
   );
@@ -864,9 +843,8 @@ const capabilityCards = 'grid gap-4 sm:grid-cols-2';
 /**
  * One thing the agent does, on or off, as a card in two parts: a heading that is its name with the switch at the end
  * of the line, and under a rule everything said of it as one list of named rows (what it does, its skills, its eval
- * sets, how it is carried out, when it runs), so nothing about it stands apart from the rest in a paragraph of its own.
- * The two parts are two rows of the list's own grid (`grid-rows-subgrid` over two rows), so the cards of a row share
- * the height of each part.
+ * sets, how it is carried out, when it runs, how people answered it), so nothing about it stands apart from the rest
+ * in a paragraph of its own.
  */
 function SwitchField({
   id,
@@ -888,14 +866,14 @@ function SwitchField({
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <div className='row-span-2 grid grid-rows-subgrid gap-0 overflow-hidden rounded-lg border bg-card'>
-      <div className='flex items-center justify-between gap-4 px-4 py-3'>
-        <div className='flex min-w-0 items-center gap-2.5'>
-          <CapabilityIcon capability={capability} />
-          <FieldLabel htmlFor={id} className='text-base'>
-            {label}
-          </FieldLabel>
-        </div>
+    <CapabilityCard
+      capability={capability}
+      heading={
+        <FieldLabel htmlFor={id} className='text-base'>
+          {label}
+        </FieldLabel>
+      }
+      control={
         <Switch
           id={id}
           className='shrink-0'
@@ -903,6 +881,38 @@ function SwitchField({
           checked={checked}
           onCheckedChange={onChange}
         />
+      }
+      facts={facts}
+    />
+  );
+}
+
+/**
+ * A capability's card: its mark and name with what turns it on or off, over what it does and rests on. The two parts
+ * are two rows of the list's own grid (`grid-rows-subgrid` over two rows), so the cards of a row share the height of
+ * each part.
+ */
+function CapabilityCard({
+  capability,
+  heading,
+  control,
+  facts,
+}: {
+  readonly capability: Capability;
+  /** Its name: the label of its switch, or a heading for the one that has none. */
+  readonly heading: ReactNode;
+  /** Its switch, or what says why it has none. */
+  readonly control: ReactNode;
+  readonly facts: ReactNode;
+}): ReactElement {
+  return (
+    <div className='row-span-2 grid grid-rows-subgrid gap-0 overflow-hidden rounded-lg border bg-card'>
+      <div className='flex items-center justify-between gap-4 px-4 py-3'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <CapabilityIcon capability={capability} />
+          {heading}
+        </div>
+        {control}
       </div>
       <div className='border-t bg-muted/40 px-4 py-3'>{facts}</div>
     </div>

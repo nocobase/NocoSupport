@@ -250,7 +250,7 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       name: copy.capabilities.similar.title,
     }),
   ).toBeTruthy();
-  // The same sentences as the acceptance table: the one row this page is about, with what the look doubted under it.
+  // The same sentences as the capability's card: the one row this page is about, with what the look doubted under it.
   expect(
     await screen.findByText(
       '75% kept · 4 grouped, 3 kept, 1 marked not the same problem',

@@ -597,8 +597,8 @@ function Changed(): ReactElement {
 }
 
 /**
- * Route `/agent-settings/results/:capability`: one capability's figures taken apart, opened from its rows of the
- * acceptance table. It covers Agent settings, whose form keeps what was typed. At its head the same figures; under
+ * Route `/agent-settings/results/:capability`: one capability's figures taken apart, opened from the acceptance row
+ * of its card. It covers Agent settings, whose form keeps what was typed. At its head the same figures; under
  * them, tab by tab, what they are made of: what the agent found or set, what people took back or answered, and its
  * runs. It is where someone reads how the agent did and picks what to make an eval case of; it changes nothing.
  * Read with the Agent settings' `read`, as its endpoints check.

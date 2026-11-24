@@ -1247,7 +1247,6 @@ const enUS = {
     boundary: 'Boundary',
     action: 'Action',
     level: 'Level',
-    acceptance: 'Acceptance',
     noDecisions: 'No data yet',
     skills: {
       newTitle: 'New skill',
@@ -1283,8 +1282,8 @@ const enUS = {
     },
     decided: '{{accepted}} accepted, {{edited}} edited, {{rejected}} rejected',
     actions: {
-      addTag: 'Triage: add tag',
-      setPriority: 'Triage: set priority',
+      addTag: 'Add tag',
+      setPriority: 'Set priority',
       draftReply: 'Draft a reply',
       customerReply: 'Reply to the customer',
       followUpReply: 'Follow-up reply',
@@ -1301,8 +1300,20 @@ const enUS = {
         evalSet: 'Eval set',
         mode: 'How',
         when: 'When',
+        acceptance: 'Acceptance',
       },
       noEvalSet: 'None yet',
+      // A capability with two figures names each; one with a page that lists what its figures are made of links it.
+      figures: {
+        addTag: 'Tags',
+        setPriority: 'Priority',
+        customerReply: 'Replies',
+        requestApproval: 'Approval requests',
+      },
+      // A figure at its shortest: how much of it held, and of how many.
+      rate: '{{percent}}% of {{total}}',
+      unsure: '{{total}} more unsure',
+      details: 'Details',
       modes: {
         call: 'Model call',
         run: 'Agent run',
@@ -1313,6 +1324,7 @@ const enUS = {
           "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
         nextStep:
           'When someone opens a ticket whose summary or next step is missing or out of date',
+        draft: 'When a colleague asks for a draft on a ticket',
         investigation:
           "Once when a customer's ticket comes in, after its triage and its look for the same problem are done, not for one a colleague entered by hand; and again when a support agent chooses Investigate again on a ticket",
         followUp: 'When a task linked to the ticket is done',
@@ -1324,6 +1336,10 @@ const enUS = {
         insights: 'Weekly, when tickets came in that week',
       },
     },
+    draft: 'Draft a reply',
+    draftHint:
+      'When a colleague asks for a draft on a ticket, it searches the knowledge base, reads what the investigation found and writes a reply for them to edit and send.',
+    alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Reply to the customer',
@@ -1731,13 +1747,14 @@ const enUS = {
       changed: 'Nobody has changed a tag or a priority triage set yet.',
     },
     capabilities: {
+      // A page of more than the rate (what was taken back, the runs): named for how the capability did.
       similar: {
-        title: 'Same-problem grouping',
+        title: 'Same-problem grouping performance',
         description:
           'Everything the look for the same problem did: the groups it made, the tickets taken out, what it was not sure of and how people answered. What was taken out or answered is what to adjust the rules and add eval cases from.',
       },
       triage: {
-        title: 'Triage',
+        title: 'Triage performance',
         description:
           'Which of the tags and priorities triage set a person changed, and every run of triage. What was changed is what to adjust the rules and add eval cases from.',
       },

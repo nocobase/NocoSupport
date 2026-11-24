@@ -855,7 +855,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         children: [
           {
             // One capability's figures taken apart, covering the settings: what it found or set, what people took
-            // back or answered, and its runs. Opened from its rows of the acceptance table; read as the settings are,
+            // back or answered, and its runs. Opened from the acceptance row of its capability's card; read as the settings are,
             // which its endpoints check.
             name: 'agentResults',
             path: 'results/:capability',
