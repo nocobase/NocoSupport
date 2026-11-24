@@ -128,20 +128,7 @@ function EvalSetCases({
       <PageHeader title={title} />
       <div className='flex flex-col gap-6'>
         <div className='flex flex-col gap-2'>
-          <EvalSetFacts
-            info={detail}
-            place={place}
-            cases={
-              <>
-                <span aria-hidden className='text-muted-foreground'>
-                  ·
-                </span>
-                <span className='font-mono text-xs text-muted-foreground'>
-                  {detail.file}
-                </span>
-              </>
-            }
-          />
+          <EvalSetFacts info={detail} place={place} />
           {shared ? (
             <Json
               label={t('agentEvals.setPage.shared')}

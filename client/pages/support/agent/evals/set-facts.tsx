@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowUpRightIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import type { SkillPlace } from '../capability-facts.js';
@@ -16,15 +16,12 @@ export function EvalSetFacts({
   info,
   place,
   casesTo,
-  cases,
 }: {
   readonly info: EvalSetInfo;
   /** Where the skill is in the skill library; absent when the library has no place for it. */
   readonly place: SkillPlace | undefined;
   /** Where the cases are read, for the card: their number links there. */
   readonly casesTo?: string;
-  /** What follows the set's hash, such as the file it is on its own page. */
-  readonly cases?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const version = useVersionLabel();
@@ -103,7 +100,6 @@ export function EvalSetFacts({
             {t('agentEvals.latestSkill')}
           </span>
         </span>
-        {cases}
       </dd>
     </dl>
   );
