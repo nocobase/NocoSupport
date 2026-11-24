@@ -29,7 +29,6 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
-import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf, statusOf } from '../errors.js';
@@ -414,6 +413,7 @@ function Form({
           {...cardProps('basics')}
           title={t('agentSettings.sections.basics')}
         >
+          {/* The fields stand on the page's own ground, with no card under them, so each is given the card's white. */}
           <FieldGroup className={twoColumnFields}>
             <Field>
               <FieldLabel htmlFor='agent-model'>
@@ -429,7 +429,10 @@ function Form({
                     setModel(value ? refOf(value) : null)
                   }
                 >
-                  <SelectTrigger id='agent-model' className='min-w-0 flex-1'>
+                  <SelectTrigger
+                    id='agent-model'
+                    className='min-w-0 flex-1 bg-card'
+                  >
                     <SelectValue placeholder={t('agentSettings.chooseModel')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -462,15 +465,13 @@ function Form({
                   </Button>
                 ) : null}
               </div>
-              {/* Where a ticket's content goes is said with the model, whose provider it goes to. */}
+              {/* One line: where a ticket's content goes, said with the model whose provider it goes to; or, with no model
+                  to choose, where one comes from. That the list holds only enabled services' chat models is not said: the way
+                  to manage them stands beside it. */}
               <FieldDescription>
-                <span>
-                  {options.length
-                    ? t('agentSettings.modelHint')
-                    : t('agentSettings.noModels')}
-                </span>
-                <SentenceGap />
-                <span>{t('agentSettings.enabledHint')}</span>
+                {options.length
+                  ? t('agentSettings.enabledHint')
+                  : t('agentSettings.noModels')}
               </FieldDescription>
             </Field>
             <Field>
@@ -487,7 +488,7 @@ function Form({
                   if (value) setWorkingLanguage(value);
                 }}
               >
-                <SelectTrigger id='agent-language' className='w-full'>
+                <SelectTrigger id='agent-language' className='w-full bg-card'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -511,7 +512,7 @@ function Form({
               </FieldLabel>
               <Textarea
                 id='agent-background'
-                className='min-h-28'
+                className='min-h-28 bg-card'
                 value={background}
                 maxLength={BACKGROUND_MAX}
                 disabled={!editable}
@@ -603,7 +604,7 @@ function Form({
             />
             {/* The one capability that faces the customer, across the row: a level in place of a switch, since between
               off and sending by itself it can try or draft, and the bar that sending by itself has to meet. */}
-            <div className='flex flex-col overflow-hidden rounded-lg border sm:col-span-2'>
+            <div className='flex flex-col overflow-hidden rounded-lg border bg-card sm:col-span-2'>
               <div className='flex flex-col gap-4 p-4'>
                 <div className='flex flex-col gap-1.5'>
                   <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -728,7 +729,7 @@ function Form({
         </CardForm>
         <section className={pageSection}>
           <SectionHeading title={t('agentSettings.acceptance')} />
-          <dl className='flex flex-col divide-y rounded-lg border text-sm'>
+          <dl className='flex flex-col divide-y rounded-lg border bg-card text-sm'>
             {stats.map((row) => {
               // What the look for the same problem was not sure of is the second line of that look's own row.
               if (row.action === 'maybeSame') return null;
@@ -874,7 +875,7 @@ function SwitchField({
   readonly onChange: (checked: boolean) => void;
 }): ReactElement {
   return (
-    <div className='flex h-full flex-col overflow-hidden rounded-lg border'>
+    <div className='flex h-full flex-col overflow-hidden rounded-lg border bg-card'>
       <div className='flex flex-1 flex-col gap-1.5 p-4'>
         <Field
           orientation='horizontal'

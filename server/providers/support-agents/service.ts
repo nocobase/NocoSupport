@@ -283,10 +283,11 @@ export class SupportAgentService {
   /**
    * Where each skill this application shipped is in the library now, for a page to link what an agent does to its
    * method, with the name the library shows it under, so the page says the name the link opens. One deleted from the
-   * library since is left out, as is every one without a library.
+   * library since is left out, as is every one without a library. Each comes with the library's current version of it
+   * (`v<n>`), the one a run started now would follow.
    */
   async skillPlaces(): Promise<
-    { slug: string; skillId: string; name: string }[]
+    { slug: string; skillId: string; name: string; version: string }[]
   > {
     const library = this.skills();
     if (!library) return [];
@@ -298,14 +299,21 @@ export class SupportAgentService {
         .execute(),
       library.list(),
     ]);
-    const names = new Map(listed.map((item) => [item.id, item.name]));
+    const there = new Map(listed.map((item) => [item.id, item]));
     return rows
       .map((row) => ({ slug: str(row.slug), skillId: str(row.skillId) }))
-      .filter(({ skillId }) => names.has(skillId))
-      .map((place) => ({
-        ...place,
-        name: names.get(place.skillId) || place.slug,
-      }));
+      .flatMap((place) => {
+        const skill = there.get(place.skillId);
+        return skill
+          ? [
+              {
+                ...place,
+                name: skill.name || place.slug,
+                version: `v${skill.version}`,
+              },
+            ]
+          : [];
+      });
   }
 
   /** The method a run follows: the library's current version, else what shipped. */

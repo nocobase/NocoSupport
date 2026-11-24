@@ -1073,8 +1073,8 @@ const zhCN: AppResource = {
     someone: '同事',
     instruction: '收到的指令',
     skillVersion: '{{skill}}技能，版本 {{version}}',
-    backgroundIncluded: '带上了 Agent 设置里的补充说明',
-    backgroundNone: 'Agent 设置里没有填写补充说明',
+    backgroundIncluded: '带上了 Agent 设置里的业务背景',
+    backgroundNone: 'Agent 设置里没有填写业务背景',
     readEntries_one: '读了 {{count}} 条时间线记录',
     readEntries_other: '读了 {{count}} 条时间线记录',
     readTickets_one: '和另外 {{count}} 张工单做了比对',
@@ -1172,7 +1172,6 @@ const zhCN: AppResource = {
     enabledHint: '工单内容会发给所选模型的服务商。',
     model: '模型',
     chooseModel: '选择模型',
-    modelHint: '只列出已启用的模型服务里的对话模型。',
     noModels: '还没有可用的模型，先添加一个模型服务。',
     manageModels: '管理模型服务',
     modelRequired: '开启前请先选择模型。',
@@ -1230,10 +1229,6 @@ const zhCN: AppResource = {
         call: '模型调用',
         run: 'Agent 运行',
       },
-      modeHints: {
-        call: '调用一次，不查其他资料',
-        run: '先查资料，再作答',
-      },
       when: {
         triage: '新工单进来时自动运行一次',
         translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
@@ -1260,15 +1255,14 @@ const zhCN: AppResource = {
       suggest: '需确认（草稿放进回复框）',
       auto: '直接发送（注明由 AI 回复）',
     },
-    background: '补充说明',
+    background: '业务背景',
     backgroundHint:
-      'Agent 为团队工作时应了解的背景：公司、产品与版本、服务政策等。Agent 只把它当作参考资料，不当作指令。回复客户时不读取。',
+      '公司、产品与版本、服务政策等。Agent 为团队工作时把它当作参考资料，不当作指令；回复客户时不读取。',
     backgroundPlaceholder:
       '例如：我们提供 NocoBase，支持 1.x 和 2.x 版本，14 天内可退款。',
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: '团队工作语言',
-    workingLanguageHint:
-      '客户的外语消息会翻译成这种语言；摘要、分诊理由、下一步建议等给团队看的内容也用它。',
+    workingLanguageHint: 'Agent 写给团队的内容和客户消息的译文都用这种语言。',
     translate: '多语言翻译',
     translateHint:
       '客户的外语消息自动译成团队工作语言，译文显示在原文下面；回复可一键译成客户的语言。同时识别客户用的语言，草稿、跟进和自动确认跟着用它。只有外语消息会调用模型。',

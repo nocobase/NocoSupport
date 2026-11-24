@@ -1241,7 +1241,6 @@ const enUS = {
     enabledHint: "Ticket content is sent to the selected model's provider.",
     model: 'Model',
     chooseModel: 'Choose a model',
-    modelHint: 'Lists the chat models of enabled model services.',
     noModels: 'No model is available yet. Add a model service first.',
     manageModels: 'Manage model services',
     modelRequired: 'Choose a model before turning the agent on.',
@@ -1301,10 +1300,6 @@ const enUS = {
         call: 'Model call',
         run: 'Agent run',
       },
-      modeHints: {
-        call: 'One call, reading nothing else',
-        run: 'Looks things up, then answers',
-      },
       when: {
         triage: 'By itself, once, when a ticket comes in',
         translate:
@@ -1360,7 +1355,7 @@ const enUS = {
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Team working language',
     workingLanguageHint:
-      'Customers’ messages in other languages are translated into it, and what the agent writes for the team, such as summaries, triage reasons and next steps, is in it.',
+      'What the agent writes for the team and its translations of customers’ messages are in this language.',
     translate: 'Translation',
     translateHint:
       'A customer’s message in another language is translated into the team’s working language and shown under the original; a reply can be put into the customer’s language in one step. The customer’s language is also found, and drafts, follow-ups and acknowledgements are written in it. Only messages in another language call the model.',

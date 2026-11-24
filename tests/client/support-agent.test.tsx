@@ -91,6 +91,10 @@ function settingsApi(
           skillId: `id-${slug}`,
           // The library names a skill itself; someone renamed the triage there.
           name: slug === 'ticket-triage' ? 'Triage, renamed' : slug,
+          // And says which version of it is current; an older server says none of the translation's.
+          ...(slug === 'message-translation'
+            ? {}
+            : { version: slug === 'ticket-triage' ? 'v6' : 'v1' }),
         })),
       };
     if (call.path === 'supportSettings/agent' && call.method === 'PUT')
@@ -207,6 +211,11 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   );
   expect(triage.textContent).toContain(copy.facts.modes.call);
   expect(triage.textContent).toContain(copy.facts.when.triage);
+  // Beside it the version a run started now follows.
+  const skillRow = within(triage).getByRole('link', {
+    name: 'Triage, renamed',
+  }).parentElement!;
+  expect(skillRow.textContent).toBe('Triage, renamedv6');
   // Translating follows two skills, both named.
   const translate = within(factsOf('translate'));
   expect(
@@ -215,6 +224,14 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   expect(
     translate.getByRole('link', { name: 'reply-translation' }),
   ).toBeTruthy();
+  // The two are set apart by a dot. One whose version is not known is named without one.
+  expect(
+    translate.getByRole('link', { name: 'message-translation' }).parentElement!
+      .textContent,
+  ).toBe('message-translation');
+  expect(factsOf('translate').querySelector('dd')!.textContent).toBe(
+    'message-translationÂ·reply-translationv1',
+  );
   // What looks things up before answering says so: the investigation and replying to the customer.
   for (const capability of ['investigation', 'customerAgent'] as const) {
     expect(factsOf(capability).textContent).toContain(copy.facts.modes.run);
@@ -222,17 +239,13 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
       copy.facts.when[capability],
     );
   }
-  // Every switch and replying to the customer have the row, each saying what the way it is carried out means.
+  // Every switch and replying to the customer have the row, each naming the way it is carried out and no more.
   for (const capability of Object.keys(copy.facts.when)) {
     const row = factsOf(capability);
     const run = ['investigation', 'customerAgent'].includes(capability);
     expect(within(row).getByText(copy.facts.labels.skill)).toBeTruthy();
-    expect(
-      within(row).getByText(copy.facts.modes[run ? 'run' : 'call']),
-    ).toBeTruthy();
-    expect(
-      within(row).getByText(copy.facts.modeHints[run ? 'run' : 'call']),
-    ).toBeTruthy();
+    const mode = within(row).getByText(copy.facts.modes[run ? 'run' : 'call']);
+    expect(mode.textContent).toBe(copy.facts.modes[run ? 'run' : 'call']);
   }
   // A skill the library has no place for is named as it was shipped, without a link.
   const insights = within(factsOf('insights'));

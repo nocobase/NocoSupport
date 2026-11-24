@@ -18,8 +18,17 @@ export default function AgentModelsPage(): ReactElement {
     { label: t('navigation.models') },
   ]);
   return (
-    <Suspense fallback={null}>
-      <Models />
-    </Suspense>
+    // The plugin draws a service's status with its own badge and takes no option for its colour: on is its
+    // `secondary` variant, a grey that reads as off. Here it is the green every "on" has in this application
+    // (`StatusBadge`'s success tone), set from outside on the one badge of that variant in the table's rows; the
+    // wrapper takes no box of its own (`contents`). Should the plugin colour it itself, this goes.
+    // Its width too is set from outside: the plugin's page fills the page, and here it keeps to the column Agent
+    // settings has, which it is opened from (`settingsPage` in `../settings-layout.ts`, written out because the
+    // classes have to stand in the source for the plugin's own `section`).
+    <div className='contents [&_td_.bg-secondary]:bg-(--status-success-background) [&_td_.bg-secondary]:text-(--status-success) [&>section]:mx-auto [&>section]:max-w-5xl'>
+      <Suspense fallback={null}>
+        <Models />
+      </Suspense>
+    </div>
   );
 }
