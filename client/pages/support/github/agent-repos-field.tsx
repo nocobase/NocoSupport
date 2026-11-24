@@ -95,11 +95,7 @@ export function AgentReposField({
             </li>
           ))}
         </ul>
-      ) : (
-        <p className='text-sm text-muted-foreground'>
-          {t('github.agentReposNone')}
-        </p>
-      )}
+      ) : null}
       {disabled ? null : (
         <div className='flex items-start gap-2'>
           <div className='min-w-0 flex-1'>

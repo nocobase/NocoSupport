@@ -415,7 +415,7 @@ const enUS = {
       },
       agentRead: {
         title: 'Agent reading',
-        hint: 'Reading only; nothing is written to GitHub. The token needs Issues and Pull requests read-only; to read release notes, commits and code, add Contents read-only.',
+        hint: 'Read-only. The token needs Issues and Pull requests read-only; to read code and releases, add Contents read-only.',
       },
     },
     token: 'Token',
@@ -435,8 +435,7 @@ const enUS = {
     defaultRepo: 'Default repository for new issues',
     agentRepos: 'Repositories the agent may read',
     agentReposHint:
-      'The ticket assistant and the investigation of a bug read issues, pull requests, releases and code here, and in no other repository. Only people who can see the ticket and tasks get what they read. Up to 10.',
-    agentReposNone: 'None yet: the agent reads nothing on GitHub.',
+      'The ticket assistant and bug investigation read only these repositories. Up to 10.',
     agentReposFull: 'At most {{count}} repositories.',
     agentRepoAdd: 'Add',
     agentRepoRemove: 'Remove {{name}}',

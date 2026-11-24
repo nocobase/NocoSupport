@@ -389,7 +389,7 @@ const zhCN: AppResource = {
       },
       agentRead: {
         title: 'Agent 读取',
-        hint: '只读，不会写入 GitHub。令牌需要 Issues 和 Pull requests 只读；要读发布说明、提交和代码，再加 Contents 只读。',
+        hint: '只读。令牌需要 Issues 和 Pull requests 只读；要读代码和发布说明，再加 Contents 只读。',
       },
     },
     token: '令牌',
@@ -407,9 +407,7 @@ const zhCN: AppResource = {
       '不在令牌授权的仓库里：可以跟随它的 Issue，但新建 Issue 可能会被拒绝。',
     defaultRepo: '新建 Issue 的默认仓库',
     agentRepos: 'Agent 可读的仓库',
-    agentReposHint:
-      '工单助手和 bug 工单的自动调查只在这些仓库里读 Issue、PR、发布说明和代码，不读别的仓库；只有能看到工单和任务的人才拿得到读到的内容。最多 10 个。',
-    agentReposNone: '还没有：Agent 不读 GitHub。',
+    agentReposHint: '工单助手和 bug 调查只读这些仓库，最多 10 个。',
     agentReposFull: '最多 {{count}} 个仓库。',
     agentRepoAdd: '添加',
     agentRepoRemove: '移除 {{name}}',
