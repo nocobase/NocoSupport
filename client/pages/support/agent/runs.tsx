@@ -406,7 +406,7 @@ function Outcome({
         )}
       >
         <TakenBack struck={back.some((one) => one.priority)}>
-          <PriorityBadge priority={run.result.priority} />
+          <PriorityBadge priority={run.result.priority} inline />
         </TakenBack>
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-normal'>
           {tags.map((tag) => (

@@ -1,5 +1,5 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import type { ReactElement, SVGProps } from 'react';
 import {
   ArchiveIcon,
   CircleCheckIcon,
@@ -10,10 +10,6 @@ import {
   ClockIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
-  SignalHighIcon,
-  SignalIcon,
-  SignalLowIcon,
-  SignalMediumIcon,
   TagIcon,
 } from 'lucide-react';
 
@@ -206,11 +202,47 @@ export function TicketStatusBadge({
 
 // A priority reads by the bars filled and their colour, beside its name; not as another filled badge among the status's.
 const PRIORITY_ICON = {
-  urgent: { icon: SignalIcon, colour: 'text-destructive' },
-  high: { icon: SignalHighIcon, colour: 'text-(--status-warning)' },
-  normal: { icon: SignalMediumIcon, colour: 'text-muted-foreground' },
-  low: { icon: SignalLowIcon, colour: 'text-muted-foreground' },
+  urgent: { level: 4, colour: 'text-destructive' },
+  high: { level: 3, colour: 'text-(--status-warning)' },
+  normal: { level: 2, colour: 'text-muted-foreground' },
+  low: { level: 1, colour: 'text-muted-foreground' },
 } as const satisfies Record<Priority, unknown>;
+
+/**
+ * Four rising bars, as many filled as the priority's level and the rest faint, so every priority is the same width and
+ * reads by how many are filled. Lucide's signal icons drop their unreached bars, which left low a narrow mark.
+ */
+function PriorityBars({
+  level,
+  className,
+  ...rest
+}: {
+  readonly level: number;
+  readonly className?: string;
+} & Omit<SVGProps<SVGSVGElement>, 'className'>): ReactElement {
+  return (
+    <svg
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth={2.5}
+      strokeLinecap='round'
+      className={className}
+      {...rest}
+    >
+      {[6, 10, 14, 18].map((height, index) => (
+        <line
+          key={height}
+          x1={4 + index * 5.33}
+          x2={4 + index * 5.33}
+          y1={20}
+          y2={20 - height}
+          strokeOpacity={index < level ? 1 : 0.25}
+        />
+      ))}
+    </svg>
+  );
+}
 
 /** A priority's bars alone, named for whoever cannot see them, where a column has no room for the word. */
 export function PriorityIcon({
@@ -221,14 +253,15 @@ export function PriorityIcon({
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const { icon: Icon, colour } = PRIORITY_ICON[priority];
+  const { level, colour } = PRIORITY_ICON[priority];
   const label = t('tickets.priorityLine', {
     priority: t(`services.priority.${priority}`),
   });
   return (
     <Tooltip>
       <TooltipTrigger render={<span className='flex shrink-0' />}>
-        <Icon
+        <PriorityBars
+          level={level}
           role='img'
           aria-label={label}
           className={cn('size-4', colour, className)}
@@ -247,9 +280,10 @@ export function PriorityMark({
   readonly priority: Priority;
   readonly className?: string;
 }): ReactElement {
-  const { icon: Icon, colour } = PRIORITY_ICON[priority];
+  const { level, colour } = PRIORITY_ICON[priority];
   return (
-    <Icon
+    <PriorityBars
+      level={level}
       aria-hidden='true'
       className={cn('size-4 shrink-0', colour, className)}
     />
@@ -258,13 +292,19 @@ export function PriorityMark({
 
 export function PriorityBadge({
   priority,
+  inline = false,
 }: {
   readonly priority: Priority;
+  /** Among the words of a sentence: closer to its word, as words are to each other. */
+  readonly inline?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <span className='inline-flex items-center gap-1.5'>
-      <PriorityMark priority={priority} />
+    <span
+      className={cn('inline-flex items-center', inline ? 'gap-1' : 'gap-1.5')}
+    >
+      {/* The height of the letters beside it, whatever their size, so it never stands over them. */}
+      <PriorityMark priority={priority} className='size-[1em]' />
       {t(`services.priority.${priority}`)}
     </span>
   );
@@ -363,11 +403,8 @@ export function TagBadge({
         !inline && 'text-xs in-data-[slot=combobox-item]:text-sm',
       )}
     >
-      {/* Among words, the height of their letters rather than a label's fixed size, so it does not stand over them. */}
-      <TagMark
-        color={tag.color}
-        className={inline ? 'size-[1em]' : undefined}
-      />
+      {/* The height of the letters beside it, whatever their size, so it never stands over them. */}
+      <TagMark color={tag.color} className='size-[1em]' />
       <span className='truncate'>{tag.name}</span>
     </span>
   );

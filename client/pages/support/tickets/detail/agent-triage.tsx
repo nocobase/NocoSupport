@@ -114,14 +114,14 @@ export function TriageSet({
             <span>{t('ticketAgent.triage.didPriority')}</span>
           ) : null}
           {isPriority(priority.from) ? (
-            <PriorityBadge priority={priority.from} />
+            <PriorityBadge priority={priority.from} inline />
           ) : (
             <span>{t('tickets.activity.none')}</span>
           )}
           <span aria-hidden='true'>→</span>
           {isPriority(priority.to) ? (
             <span className='flex text-foreground'>
-              <PriorityBadge priority={priority.to} />
+              <PriorityBadge priority={priority.to} inline />
             </span>
           ) : (
             <span>{t('tickets.activity.none')}</span>

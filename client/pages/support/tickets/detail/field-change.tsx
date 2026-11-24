@@ -140,7 +140,10 @@ export function fieldChangeParts(
             key={`${key}-${id}`}
             className={kept ? 'flex text-foreground' : 'flex'}
           >
-            <TagBadge tag={refs.tags[id] ?? { name: '—', color: 'gray' }} />
+            <TagBadge
+              tag={refs.tags[id] ?? { name: '—', color: 'gray' }}
+              inline
+            />
           </span>
         )),
         words(`${key}-rest`, rest),
@@ -166,7 +169,7 @@ export function fieldChangeParts(
     const badge = (key: string, value: unknown, now: boolean) =>
       isPriority(value) ? (
         <span key={key} className={now ? 'flex text-foreground' : 'flex'}>
-          <PriorityBadge priority={value} />
+          <PriorityBadge priority={value} inline />
         </span>
       ) : (
         <span key={key}>{t('tickets.activity.none')}</span>
