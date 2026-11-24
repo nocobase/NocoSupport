@@ -289,7 +289,7 @@ export function MaybeSameList({
                   >
                     <CheckIcon aria-hidden />
                   </TooltipTrigger>
-                  <TooltipContent side='left'>
+                  <TooltipContent>
                     {t('ticketAgent.maybeSameConfirm')}
                   </TooltipContent>
                 </Tooltip>
@@ -312,7 +312,7 @@ export function MaybeSameList({
                   >
                     <XIcon aria-hidden />
                   </TooltipTrigger>
-                  <TooltipContent side='left'>
+                  <TooltipContent>
                     {t('ticketAgent.maybeSameDismiss')}
                   </TooltipContent>
                 </Tooltip>
@@ -534,7 +534,7 @@ export function GroupCard({
                       >
                         <XIcon aria-hidden />
                       </TooltipTrigger>
-                      <TooltipContent side='left'>
+                      <TooltipContent>
                         {t('ticketAgent.groupReject')}
                       </TooltipContent>
                     </Tooltip>
