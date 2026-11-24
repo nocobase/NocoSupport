@@ -381,6 +381,10 @@ const Insights = z
             syncedAt: z.string().nullable().optional(),
           }),
         ),
+        waiting: z.enum(['afterOthers', 'queued']).nullable().meta({
+          description:
+            'While the newest is queued and not yet taken up: `afterOthers` for a new ticket’s, which waits for its triage and its look for the same problem; `queued` for one asked for again, which waits for the next pass.',
+        }),
         noteEntryId: z.string().nullable().meta({
           description: 'The internal note it wrote on the timeline.',
         }),
@@ -607,6 +611,10 @@ const Insights = z
       .object({
         on: z.boolean(),
         pending: z.boolean(),
+        waiting: z.boolean().meta({
+          description:
+            'Pending and not yet taken up: a new ticket’s look waits for its triage (`triagePending`), one asked for again for the next pass.',
+        }),
         at: z.iso.datetime().nullable().meta({
           description:
             'When the ticket was last looked at for the same problem.',
@@ -2425,6 +2433,9 @@ export function agentRunRoutes(
             pending: looks.some(
               (run) => run.status === 'queued' || run.status === 'running',
             ),
+            waiting:
+              looks.some((run) => run.status === 'queued') &&
+              !looks.some((run) => run.status === 'running'),
             at: toDate(looked?.finishedAt)?.toISOString() ?? null,
             runId: looked ? str(looked.id) : null,
             found: typeof lookedFound === 'number' ? lookedFound : null,

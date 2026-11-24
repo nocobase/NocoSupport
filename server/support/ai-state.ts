@@ -223,6 +223,16 @@ export async function investigationOf(
       : [],
     noteEntryId: str(result?.noteEntryId) || null,
     stale: ready ? investigationStale(result, entries) : false,
+    /**
+     * While the newest is queued and not yet taken up: a new ticket's waits for its triage and its look for the same
+     * problem (`afterOthers`), one asked for again only for the next pass (`queued`).
+     */
+    waiting:
+      newest?.status === 'queued'
+        ? newest.trigger === 'ticketCreated'
+          ? ('afterOthers' as const)
+          : ('queued' as const)
+        : null,
     /** The latest attempt's failure, when it is newer than what is shown. */
     failure:
       newest?.status === 'failed'

@@ -77,6 +77,8 @@ interface InvestigationView {
   readonly sources: readonly SourceCheck[];
   readonly stale: boolean;
   readonly failure: { readonly runId: string; readonly code: string } | null;
+  /** While it is queued and not yet taken up, what it waits for. Absent from an older server. */
+  readonly waiting?: 'afterOthers' | 'queued' | null;
   /** Whether one can be asked for now. Absent from an older server. */
   readonly on?: boolean;
 }
@@ -118,6 +120,8 @@ interface Insights {
   readonly similar?: {
     readonly on: boolean;
     readonly pending: boolean;
+    /** Pending and not yet taken up. Absent from an older server. */
+    readonly waiting?: boolean;
     readonly at: string | null;
     /** That look. Absent from an older server. */
     readonly runId?: string | null;
@@ -261,6 +265,19 @@ function InvestigationSources({
  * any of it. The ticket's page and its drawer show the same panel. Triage sets a ticket's tags and priority itself,
  * so nothing of it waits here: the timeline holds its changes. Translating a reply stays beside the reply box.
  */
+
+/**
+ * What a pending investigation says: a new ticket's waits for its triage and its look for the same problem before it
+ * starts, which it says rather than seeming to be under way already.
+ */
+function investigationPendingKey(investigation: InvestigationView) {
+  return investigation.waiting === 'afterOthers'
+    ? 'ticketAgent.investigation.waitingAfterOthers'
+    : investigation.waiting === 'queued'
+      ? 'ticketAgent.investigation.waiting'
+      : 'ticketAgent.investigation.pending';
+}
+
 export function TicketAssistantPanel({
   ticket,
   revision,
@@ -531,9 +548,16 @@ export function TicketAssistantPanel({
     }
   };
 
+  // A look on its way says whether it has started: a new ticket's waits for its triage, whose tags it reads, rather
+  // than seeming under way already.
+  const similarPendingKey = !insights.similar?.waiting
+    ? 'ticketAgent.actions.findingSimilar'
+    : insights.triagePending
+      ? 'ticketAgent.similarWaitingTriage'
+      : 'ticketAgent.similarQueued';
   // Asking for a look reads as what it would be: the first, another, or one already on its way.
   const similarAction = insights.similar?.pending
-    ? 'ticketAgent.actions.findingSimilar'
+    ? similarPendingKey
     : groups.length || insights.similar?.at
       ? 'ticketAgent.similarAgain'
       : 'ticketAgent.actions.findSimilar';
@@ -625,11 +649,11 @@ export function TicketAssistantPanel({
               ) : investigation?.state === 'pending' ? (
                 <div
                   role='status'
-                  aria-label={t('ticketAgent.investigation.pending')}
+                  aria-label={t(investigationPendingKey(investigation))}
                   className='flex flex-col gap-1.5'
                 >
                   <p className='text-xs text-muted-foreground'>
-                    {t('ticketAgent.investigation.pending')}
+                    {t(investigationPendingKey(investigation))}
                   </p>
                   <Skeleton className='h-3.5 w-full' />
                   <Skeleton className='h-3.5 w-4/5' />
@@ -894,7 +918,9 @@ export function TicketAssistantPanel({
                     )}
                     {t(
                       investigation.state === 'pending'
-                        ? 'ticketAgent.actions.investigating'
+                        ? investigation.waiting
+                          ? 'ticketAgent.actions.investigationWaiting'
+                          : 'ticketAgent.actions.investigating'
                         : investigation.runId || investigation.failure
                           ? 'ticketAgent.actions.investigateAgain'
                           : 'ticketAgent.actions.investigate',
@@ -962,7 +988,7 @@ export function TicketAssistantPanel({
             <p role='status' className='text-sm text-muted-foreground'>
               {t(
                 insights.similar?.pending
-                  ? 'ticketAgent.actions.findingSimilar'
+                  ? similarPendingKey
                   : insights.similar?.at
                     ? 'ticketAgent.similarEmpty'
                     : 'ticketAgent.similarNever',

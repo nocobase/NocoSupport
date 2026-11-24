@@ -279,6 +279,11 @@ test('investigation is on unless turned off, and for every ticket as it comes in
       authorizedById: lead.user.id,
     },
   ]);
+  // Until it is taken up, the page is told it waits for the ticket's triage and its look for the same problem.
+  expect((await insightsOf(lead, ticketId)).investigation).toMatchObject({
+    state: 'pending',
+    waiting: 'afterOthers',
+  });
 
   // The agents turned off: the ticket is still written, and owes them nothing.
   await turn({ investigation: 'on', enabled: false });

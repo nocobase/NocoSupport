@@ -253,6 +253,31 @@ it('offers an investigation on the asker’s word while it can be asked for: the
       })) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
+  cleanup();
+
+  // A new ticket's waits for its triage and its look for the same problem: it says so, rather than seeming under way.
+  render(
+    apiFor({
+      investigation: {
+        ...investigation,
+        state: 'pending',
+        waiting: 'afterOthers',
+        on: true,
+      },
+    }),
+  );
+  expect(
+    (
+      (await screen.findByRole('button', {
+        name: (name) => name.includes(copy.actions.investigationWaiting),
+      })) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(
+    screen.queryByRole('button', {
+      name: (name) => name.includes(copy.actions.investigating),
+    }),
+  ).toBeNull();
 });
 
 it('says an investigation is under way, or that it did not finish, with its process', async () => {
@@ -1004,6 +1029,26 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
         call.method === 'POST' && call.path === 'tickets/t-1/agentSimilar',
     ),
   ).toBe(false);
+  cleanup();
+  // Queued behind the ticket's triage, whose tags it reads: it says so, rather than seeming under way already.
+  render(
+    apiFor({
+      triagePending: true,
+      similar: {
+        on: true,
+        pending: true,
+        waiting: true,
+        at: null,
+        found: null,
+      },
+    }),
+  );
+  expect(
+    await screen.findByRole('button', { name: copy.similarWaitingTriage }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: copy.actions.findingSimilar }),
+  ).toBeNull();
   cleanup();
   // Looked, and nothing else reports it.
   render(
