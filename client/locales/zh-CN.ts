@@ -1232,31 +1232,22 @@ const zhCN: AppResource = {
         acceptance: '接受率',
       },
       noEvalSet: '暂无',
-      // A capability with two figures names each; one with a page that lists what its figures are made of links it.
-      figures: {
-        addTag: '加标签',
-        setPriority: '设优先级',
-        customerReply: '回复',
-        requestApproval: '发起审批',
-      },
-      // A figure at its shortest: how much of it held, and of how many.
-      rate: '{{percent}}%（共 {{total}} 条）',
       unsure: '另有 {{total}} 条不确定',
-      details: '明细',
+      details: '表现明细',
       modes: {
-        call: '模型调用',
-        run: 'Agent 运行',
+        // Both are a run of the one agent: neither is named as the agent's, only by what the run does.
+        call: '直接调用模型',
+        run: '先查资料再回答',
       },
       when: {
-        triage: '新工单进来时自动运行一次',
+        triage: '新工单进来时自动运行',
         translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
         nextStep: '有人打开工单，且现状或下一步还没有或已过期时',
         draft: '客服在工单上点“起草回复”时',
         investigation:
-          '客户的新工单进来，分诊和找同类工单完成之后自动运行一次，同事手工录入的除外；客服在工单上点“重新调查”时再运行',
+          '客户的新工单进来，分诊和找同类工单完成之后自动运行，同事手工录入的除外；客服手动运行',
         followUp: '工单关联的任务完成时',
-        grouping:
-          '新工单进来，分诊完成之后自动运行一次；客服在工单上点“找同类工单”时再运行',
+        grouping: '新工单进来，分诊完成之后自动运行；客服手动运行',
         customerAgent: '客户来信或从渠道提交工单时',
         review: '最多每小时一次，抽查最近一天发出的回复',
         insights: '每周一次，这一周有新工单才运行',
@@ -1657,7 +1648,7 @@ const zhCN: AppResource = {
           '找同类工单做过的每一件事：归了哪些组、哪些工单被移出、哪些不确定以及客服怎么判断的。被移出的和被判断过的，是调整规则和补评测用例的依据。',
       },
       triage: {
-        title: '分诊表现',
+        title: '工单分诊表现',
         description:
           '分诊设置的标签和优先级里，哪些被人改掉了，以及分诊的每次运行。被改掉的是调整规则和补评测用例的依据。',
       },

@@ -13,7 +13,7 @@ import {
   TagsIcon,
   TrendingUpIcon,
 } from 'lucide-react';
-import { Fragment, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -98,6 +98,10 @@ export function CapabilityIcon({
   );
 }
 
+/** A skill or an eval set on a capability's card: its name as a link, weightier than the words around it. */
+const NAMED_LINK =
+  'inline-flex items-center gap-0.5 font-medium hover:text-primary';
+
 /** `GET /supportAgentSkills`: where each skill is in the skill library, and the name it has there. */
 export interface SkillPlace {
   readonly slug: string;
@@ -113,16 +117,18 @@ export interface SkillEvalSet {
 }
 
 /**
- * A capability's card under its name, as rows whose names line up from card to card: what it does; the skills it follows, each by the
- * name the skill library shows it under and opening as the library shows it, in a drawer over the page, so the name
- * here is the name found on the other side of the link (one the library has no place for is named as it was shipped,
- * without a link); the version followed is not said here, a run always following the library's current one;
- * the eval sets that check those skills, each by its number of cases and opening in a drawer over the page, named
- * when there are two, and said to be none when no set checks the capability; how it is carried out, by its name alone;
- * when it runs; and, for a capability whose work people answer, how they have answered it (`stats`), on one line: each
- * figure as a rate and of how many, named when the capability has two, then how many the look for the same problem was
- * not sure of, then the way to the page that says the figures in full and lists what they are made of, where there is
- * one. This row is where the page's acceptance figures are: it has no table of them.
+ * A capability's card under its name, on the card's white ground with its own room around it, as rows whose names
+ * line up from card to card: what it does; the skills it follows, a line to each, by the name the skill library shows
+ * it under and opening as the library shows it, in a drawer over the page, so the name here is the name found on the
+ * other side of the link (one the library has no place for is named as it was shipped, without a link), and after
+ * each the eval sets that check it, by their number of cases and opening in a drawer over the page, or that it has
+ * none: a set follows its skill, so it has no row of its own; the version followed is not said here, a run always
+ * following the library's current one; how it is carried out, by its name alone; and when it runs.
+ *
+ * For a capability whose work people answer, the list's last row is how they have answered it (`stats`): one rate
+ * for the capability, its actions counted together, then how many the look for the same problem was not sure of,
+ * and right after them the way to the page that says the figures in full and lists what they are made of, where there
+ * is one. This row is where the page's acceptance figures are: it has no table of them.
  */
 export function CapabilityFacts({
   capability,
@@ -142,17 +148,23 @@ export function CapabilityFacts({
 }): ReactElement {
   const { t } = useTranslation();
   const { skills, mode } = CAPABILITY_FACTS[capability];
-  // In the skills' order, so the sets read as the skills above them do.
-  const checked = (skills as readonly string[]).flatMap(
-    (slug) => sets?.filter((set) => set.skill === slug) ?? [],
-  );
   const actions = CAPABILITY_ACTIONS[capability];
   const page = actions ? RESULT_PAGES[actions[0]] : undefined;
-  // Each action's figure at its shortest: how much held, of how many. The sentence in full is on the result page.
-  const figures = (actions ?? []).flatMap((action) => {
-    const row = stats?.find((one) => one.action === action);
-    return row ? [{ action, ...acceptanceOf(row) }] : [];
-  });
+  // One rate for the capability: how much held, of everything its actions count together (triage's tags and
+  // priorities as one, a reply to the customer and the approvals it asked for as one). Each action's own figure,
+  // in full, is on the result page.
+  const { total, held } = (actions ?? []).reduce(
+    (sum, action) => {
+      const row = stats?.find((one) => one.action === action);
+      if (!row) return sum;
+      const figure = acceptanceOf(row);
+      return {
+        total: sum.total + figure.total,
+        held: sum.held + figure.held,
+      };
+    },
+    { total: 0, held: 0 },
+  );
   // What the look for the same problem was not sure of, which its figure leaves out.
   const doubts = actions?.includes('linkTask')
     ? stats?.find((one) => one.action === 'maybeSame')
@@ -160,150 +172,112 @@ export function CapabilityFacts({
   const unsure = doubts
     ? doubts.accepted + doubts.rejected + doubts.pending
     : 0;
-  const dot = (
-    <span aria-hidden='true' className='text-muted-foreground'>
-      ·
-    </span>
-  );
   return (
     <dl
       data-capability-facts={capability}
-      className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm [&>dt]:whitespace-nowrap [&>dt]:text-muted-foreground'
+      // `content-start`: a card shorter than the one beside it keeps its rows together at its head, where they spread
+      // down the card's height.
+      className='grid grid-cols-[auto_1fr] content-start items-baseline gap-x-4 gap-y-2.5 px-4 py-3.5 text-sm [&>dt]:whitespace-nowrap [&>dt]:text-muted-foreground'
     >
       <dt>{t('agentSettings.facts.labels.description')}</dt>
       <dd className='text-pretty'>{description}</dd>
-      <dt className='text-muted-foreground'>
-        {t('agentSettings.facts.labels.skill')}
-      </dt>
-      <dd className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-        {skills.map((slug, index) => {
+      <dt>{t('agentSettings.facts.labels.skill')}</dt>
+      {/* A line to a skill, with the eval sets that check it after it: a set belongs to its skill, so it is read
+          beside it and needs no name to say whose it is. */}
+      <dd className='flex flex-col gap-1.5'>
+        {skills.map((slug) => {
           const place = places.find((entry) => entry.slug === slug);
           // The library's own name for it, not a translated one of ours: the two would not match.
           const name = place?.name ?? slug;
+          const checking = sets?.filter((set) => set.skill === slug) ?? [];
           return (
-            <Fragment key={slug}>
-              {/* Two skills are told apart by a dot between them. */}
-              {index ? (
-                <span aria-hidden='true' className='text-muted-foreground'>
-                  ·
+            <div
+              key={slug}
+              data-skill={slug}
+              className='flex flex-wrap items-baseline gap-x-3 gap-y-1'
+            >
+              {place ? (
+                <Link
+                  to={`skills/${encodeURIComponent(place.skillId)}`}
+                  className={NAMED_LINK}
+                >
+                  {name}
+                  <ArrowUpRightIcon
+                    className='size-3 text-muted-foreground'
+                    aria-hidden='true'
+                  />
+                </Link>
+              ) : (
+                <span className='font-medium'>{name}</span>
+              )}
+              {/* Until the sets are read the line says nothing of them, rather than that there is none. */}
+              {sets ? (
+                <span
+                  data-skill-eval-sets={slug}
+                  className='inline-flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground'
+                >
+                  {t('agentSettings.facts.labels.evalSet')}
+                  {checking.length ? (
+                    checking.map((set) => (
+                      <Link
+                        key={set.evalSet}
+                        to={`evals/${encodeURIComponent(set.evalSet)}`}
+                        className={`${NAMED_LINK} text-foreground`}
+                      >
+                        {t('agentEvals.caseCount', { count: set.cases })}
+                        <ArrowUpRightIcon
+                          className='size-3 text-muted-foreground'
+                          aria-hidden='true'
+                        />
+                      </Link>
+                    ))
+                  ) : (
+                    // A span of its own, so it stands a gap from the label as a set does.
+                    <span>{t('agentSettings.facts.noEvalSet')}</span>
+                  )}
                 </span>
               ) : null}
-              {place ? (
-                <span className='inline-flex flex-wrap items-center gap-x-1.5'>
+            </div>
+          );
+        })}
+      </dd>
+      <dt>{t('agentSettings.facts.labels.mode')}</dt>
+      <dd>{t(`agentSettings.facts.modes.${mode}`)}</dd>
+      <dt>{t('agentSettings.facts.labels.when')}</dt>
+      <dd>{t(`agentSettings.facts.when.${capability}`)}</dd>
+      {actions ? (
+        // The list's last row: how it has done, and right after it the way to the figures' page.
+        <>
+          <dt>{t('agentSettings.facts.labels.acceptance')}</dt>
+          <dd
+            data-capability-acceptance={capability}
+            className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'
+          >
+            {total || unsure ? (
+              <>
+                <span className='flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1'>
+                  {total ? (
+                    // The rate alone: of how many, and what became of each, is on the figures' page.
+                    <span>{Math.round((held / total) * 100)}%</span>
+                  ) : null}
+                  {unsure ? (
+                    <span className='text-muted-foreground'>
+                      {t('agentSettings.facts.unsure', { total: unsure })}
+                    </span>
+                  ) : null}
+                </span>
+                {page ? (
+                  // The figures in full and one by one: what was set or found, and how people answered it.
                   <Link
-                    to={`skills/${encodeURIComponent(place.skillId)}`}
-                    className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
+                    to={`results/${page}`}
+                    className={`${NAMED_LINK} shrink-0`}
                   >
-                    {name}
+                    {t('agentSettings.facts.details')}
                     <ArrowUpRightIcon
                       className='size-3 text-muted-foreground'
                       aria-hidden='true'
                     />
                   </Link>
-                </span>
-              ) : (
-                <span className='font-medium'>{name}</span>
-              )}
-            </Fragment>
-          );
-        })}
-      </dd>
-      <dt className='text-muted-foreground'>
-        {t('agentSettings.facts.labels.evalSet')}
-      </dt>
-      <dd className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-        {checked.map((set, index) => (
-          <Fragment key={set.evalSet}>
-            {index ? (
-              <span aria-hidden='true' className='text-muted-foreground'>
-                ·
-              </span>
-            ) : null}
-            <Link
-              to={`evals/${encodeURIComponent(set.evalSet)}`}
-              className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
-            >
-              {/* Two sets are told apart by their names; one needs none, being the capability's own. */}
-              {checked.length > 1
-                ? `${t(`agentEvals.sets.${set.evalSet}`, { defaultValue: set.evalSet })} `
-                : null}
-              {t('agentEvals.caseCount', { count: set.cases })}
-              <ArrowUpRightIcon
-                className='size-3 text-muted-foreground'
-                aria-hidden='true'
-              />
-            </Link>
-          </Fragment>
-        ))}
-        {sets && !checked.length ? (
-          <span className='text-muted-foreground'>
-            {t('agentSettings.facts.noEvalSet')}
-          </span>
-        ) : null}
-      </dd>
-      <dt className='text-muted-foreground'>
-        {t('agentSettings.facts.labels.mode')}
-      </dt>
-      <dd>{t(`agentSettings.facts.modes.${mode}`)}</dd>
-      <dt className='text-muted-foreground'>
-        {t('agentSettings.facts.labels.when')}
-      </dt>
-      <dd>{t(`agentSettings.facts.when.${capability}`)}</dd>
-      {actions ? (
-        <>
-          <dt>{t('agentSettings.facts.labels.acceptance')}</dt>
-          <dd
-            data-capability-acceptance={capability}
-            className='flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums'
-          >
-            {figures.some(({ total }) => total) || unsure ? (
-              <>
-                {figures.map(({ action, total, held }, index) => (
-                  <Fragment key={action}>
-                    {index ? dot : null}
-                    <span data-acceptance={action}>
-                      {/* Two figures are told apart by their names; one needs none, being the capability's own. */}
-                      {figures.length > 1 ? (
-                        <span className='mr-1.5 text-muted-foreground'>
-                          {t(`agentSettings.facts.figures.${action}`)}
-                        </span>
-                      ) : null}
-                      {total ? (
-                        t('agentSettings.facts.rate', {
-                          percent: Math.round((held / total) * 100),
-                          total,
-                        })
-                      ) : (
-                        <span className='text-muted-foreground'>
-                          {t('agentSettings.noDecisions')}
-                        </span>
-                      )}
-                    </span>
-                  </Fragment>
-                ))}
-                {unsure ? (
-                  <>
-                    {dot}
-                    <span>
-                      {t('agentSettings.facts.unsure', { total: unsure })}
-                    </span>
-                  </>
-                ) : null}
-                {page ? (
-                  <>
-                    {dot}
-                    {/* The figure in full and one by one: what was set or found, and how people answered it. */}
-                    <Link
-                      to={`results/${page}`}
-                      className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
-                    >
-                      {t('agentSettings.facts.details')}
-                      <ArrowUpRightIcon
-                        className='size-3 text-muted-foreground'
-                        aria-hidden='true'
-                      />
-                    </Link>
-                  </>
                 ) : null}
               </>
             ) : stats?.length ? (

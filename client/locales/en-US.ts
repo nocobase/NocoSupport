@@ -1303,33 +1303,25 @@ const enUS = {
         acceptance: 'Acceptance',
       },
       noEvalSet: 'None yet',
-      // A capability with two figures names each; one with a page that lists what its figures are made of links it.
-      figures: {
-        addTag: 'Tags',
-        setPriority: 'Priority',
-        customerReply: 'Replies',
-        requestApproval: 'Approval requests',
-      },
-      // A figure at its shortest: how much of it held, and of how many.
-      rate: '{{percent}}% of {{total}}',
       unsure: '{{total}} more unsure',
-      details: 'Details',
+      details: 'Performance',
       modes: {
-        call: 'Model call',
-        run: 'Agent run',
+        // Both are a run of the one agent: neither is named as the agent's, only by what the run does.
+        call: 'Calls the model directly',
+        run: 'Looks things up, then answers',
       },
       when: {
-        triage: 'By itself, once, when a ticket comes in',
+        triage: 'By itself when a ticket comes in',
         translate:
           "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
         nextStep:
           'When someone opens a ticket whose summary or next step is missing or out of date',
         draft: 'When a colleague asks for a draft on a ticket',
         investigation:
-          "Once when a customer's ticket comes in, after its triage and its look for the same problem are done, not for one a colleague entered by hand; and again when a support agent chooses Investigate again on a ticket",
+          "When a customer's ticket comes in, after its triage and its look for the same problem are done, not for one a colleague entered by hand; and when a colleague runs it by hand",
         followUp: 'When a task linked to the ticket is done',
         grouping:
-          'Once when a ticket comes in, after its triage is done, and again when a support agent chooses Find the same problem on a ticket',
+          'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
           'When a customer writes or opens a ticket from a channel',
         review: 'At most hourly, over replies sent in the last day',
@@ -1754,7 +1746,7 @@ const enUS = {
           'Everything the look for the same problem did: the groups it made, the tickets taken out, what it was not sure of and how people answered. What was taken out or answered is what to adjust the rules and add eval cases from.',
       },
       triage: {
-        title: 'Triage performance',
+        title: 'Ticket triage performance',
         description:
           'Which of the tags and priorities triage set a person changed, and every run of triage. What was changed is what to adjust the rules and add eval cases from.',
       },

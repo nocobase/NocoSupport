@@ -627,16 +627,22 @@ function Form({
               }
               facts={facts('draft', t('agentSettings.draftHint'))}
             />
-            {/* The one capability that faces the customer, across the row: a level in place of a switch, since between
-              off and sending by itself it can try or draft, and the bar that sending by itself has to meet. */}
-            <div className='overflow-hidden rounded-lg border bg-card sm:col-span-2'>
+            {/* The one capability that faces the customer, a card of the list's width as the others are: a level in
+              place of a switch, since between off and sending by itself it can try or draft, and under its list
+              the bar that sending by itself has to meet. */}
+            <div className='row-span-2 grid grid-rows-subgrid gap-0 overflow-hidden rounded-lg border bg-card'>
               <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3'>
-                <div className='flex items-center gap-2.5'>
+                <div className='flex min-w-0 items-center gap-2.5'>
                   <CapabilityIcon capability='customerAgent' />
                   <FieldLabel htmlFor='agent-customer' className='text-base'>
                     {t('agentSettings.customerAgent')}
                   </FieldLabel>
-                  <Badge variant='outline'>
+                  {/* The one mark of its kind on the page, in the tint its icon has: an outline alone read as a
+                      button. */}
+                  <Badge
+                    variant='outline'
+                    className='border-transparent bg-primary/8 text-primary'
+                  >
                     {t('agentSettings.customerFacing')}
                   </Badge>
                 </div>
@@ -656,7 +662,7 @@ function Form({
                     if (level) setCustomerAgent(level);
                   }}
                 >
-                  <SelectTrigger id='agent-customer' className='w-full sm:w-72'>
+                  <SelectTrigger id='agent-customer' className='w-40 shrink-0'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -674,56 +680,56 @@ function Form({
                   </SelectContent>
                 </Select>
               </div>
-              <div className='border-t bg-muted/40 px-4 py-3'>
+              {/* The card's second part, as every card has it, and under what it is what only this one has: the bar
+                  that sending by itself has to meet, and where it stands against it. */}
+              <div className='flex flex-col border-t'>
                 {facts('customerAgent', t('agentSettings.customerAgentHint'))}
-              </div>
-              {/* Under what it is, as every card says it, what only this one has: the bar that sending by itself
-                  has to meet, and where it stands against it. */}
-              <div className='border-t p-4'>
-                <FieldGroup className={twoColumnFields}>
-                  {/* Whether it may send directly, shown even while it is off: it says why sending is not offered yet. */}
-                  <TrustFigures
-                    trust={trust}
-                    savedAuto={saved.values.customerAgent === 'auto'}
-                  />
-                  {customerWorks ? (
-                    <>
-                      <Field>
-                        <FieldLabel htmlFor='agent-trust-sample'>
-                          {t('agentSettings.trust.sample')}
-                        </FieldLabel>
-                        <Input
-                          id='agent-trust-sample'
-                          type='number'
-                          inputMode='numeric'
-                          min={SAMPLE.min}
-                          max={SAMPLE.max}
-                          disabled={!editable}
-                          value={sample}
-                          onChange={(event) => setSample(event.target.value)}
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor='agent-trust-percent'>
-                          {t('agentSettings.trust.percent')}
-                        </FieldLabel>
-                        <Input
-                          id='agent-trust-percent'
-                          type='number'
-                          inputMode='numeric'
-                          min={PERCENT.min}
-                          max={PERCENT.max}
-                          disabled={!editable}
-                          value={percent}
-                          onChange={(event) => setPercent(event.target.value)}
-                        />
-                      </Field>
-                      <FieldDescription>
-                        {t('agentSettings.trust.barHint')}
-                      </FieldDescription>
-                    </>
-                  ) : null}
-                </FieldGroup>
+                <div className='border-t p-4'>
+                  <FieldGroup className={twoColumnFields}>
+                    {/* Whether it may send directly, shown even while it is off: it says why sending is not offered yet. */}
+                    <TrustFigures
+                      trust={trust}
+                      savedAuto={saved.values.customerAgent === 'auto'}
+                    />
+                    {customerWorks ? (
+                      <>
+                        <Field>
+                          <FieldLabel htmlFor='agent-trust-sample'>
+                            {t('agentSettings.trust.sample')}
+                          </FieldLabel>
+                          <Input
+                            id='agent-trust-sample'
+                            type='number'
+                            inputMode='numeric'
+                            min={SAMPLE.min}
+                            max={SAMPLE.max}
+                            disabled={!editable}
+                            value={sample}
+                            onChange={(event) => setSample(event.target.value)}
+                          />
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor='agent-trust-percent'>
+                            {t('agentSettings.trust.percent')}
+                          </FieldLabel>
+                          <Input
+                            id='agent-trust-percent'
+                            type='number'
+                            inputMode='numeric'
+                            min={PERCENT.min}
+                            max={PERCENT.max}
+                            disabled={!editable}
+                            value={percent}
+                            onChange={(event) => setPercent(event.target.value)}
+                          />
+                        </Field>
+                        <FieldDescription>
+                          {t('agentSettings.trust.barHint')}
+                        </FieldDescription>
+                      </>
+                    ) : null}
+                  </FieldGroup>
+                </div>
               </div>
             </div>
             {/* After a reply, what follows a ticket's tasks; then the two that run on a clock and report to the team. */}
@@ -914,7 +920,8 @@ function CapabilityCard({
         </div>
         {control}
       </div>
-      <div className='border-t bg-muted/40 px-4 py-3'>{facts}</div>
+      {/* The list has its own room around it. */}
+      <div className='grid border-t'>{facts}</div>
     </div>
   );
 }

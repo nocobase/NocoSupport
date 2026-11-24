@@ -228,8 +228,9 @@ it('says under each thing the agent does which skill it follows, by the library�
   const skillRow = within(triage).getByRole('link', {
     name: 'Triage, renamed',
   }).parentElement!;
-  // Named alone: which version is followed is not said here.
-  expect(skillRow.textContent).toBe('Triage, renamed');
+  // Which version is followed is not said here; what follows the name on its line is its eval set.
+  expect(skillRow.dataset.skill).toBe('ticket-triage');
+  expect(skillRow.firstElementChild!.textContent).toBe('Triage, renamed');
   // Translating follows two skills, both named.
   const translate = within(factsOf('translate'));
   expect(
@@ -238,14 +239,12 @@ it('says under each thing the agent does which skill it follows, by the library�
   expect(
     translate.getByRole('link', { name: 'reply-translation' }),
   ).toBeTruthy();
-  // The two are set apart by a dot.
+  // Each has a line of its own.
   expect(
-    translate.getByRole('link', { name: 'message-translation' }).parentElement!
-      .textContent,
-  ).toBe('message-translation');
-  expect(factsOf('translate').querySelectorAll('dd')[1]!.textContent).toBe(
-    'message-translation·reply-translation',
-  );
+    [...factsOf('translate').querySelectorAll('[data-skill]')].map(
+      (line) => line.firstElementChild!.textContent,
+    ),
+  ).toEqual(['message-translation', 'reply-translation']);
   // What looks things up before answering says so: the investigation and replying to the customer.
   for (const capability of ['investigation', 'customerAgent'] as const) {
     expect(factsOf(capability).textContent).toContain(copy.facts.modes.run);
@@ -263,24 +262,35 @@ it('says under each thing the agent does which skill it follows, by the library�
     const mode = within(row).getByText(copy.facts.modes[run ? 'run' : 'call']);
     expect(mode.textContent).toBe(copy.facts.modes[run ? 'run' : 'call']);
   }
-  // The eval set that checks the skill, by its size, opening in a drawer over the page as the skill does.
-  const setOf = (capability: string) =>
-    factsOf(capability).querySelectorAll('dd')[2]!;
-  expect(within(triage).getByText(copy.facts.labels.evalSet)).toBeTruthy();
+  // The eval set that checks a skill stands after it on its line, by its size, opening in a drawer over the page as
+  // the skill does: a set follows its skill, so the card has no row of eval sets.
+  const setsOf = (slug: string) => {
+    const sets = document.querySelector(`[data-skill-eval-sets="${slug}"]`);
+    if (!(sets instanceof HTMLElement)) throw new Error(slug);
+    return sets;
+  };
+  expect(within(triage).getAllByText(copy.facts.labels.evalSet).length).toBe(1);
   await waitFor(() =>
     expect(
-      within(setOf('triage'))
+      within(setsOf('ticket-triage'))
         .getByRole('link', { name: '8 cases' })
         .getAttribute('href'),
     ).toBe('/evals/ticket-triage'),
   );
-  // Two sets are named, in the skills' order, with a dot between them; one alone needs no name.
-  expect(setOf('grouping').textContent).toBe(
-    `${enUS.agentEvals.sets['ticket-grouping']} 12 cases·${enUS.agentEvals.sets['group-description']} 1 case`,
+  expect(setsOf('ticket-triage').textContent).toBe(
+    `${copy.facts.labels.evalSet}8 cases`,
   );
-  expect(setOf('triage').textContent).toBe('8 cases');
-  // A capability no set checks says so.
-  expect(setOf('translate').textContent).toBe(copy.facts.noEvalSet);
+  // Each of two skills has its own set beside it, which needs no name there.
+  expect(setsOf('ticket-grouping').textContent).toBe(
+    `${copy.facts.labels.evalSet}12 cases`,
+  );
+  expect(setsOf('group-description').textContent).toBe(
+    `${copy.facts.labels.evalSet}1 case`,
+  );
+  // A skill no set checks says so.
+  expect(setsOf('message-translation').textContent).toBe(
+    `${copy.facts.labels.evalSet}${copy.facts.noEvalSet}`,
+  );
   // A skill the library has no place for is named as it was shipped, without a link.
   const insights = within(factsOf('insights'));
   expect(insights.getByText('weekly-insight')).toBeTruthy();
@@ -509,38 +519,33 @@ it('says on each capability’s card how people answered its work, with no table
     return within(row);
   };
   // Nobody accepts what triage sets itself: three of the four tags still stand, which is what tells how it did.
+  // Its tags and priorities are one rate; each one's own figure is on the page the line ends with.
   await waitFor(() =>
     expect(
-      document.querySelector('[data-acceptance="addTag"]')?.textContent,
-    ).toBe(`${copy.facts.figures.addTag}75% of 4`),
+      document.querySelector('[data-capability-acceptance="triage"]')
+        ?.textContent,
+    ).toBe(`75%${copy.facts.details}`),
   );
-  // Triage has two figures on one line, each named, the second with nothing set yet, which it says rather than
-  // 0%, and after them the page that says the figures in full and lists what they are made of.
   const triage = figuresOf('triage');
-  expect(
-    document.querySelector('[data-capability-acceptance="triage"]')!
-      .textContent,
-  ).toBe(
-    `${copy.facts.figures.addTag}75% of 4·${copy.facts.figures.setPriority}${copy.noDecisions}·${copy.facts.details}`,
-  );
   expect(
     triage.getByRole('link', { name: copy.facts.details }).getAttribute('href'),
   ).toContain('results/triage');
   // A draft is counted by what people decided of it; pending and overtaken ones are left out. It is the one
   // capability with no switch, working whenever the agent is on, and its figure has no page of its own.
   const draft = figuresOf('draft');
-  expect(draft.getByText('50% of 4')).toBeTruthy();
+  expect(
+    document.querySelector('[data-capability-acceptance="draft"]')!.textContent,
+  ).toBe('50%');
   expect(draft.queryByRole('link')).toBeNull();
   expect(screen.getByRole('heading', { name: copy.draft })).toBeTruthy();
   expect(screen.queryByRole('switch', { name: copy.draft })).toBeNull();
   expect(screen.getByText(copy.alwaysOn)).toBeTruthy();
-  // The look for the same problem says what it grouped, unnamed since it is its one figure, and after it how many
-  // it was not sure of.
+  // The look for the same problem says what it grouped, and after it how many it was not sure of.
   const look = figuresOf('grouping');
   expect(
     document.querySelector('[data-capability-acceptance="grouping"]')!
       .textContent,
-  ).toBe(`75% of 4·6 more unsure·${copy.facts.details}`);
+  ).toBe(`75%6 more unsure${copy.facts.details}`);
   expect(
     look.getByRole('link', { name: copy.facts.details }).getAttribute('href'),
   ).toContain('results/similar');
