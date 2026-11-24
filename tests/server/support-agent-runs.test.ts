@@ -157,6 +157,9 @@ async function world(testApp: TestApp) {
         translate: 'off',
         // So is the look for the same problem, which every new ticket would otherwise queue.
         grouping: 'off',
+        // And the investigation, which every new ticket, one a colleague entered too, would otherwise queue; it has
+        // tests of its own.
+        investigation: 'off',
         ...overrides,
       },
     });
@@ -1647,6 +1650,7 @@ async function customerAgent(
       translate: 'off',
       // So is the look for the same problem, which every new ticket would otherwise queue.
       grouping: 'off',
+      investigation: 'off',
     },
   });
   expect(saved.status).toBe(200);

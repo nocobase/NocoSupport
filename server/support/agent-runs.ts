@@ -200,8 +200,9 @@ async function queueCustomerReply(
 }
 
 /**
- * Queues the work a new ticket owes the agents, if they are on: triage, and, when it came from a customer rather than
- * from a colleague entering it, a reply and an investigation.
+ * Queues the work a new ticket owes the agents, if they are on: triage, its look for the same problem and its
+ * investigation, and, when it came from a customer rather than from a colleague entering it, a reply. A colleague who
+ * enters a ticket from a call or a chat needs what the investigation reads as much as one a customer sent.
  */
 export async function queueTicketAgentRuns(
   connection: DatabaseConnection,
@@ -215,7 +216,8 @@ export async function queueTicketAgentRuns(
     await queueTriage(savepoint, ticketId, now, 'ticketCreated', setting);
     await queueSimilar(savepoint, ticketId, now, { read: setting });
     await queueTranslation(savepoint, ticketId, null, now, undefined, setting);
-    if (source !== 'manual') {
+    await queueInvestigation(savepoint, ticketId, now, setting);
+    if (source !== 'manual')
       await queueCustomerReply(
         savepoint,
         ticketId,
@@ -223,8 +225,6 @@ export async function queueTicketAgentRuns(
         'ticketCreated',
         setting,
       );
-      await queueInvestigation(savepoint, ticketId, now, setting);
-    }
   });
 }
 
@@ -235,8 +235,8 @@ export async function queueTicketAgentRuns(
 const INVESTIGATION_AFTER_SIMILAR_MS = 2000;
 
 /**
- * Queues the look into a new ticket a customer sent, while investigation is on and a model is chosen: one queued row,
- * in the ticket's own transaction. It runs on the word of whoever turned it on, and reads only what they may. It
+ * Queues the look into a new ticket, whoever sent or entered it, while investigation is on and a model is chosen: one
+ * queued row, in the ticket's own transaction. It runs on the word of whoever turned it on, and reads only what they may. It
  * follows the ticket's triage and its look for the same problem, whose tags and group it reads.
  */
 async function queueInvestigation(
@@ -260,9 +260,8 @@ async function queueInvestigation(
 
 /**
  * Queues an investigation of a ticket at a colleague's asking, on their word and under their grants: for a ticket
- * whose customer said more since the first, one a colleague entered, or one that came in before investigation was
- * on. Never two at once for a ticket. Answers whether one was queued; false too while investigation is off or no
- * model is chosen.
+ * whose customer said more since the first, or one that came in before investigation was on. Never two at once for a
+ * ticket. Answers whether one was queued; false too while investigation is off or no model is chosen.
  */
 export async function queueInvestigationAgain(
   connection: DatabaseConnection,

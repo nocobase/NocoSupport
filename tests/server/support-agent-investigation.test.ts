@@ -243,7 +243,7 @@ const investigationAnswer = (note: string, extra: Body = {}) => ({
 const insightsOf = async (session: Session, ticketId: string) =>
   (await send(session, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data;
 
-test('investigation is on unless turned off, and only for tickets a customer sent as they come in', async ({
+test('investigation is on unless turned off, and for every ticket as it comes in, one a colleague entered too', async ({
   app,
   testApp,
 }) => {
@@ -267,8 +267,10 @@ test('investigation is on unless turned off, and only for tickets a customer sen
   // The agents turned on with nothing said about it: it is on.
   await turn({});
   expect(await investigationsOf(app, earlier)).toEqual([]);
-  // A colleague entering a ticket knows what it is about already.
-  expect(await investigationsOf(app, await entered('手动录入'))).toEqual([]);
+  // A colleague entering a ticket from a call or a chat needs what the investigation reads as much as one a customer sent.
+  expect(await investigationsOf(app, await entered('手动录入'))).toMatchObject([
+    { status: 'queued', trigger: 'ticketCreated' },
+  ]);
   const ticketId = await fromCustomer('邮件来的', '内容');
   expect(await investigationsOf(app, ticketId)).toMatchObject([
     {
@@ -1259,10 +1261,11 @@ test('a colleague asks for an investigation again, on their own word, and never 
 }) => {
   const { agent, admin, entered, turn } = await world(app, testApp);
   const stranger = await person(testApp, admin, `inoview${worlds}`, []);
-  await turn({ investigation: 'on' });
-  // A ticket a colleague entered is not looked into by itself: this is how it gets one.
-  const ticketId = await entered(`手工录入的工单 ${worlds}`);
+  // A ticket that came in while investigation was off is not looked into by itself: this is how it gets one.
+  await turn({ investigation: 'off' });
+  const ticketId = await entered(`关闭时录入的工单 ${worlds}`);
   expect(await investigationsOf(app, ticketId)).toEqual([]);
+  await turn({ investigation: 'on' });
   const path = `/tickets/${ticketId}/agentInvestigation`;
   expect((await request(path, { method: 'POST' })).status).toBe(401);
   expect((await send(stranger, 'POST', path)).status).toBe(403);

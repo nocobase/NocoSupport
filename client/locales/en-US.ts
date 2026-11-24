@@ -1309,7 +1309,7 @@ const enUS = {
           'When someone opens a ticket whose summary or next step is missing or out of date',
         draft: 'When a colleague asks for a draft on a ticket',
         investigation:
-          "When a customer's ticket comes in, after its triage and its look for the same problem are done, not for one a colleague entered by hand; and when a colleague runs it by hand",
+          'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
         followUp: 'When a task linked to the ticket is done',
         grouping:
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
@@ -1321,14 +1321,14 @@ const enUS = {
     },
     draft: 'Draft a reply',
     draftHint:
-      'When a colleague asks for a draft on a ticket, it searches the knowledge base, reads what the investigation found and writes a reply for them to edit and send.',
+      'Searches the knowledge base, reads what the investigation found and drafts a reply for a colleague to edit and send.',
     alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Reply to the customer',
     customerFacing: 'Customer-facing',
     customerAgentHint:
-      'When a customer writes, the agent prepares the reply, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
+      'Prepares the reply to a customer, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
     customerLevels: {
       off: 'Off',
       test: 'Trying (records only)',
@@ -1337,19 +1337,19 @@ const enUS = {
     },
     followUp: 'Draft a follow-up when a task is done',
     followUpHint:
-      'When a linked task is done, drafts a reply telling the customer where things stand, which waits in the reply box for the owner to send.',
+      'Drafts a reply telling the customer where a linked task stands, which waits in the reply box for the owner to send.',
     investigation: 'Investigate tickets',
     investigationHint:
-      'When a ticket comes in, the agent first reads the company’s tickets of the last 7 days, the tickets reporting the same problem with their tasks, the knowledge base and the ticket’s linked tasks; for a bug, where there are repositories the agents may read, also GitHub’s issues, changes between versions and code. What it concludes, what to do next and what not to do are written as an internal note, which also stands as the ticket’s summary.',
+      'Reads the company’s tickets of the last 7 days, the tickets reporting the same problem, the knowledge base and the linked tasks; for a bug, also the issues, version changes and code of the repositories it may read. What it concludes, what to do next and what not to do go into one internal note, which is also the ticket’s summary.',
     nextStep: 'Status and next steps',
     nextStepHint:
-      'When a ticket is opened, says in a sentence or two where it stands and what to do next from what its page offers, each with one reason and a click away. It is written again once the ticket changes; an up-to-date one makes no model call.',
+      'Says in a sentence or two where a ticket stands and what to do next from what its page offers, each with one reason and a click away.',
     insights: 'Weekly insights',
     insightsHint:
-      'Once a week: how many tickets came in against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
+      'How many tickets came in this week against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
     review: 'Review replies',
     reviewHint:
-      'Every hour, replies customers were sent are checked: all those the agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for the agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
+      'Checks a sample of replies customers were sent: all those the agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for the agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
     grouping: 'Find the same problem in other tickets',
     groupingHint:
       'Looks through the last 30 days for other tickets that report the same problem; those it is sure of are grouped, and those it is not are listed as possibly related.',
