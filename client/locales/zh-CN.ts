@@ -1439,7 +1439,14 @@ const zhCN: AppResource = {
       title: '{{set}}评测集',
       shared: '每个用例都会给的内容',
       sharedHint:
-        '除了自己的输入，每个用例还会给模型这些内容，比如语言、标签或知识来源。',
+        '除了自己的输入，每个用例还会给模型这些内容，比如语言、标签或知识来源。它们固定写在评测集里，不读取系统设置，这样每次评测的输入都一样。',
+      sharedKeys: {
+        workingLanguage: '工作语言',
+        customerLanguage: '客户语言',
+        tags: '可选标签',
+        tagTitle: '{{name}}：{{description}}',
+        sources: '知识来源',
+      },
       input: '输入',
       expect: '期望',
       recent: '最近几次评测',

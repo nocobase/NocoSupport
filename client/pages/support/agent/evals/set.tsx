@@ -22,6 +22,7 @@ import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { SkillPlace } from '../capability-facts.js';
 import { EvalSetFacts } from './set-facts.js';
+import { SharedInput } from './shared-input.js';
 import {
   useEvalSetName,
   type EvalCaseState,
@@ -34,7 +35,8 @@ const SUMMARY_PATHS = [
   ['ticket', 'title'],
   ['instruction'],
   ['conversation', 0],
-  ['state', 'title'],
+  ['state', 'ticket', 'title'],
+  ['theme'],
   ['tickets', 0, 'title'],
 ] as const;
 
@@ -134,7 +136,9 @@ function EvalSetCases({
               label={t('agentEvals.setPage.shared')}
               hint={t('agentEvals.setPage.sharedHint')}
               value={detail.shared}
-            />
+            >
+              <SharedInput shared={detail.shared} />
+            </Json>
           ) : null}
         </div>
         <section
@@ -152,43 +156,101 @@ function EvalSetCases({
             </div>
             {detail.recentRuns.length ? <Legend /> : null}
           </header>
-          <ol className='flex flex-col divide-y rounded-xl bg-card text-sm ring-1 ring-foreground/10'>
-            {detail.items.map((item, index) => (
-              <li
-                key={item.id}
-                aria-label={item.id}
-                className='flex flex-col gap-3 p-4'
-              >
-                <header className='flex flex-wrap items-center justify-between gap-2'>
-                  <h3 className='flex items-baseline gap-2 font-medium'>
-                    <span className='text-xs font-normal text-muted-foreground tabular-nums'>
-                      {index + 1}
-                    </span>
-                    <span className='font-mono'>{item.id}</span>
-                  </h3>
-                  <Results detail={detail} results={item.results} />
-                </header>
-                <div className='grid gap-x-8 gap-y-4 md:grid-cols-2'>
-                  <div className='flex min-w-0 flex-col gap-1'>
-                    <h4 className='text-xs font-medium text-muted-foreground'>
-                      {t('agentEvals.setPage.input')}
-                    </h4>
-                    <p className='break-words'>{summaryOf(item.input)}</p>
-                    <Json value={item.input} />
-                  </div>
-                  <div className='flex min-w-0 flex-col gap-1'>
-                    <h4 className='text-xs font-medium text-muted-foreground'>
-                      {t('agentEvals.setPage.expect')}
-                    </h4>
-                    <Expectation expect={item.expect} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <div className='overflow-hidden rounded-xl bg-card text-sm ring-1 ring-foreground/10'>
+            <div
+              aria-hidden
+              className={cn(
+                CASE_COLUMNS,
+                'hidden border-b bg-muted/40 py-2 text-xs font-medium text-muted-foreground md:grid',
+              )}
+            >
+              <span>#</span>
+              <span className={CASE_BY_NUMBER}>{t('agentEvals.cases')}</span>
+              <span>{t('agentEvals.setPage.expect')}</span>
+              <span className='text-right'>
+                {t('agentEvals.setPage.recent')}
+              </span>
+            </div>
+            <ol className='divide-y'>
+              {detail.items.map((item, index) => (
+                <CaseRow
+                  key={item.id}
+                  detail={detail}
+                  item={item}
+                  number={index + 1}
+                />
+              ))}
+            </ol>
+          </div>
         </section>
       </div>
     </>
+  );
+}
+
+/** The case list's columns: its number, its input, what is expected of it and its latest results. */
+const CASE_COLUMNS =
+  'grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-x-6';
+
+/** A case stands close by its number: the wider gap is between a case, what is expected of it and its results. */
+const CASE_BY_NUMBER = 'md:-ml-3';
+
+/** One case on a line: its id over a summary of its input, named as that, what is expected of it, its latest results, and its whole input on demand. */
+function CaseRow({
+  detail,
+  item,
+  number,
+}: {
+  readonly detail: EvalSetDetail;
+  readonly item: EvalSetDetail['items'][number];
+  readonly number: number;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <li aria-label={item.id}>
+      <Collapsible>
+        <div className={cn(CASE_COLUMNS, 'items-start py-3')}>
+          <span className='pt-px text-xs text-muted-foreground tabular-nums'>
+            {number}
+          </span>
+          <div
+            className={cn(
+              CASE_BY_NUMBER,
+              'flex min-w-0 flex-col gap-1.5 text-xs leading-5',
+            )}
+          >
+            <span className='font-mono font-semibold break-words'>
+              {item.id}
+            </span>
+            <p className='flex items-baseline gap-2'>
+              {/* The line's own name opens the whole input, so the case needs no line more for it. */}
+              <CollapsibleTrigger
+                aria-label={t('agentEvals.setPage.showInput')}
+                title={t('agentEvals.setPage.showInput')}
+                className='group inline-flex shrink-0 items-center gap-0.5 self-start text-muted-foreground hover:text-foreground'
+              >
+                <ChevronRightIcon className='size-3.5 transition-transform group-data-[panel-open]:rotate-90' />
+                {t('agentEvals.setPage.input')}
+              </CollapsibleTrigger>
+              <span className='min-w-0 break-words'>
+                {summaryOf(item.input)}
+              </span>
+            </p>
+          </div>
+          <div className='col-start-2 min-w-0 md:col-start-auto'>
+            <Expectation expect={item.expect} />
+          </div>
+          <div className='col-start-2 md:col-start-auto md:justify-self-end md:pt-1'>
+            <Results detail={detail} results={item.results} />
+          </div>
+        </div>
+        <CollapsibleContent className='pr-4 pb-3 pl-11'>
+          <pre className='max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap'>
+            {JSON.stringify(item.input, null, 2)}
+          </pre>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }
 
@@ -284,10 +346,10 @@ function Expectation({
       </p>
     );
   return (
-    <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5'>
+    <dl className='grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5'>
       {entries.map(([key, value]) => (
         <Fragment key={key}>
-          <dt className='text-muted-foreground'>
+          <dt className='text-xs whitespace-nowrap text-muted-foreground'>
             {t(`agentEvals.setPage.expectKeys.${key}`, { defaultValue: key })}
           </dt>
           <dd className='min-w-0 break-words'>
@@ -300,30 +362,55 @@ function Expectation({
 }
 
 /**
- * One expectation as people read it: words in quotes, a list joined by the separator, and a list of alternatives (an
- * array inside the list, as `mustSay` holds) joined by "or". Anything else, such as a group of tickets, as JSON.
+ * One expectation as people read it: each word as a tag, a list as tags side by side, and a list of alternatives (an
+ * array inside the list, as `mustSay` holds) as tags joined by "or". A yes or no reads as a word. Anything else, such as
+ * a group of tickets, as JSON.
  */
 function ExpectValue({ value }: { readonly value: unknown }): ReactNode {
   const { t } = useTranslation();
-  const word = (item: unknown): string | null =>
-    typeof item === 'string'
-      ? `“${item}”`
-      : typeof item === 'number'
-        ? String(item)
-        : typeof item === 'boolean'
-          ? t(item ? 'agentEvals.setPage.yes' : 'agentEvals.setPage.no')
-          : null;
-  const single = word(value);
-  if (single !== null) return single;
+  const plain = (item: unknown): item is string | number =>
+    typeof item === 'string' || typeof item === 'number';
+  if (typeof value === 'boolean')
+    return t(value ? 'agentEvals.setPage.yes' : 'agentEvals.setPage.no');
+  // An expectation of its own parts, such as a next step's summary: its parts as the case's are read, set in.
+  if (value && typeof value === 'object' && !Array.isArray(value))
+    return (
+      <div className='border-l pl-3'>
+        <Expectation expect={value as Record<string, unknown>} />
+      </div>
+    );
+  if (plain(value)) return <Word>{value}</Word>;
   if (Array.isArray(value)) {
     if (!value.length) return '—';
     const parts = value.map((item) =>
-      Array.isArray(item) && item.every((one) => word(one) !== null)
-        ? item.map(word).join(t('agentEvals.setPage.or'))
-        : word(item),
+      plain(item)
+        ? [item]
+        : Array.isArray(item) && item.every(plain)
+          ? item
+          : null,
     );
     if (parts.every((part) => part !== null))
-      return parts.join(t('agentEvals.setPage.separator'));
+      return (
+        <span className='flex flex-wrap items-center gap-1'>
+          {parts.map((alternatives) => (
+            <span
+              key={alternatives.join('|')}
+              className='inline-flex flex-wrap items-center gap-1'
+            >
+              {alternatives.map((word, at) => (
+                <Fragment key={String(word)}>
+                  {at ? (
+                    <span className='text-xs text-muted-foreground'>
+                      {t('agentEvals.setPage.or').trim()}
+                    </span>
+                  ) : null}
+                  <Word>{word}</Word>
+                </Fragment>
+              ))}
+            </span>
+          ))}
+        </span>
+      );
   }
   return (
     <code className='block rounded bg-muted px-2 py-1 font-mono text-xs whitespace-pre-wrap'>
@@ -332,28 +419,41 @@ function ExpectValue({ value }: { readonly value: unknown }): ReactNode {
   );
 }
 
-/** A value's whole JSON behind a disclosure. */
+/** A word an expectation names, as a tag. */
+function Word({ children }: { readonly children: ReactNode }): ReactElement {
+  return (
+    <span className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all'>
+      {children}
+    </span>
+  );
+}
+
+/** A value's whole JSON behind a disclosure, or what is given in its place to read it by. */
 function Json({
   value,
   label,
   hint,
+  children,
 }: {
   readonly value: unknown;
   readonly label?: string;
   readonly hint?: string;
+  readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <Collapsible className='flex flex-col gap-1'>
-      <CollapsibleTrigger className='group flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground'>
-        <ChevronRightIcon className='size-3.5 transition-transform group-data-[panel-open]:rotate-90' />
+      <CollapsibleTrigger className='group flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground'>
+        <ChevronRightIcon className='size-4 transition-transform group-data-[panel-open]:rotate-90' />
         {label ?? t('agentEvals.setPage.showInput')}
       </CollapsibleTrigger>
-      <CollapsibleContent className='flex flex-col gap-1'>
-        {hint ? <p className='text-xs text-muted-foreground'>{hint}</p> : null}
-        <pre className='max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap'>
-          {JSON.stringify(value, null, 2)}
-        </pre>
+      <CollapsibleContent className='flex flex-col gap-2 pt-1'>
+        {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
+        {children ?? (
+          <pre className='max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap'>
+            {JSON.stringify(value, null, 2)}
+          </pre>
+        )}
       </CollapsibleContent>
     </Collapsible>
   );

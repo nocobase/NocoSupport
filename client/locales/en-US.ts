@@ -1522,7 +1522,14 @@ const enUS = {
       title: '{{set}} eval set',
       shared: 'Given to every case',
       sharedHint:
-        'Besides its own input, each case is given these, such as its languages, tags or knowledge sources.',
+        'Besides its own input, each case is given these, such as its languages, tags or knowledge sources. They are fixed in the eval set rather than read from the system’s settings, so every evaluation is given the same.',
+      sharedKeys: {
+        workingLanguage: 'Working language',
+        customerLanguage: 'Customer language',
+        tags: 'Tags to choose from',
+        tagTitle: '{{name}}: {{description}}',
+        sources: 'Knowledge sources',
+      },
       input: 'Input',
       expect: 'Expected',
       recent: 'Latest evaluations',

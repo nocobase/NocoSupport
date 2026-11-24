@@ -502,12 +502,23 @@ it('shows the evaluations under way with their progress, and lets only whoever m
 });
 
 it('shows a set’s cases: a summary of each input, what is expected, and its latest results', async () => {
+  const user = userEvent.setup();
   const api = vi.fn((call: ApiCall) =>
     call.path === 'supportEvalSets/ticket-triage'
       ? {
           data: {
             ...setInfo('ticket-triage', 2),
-            shared: { tags: ['performance', 'billing'] },
+            shared: {
+              languages: { workingLanguage: 'en', customerLanguage: 'en' },
+              tags: [
+                {
+                  id: 'performance',
+                  name: 'Performance',
+                  description: 'Slow pages or timeouts',
+                },
+                { id: 'billing', name: 'Billing' },
+              ],
+            },
             recentRuns: [summary({})],
             items: [
               {
@@ -540,8 +551,11 @@ it('shows a set’s cases: a summary of each input, what is expected, and its la
   expect(
     within(first).getByText(copy.setPage.expectKeys.priority),
   ).toBeTruthy();
-  expect(within(first).getByText('“urgent”; “high”')).toBeTruthy();
-  expect(within(first).getByText('“export” or “timeout”')).toBeTruthy();
+  // Each word an expectation names is a tag of its own; alternatives are joined by "or".
+  expect(within(first).getByText('urgent')).toBeTruthy();
+  expect(within(first).getByText('high')).toBeTruthy();
+  const timeout = within(first).getByText('timeout');
+  expect(timeout.parentElement!.textContent).toBe('exportortimeout');
   expect(within(first).getByText(copy.setPage.no)).toBeTruthy();
   expect(within(first).getByRole('link', { name: /Failed$/u })).toBeTruthy();
   const added = screen.getByRole('listitem', { name: 'new-case' });
@@ -551,7 +565,20 @@ it('shows a set’s cases: a summary of each input, what is expected, and its la
       name: new RegExp(`${copy.setPage.notInRun}$`, 'u'),
     }),
   ).toBeTruthy();
-  expect(screen.getByText(copy.setPage.shared)).toBeTruthy();
+  // What every case is also given reads as labelled lines, not JSON.
+  await user.click(screen.getByText(copy.setPage.shared));
+  expect(
+    screen.getAllByText(copy.setPage.sharedKeys.workingLanguage),
+  ).toHaveLength(1);
+  const tags = screen.getByText(copy.setPage.sharedKeys.tags)
+    .nextElementSibling as HTMLElement;
+  // A tag is read by its id, as the cases name it; what it is for is its tooltip.
+  expect(within(tags).getByText('performance').getAttribute('title')).toBe(
+    'Performance: Slow pages or timeouts',
+  );
+  expect(within(tags).getByText('billing').getAttribute('title')).toBe(
+    'Billing',
+  );
   // What the set checks heads its page, as it does its card on the list behind it.
   expect(
     screen.getAllByText(copy.setTexts['ticket-triage'].checks),
