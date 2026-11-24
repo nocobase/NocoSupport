@@ -3,7 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
 import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
@@ -14,8 +14,8 @@ import { useListData } from '#hooks/use-list-data';
 
 import { PriorityBadge, TagBadge } from '../badges.js';
 import { LoadError } from '../load-error.js';
-import { settingsPage } from '../settings-layout.js';
 import type { RunStatus } from './results-types.js';
+import { settingsPage } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { TagRef } from '../tickets/types.js';
@@ -71,6 +71,12 @@ export interface AgentRun {
       readonly tickets: number;
     }[];
     readonly proposed?: number;
+    /** For one ticket's look: the other tickets it named as reporting the same problem, where it recorded them. */
+    readonly found?: readonly {
+      readonly id: string;
+      readonly number: number;
+      readonly title: string;
+    }[];
     /** For one ticket's look: how many tickets it was not sure of, and whether it took the ticket out of its group. */
     readonly doubted?: number;
     readonly left?: boolean;
@@ -103,11 +109,29 @@ export interface AgentRun {
       readonly color: TagRef['color'];
     } | null;
     readonly priority: Priority | null;
+    /** For a look for the same problem, the ticket a person took out of the group it put it in. */
+    readonly ticket: TicketRef | null;
+    readonly reason: string;
+    readonly decidedBy: { readonly name: string } | null;
+    readonly decidedAt: string | null;
+  }[];
+  /** For a look for the same problem, the tickets it was not sure of, each with how a person answered. */
+  readonly doubts: readonly {
+    readonly id: string;
+    readonly other: TicketRef | null;
+    /** `pending` until a person answers; `accepted` the same problem, `rejected` not. */
+    readonly status: string;
     readonly reason: string;
     readonly decidedBy: { readonly name: string } | null;
     readonly decidedAt: string | null;
   }[];
   readonly createdAt: string;
+}
+
+interface TicketRef {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
 }
 
 const TONES: Readonly<
@@ -121,9 +145,9 @@ const TONES: Readonly<
 };
 
 /**
- * What came of a run: what it found, or why it found nothing. `brief` is triage's own page, where the rows are read
- * down for what was set and what was changed of it: it leaves out the sentence of why triage set what it set, which
- * is in the run's process, and marks what a person took back.
+ * What came of a run: what it found, or why it found nothing. `brief` is a capability's own page, where the rows are
+ * read down for what the run did and what a person made of it: it leaves out the sentence of why triage set what it
+ * set, which is in the run's process, and marks what a person took back or answered.
  */
 function Outcome({
   run,
@@ -180,6 +204,126 @@ function Outcome({
         )}
       </ul>
     );
+  // On the look's own page, what came of a look is said whole where it ran: the group it put the ticket in, the
+  // ticket a person took out of it struck through with who did and when, and each ticket it was not sure of with how
+  // a person answered. Each had a list of its own, a tab apart from the run that did it.
+  if (run.result?.groups && brief) {
+    const out = run.changed;
+    const found = run.result.found ?? [];
+    // The group's tickets by their numbers, in order, after its problem and how many report it: the ticket the look
+    // ran on, those it named, and any a person took out of the group since, where its result does not name them.
+    const members = [
+      ...(run.ticket ? [run.ticket] : []),
+      ...found,
+      ...out.flatMap((one) => (one.ticket ? [one.ticket] : [])),
+    ]
+      .filter(
+        (ticket, index, all) =>
+          all.findIndex((other) => other.id === ticket.id) === index,
+      )
+      .sort((a, b) => a.number - b.number);
+    return (
+      <div
+        data-run-outcome={run.id}
+        data-run-changed={out.length ? run.id : undefined}
+        className='flex w-80 flex-col items-start gap-1 whitespace-normal'
+      >
+        {run.result.groups.map((group) => (
+          <span key={group.theme}>
+            {found.length
+              ? t('agentRuns.groupWith', {
+                  theme: group.theme,
+                  count: group.tickets,
+                  tickets: members
+                    .map((ticket) => format.number(ticket.number))
+                    .join(t('agentRuns.numberJoin')),
+                })
+              : t('agentRuns.group', {
+                  theme: group.theme,
+                  count: group.tickets,
+                })}
+          </span>
+        ))}
+        {run.result.groups.length ||
+        run.doubts.length ||
+        run.result.left ? null : (
+          <span className='text-muted-foreground'>
+            {t('agentRuns.noGroups')}
+          </span>
+        )}
+        {/* What a look did besides grouping: it is why a ticket shows no group, or lost one. */}
+        {run.result.left ? (
+          <span className='text-muted-foreground'>
+            {t('agentRuns.leftGroup')}
+          </span>
+        ) : null}
+        {/* A line to each ticket a person took out of the group this look put it in: which, who, and when. It is
+            told here, on the look that put the ticket in, wherever the person was when they took it out. */}
+        {out.map((one) => (
+          <p
+            key={one.id}
+            data-taken-back
+            className='text-xs text-muted-foreground'
+          >
+            {t('agentRuns.takenOut', {
+              ticket: one.ticket
+                ? format.number(one.ticket.number)
+                : t('agentRuns.ticketGone'),
+              name: one.decidedBy?.name ?? '—',
+              time: one.decidedAt ? format.dateTime(one.decidedAt) : '—',
+            })}
+          </p>
+        ))}
+        {/* What the look was not sure of, as the ticket's card marks it (`StatusBadge` warning), with the tickets by
+            their numbers on its line; then a line to each a person answered: which, who, what and when. One nobody
+            answered has no line: its number on the first is all there is to say of it. */}
+        {run.doubts.length ? (
+          <>
+            <span className='flex flex-wrap items-baseline gap-x-1.5'>
+              <StatusBadge tone='warning' size='sm' className='align-[0.5px]'>
+                {t('ticketAgent.maybeSame')}
+              </StatusBadge>
+              <span className='tabular-nums'>
+                {run.doubts
+                  .map((one) =>
+                    one.other
+                      ? format.number(one.other.number)
+                      : t('agentRuns.ticketGone'),
+                  )
+                  .join(t('agentRuns.numberJoin'))}
+              </span>
+            </span>
+            {run.doubts
+              .filter(
+                (one) => one.status === 'accepted' || one.status === 'rejected',
+              )
+              .map((one) => (
+                <p
+                  key={one.id}
+                  data-run-doubt={one.id}
+                  className='text-xs text-muted-foreground'
+                >
+                  {t(
+                    one.status === 'accepted'
+                      ? 'agentRuns.confirmedSame'
+                      : 'agentRuns.confirmedApart',
+                    {
+                      ticket: one.other
+                        ? format.number(one.other.number)
+                        : t('agentRuns.ticketGone'),
+                      name: one.decidedBy?.name ?? '—',
+                      time: one.decidedAt
+                        ? format.dateTime(one.decidedAt)
+                        : '—',
+                    },
+                  )}
+                </p>
+              ))}
+          </>
+        ) : null}
+      </div>
+    );
+  }
   if (run.result?.groups)
     return (
       <ul className='flex w-72 flex-col gap-0.5 text-xs whitespace-normal text-muted-foreground'>
@@ -343,22 +487,31 @@ export function AgentRunsTable({
   capability,
   status,
   changed,
+  grouped = false,
+  doubted = false,
+  nothing = false,
   empty,
 }: {
   readonly capability?: AgentRun['capability'];
   readonly status?: RunStatus;
   /** Only the runs something was taken back of (`true`) or nothing was (`false`); every run when left out. */
   readonly changed?: boolean;
+  /** Only the looks for the same problem that put a ticket in a group, or were not sure of one. */
+  readonly grouped?: boolean;
+  readonly doubted?: boolean;
+  /** Only the looks that found nothing: neither of the two. */
+  readonly nothing?: boolean;
   /** What an empty list says, where it is not the runs page's own words. */
   readonly empty?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
+  const location = useLocation();
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
     `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}${
       capability ? `&capability=${capability}` : ''
-    }${status ? `&status=${status}` : ''}${changed === undefined ? '' : `&changed=${String(changed)}`}`,
+    }${status ? `&status=${status}` : ''}${changed === undefined ? '' : `&changed=${String(changed)}`}${grouped ? '&grouped=true' : ''}${doubted ? '&doubted=true' : ''}${nothing ? '&nothing=true' : ''}`,
   );
   // Every column but the ticket's keeps to its content (`w-px`), so the room a wide table has over goes to the
   // title, which is what is cut short, and not between the columns.
@@ -461,7 +614,7 @@ export function AgentRunsTable({
       meta: narrow,
       header: t('agentRuns.result'),
       cell: ({ row }) => (
-        <Outcome run={row.original} brief={capability === 'triage'} />
+        <Outcome run={row.original} brief={Boolean(capability)} />
       ),
     },
     {
@@ -480,9 +633,24 @@ export function AgentRunsTable({
               ? (row.original.authorizedBy?.name ?? '—')
               : t('agentRuns.automatic')}
           </span>
-          <span className='text-xs text-muted-foreground tabular-nums'>
-            {format.dateTime(row.original.createdAt)}
-          </span>
+          {/* On a capability's own page, when it started opens how it went, in a drawer over the page: the
+              ticket's own drawer, so a run on no ticket has none. */}
+          {capability && row.original.ticket ? (
+            <Link
+              // The dotted line the ticket's Agent card draws under the time that opens a run's process (`AgentSourceTime`).
+              className='text-xs text-muted-foreground tabular-nums underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary'
+              to={{
+                pathname: `tickets/${encodeURIComponent(row.original.ticket.id)}/runs/${encodeURIComponent(row.original.id)}`,
+                search: location.search,
+              }}
+            >
+              {format.dateTime(row.original.createdAt)}
+            </Link>
+          ) : (
+            <span className='text-xs text-muted-foreground tabular-nums'>
+              {format.dateTime(row.original.createdAt)}
+            </span>
+          )}
         </div>
       ),
     },

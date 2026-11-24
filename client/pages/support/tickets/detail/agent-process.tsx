@@ -116,9 +116,6 @@ const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {
   cancelled: 'neutral',
 };
 
-/** The work the timeline signs with a name of its own, by the run's capability. */
-const TIMELINE_NAMES = ['triage', 'investigation'];
-
 /**
  * Routes `agent-runs/:runId` and `agent-executions/:executionId` under a ticket: how an agent's output came about, in a
  * drawer over the ticket. What it was asked, every step it took with what each read, and what it concluded — each
@@ -137,14 +134,16 @@ export default function AgentProcessDrawer(): ReactElement {
   const ran =
     process?.instruction?.skill ??
     (executionId ? 'ticket-assistant' : undefined);
-  // What the timeline calls by a name of its own goes by that name here too, and a run kept from before processes were
-  // recorded, which names no skill, still says what it was.
-  const skill =
-    process?.capability && TIMELINE_NAMES.includes(process.capability)
-      ? t(`tickets.timeline.agents.${process.capability}`)
-      : ran
-        ? skillName(ran, t)
-        : undefined;
+  // A run is named by its capability as Agent settings and the runs list name it (`agentRuns.capabilities`), so one
+  // run has one name wherever it is read; an assistant answer, which is no capability, by its skill, as is a run of
+  // a capability that list does not name.
+  const skill = process?.capability
+    ? t(`agentRuns.capabilities.${process.capability}`, {
+        defaultValue: ran ? skillName(ran, t) : process.capability,
+      })
+    : ran
+      ? skillName(ran, t)
+      : undefined;
   return (
     <RouteDrawer
       // One line names what ran: the capability is the subject, not a caption a row below the title.

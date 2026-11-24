@@ -2877,6 +2877,77 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     (await send(lead, 'GET', '/supportAgentAnswers?action=draftReply')).status,
   ).toBe(400);
   expect((await send(lead, 'GET', '/supportAgentAnswers')).status).toBe(400);
+
+  // The runs list says the same of each look, on the run that did it: the tickets it was not sure of with how a
+  // person answered, and the ticket a person took out of the group it put it in.
+  const looks = (
+    await send(
+      lead,
+      'GET',
+      '/supportAgentRuns?capability=grouping&pageSize=100',
+    )
+  ).body;
+  const doubting = looks.data.filter((run: Body) => run.doubts.length > 0);
+  expect(doubting.flatMap((run: Body) => run.doubts as Body[])).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        other: expect.objectContaining({ id: fourthTicket }),
+        reason: '都是导出时一直转圈，但没有说报什么错。',
+        decidedBy: expect.objectContaining({ id: agent.user.id }),
+      }),
+      expect.objectContaining({
+        status: 'rejected',
+        other: expect.objectContaining({ id: thirdTicket }),
+      }),
+    ]),
+  );
+  const correcting = looks.data.filter((run: Body) => run.changed.length > 0);
+  expect(correcting.flatMap((run: Body) => run.changed as Body[])).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        ticket: expect.objectContaining({ id: secondTicket }),
+        tag: null,
+        priority: null,
+        decidedBy: expect.objectContaining({ id: agent.user.id }),
+      }),
+    ]),
+  );
+  // Narrowed to the looks that doubted, that grouped, or that a person corrected: each answers those alone, and
+  // two together answer the looks that are both.
+  const idsOf = async (query: string) =>
+    (
+      (
+        await send(
+          lead,
+          'GET',
+          `/supportAgentRuns?capability=grouping&pageSize=100&${query}`,
+        )
+      ).body.data as Body[]
+    )
+      .map((run) => run.id as string)
+      .sort();
+  const sorted = (runs: Body[]) => runs.map((run) => run.id as string).sort();
+  expect(await idsOf('doubted=true')).toEqual(sorted(doubting));
+  expect(await idsOf('changed=true')).toEqual(sorted(correcting));
+  const grouping = await idsOf('grouped=true');
+  expect(grouping.length).toBeGreaterThan(0);
+  expect(grouping.length).toBeLessThan(looks.data.length);
+  for (const id of sorted(correcting)) expect(grouping).toContain(id);
+  expect(await idsOf('grouped=true&doubted=true')).toEqual(
+    grouping.filter((id) => sorted(doubting).includes(id)),
+  );
+  // And to the looks that found nothing: neither of the two, so the three are every look.
+  const neither = await idsOf('nothing=true');
+  for (const id of neither) {
+    expect(grouping).not.toContain(id);
+    expect(sorted(doubting)).not.toContain(id);
+  }
+  expect(new Set([...neither, ...grouping, ...sorted(doubting)]).size).toBe(
+    looks.data.length,
+  );
+  expect(
+    (await send(lead, 'GET', '/supportAgentRuns?doubted=yes')).status,
+  ).toBe(400);
 });
 
 test('a ticket’s look for the same problem waits while its triage is still going, whichever pass comes for it', async ({
@@ -3816,6 +3887,7 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
       id: expect.any(String),
       tag: { id: tag.id, name: tag.name, color: 'red' },
       priority: null,
+      ticket: null,
       reason: expect.any(String),
       decidedBy: { id: agent.user.id, name: expect.any(String) },
       decidedAt: expect.any(String),
@@ -3824,6 +3896,7 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
       id: expect.any(String),
       tag: null,
       priority: 'high',
+      ticket: null,
       reason: expect.any(String),
       decidedBy: { id: agent.user.id, name: expect.any(String) },
       decidedAt: expect.any(String),

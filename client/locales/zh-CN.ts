@@ -895,10 +895,10 @@ const zhCN: AppResource = {
     thinking: '正在分析这张工单…',
     reject: '驳回',
     triage: {
-      line: 'AI 分诊：建议{{items}}',
-      lineAll: 'AI 分诊（{{outcome}}）：建议{{items}}',
-      none: 'AI 分诊：没有需要调整的标签或优先级',
-      noneWithPriority: 'AI 分诊：判断优先级为“{{priority}}”，没有需要调整的',
+      line: '工单分诊：建议{{items}}',
+      lineAll: '工单分诊（{{outcome}}）：建议{{items}}',
+      none: '工单分诊：没有需要调整的标签或优先级',
+      noneWithPriority: '工单分诊：判断优先级为“{{priority}}”，没有需要调整的',
       priority: '优先级“{{priority}}”',
       tag: '标签“{{name}}”',
       item: '{{item}}（{{outcome}}）',
@@ -1180,10 +1180,12 @@ const zhCN: AppResource = {
     kept: '共执行 {{set}} 条，保留 {{kept}} 条，被改掉 {{changed}} 条',
     grouped:
       '共归类 {{total}} 次，保留 {{held}} 次，被标为不是同类 {{rejected}} 次',
-    doubts_one:
-      '另有 {{count}} 条不确定：是同类 {{same}}，不是同类 {{apart}}，未判断 {{pending}}',
-    doubts_other:
-      '另有 {{count}} 条不确定：是同类 {{same}}，不是同类 {{apart}}，未判断 {{pending}}',
+    // What a look for the same problem was not sure of, as a card of its own beside what it grouped.
+    doubtsTitle: '可能相关',
+    doubtsRate: '确认为同类',
+    doubtsUnanswered: '还没人确认',
+    doubtsCounts:
+      '共 {{total}} 条，是同类 {{same}} 条，不是同类 {{apart}} 条，待确认 {{pending}} 条',
     trust: {
       met: '数据已达标，可以直接发送给客户。',
       notYet: '数据还没达标，暂时不能直接发送。',
@@ -1207,7 +1209,7 @@ const zhCN: AppResource = {
       draftReply: '起草回复',
       customerReply: '回复客户',
       followUpReply: '跟进回复',
-      linkTask: '找同类工单',
+      linkTask: '已归组',
       requestApproval: '发起审批',
       nextStep: '下一步建议',
     },
@@ -1597,40 +1599,28 @@ const zhCN: AppResource = {
   agentResults: {
     title: 'Agent 效果明细',
     unknown: '没有这一项的明细。',
-    process: '查看过程',
-    group: '同类组',
-    tickets: '工单',
-    updatedAt: '更新时间',
-    lastLook: '最近在 {{number}} 上查找',
-    other: '可能相关的工单',
-    reason: '理由',
-    answer: '判断',
-    answered: '判断人',
-    changedBy: '改掉的人',
-    set: '分诊设置的',
-    onlyTakenOut: '只看有工单被移出的',
-    // Triage's runs: the filter by what came of a run, whether a person changed something it set or nothing.
-    changedFilter: '结果',
-    changedYes: '有改动',
-    changedNo: '无改动',
-    states: {
-      person: '由 {{name}} 确认归入',
-      out: '被 {{name}} 移出',
+    // The name of the page's one list, a capability's runs.
+    runs: '运行记录',
+    // What came of a run, as the values of the list's Result filter: changed by a person or not.
+    changes: '人工改动',
+    results: {
+      changed: '有改动',
+      unchanged: '无改动',
     },
+    // What a look for the same problem found, as a filter of its own: it put a ticket in a group, or was not sure.
+    grouping: '结果',
+    groupings: {
+      grouped: '已归组',
+      doubted: '可能相关',
+      nothing: '没有发现同类问题',
+    },
+    // How a person answered a ticket the look was not sure of, after the ticket in what came of the run.
     answers: {
-      pending: '还没人判断',
+      pending: '未确认',
       accepted: '是同类',
       rejected: '不是同类',
     },
-    tabs: {
-      groups: '同类组',
-      doubted: '可能相关',
-      runs: '运行记录',
-    },
     empty: {
-      groups: '还没有找到过同类工单。',
-      doubted: '还没有不确定的结果。',
-      takenOut: '还没有工单被移出过。',
       filtered: '没有符合条件的运行记录。',
     },
     capabilities: {
@@ -1661,6 +1651,11 @@ const zhCN: AppResource = {
     // Under what triage set, where a person took some of it back (struck through): who changed it and when, the
     // latest when it was more than once. Several people are joined by `nameJoin`.
     takenBack: '被 {{name}} 改掉 · {{time}}',
+    // The same of a ticket a person took out of the group a look put it in, and before a ticket it was not sure of.
+    takenOut: '{{name}} 移出 {{ticket}} · {{time}}',
+    // Under the tickets a look was not sure of, a line to each a person answered.
+    confirmedSame: '{{name}} 确认 {{ticket}} 是同类 · {{time}}',
+    confirmedApart: '{{name}} 确认 {{ticket}} 不是同类 · {{time}}',
     nameJoin: '、',
     tagGone: '标签已删除',
     automatic: '自动',
@@ -1671,6 +1666,9 @@ const zhCN: AppResource = {
     groupTickets: '一组同类工单',
     insight: '{{themes}} 个主题，{{spikes}} 家客户工单突增',
     group_one: '{{theme}}（{{count}} 张工单）',
+    // The same, with the group's tickets by their numbers, for a look that recorded them.
+    groupWith: '{{theme}}（{{count}} 张工单：{{tickets}}）',
+    numberJoin: ', ',
     group_other: '{{theme}}（{{count}} 张工单）',
     noGroups: '没有发现同类问题',
     leftGroup: '没有再找到原来的组，已把工单移出',
@@ -3523,7 +3521,8 @@ const zhCN: AppResource = {
       note: '备注',
       system: '系统',
       agent: 'Agent',
-      agents: { triage: 'AI 分诊', investigation: 'AI 调查' },
+      // Named as Agent settings, the runs list and a run's process name the capability.
+      agents: { triage: '工单分诊', investigation: '调查工单' },
       customer: '客户',
       someone: '有人',
     },

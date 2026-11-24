@@ -940,11 +940,11 @@ const enUS = {
     thinking: 'Reading this ticket…',
     reject: 'Reject',
     triage: {
-      line: 'AI triage suggested {{items}}',
-      lineAll: 'AI triage ({{outcome}}) suggested {{items}}',
-      none: 'AI triage: nothing to change',
+      line: 'Ticket triage suggested {{items}}',
+      lineAll: 'Ticket triage ({{outcome}}) suggested {{items}}',
+      none: 'Ticket triage: nothing to change',
       noneWithPriority:
-        'AI triage: judged the priority {{priority}}, nothing to change',
+        'Ticket triage: judged the priority {{priority}}, nothing to change',
       priority: 'priority {{priority}}',
       tag: 'tag {{name}}',
       item: '{{item}} ({{outcome}})',
@@ -1248,10 +1248,12 @@ const enUS = {
     kept: '{{set}} set, {{kept}} kept, {{changed}} changed by a person',
     grouped:
       '{{total}} grouped, {{held}} kept, {{rejected}} marked not the same problem',
-    doubts_one:
-      '{{count}} more it was not sure of: {{same}} the same problem, {{apart}} not, {{pending}} not answered',
-    doubts_other:
-      '{{count}} more it was not sure of: {{same}} the same problem, {{apart}} not, {{pending}} not answered',
+    // What a look for the same problem was not sure of, as a card of its own beside what it grouped.
+    doubtsTitle: 'Possibly related',
+    doubtsRate: 'confirmed the same problem',
+    doubtsUnanswered: 'Not confirmed yet',
+    doubtsCounts:
+      '{{total}} in all, {{same}} the same problem, {{apart}} not, {{pending}} to confirm',
     trust: {
       met: 'The figures are there: replies may be sent directly.',
       notYet: 'The figures are not there yet, so it cannot send directly.',
@@ -1277,7 +1279,7 @@ const enUS = {
       draftReply: 'Draft a reply',
       customerReply: 'Reply to the customer',
       followUpReply: 'Follow-up reply',
-      linkTask: 'Same-problem grouping',
+      linkTask: 'Grouped',
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
     },
@@ -1688,40 +1690,28 @@ const enUS = {
   agentResults: {
     title: 'Agent results',
     unknown: 'There is no such page of results.',
-    process: 'View process',
-    group: 'Group',
-    tickets: 'Tickets',
-    updatedAt: 'Updated',
-    lastLook: 'Last looked from {{number}}',
-    other: 'Possibly related ticket',
-    reason: 'Reason',
-    answer: 'Answer',
-    answered: 'Answered by',
-    changedBy: 'Changed by',
-    set: 'Set by triage',
-    onlyTakenOut: 'Only groups a ticket was taken out of',
-    // Triage's runs: the filter by what came of a run, whether a person changed something it set or nothing.
-    changedFilter: 'Result',
-    changedYes: 'Changed',
-    changedNo: 'Unchanged',
-    states: {
-      person: 'put in by {{name}}',
-      out: 'taken out by {{name}}',
+    // The name of the page's one list, a capability's runs.
+    runs: 'Runs',
+    // What came of a run, as the values of the list's Result filter: changed by a person or not.
+    changes: 'Changed by a person',
+    results: {
+      changed: 'Changed',
+      unchanged: 'Unchanged',
     },
-    answers: {
-      pending: 'Not answered yet',
-      accepted: 'Same problem',
-      rejected: 'Not the same problem',
-    },
-    tabs: {
-      groups: 'Groups',
+    // What a look for the same problem found, as a filter of its own: it put a ticket in a group, or was not sure.
+    grouping: 'Result',
+    groupings: {
+      grouped: 'Grouped',
       doubted: 'Possibly related',
-      runs: 'Runs',
+      nothing: 'Nothing found',
+    },
+    // How a person answered a ticket the look was not sure of, after the ticket in what came of the run.
+    answers: {
+      pending: 'Not confirmed',
+      accepted: 'The same problem',
+      rejected: 'Not the same',
     },
     empty: {
-      groups: 'No tickets have been found to report one problem yet.',
-      doubted: 'The look has not been unsure of anything yet.',
-      takenOut: 'No ticket has been taken out of a group yet.',
       filtered: 'No runs match.',
     },
     capabilities: {
@@ -1753,6 +1743,11 @@ const enUS = {
     // Under what triage set, where a person took some of it back (struck through): who changed it and when, the
     // latest when it was more than once. Several people are joined by `nameJoin`.
     takenBack: 'Changed by {{name}} · {{time}}',
+    // The same of a ticket a person took out of the group a look put it in, and before a ticket it was not sure of.
+    takenOut: '{{name}} took out {{ticket}} · {{time}}',
+    // Under the tickets a look was not sure of, a line to each a person answered.
+    confirmedSame: '{{name}} confirmed {{ticket}} the same problem · {{time}}',
+    confirmedApart: '{{name}} confirmed {{ticket}} not the same · {{time}}',
     nameJoin: ', ',
     tagGone: 'Tag deleted',
     automatic: 'Automatic',
@@ -1763,6 +1758,9 @@ const enUS = {
     groupTickets: 'A group of tickets',
     insight: '{{themes}} themes, {{spikes}} companies jumped',
     group_one: '{{theme}} ({{count}} ticket)',
+    // The same, with the group's tickets by their numbers, for a look that recorded them.
+    groupWith: '{{theme}} ({{count}} tickets: {{tickets}})',
+    numberJoin: ', ',
     group_other: '{{theme}} ({{count}} tickets)',
     noGroups: 'No shared problem found',
     leftGroup: 'Its group was not found again, so the ticket was taken out',
@@ -3758,7 +3756,8 @@ const enUS = {
       note: 'Internal note',
       system: 'System',
       agent: 'Agent',
-      agents: { triage: 'AI triage', investigation: 'AI investigation' },
+      // Named as Agent settings, the runs list and a run's process name the capability.
+      agents: { triage: 'Ticket triage', investigation: 'Investigate tickets' },
       customer: 'Customer',
       someone: 'Someone',
     },

@@ -23,4 +23,6 @@ export const pagePermissionTitles: PagePermissionTitles = {
   agentEvalSetDrawerSkill: 'agentSettings.skills.detailTitle',
   agentSettingsEvalSetSkill: 'agentSettings.skills.detailTitle',
   agentEvalSetSkill: 'agentSettings.skills.detailTitle',
+  // How a run went, in a drawer over a capability's result page.
+  agentResultsRun: 'agentProcess.title',
 };

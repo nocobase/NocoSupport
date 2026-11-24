@@ -28,22 +28,16 @@ const SET_DIRECTLY: ReadonlySet<string> = new Set(['addTag', 'setPriority']);
  * the counts the rate is made of. Two actions of one
  * capability are two cards side by side.
  *
- * The look for the same problem is one card of two figures: what it grouped, and under it what it was not sure of
- * (`doubts`, the `maybeSame` row) by how people answered. They are one piece of work, and the second says how much
- * the first, which counts only what the look was sure of, leaves out.
+ * What a look for the same problem was not sure of is no part of this rate, and has a card of its own beside it
+ * (`DoubtsCard`): the look set nothing there for a person to keep or take back.
  */
 export function AcceptanceCard({
   row,
-  doubts,
 }: {
   readonly row: ActionStats;
-  readonly doubts?: ActionStats;
 }): ReactElement {
   const { t } = useTranslation();
   const { total, held } = acceptanceOf(row);
-  const doubted = doubts
-    ? doubts.accepted + doubts.rejected + doubts.pending
-    : 0;
   return (
     <div
       data-acceptance-card={row.action}
@@ -89,22 +83,12 @@ export function AcceptanceCard({
                     })}
             </span>
           </>
-        ) : doubted ? null : (
+        ) : (
           // Nothing set yet says so, rather than 0%.
           <span className='text-sm text-muted-foreground'>
             {t('agentSettings.noDecisions')}
           </span>
         )}
-        {doubts && doubted ? (
-          <span className='text-xs text-muted-foreground tabular-nums'>
-            {t('agentSettings.doubts', {
-              count: doubted,
-              same: doubts.accepted,
-              apart: doubts.rejected,
-              pending: doubts.pending,
-            })}
-          </span>
-        ) : null}
       </dd>
     </div>
   );
@@ -170,6 +154,63 @@ export function OverallCard({
             {t('agentSettings.noDecisions')}
           </span>
         )}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * What the look for the same problem was not sure of (the `maybeSame` figures), as a card beside what it grouped:
+ * how many of those a person answered were the same problem after all, over how many there were and how each was
+ * answered. A high rate says the look held back where it could have grouped, which the rate of what it grouped,
+ * counting only what it was sure of, cannot say.
+ */
+export function DoubtsCard({
+  doubts,
+}: {
+  readonly doubts: ActionStats;
+}): ReactElement {
+  const { t } = useTranslation();
+  const answered = doubts.accepted + doubts.rejected;
+  const count = answered + doubts.pending;
+  return (
+    <div
+      data-acceptance-card='maybeSame'
+      className='flex flex-col gap-1.5 rounded-lg border bg-card px-4 py-3.5'
+    >
+      <dt className='text-sm text-muted-foreground'>
+        {t('agentSettings.doubtsTitle')}
+      </dt>
+      <dd className='flex flex-col gap-1.5'>
+        {answered ? (
+          <span className='flex items-baseline gap-2'>
+            <span className='text-2xl leading-none font-semibold tabular-nums'>
+              {Math.round((doubts.accepted / answered) * 100)}%
+            </span>
+            <span className='text-sm text-muted-foreground'>
+              {t('agentSettings.doubtsRate')}
+            </span>
+          </span>
+        ) : (
+          // Nobody has answered one yet: no rate, rather than 0%.
+          <span className='text-sm text-muted-foreground'>
+            {t(
+              count
+                ? 'agentSettings.doubtsUnanswered'
+                : 'agentSettings.noDecisions',
+            )}
+          </span>
+        )}
+        {count ? (
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {t('agentSettings.doubtsCounts', {
+              total: count,
+              same: doubts.accepted,
+              apart: doubts.rejected,
+              pending: doubts.pending,
+            })}
+          </span>
+        ) : null}
       </dd>
     </div>
   );

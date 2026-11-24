@@ -133,10 +133,14 @@ const Citation = z.object({
   /** The page an external document was read from. */
   url: z.string().optional(),
 });
-/** What triage sets on a ticket by itself, so that what a person takes back of it is a suggestion `rejected`. */
+/**
+ * What a run sets by itself, so that what a person takes back of it is a suggestion `rejected`: the tags and the
+ * priority of triage, and a ticket's place in the group a look for the same problem put it in.
+ */
 const SET_BY_ITSELF = [
   'addTag',
   'setPriority',
+  'linkTask',
 ] as const satisfies readonly (typeof AGENT_ACTIONS)[number][];
 
 const AgentRun = z
@@ -183,6 +187,15 @@ const AgentRun = z
               'For a grouping, the problem it found the ticket to share, with how many tickets report it; none when no other ticket does. `proposed` tickets joined the group.',
           }),
         proposed: z.number().int().optional(),
+        found: z
+          .array(
+            z.object({ id: z.string(), number: z.number(), title: z.string() }),
+          )
+          .optional()
+          .meta({
+            description:
+              'For one ticket’s look for the same problem, the other tickets it named as reporting it; absent from a look made before these were recorded.',
+          }),
         doubted: z.number().int().optional().meta({
           description:
             'For one ticket’s look for the same problem, how many tickets it was not sure of; `left` when it took the ticket out of a group it no longer found.',
@@ -245,6 +258,13 @@ const AgentRun = z
           priority: z.enum(PRIORITIES).nullable().meta({
             description: 'The priority it set that was changed.',
           }),
+          ticket: z
+            .object({ id: z.string(), number: z.number(), title: z.string() })
+            .nullable()
+            .meta({
+              description:
+                'For a look for the same problem, the ticket a person took out of the group it put it in; null for what triage set, and for a ticket deleted since.',
+            }),
           reason: z.string(),
           decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
           decidedAt: z.iso.datetime().nullable(),
@@ -252,7 +272,31 @@ const AgentRun = z
       )
       .meta({
         description:
-          'What a person took back of what this run set by itself: a tag triage added, or the priority it set. Empty for a run nothing of which was taken back.',
+          'What a person took back of what this run set by itself: a tag triage added, the priority it set, or a ticket a look put in a group. Empty for a run nothing of which was taken back.',
+      }),
+    doubts: z
+      .array(
+        z.object({
+          id: z.string(),
+          other: z
+            .object({ id: z.string(), number: z.number(), title: z.string() })
+            .nullable()
+            .meta({
+              description:
+                'The ticket it was not sure reports the same problem; null once deleted.',
+            }),
+          status: z.enum(SUGGESTION_STATUSES).meta({
+            description:
+              '`pending` until a person answers; `accepted` the same problem, `rejected` not.',
+          }),
+          reason: z.string(),
+          decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+          decidedAt: z.iso.datetime().nullable(),
+        }),
+      )
+      .meta({
+        description:
+          'For a look for the same problem, the tickets it was not sure of, each with how a person answered. Empty for any other run.',
       }),
     createdAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),
@@ -930,7 +974,7 @@ export function agentRunRoutes(
       tags,
       summary: 'List what the agents did',
       operationId: 'listSupportAgentRuns',
-      description: `Newest first, of every capability or of one, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong, and \`changed=false\` only the others. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Newest first, of every capability or of one, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong, and \`changed=false\` only the others; \`grouped\`, \`doubted\` and \`nothing\` narrow the looks for the same problem by what they found. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentRun),
         ...apiErrorResponses,
@@ -947,42 +991,94 @@ export function agentRunRoutes(
         }),
         changed: z.enum(['true', 'false']).optional().meta({
           description:
-            '`true`: only the runs a person took something back of, a tag or a priority triage set. `false`: only the runs nothing was taken back of.',
+            '`true`: only the runs a person took something back of, a tag or a priority triage set or a ticket a look put in a group. `false`: only the runs nothing was taken back of.',
+        }),
+        grouped: z.enum(['true']).optional().meta({
+          description:
+            'Only the looks for the same problem that put a ticket in a group.',
+        }),
+        doubted: z.enum(['true']).optional().meta({
+          description:
+            'Only the looks for the same problem that were not sure of a ticket.',
+        }),
+        nothing: z.enum(['true']).optional().meta({
+          description:
+            'Only the looks for the same problem that neither put a ticket in a group nor were not sure of one.',
         }),
       }),
     ),
     async (c) => {
-      const { page, pageSize, status, capability, changed } =
-        c.req.valid('query');
-      // What a run set by itself that a person took back: the suggestions of triage's two actions a person rejected.
+      const {
+        page,
+        pageSize,
+        status,
+        capability,
+        changed,
+        grouped,
+        doubted,
+        nothing,
+      } = c.req.valid('query');
+      // What a run set by itself that a person took back: its suggestions, of those actions, a person rejected.
       const takenBack = () =>
         root()
           .query.selectFrom('supportAgentSuggestions')
           .where('action', 'in', [...SET_BY_ITSELF])
           .where('status', '=', 'rejected' satisfies SuggestionStatus);
+      // The runs with a suggestion of one action: the looks that grouped a ticket, or were not sure of one.
+      const runsWith = async (action: (typeof AGENT_ACTIONS)[number]) =>
+        new Set(
+          (
+            await root()
+              .query.selectFrom('supportAgentSuggestions')
+              .where('action', '=', action)
+              .select(['runId'])
+              .execute()
+          ).map((row) => str(row.runId)),
+        );
       const listed = async (): Promise<{
         total: number;
         rows: Record<string, unknown>[];
       }> => {
-        // The runs a person took something back of are told by their suggestions, which a repository's filter does
-        // not reach, and the query builder takes no query in place of a list: their ids are read first. They are as
-        // many as the runs a person corrected, a number a list holds.
-        const ids = changed
-          ? [
-              ...new Set(
-                (await takenBack().select(['runId']).execute()).map((row) =>
-                  str(row.runId),
-                ),
+        // Runs narrowed by what came of them are told by their suggestions, which a repository's filter does not
+        // reach, and the query builder takes no query in place of a list: their ids are read first. They are as many
+        // as the runs a person corrected, or the looks that found something, a number a list holds.
+        const corrected = changed
+          ? new Set(
+              (await takenBack().select(['runId']).execute()).map((row) =>
+                str(row.runId),
               ),
-            ]
-          : [];
-        // None was corrected: the corrected ones are none, and the others are every run, read as any list is.
-        if (changed === 'true' && !ids.length) return { total: 0, rows: [] };
-        if (changed && ids.length) {
+            )
+          : null;
+        const wanted = [
+          changed === 'true' ? corrected : null,
+          grouped ? await runsWith('linkTask') : null,
+          doubted ? await runsWith('maybeSame') : null,
+        ].filter((one): one is Set<string> => one !== null);
+        // Every set asked for: a run is listed that is in all of them.
+        const [first] = wanted;
+        const within = first
+          ? [...first].filter((id) => wanted.every((set) => set.has(id)))
+          : null;
+        // Left out: the runs a person corrected, where those nothing was changed of are asked for, and the looks
+        // that grouped or doubted, where those that found nothing are.
+        const without = [
+          ...new Set([
+            ...(changed === 'false' && corrected ? corrected : []),
+            ...(nothing
+              ? [
+                  ...(await runsWith('linkTask')),
+                  ...(await runsWith('maybeSame')),
+                ]
+              : []),
+          ]),
+        ];
+        // None is in every set: there is nothing to list. Nothing to leave out: the rest is every run.
+        if (within && !within.length) return { total: 0, rows: [] };
+        if (within || without.length) {
           const base = () => {
-            let query = root()
-              .query.selectFrom('supportAgentRuns')
-              .where('id', changed === 'true' ? 'in' : 'not in', ids);
+            let query = root().query.selectFrom('supportAgentRuns');
+            if (within) query = query.where('id', 'in', within);
+            if (without.length) query = query.where('id', 'not in', without);
             if (status) query = query.where('status', '=', status);
             if (capability) query = query.where('capability', '=', capability);
             return query;
@@ -1030,8 +1126,27 @@ export function agentRunRoutes(
             .select([
               'id',
               'runId',
+              'ticketId',
               'action',
               'value',
+              'reason',
+              'decidedById',
+              'decidedAt',
+            ])
+            .orderBy('id', 'asc')
+            .execute()
+        : [];
+      // What a look was not sure of, with how a person answered it.
+      const doubtRows = runIds.length
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .where('action', '=', 'maybeSame')
+            .where('runId', 'in', runIds)
+            .select([
+              'id',
+              'runId',
+              'value',
+              'status',
               'reason',
               'decidedById',
               'decidedAt',
@@ -1047,13 +1162,24 @@ export function agentRunRoutes(
           root(),
           'tickets',
           ['id', 'number', 'title'],
-          rows.map((row) => str(row.ticketId)),
+          [
+            ...rows.map((row) => str(row.ticketId)),
+            ...backRows
+              .filter((row) => row.action === 'linkTask')
+              .map((row) => str(row.ticketId)),
+            ...doubtRows.map((row) => str(row.value)),
+            // The tickets a look named as reporting the same problem.
+            ...[...results.values()].flatMap((result) =>
+              Array.isArray(result?.found) ? (result.found as unknown[]) : [],
+            ),
+          ],
         ),
         userNames(
           root(),
           [
             ...rows.map((row) => str(row.authorizedById)),
             ...backRows.map((row) => str(row.decidedById)),
+            ...doubtRows.map((row) => str(row.decidedById)),
           ].filter(Boolean),
         ),
         byIds(
@@ -1070,6 +1196,27 @@ export function agentRunRoutes(
           ],
         ),
       ]);
+      const ticketOf = (id: unknown) => {
+        const ticket = tickets.get(str(id));
+        return ticket
+          ? {
+              id: str(ticket.id),
+              number: Number(ticket.number),
+              title: str(ticket.title),
+            }
+          : null;
+      };
+      const doubtsOf = (id: string) =>
+        doubtRows
+          .filter((row) => str(row.runId) === id)
+          .map((row) => ({
+            id: str(row.id),
+            other: ticketOf(row.value),
+            status: row.status as SuggestionStatus,
+            reason: str(row.reason),
+            decidedBy: people.get(str(row.decidedById)) ?? null,
+            decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
+          }));
       const changedOf = (id: string) =>
         backRows
           .filter((row) => str(row.runId) === id)
@@ -1090,6 +1237,7 @@ export function agentRunRoutes(
                 (PRIORITIES as readonly string[]).includes(str(row.value))
                   ? (row.value as (typeof PRIORITIES)[number])
                   : null,
+              ticket: row.action === 'linkTask' ? ticketOf(row.ticketId) : null,
               reason: str(row.reason),
               decidedBy: people.get(str(row.decidedById)) ?? null,
               decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
@@ -1140,6 +1288,16 @@ export function agentRunRoutes(
                   ]
                 : [],
             proposed: Number(result.added ?? 0),
+            // The other tickets it named as reporting the problem, for a look that recorded them; one deleted
+            // since is left out.
+            ...(Array.isArray(result.found)
+              ? {
+                  found: (result.found as unknown[]).flatMap((id) => {
+                    const ticket = ticketOf(id);
+                    return ticket ? [ticket] : [];
+                  }),
+                }
+              : {}),
             // What it did besides: how many tickets it was not sure of, and whether it took the ticket out of the
             // group it no longer found.
             ...(Array.isArray(
@@ -1233,6 +1391,7 @@ export function agentRunRoutes(
             failureCode: str(row.failureCode) || null,
             result: resultOf(id),
             changed: changedOf(id),
+            doubts: doubtsOf(id),
             createdAt: toDate(row.createdAt)!.toISOString(),
             finishedAt: toDate(row.finishedAt)?.toISOString() ?? null,
           };

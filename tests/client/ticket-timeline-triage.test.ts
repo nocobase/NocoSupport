@@ -103,7 +103,7 @@ describe('the ticket timeline', () => {
         t,
       ),
     ).toBe(
-      'AI 分诊：建议优先级“紧急”（Super Admin 已接受）、标签“数据同步”（待处理）',
+      '工单分诊：建议优先级“紧急”（Super Admin 已接受）、标签“数据同步”（待处理）',
     );
     // One outcome for them all is said once.
     expect(
@@ -124,9 +124,9 @@ describe('the ticket timeline', () => {
         }),
         t,
       ),
-    ).toBe('AI 分诊（已失效）：建议优先级“紧急”、标签“数据同步”');
+    ).toBe('工单分诊（已失效）：建议优先级“紧急”、标签“数据同步”');
     expect(triageSentence(triage('2026-11-08T10:00:00.000Z'), t)).toBe(
-      'AI 分诊：判断优先级为“低”，没有需要调整的',
+      '工单分诊：判断优先级为“低”，没有需要调整的',
     );
   });
 

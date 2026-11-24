@@ -31,109 +31,6 @@ const stats = [
   figures('maybeSame', { pending: 2, accepted: 3, rejected: 1 }),
 ];
 const person = { id: 'u-1', name: 'Wang Siqi' };
-const groups = [
-  {
-    id: 'g-1',
-    runId: 'run-1',
-    theme: 'Export times out',
-    reason: 'All spin, then fail with a timeout.',
-    describing: false,
-    confirmedBy: [person],
-    at: '2026-11-21T08:00:00.000Z',
-    updatedAt: '2026-11-22T09:00:00.000Z',
-    // The latest look to put a ticket in ran on the sixth ticket, by a run that is not the one that made the group.
-    lastLook: {
-      runId: 'run-9',
-      ticket: { id: 't-6', number: 6, title: 'Export keeps turning' },
-    },
-    tickets: [
-      {
-        id: 't-3',
-        number: 3,
-        title: 'Report spins',
-        state: 'found',
-        decidedBy: null,
-        decidedAt: null,
-      },
-      {
-        id: 't-6',
-        number: 6,
-        title: 'Export keeps turning',
-        state: 'person',
-        decidedBy: person,
-        decidedAt: '2026-11-22T08:00:00.000Z',
-      },
-      {
-        id: 't-2',
-        number: 2,
-        title: 'Login page spins',
-        state: 'out',
-        decidedBy: person,
-        decidedAt: '2026-11-22T09:00:00.000Z',
-      },
-    ],
-  },
-  // A group a person just made by their word: nothing says yet what its tickets share.
-  {
-    id: 'g-2',
-    runId: 'run-3',
-    theme: 'Headers garbled',
-    reason: '',
-    describing: false,
-    confirmedBy: [person],
-    at: '2026-11-22T08:00:00.000Z',
-    updatedAt: '2026-11-22T08:00:00.000Z',
-    lastLook: null,
-    tickets: [],
-  },
-  // A group whose tickets changed: what it said spoke of the tickets before.
-  {
-    id: 'g-3',
-    runId: 'run-4',
-    theme: 'Task runs twice',
-    reason: 'Both run twice since the upgrade.',
-    describing: true,
-    confirmedBy: [],
-    at: '2026-11-20T08:00:00.000Z',
-    updatedAt: '2026-11-20T08:00:00.000Z',
-    lastLook: null,
-    // More tickets than a row names at once, and one taken out, which a row always shows.
-    tickets: [
-      ...[11, 12, 13, 14, 15, 16, 17].map((number) => ({
-        id: `t-${String(number)}`,
-        number,
-        title: `Runs twice ${String(number)}`,
-        state: 'found',
-        decidedBy: null,
-        decidedAt: null,
-      })),
-      {
-        id: 't-18',
-        number: 18,
-        title: 'Ran once after all',
-        state: 'out',
-        decidedBy: person,
-        decidedAt: '2026-11-20T09:00:00.000Z',
-      },
-    ],
-  },
-];
-const answer = (overrides: Record<string, unknown>) => ({
-  id: 's-1',
-  runId: 'run-2',
-  action: 'maybeSame',
-  status: 'pending',
-  ticket: { id: 't-9', number: 9, title: 'CSV headers garbled' },
-  tag: null,
-  priority: null,
-  group: null,
-  other: null,
-  reason: '',
-  decidedBy: null,
-  decidedAt: null,
-  createdAt: '2026-11-23T08:00:00.000Z',
-  ...overrides,
-});
 const run = {
   id: 'run-9',
   capability: 'grouping',
@@ -145,8 +42,68 @@ const run = {
   failureCode: null,
   result: { groups: [], proposed: 0, doubted: 1, left: true },
   changed: [],
+  doubts: [],
   createdAt: '2026-11-23T08:00:00.000Z',
 };
+
+/**
+ * Three looks for the same problem: one that grouped its ticket and had another taken out of the group by a person,
+ * one that was not sure of two tickets, one answered and one not, and one that found nothing.
+ */
+const looks = [
+  {
+    ...run,
+    id: 'run-1',
+    ticket: { id: 't-3', number: 3, title: 'Report spins' },
+    result: {
+      groups: [{ theme: 'Export times out', tickets: 3 }],
+      proposed: 2,
+      found: [
+        { id: 't-4', number: 4, title: 'Export fails' },
+        { id: 't-2', number: 2, title: 'Print layout off' },
+      ],
+    },
+    changed: [
+      {
+        id: 's-9',
+        tag: null,
+        priority: null,
+        ticket: { id: 't-2', number: 2, title: 'Print layout off' },
+        reason: '',
+        decidedBy: person,
+        decidedAt: '2026-11-22T09:00:00.000Z',
+      },
+    ],
+  },
+  {
+    ...run,
+    id: 'run-9',
+    doubts: [
+      {
+        id: 's-1',
+        other: { id: 't-7', number: 7, title: 'Excel headers garbled' },
+        status: 'accepted',
+        reason: 'Another file format.',
+        decidedBy: person,
+        decidedAt: '2026-11-23T09:00:00.000Z',
+      },
+      {
+        id: 's-2',
+        other: { id: 't-8', number: 8, title: 'Import preview blank' },
+        status: 'pending',
+        reason: 'Comes and goes.',
+        decidedBy: null,
+        decidedAt: null,
+      },
+    ],
+  },
+  {
+    ...run,
+    id: 'run-10',
+    ticket: { id: 't-10', number: 10, title: 'Cannot print labels' },
+    result: { groups: [], proposed: 0 },
+  },
+];
 
 /** Two runs of triage: one a person took a tag and the priority back of, one left as it was set. */
 const triageRuns = [
@@ -161,6 +118,7 @@ const triageRuns = [
         id: 's-4',
         tag: { id: 'tag-1', name: 'Billing', color: 'blue' },
         priority: null,
+        ticket: null,
         reason: 'Mentions an invoice.',
         decidedBy: person,
         decidedAt: '2026-11-22T10:00:00.000Z',
@@ -169,6 +127,7 @@ const triageRuns = [
         id: 's-5',
         tag: null,
         priority: 'urgent',
+        ticket: null,
         reason: 'Says production is down.',
         decidedBy: person,
         decidedAt: '2026-11-22T11:00:00.000Z',
@@ -190,52 +149,21 @@ function resultsApi() {
     const path = call.path;
     const query = (call.query ?? {}) as Record<string, string>;
     if (path === 'supportAgentStats') return { data: stats };
-    if (path === 'supportAgentGroups') {
-      // Only the groups a ticket was taken out of, when asked for those.
-      const shown =
-        query.takenOut === 'true'
-          ? groups.filter((group) =>
-              group.tickets.some((ticket) => ticket.state === 'out'),
-            )
-          : groups;
-      return { data: shown, meta: { total: shown.length } };
-    }
     if (path === 'supportAgentRuns') {
-      if (query.capability !== 'triage')
-        return {
-          data: [{ ...run, capability: query.capability }],
-          meta: { total: 1 },
-        };
-      // Only the runs something was taken back of, or nothing was, or of one status, when asked for those.
-      const shown = triageRuns.filter(
+      const listed: readonly (typeof run)[] =
+        query.capability === 'triage' ? triageRuns : looks;
+      // Only the runs of one status, or with what came of them that was asked for.
+      const shown = listed.filter(
         (one) =>
           (query.changed !== 'true' || one.changed.length) &&
           (query.changed !== 'false' || !one.changed.length) &&
+          (query.grouped !== 'true' || one.result.groups.length) &&
+          (query.doubted !== 'true' || one.doubts.length) &&
+          (query.nothing !== 'true' ||
+            (!one.result.groups.length && !one.doubts.length)) &&
           (!query.status || one.status === query.status),
       );
       return { data: shown, meta: { total: shown.length } };
-    }
-    if (path === 'supportAgentAnswers') {
-      const action = query.action;
-      if (action === 'maybeSame')
-        return {
-          data: [
-            answer({
-              status: 'accepted',
-              other: { id: 't-7', number: 7, title: 'Excel headers garbled' },
-              reason: 'Another file format.',
-              decidedBy: person,
-              decidedAt: '2026-11-23T09:00:00.000Z',
-            }),
-            answer({
-              id: 's-2',
-              other: { id: 't-8', number: 8, title: 'Import preview blank' },
-              reason: 'Comes and goes.',
-            }),
-          ],
-          meta: { total: 2 },
-        };
-      throw new Error(`Unexpected answers: ${action}`);
     }
     throw new Error(`Unexpected call: ${call.path}`);
   });
@@ -268,7 +196,7 @@ const asked = (
       ),
   );
 
-it('takes the look for the same problem apart: its figures, its groups with who put a ticket in or took it out, what it doubted with the answers, what was taken out, and its runs', async () => {
+it('takes the look for the same problem apart in one list: its figure, and its runs, each with the group it found, the ticket a person took out and what it doubted with the answers', async () => {
   const api = resultsApi();
   render(api, '/agent-settings/results/similar');
   expect(
@@ -276,8 +204,7 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       name: copy.capabilities.similar.title,
     }),
   ).toBeTruthy();
-  // The one figure this page is about, as a card: its rate large, the counts it is made of under it, and under
-  // those what the look doubted.
+  // The figure this page is about, as a card: its rate large over the counts it is made of.
   await screen.findByText('4 grouped, 3 kept, 1 marked not the same problem');
   expect(
     [...document.querySelectorAll('[data-acceptance-card]')].map((card) =>
@@ -291,134 +218,100 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       '75%',
       enUS.agentSettings.facts.labels.acceptance,
       '4 grouped, 3 kept, 1 marked not the same problem',
-      '6 more it was not sure of: 3 the same problem, 1 not, 2 not answered',
+    ],
+    // What it was not sure of is counted apart, in a card of its own: of the four a person answered, three were
+    // the same problem after all.
+    [
+      enUS.agentSettings.doubtsTitle,
+      '75%',
+      enUS.agentSettings.doubtsRate,
+      '6 in all, 3 the same problem, 1 not, 2 to confirm',
     ],
   ]);
 
-  // The groups first: every ticket, a link to it, and who said so where a person did.
-  const tabs = within(
-    screen.getByRole('navigation', { name: copy.capabilities.similar.title }),
-  );
-  expect(
-    tabs
-      .getByRole('link', { name: new RegExp(`^${copy.tabs.groups}`, 'u') })
-      .getAttribute('aria-current'),
-  ).toBe('page');
-  // The first two tabs say how many records they hold, each asked for by itself; the runs say none.
-  await waitFor(() =>
-    expect(
-      tabs.getByRole('link', {
-        name: new RegExp(`^${copy.tabs.groups}\\s*3$`, 'u'),
-      }),
-    ).toBeTruthy(),
-  );
-  expect(
-    tabs.getByRole('link', {
-      name: new RegExp(`^${copy.tabs.doubted}\\s*\\d+$`, 'u'),
-    }),
-  ).toBeTruthy();
-  expect(tabs.getByRole('link', { name: copy.tabs.runs })).toBeTruthy();
-  expect(await screen.findByText('Export times out')).toBeTruthy();
-  // The column is when the group last changed. Under it, which ticket the latest look to put one in ran on, and
-  // that look's process opened as that ticket's, not the run that made the group. A group whose run is gone says
-  // neither.
-  expect(
-    screen.getByRole('columnheader', { name: copy.updatedAt }),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(copy.lastLook.replace('{{number}}', '#6')),
-  ).toBeTruthy();
-  const processes = screen.getAllByRole('link', { name: copy.process });
-  expect(processes).toHaveLength(1);
-  expect(processes[0].getAttribute('href')).toContain(
-    '/tickets/everything/t-6/agent-runs/run-9',
-  );
-  // What a group's tickets share, where it is written; whose word the group is until then; and that it is being
-  // written again in place of what was said of the tickets before.
-  expect(screen.getByText('All spin, then fail with a timeout.')).toBeTruthy();
-  expect(
-    screen.getAllByText(
-      enUS.ticketAgent.groupConfirmedBy.replace('{{names}}', person.name),
-    ),
-  ).toHaveLength(1);
-  expect(screen.getByText(enUS.ticketAgent.groupDescribing)).toBeTruthy();
-  expect(screen.queryByText('Both run twice since the upgrade.')).toBeNull();
-  expect(
-    screen.getByRole('link', { name: /Report spins/u }).getAttribute('href'),
-  ).toContain('/tickets/everything/t-3');
-  // Who put a ticket in or took one out, and when: a ticket taken out stays a row of its group, set back and after
-  // those that stand in it, and has no tab of its own.
-  expect(
-    screen.getByText(copy.states.person.replace('{{name}}', person.name), {
-      exact: false,
-    }),
-  ).toBeTruthy();
-  const takenOuts = screen.getAllByText(
-    copy.states.out.replace('{{name}}', person.name),
-    { exact: false },
-  );
-  expect(takenOuts).toHaveLength(2);
-  expect(takenOuts[0].textContent).toMatch(/ · \S/u);
-  const out = screen.getByRole('link', { name: /Login page spins/u });
-  expect(out.className).toContain('text-muted-foreground');
-  expect(out.className).toContain('line-through');
-  expect(out.className).not.toContain('font-medium');
-  expect(
-    screen
-      .getByRole('link', { name: /Export keeps turning/u })
-      .compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(tabs.queryAllByRole('link')).toHaveLength(3);
-  // Nothing on the page is selected for anything, so its pager counts no selection.
-  expect(screen.queryByText(/row\(s\) selected/u)).toBeNull();
-
-  // A group with many tickets names the first five that stand in it and folds the rest, so one fault does not push
-  // the other groups off the page; the ticket taken out is shown all the while, after the fold. Unfolding lists
-  // every ticket in place, and folds again.
-  const user = userEvent.setup();
-  expect(screen.getByRole('link', { name: /Runs twice 15/u })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /Runs twice 16/u })).toBeNull();
-  expect(
-    screen.getByRole('link', { name: /Ran once after all/u }),
-  ).toBeTruthy();
-  const unfold = screen.getByRole('button', {
-    name: enUS.ticketAgent.groupUnfold_other.replace('{{count}}', '2'),
-  });
-  expect(unfold.getAttribute('aria-expanded')).toBe('false');
-  await user.click(unfold);
-  expect(screen.getByRole('link', { name: /Runs twice 17/u })).toBeTruthy();
-  await user.click(
-    screen.getByRole('button', { name: enUS.ticketAgent.groupFold }),
-  );
-  expect(screen.queryByRole('link', { name: /Runs twice 17/u })).toBeNull();
-
-  // Only the groups a person took a ticket out of, which is where the look was wrong.
-  await user.click(screen.getByRole('switch', { name: copy.onlyTakenOut }));
-  await waitFor(() =>
-    expect(asked(api, 'supportAgentGroups', { takenOut: 'true' })).toBe(true),
-  );
-  expect(await screen.findByText('Export times out')).toBeTruthy();
-  await waitFor(() => expect(screen.queryByText('Headers garbled')).toBeNull());
-
-  // What it doubted, each with the other ticket, why, and the answer or that there is none yet.
-  await user.click(
-    tabs.getByRole('link', { name: new RegExp(`^${copy.tabs.doubted}`, 'u') }),
-  );
-  expect(await screen.findByText('Another file format.')).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: /Excel headers garbled/u }),
-  ).toBeTruthy();
-  expect(screen.getByText(copy.answers.accepted)).toBeTruthy();
-  expect(screen.getByText(copy.answers.pending)).toBeTruthy();
-  expect(asked(api, 'supportAgentAnswers', { action: 'maybeSame' })).toBe(true);
-
-  // Its runs alone, with what a look did besides grouping.
-  await user.click(tabs.getByRole('link', { name: copy.tabs.runs }));
-  expect(await screen.findByText(runs.leftGroup)).toBeTruthy();
-  expect(
-    screen.getByText(runs.doubted_one.replace('{{count}}', '1')),
-  ).toBeTruthy();
+  // One list with no tabs, the look's runs, named: what was a tab of groups and a tab of doubts is said on the run
+  // that found them. Nothing else is read.
+  expect(screen.getByRole('heading', { name: copy.runs })).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: /./u })).toBeNull();
+  expect(await screen.findByText('Report spins')).toBeTruthy();
   expect(asked(api, 'supportAgentRuns', { capability: 'grouping' })).toBe(true);
+  expect(
+    api.mock.calls.every(([call]) =>
+      ['supportAgentStats', 'supportAgentRuns'].includes(call.path),
+    ),
+  ).toBe(true);
+  const outcome = (id: string) => {
+    const cell = document.querySelector(`[data-run-outcome="${id}"]`);
+    if (!(cell instanceof HTMLElement)) throw new Error(id);
+    return cell;
+  };
+  // The group a look put its ticket in, by its problem, how many tickets report it and which, the ticket it ran on
+  // among them in order; and a line to each ticket a person took out of that group, with who did and when.
+  const grouped = outcome('run-1');
+  expect(grouped.dataset.runChanged).toBe('run-1');
+  expect(grouped.firstElementChild!.textContent).toBe(
+    'Export times out (3 tickets: #2, #3, #4)',
+  );
+  expect(
+    [...grouped.querySelectorAll('[data-taken-back]')].map(
+      (one) => one.textContent,
+    ),
+  ).toEqual([
+    expect.stringMatching(new RegExp(`^${person.name} took out #2 · `, 'u')),
+  ]);
+  // What a look was not sure of, marked as the ticket's card marks it, the tickets by their numbers on its line,
+  // then a line to each a person answered; one nobody answered has none.
+  const doubting = outcome('run-9');
+  // (This look also took its ticket out of a group it no longer found, which it says first.)
+  expect([...doubting.children].map((one) => one.textContent)).toContain(
+    `${enUS.ticketAgent.maybeSame}#7, #8`,
+  );
+  expect(
+    [...doubting.querySelectorAll('[data-run-doubt]')].map(
+      (one) => one.textContent,
+    ),
+  ).toEqual([
+    expect.stringMatching(
+      new RegExp(`^${person.name} confirmed #7 the same problem · `, 'u'),
+    ),
+  ]);
+  expect(doubting.dataset.runChanged).toBeUndefined();
+  // A look that found nothing says so.
+  expect(outcome('run-10').textContent).toBe(runs.noGroups);
+  cleanup();
+
+  // Narrowed by what came of a look, each kept in the address and a chip over the list: the looks that grouped,
+  // those that doubted, and those a person corrected.
+  for (const [search, param, kept, chip] of [
+    ['group=grouped', 'grouped', 'Report spins', copy.groupings.grouped],
+    ['group=doubted', 'doubted', 'CSV headers garbled', copy.groupings.doubted],
+    ['result=changed', 'changed', 'Report spins', copy.results.changed],
+    ['group=nothing', 'nothing', 'Cannot print labels', copy.groupings.nothing],
+  ] as const) {
+    const narrowed = resultsApi();
+    render(narrowed, `/agent-settings/results/similar?${search}`);
+    await waitFor(() =>
+      expect(
+        asked(narrowed, 'supportAgentRuns', {
+          capability: 'grouping',
+          [param]: 'true',
+        }),
+      ).toBe(true),
+    );
+    expect(await screen.findByText(kept)).toBeTruthy();
+    // The look that found nothing is listed by its own filter alone.
+    expect(Boolean(screen.queryByText('Cannot print labels'))).toBe(
+      param === 'nothing',
+    );
+    // The chip, beside the same words where a run's own doubt is named by them.
+    expect(screen.getAllByText(chip).length).toBeGreaterThan(0);
+    cleanup();
+  }
+  // What a look found is the look's own filter: on triage's page the address's `group` narrows nothing.
+  const other = resultsApi();
+  render(other, '/agent-settings/results/triage?group=grouped');
+  expect(await screen.findByText('Cannot export')).toBeTruthy();
+  expect(asked(other, 'supportAgentRuns', { grouped: 'true' })).toBe(false);
 });
 
 it('takes triage apart in one list: how much of what it set stayed, and its runs, each with what a person changed of it, narrowed to those by a switch kept in the address', async () => {
@@ -468,7 +361,7 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
     screen.queryByRole('button', { name: enUS.agentRuns.refresh }),
   ).toBeNull();
   // One list, with no tabs to choose between: every run of triage, changed or not.
-  expect(screen.queryByRole('link', { name: copy.tabs.runs })).toBeNull();
+  expect(screen.queryByRole('navigation', { name: /./u })).toBeNull();
   expect(await screen.findByText('Invoice total is wrong')).toBeTruthy();
   expect(screen.getByText('Cannot export')).toBeTruthy();
   expect(asked(api, 'supportAgentRuns', { capability: 'triage' })).toBe(true);
@@ -499,7 +392,7 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
   expect(screen.getAllByText('v9').length).toBe(2);
   expect(screen.queryByText(enUS.agentRuns.capabilities.triage)).toBeNull();
   // The list is named where another page has its tabs.
-  expect(screen.getByRole('heading', { name: copy.tabs.runs })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: copy.runs })).toBeTruthy();
   // What came of a run is what it set, the priority on a line over the tags, without the sentence of why: that
   // is in the run's process. A ticket's title keeps to two lines, with no tooltip repeating it.
   expect(screen.queryByText('Mentions an invoice.')).toBeNull();
@@ -529,6 +422,12 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
       .querySelector('[data-run-outcome="run-5"]')!
       .querySelector('[data-taken-back]'),
   ).toBeNull();
+  // When a run started opens how it went, in a drawer over this page: the ticket's own process drawer.
+  expect(
+    document
+      .querySelector('[data-run-started="run-4"] a')!
+      .getAttribute('href'),
+  ).toBe('/agent-settings/results/triage/tickets/t-4/runs/run-4');
   // The list no longer reads what people changed by itself.
   expect(asked(api, 'supportAgentAnswers')).toBe(false);
 
@@ -537,7 +436,7 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
   // Narrowed to the runs something was taken back of, where triage was wrong: the address keeps it, so it is what
   // a link or Back returns to, and the filter in force is a chip over the list.
   const narrowed = resultsApi();
-  render(narrowed, '/agent-settings/results/triage?changed=1');
+  render(narrowed, '/agent-settings/results/triage?result=changed');
   await waitFor(() =>
     expect(
       asked(narrowed, 'supportAgentRuns', {
@@ -548,23 +447,20 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
   );
   expect(await screen.findByText('Invoice total is wrong')).toBeTruthy();
   expect(screen.queryByText('Cannot export')).toBeNull();
-  expect(screen.getByText(copy.changedYes)).toBeTruthy();
+  expect(screen.getByText(copy.results.changed)).toBeTruthy();
   // Taking the chip off reads every run again.
   await user.click(
     screen.getByRole('button', {
-      name: enUS.listToolbar.removeFilter.replace(
-        '{{name}}',
-        copy.changedFilter,
-      ),
+      name: enUS.listToolbar.removeFilter.replace('{{name}}', copy.changes),
     }),
   );
   expect(await screen.findByText('Cannot export')).toBeTruthy();
-  expect(screen.queryByText(copy.changedYes)).toBeNull();
+  expect(screen.queryByText(copy.results.changed)).toBeNull();
   cleanup();
 
   // The other value keeps the runs nothing was changed of.
   const untouched = resultsApi();
-  render(untouched, '/agent-settings/results/triage?changed=0');
+  render(untouched, '/agent-settings/results/triage?result=unchanged');
   await waitFor(() =>
     expect(
       asked(untouched, 'supportAgentRuns', {
@@ -575,13 +471,13 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
   );
   expect(await screen.findByText('Cannot export')).toBeTruthy();
   expect(screen.queryByText('Invoice total is wrong')).toBeNull();
-  expect(screen.getByText(copy.changedNo)).toBeTruthy();
+  expect(screen.getByText(copy.results.unchanged)).toBeTruthy();
   cleanup();
 
   // With it the status the runs are narrowed to, here one no run has, which the list says rather than that
   // triage has not run. Both are chips.
   const direct = resultsApi();
-  render(direct, '/agent-settings/results/triage?changed=1&status=failed');
+  render(direct, '/agent-settings/results/triage?result=changed&status=failed');
   await waitFor(() =>
     expect(
       asked(direct, 'supportAgentRuns', {
@@ -592,7 +488,7 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
     ).toBe(true),
   );
   expect(await screen.findByText(copy.empty.filtered)).toBeTruthy();
-  for (const name of [enUS.agentRuns.status, copy.changedFilter])
+  for (const name of [enUS.agentRuns.status, copy.changes])
     expect(
       screen.getByRole('button', {
         name: enUS.listToolbar.removeFilter.replace('{{name}}', name),

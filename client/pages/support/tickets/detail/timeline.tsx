@@ -431,7 +431,7 @@ function EntryItem({
     (entry.actorType === 'system'
       ? t('tickets.timeline.system')
       : entry.actorType === 'agent'
-        ? // Named by what did it, AI triage or AI investigation, where that says more than "Agent".
+        ? // Named by what did it, the capability as Agent settings names it, where that says more than "Agent".
           t(`tickets.timeline.agents.${entry.agentCapability ?? ''}`, {
             defaultValue: t('tickets.timeline.agent'),
           })

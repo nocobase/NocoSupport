@@ -479,7 +479,7 @@ it('records a triage on the timeline with its process a click away, without a wo
     grants: {},
   });
   // What it proposed and that it still waits; it is decided on the assistant panel.
-  expect(await screen.findByText(/AI triage/u)).toBeTruthy();
+  expect(await screen.findByText(/Ticket triage/u)).toBeTruthy();
   // A triage starts one way, so the line does not say what started it: that is in its process.
   expect(screen.queryByText(source.customerMessage)).toBeNull();
   // The time it was done is the way into its process: one link, named for what it opens.
@@ -539,13 +539,13 @@ it('tells what a triage set as one line, tags and priority together, with its pr
     />,
     { api: vi.fn(() => ({ data: {} })), grants: {} },
   );
-  // Named as AI triage; only the tags it added and the priority it moved, each as its badge.
+  // Named as Ticket triage; only the tags it added and the priority it moved, each as its badge.
   // The name runs straight into what it did, as one phrase.
-  const line = (await screen.findByText('AI triage added the tags')).closest(
-    'p',
-  )!;
+  const line = (
+    await screen.findByText('Ticket triage added the tags')
+  ).closest('p')!;
   expect(line.textContent).toMatch(
-    /AI triage added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
+    /Ticket triage added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
   );
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
@@ -670,12 +670,9 @@ it('concludes a triage with what it set, tags and priority as badges, its reason
     drawerApi(() => ({ data: triaged })),
     '/tickets/t-1/agent-runs/run-1',
   );
-  // Titled with the name the timeline signs a triage with.
+  // Titled with the capability's name, as Agent settings and the runs list name it.
   const dialog = await screen.findByRole('dialog', {
-    name: copy.titleOf.replace(
-      '{{skill}}',
-      enUS.tickets.timeline.agents.triage,
-    ),
+    name: copy.titleOf.replace('{{skill}}', enUS.agentRuns.capabilities.triage),
   });
   expect(await within(dialog).findByText('added the tags')).toBeTruthy();
   const line = within(dialog).getByText('added the tags').closest('p')!;

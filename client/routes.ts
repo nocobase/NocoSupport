@@ -863,6 +863,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             authz: 'skip',
             breadcrumb: { title: 'agentResults.title' },
             componentLoader: () => import('./pages/support/agent/results.js'),
+            children: [
+              {
+                // How one of the listed runs went, in a drawer over the page, opened from when it started: the
+                // ticket's own process drawer, which reads the run by its ticket.
+                name: 'agentResultsRun',
+                path: 'tickets/:ticketId/runs/:runId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/tickets/detail/agent-process.js'),
+              },
+            ],
           },
           skillDrawer('agentSettingsSkill'),
           {
