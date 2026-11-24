@@ -429,6 +429,9 @@ const enUS = {
     repoNotFound:
       'GitHub has no such repository, or the token cannot reach it. Check the spelling and the token’s repository access.',
     repoNoIssues: 'This repository has issues turned off on GitHub.',
+    repoForbidden: 'GitHub does not let this token reach this repository.',
+    githubSaid: 'GitHub says: {{detail}}',
+    rateLimited: 'GitHub is limiting requests for now. Save again later.',
     pickRepo: 'Choose a repository',
     repoUnlisted:
       'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
@@ -440,7 +443,8 @@ const enUS = {
     agentRepoAdd: 'Add',
     agentRepoRemove: 'Remove {{name}}',
     agentRepoNotFound:
-      'GitHub has no repository {{name}}, or the token cannot reach it.',
+      'GitHub has no repository {{name}}, or it is private and the token cannot see it.',
+    agentRepoForbidden: 'GitHub does not let this token reach {{name}}.',
     agentRepoNoContents: 'Can’t read contents',
     agentRepoNoContentsHint:
       'The token cannot read this repository’s contents, so its releases, commits and code are out of reach; issues and pull requests still are. For a fine-grained token, add the Contents read-only permission.',

@@ -19,8 +19,25 @@ export const GITHUB_REFUSED = 'GITHUB_REFUSED';
 /** GitHub's rate limit is spent for now: a 429, or a 403 that says none is left. */
 export const GITHUB_RATE_LIMITED = 'GITHUB_RATE_LIMITED';
 
+/** GitHub's own words on a refusal, from its JSON body; nothing when it has none. */
+async function refusalMessage(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    return typeof body.message === 'string' && body.message.trim()
+      ? body.message.trim().slice(0, 500)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class GithubApiError extends ExternalApiError {
-  constructor(code: string, status: number) {
+  constructor(
+    code: string,
+    status: number,
+    /** What GitHub said of a refusal (`GITHUB_FORBIDDEN`), such as an organization's rule on personal tokens. */
+    readonly detail?: string,
+  ) {
     super(code, status, `GitHub answered ${code} (${status}).`);
     this.name = 'GithubApiError';
   }
@@ -340,7 +357,12 @@ export class GithubGateway {
       (status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
     )
       throw new GithubApiError(GITHUB_RATE_LIMITED, status);
-    if (status === 403) throw new GithubApiError(GITHUB_FORBIDDEN, status);
+    if (status === 403)
+      throw new GithubApiError(
+        GITHUB_FORBIDDEN,
+        status,
+        await refusalMessage(response),
+      );
     if (status >= 500) throw new GithubApiError(GITHUB_UNREACHABLE, status);
     throw new GithubApiError(GITHUB_REFUSED, status);
   }

@@ -149,6 +149,17 @@ beforeAll(async () => {
     if (!repo) return refuse(response, 404);
     const name = repo[1]!.toLowerCase();
     const rest = repo[2] ?? '';
+    // An organization that keeps out personal tokens, saying so.
+    if (name === 'strict/app') {
+      response.statusCode = 403;
+      response.setHeader('content-type', 'application/json');
+      return response.end(
+        JSON.stringify({
+          message:
+            'The strict organization forbids access via a fine-grained personal access token.',
+        }),
+      );
+    }
     if (!REPOS[name]) return refuse(response, 404);
     if (!rest)
       return send200(response, { full_name: REPOS[name], has_issues: true });
@@ -583,6 +594,28 @@ test('settings: the agents’ repositories are checked, kept as GitHub spells th
     metadata: { repo: 'noco/missing' },
   });
   expect(missing.body.error.fieldViolations[0].field).toBe('agentRepos');
+  // A refusal says so, with GitHub's words, rather than that the repository is not there.
+  const strict = await send(lead, 'PUT', '/supportGithub', {
+    defaultRepo: 'noco/app',
+    agentRepos: ['strict/app'],
+  });
+  expect(strict.status).toBe(400);
+  expect(strict.body.error).toMatchObject({
+    reason: 'GITHUB_AGENT_REPO_FORBIDDEN',
+    metadata: {
+      repo: 'strict/app',
+      detail:
+        'The strict organization forbids access via a fine-grained personal access token.',
+    },
+  });
+  const strictDefault = await send(lead, 'PUT', '/supportGithub', {
+    defaultRepo: 'strict/app',
+  });
+  expect(strictDefault.body.error).toMatchObject({
+    reason: 'GITHUB_REPO_FORBIDDEN',
+    metadata: { repo: 'strict/app' },
+  });
+  expect(strictDefault.body.error.fieldViolations[0].field).toBe('defaultRepo');
   // A refused save keeps what was there.
   expect(
     (await send(lead, 'GET', '/supportGithub')).body.data.agentRepos,

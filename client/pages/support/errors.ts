@@ -14,6 +14,8 @@ interface ErrorBody {
       readonly number?: unknown;
       /** The repository a platform had none of (`GITHUB_AGENT_REPO_NOT_FOUND`). */
       readonly repo?: unknown;
+      /** What the platform said of a refusal (`GITHUB_REPO_FORBIDDEN`, `GITHUB_AGENT_REPO_FORBIDDEN`). */
+      readonly detail?: unknown;
     };
     readonly fieldViolations?: readonly {
       readonly field?: string;
@@ -42,6 +44,12 @@ export function reasonOf(error: unknown): string | undefined {
 export function refusedRepo(error: unknown): string {
   const repo = body(error)?.error?.metadata?.repo;
   return typeof repo === 'string' ? repo : '';
+}
+
+/** What the platform itself said of a refusal (`metadata.detail`), such as GitHub's rule on a token; empty when nothing. */
+export function refusalDetail(error: unknown): string {
+  const detail = body(error)?.error?.metadata?.detail;
+  return typeof detail === 'string' ? detail : '';
 }
 
 /** The fields an INVALID_INPUT (or a business field error) names, in the order the server listed them. */

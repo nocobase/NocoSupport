@@ -15,7 +15,9 @@ import { z } from 'zod';
 
 import { supportGithubToken } from '../../providers/support-github.js';
 import {
+  GITHUB_FORBIDDEN,
   GITHUB_NOT_FOUND,
+  GITHUB_RATE_LIMITED,
   GITHUB_UNREACHABLE,
   GithubApiError,
   isGithubRepo,
@@ -249,6 +251,54 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       fieldViolations: [{ field: 'defaultRepo', description: message }],
     });
 
+  /**
+   * Why GitHub would not give a repository checked on saving, under the field it was chosen in: it has none the token
+   * can see (`…_NOT_FOUND`, GitHub answering a private one it hides as it answers one that does not exist), it refused
+   * the token there (`…_FORBIDDEN`, with GitHub's words in `metadata.detail`, such as an organization's rule on personal
+   * tokens), or it asked to wait (`GITHUB_RATE_LIMITED`). An unreachable GitHub is not the repository's doing.
+   */
+  const repoProblem = (
+    error: unknown,
+    field: 'defaultRepo' | 'agentRepos',
+    repo: string,
+  ): unknown => {
+    if (!(error instanceof GithubApiError) || error.code === GITHUB_UNREACHABLE)
+      return githubApiError(error);
+    const prefix =
+      field === 'defaultRepo' ? 'GITHUB_REPO' : 'GITHUB_AGENT_REPO';
+    const refusal = (
+      reason: string,
+      message: string,
+      metadata: Record<string, string> = {},
+      status: 'INVALID_ARGUMENT' | 'RESOURCE_EXHAUSTED' = 'INVALID_ARGUMENT',
+    ) =>
+      new ApiError({
+        status,
+        reason,
+        domain: SUPPORT_DOMAIN,
+        message,
+        metadata: { repo, ...metadata },
+        fieldViolations: [{ field, description: message }],
+      });
+    if (error.code === GITHUB_RATE_LIMITED)
+      return refusal(
+        'GITHUB_RATE_LIMITED',
+        'GitHub asked to wait before it is asked again.',
+        {},
+        'RESOURCE_EXHAUSTED',
+      );
+    if (error.code === GITHUB_FORBIDDEN)
+      return refusal(
+        `${prefix}_FORBIDDEN`,
+        `GitHub refused this token on ${repo}.`,
+        error.detail ? { detail: error.detail } : {},
+      );
+    return refusal(
+      `${prefix}_NOT_FOUND`,
+      `GitHub has no repository ${repo} that this token can see.`,
+    );
+  };
+
   routes.put(
     '/supportGithub',
     authenticate,
@@ -265,7 +315,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'GitHub refused the token (`GITHUB_CREDENTIALS_REFUSED`), has no default repository the token can reach (`GITHUB_REPO_NOT_FOUND`) or one with issues turned off (`GITHUB_REPO_NO_ISSUES`), has no agent-readable repository the token can reach (`GITHUB_AGENT_REPO_NOT_FOUND`, with the repository in `metadata.repo`), the application has no master keys (`GITHUB_SECRETS_NOT_CONFIGURED`), or GitHub could not be reached (`GITHUB_UNREACHABLE`).',
+          'GitHub refused the token (`GITHUB_CREDENTIALS_REFUSED`), has no default repository the token can see (`GITHUB_REPO_NOT_FOUND`), refuses the token there (`GITHUB_REPO_FORBIDDEN`, with what GitHub said in `metadata.detail`) or has issues turned off there (`GITHUB_REPO_NO_ISSUES`), has no agent-readable repository the token can see (`GITHUB_AGENT_REPO_NOT_FOUND`) or refuses the token there (`GITHUB_AGENT_REPO_FORBIDDEN`), each with the repository in `metadata.repo`, asks to wait (`GITHUB_RATE_LIMITED`), the application has no master keys (`GITHUB_SECRETS_NOT_CONFIGURED`), or GitHub could not be reached (`GITHUB_UNREACHABLE`).',
         ),
       },
     }),
@@ -316,15 +366,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         try {
           found = await service.gatewayFor(token).repository(defaultRepo);
         } catch (error) {
-          if (
-            error instanceof GithubApiError &&
-            error.code !== GITHUB_UNREACHABLE
-          )
-            throw repoRefusal(
-              'GITHUB_REPO_NOT_FOUND',
-              'GitHub has no such repository that this token can reach.',
-            );
-          throw githubApiError(error);
+          throw repoProblem(error, 'defaultRepo', defaultRepo);
         }
         if (!found.hasIssues)
           throw repoRefusal(
@@ -344,25 +386,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
           ({ fullName } = await gateway.repository(repo));
           contents = await gateway.readsContents(fullName);
         } catch (error) {
-          if (
-            error instanceof GithubApiError &&
-            error.code !== GITHUB_UNREACHABLE
-          )
-            throw new ApiError({
-              status: 'INVALID_ARGUMENT',
-              reason: 'GITHUB_AGENT_REPO_NOT_FOUND',
-              domain: SUPPORT_DOMAIN,
-              message: `GitHub has no repository ${repo} that this token can reach.`,
-              metadata: { repo },
-              fieldViolations: [
-                {
-                  field: 'agentRepos',
-                  description:
-                    'GitHub has no such repository that this token can reach.',
-                },
-              ],
-            });
-          throw githubApiError(error);
+          throw repoProblem(error, 'agentRepos', repo);
         }
         if (
           !agentRepos.some(

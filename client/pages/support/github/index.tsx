@@ -22,13 +22,20 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { DeleteDialog } from '../delete-dialog.js';
-import { reasonOf, refusedRepo, statusOf, violatedFields } from '../errors.js';
+import {
+  reasonOf,
+  refusalDetail,
+  refusedRepo,
+  statusOf,
+  violatedFields,
+} from '../errors.js';
 import {
   type GithubRepository,
   useRememberedRepositories,
 } from './remembered-repositories.js';
 import { RepoField } from './repo-field.js';
-import { type AgentRepo, AgentReposField } from './agent-repos-field.js';
+import { AgentReposField } from './agent-repos-field.js';
+import { type AgentRepo, withTyped } from './agent-repos.js';
 import { useScrollToHash } from '../connections/use-scroll-to-hash.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -127,6 +134,7 @@ function AppForm({
   const [agentRepos, setAgentRepos] = useState<readonly AgentRepo[]>(
     app.agentRepos ?? [],
   );
+  const [addingRepo, setAddingRepo] = useState('');
   const [disconnecting, setDisconnecting] = useState(false);
   const repoOptions = useRepoOptions(token.trim(), editable && app.configured);
   const [errors, setErrors] = useState<{
@@ -136,6 +144,13 @@ function AppForm({
     root?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+  // A refusal with what GitHub itself said, such as an organization's rule on personal tokens, which says what to do.
+  const withGithubWords = (message: string, failure: unknown): string => {
+    const detail = refusalDetail(failure);
+    return detail
+      ? `${message} ${t('github.githubSaid', { detail })}`
+      : message;
+  };
 
   async function save(): Promise<void> {
     if (!token && !app.configured) {
@@ -151,13 +166,16 @@ function AppForm({
         json: {
           ...(token ? { token } : {}),
           defaultRepo: defaultRepo.trim() || null,
-          agentRepos: agentRepos.map((repo) => repo.fullName),
+          agentRepos: withTyped(agentRepos, addingRepo).map(
+            (repo) => repo.fullName,
+          ),
         },
       });
       setToken('');
       // As GitHub spells it, which may differ from what was typed.
       setDefaultRepo(saved.data.defaultRepo ?? '');
       setAgentRepos(saved.data.agentRepos ?? []);
+      setAddingRepo('');
       toaster.show({ type: 'success', title: t('github.saved') });
       onSaved();
     } catch (failure: unknown) {
@@ -167,6 +185,10 @@ function AppForm({
       // What is wrong with the default repository, under it.
       else if (reason === 'GITHUB_REPO_NOT_FOUND')
         setErrors({ repo: t('github.repoNotFound') });
+      else if (reason === 'GITHUB_REPO_FORBIDDEN')
+        setErrors({
+          repo: withGithubWords(t('github.repoForbidden'), failure),
+        });
       else if (reason === 'GITHUB_REPO_NO_ISSUES')
         setErrors({ repo: t('github.repoNoIssues') });
       else if (reason === 'GITHUB_AGENT_REPO_NOT_FOUND')
@@ -175,6 +197,16 @@ function AppForm({
             name: refusedRepo(failure),
           }),
         });
+      else if (reason === 'GITHUB_AGENT_REPO_FORBIDDEN')
+        setErrors({
+          agentRepos: withGithubWords(
+            t('github.agentRepoForbidden', { name: refusedRepo(failure) }),
+            failure,
+          ),
+        });
+      // GitHub asks to wait: nothing is wrong with what was chosen.
+      else if (reason === 'GITHUB_RATE_LIMITED')
+        setErrors({ root: t('github.rateLimited') });
       else if (violatedFields(failure).includes('agentRepos'))
         setErrors({ agentRepos: t('github.repoInvalid') });
       else if (violatedFields(failure).includes('defaultRepo'))
@@ -301,6 +333,11 @@ function AppForm({
                 invalid={Boolean(errors.agentRepos)}
                 value={agentRepos}
                 options={repoOptions}
+                adding={addingRepo}
+                onAddingChange={(value) => {
+                  setAddingRepo(value);
+                  if (errors.agentRepos) setErrors({});
+                }}
                 onChange={(value) => {
                   setAgentRepos(value);
                   if (errors.agentRepos) setErrors({});

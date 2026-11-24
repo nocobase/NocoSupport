@@ -6,19 +6,9 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 
 import type { GithubRepository } from './remembered-repositories.js';
+import type { AgentRepo } from './agent-repos.js';
 import { RepoField } from './repo-field.js';
-
-/** A repository the agents may read, as saved: whether the token read its contents then. Unsaved ones say nothing yet. */
-export interface AgentRepo {
-  readonly fullName: string;
-  readonly contents?: boolean;
-}
-
-/** As the server keeps them. */
-export const MOST_AGENT_REPOS = 10;
-
-const isRepo = (value: string): boolean =>
-  /^[\w.-]+\/[\w.-]+$/u.test(value.trim());
+import { isRepo, MOST_AGENT_REPOS } from './agent-repos.js';
 
 /**
  * The repositories the assistant and investigations may read on GitHub, chosen apart from the default repository: a
@@ -32,6 +22,8 @@ export function AgentReposField({
   disabled,
   invalid,
   options,
+  adding,
+  onAddingChange: setAdding,
 }: {
   readonly id: string;
   readonly value: readonly AgentRepo[];
@@ -39,9 +31,11 @@ export function AgentReposField({
   readonly disabled?: boolean;
   readonly invalid?: boolean;
   readonly options: readonly GithubRepository[];
+  /** What is typed in the field and not yet added; the form keeps it, so saving adds it too (`withTyped`). */
+  readonly adding: string;
+  readonly onAddingChange: (value: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [adding, setAdding] = useState('');
   // A fresh field after each addition, so its list does not open again on the emptied name.
   const [round, setRound] = useState(0);
   const full = value.length >= MOST_AGENT_REPOS;

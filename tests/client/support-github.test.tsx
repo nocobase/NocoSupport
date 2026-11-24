@@ -108,6 +108,33 @@ it('says under the default repository when GitHub has no such repository', async
   expect(screen.queryByText(copy.repoNotFound)).toBeNull();
 });
 
+it('says when GitHub keeps the token out of a repository, in its own words, apart from one it has not got', async () => {
+  const detail =
+    'The noco organization forbids access via a fine-grained personal access token.';
+  settings(manager, connected, () =>
+    apiError(400, 'GITHUB_AGENT_REPO_FORBIDDEN', {
+      metadata: { repo: 'noco/web', detail },
+    }),
+  );
+  await userEvent.type(
+    await screen.findByLabelText(copy.agentRepos),
+    'noco/web',
+  );
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('button', { name: copy.save }));
+  expect(
+    await screen.findByText(
+      `${copy.agentRepoForbidden.replace('{{name}}', 'noco/web')} ${copy.githubSaid.replace('{{detail}}', detail)}`,
+    ),
+  ).toBeInTheDocument();
+});
+
+it('says GitHub asks to wait, apart from anything chosen', async () => {
+  settings(manager, connected, () => apiError(429, 'GITHUB_RATE_LIMITED'));
+  await userEvent.click(await screen.findByRole('button', { name: copy.save }));
+  expect(await screen.findByText(copy.rateLimited)).toBeInTheDocument();
+});
+
 it('picks the default repository from those the token reaches, or takes one typed, saying when it is not among them', async () => {
   settings(manager, connected);
   const repo = await screen.findByLabelText(copy.defaultRepo);
@@ -183,6 +210,18 @@ it('lists the repositories the agents may read apart from the default one, says 
       expect.objectContaining({
         method: 'PUT',
         json: { defaultRepo: 'noco/app', agentRepos: ['noco/app'] },
+      }),
+    ),
+  );
+  // A repository typed and not added is saved with the others.
+  await userEvent.type(screen.getByLabelText(copy.agentRepos), 'noco/web');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('button', { name: copy.save }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PUT',
+        json: { defaultRepo: 'noco/app', agentRepos: ['noco/app', 'noco/web'] },
       }),
     ),
   );

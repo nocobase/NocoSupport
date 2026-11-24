@@ -402,6 +402,9 @@ const zhCN: AppResource = {
     repoNotFound:
       'GitHub 上找不到这个仓库，或令牌访问不到它。请检查拼写和令牌的仓库权限。',
     repoNoIssues: '这个仓库在 GitHub 上关闭了 Issue 功能。',
+    repoForbidden: 'GitHub 不让这个令牌访问这个仓库。',
+    githubSaid: 'GitHub 的原话：{{detail}}',
+    rateLimited: 'GitHub 暂时限制了请求，请稍后再保存。',
     pickRepo: '选择仓库',
     repoUnlisted:
       '不在令牌授权的仓库里：可以跟随它的 Issue，但新建 Issue 可能会被拒绝。',
@@ -411,7 +414,9 @@ const zhCN: AppResource = {
     agentReposFull: '最多 {{count}} 个仓库。',
     agentRepoAdd: '添加',
     agentRepoRemove: '移除 {{name}}',
-    agentRepoNotFound: 'GitHub 上没有仓库 {{name}}，或令牌访问不到。',
+    agentRepoNotFound:
+      'GitHub 上没有仓库 {{name}}，或它是令牌看不到的私有仓库。',
+    agentRepoForbidden: 'GitHub 不让这个令牌访问 {{name}}。',
     agentRepoNoContents: '读不了内容',
     agentRepoNoContentsHint:
       '令牌读不了这个仓库的内容：发布、提交和代码都查不到，Issue 和 PR 仍可以查。细粒度令牌请加 Contents 只读权限。',
