@@ -140,6 +140,7 @@ const run = {
   status: 'succeeded',
   ticket: { id: 't-9', number: 9, title: 'CSV headers garbled' },
   authorizedBy: person,
+  trigger: 'ticketCreated',
   skillVersion: 'v9',
   failureCode: null,
   result: { groups: [], proposed: 0, doubted: 1, left: true },
@@ -205,11 +206,13 @@ function resultsApi() {
           data: [{ ...run, capability: query.capability }],
           meta: { total: 1 },
         };
-      // Only the runs something was taken back of, when asked for those.
-      const shown =
-        query.changed === 'true'
-          ? triageRuns.filter((one) => one.changed.length)
-          : triageRuns;
+      // Only the runs something was taken back of, or nothing was, or of one status, when asked for those.
+      const shown = triageRuns.filter(
+        (one) =>
+          (query.changed !== 'true' || one.changed.length) &&
+          (query.changed !== 'false' || !one.changed.length) &&
+          (!query.status || one.status === query.status),
+      );
       return { data: shown, meta: { total: shown.length } };
     }
     if (path === 'supportAgentAnswers') {
@@ -273,19 +276,24 @@ it('takes the look for the same problem apart: its figures, its groups with who 
       name: copy.capabilities.similar.title,
     }),
   ).toBeTruthy();
-  // The same sentences as the capability's card: the one row this page is about, with what the look doubted under it.
+  // The one figure this page is about, as a card: its rate large, the counts it is made of under it, and under
+  // those what the look doubted.
+  await screen.findByText('4 grouped, 3 kept, 1 marked not the same problem');
   expect(
-    await screen.findByText(
-      '75% kept · 4 grouped, 3 kept, 1 marked not the same problem',
-      { exact: false },
+    [...document.querySelectorAll('[data-acceptance-card]')].map((card) =>
+      [...card.querySelectorAll('dt, dd span:not(:has(span))')].map(
+        (one) => one.textContent,
+      ),
     ),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(
+  ).toEqual([
+    [
+      enUS.agentSettings.actions.linkTask,
+      '75%',
+      enUS.agentSettings.facts.labels.acceptance,
+      '4 grouped, 3 kept, 1 marked not the same problem',
       '6 more it was not sure of: 3 the same problem, 1 not, 2 not answered',
-    ),
-  ).toBeTruthy();
-  expect(screen.queryByText(enUS.agentSettings.actions.addTag)).toBeNull();
+    ],
+  ]);
 
   // The groups first: every ticket, a link to it, and who said so where a person did.
   const tabs = within(
@@ -422,9 +430,38 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
       name: copy.capabilities.triage.title,
     }),
   ).toBeTruthy();
+  // Its figures are cards side by side: the two counted together, then what it kept of the tags it added, and of
+  // the priorities it set, the last with nothing set yet, which it says rather than 0%.
+  await screen.findAllByText('4 set, 3 kept, 1 changed by a person');
   expect(
-    await screen.findByText('75% kept · 4 set, 3 kept, 1 changed by a person'),
-  ).toBeTruthy();
+    [...document.querySelectorAll('[data-acceptance-card]')].map((card) =>
+      [...card.querySelectorAll('dt, dd span:not(:has(span))')].map(
+        (one) => one.textContent,
+      ),
+    ),
+  ).toEqual([
+    // Before the two, the two counted together: the rate the capability's card in Agent settings says.
+    [
+      enUS.agentSettings.overall,
+      '75%',
+      enUS.agentSettings.facts.labels.acceptance,
+      '4 set, 3 kept, 1 changed by a person',
+    ],
+    [
+      enUS.agentSettings.actions.addTag,
+      '75%',
+      enUS.agentSettings.facts.labels.acceptance,
+      '4 set, 3 kept, 1 changed by a person',
+    ],
+    [enUS.agentSettings.actions.setPriority, enUS.agentSettings.noDecisions],
+  ]);
+  // A rate is coloured by how much held, so a card is read before its number is: three of four is a good part,
+  // not most.
+  expect(
+    [...document.querySelectorAll('[data-rate-tone]')].map(
+      (rate) => (rate as HTMLElement).dataset.rateTone,
+    ),
+  ).toEqual(['fair', 'fair']);
   // No button to read again: the page reads again when it is come back to. (Its way back beside the title needs
   // the application's routes to know where back is, which this harness does not mount.)
   expect(
@@ -436,6 +473,19 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
   expect(screen.getByText('Cannot export')).toBeTruthy();
   expect(asked(api, 'supportAgentRuns', { capability: 'triage' })).toBe(true);
   expect(asked(api, 'supportAgentRuns', { changed: 'true' })).toBe(false);
+  // Narrowed by nothing until asked: every status. What narrows it is the lists' Filters menu, at the end of the
+  // line the list is named on, with no filter applied on it yet.
+  expect(
+    api.mock.calls.some(
+      ([call]) =>
+        call.path === 'supportAgentRuns' &&
+        'status' in ((call.query ?? {}) as Record<string, unknown>),
+    ),
+  ).toBe(false);
+  expect(
+    screen.getByRole('button', { name: enUS.listToolbar.filters }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
   // Every run here is triage's, so the column that names a run's capability elsewhere says what differs between
   // them: the version of the skill each worked by.
   expect(
@@ -448,51 +498,106 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
   ).toBeNull();
   expect(screen.getAllByText('v9').length).toBe(2);
   expect(screen.queryByText(enUS.agentRuns.capabilities.triage)).toBeNull();
-  // What a person took back is said on the run that set it: the tag and the priority, who changed each and when,
-  // and the way to how the run went. What was set as it stayed says nothing there.
-  expect(screen.getByRole('columnheader', { name: copy.changed })).toBeTruthy();
+  // The list is named where another page has its tabs.
+  expect(screen.getByRole('heading', { name: copy.tabs.runs })).toBeTruthy();
+  // What came of a run is what it set, the priority on a line over the tags, without the sentence of why: that
+  // is in the run's process. A ticket's title keeps to two lines, with no tooltip repeating it.
+  expect(screen.queryByText('Mentions an invoice.')).toBeNull();
+  expect(screen.getByText('Invoice total is wrong').closest('a')!.title).toBe(
+    '',
+  );
+  // What a person took back is said where the run set it, with no column of its own: the priority and the tag
+  // struck through in their places, and under them one line of who changed them and when, the latest, with no link.
   const changed = document.querySelector('[data-run-changed="run-4"]');
   if (!(changed instanceof HTMLElement)) throw new Error('run-4');
-  expect(within(changed).getByText('Billing')).toBeTruthy();
+  expect(changed.dataset.runOutcome).toBe('run-4');
   expect(
-    within(changed).getAllByText(new RegExp(person.name, 'u')).length,
-  ).toBe(2);
+    [...changed.querySelectorAll('[data-taken-back]')].map(
+      (one) => one.textContent,
+    ),
+  ).toEqual([enUS.services.priority.urgent, 'Billing']);
   expect(
-    within(changed)
-      .getByRole('link', { name: copy.process })
-      .getAttribute('href'),
-  ).toContain('/tickets/everything/t-4/agent-runs/run-4');
+    within(changed).getAllByText(
+      new RegExp(`^Changed by ${person.name} · `, 'u'),
+    ).length,
+  ).toBe(1);
+  expect(within(changed).queryByRole('link')).toBeNull();
+  // A run nothing was taken back of strikes nothing through.
   expect(document.querySelector('[data-run-changed="run-5"]')).toBeNull();
+  expect(
+    document
+      .querySelector('[data-run-outcome="run-5"]')!
+      .querySelector('[data-taken-back]'),
+  ).toBeNull();
   // The list no longer reads what people changed by itself.
   expect(asked(api, 'supportAgentAnswers')).toBe(false);
 
-  // Narrowed to the runs something was taken back of: where triage was wrong.
-  await user.click(screen.getByRole('switch', { name: copy.onlyChanged }));
-  await waitFor(() =>
-    expect(
-      asked(api, 'supportAgentRuns', { capability: 'triage', changed: 'true' }),
-    ).toBe(true),
-  );
-  await waitFor(() => expect(screen.queryByText('Cannot export')).toBeNull());
-  expect(screen.getByText('Invoice total is wrong')).toBeTruthy();
   cleanup();
 
-  // The address keeps it, so it is what a link or Back returns to.
-  const direct = resultsApi();
-  render(direct, '/agent-settings/results/triage?changed=1');
+  // Narrowed to the runs something was taken back of, where triage was wrong: the address keeps it, so it is what
+  // a link or Back returns to, and the filter in force is a chip over the list.
+  const narrowed = resultsApi();
+  render(narrowed, '/agent-settings/results/triage?changed=1');
   await waitFor(() =>
     expect(
-      asked(direct, 'supportAgentRuns', {
+      asked(narrowed, 'supportAgentRuns', {
         capability: 'triage',
         changed: 'true',
       }),
     ).toBe(true),
   );
-  expect(
-    (
-      await screen.findByRole('switch', { name: copy.onlyChanged })
-    ).getAttribute('aria-checked'),
-  ).toBe('true');
+  expect(await screen.findByText('Invoice total is wrong')).toBeTruthy();
+  expect(screen.queryByText('Cannot export')).toBeNull();
+  expect(screen.getByText(copy.changedYes)).toBeTruthy();
+  // Taking the chip off reads every run again.
+  await user.click(
+    screen.getByRole('button', {
+      name: enUS.listToolbar.removeFilter.replace(
+        '{{name}}',
+        copy.changedFilter,
+      ),
+    }),
+  );
+  expect(await screen.findByText('Cannot export')).toBeTruthy();
+  expect(screen.queryByText(copy.changedYes)).toBeNull();
+  cleanup();
+
+  // The other value keeps the runs nothing was changed of.
+  const untouched = resultsApi();
+  render(untouched, '/agent-settings/results/triage?changed=0');
+  await waitFor(() =>
+    expect(
+      asked(untouched, 'supportAgentRuns', {
+        capability: 'triage',
+        changed: 'false',
+      }),
+    ).toBe(true),
+  );
+  expect(await screen.findByText('Cannot export')).toBeTruthy();
+  expect(screen.queryByText('Invoice total is wrong')).toBeNull();
+  expect(screen.getByText(copy.changedNo)).toBeTruthy();
+  cleanup();
+
+  // With it the status the runs are narrowed to, here one no run has, which the list says rather than that
+  // triage has not run. Both are chips.
+  const direct = resultsApi();
+  render(direct, '/agent-settings/results/triage?changed=1&status=failed');
+  await waitFor(() =>
+    expect(
+      asked(direct, 'supportAgentRuns', {
+        capability: 'triage',
+        changed: 'true',
+        status: 'failed',
+      }),
+    ).toBe(true),
+  );
+  expect(await screen.findByText(copy.empty.filtered)).toBeTruthy();
+  for (const name of [enUS.agentRuns.status, copy.changedFilter])
+    expect(
+      screen.getByRole('button', {
+        name: enUS.listToolbar.removeFilter.replace('{{name}}', name),
+      }),
+    ).toBeTruthy();
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {

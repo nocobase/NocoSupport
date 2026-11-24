@@ -1,20 +1,38 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import type { ReactElement } from 'react';
 
-import type { ActionStats } from './results-types.js';
+import { type ActionStats, acceptanceOf } from './results-types.js';
+
+/**
+ * A rate's colour, so a card is read before its number is: most of it held, a good part did not, or less than half
+ * did. The bars are the page's own, for reading at a glance, and gate nothing.
+ */
+const RATE_TONES = {
+  good: 'text-(--status-success)',
+  fair: 'text-(--status-warning)',
+  poor: 'text-destructive',
+} as const;
+const rateTone = (held: number, total: number): keyof typeof RATE_TONES => {
+  const percent = Math.round((held / total) * 100);
+  return percent >= 80 ? 'good' : percent >= 50 ? 'fair' : 'poor';
+};
 
 /** What triage sets on a ticket without asking: judged by how much of it stays, not by who accepted it. */
 const SET_DIRECTLY: ReadonlySet<string> = new Set(['addTag', 'setPriority']);
 
 /**
- * How one action did, in words: the sentence at the head of the
- * page that lists what the figure is made of.
+ * How one action did, as a card at the head of the page that lists what the figure is made of: the action's name,
+ * its rate large, named Acceptance as the row of its capability's card is that led here (what triage set and what
+ * the look grouped stand until a person takes them back, and are counted accepted while they stand), and under it
+ * the counts the rate is made of. Two actions of one
+ * capability are two cards side by side.
  *
- * The look for the same problem is one row of two figures: what it grouped, and under it what it was not sure of
+ * The look for the same problem is one card of two figures: what it grouped, and under it what it was not sure of
  * (`doubts`, the `maybeSame` row) by how people answered. They are one piece of work, and the second says how much
  * the first, which counts only what the look was sure of, leaves out.
  */
-export function AcceptanceFigure({
+export function AcceptanceCard({
   row,
   doubts,
 }: {
@@ -22,70 +40,137 @@ export function AcceptanceFigure({
   readonly doubts?: ActionStats;
 }): ReactElement {
   const { t } = useTranslation();
+  const { total, held } = acceptanceOf(row);
   const doubted = doubts
     ? doubts.accepted + doubts.rejected + doubts.pending
     : 0;
-  const decided = row.accepted + row.edited + row.rejected;
-  // Triage sets a tag or a priority itself, so nobody accepts one: what tells how it did is how much of what it
-  // set a person left alone. A row a person took back is `rejected`; the rest still stand (`sent`, or accepted from
-  // when triage only proposed).
-  const set = decided + row.sent;
-  const kept = set - row.rejected;
   return (
-    <>
-      {SET_DIRECTLY.has(row.action) ? (
-        set ? (
-          `${t('agentSettings.keptRate', {
-            percent: Math.round((kept / set) * 100),
-          })} · ${t('agentSettings.kept', {
-            set,
-            kept,
-            changed: row.rejected,
-          })}`
-        ) : (
-          t('agentSettings.noDecisions')
-        )
-      ) : row.action === 'linkTask' ? (
-        // What the look for the same problem judged holds until a person takes its ticket out, as what
-        // triage set does: nobody accepts one by a click, and none waits to be accepted.
-        decided ? (
-          `${t('agentSettings.groupedRate', {
-            percent: Math.round((row.accepted / decided) * 100),
-          })} · ${t('agentSettings.grouped', {
-            total: decided,
-            held: row.accepted,
-            rejected: row.rejected,
-          })}`
+    <div
+      data-acceptance-card={row.action}
+      className='flex flex-col gap-1.5 rounded-lg border bg-card px-4 py-3.5'
+    >
+      <dt className='text-sm text-muted-foreground'>
+        {t(`agentSettings.actions.${row.action}`)}
+      </dt>
+      <dd className='flex flex-col gap-1.5'>
+        {total ? (
+          <>
+            <span className='flex items-baseline gap-2'>
+              <span
+                data-rate-tone={rateTone(held, total)}
+                className={cn(
+                  'text-2xl leading-none font-semibold tabular-nums',
+                  RATE_TONES[rateTone(held, total)],
+                )}
+              >
+                {Math.round((held / total) * 100)}%
+              </span>
+              <span className='text-sm text-muted-foreground'>
+                {t('agentSettings.facts.labels.acceptance')}
+              </span>
+            </span>
+            <span className='text-xs text-muted-foreground tabular-nums'>
+              {SET_DIRECTLY.has(row.action)
+                ? t('agentSettings.kept', {
+                    set: total,
+                    kept: held,
+                    changed: row.rejected,
+                  })
+                : row.action === 'linkTask'
+                  ? t('agentSettings.grouped', {
+                      total,
+                      held,
+                      rejected: row.rejected,
+                    })
+                  : t('agentSettings.decided', {
+                      accepted: row.accepted,
+                      edited: row.edited,
+                      rejected: row.rejected,
+                    })}
+            </span>
+          </>
         ) : doubted ? null : (
-          t('agentSettings.noDecisions')
-        )
-      ) : (
-        <>
-          {decided
-            ? `${Math.round((row.accepted / decided) * 100)}% · ${t(
-                'agentSettings.decided',
-                {
-                  accepted: row.accepted,
-                  edited: row.edited,
-                  rejected: row.rejected,
-                },
-              )}`
-            : t('agentSettings.noDecisions')}
-          {row.sent
-            ? ` · ${t('agentSettings.sent', { count: row.sent })}`
-            : null}
-        </>
-      )}
-      {doubts && doubted ? (
-        <span className='block text-xs'>
-          {t('agentSettings.doubts', {
-            count: doubted,
-            same: doubts.accepted,
-            apart: doubts.rejected,
-            pending: doubts.pending,
-          })}
-        </span>
-      ) : null}
-    </>
+          // Nothing set yet says so, rather than 0%.
+          <span className='text-sm text-muted-foreground'>
+            {t('agentSettings.noDecisions')}
+          </span>
+        )}
+        {doubts && doubted ? (
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {t('agentSettings.doubts', {
+              count: doubted,
+              same: doubts.accepted,
+              apart: doubts.rejected,
+              pending: doubts.pending,
+            })}
+          </span>
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * A capability's figures counted together, as the first card where it has more than one: the rate its card in Agent
+ * settings says, here beside the figures it is made of, so that 75% and 0% are seen to make 60% by their counts
+ * and not by their average.
+ */
+export function OverallCard({
+  rows,
+}: {
+  readonly rows: readonly ActionStats[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const figures = rows.map((row) => acceptanceOf(row));
+  const total = figures.reduce((sum, one) => sum + one.total, 0);
+  const held = figures.reduce((sum, one) => sum + one.held, 0);
+  const count = (key: 'accepted' | 'edited' | 'rejected') =>
+    rows.reduce((sum, row) => sum + row[key], 0);
+  return (
+    <div
+      data-acceptance-card='overall'
+      className='flex flex-col gap-1.5 rounded-lg border bg-card px-4 py-3.5'
+    >
+      <dt className='text-sm text-muted-foreground'>
+        {t('agentSettings.overall')}
+      </dt>
+      <dd className='flex flex-col gap-1.5'>
+        {total ? (
+          <>
+            <span className='flex items-baseline gap-2'>
+              <span
+                data-rate-tone={rateTone(held, total)}
+                className={cn(
+                  'text-2xl leading-none font-semibold tabular-nums',
+                  RATE_TONES[rateTone(held, total)],
+                )}
+              >
+                {Math.round((held / total) * 100)}%
+              </span>
+              <span className='text-sm text-muted-foreground'>
+                {t('agentSettings.facts.labels.acceptance')}
+              </span>
+            </span>
+            <span className='text-xs text-muted-foreground tabular-nums'>
+              {rows.every((row) => SET_DIRECTLY.has(row.action))
+                ? t('agentSettings.kept', {
+                    set: total,
+                    kept: held,
+                    changed: count('rejected'),
+                  })
+                : t('agentSettings.decided', {
+                    accepted: count('accepted'),
+                    edited: count('edited'),
+                    rejected: count('rejected'),
+                  })}
+            </span>
+          </>
+        ) : (
+          <span className='text-sm text-muted-foreground'>
+            {t('agentSettings.noDecisions')}
+          </span>
+        )}
+      </dd>
+    </div>
   );
 }

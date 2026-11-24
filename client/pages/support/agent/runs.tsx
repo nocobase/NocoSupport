@@ -1,7 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
+import { cn } from 'cn';
 import { RefreshCwIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
 import { DataTable } from '#components/data-table';
@@ -13,13 +14,14 @@ import { useListData } from '#hooks/use-list-data';
 
 import { PriorityBadge, TagBadge } from '../badges.js';
 import { LoadError } from '../load-error.js';
+import type { RunStatus } from './results-types.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { TagRef } from '../tickets/types.js';
 import type { Priority } from '../values.js';
 import { useLanguageName } from '../languages.js';
 
-type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+type Status = RunStatus;
 
 /** One run as `GET /supportAgentRuns` answers it. */
 export interface AgentRun {
@@ -43,6 +45,8 @@ export interface AgentRun {
     readonly title: string;
   } | null;
   readonly authorizedBy: { readonly name: string } | null;
+  /** What started it: `person` when someone asked for it, anything else when it ran by itself. */
+  readonly trigger: string | null;
   /** `v<n>`: the skill library's version it followed; else the shipped file's hash. */
   readonly skillVersion: string | null;
   readonly failureCode: string | null;
@@ -115,9 +119,20 @@ const TONES: Readonly<
   skipped: 'neutral',
 };
 
-/** What came of a run: what it found, or why it found nothing. */
-function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
+/**
+ * What came of a run: what it found, or why it found nothing. `brief` is triage's own page, where the rows are read
+ * down for what was set and what was changed of it: it leaves out the sentence of why triage set what it set, which
+ * is in the run's process, and marks what a person took back.
+ */
+function Outcome({
+  run,
+  brief = false,
+}: {
+  readonly run: AgentRun;
+  readonly brief?: boolean;
+}): ReactElement | null {
   const { t } = useTranslation();
+  const format = useTicketFormat();
   const languageName = useLanguageName();
   if (run.result && 'language' in run.result)
     return (
@@ -212,25 +227,79 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
         {run.result.held ? ` · ${t(`agentRuns.held.${run.result.held}`)}` : ''}
       </p>
     );
-  if (run.result?.priority)
+  if (run.result?.priority) {
+    // On triage's own page, what a person took back of what the run set is said where it was set: the priority or
+    // the tag struck through in its place, and under the two lines one line of who changed it and when. It had a
+    // column of its own beside this one, which said the same thing twice.
+    const back = brief ? run.changed : [];
+    const gone = new Set(back.flatMap((one) => one.tag?.id ?? []));
+    const tags = run.result.tags ?? [];
+    // A tag taken back that the run's result no longer lists, deleted since or not: still one it set.
+    const unlisted = back.filter(
+      (one) =>
+        !one.priority &&
+        !(one.tag && tags.some((tag) => tag.id === one.tag?.id)),
+    );
+    const names = [
+      ...new Set(back.flatMap((one) => one.decidedBy?.name ?? [])),
+    ];
+    const latest = back
+      .flatMap((one) => one.decidedAt ?? [])
+      .sort()
+      .at(-1);
     return (
-      // Wide enough for its one sentence to read as a sentence: the table scrolls before it squeezes this.
-      <div className='flex w-72 flex-col gap-1'>
-        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+      // The priority on a line of its own over the tags: two things set, read apart, at one size (a tag drawn at
+      // the words' size, where its own is a label's) and with no names before them, which took the cell's room from
+      // the tags. With its sentence the cell is wide enough for it to read as one: the table scrolls before it
+      // squeezes this.
+      <div
+        data-run-outcome={run.id}
+        data-run-changed={back.length ? run.id : undefined}
+        className={cn(
+          'flex flex-col items-start gap-1',
+          brief ? 'min-w-44' : 'w-72',
+        )}
+      >
+        <TakenBack struck={back.some((one) => one.priority)}>
           <PriorityBadge priority={run.result.priority} />
-          {run.result.tags?.length ? (
-            run.result.tags.map((tag) => <TagBadge key={tag.id} tag={tag} />)
-          ) : (
-            <span className='text-xs text-muted-foreground'>
+        </TakenBack>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-normal'>
+          {tags.map((tag) => (
+            <TakenBack key={tag.id} struck={gone.has(tag.id)}>
+              <TagBadge tag={tag} inline />
+            </TakenBack>
+          ))}
+          {unlisted.map((one) => (
+            <TakenBack key={one.id} struck>
+              {one.tag ? (
+                <TagBadge tag={one.tag} inline />
+              ) : (
+                <span>{t('agentRuns.tagGone')}</span>
+              )}
+            </TakenBack>
+          ))}
+          {tags.length || unlisted.length ? null : (
+            <span className='text-muted-foreground'>
               {t('agentRuns.noTags')}
             </span>
           )}
         </div>
-        <p className='text-xs whitespace-normal text-muted-foreground'>
-          {run.result.reason}
-        </p>
+        {back.length ? (
+          <p className='text-xs whitespace-nowrap text-muted-foreground'>
+            {t('agentRuns.takenBack', {
+              name: names.join(t('agentRuns.nameJoin')) || '—',
+              time: latest ? format.dateTime(latest) : '—',
+            })}
+          </p>
+        ) : null}
+        {brief ? null : (
+          <p className='text-xs whitespace-normal text-muted-foreground'>
+            {run.result.reason}
+          </p>
+        )}
       </div>
     );
+  }
   if (!run.failureCode) return null;
   return (
     <p className='text-xs whitespace-normal text-muted-foreground'>
@@ -242,19 +311,43 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
 }
 
 /**
+ * What a run set, struck through and set back where a person took it back. The line is drawn on the words inside the
+ * mark, which a line on the mark's own box does not reach.
+ */
+function TakenBack({
+  struck,
+  children,
+}: {
+  readonly struck: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return struck ? (
+    <span
+      data-taken-back
+      className='inline-flex text-muted-foreground opacity-80 [&_span]:line-through'
+    >
+      {children}
+    </span>
+  ) : (
+    <>{children}</>
+  );
+}
+
+/**
  * What the agents did, newest first: all of it on the runs page, or one capability's on that capability's own page,
- * which may narrow it to the runs a person took something back of (`changedOnly`) and add columns of its own after
- * what came of a run (`extraColumns`). The page around it asks again by giving it another `key`.
+ * which may narrow it to the runs of one status (`status`) and to those a person took something back of, or took
+ * nothing back of (`changed`). The page around it asks again by giving it another `key`.
  */
 export function AgentRunsTable({
   capability,
-  changedOnly = false,
-  extraColumns = [],
+  status,
+  changed,
   empty,
 }: {
   readonly capability?: AgentRun['capability'];
-  readonly changedOnly?: boolean;
-  readonly extraColumns?: ColumnDef<AgentRun>[];
+  readonly status?: RunStatus;
+  /** Only the runs something was taken back of (`true`) or nothing was (`false`); every run when left out. */
+  readonly changed?: boolean;
   /** What an empty list says, where it is not the runs page's own words. */
   readonly empty?: string;
 }): ReactElement {
@@ -264,8 +357,11 @@ export function AgentRunsTable({
   const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
     `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}${
       capability ? `&capability=${capability}` : ''
-    }${changedOnly ? '&changed=true' : ''}`,
+    }${status ? `&status=${status}` : ''}${changed === undefined ? '' : `&changed=${String(changed)}`}`,
   );
+  // Every column but the ticket's keeps to its content (`w-px`), so the room a wide table has over goes to the
+  // title, which is what is cut short, and not between the columns.
+  const narrow = { className: 'w-px whitespace-nowrap' };
   const columns: ColumnDef<AgentRun>[] = [
     {
       id: 'ticket',
@@ -297,10 +393,11 @@ export function AgentRunsTable({
             </span>
           );
         return (
-          // A title wraps within the column, where a long one on a line of its own took the table's room from what
-          // came of the run.
+          // Two lines at most, in whatever room the table leaves the column, cut short with an ellipsis where the
+          // title is longer: a long title on one line took the table's room from what came of the run, and wrapped
+          // whole it made a row as tall as its title. The whole of it is a click away, on the ticket.
           <Link
-            className='block max-w-64 min-w-40 font-medium whitespace-normal hover:text-primary'
+            className='line-clamp-2 min-w-40 font-medium whitespace-normal hover:text-primary'
             to={`/tickets/everything/${ticket.id}`}
           >
             {/* The number set back, as the lists of tickets draw it: the title is what is read. */}
@@ -314,6 +411,7 @@ export function AgentRunsTable({
     },
     {
       id: 'capability',
+      meta: narrow,
       // On one capability's own page every run is that capability's, so the column is what differs between them:
       // the version of its skill a run worked by.
       header: capability
@@ -349,6 +447,7 @@ export function AgentRunsTable({
     },
     {
       id: 'status',
+      meta: narrow,
       header: t('agentRuns.status'),
       cell: ({ row }) => (
         <StatusBadge tone={TONES[row.original.status]} size='sm'>
@@ -358,19 +457,33 @@ export function AgentRunsTable({
     },
     {
       id: 'result',
+      meta: narrow,
       header: t('agentRuns.result'),
-      cell: ({ row }) => <Outcome run={row.original} />,
-    },
-    ...extraColumns,
-    {
-      id: 'authorizedBy',
-      header: t('agentRuns.authorizedBy'),
-      cell: ({ row }) => row.original.authorizedBy?.name ?? '—',
+      cell: ({ row }) => (
+        <Outcome run={row.original} brief={capability === 'triage'} />
+      ),
     },
     {
-      id: 'createdAt',
-      header: t('agentRuns.createdAt'),
-      cell: ({ row }) => format.dateTime(row.original.createdAt),
+      // Who started it over when: one column. A run somebody asked for names them; one that ran by itself says so,
+      // where it named whoever saved the settings last, on whose word it runs, which read as that person's doing.
+      id: 'started',
+      meta: narrow,
+      header: t('agentRuns.started'),
+      cell: ({ row }) => (
+        <div
+          data-run-started={row.original.id}
+          className='flex flex-col whitespace-nowrap'
+        >
+          <span>
+            {row.original.trigger === 'person'
+              ? (row.original.authorizedBy?.name ?? '—')
+              : t('agentRuns.automatic')}
+          </span>
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {format.dateTime(row.original.createdAt)}
+          </span>
+        </div>
+      ),
     },
   ];
   return request.error ? (

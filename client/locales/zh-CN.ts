@@ -1170,14 +1170,14 @@ const zhCN: AppResource = {
     action: '动作',
     level: '档位',
     noDecisions: '暂无数据',
+    // The card of a capability's figures counted together, before the cards of each.
+    overall: '整体',
     skills: {
       newTitle: '新建技能',
       detailTitle: '技能详情',
     },
     sent: '直接发送 {{count}} 条',
-    keptRate: '保留率 {{percent}}%',
     kept: '共执行 {{set}} 条，保留 {{kept}} 条，被改掉 {{changed}} 条',
-    groupedRate: '保留率 {{percent}}%',
     grouped:
       '共归类 {{total}} 次，保留 {{held}} 次，被标为不是同类 {{rejected}} 次',
     doubts_one:
@@ -1609,10 +1609,10 @@ const zhCN: AppResource = {
     changedBy: '改掉的人',
     set: '分诊设置的',
     onlyTakenOut: '只看有工单被移出的',
-    // Triage's runs: the column of what a person took back, and the switch that keeps only those runs.
-    changed: '被改掉的',
-    onlyChanged: '只看被改掉的',
-    tagGone: '标签已删除',
+    // Triage's runs: the filter by what came of a run, whether a person changed something it set or nothing.
+    changedFilter: '结果',
+    changedYes: '有改动',
+    changedNo: '无改动',
     states: {
       person: '由 {{name}} 确认归入',
       out: '被 {{name}} 移出',
@@ -1631,7 +1631,7 @@ const zhCN: AppResource = {
       groups: '还没有找到过同类工单。',
       doubted: '还没有不确定的结果。',
       takenOut: '还没有工单被移出过。',
-      changed: '分诊设置的标签和优先级还没有被人改掉过。',
+      filtered: '没有符合条件的运行记录。',
     },
     capabilities: {
       // A page of more than the rate (what was taken back, the runs): named for how the capability did.
@@ -1656,8 +1656,14 @@ const zhCN: AppResource = {
     capability: '能力',
     status: '状态',
     result: '结果',
-    authorizedBy: '授权人',
-    createdAt: '开始时间',
+    // Who started a run over when it started, in one column: a person's name, or that it ran by itself.
+    started: '发起',
+    // Under what triage set, where a person took some of it back (struck through): who changed it and when, the
+    // latest when it was more than once. Several people are joined by `nameJoin`.
+    takenBack: '被 {{name}} 改掉 · {{time}}',
+    nameJoin: '、',
+    tagGone: '标签已删除',
+    automatic: '自动',
     ticketGone: '工单已删除',
     testMode: '试运行',
     openTickets: '未结束的工单',

@@ -57,3 +57,13 @@ export const RESULT_ACTIONS: Readonly<
   triage: ['addTag', 'setPriority'],
   similar: ['linkTask'],
 };
+
+/** How far a run got, in the order it moves through them: what a capability's runs are narrowed by. */
+export const RUN_STATUSES = [
+  'queued',
+  'running',
+  'succeeded',
+  'failed',
+  'skipped',
+] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];

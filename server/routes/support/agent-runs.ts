@@ -930,7 +930,7 @@ export function agentRunRoutes(
       tags,
       summary: 'List what the agents did',
       operationId: 'listSupportAgentRuns',
-      description: `Newest first, of every capability or of one, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Newest first, of every capability or of one, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong, and \`changed=false\` only the others. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentRun),
         ...apiErrorResponses,
@@ -945,9 +945,9 @@ export function agentRunRoutes(
         capability: z.enum(AGENT_CAPABILITIES).optional().meta({
           description: 'Only the runs of one capability, for its own page.',
         }),
-        changed: z.enum(['true']).optional().meta({
+        changed: z.enum(['true', 'false']).optional().meta({
           description:
-            'Only the runs a person took something back of: a tag or a priority triage set.',
+            '`true`: only the runs a person took something back of, a tag or a priority triage set. `false`: only the runs nothing was taken back of.',
         }),
       }),
     ),
@@ -964,22 +964,25 @@ export function agentRunRoutes(
         total: number;
         rows: Record<string, unknown>[];
       }> => {
-        if (changed) {
-          // Those runs are told by their suggestions, which a repository's filter does not reach, and the query
-          // builder takes no query in place of a list: their ids are read first. They are as many as the runs a
-          // person corrected, a number a list holds.
-          const ids = [
-            ...new Set(
-              (await takenBack().select(['runId']).execute()).map((row) =>
-                str(row.runId),
+        // The runs a person took something back of are told by their suggestions, which a repository's filter does
+        // not reach, and the query builder takes no query in place of a list: their ids are read first. They are as
+        // many as the runs a person corrected, a number a list holds.
+        const ids = changed
+          ? [
+              ...new Set(
+                (await takenBack().select(['runId']).execute()).map((row) =>
+                  str(row.runId),
+                ),
               ),
-            ),
-          ];
-          if (!ids.length) return { total: 0, rows: [] };
+            ]
+          : [];
+        // None was corrected: the corrected ones are none, and the others are every run, read as any list is.
+        if (changed === 'true' && !ids.length) return { total: 0, rows: [] };
+        if (changed && ids.length) {
           const base = () => {
             let query = root()
               .query.selectFrom('supportAgentRuns')
-              .where('id', 'in', ids);
+              .where('id', changed === 'true' ? 'in' : 'not in', ids);
             if (status) query = query.where('status', '=', status);
             if (capability) query = query.where('capability', '=', capability);
             return query;

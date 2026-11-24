@@ -3840,6 +3840,23 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
   expect(ofTicket(narrowed.data).map((run) => run.id)).toEqual([first.id]);
   expect(narrowed.meta.total).toBe(narrowed.data.length);
   expect(narrowed.data.every((run: Body) => run.changed.length > 0)).toBe(true);
+  // And to the others, the second triage among them: together the two are every run.
+  const untouched = (
+    await send(
+      lead,
+      'GET',
+      '/supportAgentRuns?capability=triage&changed=false&pageSize=100',
+    )
+  ).body;
+  expect(ofTicket(untouched.data).map((run) => run.id)).not.toContain(first.id);
+  expect(ofTicket(untouched.data)).toHaveLength(1);
+  expect(untouched.data.every((run: Body) => run.changed.length === 0)).toBe(
+    true,
+  );
+  expect(narrowed.meta.total + untouched.meta.total).toBe(
+    (await send(lead, 'GET', '/supportAgentRuns?capability=triage')).body.meta
+      .total,
+  );
   // It is read as the list is: not by someone without the Agent settings.
   expect(
     (await send(agent, 'GET', '/supportAgentRuns?changed=true')).status,

@@ -471,6 +471,8 @@ it('lists what the agent did, what came of it and why it failed', async () => {
         status: 'succeeded',
         ticket: { id: 't-1', number: 1024, title: 'Cannot sign in' },
         authorizedBy: { id: 'u-1', name: 'Lead' },
+        // Somebody asked for it.
+        trigger: 'person',
         model: 'deepseek-chat',
         attempts: 1,
         failureCode: null,
@@ -487,7 +489,9 @@ it('lists what the agent did, what came of it and why it failed', async () => {
         capability: 'triage',
         status: 'failed',
         ticket: null,
-        authorizedBy: null,
+        // It ran by itself, on the word of whoever saved the settings last.
+        authorizedBy: { id: 'u-2', name: 'Admin' },
+        trigger: 'ticketCreated',
         model: 'deepseek-chat',
         attempts: 1,
         failureCode: 'auth',
@@ -503,7 +507,21 @@ it('lists what the agent did, what came of it and why it failed', async () => {
   expect(await screen.findByText(/Cannot sign in/)).toBeTruthy();
   expect(screen.getByText('The customer cannot sign in.')).toBeTruthy();
   expect(screen.getByText('Outage')).toBeTruthy();
-  expect(screen.getByText('Lead')).toBeTruthy();
+  // Who started a run stands over when, in one column: the person who asked for it, or that it ran by itself,
+  // not the name of whoever's settings it ran on.
+  expect(screen.getByRole('columnheader', { name: runs.started })).toBeTruthy();
+  expect(
+    document.querySelector('[data-run-started="r-1"]')!.firstElementChild!
+      .textContent,
+  ).toBe('Lead');
+  expect(
+    document.querySelector('[data-run-started="r-2"]')!.firstElementChild!
+      .textContent,
+  ).toBe(runs.automatic);
+  expect(screen.queryByText('Admin')).toBeNull();
+  expect(
+    document.querySelector('[data-run-started="r-1"]')!.children.length,
+  ).toBe(2);
   expect(screen.getByText(runs.statuses.failed)).toBeTruthy();
   expect(screen.getByText(runs.failure.auth)).toBeTruthy();
   expect(screen.getByText(runs.ticketGone)).toBeTruthy();

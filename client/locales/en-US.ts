@@ -1238,14 +1238,14 @@ const enUS = {
     action: 'Action',
     level: 'Level',
     noDecisions: 'No data yet',
+    // The card of a capability's figures counted together, before the cards of each.
+    overall: 'Overall',
     skills: {
       newTitle: 'New skill',
       detailTitle: 'Skill',
     },
     sent: '{{count}} sent directly',
-    keptRate: '{{percent}}% kept',
     kept: '{{set}} set, {{kept}} kept, {{changed}} changed by a person',
-    groupedRate: '{{percent}}% kept',
     grouped:
       '{{total}} grouped, {{held}} kept, {{rejected}} marked not the same problem',
     doubts_one:
@@ -1700,10 +1700,10 @@ const enUS = {
     changedBy: 'Changed by',
     set: 'Set by triage',
     onlyTakenOut: 'Only groups a ticket was taken out of',
-    // Triage's runs: the column of what a person took back, and the switch that keeps only those runs.
-    changed: 'Changed by a person',
-    onlyChanged: 'Only runs a person changed',
-    tagGone: 'Tag deleted',
+    // Triage's runs: the filter by what came of a run, whether a person changed something it set or nothing.
+    changedFilter: 'Result',
+    changedYes: 'Changed',
+    changedNo: 'Unchanged',
     states: {
       person: 'put in by {{name}}',
       out: 'taken out by {{name}}',
@@ -1722,7 +1722,7 @@ const enUS = {
       groups: 'No tickets have been found to report one problem yet.',
       doubted: 'The look has not been unsure of anything yet.',
       takenOut: 'No ticket has been taken out of a group yet.',
-      changed: 'Nobody has changed a tag or a priority triage set yet.',
+      filtered: 'No runs match.',
     },
     capabilities: {
       // A page of more than the rate (what was taken back, the runs): named for how the capability did.
@@ -1748,8 +1748,14 @@ const enUS = {
     capability: 'Capability',
     status: 'Status',
     result: 'Result',
-    authorizedBy: 'Authorized by',
-    createdAt: 'Started',
+    // Who started a run over when it started, in one column: a person's name, or that it ran by itself.
+    started: 'Started',
+    // Under what triage set, where a person took some of it back (struck through): who changed it and when, the
+    // latest when it was more than once. Several people are joined by `nameJoin`.
+    takenBack: 'Changed by {{name}} · {{time}}',
+    nameJoin: ', ',
+    tagGone: 'Tag deleted',
+    automatic: 'Automatic',
     ticketGone: 'Ticket deleted',
     testMode: 'trying',
     openTickets: 'Open tickets',

@@ -13,6 +13,11 @@ import {
 
 import { BackButton } from '#components/back-button';
 import { DataTable } from '#components/data-table';
+import {
+  AppliedFiltersBar,
+  type FilterDimension,
+  FilterMenu,
+} from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
@@ -23,20 +28,21 @@ import { Switch } from '#components/ui/switch';
 import { tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 
-import { PriorityBadge, TagBadge } from '../badges.js';
 import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { TagRef } from '../tickets/types.js';
 import type { Priority } from '../values.js';
-import { AcceptanceFigure } from './acceptance.js';
+import { AcceptanceCard, OverallCard } from './acceptance.js';
 import {
   type ActionStats,
   RESULT_ACTIONS,
   RESULT_CAPABILITIES,
   type ResultCapability,
+  RUN_STATUSES,
+  type RunStatus,
 } from './results-types.js';
-import { type AgentRun, AgentRunsTable } from './runs.js';
+import { AgentRunsTable } from './runs.js';
 import { settingsPage } from '../settings-layout.js';
 
 interface TicketRef {
@@ -540,103 +546,148 @@ function Doubted(): ReactElement {
 }
 
 /**
- * Triage's runs, each saying what a person took back of what it set: the tag or the priority, who changed it and
- * when, with the way to how the run went. The reason triage gave is in what came of the run, beside it. Narrowed
+ * Triage's runs, each saying in what came of it what a person took back of what it set: the tag or the priority
+ * struck through, with who changed it and when. Why triage set it is in the run's process, on the ticket. Narrowed
  * to the runs something was taken back of, it is where triage was wrong, which is what its rules are adjusted by.
  */
 function TriageRuns(): ReactElement {
   const { t } = useTranslation();
   const [search] = useSearchParams();
-  const onlyChanged = search.get('changed') === '1';
-  const columns: ColumnDef<AgentRun>[] = [
-    {
-      id: 'changed',
-      header: t('agentResults.changed'),
-      cell: ({ row }) =>
-        row.original.changed.length ? (
-          <div
-            data-run-changed={row.original.id}
-            className='flex min-w-40 flex-col items-start gap-1.5'
-          >
-            {row.original.changed.map((one) => (
-              <div
-                key={one.id}
-                className='flex flex-wrap items-center gap-x-2 gap-y-0.5'
-              >
-                {one.priority ? (
-                  <PriorityBadge priority={one.priority} />
-                ) : one.tag ? (
-                  <TagBadge tag={one.tag} />
-                ) : (
-                  <span className='text-muted-foreground'>
-                    {t('agentResults.tagGone')}
-                  </span>
-                )}
-                <ChangedBy by={one.decidedBy} at={one.decidedAt} />
-              </div>
-            ))}
-            <ProcessLink ticket={row.original.ticket} runId={row.original.id} />
-          </div>
-        ) : (
-          <span className='text-muted-foreground'>—</span>
-        ),
-    },
-  ];
+  const changed = changedOf(search);
+  const status = statusOf(search);
   return (
     <AgentRunsTable
       // Another list, from its first page.
-      key={String(onlyChanged)}
+      key={`${String(changed)}:${status ?? ''}`}
       capability='triage'
-      changedOnly={onlyChanged}
-      extraColumns={columns}
-      empty={onlyChanged ? t('agentResults.empty.changed') : undefined}
+      status={status}
+      changed={changed}
+      empty={
+        status || changed !== undefined
+          ? t('agentResults.empty.filtered')
+          : undefined
+      }
     />
   );
 }
 
-/** Who changed what triage set, and when, on one line beside what was changed. */
-function ChangedBy({
-  by,
-  at,
+/**
+ * Whether the address narrows triage's runs to those a person changed something of (`1`) or changed nothing of
+ * (`0`).
+ */
+const changedOf = (search: URLSearchParams): boolean | undefined =>
+  search.get('changed') === '1'
+    ? true
+    : search.get('changed') === '0'
+      ? false
+      : undefined;
+
+/** The status the address narrows a capability's runs to, if it names one. */
+const statusOf = (search: URLSearchParams): RunStatus | undefined =>
+  RUN_STATUSES.find((one) => one === search.get('status'));
+
+/** A capability's runs on its own page, of every status or the one the address names. */
+function CapabilityRuns({
+  capability,
 }: {
-  readonly by: { readonly name: string } | null;
-  readonly at: string | null;
-}): ReactElement | null {
-  const format = useTicketFormat();
-  if (!at) return null;
+  readonly capability: (typeof RUNS)[ResultCapability];
+}): ReactElement {
+  const { t } = useTranslation();
+  const [search] = useSearchParams();
+  const status = statusOf(search);
   return (
-    <span className='text-xs whitespace-nowrap text-muted-foreground'>
-      {by?.name ?? '—'} · {format.dateTime(at)}
-    </span>
+    <AgentRunsTable
+      // Another list, from its first page.
+      key={status ?? ''}
+      capability={capability}
+      status={status}
+      empty={status ? t('agentResults.empty.filtered') : undefined}
+    />
   );
 }
 
 /**
- * Narrows triage's runs to those a person took something back of. Kept in the address, and set on the line the tabs
- * of another capability's page stand on.
+ * What a capability's runs on its page are narrowed by, as the lists' Filters menu has them: their status (the ones
+ * that failed, as a rule, which the list otherwise holds among all the rest) and, for triage, their result: whether
+ * a person changed something they set or changed nothing. Each is kept in the address, as the tab is.
  */
-function ChangedSwitch(): ReactElement {
+function useRunFilters(triage: boolean): {
+  readonly dimensions: FilterDimension[];
+  readonly clear: () => void;
+} {
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
-  return (
-    <label className='flex shrink-0 items-center gap-2 text-sm'>
-      <Switch
-        size='sm'
-        checked={search.get('changed') === '1'}
-        onCheckedChange={(next: boolean) =>
-          setSearch(
-            (now) => {
-              const then = new URLSearchParams(now);
-              if (next) then.set('changed', '1');
-              else then.delete('changed');
-              return then;
+  const set = (name: string, value: string | null): void =>
+    setSearch(
+      (now) => {
+        const then = new URLSearchParams(now);
+        if (value) then.set(name, value);
+        else then.delete(name);
+        return then;
+      },
+      { replace: true },
+    );
+  return {
+    dimensions: [
+      {
+        key: 'status',
+        label: t('agentRuns.status'),
+        options: RUN_STATUSES.map((one) => ({
+          value: one,
+          label: t(`agentRuns.statuses.${one}`),
+        })),
+        value: statusOf(search) ?? null,
+        onChange: (value) => set('status', value),
+      },
+      ...(triage
+        ? [
+            {
+              key: 'changed',
+              label: t('agentResults.changedFilter'),
+              options: [
+                { value: '1', label: t('agentResults.changedYes') },
+                { value: '0', label: t('agentResults.changedNo') },
+              ],
+              value:
+                changedOf(search) === undefined
+                  ? null
+                  : changedOf(search)
+                    ? '1'
+                    : '0',
+              onChange: (value: string | null) => set('changed', value),
             },
-            { replace: true },
-          )
-        }
-      />
-      {t('agentResults.onlyChanged')}
-    </label>
+          ]
+        : []),
+    ],
+    clear: () =>
+      setSearch(
+        (now) => {
+          const then = new URLSearchParams(now);
+          then.delete('status');
+          then.delete('changed');
+          return then;
+        },
+        { replace: true },
+      ),
+  };
+}
+
+/** The Filters menu of a capability's runs, at the end of the line the list is named on. */
+function RunFilterMenu({ triage }: { readonly triage: boolean }): ReactElement {
+  const { dimensions, clear } = useRunFilters(triage);
+  return <FilterMenu dimensions={dimensions} onClear={clear} />;
+}
+
+/** The filters applied to a capability's runs, as chips over the list. */
+function RunFiltersApplied({
+  triage,
+}: {
+  readonly triage: boolean;
+}): ReactElement {
+  const { dimensions } = useRunFilters(triage);
+  // The page's own gap stands between its parts: the bar keeps none of the lift it has under a list's toolbar.
+  return (
+    <AppliedFiltersBar dimensions={dimensions} className='-mt-3 sm:-mt-3' />
   );
 }
 
@@ -712,26 +763,24 @@ export default function AgentResultsPage(): ReactElement {
           {stats.error ? (
             <LoadError error={stats.error} onRetry={stats.reload} />
           ) : (
-            <dl className='flex flex-col divide-y rounded-lg border text-sm'>
+            // A card to a figure, side by side, and before them where the capability has more than one a card of
+            // them counted together.
+            <dl
+              className={cn('grid gap-4', rows.length > 1 && 'sm:grid-cols-3')}
+            >
+              {rows.length > 1 ? <OverallCard rows={rows} /> : null}
               {rows.map((row) => (
-                <div
+                <AcceptanceCard
                   key={row.action}
-                  className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2'
-                >
-                  <dt>{t(`agentSettings.actions.${row.action}`)}</dt>
-                  <dd className='text-muted-foreground tabular-nums sm:text-right'>
-                    <AcceptanceFigure
-                      row={row}
-                      doubts={
-                        row.action === 'linkTask'
-                          ? stats.data?.data.find(
-                              (one) => one.action === 'maybeSame',
-                            )
-                          : undefined
-                      }
-                    />
-                  </dd>
-                </div>
+                  row={row}
+                  doubts={
+                    row.action === 'linkTask'
+                      ? stats.data?.data.find(
+                          (one) => one.action === 'maybeSame',
+                        )
+                      : undefined
+                  }
+                />
               ))}
             </dl>
           )}
@@ -739,7 +788,8 @@ export default function AgentResultsPage(): ReactElement {
               so a tab is what Back returns to. What narrows the tab's list stands at the end of their line, and
               wraps under them when there is no room. */}
           <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-            {/* A page of one list has no tabs to choose between: its line holds what narrows the list alone. */}
+            {/* A page of one list has no tabs to choose between: its list is named where they would stand, with
+                what narrows it at the line's end as on a page of several. */}
             {tabs.length > 1 ? (
               <nav aria-label={title} className='flex flex-wrap gap-1'>
                 {tabs.map((one) => {
@@ -765,10 +815,21 @@ export default function AgentResultsPage(): ReactElement {
                   );
                 })}
               </nav>
-            ) : null}
+            ) : (
+              <h2 className='text-base font-medium'>
+                {t(`agentResults.tabs.${tab}`)}
+              </h2>
+            )}
             {tab === 'groups' ? <TakenOutSwitch /> : null}
-            {capability === 'triage' ? <ChangedSwitch /> : null}
+            {/* What narrows the runs, as the lists' Filters menu at the line's end: their status, and for triage
+                whether a person changed what they set. */}
+            {tab === 'runs' ? (
+              <RunFilterMenu triage={capability === 'triage'} />
+            ) : null}
           </div>
+          {tab === 'runs' ? (
+            <RunFiltersApplied triage={capability === 'triage'} />
+          ) : null}
           {/* Another key asks each list again when the page is come back to. */}
           <div key={`${tab}:${reloadKey}`}>
             {tab === 'groups' ? (
@@ -778,7 +839,7 @@ export default function AgentResultsPage(): ReactElement {
             ) : capability === 'triage' ? (
               <TriageRuns />
             ) : (
-              <AgentRunsTable capability={RUNS[capability]} />
+              <CapabilityRuns capability={RUNS[capability]} />
             )}
           </div>
         </div>
