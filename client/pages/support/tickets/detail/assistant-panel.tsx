@@ -1,14 +1,9 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  BookOpenTextIcon,
   CircleCheckIcon,
   CircleMinusIcon,
-  CornerDownRightIcon,
-  HistoryIcon,
   RefreshCwIcon,
-  SparklesIcon,
   TextSearchIcon,
 } from 'lucide-react';
 import {
@@ -42,7 +37,7 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import { reasonOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
-import { AgentSource, AgentStateMeta } from './agent-source.js';
+import { AgentSource, AgentStateMeta, ProcessTime } from './agent-source.js';
 import { SideCard } from '../../tasks/side-card.js';
 import {
   type Group,
@@ -54,7 +49,6 @@ import {
 } from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import type { NextStepView } from './next-steps.js';
-import type { FollowUpTarget } from './ticket-assistant.js';
 
 /** A source an investigation accounts for, checked or not, and why not. */
 interface SourceCheck {
@@ -176,21 +170,6 @@ function PanelSection({
   );
 }
 
-/** Asks the conversation below about an output above, for its next question. */
-function FollowUpButton({
-  onClick,
-}: {
-  readonly onClick: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <Button variant='ghost' size='xs' onClick={onClick}>
-      <CornerDownRightIcon data-icon='inline-start' />
-      {t('ticketAgent.followUp')}
-    </Button>
-  );
-}
-
 /** Which sources an investigation checked, and why it did not check the others. */
 function InvestigationSources({
   sources,
@@ -282,8 +261,6 @@ export function TicketAssistantPanel({
   ticket,
   revision,
   onSettled,
-  drawers = false,
-  onFollowUp,
   onEnabledChange,
 }: {
   readonly ticket: TicketDetail;
@@ -291,10 +268,6 @@ export function TicketAssistantPanel({
   readonly onSettled?: () => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the panel reads again. */
   readonly revision: number;
-  /** The company's tickets open in a drawer over the ticket, as its name does in the customer card. */
-  readonly drawers?: boolean;
-  /** Follow up on an output: the page opens the assistant's box at the conversation's foot, about it. */
-  readonly onFollowUp: (target: FollowUpTarget) => void;
   /** Whether the agents are on, so the composer offers the assistant beside Reply and Note. */
   readonly onEnabledChange?: (enabled: boolean) => void;
 }): ReactElement | null {
@@ -303,10 +276,6 @@ export function TicketAssistantPanel({
   const api = useApiClient();
   const toaster = useToaster();
   const location = useLocation();
-  const companiesView = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
-    action: 'view',
-  });
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
   const { data, error, reload } = useListData<{ data: Insights }>(
     `${path}/agentInsights`,
@@ -316,8 +285,6 @@ export function TicketAssistantPanel({
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const [dismissing, setDismissing] = useState(false);
-  // The conversation is the composer's (`TicketAssistantBox`): Follow up opens it there, about the output chosen.
-  const setFollowUp = onFollowUp;
   const enabled = insights?.enabled ?? false;
   useEffect(() => {
     onEnabledChange?.(enabled);
@@ -550,13 +517,6 @@ export function TicketAssistantPanel({
       ? 'ticketAgent.similarAgain'
       : 'ticketAgent.actions.findSimilar';
 
-  const company = ticket.company;
-  const companyTickets = company
-    ? drawers
-      ? `companies/${encodeURIComponent(company.id)}/tickets`
-      : `/companies/${encodeURIComponent(company.id)}/tickets`
-    : null;
-
   return (
     <>
       {showsPanel ? (
@@ -567,72 +527,91 @@ export function TicketAssistantPanel({
           data-framed='false'
           className='flex flex-col gap-4'
         >
-          {/* Titled as the side column's other cards are. */}
-          <h2 className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground'>
-            <SparklesIcon className='size-3.5 text-(--ai)' aria-hidden />
-            {t('ticketAgent.panelTitle')}
-          </h2>
-
-          {hasStatus ? (
-            <PanelSection title={t('ticketAgent.sections.status')}>
-              {/* When the summary shown was written, so whoever reads it knows what it can have read. */}
+          {/* Headed by the summary, as the side column's other cards are by what they hold: when it was written beside
+              the title, a link to how, and the way to write it again, as the same-problem card has them. No mark of
+              its own: the panel is plainly the assistant's. */}
+          <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+            <h2 className='text-[0.8125rem] font-semibold text-muted-foreground'>
+              {t('ticketAgent.summary')}
+            </h2>
+            <div className='-mr-2 flex items-center gap-1'>
               {insights.summary.text && insights.summary.at ? (
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='shrink-0 text-xs font-medium'>
-                    {fromInvestigation
-                      ? t('ticketAgent.investigation.from')
-                      : t('ticketAgent.summary')}
-                  </span>
-                  <p className='ml-auto text-xs text-muted-foreground'>
-                    {t('ticketAgent.summaryAt')}{' '}
+                <span className='inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
+                  {insights.summary.runId ? (
+                    <ProcessTime
+                      at={insights.summary.at}
+                      full={format.fullDateTime(insights.summary.at)}
+                      runId={insights.summary.runId}
+                      what={t('ticketAgent.summaryAt')}
+                    />
+                  ) : (
                     <RelativeTime
                       at={insights.summary.at}
                       full={format.fullDateTime(insights.summary.at)}
                     />
-                    {summaryState === 'pending'
-                      ? ` · ${t('ticketAgent.summaryUpdating')}`
-                      : ''}
-                  </p>
-                  {/* Written again on the asker's word, when it reads wrong or is out of date. */}
-                  {summaryState === 'ready' ||
-                  summaryState === 'failed' ||
-                  (insights.summary.stale && summaryState !== 'pending') ? (
-                    <Button
-                      variant='ghost'
-                      size='icon-xs'
-                      aria-label={t('ticketAgent.summaryAgain')}
-                      title={t('ticketAgent.summaryAgain')}
-                      onClick={() => void request(true)}
-                    >
-                      <RefreshCwIcon />
-                    </Button>
-                  ) : null}
-                </div>
+                  )}
+                </span>
               ) : null}
+              {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
+                  the same button turns, as the same-problem card's does, in place of words saying so. */}
+              {insights.summary.text &&
+              (summaryState === 'ready' ||
+                summaryState === 'failed' ||
+                summaryState === 'pending' ||
+                insights.summary.stale) ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant='ghost'
+                        size='icon-xs'
+                        // On its way it answers no press and still the pointer, as the same-problem card's does.
+                        className={cn(
+                          'text-muted-foreground',
+                          summaryState === 'pending' &&
+                            'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                        )}
+                        aria-label={t(
+                          summaryState === 'pending'
+                            ? 'ticketAgent.summaryUpdating'
+                            : 'ticketAgent.summaryAgain',
+                        )}
+                        aria-disabled={summaryState === 'pending' || undefined}
+                        onClick={() => {
+                          if (summaryState !== 'pending') void request(true);
+                        }}
+                      />
+                    }
+                  >
+                    {summaryState === 'pending' ? (
+                      <Spinner />
+                    ) : (
+                      <RefreshCwIcon />
+                    )}
+                  </TooltipTrigger>
+                  <TooltipContent side='left'>
+                    {t(
+                      summaryState === 'pending'
+                        ? 'ticketAgent.summaryUpdating'
+                        : 'ticketAgent.summaryAgain',
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+            </div>
+          </div>
+
+          {hasStatus ? (
+            <div className='flex flex-col gap-2'>
               {insights.summary.text ? (
                 <div className='flex flex-col gap-1'>
                   <p className='text-sm' title={t('ticketAgent.source')}>
                     {insights.summary.text}
                   </p>
-                  <div className='flex flex-wrap items-center justify-between gap-1'>
-                    <AgentStateMeta
-                      stale={insights.summary.stale}
-                      source={insights.summary}
-                      runId={insights.summary.runId}
-                    />
-                    {insights.enabled && insights.summary.runId ? (
-                      <FollowUpButton
-                        onClick={() =>
-                          setFollowUp({
-                            runId: insights.summary.runId!,
-                            label: fromInvestigation
-                              ? t('ticketAgent.investigation.name')
-                              : t('ticketAgent.summary'),
-                          })
-                        }
-                      />
-                    ) : null}
-                  </div>
+                  {/* Out of date, said under it; when and how it was written are in the heading. */}
+                  {insights.summary.stale ? (
+                    <AgentStateMeta stale source={{}} />
+                  ) : null}
                 </div>
               ) : investigation?.state === 'pending' ? (
                 <div
@@ -709,7 +688,7 @@ export function TicketAssistantPanel({
                   {t('ticketAgent.thinking')}
                 </p>
               ) : null}
-            </PanelSection>
+            </div>
           ) : null}
 
           {waitsOnPeople ? (
@@ -824,40 +803,11 @@ export function TicketAssistantPanel({
             </PanelSection>
           ) : null}
 
-          {insights.enabled ? (
+          {/* Only what the assistant does on the asker's word: the knowledge base and the company's tickets are a
+              click away elsewhere, in the sidebar and the customer card. */}
+          {insights.enabled && investigation?.on ? (
             <PanelSection title={t('ticketAgent.sections.actions')}>
               <div className='flex flex-wrap gap-1.5'>
-                <Button
-                  variant='outline'
-                  size='xs'
-                  nativeButton={false}
-                  render={<Link to='/knowledge' />}
-                >
-                  <BookOpenTextIcon data-icon='inline-start' />
-                  {t('ticketAgent.actions.searchKnowledge')}
-                </Button>
-                {companyTickets && companiesView.can ? (
-                  <Button
-                    variant='outline'
-                    size='xs'
-                    nativeButton={false}
-                    render={
-                      <Link
-                        to={
-                          drawers
-                            ? {
-                                pathname: companyTickets,
-                                search: location.search,
-                              }
-                            : companyTickets
-                        }
-                      />
-                    }
-                  >
-                    <HistoryIcon data-icon='inline-start' />
-                    {t('ticketAgent.actions.companyTickets')}
-                  </Button>
-                ) : null}
                 {/* Looked into again on the asker's word, as the same problem is looked for again: the first look is
                     made as a customer's ticket comes in, and only then. */}
                 {investigation?.on ? (

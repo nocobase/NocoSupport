@@ -37,8 +37,9 @@ export function SideCard({
           tabIndex={titleId ? -1 : undefined}
           className={cn(
             'text-sm font-semibold outline-none',
-            // Unframed, the title reads as an unframed PropertyCard's does: muted.
-            !framed && 'text-muted-foreground',
+            // Unframed, the title reads as an unframed PropertyCard's does: muted, and a step smaller than the page as
+            // that card's title is (styles.css), so the side column's titles are one size.
+            !framed && 'text-[0.8125rem] text-muted-foreground',
           )}
         >
           {title}

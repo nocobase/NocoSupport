@@ -245,7 +245,8 @@ export function TicketApprovalsCard({
       <Button
         variant='ghost'
         size='xs'
-        className='text-muted-foreground'
+        // No fill under the pointer, as adding a task beside it: only the words darken.
+        className='text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'
         nativeButton={false}
         render={
           <Link to={{ pathname: 'new-approval', search: location.search }} />

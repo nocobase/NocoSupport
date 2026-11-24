@@ -86,14 +86,17 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   expect(screen.queryByRole('region', { name: copy.panelTitle })).toBeNull();
 });
 
-it('with nothing said yet, offers the common actions, the conversation being at the composer', async () => {
+it('with nothing said yet, offers no links to elsewhere, the conversation being at the composer', async () => {
   render(apiFor({}));
   const panel = await screen.findByRole('region', { name: copy.panelTitle });
-  const actions = screen.getByRole('group', { name: copy.sections.actions });
-  // Replying and noting are the composer's own buttons: the panel offers what is elsewhere on the page.
+  // The knowledge base and the company's tickets are reached from the sidebar and the customer card: with no
+  // investigation to ask for, there are no common actions.
   expect(
-    [...actions.querySelectorAll('button, a')].map((item) => item.textContent),
-  ).toEqual([copy.actions.searchKnowledge]);
+    screen.queryByRole('group', { name: copy.sections.actions }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: copy.actions.searchKnowledge }),
+  ).toBeNull();
   // Asking the assistant is beside Reply and Note, at the conversation's foot.
   expect(
     screen.queryByRole('group', { name: copy.sections.conversation }),
@@ -101,16 +104,10 @@ it('with nothing said yet, offers the common actions, the conversation being at 
   expect(
     screen.queryByRole('group', { name: copy.sections.status }),
   ).toBeNull();
-  expect(
-    screen
-      .getByRole('button', { name: copy.actions.searchKnowledge })
-      .closest('a')
-      ?.getAttribute('href'),
-  ).toContain('/knowledge');
   expect(panel.textContent).not.toContain(copy.skillHint);
 });
 
-it('shows the investigation as where the ticket stands, with what it checked, what to avoid, and a follow-up', async () => {
+it('shows the investigation as where the ticket stands, under the summary’s heading, with what to avoid', async () => {
   const at = new Date(Date.now() - 5 * 60_000).toISOString();
   const api = apiFor({
     summary: {
@@ -146,9 +143,15 @@ it('shows the investigation as where the ticket stands, with what it checked, wh
   expect(
     await screen.findByText('CSV export fails with E701, a known defect.'),
   ).toBeTruthy();
+  // Headed as the summary, whichever run wrote it; the time beside the heading opens that run.
+  expect(screen.getByRole('heading', { name: copy.summary })).toBeTruthy();
   expect(
-    screen.getByRole('group', { name: copy.sections.status }).textContent,
-  ).toContain(copy.investigation.from);
+    screen
+      .getByRole('link', {
+        name: new RegExp(`^${enUS.agentSource.view}: `, 'u'),
+      })
+      .getAttribute('href'),
+  ).toContain('agent-runs/inv-1');
   expect(screen.getByText('Do not promise a fix date.')).toBeTruthy();
   expect(
     screen.getByText(
@@ -164,25 +167,8 @@ it('shows the investigation as where the ticket stands, with what it checked, wh
   expect(
     api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
   ).toBe(false);
-
-  const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: copy.followUp }));
-  expect(
-    screen.getByText(
-      copy.followingUp.replace('{{name}}', copy.investigation.name),
-    ),
-  ).toBeTruthy();
-  await user.type(
-    screen.getByRole('textbox', { name: copy.assistantPlaceholder }),
-    'Is that right?{Enter}',
-  );
-  await waitFor(() =>
-    expect(
-      api.mock.calls.find(([call]) =>
-        call.path.endsWith('/assistant/messages'),
-      )?.[0].json,
-    ).toEqual({ text: 'Is that right?', runId: 'inv-1' }),
-  );
+  // Nothing to follow up on from here: the assistant's conversation is asked from the composer.
+  expect(screen.queryByRole('button', { name: copy.followUp })).toBeNull();
 });
 
 it('offers an investigation on the asker’s word while it can be asked for: the first, another, or one on its way', async () => {
@@ -198,7 +184,7 @@ it('offers an investigation on the asker’s word while it can be asked for: the
   };
   // An older server, or investigation turned off: nothing to ask for.
   render(apiFor({ investigation }));
-  await screen.findByRole('button', { name: copy.actions.searchKnowledge });
+  await screen.findByRole('region', { name: copy.panelTitle });
   expect(
     screen.queryByRole('button', { name: copy.actions.investigate }),
   ).toBeNull();
@@ -379,13 +365,17 @@ it('says when the summary was written, and that a newer one is coming', async ()
   const at = new Date(Date.now() - 3 * 60_000).toISOString();
   render(apiFor({ summary: { state: 'pending', text: 'Old summary.', at } }));
   expect(await screen.findByText('Old summary.')).toBeTruthy();
-  const line = screen.getByText(
-    (_, element) =>
-      element?.tagName === 'P' &&
-      (element.textContent ?? '').startsWith(copy.summaryAt),
-  );
-  expect(line.textContent).toContain(copy.summaryUpdating);
-  expect(line.querySelector('time')?.getAttribute('datetime')).toBe(at);
+  // Beside the heading: when, and the button to write it again turning in place of words saying a newer one comes.
+  const heading = screen.getByRole('heading', {
+    name: copy.summary,
+  }).parentElement!;
+  expect(heading.querySelector('time')?.getAttribute('datetime')).toBe(at);
+  expect(heading.textContent).not.toContain(copy.summaryUpdating);
+  expect(
+    within(heading)
+      .getByRole('button', { name: copy.summaryUpdating })
+      .getAttribute('aria-disabled'),
+  ).toBe('true');
 });
 
 it('writes an up-to-date summary again on the asker’s word', async () => {
@@ -954,9 +944,7 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
   render(
     apiFor({ similar: { on: false, pending: false, at: null, found: null } }),
   );
-  await screen.findByRole('button', {
-    name: copy.actions.searchKnowledge,
-  });
+  await screen.findByRole('region', { name: copy.panelTitle });
   expect(
     screen.queryByRole('button', { name: copy.actions.findSimilar }),
   ).toBeNull();
@@ -1216,7 +1204,7 @@ it('offers to start the approval a customer’s request calls for, or to set it 
   expect(screen.queryByRole('button', { name: copy.requestStart })).toBeNull();
 });
 
-it('says what started the summary, links it to its process, and marks it out of date', async () => {
+it('links the summary’s time to its process, and marks it out of date', async () => {
   const at = new Date(Date.now() - 60 * 60_000).toISOString();
   render(
     apiFor({
@@ -1242,9 +1230,10 @@ it('says what started the summary, links it to its process, and marks it out of 
   );
   expect(await screen.findByText('Uploads fail over 10 MB.')).toBeTruthy();
   const source = enUS.agentSource;
+  // The time beside the heading opens its process.
   expect(
     screen
-      .getByRole('link', { name: `${source.view}: Asked by Lee` })
+      .getByRole('link', { name: new RegExp(`^${source.view}: `, 'u') })
       .getAttribute('href'),
   ).toContain('agent-runs/run-s');
   // Only the summary read less than the timeline has now; it can be written again.

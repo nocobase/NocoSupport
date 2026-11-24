@@ -84,11 +84,7 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { TicketAssistantPanel } from './assistant-panel.js';
-import {
-  AskAssistantButton,
-  type FollowUpTarget,
-  TicketAssistantBox,
-} from './ticket-assistant.js';
+import { AskAssistantButton, TicketAssistantBox } from './ticket-assistant.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -256,18 +252,9 @@ function TicketPageContent({
   const [asideReady, setAsideReady] = useState(false);
   const showAside = useCallback(() => setAsideReady(true), []);
   // The assistant's conversation, at the conversation's foot beside Reply and Note while the agents are on (as the
-  // assistant panel reads it); the panel's Follow up opens it about the output chosen.
+  // assistant panel reads it).
   const [assistantOn, setAssistantOn] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [followUp, setFollowUp] = useState<FollowUpTarget | null>(null);
-  const clearFollowUp = useCallback(() => setFollowUp(null), []);
-  const followUpOn = useCallback(
-    (target: FollowUpTarget) => {
-      setFollowUp(target);
-      setAsking(true);
-    },
-    [setAsking],
-  );
   const ticketLoaded = request.data !== undefined;
   useEffect(() => {
     if (!ticketLoaded || asideReady) return;
@@ -484,7 +471,7 @@ function TicketPageContent({
               <TicketChannel
                 source={ticket.source}
                 large
-                // Under the pointer, the support mailbox a ticket by mail or web form goes through, which replies go from.
+                // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
                 place={mailRecipients?.data.mailbox?.address}
               />
             )}
@@ -722,8 +709,6 @@ function TicketPageContent({
                               canHandle
                               onChanged={refreshAll}
                               onClose={close}
-                              followUp={followUp}
-                              onFollowUpDone={clearFollowUp}
                             />
                           ),
                         }
@@ -755,8 +740,6 @@ function TicketPageContent({
                         ticketId={ticket.id}
                         onChanged={refreshAll}
                         onClose={() => setAsking(false)}
-                        followUp={followUp}
-                        onFollowUpDone={clearFollowUp}
                       />
                     </div>
                   ) : null}
@@ -784,8 +767,6 @@ function TicketPageContent({
               ticket={ticket}
               revision={request.revision}
               onSettled={showAside}
-              drawers={customerDrawers}
-              onFollowUp={followUpOn}
               onEnabledChange={setAssistantOn}
             />
             <PropertiesCard

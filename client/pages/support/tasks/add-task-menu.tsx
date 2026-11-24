@@ -192,7 +192,8 @@ export function AddTaskMenu({
             id='ticket-tasks-add'
             variant='ghost'
             size='xs'
-            className='text-muted-foreground aria-expanded:bg-tint'
+            // No fill under the pointer or while open: only the words darken, a quiet action at a card's head.
+            className='text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-foreground dark:aria-expanded:bg-transparent'
           />
         }
       >

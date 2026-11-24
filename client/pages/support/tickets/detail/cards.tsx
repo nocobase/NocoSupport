@@ -1,6 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react';
 import type { LifecycleClient } from '@nocobase/lifecycle/react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
@@ -257,12 +258,21 @@ export function PropertiesCard({
           onChange={(value) => void save('ownerId', value)}
         />
         {ticket.can.claim ? (
-          <ClaimButton
-            ticket={ticket}
-            onClaimed={onSaved}
-            onStale={onChanged}
-            variant='link'
-          />
+          // At the row's end under the pointer, left of the pencil when the owner can be changed, as a row's other
+          // actions are; not a line of its own under the value. Always shown where nothing hovers.
+          <span
+            className={cn(
+              'absolute top-px hidden h-6 items-center rounded-md px-1.5 group-focus-within/row:flex group-hover/row:flex group-has-[[data-editing]]/row:hidden! pointer-coarse:flex',
+              assign ? 'right-7.5 bg-hover' : 'right-0.5 bg-card',
+            )}
+          >
+            <ClaimButton
+              ticket={ticket}
+              onClaimed={onSaved}
+              onStale={onChanged}
+              variant='link'
+            />
+          </span>
         ) : null}
         <RowError message={errors.ownerId} />
       </PropertyRow>
@@ -337,7 +347,7 @@ export function PropertiesCard({
 
 /**
  * The channel a ticket came through, written out as its row and its top only mark it: the channel's mark and name, then
- * where in it, the group a chat ticket came from, the support mailbox a ticket by mail or web form goes through, or the
+ * where in it, the group a chat ticket came from, the support mailbox a ticket by mail was written to, or the
  * customer's system an API ticket came from, with that system's own number for the ticket.
  */
 function ChannelValue({
@@ -351,7 +361,8 @@ function ChannelValue({
   const group = useImGroupPlace(ticket.id, chat);
   const place = chat
     ? group
-    : ticket.source === 'email' || ticket.source === 'form'
+    : // A web form's ticket is answered by mail, but the customer wrote to no mailbox: only mail names one.
+      ticket.source === 'email'
       ? mail?.data?.mailbox?.address
       : ticket.source === 'api'
         ? ticket.apiClientName

@@ -2249,15 +2249,17 @@ describe('ticket page', () => {
     expect(portal).not.toContain('lucide');
   });
 
-  it('marks the channel alone at a ticket’s top, naming its mailbox on hover, and writes it out in the properties', async () => {
+  it('marks the channel alone at a ticket’s top, naming a mail ticket’s mailbox on hover, and writes it out in the properties', async () => {
     const header = async () =>
       within(
         (await screen.findByRole('heading', { name: summary.title })).closest(
           'header',
         )!,
       );
+    const channel = (source: 'email' | 'form') =>
+      enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source]);
     const hint = (source: 'email' | 'form') =>
-      `${enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source])} · help@acme.test`;
+      `${channel(source)} · help@acme.test`;
     mailRecipientsAnswer = () => ({
       data: {
         mailbox: { name: 'Support', address: 'help@acme.test', enabled: true },
@@ -2267,7 +2269,18 @@ describe('ticket page', () => {
         options: [],
       },
     });
-    for (const source of ['email', 'form'] as const) {
+    // A web form's ticket is answered by mail too, but the customer wrote to no mailbox: none is named for it.
+    detailAnswer = () => ({
+      data: { ...detail, source: 'form', hasMailThread: true },
+    });
+    const form = await render('/tickets/all/t-1');
+    await (await header()).findByRole('img', { name: channel('form') });
+    expect(
+      (await screen.findAllByText(enUS.tickets.source.form)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('help@acme.test')).toBeNull();
+    form.unmount();
+    for (const source of ['email'] as const) {
       detailAnswer = () => ({
         data: { ...detail, source, hasMailThread: true },
       });

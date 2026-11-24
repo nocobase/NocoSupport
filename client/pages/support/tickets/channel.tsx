@@ -301,7 +301,10 @@ export function TicketChannel({
   const channel = t('tickets.sourceHint', {
     name: t(`tickets.source.${source}`),
   });
-  const name = place ? `${channel} · ${place}` : channel;
+  // A web form's ticket is answered by mail, but the customer wrote to no mailbox: only mail names one, here as in the
+  // properties and the lists.
+  const where = source === 'form' ? null : place;
+  const name = where ? `${channel} · ${where}` : channel;
   return (
     <Tooltip>
       <TooltipTrigger
