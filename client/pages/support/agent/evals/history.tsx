@@ -10,6 +10,7 @@ import {
   useResolvedPath,
 } from 'react-router';
 
+import { BackButton } from '#components/back-button';
 import { DataTablePagination } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -91,6 +92,8 @@ export function EvalSetHistoryView({
   return (
     <PageContainer className={className ?? settingsPage}>
       <PageHeader
+        // Back on its own page; in a drawer, which closes, none.
+        back={backTo ? <BackButton to={backTo} /> : undefined}
         title={t('agentEvals.history.title', { skill: evalSet })}
         description={
           runs ? t('agentEvals.history.count', { count: total }) : undefined

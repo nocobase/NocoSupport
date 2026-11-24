@@ -5,6 +5,7 @@ import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Link, Outlet, useParams, useResolvedPath } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
+import { BackButton } from '#components/back-button';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { Button } from '#components/ui/button';
@@ -18,6 +19,7 @@ import { cn } from 'cn';
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
+import { settingsPage } from '../../settings-layout.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { SkillPlace } from '../capability-facts.js';
@@ -87,7 +89,9 @@ export function EvalSetView({
   // known before the set is read.
   const title = t('agentEvals.setPage.title', { skill: evalSet });
   return (
-    <PageContainer className={className}>
+    // On its own page it keeps to the settings pages' column, as the Evaluations page does; in a drawer the drawer
+    // sets the width.
+    <PageContainer className={className ?? settingsPage}>
       {request.error && !detail ? (
         <LoadError
           error={request.error}
@@ -109,7 +113,12 @@ export function EvalSetView({
       ) : !detail ? (
         <DetailSkeleton />
       ) : (
-        <EvalSetCases detail={detail} title={title} />
+        <EvalSetCases
+          detail={detail}
+          title={title}
+          // Back on its own page; in a drawer, which closes, none.
+          back={className ? undefined : <BackButton to={list} />}
+        />
       )}
     </PageContainer>
   );
@@ -118,9 +127,11 @@ export function EvalSetView({
 function EvalSetCases({
   detail,
   title,
+  back,
 }: {
   readonly detail: EvalSetDetail;
   readonly title: string;
+  readonly back?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   // Where the skill is in the skill library, so the page opens the skill it evaluates as the set's card does.
@@ -129,7 +140,7 @@ function EvalSetCases({
   const shared = Object.keys(detail.shared).length > 0;
   return (
     <>
-      <PageHeader title={title} />
+      <PageHeader back={back} title={title} />
       <div className='flex flex-col gap-6'>
         <div className='flex flex-col gap-2'>
           <EvalSetFacts info={detail} place={place} />
