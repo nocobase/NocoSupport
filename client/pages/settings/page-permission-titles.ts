@@ -21,5 +21,6 @@ export const pagePermissionTitles: PagePermissionTitles = {
   agentSettingsSkill: 'agentSettings.skills.detailTitle',
   agentEvalSkill: 'agentSettings.skills.detailTitle',
   agentEvalSetDrawerSkill: 'agentSettings.skills.detailTitle',
+  agentSettingsEvalSetSkill: 'agentSettings.skills.detailTitle',
   agentEvalSetSkill: 'agentSettings.skills.detailTitle',
 };

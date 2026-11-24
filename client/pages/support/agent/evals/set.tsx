@@ -42,6 +42,9 @@ const SUMMARY_PATHS = [
 
 const SUMMARY_LENGTH = 160;
 
+/** Where the Evaluations page is, which an evaluation's own page stands under. */
+const EVALS_PAGE = '/agent-evals';
+
 /**
  * Route `/agent-evals/sets/:evalSet`: what a set evaluates, case by case: a summary of each case's input with the
  * whole of it on demand, what is expected of it, and how it did in the set's latest evaluations
@@ -82,7 +85,9 @@ export function EvalSetView({
     `supportEvalSets/${encodeURIComponent(evalSet)}`,
   );
   const detail = request.data?.data;
-  const list = useResolvedPath('../..', { relative: 'path' }).pathname;
+  // The Evaluations page by its address: the view also stands in a drawer over Agent settings, where two levels up
+  // is not that page.
+  const list = EVALS_PAGE;
   const title = t('agentEvals.setPage.title', { set: setName(evalSet) });
   return (
     <PageContainer className={className}>
@@ -295,7 +300,9 @@ function Results({
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
-  const list = useResolvedPath('../..', { relative: 'path' }).pathname;
+  // The Evaluations page by its address: the view also stands in a drawer over Agent settings, where two levels up
+  // is not that page.
+  const list = EVALS_PAGE;
   if (!detail.recentRuns.length)
     return (
       <span className='text-xs text-muted-foreground'>

@@ -73,6 +73,21 @@ function settingsApi(
   return vi.fn((call: ApiCall) => {
     if (call.path === 'supportAgentTrust')
       return { data: trustFigures(options.trustMet ?? false) };
+    if (call.path === 'supportEvalSets')
+      // Triage has a set, the look for the same problem two, and translating none.
+      return {
+        data: [
+          { evalSet: 'ticket-triage', skill: 'ticket-triage', cases: 8 },
+          { evalSet: 'ticket-grouping', skill: 'ticket-grouping', cases: 12 },
+          {
+            evalSet: 'group-description',
+            skill: 'group-description',
+            cases: 1,
+          },
+          // A set of something no capability's card names is not shown on any.
+          { evalSet: 'ticket-assistant', skill: 'ticket-assistant', cases: 9 },
+        ],
+      };
     if (call.path === 'supportAgentSkills')
       // The library has a place for every skill but the weekly insight's, as when someone deleted it there.
       return {
@@ -247,6 +262,24 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
     const mode = within(row).getByText(copy.facts.modes[run ? 'run' : 'call']);
     expect(mode.textContent).toBe(copy.facts.modes[run ? 'run' : 'call']);
   }
+  // The eval set that checks the skill, by its size, opening in a drawer over the page as the skill does.
+  const setOf = (capability: string) =>
+    factsOf(capability).querySelectorAll('dd')[1]!;
+  expect(within(triage).getByText(copy.facts.labels.evalSet)).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      within(setOf('triage'))
+        .getByRole('link', { name: '8 cases' })
+        .getAttribute('href'),
+    ).toBe('/evals/ticket-triage'),
+  );
+  // Two sets are named, in the skills' order, with a dot between them; one alone needs no name.
+  expect(setOf('grouping').textContent).toBe(
+    `${enUS.agentEvals.sets['ticket-grouping']} 12 casesÂ·${enUS.agentEvals.sets['group-description']} 1 case`,
+  );
+  expect(setOf('triage').textContent).toBe('8 cases');
+  // A capability no set checks says so.
+  expect(setOf('translate').textContent).toBe(copy.facts.noEvalSet);
   // A skill the library has no place for is named as it was shipped, without a link.
   const insights = within(factsOf('insights'));
   expect(insights.getByText('weekly-insight')).toBeTruthy();

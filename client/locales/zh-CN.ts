@@ -1224,7 +1224,8 @@ const zhCN: AppResource = {
     triage: '分诊',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
-      labels: { skill: '技能', mode: '方式', when: '时机' },
+      labels: { skill: '技能', evalSet: '评测集', mode: '方式', when: '时机' },
+      noEvalSet: '暂无',
       modes: {
         call: '模型调用',
         run: 'Agent 运行',

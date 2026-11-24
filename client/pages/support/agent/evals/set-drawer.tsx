@@ -9,7 +9,8 @@ import { EvalSetView } from './set.js';
 import { useEvalSetName } from './types.js';
 
 /**
- * Route `/agent-evals/cases/:evalSet`: a set's cases in a drawer over the Evaluations page, as the set's page
+ * Routes `/agent-evals/cases/:evalSet` and `/agent-settings/evals/:evalSet`: a set's cases in a drawer over the
+ * Evaluations page, or over Agent settings from the card of the capability the set checks, as the set's page
  * (`/agent-evals/sets/:evalSet`) shows them, with a way to open that page in full.
  */
 export default function EvalSetDrawer(): ReactElement {

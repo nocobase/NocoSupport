@@ -864,6 +864,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () => import('./pages/support/agent/results.js'),
           },
           skillDrawer('agentSettingsSkill'),
+          {
+            // The eval set that checks a capability's skill, in a drawer over the settings, opened from the
+            // capability's card: the set's cases as its page on Evaluations shows them, with the skill opening over it.
+            name: 'agentSettingsEvalSet',
+            path: 'evals/:evalSet',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/set-drawer.js'),
+            children: [skillDrawer('agentSettingsEvalSetSkill')],
+          },
         ],
       },
       {

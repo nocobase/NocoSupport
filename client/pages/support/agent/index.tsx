@@ -41,6 +41,7 @@ import { twoColumnFields, settingsPage } from '../settings-layout.js';
 import {
   CapabilityFacts,
   type Capability,
+  type SkillEvalSet,
   type SkillPlace,
 } from './capability-facts.js';
 import { FormSkeleton } from '../skeletons.js';
@@ -136,6 +137,8 @@ export default function AgentSettingsPage(): ReactElement {
   const trust = useListData<{ data: Trust }>('supportAgentTrust');
   // Where each skill is in the library, to link what an agent does to its method; without it they are named unlinked.
   const skills = useListData<{ data: SkillPlace[] }>('supportAgentSkills');
+  // The eval sets, to say under what an agent does which set checks it; without them the row stays empty.
+  const evalSets = useListData<{ data: SkillEvalSet[] }>('supportEvalSets');
   const failure = setting.error ?? services.error;
   // The page's heading, with the agent's switch at its end once the settings are read.
   const heading = (actions?: ReactNode): ReactElement => (
@@ -168,6 +171,7 @@ export default function AgentSettingsPage(): ReactElement {
           stats={stats.data?.data ?? []}
           trust={trust.data?.data ?? null}
           places={skills.data?.data ?? []}
+          evalSets={evalSets.data?.data}
           onSaved={() => trust.reload()}
         />
       ) : (
@@ -186,6 +190,7 @@ function Form({
   stats,
   trust,
   places,
+  evalSets,
   editable,
   onSaved,
 }: {
@@ -195,6 +200,7 @@ function Form({
   readonly stats: readonly ActionStats[];
   readonly trust: Trust | null;
   readonly places: readonly SkillPlace[];
+  readonly evalSets: readonly SkillEvalSet[] | undefined;
   readonly editable: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
@@ -266,7 +272,7 @@ function Form({
   const mayAuto = Boolean(trust?.met) || saved.values.customerAgent === 'auto';
   /** Under what an agent does: the skill it follows, how it is carried out and when it runs. */
   const facts = (capability: Capability): ReactElement => (
-    <CapabilityFacts capability={capability} places={places} />
+    <CapabilityFacts capability={capability} places={places} sets={evalSets} />
   );
 
   // Off, replying to the customer has no bar to set: the saved one goes back as it is.

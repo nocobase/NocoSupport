@@ -1295,7 +1295,13 @@ const enUS = {
     triage: 'Triage',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
-      labels: { skill: 'Skill', mode: 'How', when: 'When' },
+      labels: {
+        skill: 'Skill',
+        evalSet: 'Eval set',
+        mode: 'How',
+        when: 'When',
+      },
+      noEvalSet: 'None yet',
       modes: {
         call: 'Model call',
         run: 'Agent run',

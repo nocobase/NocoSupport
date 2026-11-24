@@ -35,22 +35,38 @@ export interface SkillPlace {
   readonly version?: string;
 }
 
+/** `GET /supportEvalSets`, as much of a set as a capability's card says: which skill it evaluates, and its size. */
+export interface SkillEvalSet {
+  readonly evalSet: string;
+  readonly skill: string;
+  readonly cases: number;
+}
+
 /**
- * What a capability rests on, as three rows whose names line up from card to card: the skills it follows, each by the
+ * What a capability rests on, as four rows whose names line up from card to card: the skills it follows, each by the
  * name the skill library shows it under and opening as the library shows it, in a drawer over the page, so the name
  * here is the name found on the other side of the link, and with the library's current version of it, which is the
  * one followed now (one the library has no place for is named as it was shipped, without a link or a version);
- * how it is carried out, by its name alone; and when it runs.
+ * the eval sets that check those skills, each by its number of cases and opening in a drawer over the page, named
+ * when there are two, and said to be none when no set checks the capability; how it is carried out, by its name alone;
+ * and when it runs.
  */
 export function CapabilityFacts({
   capability,
   places,
+  sets,
 }: {
   readonly capability: Capability;
   readonly places: readonly SkillPlace[];
+  /** Every eval set, once they are read: until then the row says nothing rather than that there is none. */
+  readonly sets?: readonly SkillEvalSet[];
 }): ReactElement {
   const { t } = useTranslation();
   const { skills, mode } = CAPABILITY_FACTS[capability];
+  // In the skills' order, so the sets read as the skills above them do.
+  const checked = (skills as readonly string[]).flatMap(
+    (slug) => sets?.filter((set) => set.skill === slug) ?? [],
+  );
   return (
     <dl
       data-capability-facts={capability}
@@ -98,6 +114,39 @@ export function CapabilityFacts({
             </Fragment>
           );
         })}
+      </dd>
+      <dt className='text-muted-foreground'>
+        {t('agentSettings.facts.labels.evalSet')}
+      </dt>
+      <dd className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+        {checked.map((set, index) => (
+          <Fragment key={set.evalSet}>
+            {index ? (
+              <span aria-hidden='true' className='text-muted-foreground'>
+                ·
+              </span>
+            ) : null}
+            <Link
+              to={`evals/${encodeURIComponent(set.evalSet)}`}
+              className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
+            >
+              {/* Two sets are told apart by their names; one needs none, being the capability's own. */}
+              {checked.length > 1
+                ? `${t(`agentEvals.sets.${set.evalSet}`, { defaultValue: set.evalSet })} `
+                : null}
+              {t('agentEvals.caseCount', { count: set.cases })}
+              <ArrowUpRightIcon
+                className='size-3 text-muted-foreground'
+                aria-hidden='true'
+              />
+            </Link>
+          </Fragment>
+        ))}
+        {sets && !checked.length ? (
+          <span className='text-muted-foreground'>
+            {t('agentSettings.facts.noEvalSet')}
+          </span>
+        ) : null}
       </dd>
       <dt className='text-muted-foreground'>
         {t('agentSettings.facts.labels.mode')}
