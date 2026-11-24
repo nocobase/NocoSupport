@@ -39,12 +39,7 @@ import {
   type TagRef,
   type TicketState,
 } from './tickets/types.js';
-import type {
-  CompanyStatus,
-  CompanyType,
-  Priority,
-  ServiceTermStatus,
-} from './values.js';
+import type { CompanyStatus, Priority, ServiceTermStatus } from './values.js';
 
 // Enumerated values as text in a Badge, the tone only an aid (guideline T1.4). Every value of each family needs its
 // key in both locale files.
@@ -65,16 +60,6 @@ export function CompanyStatusBadge({
       {t(`companies.status.${status}`)}
     </StatusBadge>
   );
-}
-
-export function CompanyTypeBadge({
-  type,
-}: {
-  readonly type: CompanyType | null;
-}): ReactElement {
-  const { t } = useTranslation();
-  if (!type) return <span className='text-muted-foreground'>—</span>;
-  return <StatusBadge>{t(`companies.type.${type}`)}</StatusBadge>;
 }
 
 const TERM_TONE = {

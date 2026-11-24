@@ -6,7 +6,6 @@ import {
   ENTRY_TYPES,
   PRIORITIES,
   SERVICE_TERM_STATUSES,
-  SUBSTATUS_NAME_MAX,
   TAG_COLORS,
   TAG_NAME_MAX,
   TICKET_IMPACTS,
@@ -120,10 +119,6 @@ export const ReorderTagsInput = z.strictObject({
     .max(1000),
 });
 
-// Sub-statuses
-
-export const SubstatusParams = z.object({ substatusId: Id });
-
 export const Substatus = z
   .object({
     id: z.string(),
@@ -146,27 +141,6 @@ export const Substatus = z
     version: z.number().int(),
   })
   .meta({ ref: 'SupportTicketSubstatus' });
-
-export const CreateSubstatusInput = z.strictObject({
-  status: TicketState,
-  name: NameWithin(SUBSTATUS_NAME_MAX),
-  sort: z.number().int().min(-100000).max(100000).default(0),
-  enabled: z.boolean().default(true),
-  isDefault: z.boolean().default(false),
-});
-
-export const UpdateSubstatusInput = z.strictObject({
-  version: Version,
-  name: NameWithin(SUBSTATUS_NAME_MAX).nullable().optional().meta({
-    description: 'Null puts a built-in back to its translated label.',
-  }),
-  sort: z.number().int().min(-100000).max(100000).optional(),
-  enabled: z.boolean().optional(),
-  isDefault: z.literal(true).optional().meta({
-    description:
-      'Makes this the default of its status; the previous default stops being one.',
-  }),
-});
 
 export const SubstatusRef = z
   .object({

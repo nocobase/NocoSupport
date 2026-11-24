@@ -189,7 +189,6 @@ const zhCN: AppResource = {
     demoHint:
       '这是演示数据的连接，不会访问飞书：演示群里的回复只记为已发出，不会真的发送。填入自己应用的 App ID 和 App Secret 并保存，就会换成真实连接。',
     groups: '群',
-    bind: '绑定',
   },
   channelSettings: {
     open: '设置',
@@ -585,7 +584,6 @@ const zhCN: AppResource = {
     secretsNotConfigured: '应用没有配置主密钥，无法保存 Token。',
     bot: '机器人：{{name}}（{{team}}）',
     groups: '频道',
-    bind: '绑定',
   },
   discord: {
     title: 'Discord',
@@ -616,7 +614,6 @@ const zhCN: AppResource = {
     inviteHint:
       '打开这个链接把机器人加入服务器，它需要的权限已经带上。机器人可以加入多个服务器，包括客户的服务器。',
     groups: '频道',
-    bind: '绑定',
   },
   teams: {
     title: 'Microsoft Teams',
@@ -662,7 +659,6 @@ const zhCN: AppResource = {
       '把这个应用包上传到 Teams，再把应用添加到团队。团队所有者会同意它读取频道消息，这样在工单回复串里说话就不用 @。共享频道不适用这项授权，那里的人每次都要 @ 机器人。更新的应用包还会请求 File.Read.Group 用于定位频道文件夹，站点文件访问需按设置步骤单独授权。',
     download: '下载应用包',
     groups: '频道',
-    bind: '绑定',
   },
   codeBlock: { wrap: '自动换行', noWrap: '取消换行' },
   supportAgents: { assistantSource: '工单助手' },
@@ -672,7 +668,6 @@ const zhCN: AppResource = {
     spaces: { help: '公开', internal: '内部' },
   },
   knowledgeGaps: {
-    title: '知识缺口',
     description:
       '起草回复时知识库答不上来的问题。把答案写进知识库后标为已解决。',
     empty: '没有待补充的问题。',
@@ -788,7 +783,6 @@ const zhCN: AppResource = {
     },
   },
   ticketAgent: {
-    title: 'Agent',
     panelTitle: '客服助手',
     sections: {
       status: '工单现状',
@@ -899,7 +893,6 @@ const zhCN: AppResource = {
     summaryFailed: '摘要没有生成出来。',
     retry: '重试',
     thinking: '正在分析这张工单…',
-    suggestions: '建议',
     reject: '驳回',
     triage: {
       line: 'AI 分诊：建议{{items}}',
@@ -933,7 +926,6 @@ const zhCN: AppResource = {
     source: 'AI 生成，请核对后再采用。',
     ask: '工单助手',
     assistantTitle: '工单助手',
-    assistantHint: 'AI 查工单和知识库，提供行动建议；客户看不到',
     suggested: {
       nextStep: '这张工单现在进展到哪了？下一步该做什么？',
       history: '这家公司以前遇到过类似的问题吗？',
@@ -942,7 +934,6 @@ const zhCN: AppResource = {
     },
     assistantPlaceholder: '问问这张工单的情况，或让它记一条备注',
     assistantSend: '发送',
-    assistantClose: '关闭助手',
     assistantStop: '停止',
     assistantThinking: '正在处理…',
     assistantBusy: '助手还在回答上一个问题。',
@@ -1803,7 +1794,6 @@ const zhCN: AppResource = {
       converted: '已处理',
       ignored: '已忽略',
     },
-    subject: '主题',
     from: '来自',
     content: '内容',
     companyColumn: '公司',
@@ -2049,7 +2039,6 @@ const zhCN: AppResource = {
     disabled: '停用',
     acknowledge: '确认邮件',
     sync: '邮件检查',
-    syncFailed: '邮件检查异常',
     pollHint: '每 15 秒检查一次',
     demo: '演示',
     demoNoMail: '演示邮箱，不收发邮件',
@@ -2128,12 +2117,7 @@ const zhCN: AppResource = {
     sentCopyClient: '由 NocoSupport 保存',
     sentCopiesHint:
       '客户回信要靠已发送副本对应到工单。如果服务器不保存通过 SMTP 发出的邮件，请选择由 NocoSupport 保存。',
-    provider: '邮件服务商',
-    chooseProvider: '选择邮件服务商',
     connecting: '连接中…',
-    connectedAccounts: '已连接 {{count}} 个',
-    providerSetup: '请先由管理员配置此邮件服务商。',
-    providerFeature: '邮件连接',
     username: '用户名',
     password: '密码',
     saved: '客服邮箱已保存',
@@ -2262,7 +2246,6 @@ const zhCN: AppResource = {
     retryUnchanged: '重试未成功，邮件仍在待处理',
     mergedHint: '此工单已被合并，请在目标工单中回复。',
     openTarget: '打开目标工单',
-    deliveryFailed: '发送异常，请确认结果后再重试。',
     rejected: '以下收件人未被接受：{{addresses}}',
     refreshUnavailable:
       '暂时无法获取最新发送结果，请刷新确认后再决定是否重试。',
@@ -2352,8 +2335,6 @@ const zhCN: AppResource = {
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
   integrations: {
-    description:
-      '让任务在其他系统里新建或跟随事项：那边完成了，任务也随之完成。',
     status: {
       connected: '已连接',
       off: '已关闭',
@@ -2419,7 +2400,6 @@ const zhCN: AppResource = {
     },
   },
   channels: {
-    description: '客户可以从这些地方提交工单。',
     status: {
       enabled: '已启用',
       configured: '已配置',
@@ -2740,15 +2720,9 @@ const zhCN: AppResource = {
 
   companies: {
     title: '公司',
-    description: '你服务的客户公司，以及它们的联系人和服务。',
-    search: { label: '搜索公司', placeholder: '搜索公司全称或简称…' },
     filters: {
-      type: '按类型筛选',
       allTypes: '全部类型',
-      status: '按状态筛选',
       allStatuses: '全部状态',
-      owner: '按负责人筛选',
-      allOwners: '全部负责人',
       service: {
         active: '服务中',
         expiring: '即将到期',
@@ -2788,7 +2762,6 @@ const zhCN: AppResource = {
       shortName: '简称',
       type: '类型',
       industry: '行业',
-      region: '地区',
       country: '国家 / 地区',
       state: '省 / 州',
       city: '城市',
@@ -2926,7 +2899,6 @@ const zhCN: AppResource = {
     },
     tabsDenied: '你没有查看联系人、服务、工单和任务的权限，请联系管理员。',
     logo: {
-      label: 'Logo',
       change: '更换 Logo',
       upload: '上传 Logo',
       replace: '更换 Logo',
@@ -2955,7 +2927,6 @@ const zhCN: AppResource = {
 
   contacts: {
     title: '联系人',
-    description: '客户公司里与你打交道的人。',
     filters: {
       employedOnly: '在职',
       leftOnly: '已离职',
@@ -3026,7 +2997,6 @@ const zhCN: AppResource = {
       phoneInvalid: '电话号码格式不正确',
       ownerPlaceholder: '公司负责人',
       createFailed: '创建失败，请稍后重试。',
-      portalNeedsEmail: '开启前请先填写邮箱',
     },
     detail: {
       title: '联系人',
@@ -3140,7 +3110,6 @@ const zhCN: AppResource = {
     readOnly: '你只能查看，修改请联系管理员。',
     new: '新建服务',
     newTitle: '新建服务',
-    editTitle: '编辑服务',
     default: '默认',
     companies_one: '{{formatted}} 家公司',
     companies_other: '{{formatted}} 家公司',
@@ -3157,18 +3126,9 @@ const zhCN: AppResource = {
       yes: '是',
       no: '否',
     },
-    setDefault: '设为默认服务',
     defaultMustBeEnabled: '默认服务必须启用',
     defaultHint: '客户没有生效中的服务时，工单按默认服务计算 SLA。',
     search: { label: '搜索服务', placeholder: '搜索服务名称…' },
-    columns: {
-      name: '名称',
-      hours: '工作时间',
-      normalFirstResponse: '普通 · 首次响应',
-      normalResolution: '普通 · 解决',
-      companyCount: '公司数',
-      status: '状态',
-    },
     status: { enabled: '启用', disabled: '已停用' },
     hours: {
       always: '7×24',
@@ -3184,7 +3144,7 @@ const zhCN: AppResource = {
       days_one: '{{count}} 天',
       days_other: '{{count}} 天',
     },
-    sections: { sla: 'SLA', targets: '时限' },
+    sections: { targets: '时限' },
     fields: {
       name: '名称',
       description: '说明',
@@ -3252,8 +3212,6 @@ const zhCN: AppResource = {
   },
 
   supportEdit: {
-    loadFailed: '加载失败，请检查网络后重试。',
-    notFound: '这条记录不存在或已被删除。',
     changed: '这条记录刚被别人修改。',
     loadLatest: '加载最新值',
     saveFailed: '保存失败，请稍后重试。',
@@ -3261,19 +3219,6 @@ const zhCN: AppResource = {
     discardDescription: '你的修改将会丢失。',
     keepEditing: '继续编辑',
     discard: '放弃',
-  },
-
-  dateRange: {
-    placeholder: '选择日期范围',
-    label: '日期范围',
-    range: '{{from}} – {{to}}',
-    presets: {
-      last7: '近 7 天',
-      last30: '近 30 天',
-      thisMonth: '本月',
-      lastMonth: '上月',
-      last90: '近 90 天',
-    },
   },
 
   listToolbar: {
@@ -3308,7 +3253,6 @@ const zhCN: AppResource = {
       breached: '已超时',
       everything: '所有工单',
     },
-    search: { label: '搜索工单', placeholder: '搜索编号或标题…' },
     filters: {
       allStatuses: '全部状态',
       wholeChannel: '全部',
@@ -3335,7 +3279,6 @@ const zhCN: AppResource = {
       externalIdShort: '编号',
       priority: '优先级',
       status: '状态',
-      substatus: '状态',
       tags: '标签',
       owner: '负责人',
       participants: '参与人',
@@ -3447,7 +3390,6 @@ const zhCN: AppResource = {
       companyPlaceholder: '搜索公司…',
       contactPlaceholder: '搜索联系人…',
       contactNeedsCompany: '先选择公司',
-      noContacts: '这家公司还没有在职的联系人',
       descriptionPlaceholder:
         '填写客户的原话，例如电话、邮件或聊天里说的内容。',
       ownerMe: '我',
@@ -3509,12 +3451,8 @@ const zhCN: AppResource = {
     },
     options: {
       failed: '选项加载失败。',
-      statusUnavailable: '暂时无法修改状态。',
-      statusForbidden: '你没有修改状态的权限。',
-      noServices: '没有可选的服务',
     },
     replyLanguage: {
-      label: '回复语言',
       unknown: '未识别',
       found: '按客户消息自动识别',
       sources: {
@@ -3666,7 +3604,6 @@ const zhCN: AppResource = {
         more: '更多回复方式',
         note: '添加备注',
       },
-      shortcut: '{{key}} Enter 发送',
       count: '{{count}} / {{max}}',
       failed: '发送失败，内容已保留，请重试。',
       stateChanged: '工单状态刚变了，内容没有发送。',
@@ -3718,12 +3655,8 @@ const zhCN: AppResource = {
       title: '还没有工单',
       noOpen: '没有未结束的工单',
       description: '客户在客户工单中心提交、或你录入的工单会出现在这里。',
-      noResults: '没有符合条件的工单',
       companyTitle: '这家公司还没有工单',
       companyDescription: '新建工单，记录这家公司客户的问题。',
-      contactNone: '还没有工单',
-      contactTotal: '共 {{count}} 张',
-      contactSection: '最近的工单',
     },
     error: { notFound: '这张工单不存在或已被删除' },
     tasks: {
@@ -3862,14 +3795,12 @@ const zhCN: AppResource = {
       },
     },
     external: {
-      title: 'GitHub',
       statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
       linkLabel: 'Issue 或 PR 链接',
       linkPlaceholder: '粘贴 GitHub Issue 或 PR 链接或编号（如 owner/repo#12）',
       createLabel: 'GitHub 仓库',
       createPlaceholder: 'owner/repository',
       open: '在 GitHub 打开',
-      settings: '负责人和截止时间',
       copyLink: '复制 GitHub 链接',
       linkCopied: '已复制 GitHub 链接',
       unlink: '取消关联',
@@ -3959,7 +3890,6 @@ const zhCN: AppResource = {
       allTodoDescription: '所有任务都已完成。',
       showAll: '查看全部状态',
     },
-    noResults: '没有符合条件的任务',
     form: {
       newTitle: '新建任务',
       drafted:
@@ -4117,8 +4047,6 @@ const zhCN: AppResource = {
         until: '至 {{date}}',
       },
       unread: '有新回复',
-      title: '工单',
-      description: '{{company}} · 在这里提交问题，查看处理进度。',
       descriptionNoCompany: '在这里提交问题，查看处理进度。',
       tabs: { label: '工单视图', mine: '我的', company: '公司的' },
       new: '新建工单',
@@ -4185,9 +4113,7 @@ const zhCN: AppResource = {
     composer: {
       label: '写回复',
       placeholder: '写回复…',
-      shortcut: '{{key}} Enter 发送',
       send: '发送',
-      required: '请输入回复内容',
       failed: '回复没有发出，内容已保留，请重试。',
       closedMeanwhile: '工单刚刚关闭，回复没有发出。',
       unsentLabel: '没有发出的回复',
@@ -4246,7 +4172,6 @@ const zhCN: AppResource = {
 
   myTickets: {
     title: '我的工单',
-    description: '你负责和参与的工单，以及分给你的任务。',
     scopes: { unfinished: '未结束', done: '已结束', all: '全部' },
     role: {
       owner: '负责人',
@@ -4274,7 +4199,6 @@ const zhCN: AppResource = {
 
   approvals: {
     title: '审批',
-    description: '交给你审批的、你发起的和全部审批。',
     files: {
       draftHint: '在“编辑”里添加或移除附件；提交后不能修改。',
       submitNote: '附件会一起提交，提交后不能修改。',
@@ -4317,7 +4241,6 @@ const zhCN: AppResource = {
       other: '其他',
     },
     fields: {
-      number: '编号',
       item: '审批事项',
       ticket: '关联工单',
       description: '说明',
@@ -4344,11 +4267,8 @@ const zhCN: AppResource = {
       noCreate: '新建审批需要权限，请联系管理员。',
       noView: '你还没有查看或新建审批的权限，请联系管理员。',
     },
-    noResults: '没有符合条件的审批',
     detail: {
       title: '审批',
-      startedLine: '{{name}} 发起于 {{time}}',
-      startedLineNoName: '发起于 {{time}}',
       noDescription: '没有说明。',
       noDescriptionEditable: '没有说明，双击添加。',
       editDescription: '编辑说明',
@@ -4358,7 +4278,6 @@ const zhCN: AppResource = {
       result: '审批结果',
       waiting: '等待 {{name}} 审批',
       waitingNoApprover: '等待审批',
-      decidedLine: '{{name}} · {{time}}',
       withdrawnLine: '{{name}} 于 {{time}} 撤回',
       history: '处理记录',
       info: '审批信息',
@@ -4366,11 +4285,6 @@ const zhCN: AppResource = {
       someone: '有人',
     },
     approverHint: {
-      rule: '按审批设置指定',
-      manual: '手动指定',
-      atSubmit: '提交时按审批设置选定：{{name}}',
-      rematch: '提交时会按最新的审批设置重新确定审批人。',
-      none: '还没有审批人',
       matching: '正在读取审批设置…',
       ruleFailed: '没能读取审批设置。',
     },
@@ -4461,7 +4375,6 @@ const zhCN: AppResource = {
       notFound: '这个审批不存在或已被删除。',
       forbidden: '你没有查看这个审批的权限。',
       decideForbidden: '你没有处理这个审批的权限。',
-      unavailable: '现在不能这样处理这个审批。',
       failed: '没有完成，请稍后重试。',
     },
     history: {
@@ -4510,7 +4423,6 @@ const zhCN: AppResource = {
     description: '工单的分类，也用来表示请求类型。',
     new: '新建标签',
     newTitle: '新建标签',
-    editTitle: '编辑标签',
     search: { label: '搜索标签', placeholder: '搜索标签名称…' },
     readOnly: '你只能查看，修改请联系管理员。',
     reorder: {
@@ -4533,8 +4445,6 @@ const zhCN: AppResource = {
       color: '颜色',
       description: '说明',
       descriptionPlaceholder: '添加描述',
-      sort: '排序',
-      sortHint: '小的在前。',
       ticketCount: '工单数',
       enabled: '启用',
     },
@@ -4550,14 +4460,12 @@ const zhCN: AppResource = {
       pink: '粉',
     },
     created: '已创建标签“{{name}}”',
-    saved: '已保存标签“{{name}}”',
     enabledToast: '已启用标签“{{name}}”',
     disabledToast: '已停用标签“{{name}}”',
     capNotice: '只显示了前 {{count}} 个标签，请用搜索缩小范围。',
     empty: {
       title: '还没有标签',
       description: '新建标签，给工单分类。',
-      noResults: '没有符合条件的标签',
     },
     delete: {
       title: '删除标签“{{name}}”？',
@@ -4568,7 +4476,6 @@ const zhCN: AppResource = {
     form: {
       nameRequired: '请输入名称',
       nameTaken: '已有同名的标签',
-      sortInvalid: '请输入整数',
     },
   },
 
@@ -4628,8 +4535,6 @@ const zhCN: AppResource = {
     diagramLabel: '工单处理流程图',
     parameters: '参数设置',
     noParameters: '这个流程没有可调整的参数。',
-    configure: '设置{{label}}',
-    readOnly: '你只能查看，修改请联系管理员。',
     executions: {
       workflowFilter: '工作流',
       task: '任务',
@@ -4639,7 +4544,6 @@ const zhCN: AppResource = {
         title: '还没有执行记录',
         description: '工单开始流转后会出现在这里。',
       },
-      noResults: '没有符合条件的执行记录',
       filters: { state: '状态' },
       record: '工单',
       owner: '负责人',
@@ -4729,7 +4633,6 @@ const zhCN: AppResource = {
       unread_one: '收件箱，{{count}} 条未读',
       unread_other: '收件箱，{{count}} 条未读',
     },
-    loading: '加载中',
     approval: { open: '打开审批' },
     objects: { task: '任务' },
     body: {
@@ -4859,7 +4762,6 @@ const zhCN: AppResource = {
     },
   },
   notificationPreferences: {
-    title: '通知设置',
     description:
       '选择哪些通知发到你的收件箱，只影响你自己。关闭后不再收到这类通知，已经收到的会保留。',
     notificationsCard: '通知',
@@ -5062,7 +4964,6 @@ const zhCN: AppResource = {
       },
     },
     add: '添加附件',
-    drop: '松开以添加附件',
     labels: {
       title: '附件',
       images: '图片',
@@ -5077,12 +4978,6 @@ const zhCN: AppResource = {
       previous: '上一个文件',
       next: '下一个文件',
       cancel: '取消',
-    },
-    visible: {
-      reply: '客户能看到这些附件',
-      replyManual: '随回复记录在工单上',
-      note: '仅内部可见，客户看不到',
-      customerMessage: '作为客户发来的附件',
     },
     visibleNow: {
       customer: '这些附件将对客户可见',
@@ -5192,7 +5087,6 @@ const zhCN: AppResource = {
       rowActions: '“{{name}}”的操作',
       empty: '还没有文件',
       emptyHint: '在工单、任务、审批和公司里添加附件后，会显示在这里。',
-      noResults: '没有符合条件的文件',
       deleteTitle: '删除文件“{{name}}”？',
       deleteDescription: '文件会被永久删除，不能撤销。',
       deleted: '已删除文件“{{name}}”',
@@ -5202,7 +5096,6 @@ const zhCN: AppResource = {
   workflowPresets: {
     on: '已开启',
     off: '已关闭',
-    offPrefix: '已关闭 ·',
     assignment: {
       title: '自动分配',
       description: '新工单没有负责人时，按分配规则自动分配。',
@@ -5246,7 +5139,6 @@ const zhCN: AppResource = {
       check: '检查',
       notSavedYet: '还没有保存，可以再次保存。',
     },
-    edit: '编辑',
     offTitle: '关闭“{{preset}}”？',
     offButton: '关闭',
     turnedOn: '已开启“{{preset}}”',

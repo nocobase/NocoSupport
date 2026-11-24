@@ -203,7 +203,6 @@ const enUS = {
     demoHint:
       'This is the demo data’s connection, which never reaches Feishu: a reply in a demo group is only recorded as sent. Save the App ID and App Secret of an app of your own to make it a real connection.',
     groups: 'Groups',
-    bind: 'Bind',
   },
   channelSettings: {
     open: 'Settings',
@@ -619,7 +618,6 @@ const enUS = {
       'The application has no master keys to keep the tokens with.',
     bot: 'Bot: {{name}} ({{team}})',
     groups: 'Channels',
-    bind: 'Bind',
   },
   discord: {
     title: 'Discord',
@@ -652,7 +650,6 @@ const enUS = {
     inviteHint:
       'Open this to add the bot to a server, with the permissions it needs. The bot can be in any number of servers, your customers’ included.',
     groups: 'Channels',
-    bind: 'Bind',
   },
   teams: {
     title: 'Microsoft Teams',
@@ -701,7 +698,6 @@ const enUS = {
       'Upload this package to Teams, then add the app to a team. The team’s owner agrees to it reading the channels, so that writing in a ticket’s thread needs no mention. In a shared channel Microsoft does not extend this, so people there need to mention the bot each time. The updated package also requests File.Read.Group to locate channel folders; selected-site file access is authorized separately in the setup steps.',
     download: 'Download the app package',
     groups: 'Channels',
-    bind: 'Bind',
   },
   codeBlock: { wrap: 'Wrap lines', noWrap: 'Don’t wrap lines' },
   supportAgents: { assistantSource: 'Ticket assistant' },
@@ -711,7 +707,6 @@ const enUS = {
     spaces: { help: 'Public', internal: 'Internal' },
   },
   knowledgeGaps: {
-    title: 'Knowledge gaps',
     description:
       'Questions the knowledge base could not answer when drafting a reply. Mark one resolved once the answer is written down.',
     empty: 'Nothing is waiting to be written down.',
@@ -831,7 +826,6 @@ const enUS = {
     },
   },
   ticketAgent: {
-    title: 'Agent',
     panelTitle: 'Support assistant',
     sections: {
       status: 'Where it stands',
@@ -944,7 +938,6 @@ const enUS = {
     summaryFailed: 'The summary could not be written.',
     retry: 'Retry',
     thinking: 'Reading this ticket…',
-    suggestions: 'Suggestions',
     reject: 'Reject',
     triage: {
       line: 'AI triage suggested {{items}}',
@@ -979,8 +972,6 @@ const enUS = {
     source: 'Written by AI. Check it before relying on it.',
     ask: 'Ticket assistant',
     assistantTitle: 'Ticket assistant',
-    assistantHint:
-      'AI looks up tickets and the knowledge base and suggests what to do; the customer sees none of it',
     suggested: {
       nextStep: 'Where does this ticket stand, and what should happen next?',
       history: 'Has this company had a problem like this before?',
@@ -989,7 +980,6 @@ const enUS = {
     },
     assistantPlaceholder: 'Ask about this ticket, or have it write a note',
     assistantSend: 'Send',
-    assistantClose: 'Close the assistant',
     assistantStop: 'Stop',
     assistantThinking: 'Working on it…',
     assistantBusy: 'The assistant is still answering.',
@@ -1910,7 +1900,6 @@ const enUS = {
       converted: 'Processed',
       ignored: 'Set aside',
     },
-    subject: 'Subject',
     from: 'From',
     content: 'Request',
     companyColumn: 'Company',
@@ -2168,7 +2157,6 @@ const enUS = {
     disabled: 'Disabled',
     acknowledge: 'Acknowledgement',
     sync: 'Mail checks',
-    syncFailed: 'Mail checks need attention',
     pollHint: 'Checked every 15 seconds',
     demo: 'Demo',
     demoNoMail: 'Demo mailbox: no mail in or out',
@@ -2255,13 +2243,7 @@ const enUS = {
     sentCopyClient: 'NocoSupport saves them',
     sentCopiesHint:
       'Replies from customers are matched to tickets through sent copies. Choose NocoSupport when the server does not keep what is sent over SMTP.',
-    provider: 'Email provider',
-    chooseProvider: 'Choose an email provider',
     connecting: 'Connecting…',
-    connectedAccounts: '{{count}} connected',
-    providerSetup:
-      'An administrator needs to configure this email provider first.',
-    providerFeature: 'Email connection',
     username: 'Username',
     password: 'Password',
     saved: 'Support mailbox saved',
@@ -2400,8 +2382,6 @@ const enUS = {
     retryUnchanged: 'Retry did not succeed; the mail is still waiting',
     mergedHint: 'This ticket was merged. Reply on the destination ticket.',
     openTarget: 'Open destination ticket',
-    deliveryFailed:
-      'Sending needs attention. Check the delivery before retrying.',
     rejected: 'Not accepted for: {{addresses}}',
     refreshUnavailable:
       'Current delivery status is unavailable. Refresh before deciding to retry.',
@@ -2529,8 +2509,6 @@ const enUS = {
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
   integrations: {
-    description:
-      'Let a task open or follow an item in another system: when it is done there, the task is done too.',
     status: {
       connected: 'Connected',
       off: 'Off',
@@ -2602,7 +2580,6 @@ const enUS = {
     },
   },
   channels: {
-    description: 'Where customers can send you tickets from.',
     status: {
       enabled: 'Enabled',
       configured: 'Configured',
@@ -2948,18 +2925,9 @@ const enUS = {
 
   companies: {
     title: 'Companies',
-    description: 'The companies you support, with their contacts and services.',
-    search: {
-      label: 'Search companies',
-      placeholder: 'Search by company name or short name…',
-    },
     filters: {
-      type: 'Filter by type',
       allTypes: 'All types',
-      status: 'Filter by status',
       allStatuses: 'All statuses',
-      owner: 'Filter by owner',
-      allOwners: 'All owners',
       service: {
         active: 'In service',
         expiring: 'Expiring soon',
@@ -2999,7 +2967,6 @@ const enUS = {
       shortName: 'Short name',
       type: 'Type',
       industry: 'Industry',
-      region: 'Region',
       country: 'Country / Region',
       state: 'State / Province',
       city: 'City',
@@ -3143,7 +3110,6 @@ const enUS = {
     tabsDenied:
       "You don't have permission to view contacts, services, tickets or tasks. Contact an administrator.",
     logo: {
-      label: 'Logo',
       change: 'Change logo',
       upload: 'Upload logo',
       replace: 'Replace logo',
@@ -3174,7 +3140,6 @@ const enUS = {
 
   contacts: {
     title: 'Contacts',
-    description: 'The people you work with at your customer companies.',
     filters: {
       employedOnly: 'Employed',
       leftOnly: 'Left',
@@ -3247,7 +3212,6 @@ const enUS = {
       phoneInvalid: 'The phone number format is invalid',
       ownerPlaceholder: 'The company’s owner',
       createFailed: "Couldn't create the contact. Try again later.",
-      portalNeedsEmail: 'Enter an email address before turning this on',
     },
     detail: {
       title: 'Contact',
@@ -3369,7 +3333,6 @@ const enUS = {
     readOnly: 'You can only view this. Contact an administrator to change it.',
     new: 'New service',
     newTitle: 'New service',
-    editTitle: 'Edit service',
     default: 'Default',
     companies_one: '{{formatted}} company',
     companies_other: '{{formatted}} companies',
@@ -3388,19 +3351,10 @@ const enUS = {
       yes: 'Yes',
       no: 'No',
     },
-    setDefault: 'Make this the default service',
     defaultMustBeEnabled: 'The default service must be enabled',
     defaultHint:
       'Tickets of a customer with no active service follow the default service.',
     search: { label: 'Search services', placeholder: 'Search service names…' },
-    columns: {
-      name: 'Name',
-      hours: 'Working hours',
-      normalFirstResponse: 'Normal · First response',
-      normalResolution: 'Normal · Resolution',
-      companyCount: 'Companies',
-      status: 'Status',
-    },
     status: { enabled: 'Enabled', disabled: 'Disabled' },
     hours: {
       always: '24×7',
@@ -3417,7 +3371,6 @@ const enUS = {
       days_other: '{{count}} days',
     },
     sections: {
-      sla: 'SLA',
       targets: 'Targets',
     },
     fields: {
@@ -3491,8 +3444,6 @@ const enUS = {
 
   // Shared by the edit dialogs of tickets, tags and sub-statuses.
   supportEdit: {
-    loadFailed: "Couldn't load. Check your connection and try again.",
-    notFound: 'This record does not exist or has been deleted.',
     changed: 'Someone just changed this record.',
     loadLatest: 'Load latest',
     saveFailed: "Couldn't save. Try again later.",
@@ -3500,19 +3451,6 @@ const enUS = {
     discardDescription: 'Your changes will be lost.',
     keepEditing: 'Keep editing',
     discard: 'Discard',
-  },
-
-  dateRange: {
-    placeholder: 'Pick a date range',
-    label: 'Date range',
-    range: '{{from}} – {{to}}',
-    presets: {
-      last7: 'Last 7 days',
-      last30: 'Last 30 days',
-      thisMonth: 'This month',
-      lastMonth: 'Last month',
-      last90: 'Last 90 days',
-    },
   },
 
   // The list filter menu's button and chips (`client/components/filter-menu.tsx`).
@@ -3548,10 +3486,6 @@ const enUS = {
       breached: 'Breached',
       everything: 'All tickets',
     },
-    search: {
-      label: 'Search tickets',
-      placeholder: 'Search by number or title…',
-    },
     filters: {
       allStatuses: 'All statuses',
       wholeChannel: 'All',
@@ -3578,7 +3512,6 @@ const enUS = {
       externalIdShort: 'ID',
       priority: 'Priority',
       status: 'Status',
-      substatus: 'Status',
       tags: 'Tags',
       owner: 'Owner',
       participants: 'Participants',
@@ -3692,7 +3625,6 @@ const enUS = {
       companyPlaceholder: 'Search companies…',
       contactPlaceholder: 'Search contacts…',
       contactNeedsCompany: 'Choose a company first',
-      noContacts: 'This company has no current contacts',
       descriptionPlaceholder:
         "Write down the customer's own words from the call, email or chat.",
       ownerMe: 'Me',
@@ -3759,12 +3691,8 @@ const enUS = {
     },
     options: {
       failed: 'Options could not be loaded.',
-      statusUnavailable: "The status can't be changed right now.",
-      statusForbidden: "You don't have permission to change the status.",
-      noServices: 'No services to choose from',
     },
     replyLanguage: {
-      label: 'Reply language',
       unknown: 'Not known yet',
       found: 'As the customer’s messages say',
       sources: {
@@ -3920,7 +3848,6 @@ const enUS = {
         more: 'More ways to reply',
         note: 'Add internal note',
       },
-      shortcut: '{{key}} Enter to send',
       count: '{{count}} / {{max}}',
       failed: 'Not sent. Your text is kept; try again.',
       stateChanged: "The ticket's status just changed, so nothing was sent.",
@@ -3974,12 +3901,8 @@ const enUS = {
       noOpen: 'No open tickets',
       description:
         'Tickets customers submit in the portal, or that you enter, appear here.',
-      noResults: 'No tickets match your filters',
       companyTitle: 'No tickets for this company yet',
       companyDescription: "Create a ticket to log this company's request.",
-      contactNone: 'No tickets yet',
-      contactTotal: '{{count}} in total',
-      contactSection: 'Recent tickets',
     },
     error: {
       notFound: 'This ticket does not exist or has been deleted.',
@@ -4128,7 +4051,6 @@ const enUS = {
       },
     },
     external: {
-      title: 'GitHub',
       statusFromGithub:
         'Done follows GitHub: the task completes when its issue closes or its pull request merges',
       linkLabel: 'Issue or pull request link',
@@ -4137,7 +4059,6 @@ const enUS = {
       createLabel: 'GitHub repository',
       createPlaceholder: 'owner/repository',
       open: 'Open on GitHub',
-      settings: 'Owner and due time',
       copyLink: 'Copy GitHub link',
       linkCopied: 'GitHub link copied',
       unlink: 'Stop following',
@@ -4233,7 +4154,6 @@ const enUS = {
       allTodoDescription: 'Every task is done.',
       showAll: 'Show all statuses',
     },
-    noResults: 'No tasks match',
     form: {
       newTitle: 'New task',
       drafted:
@@ -4402,9 +4322,6 @@ const enUS = {
         until: 'Until {{date}}',
       },
       unread: 'New reply',
-      title: 'Tickets',
-      description:
-        '{{company}} · Submit problems here and follow their progress.',
       descriptionNoCompany: 'Submit problems here and follow their progress.',
       tabs: { label: 'Ticket views', mine: 'Mine', company: "My company's" },
       new: 'New ticket',
@@ -4478,9 +4395,7 @@ const enUS = {
     composer: {
       label: 'Write a reply',
       placeholder: 'Write a reply…',
-      shortcut: '{{key}} Enter to send',
       send: 'Send',
-      required: 'Enter a reply',
       failed: 'Your reply was not sent; the text is kept. Try again.',
       closedMeanwhile: 'The ticket was just closed; your reply was not sent.',
       unsentLabel: 'Your unsent reply',
@@ -4539,7 +4454,6 @@ const enUS = {
 
   myTickets: {
     title: 'My tickets',
-    description: 'Tickets you own or take part in, and tasks assigned to you.',
     scopes: { unfinished: 'Not done', done: 'Done', all: 'All' },
     role: {
       owner: 'Owner',
@@ -4567,8 +4481,6 @@ const enUS = {
 
   approvals: {
     title: 'Approvals',
-    description:
-      'Approvals assigned to you, the ones you started, and all of them.',
     files: {
       draftHint:
         "Add or remove files in Edit; they can't be changed after submitting.",
@@ -4614,7 +4526,6 @@ const enUS = {
       other: 'Other',
     },
     fields: {
-      number: 'Number',
       item: 'Item',
       ticket: 'Ticket',
       description: 'Description',
@@ -4643,11 +4554,8 @@ const enUS = {
       noCreate: 'Creating approvals needs permission; ask an administrator.',
       noView: 'You cannot view or create approvals yet; ask an administrator.',
     },
-    noResults: 'No approvals match',
     detail: {
       title: 'Approval',
-      startedLine: 'Started by {{name}} on {{time}}',
-      startedLineNoName: 'Started on {{time}}',
       noDescription: 'No description.',
       noDescriptionEditable: 'No description. Double-click to add one.',
       editDescription: 'Edit description',
@@ -4657,7 +4565,6 @@ const enUS = {
       result: 'Decision',
       waiting: 'Waiting for {{name}}',
       waitingNoApprover: 'Waiting for a decision',
-      decidedLine: '{{name}} · {{time}}',
       withdrawnLine: 'Withdrawn by {{name}} on {{time}}',
       history: 'History',
       info: 'Details',
@@ -4665,12 +4572,6 @@ const enUS = {
       someone: 'Someone',
     },
     approverHint: {
-      rule: 'Set by the approvers setting',
-      manual: 'Picked by hand',
-      atSubmit: 'Set by the approvers setting at submission: {{name}}',
-      rematch:
-        'The approver is settled again from the latest approvers setting at submission.',
-      none: 'No approver yet',
       matching: 'Reading the approvers setting…',
       ruleFailed: "Couldn't read the approvers setting.",
     },
@@ -4763,7 +4664,6 @@ const enUS = {
       notFound: 'This approval does not exist or was deleted.',
       forbidden: 'You cannot view this approval.',
       decideForbidden: 'You cannot act on this approval.',
-      unavailable: 'This approval cannot be handled that way now.',
       failed: 'That did not go through. Try again later.',
     },
     history: {
@@ -4812,7 +4712,6 @@ const enUS = {
     description: 'Categories for tickets, also used as request types.',
     new: 'New tag',
     newTitle: 'New tag',
-    editTitle: 'Edit tag',
     search: { label: 'Search tags', placeholder: 'Search tag names…' },
     readOnly: 'You can only view this; ask an administrator to change it.',
     reorder: {
@@ -4837,8 +4736,6 @@ const enUS = {
       color: 'Color',
       description: 'Description',
       descriptionPlaceholder: 'Add a description',
-      sort: 'Order',
-      sortHint: 'Lower comes first.',
       ticketCount: 'Tickets',
       enabled: 'Enabled',
     },
@@ -4854,7 +4751,6 @@ const enUS = {
       pink: 'Pink',
     },
     created: 'Created tag "{{name}}"',
-    saved: 'Saved tag "{{name}}"',
     enabledToast: 'Enabled tag "{{name}}"',
     disabledToast: 'Disabled tag "{{name}}"',
     capNotice:
@@ -4862,7 +4758,6 @@ const enUS = {
     empty: {
       title: 'No tags yet',
       description: 'Create tags to sort tickets.',
-      noResults: 'No tags match your search',
     },
     delete: {
       title: 'Delete tag "{{name}}"?',
@@ -4873,7 +4768,6 @@ const enUS = {
     form: {
       nameRequired: 'Enter a name',
       nameTaken: 'A tag with this name already exists',
-      sortInvalid: 'Enter a whole number',
     },
   },
 
@@ -4934,8 +4828,6 @@ const enUS = {
     diagramLabel: 'Ticket handling diagram',
     parameters: 'Parameters',
     noParameters: 'This workflow has no adjustable parameters.',
-    configure: 'Configure {{label}}',
-    readOnly: 'You can only view this; ask an administrator to change it.',
     executions: {
       workflowFilter: 'Workflow',
       task: 'Task',
@@ -4945,7 +4837,6 @@ const enUS = {
         title: 'No executions yet',
         description: 'They appear once tickets start moving.',
       },
-      noResults: 'No executions match',
       filters: { state: 'Status' },
       record: 'Ticket',
       owner: 'Owner',
@@ -5038,7 +4929,6 @@ const enUS = {
       unread_one: 'Inbox, {{count}} unread',
       unread_other: 'Inbox, {{count}} unread',
     },
-    loading: 'Loading',
     approval: { open: 'Open approval' },
     objects: { task: 'Task' },
     body: {
@@ -5176,7 +5066,6 @@ const enUS = {
     },
   },
   notificationPreferences: {
-    title: 'Notification settings',
     description:
       'Choose which notifications reach your inbox. Only you are affected. Turning one off stops new ones; the ones you already have stay.',
     notificationsCard: 'Notifications',
@@ -5393,7 +5282,6 @@ const enUS = {
       },
     },
     add: 'Attach files',
-    drop: 'Drop to attach',
     labels: {
       title: 'Attachments',
       images: 'Images',
@@ -5408,12 +5296,6 @@ const enUS = {
       previous: 'Previous file',
       next: 'Next file',
       cancel: 'Cancel',
-    },
-    visible: {
-      reply: 'The customer will see these files',
-      replyManual: 'Recorded on the ticket with the reply',
-      note: "Internal only; the customer can't see them",
-      customerMessage: 'Recorded as files the customer sent',
     },
     visibleNow: {
       customer: 'These files will be visible to the customer',
@@ -5532,7 +5414,6 @@ const enUS = {
       empty: 'No files yet',
       emptyHint:
         'Files attached to tickets, tasks, approvals and companies appear here.',
-      noResults: 'No files match',
       deleteTitle: 'Delete file "{{name}}"?',
       deleteDescription:
         "The file is deleted permanently. This can't be undone.",
@@ -5543,7 +5424,6 @@ const enUS = {
   workflowPresets: {
     on: 'On',
     off: 'Off',
-    offPrefix: 'Off ·',
     assignment: {
       title: 'Auto-assignment',
       description:
@@ -5593,7 +5473,6 @@ const enUS = {
       check: 'Check',
       notSavedYet: 'Not saved yet; you can save again.',
     },
-    edit: 'Edit',
     offTitle: 'Turn off "{{preset}}"?',
     offButton: 'Turn off',
     turnedOn: 'Turned on "{{preset}}"',

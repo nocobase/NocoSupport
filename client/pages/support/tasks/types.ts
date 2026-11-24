@@ -123,15 +123,6 @@ export interface TaskEntryRefs {
   readonly tickets: Readonly<Record<string, TicketRef>>;
 }
 
-export interface TaskEntriesBody {
-  readonly data: TaskEntry[];
-  readonly meta: {
-    readonly hasMore: boolean;
-    readonly cursor: string | null;
-    readonly refs: TaskEntryRefs;
-  };
-}
-
 /**
  * What a view that opens tasks passes to them: a tasks list or tab, or a ticket page. The task page and the dialogs
  * over it call these after a write so the view behind shows it on return (design §3.4).

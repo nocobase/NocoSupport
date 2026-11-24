@@ -14,15 +14,6 @@ import { APP_NS } from '@nocobase/i18n';
 
 const title = (key: string) => ({ key: `authz.${key}`, ns: APP_NS });
 
-export const SUPPORT_PAGES = {
-  companies: 'support.companies',
-  contacts: 'support.contacts',
-  tickets: 'support.tickets',
-  myTickets: 'support.myTickets',
-  tasks: 'support.tasks',
-  approvals: 'support.approvals',
-} as const;
-
 /** The service catalog settings item. */
 export const SERVICES_SETTINGS = 'support.services';
 /** The tag dictionary settings item. */
@@ -71,13 +62,6 @@ export const AGENT_SETTINGS = 'support.agent';
 export const HELP_CENTER_SETTINGS = 'support.helpCenter';
 /** The demo dataset: its state (`read`), importing and removing it (`update`). */
 export const DEMO_DATA_SETTINGS = 'support.demoData';
-
-export const SUPPORT_COLLECTIONS = [
-  'companies',
-  'contacts',
-  'companyServices',
-  'services',
-] as const;
 
 const companyFields = [
   'id',

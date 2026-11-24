@@ -59,11 +59,6 @@ export interface TicketRef {
   title: string;
 }
 
-export interface TaskRef {
-  id: string;
-  title: string;
-}
-
 const ticketRef = (row: Row): TicketRef => ({
   id: str(row.id),
   number: Number(row.number),

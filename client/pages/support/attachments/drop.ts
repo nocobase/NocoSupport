@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type DragEvent, useState } from 'react';
+import { type DragEvent, useState } from 'react';
 
 import type { PendingFiles } from './use-pending-files.js';
 
@@ -7,18 +7,6 @@ import type { PendingFiles } from './use-pending-files.js';
 /** Files dropped or pasted onto a surface: only real files, so dragging or pasting text behaves as before. */
 export function filesOf(transfer: DataTransfer | null): File[] {
   return transfer ? [...transfer.files] : [];
-}
-
-/** Paste handler for a text box that also takes files (design I-3): a screenshot is attached, text is pasted. */
-export function pasteFiles(
-  pending: PendingFiles,
-): (event: ClipboardEvent<HTMLElement>) => void {
-  return (event) => {
-    const files = filesOf(event.clipboardData);
-    if (files.length === 0) return;
-    event.preventDefault();
-    pending.add(files);
-  };
 }
 
 /** Drop handlers for the area around a form or composer (design I-2), with the dragging state they show. */

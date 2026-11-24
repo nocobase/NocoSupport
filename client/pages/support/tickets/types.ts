@@ -305,15 +305,6 @@ export interface EntryRefs {
   readonly services: Readonly<Record<string, { readonly name: string }>>;
 }
 
-export interface EntriesBody {
-  readonly data: Entry[];
-  readonly meta: {
-    readonly hasMore: boolean;
-    readonly cursor: string | null;
-    readonly refs: EntryRefs;
-  };
-}
-
 export interface OptionSubstatus extends SubstatusRef {
   readonly isDefault: boolean;
 }

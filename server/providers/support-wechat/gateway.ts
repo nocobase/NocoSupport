@@ -3,8 +3,6 @@
 
 export const WECHAT_API_BASE = 'https://qyapi.weixin.qq.com/cgi-bin';
 export const WECHAT_UNREACHABLE = 'UNREACHABLE';
-/** The server's address is not on the app's trusted list. */
-export const WECHAT_IP_NOT_TRUSTED = '60020';
 const TIMEOUT_MS = 15_000;
 const RENEW_BEFORE_MS = 5 * 60_000;
 /** The access token has expired or been replaced: asked for anew, once. */

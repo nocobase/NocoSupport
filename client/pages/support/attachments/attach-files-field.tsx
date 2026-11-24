@@ -196,16 +196,3 @@ export function AddFilesButton({
     </>
   );
 }
-
-/** The dashed outline and words a surface shows while files are dragged over it (design I-2). */
-export function DropHint({
-  dragging,
-}: {
-  readonly dragging: boolean;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  if (!dragging) return null;
-  return (
-    <p className='text-sm font-medium text-primary'>{t('attachments.drop')}</p>
-  );
-}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { APPROVAL_STATES, MAX_COMMENT } from '../../lifecycles/approvals.js';
+import { APPROVAL_STATES } from '../../lifecycles/approvals.js';
 import { TICKET_STATES } from '../../support/values.js';
 import { CompanyLogo } from './schemas.js';
 import { Page, PageSize, RequestText, Search } from './shared.js';
@@ -359,8 +359,4 @@ export const ApprovalItem = z
 
 export const ApprovalItemsQuery = z.object({
   enabled: z.enum(['true', 'false']).optional(),
-});
-
-export const DecisionInput = z.object({
-  comment: z.string().max(MAX_COMMENT).optional(),
 });

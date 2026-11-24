@@ -6,7 +6,6 @@ import { sortableId } from '../../support/ticket-rows.js';
 
 /** What an evaluation came to: its gate met, its gate missed, or no quality result because the model was unavailable. */
 export const EVAL_RUN_STATUSES = ['passed', 'belowGate', 'unverified'] as const;
-export type EvalRunStatus = (typeof EVAL_RUN_STATUSES)[number];
 
 /** The gate every eval command applies unless `--min-pass` says otherwise. */
 export const DEFAULT_MIN_PASS = 80;

@@ -30,8 +30,6 @@ import type { TaskExternalPlatform } from './types.js';
 
 /** What a task added from an integration does: follow an issue that is there, or open a new one. */
 export type ExternalMode = 'follow' | 'open';
-/** GitHub's, as it was first named. */
-export type GithubMode = ExternalMode;
 
 /**
  * How the new-task dialog is told which integration dialog to be: router state, so it never stays in the address.

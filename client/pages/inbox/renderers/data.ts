@@ -85,9 +85,3 @@ export function subjectId(entry: InboxEntry, key: string): string | null {
     null
   );
 }
-
-/** Where the item opens: its route, as the server set it. */
-export function routeOf(entry: InboxEntry): string | null {
-  const { target } = entry.item;
-  return target?.type === 'route' ? target.path : null;
-}

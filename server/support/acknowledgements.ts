@@ -189,9 +189,6 @@ export function shippedAck(kind: AckKind, language: AckLanguage): string {
   ].join('\n\n');
 }
 
-export const isAckLanguage = (value: string): value is AckLanguage =>
-  (ACK_LANGUAGES as readonly string[]).includes(value);
-
 /**
  * The texts as kept, each language a person left empty or never changed as shipped. A text from before they were kept
  * per language (`legacy`) stands for the language it is written in: Chinese when it holds Chinese characters, English

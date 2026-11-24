@@ -636,9 +636,6 @@ async function submissionApprovers(
   return result;
 }
 
-/** The longest comment, as a task's comment. */
-export const APPROVAL_COMMENT_MAX = 30_000;
-
 /**
  * Writes a comment on an approval as `authorId`, through the Repository so the pages showing the approval are told
  * (`support:approvals`), and touches the approval so lists that show the latest change move it.

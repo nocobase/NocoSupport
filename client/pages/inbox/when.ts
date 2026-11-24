@@ -9,11 +9,6 @@ function sameDay(a: Date, b: Date): boolean {
   );
 }
 
-/** Whether a moment falls on the viewer's today. */
-export function isToday(iso: string): boolean {
-  return sameDay(new Date(iso), new Date());
-}
-
 /**
  * Hours as the locale's own short time writes them: two digits on a 24-hour clock (00:12, as "today at 00:12" and the
  * long form write it, not 0:12), the plain number on a 12-hour one (2:02 PM).
@@ -23,20 +18,6 @@ export function clockHour(locale: string): '2-digit' | 'numeric' {
     hour: 'numeric',
   }).resolvedOptions().hourCycle;
   return cycle === 'h23' || cycle === 'h24' ? '2-digit' : 'numeric';
-}
-
-/** The time of day of a moment, in the viewer's language ("2:02 PM", "14:02"). */
-export function useClock(): (iso: string) => string {
-  const { i18n } = useTranslation();
-  const language = i18n.language;
-  return useCallback(
-    (iso: string) =>
-      new Intl.DateTimeFormat(language, {
-        hour: clockHour(language),
-        minute: '2-digit',
-      }).format(new Date(iso)),
-    [language],
-  );
 }
 
 /**

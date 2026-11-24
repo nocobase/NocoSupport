@@ -64,7 +64,6 @@ export const APPROVAL_REQUESTS = [
   'extendService',
   'outOfScope',
 ] as const;
-export type ApprovalRequest = (typeof APPROVAL_REQUESTS)[number];
 /** Drafts of a reply, which a person decides by sending them, changed or not, from the composer. */
 export const REPLY_ACTIONS = [
   'draftReply',
@@ -170,7 +169,6 @@ export const HANDOFF_REASONS = [
   // A request only an approval can grant, such as a refund: prepared as one for the owner to start.
   'approval',
 ] as const;
-export type HandoffReason = (typeof HANDOFF_REASONS)[number];
 
 /** Queues a reply to prepare, once: a customer writing twice in a row gets one, read after both. */
 async function queueCustomerReply(

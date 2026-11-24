@@ -21,7 +21,6 @@ import { menuOrder, pageText, type PageText, sitemapPages } from './page.js';
 
 export const MOST_PAGES = 500;
 export const SOURCE_KINDS = ['page', 'sitemap'] as const;
-export type SourceKind = (typeof SOURCE_KINDS)[number];
 export const FREQUENCIES = ['daily', 'weekly'] as const;
 export type Frequency = (typeof FREQUENCIES)[number];
 export type SyncOutcome = 'succeeded' | 'partial' | 'failed';

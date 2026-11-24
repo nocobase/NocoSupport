@@ -1,5 +1,3 @@
-import { THUMBNAIL_TYPES } from './types.js';
-
 // A file written into a record's text, in its Markdown: `![name](attachment://<id>)` for an image and
 // `[name](attachment://<id>)` for any other. It names the file rather than a URL, so it only ever shows a file of the record
 // it is written on, through that record's own permission; any other address in the text is not loaded.
@@ -7,14 +5,6 @@ import { THUMBNAIL_TYPES } from './types.js';
 const ATTACHMENT = /^attachment:\/\/(.+)$/u;
 
 export const attachmentUrl = (id: string): string => `attachment://${id}`;
-
-/** A file as the text writes it: an image shown, any other file a link. */
-export const fileMarkdown = (file: {
-  readonly id: string;
-  readonly filename: string;
-  readonly mimeType: string;
-}): string =>
-  `${THUMBNAIL_TYPES.has(file.mimeType) ? '!' : ''}[${file.filename}](${attachmentUrl(file.id)})`;
 
 /** The text with each file written as its name, for a line of plain text such as a preview. */
 export const withFileNames = (markdown: string): string =>

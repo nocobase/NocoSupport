@@ -49,24 +49,3 @@ export function useApprovalFormat(): ApprovalFormat {
     };
   }, [locale, t, ticketFormat]);
 }
-
-/** Text a person typed as an amount (`1,000.5`, `１０００`): the API's decimal text, or undefined when it is not one. */
-export function parseAmount(text: string): string | null | undefined {
-  const value = text
-    .trim()
-    .replace(/[０-９]/gu, (digit) =>
-      String.fromCharCode(digit.charCodeAt(0) - 0xfee0),
-    )
-    .replace(/[,，\s]/gu, '')
-    .replace(/。/gu, '.');
-  if (value === '') return null;
-  if (!/^\d{1,12}(?:\.\d{1,2})?$/u.test(value)) return undefined;
-  return value;
-}
-
-/** The API's amount text as the form edits it: `"1000.00"` → `1000`, `"1000.50"` → `1000.5`. */
-export function amountInput(amount: string | null): string {
-  if (amount === null) return '';
-  const number = Number(amount);
-  return Number.isFinite(number) ? String(number) : amount;
-}

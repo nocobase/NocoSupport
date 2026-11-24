@@ -11,9 +11,6 @@ export type FeishuDomain = keyof typeof FEISHU_DOMAINS;
 
 /** The group does not support replying in a thread. */
 const THREAD_UNSUPPORTED = 230071;
-
-/** The largest file Feishu takes as a message's file, and the largest it takes as an image. */
-export const FEISHU_FILE_MAX = 30 * 1024 * 1024;
 const FEISHU_IMAGE_MAX = 10 * 1024 * 1024;
 /** What Feishu shows as an image; anything else, or a larger image, goes as a file. */
 const IMAGE_TYPES = new Set([

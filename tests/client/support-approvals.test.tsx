@@ -1087,15 +1087,12 @@ describe('new approval from a ticket', () => {
       within(dialog).getByLabelText(/Description/u),
       'Refund the March fee.',
     );
-    // The item's one configured approver fills the field once the item settles, with nothing said under it.
+    // The item's one configured approver fills the field once the item settles.
     await waitFor(() =>
       expect(
         within(dialog).getByRole('combobox', { name: /Approver/u }),
       ).toHaveValue(wang.name),
     );
-    expect(
-      within(dialog).queryByText(enUS.approvals.approverHint.rule),
-    ).not.toBeInTheDocument();
     // The picker offers only whom the setting names: submitting refuses anyone else.
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
