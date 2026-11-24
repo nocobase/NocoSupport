@@ -8,9 +8,11 @@ export const FIXED_PAGE =
   'lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
 export const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // The same columns as the body of a drawer that shows the page (`RouteDrawer` `asPage`): as tall as the body, whose
-// padding is the page's, rather than the screen less the header.
+// padding is the page's, rather than the screen less the header. The record's title (`conversation-head`) has the room
+// above it that a settings page's has in a drawer (`SETTINGS_IN_DRAWER`), which centres its line on the drawer's Open
+// in full and Close: on a page it has `pt-4`, which in a drawer stood a little under those two.
 export const COLUMNS_IN_DRAWER =
-  'grid items-start gap-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
+  'grid items-start gap-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:[&_.conversation-head]:pt-3.5';
 // Opened from a list, the list's tickets come first from xl up, against the page's left edge.
 export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // What opens over a ticket or its list renders here: a dialog in its portal, a page anchored over the content area, neither
@@ -42,7 +44,8 @@ export const CONVERSATION =
 // fades out only in the strip below it: faded by a share of its height, a tall head's last line let the conversation
 // show through it.
 export const CONVERSATION_HEAD = cn(
-  'lg:sticky lg:top-0 lg:z-10 lg:pt-4 lg:pb-2',
+  // `conversation-head` styles nothing: it names the head for the drawer's columns to set its room above.
+  'conversation-head lg:sticky lg:top-0 lg:z-10 lg:pt-4 lg:pb-2',
   'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:-bottom-4 lg:before:-z-10',
   'lg:before:bg-background/90 lg:before:backdrop-blur-sm',
   'lg:before:[mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]',

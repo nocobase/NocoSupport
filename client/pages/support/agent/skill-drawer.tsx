@@ -36,7 +36,7 @@ export default function SkillDrawer(): ReactElement {
       pageTo={`/skills/${encodeURIComponent(skillId)}`}
       asPage
     >
-      <div className='lg:-mx-8 lg:h-full lg:overflow-y-auto lg:px-8 [&>section]:px-0 [&>section]:pt-3 sm:[&>section]:px-0 sm:[&>section]:pt-3 md:[&>section]:px-0 md:[&>section]:pt-3 [&>section>header]:pr-13 sm:[&>section>header]:items-start [&>section>header>div:last-child]:flex-wrap'>
+      <div className='lg:-mx-8 lg:h-full lg:overflow-y-auto lg:px-8 [&>section]:px-0 [&>section]:pt-3.5 sm:[&>section]:px-0 sm:[&>section]:pt-3.5 md:[&>section]:px-0 md:[&>section]:pt-3.5 [&>section>header]:pr-13 sm:[&>section>header]:items-start [&>section>header>div:last-child]:flex-wrap'>
         <PageBreadcrumbProvider>
           <RouteChildPageHostContext.Provider value={IN_DRAWER}>
             <Suspense fallback={null}>
