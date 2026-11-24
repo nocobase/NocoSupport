@@ -345,22 +345,30 @@ it('lets whoever may evaluate choose sets, a model and attempts, see the calls i
     '3',
   );
 
-  // Select all chooses every set and then offers to clear them, which it does.
+  // Select all and Clear all are both there throughout, each of use only when it would change something: with
+  // nothing chosen there is nothing to clear, and with every set chosen nothing left to select.
   const boxes = (): boolean[] =>
     within(dialog)
       .getAllByRole('checkbox')
       .map((box) => box.getAttribute('aria-checked') === 'true');
-  await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.selectAll }),
-  );
+  const all = within(dialog).getByRole('button', {
+    name: copy.runDialog.selectAll,
+  });
+  const none = within(dialog).getByRole('button', {
+    name: copy.runDialog.clearAll,
+  });
+  expect([all, none].map((button) => button.hasAttribute('disabled'))).toEqual([
+    false,
+    true,
+  ]);
+  await user.click(all);
   expect(boxes().every(Boolean)).toBe(true);
-  await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.clearAll }),
-  );
+  expect([all, none].map((button) => button.hasAttribute('disabled'))).toEqual([
+    true,
+    false,
+  ]);
+  await user.click(none);
   expect(boxes().some(Boolean)).toBe(false);
-  expect(
-    within(dialog).getByRole('button', { name: copy.runDialog.selectAll }),
-  ).toBeTruthy();
 
   await user.click(
     within(dialog).getByRole('checkbox', { name: /^ticket-triage/u }),
@@ -565,14 +573,25 @@ it('shows the evaluations under way with their progress, and lets only whoever m
   const api = vi.fn(respond);
   render(api, '/agent-evals', evaluator);
   const panel = await screen.findByLabelText(copy.jobs.title);
-  expect(within(panel).getByText('Triage on fake/fake-chat')).toBeTruthy();
+  // By the skill its set evaluates, as the set's card is headed.
+  expect(within(panel).getByText('ticket-triage')).toBeTruthy();
   expect(within(panel).getByText(copy.jobs.running)).toBeTruthy();
   expect(within(panel).getByText(/6 of 30/u)).toBeTruthy();
   expect(
-    within(panel).getByText('3 attempts per case · started by Ada'),
+    within(panel).getByText(
+      'fake/fake-chat · 3 attempts per case · started by Ada',
+    ),
   ).toBeTruthy();
   await userEvent.click(
     within(panel).getByRole('button', { name: copy.jobs.cancel }),
+  );
+  // Asked first: nothing is stopped until it is confirmed.
+  const ask = await screen.findByRole('alertdialog', {
+    name: copy.jobs.confirmTitle.replace('{{skill}}', 'ticket-triage'),
+  });
+  expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
+  await userEvent.click(
+    within(ask).getByRole('button', { name: copy.jobs.cancel }),
   );
   expect(await screen.findByText(copy.jobs.cancelled)).toBeTruthy();
   expect(api.mock.calls.find(([call]) => call.method === 'POST')![0].path).toBe(
@@ -586,6 +605,53 @@ it('shows the evaluations under way with their progress, and lets only whoever m
   expect(within(seen).getByText(/6 of 30/u)).toBeTruthy();
   expect(within(seen).queryByRole('button')).toBeNull();
   expect(screen.queryByText(copy.run)).toBeNull();
+});
+
+it('cancels every evaluation under way at once, the queued before the one running', async () => {
+  const job = (evalSet: string, state: 'running' | 'queued') => ({
+    evalSet,
+    id: `job-${evalSet}`,
+    batchId: 'batch-1',
+    model: 'fake/fake-chat',
+    runs: 3,
+    startedBy: { id: 'u1', name: 'Ada' },
+    createdAt: '2026-11-18T10:00:00.000Z',
+    startedAt: state === 'running' ? '2026-11-18T10:00:01.000Z' : null,
+    done: 0,
+    total: 30,
+    state,
+  });
+  const api = vi.fn((call: ApiCall) =>
+    call.path === 'supportEvalJobs'
+      ? {
+          data: [job('ticket-triage', 'running'), job('follow-up', 'queued')],
+        }
+      : call.method === 'POST'
+        ? { data: { cancelled: true } }
+        : page([])(call),
+  );
+  render(api, '/agent-evals', evaluator);
+  const panel = await screen.findByLabelText(copy.jobs.title);
+  expect(within(panel).getByText(copy.jobs.queued)).toBeTruthy();
+  await userEvent.click(
+    within(panel).getByRole('button', { name: copy.jobs.cancelAll }),
+  );
+  const ask = await screen.findByRole('alertdialog', {
+    name: copy.jobs.confirmAllTitle.replace('{{count}}', '2'),
+  });
+  expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
+  await userEvent.click(
+    within(ask).getByRole('button', { name: copy.jobs.cancelAll }),
+  );
+  expect(await screen.findByText(copy.jobs.cancelledAll)).toBeTruthy();
+  expect(
+    api.mock.calls
+      .filter(([call]) => call.method === 'POST')
+      .map(([call]) => call.path),
+  ).toEqual([
+    'supportEvalJobs/follow-up/cancel',
+    'supportEvalJobs/ticket-triage/cancel',
+  ]);
 });
 
 it('shows a set’s cases: a summary of each input, what is expected, and its latest results', async () => {

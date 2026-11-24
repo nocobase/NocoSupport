@@ -1469,16 +1469,22 @@ const enUS = {
     jobs: {
       title: 'Under way',
       description:
-        'Started on this page and running in the background: leaving the page does not stop them. Each result appears below when it ends.',
-      label: '{{set}} on {{model}}',
-      by: '{{runs}} attempts per case · started by {{name}}',
-      queued: 'Waiting for the sets before it',
+        'They run one after another in the background, even if you leave the page; each result appears below when it ends.',
+      by: '{{model}} · {{runs}} attempts per case · started by {{name}}',
+      queued: 'Queued',
       running: 'Running',
       cancelling: 'Stopping after the current call',
       interrupted:
         'Interrupted: the server stopped. Cancel it and start again.',
       cancel: 'Cancel',
       cancelled: 'Evaluation cancelled',
+      cancelAll: 'Cancel all',
+      confirmTitle: 'Cancel the evaluation of {{skill}}?',
+      confirmAllTitle: 'Cancel all {{count}} evaluations?',
+      confirmDescription:
+        'One running stops after its current call; the calls made so far are still charged, and no result is kept. Queued ones will not run.',
+      keep: 'Keep evaluating',
+      cancelledAll: 'All cancelled',
       alreadyEnded: 'It had already ended; its result is below.',
       cancelFailed: 'The evaluation could not be cancelled. Try again.',
     },

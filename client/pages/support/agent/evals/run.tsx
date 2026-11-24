@@ -60,7 +60,7 @@ export default function RunEvalDialog(): ReactElement {
     <RouteDialog
       title={t('agentEvals.runDialog.title')}
       description={t('agentEvals.runDialog.description')}
-      className='sm:max-w-2xl'
+      className='sm:max-w-3xl'
       footer={<Footer starting={starting} />}
     >
       <RunEvalForm starting={starting} setStarting={setStarting} />
@@ -217,39 +217,52 @@ function RunEvalForm({
       >
         <FieldGroup>
           <FieldSet data-invalid={Boolean(errors.sets)}>
-            {/* Select all sits by the legend and, with every set chosen, clears them instead. */}
-            <div className='flex items-center gap-3'>
+            {/* Select all and Clear all stand at the row's end, both always there: each is dimmed when it would
+                change nothing, with every set chosen or with none. */}
+            <div className='flex items-center justify-between gap-3'>
               <FieldLegend variant='label' className='mb-0'>
                 {t('agentEvals.runDialog.sets')}
               </FieldLegend>
-              <Button
-                type='button'
-                variant='link'
-                size='sm'
-                className='h-auto p-0 font-normal hover:no-underline'
-                onClick={() => {
-                  setChosen(
-                    allChosen ? [] : available.map((set) => set.evalSet),
-                  );
-                  setErrors((current) => ({ ...current, sets: undefined }));
-                }}
-              >
-                {t(
-                  allChosen
-                    ? 'agentEvals.runDialog.clearAll'
-                    : 'agentEvals.runDialog.selectAll',
-                )}
-              </Button>
+              <div className='flex items-center gap-3'>
+                <Button
+                  type='button'
+                  variant='link'
+                  size='sm'
+                  className='h-auto p-0 font-normal hover:no-underline'
+                  disabled={allChosen || !available.length}
+                  onClick={() => {
+                    setChosen(available.map((set) => set.evalSet));
+                    setErrors((current) => ({ ...current, sets: undefined }));
+                  }}
+                >
+                  {t('agentEvals.runDialog.selectAll')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='link'
+                  size='sm'
+                  className='h-auto p-0 font-normal hover:no-underline'
+                  disabled={!chosen.length}
+                  onClick={() => setChosen([])}
+                >
+                  {t('agentEvals.runDialog.clearAll')}
+                </Button>
+              </div>
             </div>
-            <div className='grid gap-2 sm:grid-cols-2'>
+            <div className='grid gap-x-6 gap-y-3 sm:grid-cols-2'>
               {sets.map((set) => {
                 const id = `${FORM_ID}-set-${set.evalSet}`;
                 const running = busy.has(set.evalSet);
                 const capability = capabilityOfSkill(set.skill);
                 return (
-                  <Field key={set.evalSet} orientation='horizontal'>
+                  <Field
+                    key={set.evalSet}
+                    orientation='horizontal'
+                    className='items-start'
+                  >
                     <Checkbox
                       id={id}
+                      className='mt-0.5'
                       checked={chosen.includes(set.evalSet)}
                       disabled={running}
                       onCheckedChange={(checked) => {
@@ -264,22 +277,32 @@ function RunEvalForm({
                         }));
                       }}
                     />
-                    <FieldLabel htmlFor={id} className='font-normal'>
-                      {/* By the skill it evaluates, as its card is headed, with the capability that skill
-                          belongs to; a skill no capability follows, as the assistant's, has the skill alone. */}
-                      {set.skill}
+                    <FieldLabel
+                      htmlFor={id}
+                      className='min-w-0 flex-col items-start gap-0.5 font-normal'
+                    >
+                      {/* By the skill it evaluates, as its card is headed, and under it the capability that skill
+                          belongs to with the set's size: two lines, since on one a long capability name and the
+                          skill's each wrapped where they would. A skill no capability follows, as the
+                          assistant's, has its size alone. */}
+                      <span className='break-words'>{set.skill}</span>
                       <span className='text-xs text-muted-foreground tabular-nums'>
                         {capability ? (
                           <>
-                            {t(`agentSettings.${capability}`)}
-                            <span aria-hidden className='mx-1.5'>
+                            {/* A space before the dot, so a line too short for both breaks there and the size goes
+                                under the name whole, where it took the name's last word with it and left a gap at
+                                the line's end. */}
+                            {t(`agentSettings.${capability}`)}{' '}
+                            <span aria-hidden className='mr-1'>
                               ·
                             </span>
                           </>
                         ) : null}
-                        {running
-                          ? t('agentEvals.runDialog.underWay')
-                          : t('agentEvals.caseCount', { count: set.cases })}
+                        <span className='whitespace-nowrap'>
+                          {running
+                            ? t('agentEvals.runDialog.underWay')
+                            : t('agentEvals.caseCount', { count: set.cases })}
+                        </span>
                       </span>
                     </FieldLabel>
                   </Field>

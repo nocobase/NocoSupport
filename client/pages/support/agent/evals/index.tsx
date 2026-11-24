@@ -1,16 +1,33 @@
+import { Progress } from '@base-ui/react/progress';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PlayIcon } from 'lucide-react';
-import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import { Link, Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { TaskProgress } from '#components/task-progress';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Button, buttonVariants } from '#components/ui/button';
 import {
   Card,
   CardContent,
+  CardAction,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -114,10 +131,21 @@ export default function AgentEvalsPage(): ReactElement {
         description={t('agentEvals.description')}
         actions={
           canEvaluate ? (
-            <Button nativeButton={false} render={<Link to='run' />}>
-              <PlayIcon data-icon='inline-start' />
-              {t('agentEvals.run')}
-            </Button>
+            // With every set queued or running there is none left to start: the button stays, dimmed.
+            sets.length &&
+            sets.every((set) =>
+              jobs.jobs.some((job) => job.evalSet === set.evalSet),
+            ) ? (
+              <Button disabled title={t('agentEvals.runDialog.underWay')}>
+                <PlayIcon data-icon='inline-start' />
+                {t('agentEvals.run')}
+              </Button>
+            ) : (
+              <Button nativeButton={false} render={<Link to='run' />}>
+                <PlayIcon data-icon='inline-start' />
+                {t('agentEvals.run')}
+              </Button>
+            )
           ) : null
         }
       />
@@ -167,6 +195,7 @@ export default function AgentEvalsPage(): ReactElement {
                 runs={history.get(set.evalSet)?.runs ?? []}
                 total={history.get(set.evalSet)?.total ?? 0}
                 canRun={canEvaluate}
+                underWay={jobs.jobs.some((job) => job.evalSet === set.evalSet)}
               />
             ))}
             {retired.map((name) => (
@@ -207,7 +236,6 @@ function Jobs({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const setName = useEvalSetName();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const cancel = useCallback(
     async (evalSet: string) => {
@@ -237,41 +265,75 @@ function Jobs({
     },
     [api, toaster, t, onChanged],
   );
+  // Every one still to stop, the queued before the one running: stopped first, the running one would hand its batch
+  // on to the next before that one's cancel arrived. One that ended meanwhile (404) is not a failure.
+  const [cancellingAll, setCancellingAll] = useState(false);
+  // What is asked about before it is stopped: one set by name, or every one (`ALL`). Stopping discards what an
+  // evaluation has called so far, which is charged, so it is asked first.
+  const [asking, setAsking] = useState<string | null>(null);
+  const cancellable = jobs.filter((job) => job.state !== 'cancelling');
+  const cancelAll = async () => {
+    setCancellingAll(true);
+    let failed = false;
+    for (const job of [...cancellable].sort(
+      (a, b) => Number(a.state !== 'queued') - Number(b.state !== 'queued'),
+    )) {
+      try {
+        await api.request({
+          path: `supportEvalJobs/${encodeURIComponent(job.evalSet)}/cancel`,
+          method: 'POST',
+        });
+      } catch (failure: unknown) {
+        if (statusOf(failure) !== 404) failed = true;
+      }
+    }
+    toaster.show(
+      failed
+        ? { type: 'error', title: t('agentEvals.jobs.cancelFailed') }
+        : { type: 'success', title: t('agentEvals.jobs.cancelledAll') },
+    );
+    setCancellingAll(false);
+    onChanged();
+  };
   return (
-    <Card size='sm' aria-label={t('agentEvals.jobs.title')}>
+    // On the muted ground, so what is under way stands apart from the sets' white cards below it.
+    <Card
+      size='sm'
+      className='bg-muted/50'
+      aria-label={t('agentEvals.jobs.title')}
+    >
       <CardHeader>
         <CardTitle>{t('agentEvals.jobs.title')}</CardTitle>
         <CardDescription>{t('agentEvals.jobs.description')}</CardDescription>
+        {canEvaluate && cancellable.length > 1 ? (
+          <CardAction>
+            {/* Drawn as a set card's Run is, outlined, in red: the soft fill alone read as shorter than the
+                buttons beside it. */}
+            <Button
+              variant='outline'
+              size='sm'
+              className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
+              disabled={cancellingAll}
+              onClick={() => setAsking(ALL)}
+            >
+              {t('agentEvals.jobs.cancelAll')}
+            </Button>
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent className='flex flex-col gap-4'>
         {jobs.map((job) => (
-          <TaskProgress
+          <JobRow
             key={job.id}
-            status={
-              job.state === 'queued'
-                ? 'queued'
-                : job.state === 'interrupted'
-                  ? 'failed'
-                  : 'running'
-            }
-            statusLabel={t(`agentEvals.jobs.${job.state}`)}
-            label={t('agentEvals.jobs.label', {
-              set: setName(job.evalSet),
-              model: job.model,
-            })}
-            processed={job.done}
-            total={job.total}
-            message={t('agentEvals.jobs.by', {
-              runs: job.runs,
-              name: job.startedBy?.name ?? '—',
-            })}
-            actions={
+            job={job}
+            action={
               canEvaluate && job.state !== 'cancelling' ? (
                 <Button
-                  variant='outline'
-                  size='sm'
-                  disabled={cancelling === job.evalSet}
-                  onClick={() => void cancel(job.evalSet)}
+                  variant='ghost'
+                  size='xs'
+                  className='h-auto p-0 text-destructive hover:bg-transparent hover:text-destructive/70 dark:hover:bg-transparent'
+                  disabled={cancellingAll || cancelling === job.evalSet}
+                  onClick={() => setAsking(job.evalSet)}
                 >
                   {t('agentEvals.jobs.cancel')}
                 </Button>
@@ -280,7 +342,113 @@ function Jobs({
           />
         ))}
       </CardContent>
+      <AlertDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {asking === ALL
+                ? t('agentEvals.jobs.confirmAllTitle', {
+                    count: cancellable.length,
+                  })
+                : t('agentEvals.jobs.confirmTitle', { skill: asking ?? '' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('agentEvals.jobs.confirmDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('agentEvals.jobs.keep')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => {
+                const which = asking;
+                setAsking(null);
+                if (which === ALL) void cancelAll();
+                else if (which) void cancel(which);
+              }}
+            >
+              {asking === ALL
+                ? t('agentEvals.jobs.cancelAll')
+                : t('agentEvals.jobs.cancel')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
+  );
+}
+
+/** What the confirmation asks about when it is every evaluation under way. */
+const ALL = '*';
+
+/**
+ * One evaluation under way on a single line with its bar under it: the set and what it runs on, and at the line's end
+ * how far it is, its state and a way to cancel it. `TaskProgress` gave each its own lines for the count, who started
+ * it and the button, which stacked several evaluations up the page.
+ */
+function JobRow({
+  job,
+  action,
+}: {
+  readonly job: EvalJob;
+  readonly action: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  // By the skill the set evaluates, as its card is headed (a set is named for its skill).
+  const label = job.evalSet;
+  const state = t(`agentEvals.jobs.${job.state}`);
+  const percent = job.total
+    ? Math.min(100, Math.floor((job.done / job.total) * 100))
+    : 0;
+  const count = t('taskProgress.count', {
+    defaultValue: '{{processed}} of {{total}}',
+    processed: job.done,
+    total: job.total,
+  });
+  return (
+    <div className='flex flex-col gap-1.5'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
+        <span className='min-w-0 font-medium wrap-anywhere'>{label}</span>
+        <span className='min-w-0 flex-1 text-xs text-muted-foreground'>
+          {t('agentEvals.jobs.by', {
+            model: job.model,
+            runs: job.runs,
+            name: job.startedBy?.name ?? '—',
+          })}
+        </span>
+        <span className='text-xs text-muted-foreground tabular-nums'>
+          {count}
+        </span>
+        <span
+          className={cn(
+            'text-xs',
+            job.state === 'interrupted'
+              ? 'text-destructive'
+              : 'text-muted-foreground',
+          )}
+        >
+          {state}
+        </span>
+        {action}
+      </div>
+      {job.state === 'interrupted' ? null : (
+        <Progress.Root
+          value={percent}
+          aria-label={label}
+          getAriaValueText={() => `${state}, ${count}, ${percent}%`}
+        >
+          <Progress.Track className='relative h-1 w-full overflow-hidden rounded-full bg-foreground/8'>
+            {/* A queued one has an empty track: it has not started, and a faint full bar read as most of the way. */}
+            <Progress.Indicator className='h-full bg-primary motion-safe:transition-[width] motion-safe:duration-500' />
+          </Progress.Track>
+        </Progress.Root>
+      )}
+    </div>
   );
 }
 
@@ -298,6 +466,7 @@ function EvalSet({
   runs,
   total,
   canRun = false,
+  underWay = false,
 }: {
   readonly evalSet: string;
   /** Null for a set this version no longer ships: only its results are left. */
@@ -310,6 +479,8 @@ function EvalSet({
   readonly total: number;
   /** Whoever may evaluate starts this set alone from its card; a set no longer shipped cannot be run. */
   readonly canRun?: boolean;
+  /** Queued or running now: it cannot be started again until it ends. */
+  readonly underWay?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -367,16 +538,31 @@ function EvalSet({
           ) : null}
           {canRun && info ? (
             <div className={cn('flex self-stretch', latest && 'border-l pl-4')}>
-              <Link
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'self-center border-primary/40 text-primary hover:bg-primary/10 hover:text-primary',
-                )}
-                to={`run?set=${encodeURIComponent(evalSet)}`}
-              >
-                <PlayIcon data-icon='inline-start' />
-                {t('agentEvals.runSet')}
-              </Link>
+              {/* A set queued or running cannot be started again until it ends, as the server refuses: the button
+                  stays, dimmed, and says why. */}
+              {underWay ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='self-center'
+                  disabled
+                  title={t('agentEvals.runDialog.underWay')}
+                >
+                  <PlayIcon data-icon='inline-start' />
+                  {t('agentEvals.runSet')}
+                </Button>
+              ) : (
+                <Link
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'self-center border-primary/40 text-primary hover:bg-primary/10 hover:text-primary',
+                  )}
+                  to={`run?set=${encodeURIComponent(evalSet)}`}
+                >
+                  <PlayIcon data-icon='inline-start' />
+                  {t('agentEvals.runSet')}
+                </Link>
+              )}
             </div>
           ) : null}
         </div>

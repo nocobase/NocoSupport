@@ -94,7 +94,7 @@ export function EvalRunsTable({
           >
             <TableCell>
               <Link
-                className='font-medium tabular-nums hover:text-primary'
+                className='tabular-nums hover:text-primary'
                 to={`runs/${encodeURIComponent(run.id)}`}
                 title={`${format.fullDateTime(run.startedAt)} · ${environment(run)}`}
               >
