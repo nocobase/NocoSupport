@@ -4,6 +4,7 @@ import { InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, useParams, useResolvedPath } from 'react-router';
 
+import { BackButton } from '#components/back-button';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
@@ -25,6 +26,7 @@ import {
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
+import { settingsPage } from '../../settings-layout.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import { useEvalRun, type EvalRunRequest } from './run-request.js';
@@ -72,7 +74,9 @@ export function EvalRunView({
   const run = request.data?.data;
   const list = useResolvedPath('..', { relative: 'path' }).pathname;
   return (
-    <PageContainer className={className}>
+    // On its own page it keeps to the settings pages' column, as the Evaluations page does; in a drawer the drawer
+    // sets the width.
+    <PageContainer className={className ?? settingsPage}>
       {request.error && !run ? (
         <LoadError
           error={request.error}
@@ -94,7 +98,12 @@ export function EvalRunView({
       ) : !run ? (
         <DetailSkeleton />
       ) : (
-        <EvalRun run={run} title={title} />
+        <EvalRun
+          run={run}
+          title={title}
+          // Back on its own page; in a drawer, which closes, none.
+          back={className ? undefined : <BackButton to={list} />}
+        />
       )}
     </PageContainer>
   );
@@ -103,9 +112,11 @@ export function EvalRunView({
 function EvalRun({
   run,
   title,
+  back,
 }: {
   readonly run: EvalRunDetail;
   readonly title: string;
+  readonly back?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -123,6 +134,7 @@ function EvalRun({
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
+        back={back}
         title={title}
         titleBadge={
           <StatusBadge tone={STATUS_TONES[run.status]} size='sm'>
