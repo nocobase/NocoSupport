@@ -74,13 +74,20 @@ export interface EvalJob {
 }
 
 /**
+ * The ground of every tag on the evaluation pages (an identifier, a tag a set may propose, a word a case expects): a
+ * translucent darkening of whatever is under it, so it reads the same on a white row and on the grey ground of a
+ * set's or an evaluation's facts, where the muted grey vanished and a white one with an edge stood out.
+ */
+export const TAG_GROUND =
+  'rounded bg-foreground/8 px-1.5 py-0.5 font-mono text-xs';
+
+/**
  * A skill's version or an eval set's hash, drawn as a tag wherever a set's facts or a row of its evaluations names
  * one: an identifier to match against another, not a word to read. As the words of a case's expectations are drawn.
  * The one an evaluation started now would use is in the primary tint (`LATEST_IDENTIFIER_TAG`), so a row on an older
  * skill or set is told from one on the current at a glance; `agentEvals.latest` is its tooltip.
  */
-export const IDENTIFIER_TAG =
-  'rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap';
+export const IDENTIFIER_TAG = `${TAG_GROUND} whitespace-nowrap`;
 export const LATEST_IDENTIFIER_TAG =
   'rounded bg-primary/8 px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-primary';
 

@@ -579,7 +579,7 @@ function EvalSet({
       ) : null}
       {runs.length ? (
         <div className='flex flex-col gap-2'>
-          <EvalRunsTable runs={runs} info={info} />
+          <EvalRunsTable runs={runs} />
           {/* The card keeps to the latest few: the whole history opens in a drawer, a page at a time. */}
           {total > runs.length ? (
             <Link

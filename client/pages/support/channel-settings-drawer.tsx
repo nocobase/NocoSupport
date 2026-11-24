@@ -12,7 +12,9 @@ import { RouteDrawer } from '#components/route-drawer';
  * (`COLUMNS_IN_DRAWER`), so every drawer's title has the same room above it.
  */
 export const SETTINGS_IN_DRAWER =
-  'px-0 pt-3.5 sm:px-0 sm:pt-3.5 md:px-0 md:pt-3.5 lg:-mx-8 lg:h-full lg:w-auto lg:overflow-y-auto lg:px-8 [&>header]:pr-13';
+  // The scrollbar's room is kept on both edges (`scrollbar-gutter`), so the page stands as far from the drawer's
+  // left edge as from its scrollbar, where it stood a scrollbar's width further from the right.
+  'px-0 pt-3.5 sm:px-0 sm:pt-3.5 md:px-0 md:pt-3.5 lg:-mx-8 lg:h-full lg:w-auto lg:overflow-y-auto lg:px-8 lg:[scrollbar-gutter:stable_both-edges] [&>header]:pr-13';
 
 /**
  * A channel's settings in a drawer over its page under Service > Channels (mail, a channel's groups, form requests):

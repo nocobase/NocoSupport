@@ -1,6 +1,6 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { TriangleAlertIcon } from 'lucide-react';
+import { InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, useParams, useResolvedPath } from 'react-router';
 
@@ -8,7 +8,6 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { StatusBadge } from '#components/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   Table,
@@ -18,7 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import { cn } from 'cn';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -26,10 +29,11 @@ import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import { useEvalRun, type EvalRunRequest } from './run-request.js';
 import {
+  IDENTIFIER_TAG,
   STATUS_TONES,
   useEnvironmentLabel,
   useRateFormat,
-  useSkillVersionLabel,
+  useVersionLabel,
   type EvalAttempt,
   type EvalRunDetail,
 } from './types.js';
@@ -106,9 +110,16 @@ function EvalRun({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const rates = useRateFormat();
-  const skillVersion = useSkillVersionLabel();
+  const version = useVersionLabel();
   const environment = useEnvironmentLabel();
   const short = (value: string | null) => (value ? value.slice(0, 12) : '—');
+  const { i18n } = useTranslation();
+  // The time of day alone, as the language writes it.
+  const timeOf = (iso: string) =>
+    new Date(iso).toLocaleTimeString(i18n.language, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
@@ -118,6 +129,8 @@ function EvalRun({
             {t(`agentEvals.statuses.${run.status}`)}
           </StatusBadge>
         }
+        // Only an evaluation with no score says why under its title; a scored one's rates stand just below it, and
+        // the gate is the result column's hint.
         description={
           run.status === 'unverified'
             ? t(
@@ -125,57 +138,86 @@ function EvalRun({
                   ? 'agentEvals.unverifiedNoModel'
                   : 'agentEvals.unverified',
               )
-            : t('agentEvals.gate', {
-                passAll: rates.rate(run.passAll),
-                minPass: run.minPass,
-              })
+            : undefined
         }
       />
-      <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4'>
-        <Fact
-          label={t('agentEvals.passAll')}
-          hint={t('agentEvals.passAllHint')}
-        >
-          {rates.rate(run.passAll)}
-        </Fact>
-        <Fact
-          label={t('agentEvals.passOnce')}
-          hint={t('agentEvals.passOnceHint')}
-        >
-          {rates.rate(run.passOnce)}
-        </Fact>
-        <Fact label={t('agentEvals.size')}>
-          {t('agentEvals.sizeValue', { cases: run.cases, runs: run.runs })}
-        </Fact>
-        <Fact label={t('agentEvals.model')}>
-          {run.model ?? t('agentEvals.noModel')}
-        </Fact>
-        <Fact label={t('agentEvals.skill')}>
-          {skillVersion(run.skillVersion)}
-          <span className='block font-mono text-xs text-muted-foreground'>
-            {short(run.skillHash)}
-          </span>
-        </Fact>
-        <Fact label={t('agentEvals.evalSetHash')}>
-          <span className='font-mono'>{short(run.evalSetHash)}</span>
-        </Fact>
-        <Fact label={t('agentEvals.environment')}>{environment(run)}</Fact>
-        <Fact label={t('agentEvals.sourceCommit')}>
-          <span className='font-mono'>{short(run.sourceCommit)}</span>
-        </Fact>
-        <Fact label={t('agentEvals.startedAt')}>
-          {format.dateTime(run.startedAt)}
-        </Fact>
-        <Fact label={t('agentEvals.finishedAt')}>
-          {format.dateTime(run.finishedAt)}
-        </Fact>
-      </dl>
+      {/* Its columns are not even, the last widest, where a model's name, a time or a case's id runs long; the
+          comparison has the same, so the two blocks' columns line up. */}
+      {/* As the comparison under it is drawn: a heading, then one grey block of named figures, four to a row, its skill
+          version and set hash drawn as the tags a set's table draws them as. */}
+      <section className='flex flex-col gap-2'>
+        <h2 className='font-medium'>{t('agentEvals.overview')}</h2>
+        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg bg-muted/50 px-3 py-2.5 text-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]'>
+          <Fact
+            label={t('agentEvals.passRate')}
+            hint={t('agentEvals.passAllHint', { minPass: run.minPass })}
+          >
+            <span className='font-medium'>{rates.rate(run.passAll)}</span>
+          </Fact>
+          <Fact
+            label={t('agentEvals.passOnce')}
+            hint={t('agentEvals.passOnceHint')}
+          >
+            {rates.rate(run.passOnce)}
+          </Fact>
+          <Fact label={t('agentEvals.size')}>
+            {t('agentEvals.sizeValue', { cases: run.cases, runs: run.runs })}
+          </Fact>
+          <Fact label={t('agentEvals.model')}>
+            <span className='font-mono text-xs'>
+              {run.model ?? t('agentEvals.noModel')}
+            </span>
+          </Fact>
+          <Fact label={t('agentEvals.skill')}>
+            <span className={IDENTIFIER_TAG} title={run.skillHash ?? undefined}>
+              {/* As a set's table writes it (`v6`), the label already saying it is the skill's. */}
+              {version(run.skillVersion)}
+            </span>
+          </Fact>
+          <Fact label={t('agentEvals.evalSetHash')}>
+            <span
+              className={IDENTIFIER_TAG}
+              title={run.evalSetHash ?? undefined}
+            >
+              {short(run.evalSetHash)}
+            </span>
+          </Fact>
+          <Fact label={t('agentEvals.environment')}>{environment(run)}</Fact>
+          <Fact label={t('agentEvals.time')}>
+            {/* An evaluation that started and ended on one day names the day once. */}
+            {format.date(run.startedAt) === format.date(run.finishedAt)
+              ? t('agentEvals.timeValue', {
+                  start: format.dateTime(run.startedAt),
+                  end: timeOf(run.finishedAt),
+                })
+              : t('agentEvals.timeValue', {
+                  start: format.dateTime(run.startedAt),
+                  end: format.dateTime(run.finishedAt),
+                })}
+          </Fact>
+        </dl>
+      </section>
       <Comparison run={run} />
       <section className='flex flex-col gap-2'>
-        <h2 className='font-medium'>{t('agentEvals.cases')}</h2>
+        {/* Named for what it shows, each case's result attempt by attempt, where it said Cases over a column of the
+            same name; the cases are numbered as on the set's page. */}
+        {/* With how many of its cases passed every attempt beside it, small, as the comparison's heading has its
+            date: the count the rows below are read against. */}
+        <h2 className='font-medium'>
+          {t('agentEvals.caseResults')}{' '}
+          <span className='text-sm font-normal text-muted-foreground'>
+            {t('agentEvals.caseResultsCount', {
+              passed: run.outcomes.filter(
+                (outcome) => outcome.passed === outcome.runs,
+              ).length,
+              total: run.outcomes.length,
+            })}
+          </span>
+        </h2>
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className='w-8 text-muted-foreground'>#</TableHead>
               <TableHead>{t('agentEvals.case')}</TableHead>
               {Array.from({ length: run.runs }, (_, index) => (
                 <TableHead key={index}>
@@ -185,8 +227,11 @@ function EvalRun({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {run.outcomes.map((outcome) => (
+            {run.outcomes.map((outcome, index) => (
               <TableRow key={outcome.id}>
+                <TableCell className='w-8 align-top text-muted-foreground tabular-nums'>
+                  {index + 1}
+                </TableCell>
                 <TableCell className='align-top font-medium'>
                   {outcome.id}
                 </TableCell>
@@ -216,11 +261,29 @@ function Fact({
 }): ReactElement {
   return (
     <div className='flex flex-col gap-0.5'>
-      <dt
-        className={cn('text-xs text-muted-foreground', hint && 'cursor-help')}
-        title={hint}
-      >
-        {label}
+      <dt className='text-xs text-muted-foreground'>
+        {/* What the name means, behind a mark beside it. The name and the mark together are what is pointed at, and
+            it opens at once: the mark alone was a small target behind the default delay. */}
+        {hint ? (
+          <Tooltip>
+            <TooltipTrigger
+              delay={0}
+              render={
+                <button
+                  type='button'
+                  className='inline-flex cursor-help items-center gap-1 hover:text-foreground'
+                  aria-description={hint}
+                />
+              }
+            >
+              {label}
+              <InfoIcon aria-hidden className='size-3.5' />
+            </TooltipTrigger>
+            <TooltipContent className='max-w-xs'>{hint}</TooltipContent>
+          </Tooltip>
+        ) : (
+          label
+        )}
       </dt>
       <dd className='tabular-nums'>{children}</dd>
     </div>
@@ -269,8 +332,10 @@ function Comparison({ run }: { readonly run: EvalRunDetail }): ReactElement {
     );
   const cases = (ids: readonly string[]) =>
     ids.length ? ids.join(', ') : t('agentEvals.none');
+  // One block: what it is compared with on its heading, then on one grey ground whether the two compare and the four
+  // changes, so the warning reads as part of the comparison rather than a card of its own above it.
   return (
-    <section className='flex flex-col gap-3'>
+    <section className='flex flex-col gap-2'>
       <h2 className='font-medium'>
         {t('agentEvals.comparison')}{' '}
         <Link
@@ -283,31 +348,38 @@ function Comparison({ run }: { readonly run: EvalRunDetail }): ReactElement {
           })}
         </Link>
       </h2>
-      {comparison.comparable ? null : (
-        <Alert>
-          <TriangleAlertIcon />
-          <AlertTitle>{t('agentEvals.notComparable')}</AlertTitle>
-          <AlertDescription>
-            {t('agentEvals.differs', {
-              fields: comparison.differences
-                .map((field) => t(`agentEvals.differences.${field}`))
-                .join(t('agentEvals.listSeparator')),
-            })}
-          </AlertDescription>
-        </Alert>
-      )}
-      <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4'>
-        <Fact label={t('agentEvals.passAllChange')}>
-          {rates.change(comparison.passAllChange)}
-        </Fact>
-        <Fact label={t('agentEvals.passOnceChange')}>
-          {rates.change(comparison.passOnceChange)}
-        </Fact>
-        <Fact label={t('agentEvals.newlyFailing')}>
-          {cases(comparison.newlyFailing)}
-        </Fact>
-        <Fact label={t('agentEvals.fixed')}>{cases(comparison.fixed)}</Fact>
-      </dl>
+      <div className='overflow-hidden rounded-lg bg-muted/50 text-sm'>
+        {comparison.comparable ? null : (
+          // A thin strip across the block's top, on the warning's own pale ground and in small type: a caveat on the
+          // figures under it, not a second heading competing with them.
+          <p className='flex items-start gap-1.5 bg-(--status-warning-background) px-3 py-1.5 text-xs text-(--status-warning)'>
+            <TriangleAlertIcon
+              aria-hidden
+              className='mt-px size-3.5 shrink-0'
+            />
+            {/* One sentence: what changed, then what that means for the figures below. */}
+            <span>
+              {t('agentEvals.differs', {
+                fields: comparison.differences
+                  .map((field) => t(`agentEvals.differences.${field}`))
+                  .join(t('agentEvals.listSeparator')),
+              })}
+            </span>
+          </p>
+        )}
+        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 px-3 py-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]'>
+          <Fact label={t('agentEvals.passRate')}>
+            {rates.change(comparison.passAllChange)}
+          </Fact>
+          <Fact label={t('agentEvals.passOnceChange')}>
+            {rates.change(comparison.passOnceChange)}
+          </Fact>
+          <Fact label={t('agentEvals.newlyFailing')}>
+            {cases(comparison.newlyFailing)}
+          </Fact>
+          <Fact label={t('agentEvals.fixed')}>{cases(comparison.fixed)}</Fact>
+        </dl>
+      </div>
     </section>
   );
 }

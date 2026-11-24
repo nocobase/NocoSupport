@@ -25,7 +25,7 @@ import { useTicketFormat } from '../../tickets/format.js';
 import type { SkillPlace } from '../capability-facts.js';
 import { EvalSetFacts } from './set-facts.js';
 import { SharedInput } from './shared-input.js';
-import { type EvalCaseState, type EvalSetDetail } from './types.js';
+import { TAG_GROUND, type EvalCaseState, type EvalSetDetail } from './types.js';
 
 /** Where a case's short summary is read from, the first that holds text. */
 const SUMMARY_PATHS = [
@@ -174,7 +174,7 @@ function EvalSetCases({
               aria-hidden
               className={cn(
                 CASE_COLUMNS,
-                'hidden border-b bg-muted/40 py-2 text-xs font-medium text-muted-foreground md:grid',
+                'hidden border-b bg-muted/40 py-2 font-medium text-muted-foreground md:grid',
               )}
             >
               <span>#</span>
@@ -223,18 +223,9 @@ function CaseRow({
     <li aria-label={item.id}>
       <Collapsible>
         <div className={cn(CASE_COLUMNS, 'items-start py-3')}>
-          <span className='pt-px text-xs text-muted-foreground tabular-nums'>
-            {number}
-          </span>
-          <div
-            className={cn(
-              CASE_BY_NUMBER,
-              'flex min-w-0 flex-col gap-0.5 text-xs leading-5',
-            )}
-          >
-            <span className='font-mono font-semibold break-words'>
-              {item.id}
-            </span>
+          <span className='text-muted-foreground tabular-nums'>{number}</span>
+          <div className={cn(CASE_BY_NUMBER, 'flex min-w-0 flex-col gap-0.5')}>
+            <span className='font-medium break-words'>{item.id}</span>
             {/* The whole line opens the whole input, its name and its summary alike, so the case needs no line
                 more for it. */}
             <CollapsibleTrigger
@@ -365,7 +356,7 @@ function Expectation({
     <dl className='grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5'>
       {entries.map(([key, value]) => (
         <Fragment key={key}>
-          <dt className='text-xs whitespace-nowrap text-muted-foreground'>
+          <dt className='whitespace-nowrap text-muted-foreground'>
             {t(`agentEvals.setPage.expectKeys.${key}`, { defaultValue: key })}
           </dt>
           <dd className='min-w-0 break-words'>
@@ -416,7 +407,7 @@ function ExpectValue({ value }: { readonly value: unknown }): ReactNode {
               {alternatives.map((word, at) => (
                 <Fragment key={String(word)}>
                   {at ? (
-                    <span className='text-xs text-muted-foreground'>
+                    <span className='text-muted-foreground'>
                       {t('agentEvals.setPage.or').trim()}
                     </span>
                   ) : null}
@@ -437,11 +428,7 @@ function ExpectValue({ value }: { readonly value: unknown }): ReactNode {
 
 /** A word an expectation names, as a tag. */
 function Word({ children }: { readonly children: ReactNode }): ReactElement {
-  return (
-    <span className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all'>
-      {children}
-    </span>
-  );
+  return <span className={`${TAG_GROUND} break-all`}>{children}</span>;
 }
 
 /** A value's whole JSON behind a disclosure, or what is given in its place to read it by. */

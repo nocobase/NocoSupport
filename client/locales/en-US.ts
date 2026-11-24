@@ -1382,26 +1382,25 @@ const enUS = {
     gateHint: 'Passes when at least {{minPass}}% of cases pass every attempt',
     attemptsHead: 'Attempts',
     passAllHint:
-      'The share of cases judged right in every attempt. It decides whether the evaluation passes.',
+      'The share of cases judged right in every attempt; the evaluation passes at {{minPass}}% or more.',
     passOnceHint:
       'All attempts of all cases taken together: the share judged right. 20 cases run 3 times make 60 attempts; 59 right is 98%.',
     startedAt: 'Started',
-    finishedAt: 'Finished',
+    time: 'Time',
+    timeValue: '{{start}} to {{end}}',
     status: 'Result',
     // The one rate a list of evaluations shows needs no more of a name; beside the single-attempt rate, in an
     // evaluation's details, it is the case pass rate.
     passRate: 'Pass rate',
-    passAll: 'Case pass rate',
     passOnce: 'Single-attempt pass rate',
     model: 'Model',
     skill: 'Skill',
     environment: 'Environment',
-    sourceCommit: 'Source commit',
     evalSetHash: 'Eval set',
     size: 'Size',
     sizeValue: '{{cases}} cases × {{runs}} attempts',
     detail: 'Evaluation',
-    detailTitle: '{{set}}, {{time}}',
+    detailTitle: '{{skill}} evaluation results, {{time}}',
     gate: '{{passAll}} of cases passed every attempt; the gate is {{minPass}}%.',
     noModel: 'None chosen',
     unverifiedNoModel:
@@ -1409,6 +1408,9 @@ const enUS = {
     unverified:
       'Unverified: the model was unavailable (its configuration, key or quota), so there is no score. Attempts that never ran are marked.',
     cases: 'Cases',
+    caseResults: 'Results by case',
+    caseResultsCount: '({{passed}} of {{total}} passed every attempt)',
+    overview: 'Overview',
     case: 'Case',
     attempt: 'Attempt {{number}}',
     attempts: {
@@ -1420,8 +1422,8 @@ const enUS = {
     previous: '({{time}})',
     first:
       'This is the first evaluation of this set: there is nothing to compare it with.',
-    notComparable: 'Not directly comparable',
-    differs: 'Different from the evaluation before: {{fields}}.',
+    differs:
+      'The {{fields}} differ from the evaluation before, so the changes below may come from that.',
     listSeparator: ', ',
     differences: {
       model: 'model',
@@ -1429,7 +1431,6 @@ const enUS = {
       skillHash: 'skill text',
       evalSetHash: 'eval set',
     },
-    passAllChange: 'Case pass rate',
     passOnceChange: 'Single-attempt pass rate',
     points: '{{value}} pts',
     newlyFailing: 'Newly failing',

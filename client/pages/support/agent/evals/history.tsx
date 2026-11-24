@@ -2,13 +2,7 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
-import {
-  Link,
-  Outlet,
-  useOutletContext,
-  useParams,
-  useResolvedPath,
-} from 'react-router';
+import { Link, Outlet, useParams, useResolvedPath } from 'react-router';
 
 import { BackButton } from '#components/back-button';
 import { DataTablePagination } from '#components/data-table';
@@ -21,7 +15,6 @@ import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../../load-error.js';
 import { settingsPage } from '../../settings-layout.js';
 import { DetailSkeleton } from '../../skeletons.js';
-import type { EvalsOutletContext } from './index.js';
 import { EvalRunsTable } from './runs-table.js';
 import type { EvalRunSummary } from './types.js';
 
@@ -63,10 +56,6 @@ export function EvalSetHistoryView({
   readonly backTo?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  // The set as an evaluation started now would run it, from the page behind: which rows are on the current skill and
-  // set. A set this version no longer ships has none.
-  const { sets } = useOutletContext<EvalsOutletContext>();
-  const info = sets.find((set) => set.evalSet === evalSet) ?? null;
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<{
     data: EvalRunSummary[];
@@ -120,7 +109,7 @@ export function EvalSetHistoryView({
         <DetailSkeleton />
       ) : runs.length ? (
         <div className='flex flex-col gap-3 text-sm'>
-          <EvalRunsTable runs={runs} info={info} />
+          <EvalRunsTable runs={runs} />
           <DataTablePagination
             table={pager}
             pageSizeOptions={PAGE_SIZES}

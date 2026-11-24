@@ -1305,26 +1305,25 @@ const zhCN: AppResource = {
     latestNoScoreHint: '最近一次评测（{{time}}）未验证，没有分数。',
     gateHint: '至少 {{minPass}}% 的用例每轮都通过，才算通过',
     attemptsHead: '轮数',
-    passAllHint: '每一轮都判对的用例占多少，它决定评测通不通过。',
+    passAllHint: '每一轮都判对的用例占多少，至少 {{minPass}}% 才算通过。',
     passOnceHint:
       '把所有用例的所有轮次放在一起，判对的轮次占多少。例如 20 个用例跑 3 轮共 60 轮，对了 59 轮就是 98%。',
     startedAt: '开始时间',
-    finishedAt: '结束时间',
+    time: '时间',
+    timeValue: '{{start}} 至 {{end}}',
     status: '结果',
     // The one rate a list of evaluations shows needs no more of a name; beside the single-attempt rate, in an
     // evaluation's details, it is the case pass rate.
     passRate: '通过率',
-    passAll: '用例通过率',
     passOnce: '单次通过率',
     model: '模型',
     skill: '技能',
     environment: '运行环境',
-    sourceCommit: '源码提交',
     evalSetHash: '评测集',
     size: '规模',
     sizeValue: '{{cases}} 个用例 × {{runs}} 轮',
     detail: '评测',
-    detailTitle: '{{set}}，{{time}}',
+    detailTitle: '{{skill}} 技能评测结果，{{time}}',
     gate: '{{passAll}} 的用例每轮都通过；门槛是 {{minPass}}%。',
     noModel: '未选择',
     unverifiedNoModel:
@@ -1332,6 +1331,9 @@ const zhCN: AppResource = {
     unverified:
       '未验证：模型不可用（配置、密钥或额度），因此没有分数。没有执行的轮次已标出。',
     cases: '用例',
+    caseResults: '用例结果',
+    caseResultsCount: '（{{passed}} / {{total}} 个用例每轮都通过）',
+    overview: '概况',
     case: '用例',
     attempt: '第 {{number}} 轮',
     attempts: {
@@ -1342,8 +1344,7 @@ const zhCN: AppResource = {
     comparison: '与上一次对比',
     previous: '（{{time}}）',
     first: '这是这个评测集的第一次评测，没有可对比的上一次。',
-    notComparable: '不能直接比较',
-    differs: '与上一次不同：{{fields}}。',
+    differs: '这次的{{fields}}和上一次不同，下面的变化可能来自这些差异。',
     listSeparator: '、',
     differences: {
       model: '模型',
@@ -1351,7 +1352,6 @@ const zhCN: AppResource = {
       skillHash: '技能内容',
       evalSetHash: '评测集',
     },
-    passAllChange: '用例通过率',
     passOnceChange: '单次通过率',
     points: '{{value}} 个百分点',
     newlyFailing: '新失败的用例',

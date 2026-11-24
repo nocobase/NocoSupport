@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 
 import { useLanguageName } from '../../languages.js';
+import { TAG_GROUND } from './types.js';
 
 interface Languages {
   readonly workingLanguage?: string;
@@ -62,7 +63,7 @@ export function SharedInput({
               // The cases name a tag by its id, shown as their expectations show it; what it is for is the tooltip.
               <li
                 key={tag.id}
-                className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs'
+                className={TAG_GROUND}
                 title={
                   tag.description
                     ? t('agentEvals.setPage.sharedKeys.tagTitle', {

@@ -20,14 +20,12 @@ import {
 import { useTicketFormat } from '../../tickets/format.js';
 import {
   IDENTIFIER_TAG,
-  LATEST_IDENTIFIER_TAG,
   STATUS_TONES,
   useEnvironmentLabel,
   useRateFormat,
   useSkillVersionLabel,
   useVersionLabel,
   type EvalRunSummary,
-  type EvalSetInfo,
 } from './types.js';
 
 /**
@@ -36,11 +34,8 @@ import {
  */
 export function EvalRunsTable({
   runs,
-  info,
 }: {
   readonly runs: readonly EvalRunSummary[];
-  /** The set as an evaluation started now would run it; null for a set this version no longer ships. */
-  readonly info: EvalSetInfo | null | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -72,7 +67,7 @@ export function EvalRunsTable({
           <TableHead className='text-right'>
             <HeadHint
               label={t('agentEvals.passRate')}
-              hint={t('agentEvals.passAllHint')}
+              hint={t('agentEvals.passAllHint', { minPass: latest?.minPass })}
             />
           </TableHead>
           <TableHead>{t('agentEvals.model')}</TableHead>
@@ -122,38 +117,24 @@ export function EvalRunsTable({
             <TableCell className='font-mono text-xs'>
               {run.model ?? t('agentEvals.noModel')}
             </TableCell>
-            {/* A row on the skill or the set an evaluation started now would use has its tag in the tint the
-                set's facts above draw theirs in; one on an older is grey. */}
+            {/* Every row's skill version and set hash alike, as tags: which are the current ones is said once, in the
+                set's facts above, not again in colour on every row. */}
             <TableCell title={skillVersion(run.skillVersion)}>
-              {!run.skillVersion ? (
-                version(run.skillVersion)
-              ) : run.skillVersion === info?.skillVersion ? (
-                <span
-                  className={LATEST_IDENTIFIER_TAG}
-                  title={t('agentEvals.latest')}
-                >
-                  {version(run.skillVersion)}
-                </span>
-              ) : (
+              {run.skillVersion ? (
                 <span className={IDENTIFIER_TAG}>
                   {version(run.skillVersion)}
                 </span>
+              ) : (
+                version(run.skillVersion)
               )}
             </TableCell>
             <TableCell title={run.evalSetHash ?? undefined}>
-              {!run.evalSetHash ? (
-                '—'
-              ) : run.evalSetHash === info?.evalSetHash ? (
-                <span
-                  className={LATEST_IDENTIFIER_TAG}
-                  title={`${t('agentEvals.latest')} ${run.evalSetHash}`}
-                >
-                  {run.evalSetHash.slice(0, 12)}
-                </span>
-              ) : (
+              {run.evalSetHash ? (
                 <span className={IDENTIFIER_TAG}>
                   {run.evalSetHash.slice(0, 12)}
                 </span>
+              ) : (
+                '—'
               )}
             </TableCell>
           </TableRow>

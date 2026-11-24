@@ -766,7 +766,7 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
     within(triage)
       .getByRole('button', { name: copy.passRate })
       .getAttribute('aria-description'),
-  ).toBe(copy.passAllHint);
+  ).toBe(copy.passAllHint.replace('{{minPass}}', '80'));
   expect(within(triage).queryByText(copy.passOnce)).toBeNull();
   expect(within(rows[0]!).getAllByRole('cell')[2]!.textContent).toBe('3');
   // Each evaluation names the eval set it ran, by the start of its hash.
@@ -788,7 +788,11 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   const open = within(rows[0]!).getAllByRole('link')[0]!;
   expect(open.getAttribute('href')).toBe('/agent-evals/runs/run-2');
   await user.click(open);
-  expect(await screen.findByRole('heading', { name: copy.cases })).toBeTruthy();
+  expect(
+    await screen.findByRole('heading', {
+      name: new RegExp(`^${copy.caseResults}`, 'u'),
+    }),
+  ).toBeTruthy();
   expect(screen.getByRole('dialog')).toBeTruthy();
   const cases = screen
     .getAllByRole('table')
@@ -802,8 +806,7 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   expect(within(failing!).getByText('priority urgent')).toBeTruthy();
   expect(within(passing!).getAllByText(copy.attempts.passed)).toHaveLength(3);
 
-  // Another model ran the evaluation before: shown, marked as not directly comparable.
-  expect(screen.getByText(copy.notComparable)).toBeTruthy();
+  // Another model ran the evaluation before: shown, with what differs and that the changes may not be the model's.
   expect(
     screen.getByText(
       copy.differs.replace('{{fields}}', copy.differences.model),

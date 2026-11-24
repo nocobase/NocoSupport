@@ -3,11 +3,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useListData } from '#hooks/use-list-data';
 
 import { useTicketFormat } from '../../tickets/format.js';
-import { useEvalSetName, type EvalRunDetail } from './types.js';
+import type { EvalRunDetail } from './types.js';
 
 export interface EvalRunRequest {
   readonly request: ReturnType<typeof useListData<{ data: EvalRunDetail }>>;
-  /** Its name, by its set and when it started, once it has loaded. */
+  /** Its name, by the skill its set evaluates (as the set's card is headed) and when it started, once loaded. */
   readonly title: string;
 }
 
@@ -15,14 +15,14 @@ export interface EvalRunRequest {
 export function useEvalRun(runId: string): EvalRunRequest {
   const { t } = useTranslation();
   const format = useTicketFormat();
-  const setName = useEvalSetName();
   const request = useListData<{ data: EvalRunDetail }>(
     `supportEvalRuns/${encodeURIComponent(runId)}`,
   );
   const run = request.data?.data;
   const title = run
     ? t('agentEvals.detailTitle', {
-        set: setName(run.evalSet),
+        // A set is named for its skill: its name is the skill's slug.
+        skill: run.evalSet,
         time: format.dateTime(run.startedAt),
       })
     : t('agentEvals.detail');
