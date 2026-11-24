@@ -79,8 +79,15 @@ export function EvalSetFacts({
       </dt>
       <dd className='flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums'>
         {casesTo ? (
-          <Link className='font-medium hover:text-primary' to={casesTo}>
+          <Link
+            className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
+            to={casesTo}
+          >
             {t('agentEvals.caseCount', { count: info.cases })}
+            <ArrowUpRightIcon
+              className='size-3 text-muted-foreground'
+              aria-hidden='true'
+            />
           </Link>
         ) : (
           t('agentEvals.caseCount', { count: info.cases })
