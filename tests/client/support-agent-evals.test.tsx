@@ -1,12 +1,21 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import { capabilityOfSkill } from '../../client/pages/support/agent/capabilities.js';
 import AgentEvalsPage from '../../client/pages/support/agent/evals/index.js';
 import AgentEvalPage from '../../client/pages/support/agent/evals/detail.js';
+import EvalSetHistoryDrawer from '../../client/pages/support/agent/evals/history-drawer.js';
+import EvalSetHistoryPage from '../../client/pages/support/agent/evals/history.js';
 import EvalRunDrawer from '../../client/pages/support/agent/evals/run-drawer.js';
 import RunEvalDialog from '../../client/pages/support/agent/evals/run.js';
 import EvalSetPage from '../../client/pages/support/agent/evals/set.js';
@@ -130,6 +139,10 @@ function render(
       <Route path='/agent-evals' element={<AgentEvalsPage />}>
         <Route path='run' element={<RunEvalDialog />} />
         <Route path='sets/:evalSet' element={<EvalSetPage />} />
+        <Route path='sets/:evalSet/history' element={<EvalSetHistoryPage />} />
+        <Route path='history/:evalSet' element={<EvalSetHistoryDrawer />}>
+          <Route path='runs/:runId' element={<EvalRunDrawer />} />
+        </Route>
         <Route path='runs/:runId' element={<EvalRunDrawer />} />
         <Route path=':runId' element={<AgentEvalPage />} />
       </Route>
@@ -159,6 +172,12 @@ function page(
             : more(call);
 }
 
+it('finds the capability a skill belongs to: one of two it may follow, and none for a skill no capability follows', () => {
+  expect(capabilityOfSkill('ticket-grouping')).toBe('grouping');
+  expect(capabilityOfSkill('group-description')).toBe('grouping');
+  expect(capabilityOfSkill('ticket-assistant')).toBeUndefined();
+});
+
 it('says what each set checks, and offers a reader no way to start one', async () => {
   const api = vi.fn(page([]));
   render(api);
@@ -174,9 +193,8 @@ it('says what each set checks, and offers a reader no way to start one', async (
   expect(
     within(triage).getByText(copy.setTexts['ticket-triage'].checks),
   ).toBeTruthy();
-  expect(
-    within(triage).getByText(copy.setTexts['ticket-triage'].capability),
-  ).toBeTruthy();
+  // The capability its skill belongs to, by the name Agent settings gives it.
+  expect(within(triage).getByText(enUS.agentSettings.triage)).toBeTruthy();
   expect(within(triage).getByText('10 cases')).toBeTruthy();
   // The skill it evaluates, opening in a drawer as the skill library shows it, with the version an evaluation would use now.
   expect(
@@ -227,7 +245,7 @@ it('starts one set from its card with that set already chosen', async () => {
   ).toHaveLength(1);
   expect(
     within(dialog)
-      .getByRole('checkbox', { name: /Triage/u })
+      .getByRole('checkbox', { name: /^ticket-triage/u })
       .getAttribute('aria-checked'),
   ).toBe('true');
 });
@@ -276,18 +294,20 @@ it('starts with the model the agent uses, as Agent settings has it', async () =>
         .textContent,
     ).toContain('Other chat');
   });
-  // Nothing more to choose: the set came with the card and the model with the settings.
-  await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.next }),
-  );
+  // Nothing more to choose: the set came with the card and the model with the settings, so the dialog already says
+  // what starting calls.
   expect(
-    await screen.findByRole('alertdialog', {
-      name: copy.runDialog.confirmTitle,
-    }),
+    within(dialog).getByText(
+      copy.runDialog.confirm
+        .replace('{{calls}}', '30')
+        .replace('{{model}}', 'Fake service · Other chat')
+        .replace('{{cases}}', '10')
+        .replace('{{runs}}', '3'),
+    ),
   ).toBeTruthy();
 });
 
-it('lets whoever may evaluate choose sets, a model and attempts, confirm the calls, and start them', async () => {
+it('lets whoever may evaluate choose sets, a model and attempts, see the calls it makes, and start them', async () => {
   const user = userEvent.setup();
   const api = vi.fn(
     page([], (call) =>
@@ -312,10 +332,12 @@ it('lets whoever may evaluate choose sets, a model and attempts, confirm the cal
   const dialog = await screen.findByRole('dialog', {
     name: copy.runDialog.title,
   });
-  // Nothing chosen: each part says what it needs.
+  // Nothing chosen: starting calls nothing, each part says what it needs, and the dialog says that it is charged.
+  expect(within(dialog).getByText(copy.runDialog.cost)).toBeTruthy();
   await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.next }),
+    within(dialog).getByRole('button', { name: copy.runDialog.start }),
   );
+  expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
   expect(within(dialog).getByText(copy.runDialog.setsRequired)).toBeTruthy();
   expect(within(dialog).getByText(copy.runDialog.modelRequired)).toBeTruthy();
   expect(within(dialog).getByLabelText(copy.runDialog.runs)).toHaveProperty(
@@ -340,23 +362,19 @@ it('lets whoever may evaluate choose sets, a model and attempts, confirm the cal
     within(dialog).getByRole('button', { name: copy.runDialog.selectAll }),
   ).toBeTruthy();
 
-  await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
   await user.click(
-    within(dialog).getByRole('checkbox', { name: /Follow-up/u }),
+    within(dialog).getByRole('checkbox', { name: /^ticket-triage/u }),
+  );
+  await user.click(
+    within(dialog).getByRole('checkbox', { name: /^follow-up/u }),
   );
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
   );
   await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
-  await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.next }),
-  );
-  const confirm = await screen.findByRole('alertdialog', {
-    name: copy.runDialog.confirmTitle,
-  });
-  // 14 cases × 3 attempts, on the real model, charged.
+  // 14 cases × 3 attempts, on the real model, charged: said in the dialog itself, with no second one to confirm.
   expect(
-    within(confirm).getByText(
+    within(dialog).getByText(
       copy.runDialog.confirm
         .replace('{{calls}}', '42')
         .replace('{{model}}', 'Fake service · Fake chat')
@@ -366,7 +384,7 @@ it('lets whoever may evaluate choose sets, a model and attempts, confirm the cal
   ).toBeTruthy();
   expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
   await user.click(
-    within(confirm).getByRole('button', { name: copy.runDialog.start }),
+    within(dialog).getByRole('button', { name: copy.runDialog.start }),
   );
   expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
   // Started: the dialog closes without asking to discard what was chosen.
@@ -426,16 +444,15 @@ it('shows the result of an evaluation that ended before the page ever saw it und
   const dialog = await screen.findByRole('dialog', {
     name: copy.runDialog.title,
   });
-  await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
+  await user.click(
+    within(dialog).getByRole('checkbox', { name: /^ticket-triage/u }),
+  );
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
   );
   await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
   await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.next }),
-  );
-  await user.click(
-    await screen.findByRole('button', { name: copy.runDialog.start }),
+    within(dialog).getByRole('button', { name: copy.runDialog.start }),
   );
   expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
   const triage = await screen.findByRole('region', {
@@ -447,9 +464,12 @@ it('shows the result of an evaluation that ended before the page ever saw it und
   expect(
     within(triage).getByText(copy.failureReasons.EVAL_MODEL_UNAVAILABLE),
   ).toBeTruthy();
+  // Where it ran and who started it is the tooltip of when it started, not a column.
   expect(
-    within(triage).getByText(copy.environmentPage.replace('{{name}}', 'Ada')),
-  ).toBeTruthy();
+    within(triage).getByTitle((title) =>
+      title.includes(copy.environmentPage.replace('{{name}}', 'Ada')),
+    ).tagName,
+  ).toBe('A');
 });
 
 it('shows the result of an evaluation that ends after the results were read but before what is under way was', async () => {
@@ -502,16 +522,15 @@ it('shows the result of an evaluation that ends after the results were read but 
   const dialog = await screen.findByRole('dialog', {
     name: copy.runDialog.title,
   });
-  await user.click(within(dialog).getByRole('checkbox', { name: /Triage/u }));
+  await user.click(
+    within(dialog).getByRole('checkbox', { name: /^ticket-triage/u }),
+  );
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
   );
   await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
   await user.click(
-    within(dialog).getByRole('button', { name: copy.runDialog.next }),
-  );
-  await user.click(
-    await screen.findByRole('button', { name: copy.runDialog.start }),
+    within(dialog).getByRole('button', { name: copy.runDialog.start }),
   );
   expect(await screen.findByText(copy.runDialog.started)).toBeTruthy();
   const triage = await screen.findByRole('region', {
@@ -669,21 +688,20 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   });
   const rows = within(triage).getAllByRole('row').slice(1);
   expect(rows).toHaveLength(2);
-  // The latest rate is named beside it.
-  expect(within(triage).getByText(copy.latestLabel)).toBeTruthy();
   // The gate is told on the result column's head, not beside the latest rate.
   expect(
-    within(triage).getByRole('button', {
-      name: 'Passes when at least 80% of cases pass every attempt',
-    }),
-  ).toBeTruthy();
-  // Each rate's head says how it is counted, and each evaluation how many attempts it gave every case.
-  for (const hint of [
-    copy.attemptsHint,
-    copy.passAllHint,
-    copy.passOnceHint,
-  ] as const)
-    expect(within(triage).getByRole('button', { name: hint })).toBeTruthy();
+    within(triage)
+      .getByRole('button', { name: copy.status })
+      .getAttribute('aria-description'),
+  ).toBe('Passes when at least 80% of cases pass every attempt');
+  // The rate that decides the result is the only one in the list, its head saying how it is counted on pointing at
+  // its name, with no mark beside it; the single-attempt rate is in an evaluation's details.
+  expect(
+    within(triage)
+      .getByRole('button', { name: copy.passRate })
+      .getAttribute('aria-description'),
+  ).toBe(copy.passAllHint);
+  expect(within(triage).queryByText(copy.passOnce)).toBeNull();
   expect(within(rows[0]!).getAllByRole('cell')[2]!.textContent).toBe('3');
   // Each evaluation names the eval set it ran, by the start of its hash.
   expect(within(rows[0]!).getByText('b'.repeat(12))).toBeTruthy();
@@ -695,7 +713,10 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
     name: copy.sets['follow-up'],
   });
   expect(within(followUp).getByText(copy.statuses.unverified)).toBeTruthy();
-  expect(within(followUp).getByText('startup:baseline')).toBeTruthy();
+  expect(
+    within(followUp).getByTitle((title) => title.includes('startup:baseline'))
+      .tagName,
+  ).toBe('A');
 
   // An evaluation opens in a drawer over the list, which opens its page in full.
   const open = within(rows[0]!).getAllByRole('link')[0]!;
@@ -802,4 +823,81 @@ it('says why an evaluation without a chosen model is unverified', async () => {
   expect(screen.queryByText(copy.unverified)).toBeNull();
   expect(screen.getByText(copy.noModel)).toBeTruthy();
   expect(screen.getAllByText(copy.attempts.notRun)).toHaveLength(3);
+});
+
+it("keeps a set's card to its latest evaluations and opens the rest in a drawer, a page at a time", async () => {
+  const user = userEvent.setup();
+  const run = (index: number) =>
+    summary({
+      id: `run-${index}`,
+      status: 'passed',
+      passAll: 1,
+      passOnce: 1,
+      passedGate: true,
+      model: `fake/model-${index}`,
+    });
+  // The page a call asks for: the client sends a path's query apart from it.
+  const pageOf = (call: ApiCall): number =>
+    Number((call.query as Record<string, unknown> | undefined)?.page);
+  const api = vi.fn(
+    page(
+      [{ evalSet: 'ticket-triage', runs: [run(7), run(6)], total: 7 }],
+      (call) =>
+        call.path === 'supportEvalRuns/run-6'
+          ? { data: { ...detail, id: 'run-6', comparison: null } }
+          : call.path !== 'supportEvalSets/ticket-triage/runs'
+            ? new Response(null, { status: 404 })
+            : pageOf(call) === 1
+              ? {
+                  data: [run(7), run(6), run(5)],
+                  meta: { page: 1, pageSize: 20, total: 25 },
+                }
+              : {
+                  data: [run(1)],
+                  meta: { page: 2, pageSize: 20, total: 25 },
+                },
+    ),
+  );
+  render(api);
+  const triage = await screen.findByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  // The card lists what the list answered, and says how many there are in all.
+  expect(within(triage).getAllByRole('row').slice(1)).toHaveLength(2);
+  const all = within(triage).getByRole('link', {
+    name: copy.showAllRuns.replace('{{count}}', '7'),
+  });
+  expect(all.getAttribute('href')).toBe('/agent-evals/history/ticket-triage');
+
+  await user.click(all);
+  const drawer = await screen.findByRole('dialog', {
+    name: copy.history.title.replace('{{skill}}', 'ticket-triage'),
+  });
+  // Its first page, read from the set's own history; each evaluation opens over the drawer.
+  expect(await within(drawer).findByText('fake/model-5')).toBeTruthy();
+  expect(within(drawer).getAllByRole('row').slice(1)).toHaveLength(3);
+  expect(
+    within(within(drawer).getAllByRole('row')[1]!)
+      .getAllByRole('link')[0]!
+      .getAttribute('href'),
+  ).toBe('/agent-evals/history/ticket-triage/runs/run-7');
+  // A row opens its evaluation wherever it is clicked, not only on the time.
+  fireEvent.click(within(drawer).getByText('fake/model-6'));
+  // The evaluation's drawer stands over the history's, which is then hidden from the accessibility tree.
+  await waitFor(() => {
+    expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(2);
+  });
+  await user.keyboard('{Escape}');
+  await waitFor(() => {
+    expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(1);
+  });
+  // The next page is another read, not what was already here.
+  await user.click(within(drawer).getByRole('button', { name: /next page/iu }));
+  expect(await within(drawer).findByText('fake/model-1')).toBeTruthy();
+  expect(within(drawer).queryByText('fake/model-5')).toBeNull();
+  expect(
+    api.mock.calls.filter(
+      ([call]) => call.path.endsWith('/runs') && pageOf(call) === 2,
+    ),
+  ).toHaveLength(1);
 });

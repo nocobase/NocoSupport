@@ -73,6 +73,17 @@ export interface EvalJob {
   readonly state: EvalJobState;
 }
 
+/**
+ * A skill's version or an eval set's hash, drawn as a tag wherever a set's facts or a row of its evaluations names
+ * one: an identifier to match against another, not a word to read. As the words of a case's expectations are drawn.
+ * The one an evaluation started now would use is in the primary tint (`LATEST_IDENTIFIER_TAG`), so a row on an older
+ * skill or set is told from one on the current at a glance; `agentEvals.latest` is its tooltip.
+ */
+export const IDENTIFIER_TAG =
+  'rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap';
+export const LATEST_IDENTIFIER_TAG =
+  'rounded bg-primary/8 px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-primary';
+
 /** How often the page reads what is under way, only while something is. */
 export const JOBS_POLL_MS = 3000;
 

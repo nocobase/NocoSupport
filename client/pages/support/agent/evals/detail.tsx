@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
+import { cn } from 'cn';
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -131,8 +132,18 @@ function EvalRun({
         }
       />
       <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4'>
-        <Fact label={t('agentEvals.passAll')}>{rates.rate(run.passAll)}</Fact>
-        <Fact label={t('agentEvals.passOnce')}>{rates.rate(run.passOnce)}</Fact>
+        <Fact
+          label={t('agentEvals.passAll')}
+          hint={t('agentEvals.passAllHint')}
+        >
+          {rates.rate(run.passAll)}
+        </Fact>
+        <Fact
+          label={t('agentEvals.passOnce')}
+          hint={t('agentEvals.passOnceHint')}
+        >
+          {rates.rate(run.passOnce)}
+        </Fact>
         <Fact label={t('agentEvals.size')}>
           {t('agentEvals.sizeValue', { cases: run.cases, runs: run.runs })}
         </Fact>
@@ -195,14 +206,22 @@ function EvalRun({
 
 function Fact({
   label,
+  hint,
   children,
 }: {
   readonly label: string;
+  /** What the name means, a pointer away: for the two rates, the one place the single-attempt rate is read. */
+  readonly hint?: string;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <div className='flex flex-col gap-0.5'>
-      <dt className='text-xs text-muted-foreground'>{label}</dt>
+      <dt
+        className={cn('text-xs text-muted-foreground', hint && 'cursor-help')}
+        title={hint}
+      >
+        {label}
+      </dt>
       <dd className='tabular-nums'>{children}</dd>
     </div>
   );

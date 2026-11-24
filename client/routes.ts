@@ -947,6 +947,105 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.skills', icon: ScrollText },
       },
       {
+        // The agents' evaluations by eval set: what each set checks, and every result. Read like the runs, with the
+        // Agent settings' `read`; starting one here (`run`) takes its `evaluate`. Its endpoints check the same
+        // (ai/evals/README.md). Listed after Skills at the user's request: a set is one skill's, so its results are
+        // read beside the library.
+        name: 'agentEvals',
+        path: '/agent-evals',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentEvals', icon: FlaskConical },
+        componentLoader: () => import('./pages/support/agent/evals/index.js'),
+        children: [
+          {
+            // Start evaluations on a model, in a dialog over the list; they run in the background.
+            name: 'agentEvalRun',
+            path: 'run',
+            authz: {
+              resource: { type: 'settings', id: 'support.agent' },
+              action: 'evaluate',
+            },
+            componentLoader: () => import('./pages/support/agent/evals/run.js'),
+          },
+          {
+            // A set's cases in a drawer over the list, opened from its card, as its page shows them.
+            name: 'agentEvalSetDrawer',
+            path: 'cases/:evalSet',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/set-drawer.js'),
+            children: [skillDrawer('agentEvalSetDrawerSkill')],
+          },
+          {
+            // A set's cases, covering the list: each case's input, what is expected and its latest results.
+            name: 'agentEvalSet',
+            path: 'sets/:evalSet',
+            authz: 'skip',
+            breadcrumb: { title: 'agentEvals.viewCases' },
+            componentLoader: () => import('./pages/support/agent/evals/set.js'),
+            children: [skillDrawer('agentEvalSetSkill')],
+          },
+          {
+            // Every evaluation of a set in a drawer over the list, a page at a time, opened from the foot of the set's
+            // card, which keeps to the latest few. One of them opens in a drawer over this one.
+            name: 'agentEvalHistoryDrawer',
+            path: 'history/:evalSet',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/history-drawer.js'),
+            children: [
+              {
+                name: 'agentEvalHistoryDrawerRun',
+                path: 'runs/:runId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/agent/evals/run-drawer.js'),
+              },
+            ],
+          },
+          {
+            // The same history, covering the list: what the drawer opens in full.
+            name: 'agentEvalSetHistory',
+            path: 'sets/:evalSet/history',
+            authz: 'skip',
+            breadcrumb: { title: 'agentEvals.history.breadcrumb' },
+            componentLoader: () =>
+              import('./pages/support/agent/evals/history.js'),
+            children: [
+              {
+                name: 'agentEvalSetHistoryRun',
+                path: 'runs/:runId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/agent/evals/run-drawer.js'),
+              },
+            ],
+          },
+          skillDrawer('agentEvalSkill'),
+          {
+            // One evaluation in a drawer over the list, opened from a set's card, as its page shows it.
+            name: 'agentEvalDrawer',
+            path: 'runs/:runId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/run-drawer.js'),
+          },
+          {
+            // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
+            name: 'agentEval',
+            path: ':runId',
+            authz: 'skip',
+            breadcrumb: { title: 'agentEvals.detail' },
+            componentLoader: () =>
+              import('./pages/support/agent/evals/detail.js'),
+          },
+        ],
+      },
+      {
         // The Agents plugin's model services, where the keys are kept. It declares the route and its grant
         // (`agents.services`); placing it is ours. Set once and seldom opened again, so it is reached from Agent
         // settings, beside the model chosen there, and has no sidebar entry of its own: `agentModelsNavigation`
@@ -997,68 +1096,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.agentInsights', icon: TrendingUp },
         componentLoader: () => import('./pages/support/agent/insights.js'),
-      },
-      {
-        // The agents' evaluations by eval set: how they work, what each set checks, and every result. Read like the
-        // runs, with the Agent settings' `read`; starting one here (`run`) takes its `evaluate`. Its endpoints check the
-        // same (ai/evals/README.md).
-        name: 'agentEvals',
-        path: '/agent-evals',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.agentEvals', icon: FlaskConical },
-        componentLoader: () => import('./pages/support/agent/evals/index.js'),
-        children: [
-          {
-            // Start evaluations on a model, in a dialog over the list; they run in the background.
-            name: 'agentEvalRun',
-            path: 'run',
-            authz: {
-              resource: { type: 'settings', id: 'support.agent' },
-              action: 'evaluate',
-            },
-            componentLoader: () => import('./pages/support/agent/evals/run.js'),
-          },
-          {
-            // A set's cases in a drawer over the list, opened from its card, as its page shows them.
-            name: 'agentEvalSetDrawer',
-            path: 'cases/:evalSet',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/set-drawer.js'),
-            children: [skillDrawer('agentEvalSetDrawerSkill')],
-          },
-          {
-            // A set's cases, covering the list: each case's input, what is expected and its latest results.
-            name: 'agentEvalSet',
-            path: 'sets/:evalSet',
-            authz: 'skip',
-            breadcrumb: { title: 'agentEvals.viewCases' },
-            componentLoader: () => import('./pages/support/agent/evals/set.js'),
-            children: [skillDrawer('agentEvalSetSkill')],
-          },
-          skillDrawer('agentEvalSkill'),
-          {
-            // One evaluation in a drawer over the list, opened from a set's history, as its page shows it.
-            name: 'agentEvalDrawer',
-            path: 'runs/:runId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/run-drawer.js'),
-          },
-          {
-            // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
-            name: 'agentEval',
-            path: ':runId',
-            authz: 'skip',
-            breadcrumb: { title: 'agentEvals.detail' },
-            componentLoader: () =>
-              import('./pages/support/agent/evals/detail.js'),
-          },
-        ],
       },
     ],
   },

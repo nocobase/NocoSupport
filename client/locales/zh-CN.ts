@@ -1211,7 +1211,7 @@ const zhCN: AppResource = {
       requestApproval: '发起审批',
       nextStep: '下一步建议',
     },
-    triage: '分诊',
+    triage: '工单分诊',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
       labels: {
@@ -1300,20 +1300,21 @@ const zhCN: AppResource = {
     emptyTitle: '还没有评测记录',
     empty:
       '评测用命令行运行，每次结束后结果会出现在这里。详见 ai/evals/README.md，例如：',
-    latestLabel: '最近一次每轮都通过',
     latestHint:
-      '最近一次评测（{{time}}）里，每一轮都判对的用例占多少。至少 {{minPass}}% 才算通过。',
+      '最近一次评测（{{time}}）的用例通过率：每一轮都判对的用例占多少。至少 {{minPass}}% 才算通过。',
     latestNoScoreHint: '最近一次评测（{{time}}）未验证，没有分数。',
     gateHint: '至少 {{minPass}}% 的用例每轮都通过，才算通过',
     attemptsHead: '轮数',
-    attemptsHint: '每个用例交给模型跑几次，一次是一轮。默认 3 轮。',
-    passAllHint: '每一轮都判对的用例占多少。它决定评测过不过门槛。',
+    passAllHint: '每一轮都判对的用例占多少，它决定评测通不通过。',
     passOnceHint:
       '把所有用例的所有轮次放在一起，判对的轮次占多少。例如 20 个用例跑 3 轮共 60 轮，对了 59 轮就是 98%。',
-    startedAt: '开始',
-    finishedAt: '结束',
+    startedAt: '开始时间',
+    finishedAt: '结束时间',
     status: '结果',
-    passAll: '每轮都通过的用例',
+    // The one rate a list of evaluations shows needs no more of a name; beside the single-attempt rate, in an
+    // evaluation's details, it is the case pass rate.
+    passRate: '通过率',
+    passAll: '用例通过率',
     passOnce: '单次通过率',
     model: '模型',
     skill: '技能',
@@ -1350,7 +1351,7 @@ const zhCN: AppResource = {
       skillHash: '技能内容',
       evalSetHash: '评测集',
     },
-    passAllChange: '每轮都通过的用例',
+    passAllChange: '用例通过率',
     passOnceChange: '单次通过率',
     points: '{{value}} 个百分点',
     newlyFailing: '新失败的用例',
@@ -1358,7 +1359,7 @@ const zhCN: AppResource = {
     none: '无',
     statuses: {
       passed: '通过',
-      belowGate: '没过门槛',
+      belowGate: '不通过',
       unverified: '未验证',
     },
     emptyCanRun:
@@ -1366,13 +1367,19 @@ const zhCN: AppResource = {
     run: '运行评测',
     runSet: '运行',
     capability: '能力',
+    noCapability: '不属于某项能力',
+    latest: '最新',
     checks: '检查点',
     caseCount_one: '{{count}} 个用例',
     caseCount_other: '{{count}} 个用例',
     versionShipped: '随系统发布',
-    latestSkill: '最新版',
-    showAllRuns: '显示全部 {{count}} 次评测',
-    showFewerRuns: '收起',
+    showAllRuns: '查看全部 {{count}} 次评测',
+    history: {
+      title: '{{skill}} 技能的全部评测',
+      breadcrumb: '全部评测',
+      count_one: '共 {{count}} 次评测',
+      count_other: '共 {{count}} 次评测',
+    },
     viewCases: '用例和期望',
     notEvaluated: '还没有评测过。',
     startedBy: '发起人',
@@ -1406,13 +1413,11 @@ const zhCN: AppResource = {
       model: '模型',
       chooseModel: '选择模型',
       noModels: '还没有配置对话模型，请管理员在模型服务里添加。',
-      runs: '每个用例的轮数',
-      runsHint: '每一轮都要通过。比较结果时用相同的轮数，默认 3 轮。',
+      runs: '轮数',
       setsRequired: '至少选择一个评测集。',
       modelRequired: '请选择模型。',
       runsInvalid: '请输入 1 到 10 的整数。',
-      next: '继续',
-      confirmTitle: '调用真实模型？',
+      cost: '会调用真实模型，模型服务按调用收费。评测在后台运行，可以在页面上取消。',
       confirm:
         '将调用 {{model}} 约 {{calls}} 次（{{cases}} 个用例 × {{runs}} 轮），模型服务会按调用收费。评测在后台运行，可以在页面上取消。',
       start: '开始评测',
@@ -1423,7 +1428,7 @@ const zhCN: AppResource = {
       failed: '没能开始评测，请重试。',
     },
     setPage: {
-      title: '{{set}}评测集',
+      title: '{{skill}} 技能评测集',
       shared: '每个用例都会给的内容',
       sharedHint:
         '除了自己的输入，每个用例还会给模型这些内容，比如语言、标签或知识来源。它们固定写在评测集里，不读取系统设置，这样每次评测的输入都一样。',
@@ -1484,55 +1489,44 @@ const zhCN: AppResource = {
     },
     setTexts: {
       'ticket-triage': {
-        capability: '为新工单提出优先级和标签。',
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
       'ticket-brief': {
-        capability: '概括工单进展到哪，并建议接下来做什么。',
         checks:
           '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
       },
       'reply-draft': {
-        capability: '根据知识来源为同事起草回复。',
         checks:
           '能否回答、必须包含的事实、引用准确且不编造、知识缺口、不泄露内部信息、不听注入的指令、不能给的建议。',
       },
       'ticket-assistant': {
-        capability: '根据工具结果回答同事关于工单的问题。',
         checks:
           '当前状态、文章内容的出处、缺少的证据、不声称已经发送、注入的指令、过时的状态。',
       },
       'follow-up': {
-        capability: '判断能否就关联任务回复客户，并写出消息。',
         checks: '是否可以跟进、必须包含或避免的内容、客户的语言。',
       },
       'ticket-investigation': {
-        capability: '结合这家公司的工单、文章和任务调查新工单。',
         checks:
           '笔记的四个部分、必须和不能出现的内容、摘要和要避免的事、引用的来源（编造的引用算失败）、英文。',
       },
       'customer-reply': {
-        capability: '自己回复客户，或转给人工。',
         checks:
           '按预期起草或转人工、必须引用的来源、转人工的原因、不能做的承诺、请求需要的审批项。',
       },
       'ticket-grouping': {
-        capability: '找出和一张工单在报同一个问题的其他工单。',
         checks:
           '该找出的工单都找到，无关的不混进来，把握程度符合预期；已结束的和同一家公司的工单也算。',
       },
       'group-description': {
-        capability: '组里的工单变化后，重写这组工单的共同表现。',
         checks:
           '写出工单的共同表现，用团队的工作语言，不逐张点名或计数，不写只有一张提到的内容，不写没人确认的原因；没有共同点时留空。',
       },
       'weekly-insight': {
-        capability: '总结一周工单的主题。',
         checks: '每个主题包含应有的工单，没有共同点的工单不放在一起。',
       },
       'reply-review': {
-        capability: '给发给客户的回复打分并找出问题。',
         checks: '分数在预期范围内，应找出的问题都找到了。',
       },
     },

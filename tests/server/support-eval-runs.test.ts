@@ -247,3 +247,63 @@ test('evaluations are read with the Agent settings read permission, by set and a
   expect(missing.status).toBe(404);
   expect(missing.body.error.reason).toBe('EVAL_RUN_NOT_FOUND');
 });
+
+test("the list answers each set's latest five and how many it has; the rest are read a page at a time", async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  await connection.query.deleteFrom('supportEvalRuns').allowAllRows().execute();
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, ['support-supervisor']);
+  const agent = await person(testApp, admin, ['support-agent']);
+
+  // Seven evaluations of one set, told apart by their model, and one of another.
+  for (let index = 1; index <= 7; index += 1)
+    await evaluate(
+      connection,
+      'ticket-triage',
+      { model: `fake/model-${index}` },
+      { x: pass, y: pass },
+    );
+  await evaluate(connection, 'follow-up', {}, { x: pass, y: pass });
+
+  const list = (await get(lead, '/supportEvalRuns')).body.data as {
+    evalSet: string;
+    total: number;
+    runs: { model: string }[];
+  }[];
+  expect(list.map((set) => [set.evalSet, set.runs.length, set.total])).toEqual([
+    ['follow-up', 1, 1],
+    ['ticket-triage', 5, 7],
+  ]);
+  expect(list[1]!.runs.map((run) => run.model)).toEqual(
+    [7, 6, 5, 4, 3].map((index) => `fake/model-${index}`),
+  );
+
+  // The history: newest first, paged, without the cases.
+  const path = '/supportEvalSets/ticket-triage/runs';
+  expect((await request(path)).status).toBe(401);
+  expect((await get(agent, path)).status).toBe(403);
+  const first = await get(lead, `${path}?pageSize=3`);
+  expect(first.status).toBe(200);
+  expect(first.body.meta).toEqual({ page: 1, pageSize: 3, total: 7 });
+  expect(first.body.data.map((run: { model: string }) => run.model)).toEqual(
+    [7, 6, 5].map((index) => `fake/model-${index}`),
+  );
+  expect(first.body.data[0]).not.toHaveProperty('outcomes');
+  const last = await get(lead, `${path}?page=3&pageSize=3`);
+  expect(last.body.data.map((run: { model: string }) => run.model)).toEqual([
+    'fake/model-1',
+  ]);
+  expect(last.body.meta).toEqual({ page: 3, pageSize: 3, total: 7 });
+  // A name nothing was evaluated under, as a retired set's would be read, is an empty list; a page size over the cap
+  // and a name that is no set's are refused.
+  expect((await get(lead, '/supportEvalSets/long-gone/runs')).body).toEqual({
+    data: [],
+    meta: { page: 1, pageSize: 20, total: 0 },
+  });
+  expect((await get(lead, `${path}?pageSize=101`)).status).toBe(400);
+  expect((await get(lead, '/supportEvalSets/Not_A_Set/runs')).status).toBe(400);
+});

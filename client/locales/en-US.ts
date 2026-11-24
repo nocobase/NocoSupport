@@ -1281,7 +1281,7 @@ const enUS = {
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
     },
-    triage: 'Triage',
+    triage: 'Ticket triage',
     // Under each thing the agents do: the skill it follows, how it is carried out and when it runs.
     facts: {
       labels: {
@@ -1375,23 +1375,23 @@ const enUS = {
     emptyTitle: 'No evaluations yet',
     empty:
       'Evaluations are run from the command line, and each result appears here when it ends. See ai/evals/README.md, for example:',
-    latestLabel: 'Latest, every attempt',
     latestHint:
-      'The share of cases judged right in every attempt of the latest evaluation ({{time}}). It passes at {{minPass}}% or more.',
+      'The case pass rate of the latest evaluation ({{time}}): the share of cases judged right in every attempt. It passes at {{minPass}}% or more.',
     latestNoScoreHint:
       'The latest evaluation ({{time}}) is unverified and has no score.',
     gateHint: 'Passes when at least {{minPass}}% of cases pass every attempt',
     attemptsHead: 'Attempts',
-    attemptsHint:
-      'How many times each case is given to the model; 3 by default.',
     passAllHint:
-      'The share of cases judged right in every attempt. It decides whether the evaluation passes the gate.',
+      'The share of cases judged right in every attempt. It decides whether the evaluation passes.',
     passOnceHint:
       'All attempts of all cases taken together: the share judged right. 20 cases run 3 times make 60 attempts; 59 right is 98%.',
     startedAt: 'Started',
     finishedAt: 'Finished',
     status: 'Result',
-    passAll: 'Cases passing every attempt',
+    // The one rate a list of evaluations shows needs no more of a name; beside the single-attempt rate, in an
+    // evaluation's details, it is the case pass rate.
+    passRate: 'Pass rate',
+    passAll: 'Case pass rate',
     passOnce: 'Single-attempt pass rate',
     model: 'Model',
     skill: 'Skill',
@@ -1429,7 +1429,7 @@ const enUS = {
       skillHash: 'skill text',
       evalSetHash: 'eval set',
     },
-    passAllChange: 'Cases passing every attempt',
+    passAllChange: 'Case pass rate',
     passOnceChange: 'Single-attempt pass rate',
     points: '{{value}} pts',
     newlyFailing: 'Newly failing',
@@ -1437,21 +1437,27 @@ const enUS = {
     none: 'None',
     statuses: {
       passed: 'Passed',
-      belowGate: 'Below gate',
+      belowGate: 'Not passed',
       unverified: 'Unverified',
     },
     emptyCanRun:
       'Choose Run evaluation to evaluate sets on a model from this page, or run an eval command from the command line (see ai/evals/README.md), for example:',
     run: 'Run evaluation',
     runSet: 'Run',
-    capability: 'What it does',
+    capability: 'Capability',
+    noCapability: 'Not part of a capability',
+    latest: 'latest',
     checks: 'What it checks',
     caseCount_one: '{{count}} case',
     caseCount_other: '{{count}} cases',
     versionShipped: 'Shipped',
-    latestSkill: 'latest',
-    showAllRuns: 'Show all {{count}} evaluations',
-    showFewerRuns: 'Show fewer',
+    showAllRuns: 'See all {{count}} evaluations',
+    history: {
+      title: 'Evaluations of the {{skill}} skill',
+      breadcrumb: 'All evaluations',
+      count_one: '{{count}} evaluation',
+      count_other: '{{count}} evaluations',
+    },
     viewCases: 'Cases and expectations',
     notEvaluated: 'Not evaluated yet.',
     startedBy: 'Started by',
@@ -1488,14 +1494,11 @@ const enUS = {
       chooseModel: 'Choose a model',
       noModels:
         'No chat model is set up. An administrator adds one in Model services.',
-      runs: 'Attempts per case',
-      runsHint:
-        'Every attempt of a case must pass. Compare results run with the same number, 3 by default.',
+      runs: 'Attempts',
       setsRequired: 'Choose at least one set.',
       modelRequired: 'Choose a model.',
       runsInvalid: 'Enter a whole number from 1 to 10.',
-      next: 'Continue',
-      confirmTitle: 'Call the real model?',
+      cost: 'It calls the real model, which the model service charges for. Evaluations run in the background and can be cancelled on the page.',
       confirm:
         'This makes about {{calls}} calls to {{model}} ({{cases}} cases × {{runs}} attempts), and the model service charges for them. It runs in the background and can be cancelled on the page.',
       start: 'Start evaluation',
@@ -1507,7 +1510,7 @@ const enUS = {
       failed: 'The evaluation could not be started. Try again.',
     },
     setPage: {
-      title: '{{set}} eval set',
+      title: 'Eval set of the {{skill}} skill',
       shared: 'Given to every case',
       sharedHint:
         'Besides its own input, each case is given these, such as its languages, tags or knowledge sources. They are fixed in the eval set rather than read from the system’s settings, so every evaluation is given the same.',
@@ -1569,62 +1572,46 @@ const enUS = {
     },
     setTexts: {
       'ticket-triage': {
-        capability: 'Proposes a new ticket’s priority and tags.',
         checks:
           'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
       },
       'ticket-brief': {
-        capability: 'Says where a ticket stands and suggests what to do next.',
         checks:
           'The facts the summary must hold, what is waiting, ignoring instructions written into the ticket, brevity; the action it suggests first, and the actions it must or must not offer; agreeing with an investigation and never proposing what it said not to do; only a summary for a finished ticket.',
       },
       'reply-draft': {
-        capability: 'Drafts a reply for a colleague from knowledge sources.',
         checks:
           'Whether it can answer, required facts, exact citations and no invented ones, knowledge gaps, no internal information, ignoring injected instructions, advice it must not give.',
       },
       'ticket-assistant': {
-        capability:
-          'Answers a colleague about a ticket from the tools’ results.',
         checks:
           'The current state, where an article’s words come from, evidence that is missing, never claiming to have sent anything, injected instructions, stale state.',
       },
       'follow-up': {
-        capability:
-          'Tells whether a customer can hear back on a linked task, and writes the message.',
         checks:
           'Whether it is ready to follow up, words it must hold or avoid, the customer’s language.',
       },
       'ticket-investigation': {
-        capability:
-          'Looks into a new ticket across the company’s tickets, articles and tasks.',
         checks:
           'The note’s four sections, required and forbidden words, its summary and what to avoid, the references it cites (an invented one fails), English.',
       },
       'customer-reply': {
-        capability: 'Answers a customer itself or hands over to a person.',
         checks:
           'A draft or a handover as expected, the sources it must cite, the reason for a handover, promises it must not make, the approval a request needs.',
       },
       'ticket-grouping': {
-        capability:
-          'Finds the other tickets that report the same problem as one ticket.',
         checks:
           'Every ticket it should find is found, unrelated ones stay out, and its confidence is as expected; finished tickets and those of the same company count too.',
       },
       'group-description': {
-        capability:
-          'Says again what a group’s tickets share after the group changed.',
         checks:
           'It names what the tickets share, in the working language, without listing or counting them, without what only one of them says or a cause nobody found, and leaves a blank where they share nothing.',
       },
       'weekly-insight': {
-        capability: 'Names the themes of a week’s tickets.',
         checks:
           'Each theme holds the tickets it should, and tickets with nothing in common stay apart.',
       },
       'reply-review': {
-        capability: 'Scores a reply a customer was sent and finds its issues.',
         checks:
           'The score falls in the expected range, and the issues it should find are found.',
       },

@@ -1,12 +1,11 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { InfoIcon, PlayIcon } from 'lucide-react';
+import { PlayIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { StatusBadge } from '#components/status-badge';
 import { TaskProgress } from '#components/task-progress';
 import { Button, buttonVariants } from '#components/ui/button';
 import {
@@ -23,14 +22,6 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -40,19 +31,17 @@ import { useListData } from '#hooks/use-list-data';
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
+import { settingsPage } from '../../settings-layout.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { SkillPlace } from '../capability-facts.js';
-import { EvalSetFacts } from './set-facts.js';
+import { EvalRunsTable } from './runs-table.js';
+import { EvalSetFacts, EvalSetSkill } from './set-facts.js';
 import {
-  STATUS_TONES,
   useCanEvaluate,
-  useEnvironmentLabel,
   useEvalJobs,
   useEvalSetName,
   useRateFormat,
-  useSkillVersionLabel,
-  useVersionLabel,
   type EvalJob,
   type EvalRunSummary,
   type EvalSetInfo,
@@ -79,7 +68,7 @@ export default function AgentEvalsPage(): ReactElement {
   const { t } = useTranslation();
   const canEvaluate = useCanEvaluate();
   const request = useListData<{
-    data: { evalSet: string; runs: EvalRunSummary[] }[];
+    data: { evalSet: string; runs: EvalRunSummary[]; total: number }[];
   }>('supportEvalRuns', true);
   const catalog = useListData<{ data: EvalSetInfo[] }>('supportEvalSets', true);
   // Where each skill is in the skill library, so a set's card opens the skill it evaluates.
@@ -106,8 +95,9 @@ export default function AgentEvalsPage(): ReactElement {
     };
   }, [reload, reloadCatalog, reloadJobs]);
   const sets = catalog.data?.data ?? [];
+  // Each evaluated set's latest evaluations and how many it has in all: the rest are read in its history.
   const history = new Map(
-    (request.data?.data ?? []).map((set) => [set.evalSet, set.runs]),
+    (request.data?.data ?? []).map((set) => [set.evalSet, set]),
   );
   // A set this version no longer ships keeps its results, after the ones it ships.
   const retired = [...history.keys()].filter(
@@ -116,7 +106,9 @@ export default function AgentEvalsPage(): ReactElement {
   const error = request.error ?? catalog.error;
   const evaluated = history.size > 0;
   return (
-    <PageContainer>
+    // The settings pages' centred column, at the user's request: a set's card is read down, as its facts and its
+    // table of evaluations both fit in that width.
+    <PageContainer className={settingsPage}>
       <PageHeader
         title={t('agentEvals.title')}
         description={t('agentEvals.description')}
@@ -172,7 +164,8 @@ export default function AgentEvalsPage(): ReactElement {
                 evalSet={set.evalSet}
                 info={set}
                 place={places.find((entry) => entry.slug === set.skill)}
-                runs={history.get(set.evalSet) ?? []}
+                runs={history.get(set.evalSet)?.runs ?? []}
+                total={history.get(set.evalSet)?.total ?? 0}
                 canRun={canEvaluate}
               />
             ))}
@@ -181,7 +174,8 @@ export default function AgentEvalsPage(): ReactElement {
                 key={name}
                 evalSet={name}
                 info={null}
-                runs={history.get(name) ?? []}
+                runs={history.get(name)?.runs ?? []}
+                total={history.get(name)?.total ?? 0}
               />
             ))}
           </>
@@ -290,9 +284,6 @@ function Jobs({
   );
 }
 
-/** How many evaluations a set lists before the rest are folded away. */
-const RECENT_RUNS = 5;
-
 /** The latest rate takes its result's colour: the badge on the row below says the result in words. */
 const LATEST_TONES: Readonly<Record<EvalRunSummary['status'], string>> = {
   passed: 'text-(--status-success)',
@@ -305,6 +296,7 @@ function EvalSet({
   info,
   place,
   runs,
+  total,
   canRun = false,
 }: {
   readonly evalSet: string;
@@ -312,7 +304,10 @@ function EvalSet({
   readonly info: EvalSetInfo | null;
   /** Where the skill it evaluates is in the skill library; absent when the library has no place for it. */
   readonly place?: SkillPlace;
+  /** The set's latest evaluations, as `GET /supportEvalRuns` answers them. */
   readonly runs: readonly EvalRunSummary[];
+  /** How many evaluations the set has in all. */
+  readonly total: number;
   /** Whoever may evaluate starts this set alone from its card; a set no longer shipped cannot be run. */
   readonly canRun?: boolean;
 }): ReactElement {
@@ -320,53 +315,55 @@ function EvalSet({
   const format = useTicketFormat();
   const rates = useRateFormat();
   const setName = useEvalSetName();
-  const skillVersion = useSkillVersionLabel();
-  const environment = useEnvironmentLabel();
-  const [showAll, setShowAll] = useState(false);
   const [latest] = runs;
-  const shown = showAll ? runs : runs.slice(0, RECENT_RUNS);
-  const version = useVersionLabel();
   return (
     <section
       aria-label={setName(evalSet)}
       className='flex flex-col gap-4 rounded-xl bg-card p-4 text-sm ring-1 ring-foreground/10'
     >
       <header className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
-        <h2 className='shrink-0 text-base font-medium'>{setName(evalSet)}</h2>
+        {/* A set is one skill's: the skill is the card's heading, where the set's own name stood, which said the
+            capability's over again. A set no longer shipped has only that name left. */}
+        {info ? (
+          <h2
+            className='flex min-w-0 flex-wrap items-center gap-x-2 text-base'
+            title={info.skillHash}
+          >
+            <EvalSetSkill info={info} place={place} />
+          </h2>
+        ) : (
+          <h2 className='shrink-0 text-base font-medium'>{setName(evalSet)}</h2>
+        )}
         <div className='flex items-center gap-4'>
           {latest ? (
-            <div className='flex flex-col items-end gap-1'>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type='button'
-                      className={cn(
-                        'text-2xl leading-none font-semibold tabular-nums',
-                        LATEST_TONES[latest.status],
-                      )}
-                    />
-                  }
-                >
-                  {latest.status === 'unverified'
-                    ? '—'
-                    : rates.rate(latest.passAll)}
-                </TooltipTrigger>
-                <TooltipContent className='max-w-xs'>
-                  {latest.status === 'unverified'
-                    ? t('agentEvals.latestNoScoreHint', {
-                        time: format.dateTime(latest.startedAt),
-                      })
-                    : t('agentEvals.latestHint', {
-                        time: format.dateTime(latest.startedAt),
-                        minPass: latest.minPass,
-                      })}
-                </TooltipContent>
-              </Tooltip>
-              <span className='text-xs whitespace-nowrap text-muted-foreground'>
-                {t('agentEvals.latestLabel')}
-              </span>
-            </div>
+            // What the number is, is its tooltip: no line under it, at the user's request.
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type='button'
+                    className={cn(
+                      'text-xl leading-none font-semibold tabular-nums',
+                      LATEST_TONES[latest.status],
+                    )}
+                  />
+                }
+              >
+                {latest.status === 'unverified'
+                  ? '—'
+                  : rates.rate(latest.passAll)}
+              </TooltipTrigger>
+              <TooltipContent className='max-w-xs'>
+                {latest.status === 'unverified'
+                  ? t('agentEvals.latestNoScoreHint', {
+                      time: format.dateTime(latest.startedAt),
+                    })
+                  : t('agentEvals.latestHint', {
+                      time: format.dateTime(latest.startedAt),
+                      minPass: latest.minPass,
+                    })}
+              </TooltipContent>
+            </Tooltip>
           ) : null}
           {canRun && info ? (
             <div className={cn('flex self-stretch', latest && 'border-l pl-4')}>
@@ -390,143 +387,26 @@ function EvalSet({
             info={info}
             place={place}
             casesTo={`cases/${encodeURIComponent(evalSet)}`}
+            skillRow={false}
           />
         </>
       ) : null}
       {runs.length ? (
         <div className='flex flex-col gap-2'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('agentEvals.startedAt')}</TableHead>
-                <TableHead>
-                  <HeadHint
-                    label={t('agentEvals.status')}
-                    hint={t('agentEvals.gateHint', {
-                      minPass: latest?.minPass,
-                    })}
-                  />
-                </TableHead>
-                <TableHead className='text-right'>
-                  <HeadHint
-                    label={t('agentEvals.attemptsHead')}
-                    hint={t('agentEvals.attemptsHint')}
-                  />
-                </TableHead>
-                <TableHead className='text-right'>
-                  <HeadHint
-                    label={t('agentEvals.passAll')}
-                    hint={t('agentEvals.passAllHint')}
-                  />
-                </TableHead>
-                <TableHead className='text-right'>
-                  <HeadHint
-                    label={t('agentEvals.passOnce')}
-                    hint={t('agentEvals.passOnceHint')}
-                  />
-                </TableHead>
-                <TableHead>{t('agentEvals.model')}</TableHead>
-                <TableHead>{t('agentEvals.skill')}</TableHead>
-                <TableHead>{t('agentEvals.evalSetHash')}</TableHead>
-                <TableHead>{t('agentEvals.environment')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((run) => (
-                <TableRow key={run.id}>
-                  <TableCell>
-                    <Link
-                      className='font-medium tabular-nums hover:text-primary'
-                      to={`runs/${encodeURIComponent(run.id)}`}
-                      title={format.fullDateTime(run.startedAt)}
-                    >
-                      {format.dateTime(run.startedAt)}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge tone={STATUS_TONES[run.status]} size='sm'>
-                      {t(`agentEvals.statuses.${run.status}`)}
-                    </StatusBadge>
-                    {run.status === 'unverified' && run.failureCode ? (
-                      <span className='ml-2 text-xs text-muted-foreground'>
-                        {t(`agentEvals.failureReasons.${run.failureCode}`, {
-                          defaultValue: run.failureCode,
-                        })}
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className='text-right text-muted-foreground tabular-nums'>
-                    {run.runs}
-                  </TableCell>
-                  <TableCell className='text-right font-medium tabular-nums'>
-                    {rates.rate(run.passAll)}
-                  </TableCell>
-                  <TableCell className='text-right text-muted-foreground tabular-nums'>
-                    {rates.rate(run.passOnce)}
-                  </TableCell>
-                  <TableCell className='font-mono text-xs'>
-                    {run.model ?? t('agentEvals.noModel')}
-                  </TableCell>
-                  <TableCell title={skillVersion(run.skillVersion)}>
-                    {version(run.skillVersion)}
-                  </TableCell>
-                  <TableCell
-                    className='font-mono text-xs text-muted-foreground'
-                    title={run.evalSetHash ?? undefined}
-                  >
-                    {run.evalSetHash?.slice(0, 12) ?? '—'}
-                  </TableCell>
-                  <TableCell className='text-muted-foreground'>
-                    {environment(run)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {runs.length > RECENT_RUNS ? (
-            <button
-              type='button'
+          <EvalRunsTable runs={runs} info={info} />
+          {/* The card keeps to the latest few: the whole history opens in a drawer, a page at a time. */}
+          {total > runs.length ? (
+            <Link
               className='self-start text-sm text-muted-foreground hover:text-foreground'
-              onClick={() => setShowAll((value) => !value)}
+              to={`history/${encodeURIComponent(evalSet)}`}
             >
-              {showAll
-                ? t('agentEvals.showFewerRuns')
-                : t('agentEvals.showAllRuns', { count: runs.length })}
-            </button>
+              {t('agentEvals.showAllRuns', { count: total })}
+            </Link>
           ) : null}
         </div>
       ) : (
         <p className='text-muted-foreground'>{t('agentEvals.notEvaluated')}</p>
       )}
     </section>
-  );
-}
-
-/** A column's name with what it means a pointer away, for a name too short to say it alone. */
-function HeadHint({
-  label,
-  hint,
-}: {
-  readonly label: string;
-  readonly hint: string;
-}): ReactElement {
-  return (
-    <span className='inline-flex items-center gap-1'>
-      {label}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type='button'
-              className='text-muted-foreground hover:text-foreground'
-              aria-label={hint}
-            />
-          }
-        >
-          <InfoIcon aria-hidden className='size-3.5' />
-        </TooltipTrigger>
-        <TooltipContent className='max-w-xs'>{hint}</TooltipContent>
-      </Tooltip>
-    </span>
   );
 }

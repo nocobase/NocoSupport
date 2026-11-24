@@ -4,6 +4,7 @@ import {
   apiValidator,
   dataResponse,
   describeRoute,
+  listResponse,
 } from '@nocobase/app-server/router';
 import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
@@ -32,6 +33,9 @@ import {
 import { AGENT_SETTINGS } from '../../support/resources.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import {
+  ListMeta,
+  Page,
+  PageSize,
   SUPPORT_DOMAIN,
   str,
   userIdOf,
@@ -128,11 +132,18 @@ const EvalRunDetail = EvalRunSummary.extend({
   }),
 }).meta({ ref: 'SupportEvalRun' });
 
+/** How many of a set's evaluations the list answers with it; the rest are read a page at a time. */
+const RECENT_RUNS = 5;
+
 const EvalSetHistory = z.object({
   evalSet: z.string(),
-  runs: z
-    .array(EvalRunSummary)
-    .meta({ description: 'Newest first; the first is the latest.' }),
+  runs: z.array(EvalRunSummary).meta({
+    description: `The latest ${RECENT_RUNS}, newest first; the first is the latest.`,
+  }),
+  total: z.number().int().meta({
+    description:
+      'How many evaluations the set has in all; the rest are read from `GET /supportEvalSets/{evalSet}/runs`.',
+  }),
 });
 
 const EvalSetInfo = z
@@ -338,22 +349,51 @@ export function evalRunRoutes(
       tags,
       summary: 'List the evaluations by eval set',
       operationId: 'listSupportEvalRuns',
-      description: `Every eval set that has been evaluated, the most recently evaluated first, each with its evaluations newest first and without their cases. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Every eval set that has been evaluated, the most recently evaluated first, each with its latest ${RECENT_RUNS} evaluations newest first, without their cases, and how many it has in all. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(z.array(EvalSetHistory)),
         ...apiErrorResponses,
       },
     }),
     async (c) => {
+      // Two queries however many evaluations there are: how many each set has, then the latest few of each set, each
+      // set's by its own limited subquery (as `server/support/ai-state.ts` reads the latest runs of a capability), so
+      // that the rest are never read. The sets are few: the ones shipped, and any retired that kept its results.
+      const counts = await root()
+        .query.selectFrom('supportEvalRuns')
+        .select((eb) => ['evalSet', eb.fn.countAll<number>().as('total')])
+        .groupBy('evalSet')
+        .execute();
+      if (!counts.length) return c.json({ data: [] });
       const rows = await root()
         .query.selectFrom('supportEvalRuns')
         .select([...SUMMARY_COLUMNS])
+        .where((eb) =>
+          eb.or(
+            counts.map((count) =>
+              eb(
+                'supportEvalRuns.id',
+                'in',
+                eb
+                  .selectFrom('supportEvalRuns as recent')
+                  .select('recent.id')
+                  .where('recent.evalSet', '=', str(count.evalSet))
+                  .orderBy('recent.startedAt', 'desc')
+                  .orderBy('recent.id', 'desc')
+                  .limit(RECENT_RUNS),
+              ),
+            ),
+          ),
+        )
         .orderBy('startedAt', 'desc')
         .orderBy('id', 'desc')
         .execute();
       const names = await userNames(
         database,
         rows.map((row) => row.startedById),
+      );
+      const totals = new Map(
+        counts.map((row) => [str(row.evalSet), Number(row.total)]),
       );
       const sets = new Map<string, z.infer<typeof EvalRunSummary>[]>();
       for (const row of rows) {
@@ -363,7 +403,11 @@ export function evalRunRoutes(
         sets.set(summary.evalSet, runs);
       }
       return c.json({
-        data: [...sets].map(([evalSet, runs]) => ({ evalSet, runs })),
+        data: [...sets].map(([evalSet, runs]) => ({
+          evalSet,
+          runs,
+          total: totals.get(evalSet) ?? runs.length,
+        })),
       });
     },
   );
@@ -464,6 +508,57 @@ export function evalRunRoutes(
           EVAL_SETS.map(async (entry) => (await infoOf(entry.name)).info),
         ),
       }),
+  );
+
+  routes.get(
+    '/supportEvalSets/:evalSet/runs',
+    authenticate,
+    authorization,
+    readAgents,
+    describeRoute({
+      tags,
+      summary: "List an eval set's evaluations",
+      operationId: 'listSupportEvalSetRuns',
+      description: `Every evaluation of one eval set, newest first and without their cases, a page at a time: the history the list of sets gives only the start of. A set this version no longer ships keeps its evaluations and is read the same; a name nothing was evaluated under answers an empty list. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      responses: {
+        '200': listResponse(EvalRunSummary, ListMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    // Not held to the sets this version ships: a retired set's evaluations are still read.
+    apiValidator(
+      'param',
+      z.object({ evalSet: z.string().regex(/^[a-z0-9-]{1,64}$/u) }),
+    ),
+    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    async (c) => {
+      const { evalSet } = c.req.valid('param');
+      const { page, pageSize } = c.req.valid('query');
+      const [count, rows] = await Promise.all([
+        root()
+          .query.selectFrom('supportEvalRuns')
+          .select((eb) => [eb.fn.countAll<number>().as('total')])
+          .where('evalSet', '=', evalSet)
+          .executeTakeFirst(),
+        root()
+          .query.selectFrom('supportEvalRuns')
+          .select([...SUMMARY_COLUMNS])
+          .where('evalSet', '=', evalSet)
+          .orderBy('startedAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(pageSize)
+          .offset((page - 1) * pageSize)
+          .execute(),
+      ]);
+      const names = await userNames(
+        database,
+        rows.map((row) => row.startedById),
+      );
+      return c.json({
+        data: rows.map((row) => summaryOf(row, names)),
+        meta: { page, pageSize, total: Number(count?.total ?? 0) },
+      });
+    },
   );
 
   routes.get(

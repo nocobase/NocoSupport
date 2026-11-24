@@ -23,11 +23,7 @@ import { useTicketFormat } from '../../tickets/format.js';
 import type { SkillPlace } from '../capability-facts.js';
 import { EvalSetFacts } from './set-facts.js';
 import { SharedInput } from './shared-input.js';
-import {
-  useEvalSetName,
-  type EvalCaseState,
-  type EvalSetDetail,
-} from './types.js';
+import { type EvalCaseState, type EvalSetDetail } from './types.js';
 
 /** Where a case's short summary is read from, the first that holds text. */
 const SUMMARY_PATHS = [
@@ -54,11 +50,10 @@ const EVALS_PAGE = '/agent-evals';
 export default function EvalSetPage(): ReactElement {
   const { t } = useTranslation();
   const { evalSet = '' } = useParams();
-  const setName = useEvalSetName();
   const list = useResolvedPath('../..', { relative: 'path' }).pathname;
   usePageBreadcrumb([
     { label: t('agentEvals.title'), to: list },
-    { label: t('agentEvals.setPage.title', { set: setName(evalSet) }) },
+    { label: t('agentEvals.setPage.title', { skill: evalSet }) },
   ]);
   return (
     <>
@@ -80,7 +75,6 @@ export function EvalSetView({
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const setName = useEvalSetName();
   const request = useListData<{ data: EvalSetDetail }>(
     `supportEvalSets/${encodeURIComponent(evalSet)}`,
   );
@@ -88,7 +82,10 @@ export function EvalSetView({
   // The Evaluations page by its address: the view also stands in a drawer over Agent settings, where two levels up
   // is not that page.
   const list = EVALS_PAGE;
-  const title = t('agentEvals.setPage.title', { set: setName(evalSet) });
+  // By the skill it evaluates, as the set's card is headed, and not by a name of the set's own, which said the
+  // capability's over again. A set is named for its skill (its file's name is the skill's slug), so the title is
+  // known before the set is read.
+  const title = t('agentEvals.setPage.title', { skill: evalSet });
   return (
     <PageContainer className={className}>
       {request.error && !detail ? (

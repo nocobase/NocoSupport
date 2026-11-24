@@ -16,36 +16,14 @@ import {
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { CAPABILITY_FACTS, type Capability } from './capabilities.js';
 import {
   type ActionStats,
   RESULT_PAGES,
   acceptanceOf,
 } from './results-types.js';
 
-/**
- * How each thing the agents do is carried out, as the server does it (`server/providers/support-agents/service.ts`):
- * the skills it follows, and whether it is one call to the model (`call`) or a run that looks things up first and then
- * answers (`run`: search terms from the model, the searches, then the answer). When it runs is copy, under
- * `agentSettings.facts.when`. A capability that changes its skill or its way of running changes here too.
- */
-const CAPABILITY_FACTS = {
-  triage: { skills: ['ticket-triage'], mode: 'call' },
-  translate: {
-    skills: ['message-translation', 'reply-translation'],
-    mode: 'call',
-  },
-  nextStep: { skills: ['ticket-brief'], mode: 'call' },
-  // Asked for by a colleague on a ticket: it has no setting of its own, and works whenever the agent is on.
-  draft: { skills: ['reply-draft'], mode: 'run' },
-  investigation: { skills: ['ticket-investigation'], mode: 'run' },
-  followUp: { skills: ['follow-up'], mode: 'call' },
-  // The second writes what a group's tickets share again when one joins or leaves it.
-  grouping: { skills: ['ticket-grouping', 'group-description'], mode: 'call' },
-  customerAgent: { skills: ['customer-reply'], mode: 'run' },
-  review: { skills: ['reply-review'], mode: 'call' },
-  insights: { skills: ['weekly-insight'], mode: 'call' },
-} as const;
-export type Capability = keyof typeof CAPABILITY_FACTS;
+export type { Capability };
 
 /**
  * The figures `GET /supportAgentStats` counts for each capability, in the order its card says them: what people made

@@ -321,16 +321,27 @@ describe('app client routes', () => {
       { name: 'skills', authorizedAs: 'skills' },
       { name: 'skills-new', authorizedAs: 'skills' },
       { name: 'skills-detail', authorizedAs: 'skills' },
+      // The evaluations, listed after Skills: a set's cases, its history and one evaluation open over them and grant
+      // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
+      // skill library's own grant.
+      { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvalSetDrawer', authorizedAs: null },
+      { name: 'agentEvalSetDrawerSkill', authorizedAs: 'skills' },
+      { name: 'agentEvalSet', authorizedAs: null },
+      { name: 'agentEvalSetSkill', authorizedAs: 'skills' },
+      { name: 'agentEvalHistoryDrawer', authorizedAs: null },
+      { name: 'agentEvalHistoryDrawerRun', authorizedAs: null },
+      { name: 'agentEvalSetHistory', authorizedAs: null },
+      { name: 'agentEvalSetHistoryRun', authorizedAs: null },
+      { name: 'agentEvalSkill', authorizedAs: 'skills' },
+      { name: 'agentEvalDrawer', authorizedAs: null },
+      { name: 'agentEval', authorizedAs: null },
       { name: 'models', authorizedAs: 'settings:agents.services' },
       { name: 'usage', authorizedAs: 'usage' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
-      // The evaluations, a set's cases and one evaluation over them; starting one takes the Agent settings' evaluate.
-      { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
-      { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
-      { name: 'agentEvalSet', authorizedAs: null },
-      { name: 'agentEval', authorizedAs: null },
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },
       // Services are created and edited in place, so the catalog has no child routes.
