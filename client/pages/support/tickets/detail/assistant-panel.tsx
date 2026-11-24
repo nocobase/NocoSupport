@@ -53,7 +53,7 @@ import {
   MaybeSameList,
 } from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
-import { NextSteps, type NextStepView } from './next-steps.js';
+import type { NextStepView } from './next-steps.js';
 import type { FollowUpTarget } from './ticket-assistant.js';
 
 /** A source an investigation accounts for, checked or not, and why not. */
@@ -410,27 +410,15 @@ export function TicketAssistantPanel({
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
-  const showsNextStep =
-    stepState !== undefined && stepState !== 'off' && stepState !== 'none';
-  // Under the summary it was written with, in one part of the panel. A summary another run wrote (an investigation's,
-  // or one kept from when it had a run of its own) says nothing of when or why the next step was worked out, so there
-  // the next step stands alone with its own time and source.
-  const stepRunId = insights.nextStep?.runId ?? null;
-  const stepUnderSummary =
-    showsNextStep &&
-    Boolean(insights.summary.text) &&
-    (!stepRunId || stepRunId === insights.summary.runId);
   // A grouping asks nothing of anyone: it says who else reports the problem, and sits apart from what waits on people.
   const waitsOnPeople = handedOver || Boolean(sentReply) || Boolean(asked);
   const saysWhereItStands =
     hasSummary || investigated || insights.triagePending;
-  // Too short for a summary is said only above something else to read.
-  const hasStatus =
-    saysWhereItStands || (summaryState === 'none' && showsNextStep);
+  // The next step is the summary's last sentence: nothing of it shows apart from the summary.
+  const hasStatus = saysWhereItStands;
   // With the agents off, only what they said before is left to show. The tickets reporting the same problem have a
   // card of their own after the panel, and may be all there is.
-  const showsPanel =
-    insights.enabled || saysWhereItStands || showsNextStep || waitsOnPeople;
+  const showsPanel = insights.enabled || saysWhereItStands || waitsOnPeople;
   if (!showsPanel && !groups.length) return null;
 
   // The reply stays with the customer; marking it counts against the agent sending again.
@@ -721,39 +709,7 @@ export function TicketAssistantPanel({
                   {t('ticketAgent.thinking')}
                 </p>
               ) : null}
-              {/* The other half of the same answer: at most three things to do, under where the ticket stands. */}
-              {insights.nextStep && stepUnderSummary ? (
-                <NextSteps
-                  embedded
-                  ticket={ticket}
-                  step={insights.nextStep}
-                  onDecided={reload}
-                />
-              ) : null}
             </PanelSection>
-          ) : null}
-
-          {/* With no summary of the same run above to sit under, the next step stands alone, with its own time and source. */}
-          {insights.nextStep && showsNextStep && !stepUnderSummary ? (
-            <div className='flex flex-col gap-1'>
-              <NextSteps
-                ticket={ticket}
-                step={insights.nextStep}
-                onDecided={reload}
-              />
-              {insights.enabled && insights.nextStep.runId ? (
-                <div className='flex justify-end'>
-                  <FollowUpButton
-                    onClick={() =>
-                      setFollowUp({
-                        runId: insights.nextStep!.runId!,
-                        label: t('ticketAgent.nextStep.title'),
-                      })
-                    }
-                  />
-                </div>
-              ) : null}
-            </div>
           ) : null}
 
           {waitsOnPeople ? (

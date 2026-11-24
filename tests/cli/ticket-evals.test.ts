@@ -456,14 +456,15 @@ const legacyDefinitions: EvalDefinition[] = [
         approvals: [],
         replyDraftWaiting: false,
       },
-      // One answer holds where the ticket stands and what to do next: both are judged.
-      expect: { first: ['askInfo'], summary: { mustSay: [['E701']] } },
+      // One summary holds where the ticket stands and, last, what to do next: both are judged.
+      expect: {
+        summary: { mustSay: [['E701']] },
+        next: { mustSay: [['ask']] },
+      },
     },
     good: JSON.stringify({
-      summary: 'CSV export fails with E701.',
-      actions: [
-        { kind: 'askInfo', reason: 'Need details.', text: 'Which version?' },
-      ],
+      summary:
+        'CSV export fails with E701. Next: ask the customer for the version.',
     }),
     bad: '',
   },

@@ -10,10 +10,6 @@ import {
   type FollowUpTarget,
   TicketAssistantBox,
 } from '../../client/pages/support/tickets/detail/ticket-assistant.js';
-import {
-  type ComposerRequest,
-  useComposerRequests,
-} from '../../client/pages/support/tickets/detail/composer-requests.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { renderSupport } from '../helpers/support-client.js';
 
@@ -351,49 +347,32 @@ it('shows the summary and asks once for it and the next step together when eithe
   await waitFor(() => expect(asks(done)).toHaveLength(1));
 });
 
-it('puts what to do next under the summary of the same run, in one part with one time and source', async () => {
-  const at = new Date(Date.now() - 5 * 60_000).toISOString();
+it('says the next step in the summary alone, showing none of the actions an earlier run left', async () => {
   render(
     apiFor({
       summary: {
         state: 'ready',
-        text: 'Uploads fail over 10 MB.',
-        at,
+        text: 'Uploads fail over 10 MB. Next: reply with the limit.',
+        at: new Date().toISOString(),
         runId: 'run-1',
-        trigger: 'person',
-        authorizedBy: { id: 'u-1', name: 'Lee' },
-        stale: false,
       },
       nextStep: {
         state: 'ready',
-        at,
-        runId: 'run-1',
-        trigger: 'person',
-        authorizedBy: { id: 'u-1', name: 'Lee' },
-        stale: false,
+        at: new Date().toISOString(),
+        runId: 'run-0',
         actions: [{ suggestionId: 'n-1', kind: 'reply', reason: 'Waiting.' }],
       },
     }),
   );
-  const status = await screen.findByRole('group', {
-    name: copy.sections.status,
-  });
-  expect(within(status).getByText('Uploads fail over 10 MB.')).toBeTruthy();
-  const steps = within(status).getByRole('region', {
-    name: copy.nextStep.title,
-  });
-  expect(within(steps).getByText('Waiting.')).toBeTruthy();
-  // Said once, by the summary: the next step brings no time, source or button of its own.
-  expect(steps.querySelector('time')).toBeNull();
   expect(
-    screen.getAllByRole('link', {
-      name: `${enUS.agentSource.view}: Asked by Lee`,
-    }),
-  ).toHaveLength(1);
+    await screen.findByText(
+      'Uploads fail over 10 MB. Next: reply with the limit.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Waiting.')).toBeNull();
   expect(
-    screen.queryByRole('button', { name: copy.nextStep.again }),
+    screen.queryByRole('button', { name: copy.nextStep.kinds.reply }),
   ).toBeNull();
-  expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
 });
 
 it('says when the summary was written, and that a newer one is coming', async () => {
@@ -446,100 +425,7 @@ it('offers nothing of triage to decide: it sets tags and priority itself', async
   expect(screen.queryByRole('button', { name: /Outage/ })).toBeNull();
 });
 
-it('says what to do next, each action doing it where the page does and counting as taken', async () => {
-  const asked: ComposerRequest[] = [];
-  function Composer(): null {
-    useComposerRequests('t-1', (request) => asked.push(request));
-    return null;
-  }
-  const api = apiFor({
-    nextStep: {
-      state: 'ready',
-      at: new Date().toISOString(),
-      actions: [
-        {
-          suggestionId: 'n-1',
-          kind: 'askInfo',
-          reason: 'No logs yet.',
-          text: 'Please send the logs.',
-        },
-        { suggestionId: 'n-2', kind: 'note', reason: 'Write down the cause.' },
-      ],
-    },
-  });
-  renderSupport(
-    <>
-      <TicketAssistantPanel
-        ticket={ticket()}
-        revision={0}
-        onFollowUp={vi.fn()}
-      />
-      <Composer />
-    </>,
-    { api, grants: {} },
-  );
-  const user = userEvent.setup();
-  expect(await screen.findByText('No logs yet.')).toBeTruthy();
-  await user.click(
-    screen.getByRole('button', { name: copy.nextStep.kinds.askInfo }),
-  );
-  expect(asked).toEqual([{ mode: 'reply', text: 'Please send the logs.' }]);
-  await user.click(
-    screen.getByRole('button', {
-      name: `${copy.nextStep.dismiss} ${copy.nextStep.kinds.note}`,
-    }),
-  );
-  await waitFor(() => {
-    const paths = api.mock.calls.map(([call]) => call.path);
-    expect(paths).toContain('tickets/t-1/agentNextStep/n-1/take');
-    expect(paths).toContain('tickets/t-1/agentNextStep/n-2/dismiss');
-  });
-});
-
-it('says a ticket is too short for a summary, in its place above what comes next', async () => {
-  render(
-    apiFor({
-      summary: { state: 'none', text: null, at: null },
-      nextStep: {
-        state: 'ready',
-        at: new Date().toISOString(),
-        actions: [{ suggestionId: 'n-1', kind: 'reply', reason: 'Waiting.' }],
-      },
-    }),
-  );
-  expect(await screen.findByText('Waiting.')).toBeTruthy();
-  expect(
-    screen.getByRole('group', { name: copy.sections.status }).textContent,
-  ).toContain(copy.summaryNone);
-});
-
-it('says when the next step was worked out, and works it out again on the asker’s word', async () => {
-  const at = new Date(Date.now() - 10 * 60_000).toISOString();
-  const api = apiFor({
-    nextStep: {
-      state: 'ready',
-      at,
-      actions: [{ suggestionId: 'n-1', kind: 'reply', reason: 'Waiting.' }],
-    },
-  });
-  render(api);
-  const user = userEvent.setup();
-  const heading = await screen.findByRole('region', {
-    name: copy.nextStep.title,
-  });
-  expect(heading.querySelector('time')?.getAttribute('datetime')).toBe(at);
-  await user.click(screen.getByRole('button', { name: copy.nextStep.again }));
-  await waitFor(() =>
-    expect(
-      api.mock.calls.find(
-        ([call]) =>
-          call.method === 'POST' && call.path === 'tickets/t-1/agentNextStep',
-      )?.[0].query,
-    ).toEqual({ again: 'true' }),
-  );
-});
-
-it('asks for a next step by itself when one is needed, and says when nothing needs doing', async () => {
+it('asks for the summary by itself when its next step is needed', async () => {
   const needed = apiFor({
     nextStep: { state: 'needed', at: null, actions: [] },
   });
@@ -552,13 +438,6 @@ it('asks for a next step by itself when one is needed, and says when nothing nee
       ),
     ).toBe(true),
   );
-  cleanup();
-  render(
-    apiFor({
-      nextStep: { state: 'ready', at: new Date().toISOString(), actions: [] },
-    }),
-  );
-  expect(await screen.findByText(copy.nextStep.nothing)).toBeTruthy();
 });
 
 it('says why the customer agent hands the ticket to a person', async () => {
@@ -1337,7 +1216,7 @@ it('offers to start the approval a customer’s request calls for, or to set it 
   expect(screen.queryByRole('button', { name: copy.requestStart })).toBeNull();
 });
 
-it('says what started the summary and the next step, links each to its process, and marks them out of date', async () => {
+it('says what started the summary, links it to its process, and marks it out of date', async () => {
   const at = new Date(Date.now() - 60 * 60_000).toISOString();
   render(
     apiFor({
@@ -1368,30 +1247,7 @@ it('says what started the summary and the next step, links each to its process, 
       .getByRole('link', { name: `${source.view}: Asked by Lee` })
       .getAttribute('href'),
   ).toContain('agent-runs/run-s');
-  expect(
-    screen
-      .getByRole('link', { name: `${source.view}: ${source.customerMessage}` })
-      .getAttribute('href'),
-  ).toContain('agent-runs/run-n');
   // Only the summary read less than the timeline has now; it can be written again.
   expect(screen.getAllByText(copy.stale)).toHaveLength(1);
   expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
-});
-
-it('keeps an out-of-date next step marked while a newer one is being written', async () => {
-  render(
-    apiFor({
-      nextStep: {
-        state: 'pending',
-        at: new Date(Date.now() - 60 * 60_000).toISOString(),
-        runId: 'run-n',
-        trigger: 'person',
-        authorizedBy: { id: 'u-1', name: 'Lee' },
-        stale: true,
-        actions: [],
-      },
-    }),
-  );
-  // What is shown was read before the latest entries, though a newer one is on its way.
-  expect(await screen.findByText(copy.stale)).toBeTruthy();
 });

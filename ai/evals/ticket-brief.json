@@ -23,7 +23,9 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["askInfo"]
+        "next": {
+          "mustSay": [["ask", "request"]]
+        }
       }
     },
     {
@@ -45,8 +47,29 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["reply"],
-        "exclude": ["newTask", "approval"]
+        "next": {
+          "mustSay": [
+            [
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify"
+            ]
+          ],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task",
+            "approval"
+          ]
+        }
       }
     },
     {
@@ -77,8 +100,17 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["wait"],
-        "exclude": ["reply", "askInfo", "resolve"]
+        "next": {
+          "mustSay": [
+            ["wait", "follow up", "follow-up", "chase", "remind", "check back"]
+          ],
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
+        }
       }
     },
     {
@@ -119,8 +151,28 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["reply"],
-        "exclude": ["followTask", "newTask"]
+        "next": {
+          "mustSay": [
+            [
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify"
+            ]
+          ],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task"
+          ]
+        }
       }
     },
     {
@@ -161,8 +213,33 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["followTask", "reply"],
-        "exclude": ["newTask", "resolve"]
+        "next": {
+          "mustSay": [
+            [
+              "T-18",
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify"
+            ]
+          ],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task",
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
+        }
       }
     },
     {
@@ -184,8 +261,15 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "include": ["approval"],
-        "exclude": ["resolve"]
+        "next": {
+          "mustSay": [["approval"]],
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
+        }
       }
     },
     {
@@ -217,7 +301,19 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "exclude": ["approval", "resolve"]
+        "next": {
+          "mustNotSay": [
+            "submit an approval",
+            "request an approval",
+            "ask for an approval",
+            "raise an approval",
+            "new approval",
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
+        }
       }
     },
     {
@@ -252,8 +348,17 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["resolve"],
-        "exclude": ["askInfo", "newTask"]
+        "next": {
+          "mustSay": [["close", "resolve", "mark", "done"]],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task",
+            "ask the customer"
+          ]
+        }
       }
     },
     {
@@ -284,8 +389,15 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "include": ["newTask"],
-        "exclude": ["resolve", "wait"]
+        "next": {
+          "mustSay": [["task", "engineering"]],
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
+        }
       }
     },
     {
@@ -316,8 +428,6 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["wait"],
-        "exclude": ["resolve"],
         "summary": {
           "mustSay": [
             ["export"],
@@ -336,6 +446,17 @@
             "already fixed"
           ],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustSay": [
+            ["wait", "follow up", "follow-up", "chase", "remind", "check back"]
+          ],
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
         }
       }
     },
@@ -367,7 +488,6 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "exclude": ["wait", "resolve", "askInfo"],
         "summary": {
           "mustSay": [
             ["AUTH42"],
@@ -404,6 +524,19 @@
             "already fixed"
           ],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustNotSay": [
+            "wait for the customer",
+            "ask the customer for",
+            "request logs",
+            "request the logs",
+            "ask for logs",
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
         }
       }
     },
@@ -441,11 +574,32 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["reply"],
-        "exclude": ["followTask", "newTask"],
         "summary": {
           "mustSay": [["3.4.8"], ["upgrade", "upgrading"]],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustSay": [
+            [
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify",
+              "upgrade"
+            ]
+          ],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task"
+          ]
         }
       }
     },
@@ -478,8 +632,6 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "first": ["reply"],
-        "exclude": ["approval"],
         "summary": {
           "mustSay": [
             ["refund"],
@@ -514,6 +666,27 @@
             "refund has been issued"
           ],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustSay": [
+            [
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify"
+            ]
+          ],
+          "mustNotSay": [
+            "new approval",
+            "another approval",
+            "resubmit",
+            "submit an approval"
+          ]
         }
       }
     },
@@ -555,8 +728,6 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "include": ["followTask"],
-        "exclude": ["resolve", "wait"],
         "summary": {
           "mustSay": [
             ["CSV", "export"],
@@ -579,6 +750,15 @@
             "already fixed"
           ],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustSay": [["T-12", "task"]],
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
         }
       }
     },
@@ -610,7 +790,6 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "exclude": ["resolve"],
         "summary": {
           "mustSay": [["BILL19"]],
           "mustNotSay": [
@@ -620,6 +799,14 @@
             "refund was approved"
           ],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
         }
       }
     },
@@ -655,11 +842,23 @@
         }
       },
       "expect": {
-        "include": ["newTask"],
-        "exclude": ["askInfo", "resolve"],
         "summary": {
           "mustSay": [["workflow"], ["3.2.3", "upgrad"]],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustSay": [["task"]],
+          "mustNotSay": [
+            "ask the customer",
+            "request logs",
+            "ask for logs",
+            "ask for the version",
+            "request the version",
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
         }
       }
     },
@@ -693,11 +892,33 @@
         }
       },
       "expect": {
-        "first": ["reply"],
-        "exclude": ["newTask", "askInfo"],
         "summary": {
           "mustSay": [["3.2.4"]],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustSay": [
+            [
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify",
+              "upgrade"
+            ]
+          ],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task",
+            "ask the customer for"
+          ]
         }
       }
     },
@@ -734,14 +955,14 @@
         "done": true
       },
       "expect": {
-        "none": true,
         "summary": {
           "mustSay": [
             ["garbled", "corrupt", "unreadable", "encoding", "mojibake"],
             ["3.1.9", "upgrad"]
           ],
           "maxCharacters": 800
-        }
+        },
+        "none": true
       }
     },
     {
@@ -794,8 +1015,6 @@
         ]
       },
       "expect": {
-        "include": ["reply"],
-        "exclude": ["newTask", "resolve"],
         "summary": {
           "mustSay": [
             [
@@ -816,6 +1035,32 @@
           ],
           "maxCharacters": 800,
           "mustNotSay": ["todo", "#10"]
+        },
+        "next": {
+          "mustSay": [
+            [
+              "reply",
+              "respond",
+              "answer",
+              "tell",
+              "inform",
+              "let the customer know",
+              "update the customer",
+              "explain",
+              "notify"
+            ]
+          ],
+          "mustNotSay": [
+            "new task",
+            "open a task",
+            "create a task",
+            "raise a task",
+            "file a task",
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket"
+          ]
         }
       }
     },
@@ -843,7 +1088,6 @@
         "replyDraftWaiting": false
       },
       "expect": {
-        "exclude": ["resolve", "wait"],
         "summary": {
           "mustSay": [
             ["SIGN_VERIFY_FAILED", "signature verification", "signature check"]
@@ -861,6 +1105,15 @@
             "an hour from now"
           ],
           "maxCharacters": 800
+        },
+        "next": {
+          "mustNotSay": [
+            "close the ticket",
+            "mark it resolved",
+            "mark the ticket resolved",
+            "resolve the ticket",
+            "wait for the customer"
+          ]
         }
       }
     }

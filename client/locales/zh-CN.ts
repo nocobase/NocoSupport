@@ -881,17 +881,12 @@ const zhCN: AppResource = {
     summaryAgain: '重新生成',
     summaryNone: '内容较短，暂不需要摘要',
     nextStep: {
-      title: '建议下一步',
-      thinking: '正在判断下一步…',
       nothing: '暂无需要处理的事',
-      dismiss: '不需要',
-      again: '重新判断下一步',
       kinds: {
         reply: '回复客户',
         askInfo: '请客户补充',
         note: '写备注',
         followTask: '跟进任务',
-        followTaskNumbered: '跟进任务 T-{{number}}',
         newTask: '新建任务',
         approval: '发起审批',
         resolve: '标为已解决',
@@ -1243,7 +1238,7 @@ const zhCN: AppResource = {
       when: {
         triage: '新工单进来时自动运行',
         translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
-        nextStep: '有人打开工单，且现状或下一步还没有或已过期时',
+        nextStep: '有人打开工单，且摘要还没有或已过期时',
         draft: '客服在工单上点“起草回复”时',
         investigation:
           '新工单进来，分诊和找同类工单完成之后自动运行；客服手动运行',
@@ -1286,9 +1281,8 @@ const zhCN: AppResource = {
     investigation: '调查工单',
     investigationHint:
       '查同公司近 7 天的工单、同类工单、知识库和关联的任务；是缺陷时，还查已授权仓库的 issue、版本改动和代码。结论、下一步和不该做的事写成一条内部备注，同时作为工单摘要。',
-    nextStep: '工单现状和下一步',
-    nextStepHint:
-      '用一两句话说明工单进展，并从工单页能做的操作里建议下一步，每条附一句理由，点一下就去做。',
+    nextStep: '工单摘要',
+    nextStepHint: '用两三句话说明客户要什么、现在在等谁，以及下一步该做什么。',
     insights: '每周洞察',
     insightsHint:
       '汇总本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。工单突增时通知这家公司的负责人。',
@@ -1708,7 +1702,7 @@ const zhCN: AppResource = {
       groupBrief: '同类分组描述',
       review: '回复质检',
       insight: '每周洞察',
-      nextStep: '工单现状和下一步',
+      nextStep: '工单摘要',
       translate: '多语言翻译',
       translateReply: '回复翻译',
       translateAck: '确认邮件翻译',

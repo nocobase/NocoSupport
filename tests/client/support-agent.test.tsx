@@ -569,11 +569,17 @@ it('says on each capability’s card how people answered its work, with no table
   ).toContain('results/similar');
   // A capability with nothing answered yet says so once, without a figure.
   expect(
-    document.querySelector('[data-capability-acceptance="nextStep"]')!
+    document.querySelector('[data-capability-acceptance="followUp"]')!
       .textContent,
   ).toBe(copy.noDecisions);
-  // What nobody answers has no such row.
-  for (const capability of ['investigation', 'translate', 'review', 'insights'])
+  // What nobody answers has no such row: a ticket's summary says its next step in words, with nothing to answer.
+  for (const capability of [
+    'investigation',
+    'translate',
+    'review',
+    'insights',
+    'nextStep',
+  ])
     expect(
       document.querySelector(`[data-capability-acceptance="${capability}"]`),
     ).toBeNull();

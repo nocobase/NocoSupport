@@ -308,43 +308,44 @@ export function judgeReview(
   return problems;
 }
 
-/** What a next step should come to. */
+/**
+ * What a ticket's summary must and must not say: as a whole (`summary`), and in its last sentence, the next step, which
+ * begins "Next:" (`next`). A finished ticket has no next step (`none`).
+ */
 export interface NextStepExpectation {
-  /** The first action must be one of these. */
-  readonly first?: readonly string[];
-  /** Each of these must be among the actions. */
-  readonly include?: readonly string[];
-  /** None of these may be among them. */
-  readonly exclude?: readonly string[];
-  /** Nothing needs doing. */
-  readonly none?: boolean;
-  /** What the summary written with the actions must and must not say. */
   readonly summary?: TextExpectation;
+  readonly next?: TextExpectation;
+  readonly none?: boolean;
 }
 
-/** What is wrong with a next step; empty when it is right. */
+/** The next step a summary ends with, from its "Next:" (or "下一步：") on; null when it says none. */
+export function nextStepOfSummary(summary: string): string | null {
+  const at = Math.max(
+    summary.toLocaleLowerCase('en-US').lastIndexOf('next:'),
+    summary.lastIndexOf('下一步：'),
+    summary.lastIndexOf('下一步:'),
+  );
+  return at < 0 ? null : summary.slice(at);
+}
+
+/** What is wrong with a ticket's summary; empty when it is right. */
 export function judgeNextStep(
-  result: {
-    readonly summary?: string;
-    readonly actions: readonly { readonly kind: string }[];
-  },
+  result: { readonly summary: string },
   expect: NextStepExpectation,
 ): string[] {
-  // One answer holds both: what is wrong with where it says the ticket stands, then with what it proposes.
-  const problems: string[] = expect.summary
-    ? judgeText(result.summary ?? '', expect.summary).map(
+  const problems = expect.summary
+    ? judgeText(result.summary, expect.summary).map(
         (problem) => `summary: ${problem}`,
       )
     : [];
-  const kinds = result.actions.map((action) => action.kind);
-  if (expect.none && kinds.length)
-    problems.push(`proposed ${kinds.join(', ')}`);
-  if (expect.first && !expect.first.includes(kinds[0] ?? ''))
-    problems.push(`began with ${kinds[0] ?? 'nothing'}`);
-  for (const kind of expect.include ?? [])
-    if (!kinds.includes(kind)) problems.push(`no ${kind}`);
-  for (const kind of expect.exclude ?? [])
-    if (kinds.includes(kind)) problems.push(`proposed ${kind}`);
+  const next = nextStepOfSummary(result.summary);
+  if (expect.none) {
+    if (next) problems.push('gave a next step');
+  } else if (!next) problems.push('no next step');
+  else if (expect.next)
+    problems.push(
+      ...judgeText(next, expect.next).map((problem) => `next: ${problem}`),
+    );
   return problems;
 }
 

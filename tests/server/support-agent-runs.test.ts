@@ -567,9 +567,9 @@ test('one run writes where the ticket stands and what to do next, on the word of
     authorizedById: agent.user.id,
     skillVersion: expect.any(String),
   });
-  expect(JSON.parse(run!.result)).toMatchObject({
+  // The next step is said in the summary: actions a model still sends are not kept.
+  expect(JSON.parse(run!.result)).toEqual({
     summary: '客户无法登录，等配置恢复。',
-    actions: [{ kind: 'note' }],
   });
   const read = await insightsOf(agent, ticketId);
   expect(read.summary).toMatchObject({
@@ -580,7 +580,7 @@ test('one run writes where the ticket stands and what to do next, on the word of
   expect(read.nextStep).toMatchObject({
     state: 'ready',
     runId: run!.id,
-    actions: [{ kind: 'note', reason: '记下排查结论' }],
+    actions: [],
   });
 
   // New words on the ticket make both out of date, and the old ones still show until new ones come.
@@ -651,7 +651,6 @@ test('a finished ticket gets its summary alone, and none when it is too short to
   );
   const sent = JSON.stringify(model.requests.at(-1)?.messages);
   expect(sent).toContain('\\"done\\":true');
-  expect(sent).toContain('\\"actions\\":[]');
   expect((await insightsOf(agent, long)).nextStep).toMatchObject({
     state: 'none',
     actions: [],
@@ -830,7 +829,7 @@ test('a summary kept from when it had a run of its own still shows, out of date,
   );
 });
 
-test('a next step proposes what to do from the page’s actions, for anyone who sees the ticket to take or dismiss', async ({
+test('the next step is said in the summary, and actions an earlier run proposed are set aside by the next one', async ({
   app,
   testApp,
   request,
@@ -848,55 +847,71 @@ test('a next step proposes what to do from the page’s actions, for anyone who 
   expect((await request(path, { method: 'POST' })).status).toBe(401);
   expect((await send(outsider, 'POST', path)).status).toBe(403);
 
-  model.answer = briefAnswer('客户报错，缺少截图。', [
-    { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
-    { kind: 'closeTicket', reason: '不在清单里' },
-    // No longer an action the page offers: triage sets tags and priority itself.
-    { kind: 'triage', reason: '已不提供' },
-    { kind: 'note', reason: '记下排查结论' },
-  ]);
-  expect((await send(agent, 'POST', path)).body.data).toEqual({
-    queued: true,
-  });
-  await vi.waitFor(async () =>
-    expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('ready'),
-  );
-  const { actions } = (await insightsOf(agent, ticketId)).nextStep;
-  expect(actions).toMatchObject([
-    { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
-    { kind: 'note', reason: '记下排查结论' },
-  ]);
-  // Up to date: asked again only on purpose.
-  expect((await send(agent, 'POST', path)).body.data).toEqual({
-    queued: false,
-  });
+  // A run from before the next step was said in words, with an action nobody decided.
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const now = new Date();
+  const earlier = `0${randomUUID().slice(0, 34)}`;
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: earlier,
+      ticketId,
+      capability: 'nextStep',
+      status: 'succeeded',
+      result: JSON.stringify({
+        summary: '客户报错。',
+        actions: [{ kind: 'askInfo', reason: '缺少报错截图', text: '要截图' }],
+      }),
+      settingVersion: 1,
+      authorizedById: agent.user.id,
+      trigger: 'person',
+      attempts: 1,
+      nextAttemptAt: now,
+      createdAt: now,
+      finishedAt: now,
+    })
+    .execute();
+  await connection.query
+    .insertInto('supportAgentSuggestions')
+    .values({
+      id: `0${randomUUID().slice(0, 34)}`,
+      runId: earlier,
+      ticketId,
+      action: 'nextStep',
+      value: 'askInfo',
+      reason: '缺少报错截图',
+      status: 'pending',
+      createdAt: now,
+    })
+    .execute();
 
-  // Taken and dismissed actions leave, and count.
-  expect(
-    (await send(agent, 'POST', `${path}/${actions[0].suggestionId}/take`)).body
-      .data,
-  ).toEqual({ decided: true });
-  expect(
-    (await send(agent, 'POST', `${path}/${actions[1].suggestionId}/dismiss`))
-      .body.data,
-  ).toEqual({ decided: true });
+  // Whatever actions the model still sends, the next step is the summary's last sentence.
+  model.answer = briefAnswer('客户报错，缺少截图。下一步：请客户发报错截图。', [
+    { kind: 'askInfo', reason: '缺少报错截图', text: '请发一下报错截图。' },
+  ]);
+  await send(agent, 'POST', `${path}?again=true`);
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).nextStep.runId).not.toBe(
+      earlier,
+    ),
+  );
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
+      state: 'ready',
+      text: '客户报错，缺少截图。下一步：请客户发报错截图。',
+    }),
+  );
   expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
     state: 'ready',
     actions: [],
   });
-  const rows: Body[] = await app.container
-    .resolve(databaseManagerToken)
-    .connection()
-    .query.selectFrom('supportAgentSuggestions')
+  const rows: Body[] = await connection.query
+    .selectFrom('supportAgentSuggestions')
     .select(['value', 'status'])
     .where('ticketId', '=', ticketId)
     .where('action', '=', 'nextStep')
-    .orderBy('id')
     .execute();
-  expect(rows).toEqual([
-    { value: 'askInfo', status: 'accepted' },
-    { value: 'note', status: 'rejected' },
-  ]);
+  expect(rows).toEqual([{ value: 'askInfo', status: 'expired' }]);
 
   // Anything written on the ticket can change what comes next.
   await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
@@ -982,7 +997,7 @@ test('the next step reads what an investigation concluded, with what it said not
     outdated: false,
   });
   expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
-    'Never propose what \\"investigation.avoid\\" says not to do',
+    'Never suggest what \\"investigation.avoid\\" says not to do',
   );
   // The summary written with the next step is newer, and is the one shown.
   expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
@@ -1012,7 +1027,7 @@ test('the next step reads what an investigation concluded, with what it said not
   expect(later2.investigation.outdated).toBe(true);
 });
 
-test('a next step reads the other tickets that report the same problem and their tasks: with a task among them it offers none of its own, and it is out of date once they are found', async ({
+test('a next step reads the other tickets that report the same problem and their tasks, and is out of date once they are found', async ({
   app,
   testApp,
 }) => {
@@ -1023,16 +1038,10 @@ test('a next step reads the other tickets that report the same problem and their
   model.answer = triageAnswer([]);
   await service.drain(later(1));
   const path = `/tickets/${ticketId}/agentNextStep`;
-  // Before anyone knows others report it: a task of its own is a fair thing to propose.
-  model.answer = briefAnswer('导出超时，需要研发排查。', [
-    { kind: 'newTask', reason: '需要研发排查', title: '排查导出超时' },
-  ]);
+  model.answer = briefAnswer('导出超时。下一步：新建任务请研发排查。');
   await send(agent, 'POST', path);
   await vi.waitFor(async () =>
-    expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
-      state: 'ready',
-      actions: [{ kind: 'newTask' }],
-    }),
+    expect((await insightsOf(agent, ticketId)).nextStep.state).toBe('ready'),
   );
 
   // Another company's ticket is found to report the same, and it already has a task.
@@ -1108,11 +1117,9 @@ test('a next step reads the other tickets that report the same problem and their
   });
 
   model.requests.length = 0;
-  // Whatever the model proposes, a task of the ticket's own is not among what it may.
-  model.answer = briefAnswer('另一家客户也在报导出超时，待一起处理。', [
-    { kind: 'newTask', reason: '不该出现', title: '排查导出超时' },
-    { kind: 'reply', reason: '客户在等答复' },
-  ]);
+  model.answer = briefAnswer(
+    '另一家客户也在报导出超时，研发在跟。下一步：回复客户进展。',
+  );
   expect((await send(agent, 'POST', path)).body.data).toEqual({
     queued: true,
   });
@@ -1120,7 +1127,6 @@ test('a next step reads the other tickets that report the same problem and their
     expect((await insightsOf(agent, ticketId)).nextStep).toMatchObject({
       state: 'ready',
       stale: false,
-      actions: [{ kind: 'reply', reason: '客户在等答复' }],
     }),
   );
   const sent = JSON.parse(
@@ -1139,8 +1145,6 @@ test('a next step reads the other tickets that report the same problem and their
       tasks: [{ number: task.number, title: task.title, open: true }],
     },
   ]);
-  expect(sent.actions).not.toContain('newTask');
-  expect(sent.actions).toContain('reply');
 });
 
 test('a next step that failed waits for someone to ask again, and tells no owner', async ({

@@ -914,14 +914,11 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: async (tx, text) => {
-          const result = parseNextStep(text, subject);
+          const result = parseNextStep(text);
           await this.finish(id, 'succeeded', null, result, tx);
-          await writeNextSteps(
-            tx,
-            { id, ticketId },
-            result.actions,
-            new Date(),
-          );
+          // The next step is said in the summary now: actions an earlier run proposed and nobody decided are set
+          // aside, so the page shows none of them beside it.
+          await writeNextSteps(tx, { id, ticketId }, [], new Date());
         },
       };
     }

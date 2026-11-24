@@ -133,8 +133,7 @@ export const nextStepEval = defineEval<{
       const subject = nextStepPrompt(item.state);
       return {
         request: nextStepRequest(skill.text, subject),
-        judge: (text) =>
-          judgeNextStep(parseNextStep(text, subject), item.expect),
+        judge: (text) => judgeNextStep(parseNextStep(text), item.expect),
       };
     },
 });
