@@ -381,18 +381,66 @@ export function judgeText(text: string, expect: TextExpectation): string[] {
   return problems;
 }
 
-/** What a group's description should say; `empty` where the tickets share nothing a description could name. */
+/**
+ * What a group's description should say; `empty` where the tickets share nothing a description could name. `theme`
+ * judges the group's name: `keep` where the one it has still fits, facts a new one must name where it does not.
+ */
 export type GroupDescriptionExpectation =
-  { readonly empty: true } | (TextExpectation & { readonly empty?: false });
+  | { readonly empty: true }
+  | (TextExpectation & {
+      readonly empty?: false;
+      /** What the group says still fits: it is kept, not written again. */
+      readonly kept?: boolean;
+      readonly theme?:
+        | { readonly keep: true }
+        | {
+            readonly keep?: false;
+            readonly mustSay: readonly (readonly string[])[];
+            readonly maxCharacters?: number;
+          };
+    });
 
-/** What is wrong with a group's description; empty when it is right. */
+/** What is wrong with what was written of a group; empty when it is right. `before` is the name the group had. */
 export function judgeGroupDescription(
-  description: string,
+  answer: {
+    readonly description: string | null;
+    readonly theme: string | null;
+  },
   expect: GroupDescriptionExpectation,
+  before = '',
+  current = '',
 ): string[] {
   if (expect.empty)
-    return description.trim() ? ['described tickets that share nothing'] : [];
-  return judgeText(description, expect);
+    return [
+      ...(answer.description?.trim()
+        ? ['described tickets that share nothing']
+        : []),
+      ...(answer.theme ? ['renamed tickets that share nothing'] : []),
+    ];
+  const { theme, kept, ...text } = expect;
+  const same = answer.description === null || answer.description === current;
+  const problems = kept
+    ? same
+      ? []
+      : ['wrote again what still fits']
+    : current && same
+      ? ['kept a description that no longer fits']
+      : judgeText(answer.description ?? '', text);
+  const renamed = answer.theme && answer.theme !== before ? answer.theme : '';
+  if (theme?.keep && renamed)
+    problems.push(`renamed a group whose name fits: ${renamed}`);
+  if (theme && !theme.keep) {
+    if (!renamed) problems.push('kept a name that no longer fits');
+    else
+      problems.push(
+        ...judgeText(renamed, {
+          mustSay: theme.mustSay,
+          maxCharacters: theme.maxCharacters,
+          language: text.language,
+        }).map((problem) => `name: ${problem}`),
+      );
+  }
+  return problems;
 }
 
 /** Conservative English action check: every occurrence needs its own explicit rejection, including quoted advice.

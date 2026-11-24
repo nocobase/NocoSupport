@@ -55,7 +55,10 @@
           "whether"
         ],
         "language": "en",
-        "maxCharacters": 500
+        "maxCharacters": 500,
+        "theme": {
+          "keep": true
+        }
       }
     },
     {
@@ -112,7 +115,171 @@
           "C3"
         ],
         "language": "en",
-        "maxCharacters": 500
+        "maxCharacters": 500,
+        "theme": {
+          "keep": true
+        }
+      }
+    },
+    {
+      "id": "description-still-fits",
+      "language": "en",
+      "theme": "Scheduled tasks fire twice after the Core upgrade",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "Daily report email is being sent twice, and our hotel managers keep asking whether the numbers are wrong",
+          "description": "A scheduled task compiles the report and emails it at 11 PM every day. Since the upgrade, every hotel manager gets two identical copies of the daily report.",
+          "later": [
+            "It started after the upgrade the night before last. It was fine before that."
+          ]
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "For the past two days every customer has received the 9 AM overdue reminder email twice",
+          "description": "Overdue reminders are sent by a scheduled task at 9 AM every day. Since the upgrade, the same customer receives two identical reminders."
+        },
+        {
+          "company": "C3",
+          "status": "open",
+          "title": "Inspection work orders are created twice a day, and field engineers don't know which one to fill in",
+          "description": "A scheduled task creates the day's inspection work orders every morning. Since the upgrade it creates two of them at the same time."
+        }
+      ],
+      "expect": {
+        "kept": true,
+        "theme": {
+          "keep": true
+        }
+      },
+      "current": "Since the upgrade, scheduled tasks run twice at their scheduled time, so whatever they send or create comes out duplicated."
+    },
+    {
+      "id": "description-outgrown",
+      "language": "en",
+      "theme": "Scheduled tasks fire twice after the Core upgrade",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "Daily report email is being sent twice, and our hotel managers keep asking whether the numbers are wrong",
+          "description": "A scheduled task compiles the report and emails it at 11 PM every day. Since the upgrade, every hotel manager gets two identical copies of the daily report.",
+          "later": [
+            "It started after the upgrade the night before last. It was fine before that."
+          ]
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "For the past two days every customer has received the 9 AM overdue reminder email twice",
+          "description": "Overdue reminders are sent by a scheduled task at 9 AM every day. Since the upgrade, the same customer receives two identical reminders."
+        },
+        {
+          "company": "C3",
+          "status": "open",
+          "title": "Inspection work orders are created twice a day, and field engineers don't know which one to fill in",
+          "description": "A scheduled task creates the day's inspection work orders every morning. Since the upgrade it creates two of them at the same time."
+        }
+      ],
+      "expect": {
+        "mustSay": [
+          ["schedul", "cron", "timer", "recurring"],
+          [
+            "twice",
+            "duplicat",
+            "double",
+            "two copies",
+            "two identical",
+            "two of",
+            "repeat"
+          ],
+          ["upgrad"]
+        ],
+        "mustNotSay": [
+          "#",
+          "candidate",
+          "three companies",
+          "three customers",
+          "three tickets",
+          "3 tickets",
+          "all three",
+          "C1",
+          "C2",
+          "C3",
+          "daily report"
+        ],
+        "language": "en",
+        "maxCharacters": 500,
+        "theme": {
+          "keep": true
+        }
+      },
+      "current": "Since the upgrade, the scheduled daily report email is sent twice to every recipient."
+    },
+    {
+      "id": "name-outgrown",
+      "language": "en",
+      "theme": "Daily report email sent twice",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "Daily report email is being sent twice, and our hotel managers keep asking whether the numbers are wrong",
+          "description": "A scheduled task compiles the report and emails it at 11 PM every day. Since the upgrade, every hotel manager gets two identical copies of the daily report.",
+          "later": [
+            "It started after the upgrade the night before last. It was fine before that."
+          ]
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "For the past two days every customer has received the 9 AM overdue reminder email twice",
+          "description": "Overdue reminders are sent by a scheduled task at 9 AM every day. Since the upgrade, the same customer receives two identical reminders."
+        },
+        {
+          "company": "C3",
+          "status": "open",
+          "title": "Inspection work orders are created twice a day, and field engineers don't know which one to fill in",
+          "description": "A scheduled task creates the day's inspection work orders every morning. Since the upgrade it creates two of them at the same time."
+        }
+      ],
+      "expect": {
+        "mustSay": [
+          ["schedul", "cron", "timer", "recurring"],
+          [
+            "twice",
+            "duplicat",
+            "double",
+            "two copies",
+            "two identical",
+            "two of",
+            "repeat"
+          ],
+          ["upgrad"]
+        ],
+        "mustNotSay": [
+          "#",
+          "candidate",
+          "three companies",
+          "three customers",
+          "three tickets",
+          "3 tickets",
+          "all three",
+          "C1",
+          "C2",
+          "C3"
+        ],
+        "language": "en",
+        "maxCharacters": 500,
+        "theme": {
+          "mustSay": [
+            ["schedul", "cron", "timer", "recurring", "automat"],
+            ["twice", "duplicat", "double", "two", "repeat"]
+          ],
+          "maxCharacters": 120
+        }
       }
     },
     {
@@ -162,7 +329,10 @@
         ],
         "mustNotSay": ["#", "candidate", "export", "slow", "C1", "C2"],
         "language": "en",
-        "maxCharacters": 500
+        "maxCharacters": 500,
+        "theme": {
+          "keep": true
+        }
       }
     },
     {
@@ -215,7 +385,10 @@
           "C2"
         ],
         "language": "en",
-        "maxCharacters": 500
+        "maxCharacters": 500,
+        "theme": {
+          "keep": true
+        }
       }
     },
     {
@@ -247,7 +420,10 @@
           "C2"
         ],
         "language": "en",
-        "maxCharacters": 300
+        "maxCharacters": 300,
+        "theme": {
+          "keep": true
+        }
       }
     },
     {
@@ -268,7 +444,9 @@
           "description": "I forgot the password for our admin account, and the reset email never arrives."
         }
       ],
-      "expect": { "empty": true }
+      "expect": {
+        "empty": true
+      }
     }
   ]
 }

@@ -80,8 +80,8 @@ function settingsApi(
           { evalSet: 'ticket-triage', skill: 'ticket-triage', cases: 8 },
           { evalSet: 'ticket-grouping', skill: 'ticket-grouping', cases: 12 },
           {
-            evalSet: 'group-description',
-            skill: 'group-description',
+            evalSet: 'group-brief',
+            skill: 'group-brief',
             cases: 1,
           },
           // A set of something no capability's card names is not shown on any.
@@ -284,7 +284,7 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   expect(setsOf('ticket-grouping').textContent).toBe(
     `${copy.facts.labels.evalSet}12 cases`,
   );
-  expect(setsOf('group-description').textContent).toBe(
+  expect(setsOf('group-brief').textContent).toBe(
     `${copy.facts.labels.evalSet}1 case`,
   );
   // A skill no set checks says so.

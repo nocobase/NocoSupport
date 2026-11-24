@@ -30,7 +30,7 @@ export const SHIPPED_SKILLS = [
   'customer-reply',
   'follow-up',
   'ticket-grouping',
-  'group-description',
+  'group-brief',
   'reply-review',
   'weekly-insight',
   'ticket-assistant',
@@ -51,10 +51,12 @@ export const RETIRED_SKILLS = ['ticket-summary'] as const;
 /**
  * Skills that changed their name, old to new. `provisionSkills` renames the one in the library where it is, so it keeps
  * its versions, what it is attached to and whatever people changed in it, and runs go on following the same skill.
- * `next-step` became `ticket-brief` when it began to write the ticket's summary too.
+ * `next-step` became `ticket-brief` when it began to write the ticket's summary too, and `group-description` became
+ * `group-brief` when it began to judge the group's name with what its tickets share.
  */
 export const RENAMED_SKILLS: Readonly<Record<string, ShippedSkill>> = {
   'next-step': 'ticket-brief',
+  'group-description': 'group-brief',
 };
 
 export type SkillLibrary = Pick<

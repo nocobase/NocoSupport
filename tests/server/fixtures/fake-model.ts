@@ -34,7 +34,9 @@ export class FakeModel {
    * queued by what a test does to a group, beside the run the test is about, and would otherwise take the answer
    * meant for that one and stand as the last request asked. Its requests are kept in `groupRequests`.
    */
-  groupDescription = '';
+  groupDescription: string | null = '';
+  /** The name it gives the group with that description; null keeps the one the group has. */
+  groupTheme: string | null = null;
   readonly groupRequests: ChatRequest[] = [];
 
   async start(): Promise<void> {
@@ -49,12 +51,17 @@ export class FakeModel {
           (message) =>
             message.role === 'system' &&
             typeof message.content === 'string' &&
-            message.content.includes('# Group description'),
+            message.content.includes('# Group brief'),
         );
         if (describesGroup) this.groupRequests.push(request);
         else this.requests.push(request);
         const answer: FakeModelAnswer = describesGroup
-          ? { text: JSON.stringify({ description: this.groupDescription }) }
+          ? {
+              text: JSON.stringify({
+                description: this.groupDescription,
+                theme: this.groupTheme,
+              }),
+            }
           : (this.script.shift() ?? this.answer);
         if ('hold' in answer && answer.hold) {
           await Promise.race([

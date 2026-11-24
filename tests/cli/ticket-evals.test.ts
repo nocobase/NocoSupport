@@ -29,7 +29,7 @@ import {
 } from '../../server/providers/support-agents/next-step.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import EvalCustomerReply from '../../cli/commands/eval-customer-reply.js';
-import EvalGroupDescription from '../../cli/commands/eval-group-description.js';
+import EvalGroupBrief from '../../cli/commands/eval-group-brief.js';
 import EvalGrouping from '../../cli/commands/eval-grouping.js';
 import EvalInsight from '../../cli/commands/eval-insight.js';
 import EvalReplyReview from '../../cli/commands/eval-reply-review.js';
@@ -609,8 +609,8 @@ const caseDefinitions: EvalDefinition[] = [
   },
   {
     name: 'group description',
-    command: EvalGroupDescription,
-    file: 'group-description.json',
+    command: EvalGroupBrief,
+    file: 'group-brief.json',
     item: {
       language: 'en-US',
       theme: 'Export times out',
@@ -628,9 +628,9 @@ const caseDefinitions: EvalDefinition[] = [
           description: '',
         },
       ],
-      expect: { mustSay: [['export']] },
+      expect: { mustSay: [['export']], theme: { keep: true } },
     },
-    good: JSON.stringify({ description: 'The export fails.' }),
+    good: JSON.stringify({ description: 'The export fails.', theme: null }),
     bad: JSON.stringify({ description: 'Something else.' }),
   },
   {

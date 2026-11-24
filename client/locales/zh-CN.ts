@@ -1134,7 +1134,7 @@ const zhCN: AppResource = {
       'customer-reply': '回复客户',
       'follow-up': '跟进',
       'ticket-grouping': '找同类工单',
-      'group-description': '同类分组描述',
+      'group-brief': '同类分组概要',
       'reply-review': '回复质检',
       'weekly-insight': '每周洞察',
       'ticket-assistant': '工单助手',
@@ -1525,9 +1525,9 @@ const zhCN: AppResource = {
         checks:
           '该找出的工单都找到，无关的不混进来，把握程度符合预期；已结束的和同一家公司的工单也算。',
       },
-      'group-description': {
+      'group-brief': {
         checks:
-          '写出工单的共同表现，用团队的工作语言，不逐张点名或计数，不写只有一张提到的内容，不写没人确认的原因；没有共同点时留空。',
+          '写出工单的共同表现，用团队的工作语言，不逐张点名或计数，不写只有一张提到的内容，不写没人确认的原因；没有共同点时留空。分组标题仍然合适时保留，不合适时才换。',
       },
       'weekly-insight': {
         checks: '每个主题包含应有的工单，没有共同点的工单不放在一起。',
@@ -1545,7 +1545,7 @@ const zhCN: AppResource = {
       'follow-up': '跟进',
       'customer-reply': '回复客户',
       'ticket-grouping': '找同类工单',
-      'group-description': '同类分组描述',
+      'group-brief': '同类分组概要',
       'weekly-insight': '每周洞察',
       'reply-review': '回复评审',
       'ticket-investigation': '调查',

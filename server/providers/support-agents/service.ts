@@ -132,10 +132,11 @@ import {
   writeTranslation,
 } from './translate.js';
 import {
+  type GroupDescription,
   groupDescriptionRequest,
   groupSubject,
   parseGroupDescription,
-} from './group-description.js';
+} from './group-brief.js';
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   InvalidModelOutput,
@@ -1078,16 +1079,34 @@ export class SupportAgentService {
       // What a group's tickets share, written again after the group gained or lost one. The group is the run's
       // `sourceEntryId`; gone, or down to one ticket, there is nothing to say and it settles without a call.
       const groupId = str(run.sourceEntryId);
-      const skill = await skillOf('group-description');
+      const skill = await skillOf('group-brief');
       const subject = groupId ? await groupSubject(this.root(), groupId) : null;
       const finish =
-        (description: string | null) => async (tx: DatabaseConnection) => {
+        (answer: GroupDescription | null) => async (tx: DatabaseConnection) => {
+          // What the group says is kept where the model found it still fits (null, or the same words given back),
+          // which needs something there to keep: a group nobody described yet is not described by keeping.
+          const kept = Boolean(
+            subject?.current &&
+            answer &&
+            (answer.description === null ||
+              answer.description === subject.current),
+          );
+          const description = kept ? '' : (answer?.description ?? '');
+          // A name is replaced only by another: the same one given back is the model keeping it. Never with an
+          // answer that names nothing in common.
+          const theme =
+            subject && (kept || description) && answer?.theme !== subject.theme
+              ? (answer?.theme ?? null)
+              : null;
           // An answer that names nothing in common leaves what the group said before: an honest blank from the
           // model is no reason to take a description away.
-          if (subject && description)
+          if (subject && (description || theme))
             await tx.query
               .updateTable('supportAgentGroups')
-              .set({ reason: description })
+              .set({
+                ...(description ? { reason: description } : {}),
+                ...(theme ? { theme } : {}),
+              })
               .where('id', '=', groupId)
               .execute();
           await this.finish(
@@ -1098,8 +1117,12 @@ export class SupportAgentService {
               groupId,
               tickets: subject?.ticketIds.length ?? 0,
               written: Boolean(subject && description),
+              // Read again and found to say what the tickets share still: nothing to write.
+              ...(kept ? { kept: true } : {}),
               // What it wrote, for the list of runs to show as any run's words.
               ...(subject && description ? { text: description } : {}),
+              // The name it gave the group, where the one it had no longer named what the tickets share.
+              ...(theme ? { theme, themeBefore: subject?.theme } : {}),
             },
             tx,
           );

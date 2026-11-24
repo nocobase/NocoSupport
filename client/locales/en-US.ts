@@ -1201,7 +1201,7 @@ const enUS = {
       'customer-reply': 'Reply to the customer',
       'follow-up': 'Follow-up',
       'ticket-grouping': 'Same problem across customers',
-      'group-description': 'Group description',
+      'group-brief': 'Group brief',
       'reply-review': 'Reply review',
       'weekly-insight': 'Weekly insight',
       'ticket-assistant': 'Ticket assistant',
@@ -1610,9 +1610,9 @@ const enUS = {
         checks:
           'Every ticket it should find is found, unrelated ones stay out, and its confidence is as expected; finished tickets and those of the same company count too.',
       },
-      'group-description': {
+      'group-brief': {
         checks:
-          'It names what the tickets share, in the working language, without listing or counting them, without what only one of them says or a cause nobody found, and leaves a blank where they share nothing.',
+          'It names what the tickets share, in the working language, without listing or counting them, without what only one of them says or a cause nobody found, and leaves a blank where they share nothing. It keeps the name of the group while it fits and gives another only when it does not.',
       },
       'weekly-insight': {
         checks:
@@ -1632,7 +1632,7 @@ const enUS = {
       'follow-up': 'Follow-up',
       'customer-reply': 'Reply to the customer',
       'ticket-grouping': 'Grouping',
-      'group-description': 'Group description',
+      'group-brief': 'Group brief',
       'weekly-insight': 'Weekly insight',
       'reply-review': 'Reply review',
       'ticket-investigation': 'Investigation',

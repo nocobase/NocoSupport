@@ -4,6 +4,7 @@ import { parameterIdentity } from '@nocobase/lifecycle';
 
 import { TICKET_LIFECYCLE } from '../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../providers/lifecycles.js';
+import { IN_GROUP, queueGroupBrief } from './agent-runs.js';
 import { detachFiles } from './files.js';
 import { unlinkTask } from './tasks.js';
 
@@ -69,10 +70,41 @@ export async function deleteTicket(
     .deleteFrom('supportReplyReviews')
     .where('ticketId', '=', id)
     .execute();
+  // The groups it stands in, read before its places go: each is one ticket fewer once they have.
+  const stoodIn = await query
+    .selectFrom('supportAgentSuggestions')
+    .select('value')
+    .where('action', '=', 'linkTask')
+    .where('ticketId', '=', id)
+    .where('status', 'in', [...IN_GROUP])
+    .execute();
   await query
     .deleteFrom('supportAgentSuggestions')
     .where('ticketId', '=', id)
     .execute();
+  for (const groupId of new Set(stoodIn.map((row) => String(row.value)))) {
+    const rest = await query
+      .selectFrom('supportAgentSuggestions')
+      .select(['id', 'status'])
+      .where('action', '=', 'linkTask')
+      .where('value', '=', groupId)
+      .execute();
+    const standing = rest.filter((row) => row.status !== 'rejected');
+    // One ticket left and nothing a person said of the group: it is no group, as when a look takes its ticket out.
+    if (standing.length <= 1 && standing.length === rest.length) {
+      await query
+        .deleteFrom('supportAgentSuggestions')
+        .where('action', '=', 'linkTask')
+        .where('value', '=', groupId)
+        .execute();
+      await query
+        .deleteFrom('supportAgentGroups')
+        .where('id', '=', groupId)
+        .execute();
+    }
+    // The others stay together: what they share is written again, which is also when the group last changed.
+    else await queueGroupBrief(connection, groupId, now, actorId);
+  }
   await query
     .deleteFrom('supportTranslations')
     .where('ticketId', '=', id)

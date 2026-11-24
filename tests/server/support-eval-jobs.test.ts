@@ -177,7 +177,7 @@ test('the sets, their cases and what is under way are read with Agent settings r
   expect(sets.body.data.map((set: Body) => set.evalSet)).toEqual([
     'ticket-triage',
     'ticket-grouping',
-    'group-description',
+    'group-brief',
     'ticket-brief',
     'reply-draft',
     'ticket-assistant',

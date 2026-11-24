@@ -1442,6 +1442,16 @@ export function agentRunRoutes(
           ),
         );
       }
+      // A ticket deleted, or one a look took out, leaves no place behind: the description asked for then tells when.
+      const askedAgain = await root()
+        .query.selectFrom('supportAgentRuns')
+        .select(['sourceEntryId', 'createdAt'])
+        .where('capability', '=', 'groupBrief')
+        .execute();
+      for (const run of askedAgain) {
+        const id = str(run.sourceEntryId);
+        changed.set(id, Math.max(changed.get(id) ?? 0, time(run.createdAt)));
+      }
       const updatedAt = (group: Record<string, unknown>): number =>
         Math.max(time(group.createdAt), changed.get(str(group.id)) ?? 0);
       const listed = (

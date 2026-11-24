@@ -58,6 +58,7 @@ beforeEach(() => {
   model.requests.length = 0;
   model.groupRequests.length = 0;
   model.groupDescription = '';
+  model.groupTheme = null;
 });
 
 async function send(
@@ -4965,6 +4966,7 @@ test('what a group’s tickets share is written again when the group gains or lo
     ),
   );
   expect(asked.theme).toBe('导出超时');
+  expect(asked.current).toBe('两张工单都在报导出时转圈后失败。');
   expect(asked.tickets).toHaveLength(3);
   expect(Object.keys(asked.tickets[0]).sort()).toEqual([
     'company',
@@ -4975,6 +4977,19 @@ test('what a group’s tickets share is written again when the group gains or lo
   ]);
   expect(await reasonOf(made.groupId)).toBe('导出报表时一直转圈，随后失败。');
   expect(await briefs(made.groupId)).toMatchObject([{ status: 'succeeded' }]);
+  // It was given no other name for the group, which keeps the one it has.
+  const themeOf = async () =>
+    (
+      await connection.query
+        .selectFrom('supportAgentGroups')
+        .select('theme')
+        .where('id', '=', made.groupId)
+        .executeTakeFirst()
+    )?.theme;
+  expect(await themeOf()).toBe('导出超时');
+  expect(
+    JSON.parse(String((await briefs(made.groupId))[0]?.result)),
+  ).not.toHaveProperty('theme');
 
   // A person takes one out: written again, on their word.
   const view = async (ticketId: string) =>
@@ -4995,11 +5010,39 @@ test('what a group’s tickets share is written again when the group gains or lo
   ]);
   // While it is on its way the card is told so, to show that in place of what was said of the tickets before.
   expect((await view(a)).describing).toBe(true);
-  // An answer that names nothing in common leaves what the group said before.
+  // An answer that names nothing in common leaves what the group said before, its name too.
   model.groupDescription = '';
+  model.groupTheme = '别的名字';
   await service.drain(later(2));
   expect((await view(a)).describing).toBe(false);
   expect(await reasonOf(made.groupId)).toBe('导出报表时一直转圈，随后失败。');
+  expect(await themeOf()).toBe('导出超时');
+  // Read again and found to say what the tickets share still: kept, and the run says so. So is its name unless
+  // another is given.
+  expect(await queueGroupBrief(connection, made.groupId, later(2))).toBe(true);
+  model.groupDescription = null;
+  model.groupTheme = null;
+  await service.drain(later(3));
+  expect(await reasonOf(made.groupId)).toBe('导出报表时一直转圈，随后失败。');
+  expect(await themeOf()).toBe('导出超时');
+  expect(
+    JSON.parse(String((await briefs(made.groupId)).at(-1)?.result)),
+  ).toEqual({ groupId: made.groupId, tickets: 2, written: false, kept: true });
+  // A writing that finds the name no longer fits gives the group another, and its run says which it replaced.
+  expect(await queueGroupBrief(connection, made.groupId, later(3))).toBe(true);
+  model.groupDescription = '导出报表时一直转圈，随后失败。';
+  model.groupTheme = '导出报表失败';
+  await service.drain(later(4));
+  expect(await themeOf()).toBe('导出报表失败');
+  expect(
+    JSON.parse(String((await briefs(made.groupId)).at(-1)?.result)),
+  ).toMatchObject({
+    written: false,
+    kept: true,
+    theme: '导出报表失败',
+    themeBefore: '导出超时',
+  });
+  model.groupTheme = null;
 
   // Taken out down to one ticket, there is nothing in common left to write.
   await send(
@@ -5083,4 +5126,66 @@ test('what a group’s tickets share is written again when the group gains or lo
   expect(process.conclusion.confirmed).toMatchObject([
     { by: { id: agent.user.id }, tickets: [{ id: c }] },
   ]);
+});
+test('deleting a ticket of a group has what the others share written again, which is when the group last changed, and leaves no group of one', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const [a, b, c] = [await newTicket(), await newTicket(), await newTicket()];
+  await turn(true, { grouping: 'suggest' });
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const made = (await writeSimilarOutcome(
+    connection,
+    `r${randomUUID().slice(0, 34)}`,
+    a,
+    {
+      theme: '导出超时',
+      reason: '三张工单都在报导出时转圈后失败。',
+      ticketIds: [b, c],
+      confidence: 'certain',
+    },
+    new Date(Date.now() - 60_000),
+  ))!;
+  const briefs = async () =>
+    connection.query
+      .selectFrom('supportAgentRuns')
+      .select(['trigger', 'authorizedById', 'status'])
+      .where('capability', '=', 'groupBrief')
+      .where('sourceEntryId', '=', made.groupId)
+      .execute();
+  const listed = async () =>
+    (
+      (await send(lead, 'GET', '/supportAgentGroups')).body.data as {
+        id: string;
+        updatedAt: string;
+        tickets: unknown[];
+      }[]
+    ).find((group) => group.id === made.groupId);
+  const before = (await listed())!;
+  expect(before.tickets).toHaveLength(3);
+  expect(await briefs()).toEqual([]);
+
+  expect((await send(lead, 'DELETE', `/tickets/${c}`)).status).toBe(204);
+  expect(await briefs()).toEqual([
+    { trigger: 'person', authorizedById: lead.user.id, status: 'queued' },
+  ]);
+  const after = (await listed())!;
+  expect(after.tickets).toHaveLength(2);
+  expect(Date.parse(after.updatedAt)).toBeGreaterThan(
+    Date.parse(before.updatedAt),
+  );
+
+  // One ticket left is no group.
+  expect((await send(lead, 'DELETE', `/tickets/${b}`)).status).toBe(204);
+  expect(await listed()).toBeUndefined();
+  expect(
+    await connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select('id')
+      .where('action', '=', 'linkTask')
+      .where('value', '=', made.groupId)
+      .execute(),
+  ).toEqual([]);
 });

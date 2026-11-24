@@ -31,7 +31,7 @@ import { evalHash, type EvalRunContext } from './eval-runner.js';
 import {
   groupDescriptionRequest,
   parseGroupDescription,
-} from './group-description.js';
+} from './group-brief.js';
 import { parseSimilar, similarRequest } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
 import { parseReview, reviewRequest } from './review.js';
@@ -228,13 +228,15 @@ export const groupingEval = defineCaseEval<{
   },
 });
 
-export const groupDescriptionEval = defineCaseEval<{
+export const groupBriefEval = defineCaseEval<{
   cases: {
     id: string;
     /** The team's working language, which the description is written in. */
     language: string;
     /** The group's name. */
     theme: string;
+    /** What the group says its tickets share now; none where nothing was written yet. */
+    current?: string;
     /** The group's tickets, as a run shows them. */
     tickets: {
       company: string;
@@ -246,13 +248,14 @@ export const groupDescriptionEval = defineCaseEval<{
     expect: GroupDescriptionExpectation;
   }[];
 }>({
-  file: 'group-description.json',
-  skill: 'group-description',
+  file: 'group-brief.json',
+  skill: 'group-brief',
   async attempt(item, { gateway, model, skill }) {
     // The same shape the run gives the model, and the same word on the language to write in.
     const request = groupDescriptionRequest(skill.text, {
       prompt: JSON.stringify({
         theme: item.theme,
+        current: item.current ?? '',
         tickets: item.tickets.map((ticket) => ({
           ...ticket,
           later: ticket.later ?? [],
@@ -270,7 +273,12 @@ export const groupDescriptionEval = defineCaseEval<{
       model,
       source: 'nocosupport.eval',
     });
-    return judgeGroupDescription(parseGroupDescription(text), item.expect);
+    return judgeGroupDescription(
+      parseGroupDescription(text),
+      item.expect,
+      item.theme,
+      item.current ?? '',
+    );
   },
 });
 

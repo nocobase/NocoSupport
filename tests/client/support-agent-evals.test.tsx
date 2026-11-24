@@ -174,7 +174,7 @@ function page(
 
 it('finds the capability a skill belongs to: one of two it may follow, and none for a skill no capability follows', () => {
   expect(capabilityOfSkill('ticket-grouping')).toBe('grouping');
-  expect(capabilityOfSkill('group-description')).toBe('grouping');
+  expect(capabilityOfSkill('group-brief')).toBe('grouping');
   expect(capabilityOfSkill('ticket-assistant')).toBeUndefined();
 });
 
