@@ -18,53 +18,63 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import { useListData } from '#hooks/use-list-data';
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
 import { useTicketFormat } from '../../tickets/format.js';
+import { useEvalRun, type EvalRunRequest } from './run-request.js';
 import {
   STATUS_TONES,
   useEnvironmentLabel,
-  useEvalSetName,
   useRateFormat,
   useSkillVersionLabel,
   type EvalAttempt,
   type EvalRunDetail,
 } from './types.js';
 
-/** Route `/agent-evals/:runId`: one evaluation, every case's attempts and problems, and how it compares with the one before. */
+/**
+ * Route `/agent-evals/:runId`: one evaluation, every case's attempts and problems, and how it compares with the one
+ * before. The list opens the same in a drawer over it (`./run-drawer.tsx`).
+ */
 export default function AgentEvalPage(): ReactElement {
   const { t } = useTranslation();
   const { runId = '' } = useParams();
-  const format = useTicketFormat();
-  const setName = useEvalSetName();
-  const request = useListData<{ data: EvalRunDetail }>(
-    `supportEvalRuns/${encodeURIComponent(runId)}`,
-  );
-  const run = request.data?.data;
   const list = useResolvedPath('..', { relative: 'path' }).pathname;
-  const title = run
-    ? t('agentEvals.detailTitle', {
-        set: setName(run.evalSet),
-        time: format.dateTime(run.startedAt),
-      })
-    : t('agentEvals.detail');
+  const evaluation = useEvalRun(runId);
   // Kept while loading and on a failure, so the way back to the list is always there.
   usePageBreadcrumb([
     { label: t('agentEvals.title'), to: list },
-    { label: title },
+    { label: evaluation.title },
   ]);
   return (
     <RouteChildPage>
-      <PageContainer>
-        {request.error && !run ? (
-          <LoadError
-            error={request.error}
-            notFound={statusOf(request.error) === 404}
-            onRetry={request.reload}
-            notFoundAction={
+      <EvalRunView evaluation={evaluation} />
+    </RouteChildPage>
+  );
+}
+
+/** An evaluation as its page shows it, on the page or in the drawer, where the drawer's close takes Back's place. */
+export function EvalRunView({
+  evaluation: { request, title },
+  className,
+}: {
+  readonly evaluation: EvalRunRequest;
+  /** The container's classes in a drawer. */
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const run = request.data?.data;
+  const list = useResolvedPath('..', { relative: 'path' }).pathname;
+  return (
+    <PageContainer className={className}>
+      {request.error && !run ? (
+        <LoadError
+          error={request.error}
+          notFound={statusOf(request.error) === 404}
+          onRetry={request.reload}
+          notFoundAction={
+            className ? undefined : (
               <Button
                 variant='outline'
                 size='sm'
@@ -73,15 +83,15 @@ export default function AgentEvalPage(): ReactElement {
               >
                 {t('navigation.back')}
               </Button>
-            }
-          />
-        ) : !run ? (
-          <DetailSkeleton />
-        ) : (
-          <EvalRun run={run} title={title} />
-        )}
-      </PageContainer>
-    </RouteChildPage>
+            )
+          }
+        />
+      ) : !run ? (
+        <DetailSkeleton />
+      ) : (
+        <EvalRun run={run} title={title} />
+      )}
+    </PageContainer>
   );
 }
 

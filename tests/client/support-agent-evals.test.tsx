@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import AgentEvalsPage from '../../client/pages/support/agent/evals/index.js';
 import AgentEvalPage from '../../client/pages/support/agent/evals/detail.js';
+import EvalRunDrawer from '../../client/pages/support/agent/evals/run-drawer.js';
 import RunEvalDialog from '../../client/pages/support/agent/evals/run.js';
 import EvalSetPage from '../../client/pages/support/agent/evals/set.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
@@ -129,6 +130,7 @@ function render(
       <Route path='/agent-evals' element={<AgentEvalsPage />}>
         <Route path='run' element={<RunEvalDialog />} />
         <Route path='sets/:evalSet' element={<EvalSetPage />} />
+        <Route path='runs/:runId' element={<EvalRunDrawer />} />
         <Route path=':runId' element={<AgentEvalPage />} />
       </Route>
     </Routes>,
@@ -600,8 +602,12 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   expect(within(followUp).getByText(copy.statuses.unverified)).toBeTruthy();
   expect(within(followUp).getByText('startup:baseline')).toBeTruthy();
 
-  await user.click(within(rows[0]!).getAllByRole('link')[0]!);
+  // An evaluation opens in a drawer over the list, which opens its page in full.
+  const open = within(rows[0]!).getAllByRole('link')[0]!;
+  expect(open.getAttribute('href')).toBe('/agent-evals/runs/run-2');
+  await user.click(open);
   expect(await screen.findByRole('heading', { name: copy.cases })).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBeTruthy();
   const cases = screen
     .getAllByRole('table')
     .find((table) => within(table).queryByText('export-fails'))!;

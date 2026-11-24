@@ -459,7 +459,7 @@ function EvalSet({
                   <TableCell>
                     <Link
                       className='font-medium tabular-nums hover:text-primary'
-                      to={run.id}
+                      to={`runs/${encodeURIComponent(run.id)}`}
                       title={format.fullDateTime(run.startedAt)}
                     >
                       {format.dateTime(run.startedAt)}

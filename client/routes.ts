@@ -1032,6 +1032,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           },
           skillDrawer('agentEvalSkill'),
           {
+            // One evaluation in a drawer over the list, opened from a set's history, as its page shows it.
+            name: 'agentEvalDrawer',
+            path: 'runs/:runId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/run-drawer.js'),
+          },
+          {
             // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
             name: 'agentEval',
             path: ':runId',
