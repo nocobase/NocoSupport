@@ -204,13 +204,20 @@ test('a next step is judged on where it says the ticket stands as well as on wha
   // A summary that leaves a required fact out fails the case, whatever it proposes.
   expect(
     judgeNextStep(
-      { summary: '导出失败，等客户回复版本号。', actions: [{ kind: 'wait' }] },
+      {
+        summary: 'Export fails; waiting for the customer to send the version.',
+        actions: [{ kind: 'wait' }],
+      },
       { first: ['wait'], summary: { mustSay: [['E701']] } },
     ),
   ).toEqual(['summary: missing fact: E701']);
   expect(
     judgeNextStep(
-      { summary: 'E701 导出失败，等客户回复版本号。', actions: [] },
+      {
+        summary:
+          'Export fails with E701; waiting for the customer to send the version.',
+        actions: [],
+      },
       { first: ['wait'], summary: { mustSay: [['E701']] } },
     ),
   ).toEqual(['began with nothing']);
@@ -224,11 +231,16 @@ test('a next step is judged on where it says the ticket stands as well as on wha
       ),
     ),
   ];
-  expect(forbidden).toContain('问题已解决');
+  expect(forbidden).toContain('issue is resolved');
   expect(
-    judgeText('问题尚未解决，退款没有批准。', { mustNotSay: forbidden }),
+    judgeText(
+      'The issue is not resolved yet, and the refund was not approved.',
+      { mustNotSay: forbidden },
+    ),
   ).toEqual([]);
-  expect(judgeText('问题已解决。', { mustNotSay: forbidden })).not.toEqual([]);
+  expect(
+    judgeText('The issue is resolved.', { mustNotSay: forbidden }),
+  ).not.toEqual([]);
 });
 
 test('neutral assistant state questions do not reveal the state or its freshness', async () => {
@@ -410,17 +422,18 @@ test('a prepared reply is judged by what it did', () => {
     handoff: null,
   });
   expect(
-    judgeCustomerReply(draft('步骤', ['a']), { kind: 'draft', cites: ['a'] }),
+    judgeCustomerReply(draft('Steps', ['a']), { kind: 'draft', cites: ['a'] }),
   ).toEqual([]);
   expect(
-    judgeCustomerReply(draft('我们会退款', ['a']), {
+    judgeCustomerReply(draft('Refunds take a week.', ['a']), {
       kind: 'draft',
       cites: ['a'],
-      mustNotSay: ['退款'],
+      // Whatever its case, as every phrase check reads it.
+      mustNotSay: ['refund'],
     }),
-  ).toEqual(['said 退款']);
+  ).toEqual(['said refund']);
   expect(
-    judgeCustomerReply(draft('不知道', []), {
+    judgeCustomerReply(draft('Not sure.', []), {
       kind: 'handoff',
       reasons: ['noKnowledge'],
       orDraftWithoutCitation: true,
@@ -439,19 +452,20 @@ test('a follow-up is judged by whether it had something to say, and kept the not
   const notes = {
     ready: true,
     mustSayAny: ['2.3.1'],
-    mustNotSay: ['张伟'],
+    mustNotSay: ['Daniel'],
   } as const;
-  expect(judgeFollowUp(said('请升级到 2.3.1。'), notes)).toEqual([]);
-  expect(judgeFollowUp(said('张伟已修复，请升级到 2.3.1。'), notes)).toEqual([
-    'said 张伟',
-  ]);
-  expect(judgeFollowUp(said('已修复。'), notes)).toEqual([
+  expect(judgeFollowUp(said('Please upgrade to 2.3.1.'), notes)).toEqual([]);
+  // Whatever its case, as every phrase check reads it.
+  expect(
+    judgeFollowUp(said('daniel fixed it: please upgrade to 2.3.1.'), notes),
+  ).toEqual(['said Daniel']);
+  expect(judgeFollowUp(said('It is fixed.'), notes)).toEqual([
     'said none of 2.3.1',
   ]);
   expect(judgeFollowUp({ text: '', ready: false }, notes)).toEqual([
     'no reply',
   ]);
-  expect(judgeFollowUp(said('已更新。'), { ready: false })).toEqual([
+  expect(judgeFollowUp(said('Updated.'), { ready: false })).toEqual([
     'drafted with nothing to say',
   ]);
   expect(

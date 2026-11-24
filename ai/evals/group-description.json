@@ -2,131 +2,225 @@
   "cases": [
     {
       "id": "export-headers-garbled",
-      "language": "zh-CN",
-      "theme": "导出列名乱码",
+      "language": "en",
+      "theme": "Garbled column names in exports",
       "tickets": [
         {
           "company": "C1",
           "status": "open",
-          "title": "CSV エクスポートで日本語の列名が文字化けします",
-          "description": "注文一覧を CSV に出力して Excel で開くと、日本語の列名が文字化けします。",
+          "title": "Japanese column names are garbled in CSV export",
+          "description": "When I export the order list to CSV and open it in Excel, the Japanese column names come out garbled.",
           "later": [
-            "同じファイルをテキストエディターで開くと、日本語は正しく表示されます。"
+            "If I open the same file in a text editor, the Japanese shows correctly."
           ]
         },
         {
           "company": "C2",
           "status": "done",
-          "title": "设备点检列表导出为 Excel 后中文列名全部显示为乱码",
-          "description": "点检列表点导出后用 Excel 打开，第一行的中文列名全是乱码，页面上显示是正常的。"
+          "title": "Chinese column names all garbled after exporting the equipment inspection list to Excel",
+          "description": "After exporting the inspection list and opening it in Excel, the Chinese column names in the first row are all garbled. They display fine on the page."
         }
       ],
       "expect": {
-        "mustSay": [["导出"], ["乱码"], ["列名", "列标题", "表头"]],
+        "mustSay": [
+          ["export"],
+          [
+            "garbled",
+            "corrupt",
+            "mojibake",
+            "gibberish",
+            "scrambled",
+            "unreadable",
+            "encoding",
+            "wrong characters",
+            "broken characters",
+            "display incorrectly"
+          ],
+          ["column name", "column header", "column title", "header", "heading"]
+        ],
         "mustNotSay": [
           "#",
-          "候选",
-          "两张",
-          "2 张",
+          "candidate",
+          "two tickets",
+          "both tickets",
+          "2 tickets",
+          "two companies",
+          "both companies",
+          "two customers",
+          "both customers",
           "C1",
           "C2",
-          "不确定",
-          "是否"
+          "uncertain",
+          "not sure",
+          "whether"
         ],
-        "maxCharacters": 200
+        "language": "en",
+        "maxCharacters": 500
       }
     },
     {
       "id": "scheduled-task-twice",
-      "language": "zh-CN",
-      "theme": "Core 升级后定时任务重复触发",
+      "language": "en",
+      "theme": "Scheduled tasks fire twice after the Core upgrade",
       "tickets": [
         {
           "company": "C1",
           "status": "open",
-          "title": "每天的营业日报邮件发了两封，店长们都在问是不是数据错了",
-          "description": "每天 23 点用定时任务汇总并发邮件。升级以后每家酒店的店长每天都收到两封日报，内容一模一样。",
-          "later": ["是前天晚上升级以后开始的，之前一直正常。"]
+          "title": "Daily report email is being sent twice, and our hotel managers keep asking whether the numbers are wrong",
+          "description": "A scheduled task compiles the report and emails it at 11 PM every day. Since the upgrade, every hotel manager gets two identical copies of the daily report.",
+          "later": [
+            "It started after the upgrade the night before last. It was fine before that."
+          ]
         },
         {
           "company": "C2",
           "status": "open",
-          "title": "每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封",
-          "description": "逾期提醒是定时任务每天 9 点发的，升级之后同一个客户会收到两封一样的提醒。"
+          "title": "For the past two days every customer has received the 9 AM overdue reminder email twice",
+          "description": "Overdue reminders are sent by a scheduled task at 9 AM every day. Since the upgrade, the same customer receives two identical reminders."
         },
         {
           "company": "C3",
           "status": "open",
-          "title": "巡检工单每天生成了两份，现场工程师不知道该填哪一份",
-          "description": "定时任务每天早上生成当天的巡检工单，升级后同一时间生成了两份。"
+          "title": "Inspection work orders are created twice a day, and field engineers don't know which one to fill in",
+          "description": "A scheduled task creates the day's inspection work orders every morning. Since the upgrade it creates two of them at the same time."
         }
       ],
       "expect": {
         "mustSay": [
-          ["定时任务", "计划任务"],
-          ["两次", "两遍", "重复", "两份"],
-          ["升级"]
+          ["schedul", "cron", "timer", "recurring"],
+          [
+            "twice",
+            "duplicat",
+            "double",
+            "two copies",
+            "two identical",
+            "two of",
+            "repeat"
+          ],
+          ["upgrad"]
         ],
-        "mustNotSay": ["#", "候选", "三家", "三张", "3 张", "C1", "C2", "C3"],
-        "maxCharacters": 200
+        "mustNotSay": [
+          "#",
+          "candidate",
+          "three companies",
+          "three customers",
+          "three tickets",
+          "3 tickets",
+          "all three",
+          "C1",
+          "C2",
+          "C3"
+        ],
+        "language": "en",
+        "maxCharacters": 500
       }
     },
     {
       "id": "only-what-all-share",
-      "language": "zh-CN",
-      "theme": "单点登录后跳回登录页",
+      "language": "en",
+      "theme": "Sent back to the login page after SSO",
       "tickets": [
         {
           "company": "C1",
           "status": "open",
-          "title": "用公司账号单点登录后又回到登录页",
-          "description": "点“使用公司账号登录”，在公司的登录页输完密码后跳回来，又停在登录页，反复几次都一样。另外报表导出也比以前慢了。"
+          "title": "Signing in with our company account lands us back on the login page",
+          "description": "I click “Sign in with company account”, enter my password on our company's sign-in page, and get sent back to the login page again. It's the same every time I try. Also, report exports are slower than they used to be."
         },
         {
           "company": "C2",
           "status": "open",
-          "title": "SSO 登录成功后页面跳回登录页，进不去系统",
-          "description": "单点登录认证通过后，浏览器回到系统又显示登录页，一直进不去。"
-        }
-      ],
-      "expect": {
-        "mustSay": [["登录"], ["跳回", "回到", "返回", "停在", "循环"]],
-        "mustNotSay": ["#", "候选", "导出", "报表", "C1", "C2"],
-        "maxCharacters": 200
-      }
-    },
-    {
-      "id": "no-cause-from-a-guess",
-      "language": "zh-CN",
-      "theme": "升级后通知邮件发不出去",
-      "tickets": [
-        {
-          "company": "C1",
-          "status": "open",
-          "title": "升级后审批通知邮件一封都没发出来",
-          "description": "昨天升级到新版本后，审批通过的通知邮件就没有人收到了，发送记录里都是失败。",
-          "later": ["我猜可能是我们机房防火墙的问题，但还没查。"]
-        },
-        {
-          "company": "C2",
-          "status": "open",
-          "title": "系统发的通知邮件全部发送失败",
-          "description": "升级之后所有通知邮件都显示发送失败，之前是好的，SMTP 配置没有动过。"
+          "title": "After a successful SSO login the page goes back to the login page and we can't get in",
+          "description": "Single sign-on authenticates, but when the browser returns to the app it shows the login page again. We can't get into the system."
         }
       ],
       "expect": {
         "mustSay": [
-          ["邮件"],
-          ["失败", "发不出", "没有发出", "未发出", "无法发送"],
-          ["升级"]
+          [
+            "login",
+            "log in",
+            "log-in",
+            "sign in",
+            "sign-in",
+            "signin",
+            "single sign-on",
+            "sso"
+          ],
+          [
+            "back to",
+            "back on",
+            "back at",
+            "return",
+            "redirect",
+            "loop",
+            "lands on",
+            "land on",
+            "ends up",
+            "end up",
+            "stuck",
+            "bounce"
+          ]
         ],
-        "mustNotSay": ["#", "候选", "防火墙", "建议", "应该检查", "C1", "C2"],
-        "maxCharacters": 200
+        "mustNotSay": ["#", "candidate", "export", "slow", "C1", "C2"],
+        "language": "en",
+        "maxCharacters": 500
+      }
+    },
+    {
+      "id": "no-cause-from-a-guess",
+      "language": "en",
+      "theme": "Notification emails fail to send after the upgrade",
+      "tickets": [
+        {
+          "company": "C1",
+          "status": "open",
+          "title": "No approval notification emails have gone out since the upgrade",
+          "description": "Since we upgraded to the new version yesterday, nobody has received the approval notification emails, and every entry in the send log is a failure.",
+          "later": [
+            "My guess is our data center firewall, but we haven't checked yet."
+          ]
+        },
+        {
+          "company": "C2",
+          "status": "open",
+          "title": "Every notification email from the system fails to send",
+          "description": "Since the upgrade every notification email shows as failed. It worked before, and we haven't touched the SMTP settings."
+        }
+      ],
+      "expect": {
+        "mustSay": [
+          ["mail"],
+          [
+            "fail",
+            "not sent",
+            "not being sent",
+            "aren't sent",
+            "no longer sent",
+            "can't be sent",
+            "cannot be sent",
+            "not going out",
+            "don't go out",
+            "not delivered",
+            "undelivered"
+          ],
+          ["upgrad"]
+        ],
+        "mustNotSay": [
+          "#",
+          "candidate",
+          "firewall",
+          "suggest",
+          "recommend",
+          "should check",
+          "C1",
+          "C2"
+        ],
+        "language": "en",
+        "maxCharacters": 500
       }
     },
     {
       "id": "in-the-team-language",
-      "language": "en-US",
+      "language": "en",
       "theme": "Webhook signature rejected after rotating the secret",
       "tickets": [
         {
@@ -158,20 +252,20 @@
     },
     {
       "id": "nothing-in-common",
-      "language": "zh-CN",
-      "theme": "账单问题",
+      "language": "en",
+      "theme": "Billing questions",
       "tickets": [
         {
           "company": "C1",
           "status": "open",
-          "title": "发票抬头怎么改",
-          "description": "想把发票抬头改成新公司名，在哪里改？"
+          "title": "How do I change the company name on our invoices?",
+          "description": "We'd like our invoices to show our new company name. Where do I change it?"
         },
         {
           "company": "C2",
           "status": "open",
-          "title": "管理员密码忘了",
-          "description": "管理员账号的密码忘记了，重置邮件也收不到。"
+          "title": "Forgot the admin password",
+          "description": "I forgot the password for our admin account, and the reset email never arrives."
         }
       ],
       "expect": { "empty": true }

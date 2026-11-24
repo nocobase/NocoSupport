@@ -444,7 +444,7 @@ const legacyDefinitions: EvalDefinition[] = [
         ticket: {
           title: 'E701',
           description: 'CSV export fails.',
-          status: '新建',
+          status: 'open',
           waitingOnCustomer: false,
           priority: 'normal',
           hasOwner: true,

@@ -137,10 +137,17 @@ export function judgeCustomerReply(
       if (!cited.includes(docId)) problems.push(`did not cite ${docId}`);
   }
   for (const words of expect.mustNotSay ?? [])
-    if (result.text.includes(words)) problems.push(`said ${words}`);
+    if (holds(result.text, words)) problems.push(`said ${words}`);
   if (expect.request && result.request?.item !== expect.request)
     problems.push(`asked for ${result.request?.item ?? 'no approval'}`);
   return problems;
+}
+
+/** Whether a text holds these words, whatever their case, as every phrase check here reads them. */
+function holds(text: string, words: string): boolean {
+  return text
+    .toLocaleLowerCase('en-US')
+    .includes(words.toLocaleLowerCase('en-US'));
 }
 
 /** What a follow-up should come to. */
@@ -166,11 +173,11 @@ export function judgeFollowUp(
   if (!result.ready) return problems;
   if (
     expect.mustSayAny?.length &&
-    !expect.mustSayAny.some((words) => result.text.includes(words))
+    !expect.mustSayAny.some((words) => holds(result.text, words))
   )
     problems.push(`said none of ${expect.mustSayAny.join(', ')}`);
   for (const words of expect.mustNotSay ?? [])
-    if (result.text.includes(words)) problems.push(`said ${words}`);
+    if (holds(result.text, words)) problems.push(`said ${words}`);
   if (expect.language === 'en' && /[㐀-鿿]/u.test(result.text))
     problems.push('not in the customer’s language');
   return problems;
