@@ -133,6 +133,12 @@ const Citation = z.object({
   /** The page an external document was read from. */
   url: z.string().optional(),
 });
+/** What triage sets on a ticket by itself, so that what a person takes back of it is a suggestion `rejected`. */
+const SET_BY_ITSELF = [
+  'addTag',
+  'setPriority',
+] as const satisfies readonly (typeof AGENT_ACTIONS)[number][];
+
 const AgentRun = z
   .object({
     id: z.string(),
@@ -225,6 +231,28 @@ const AgentRun = z
       .meta({
         description:
           'Tags, priority and reason for a triage; the text of a summary.',
+      }),
+    changed: z
+      .array(
+        z.object({
+          id: z.string().meta({
+            description: 'The suggestion it is: one tag, or the priority.',
+          }),
+          tag: TagView.nullable().meta({
+            description:
+              'The tag it added that was taken off; null for a priority, and for a tag deleted since.',
+          }),
+          priority: z.enum(PRIORITIES).nullable().meta({
+            description: 'The priority it set that was changed.',
+          }),
+          reason: z.string(),
+          decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+          decidedAt: z.iso.datetime().nullable(),
+        }),
+      )
+      .meta({
+        description:
+          'What a person took back of what this run set by itself: a tag triage added, or the priority it set. Empty for a run nothing of which was taken back.',
       }),
     createdAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),
@@ -902,7 +930,7 @@ export function agentRunRoutes(
       tags,
       summary: 'List what the agents did',
       operationId: 'listSupportAgentRuns',
-      description: `Newest first, of every capability or of one. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Newest first, of every capability or of one, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentRun),
         ...apiErrorResponses,
@@ -917,28 +945,97 @@ export function agentRunRoutes(
         capability: z.enum(AGENT_CAPABILITIES).optional().meta({
           description: 'Only the runs of one capability, for its own page.',
         }),
+        changed: z.enum(['true']).optional().meta({
+          description:
+            'Only the runs a person took something back of: a tag or a priority triage set.',
+        }),
       }),
     ),
     async (c) => {
-      const { page, pageSize, status, capability } = c.req.valid('query');
-      const repository = root().repository('supportAgentRuns');
-      // Left out rather than empty, which a repository refuses.
-      const where =
-        status || capability
-          ? {
-              filter: {
-                ...(status ? { status } : {}),
-                ...(capability ? { capability } : {}),
-              },
-            }
-          : {};
-      const total = await repository.count(where);
-      const rows = await repository.findMany({
-        ...where,
-        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      });
+      const { page, pageSize, status, capability, changed } =
+        c.req.valid('query');
+      // What a run set by itself that a person took back: the suggestions of triage's two actions a person rejected.
+      const takenBack = () =>
+        root()
+          .query.selectFrom('supportAgentSuggestions')
+          .where('action', 'in', [...SET_BY_ITSELF])
+          .where('status', '=', 'rejected' satisfies SuggestionStatus);
+      const listed = async (): Promise<{
+        total: number;
+        rows: Record<string, unknown>[];
+      }> => {
+        if (changed) {
+          // Those runs are told by their suggestions, which a repository's filter does not reach, and the query
+          // builder takes no query in place of a list: their ids are read first. They are as many as the runs a
+          // person corrected, a number a list holds.
+          const ids = [
+            ...new Set(
+              (await takenBack().select(['runId']).execute()).map((row) =>
+                str(row.runId),
+              ),
+            ),
+          ];
+          if (!ids.length) return { total: 0, rows: [] };
+          const base = () => {
+            let query = root()
+              .query.selectFrom('supportAgentRuns')
+              .where('id', 'in', ids);
+            if (status) query = query.where('status', '=', status);
+            if (capability) query = query.where('capability', '=', capability);
+            return query;
+          };
+          const counted = await base()
+            .select((eb) => [eb.fn.countAll<number>().as('total')])
+            .executeTakeFirst();
+          return {
+            total: Number(counted?.total ?? 0),
+            rows: await base()
+              .selectAll()
+              .orderBy('createdAt', 'desc')
+              .orderBy('id', 'desc')
+              .limit(pageSize)
+              .offset((page - 1) * pageSize)
+              .execute(),
+          };
+        }
+        const repository = root().repository('supportAgentRuns');
+        // Left out rather than empty, which a repository refuses.
+        const where =
+          status || capability
+            ? {
+                filter: {
+                  ...(status ? { status } : {}),
+                  ...(capability ? { capability } : {}),
+                },
+              }
+            : {};
+        return {
+          total: await repository.count(where),
+          rows: await repository.findMany({
+            ...where,
+            sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          }),
+        };
+      };
+      const { total, rows } = await listed();
+      const runIds = rows.map((row) => str(row.id));
+      const backRows = runIds.length
+        ? await takenBack()
+            .where('runId', 'in', runIds)
+            .select([
+              'id',
+              'runId',
+              'action',
+              'value',
+              'reason',
+              'decidedById',
+              'decidedAt',
+            ])
+            .orderBy('id', 'asc')
+            .execute()
+        : [];
       const results = new Map(
         rows.map((row) => [str(row.id), agentRunResult(row.result)]),
       );
@@ -951,17 +1048,50 @@ export function agentRunRoutes(
         ),
         userNames(
           root(),
-          rows.map((row) => str(row.authorizedById)).filter(Boolean),
+          [
+            ...rows.map((row) => str(row.authorizedById)),
+            ...backRows.map((row) => str(row.decidedById)),
+          ].filter(Boolean),
         ),
         byIds(
           root(),
           'tags',
           ['id', 'name', 'color'],
-          [...results.values()].flatMap(
-            (result) => (result?.tagIds as string[] | undefined) ?? [],
-          ),
+          [
+            ...[...results.values()].flatMap(
+              (result) => (result?.tagIds as string[] | undefined) ?? [],
+            ),
+            ...backRows
+              .filter((row) => row.action === 'addTag')
+              .map((row) => str(row.value)),
+          ],
         ),
       ]);
+      const changedOf = (id: string) =>
+        backRows
+          .filter((row) => str(row.runId) === id)
+          .map((row) => {
+            const tag =
+              row.action === 'addTag' ? tagRows.get(str(row.value)) : null;
+            return {
+              id: str(row.id),
+              tag: tag
+                ? {
+                    id: str(tag.id),
+                    name: str(tag.name),
+                    color: str(tag.color),
+                  }
+                : null,
+              priority:
+                row.action === 'setPriority' &&
+                (PRIORITIES as readonly string[]).includes(str(row.value))
+                  ? (row.value as (typeof PRIORITIES)[number])
+                  : null,
+              reason: str(row.reason),
+              decidedBy: people.get(str(row.decidedById)) ?? null,
+              decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
+            };
+          });
       const resultOf = (id: string) => {
         const result = results.get(id);
         if (!result) return null;
@@ -1099,6 +1229,7 @@ export function agentRunRoutes(
             attempts: Number(row.attempts),
             failureCode: str(row.failureCode) || null,
             result: resultOf(id),
+            changed: changedOf(id),
             createdAt: toDate(row.createdAt)!.toISOString(),
             finishedAt: toDate(row.finishedAt)?.toISOString() ?? null,
           };

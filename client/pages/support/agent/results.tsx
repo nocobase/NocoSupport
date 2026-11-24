@@ -2,14 +2,8 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import {
-  CircleHelpIcon,
-  HistoryIcon,
-  LayersIcon,
-  PencilLineIcon,
-  RefreshCwIcon,
-} from 'lucide-react';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { CircleHelpIcon, HistoryIcon, LayersIcon } from 'lucide-react';
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import {
   Link,
   useParams,
@@ -17,6 +11,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { BackButton } from '#components/back-button';
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -41,7 +36,8 @@ import {
   RESULT_CAPABILITIES,
   type ResultCapability,
 } from './results-types.js';
-import { AgentRunsTable } from './runs.js';
+import { type AgentRun, AgentRunsTable } from './runs.js';
+import { settingsPage } from '../settings-layout.js';
 
 interface TicketRef {
   readonly id: string;
@@ -110,20 +106,20 @@ interface Page<T> {
 /** The tabs of each capability's page, the first shown when none is asked for. */
 const TABS = {
   similar: ['groups', 'doubted', 'runs'],
-  triage: ['changed', 'runs'],
+  // One list: what a person changed is said on the run that set it, so it has no tab of its own.
+  triage: ['runs'],
 } as const satisfies Record<ResultCapability, readonly string[]>;
 
 /** Each tab's mark, beside its name as the application's other views carry one. */
 const TAB_ICONS = {
   groups: LayersIcon,
   doubted: CircleHelpIcon,
-  changed: PencilLineIcon,
   runs: HistoryIcon,
 } as const;
 
 /**
  * The tabs that say how many records they hold, with the list each counts: the groups, and what the look was not sure
- * of. The runs and what people changed are read by their rows, not by how many there are.
+ * of. The runs are read by their rows, not by how many there are.
  */
 const TAB_COUNTS: Partial<Record<keyof typeof TAB_ICONS, string>> = {
   groups: 'supportAgentGroups',
@@ -543,56 +539,104 @@ function Doubted(): ReactElement {
   );
 }
 
-/** What triage set that a person took back. */
-function Changed(): ReactElement {
+/**
+ * Triage's runs, each saying what a person took back of what it set: the tag or the priority, who changed it and
+ * when, with the way to how the run went. The reason triage gave is in what came of the run, beside it. Narrowed
+ * to the runs something was taken back of, it is where triage was wrong, which is what its rules are adjusted by.
+ */
+function TriageRuns(): ReactElement {
   const { t } = useTranslation();
-  const columns: ColumnDef<AnswerRow>[] = [
+  const [search] = useSearchParams();
+  const onlyChanged = search.get('changed') === '1';
+  const columns: ColumnDef<AgentRun>[] = [
     {
-      id: 'ticket',
-      header: t('agentRuns.ticket'),
-      cell: ({ row }) => (
-        <div className='flex min-w-56 flex-col gap-1 whitespace-normal'>
-          <TicketLink ticket={row.original.ticket} />
-          <ProcessLink
-            ticket={row.original.ticket}
-            runId={row.original.runId}
-          />
-        </div>
-      ),
-    },
-    {
-      id: 'set',
-      header: t('agentResults.set'),
+      id: 'changed',
+      header: t('agentResults.changed'),
       cell: ({ row }) =>
-        row.original.priority ? (
-          <PriorityBadge priority={row.original.priority} />
-        ) : row.original.tag ? (
-          <TagBadge tag={row.original.tag} />
+        row.original.changed.length ? (
+          <div
+            data-run-changed={row.original.id}
+            className='flex min-w-40 flex-col items-start gap-1.5'
+          >
+            {row.original.changed.map((one) => (
+              <div
+                key={one.id}
+                className='flex flex-wrap items-center gap-x-2 gap-y-0.5'
+              >
+                {one.priority ? (
+                  <PriorityBadge priority={one.priority} />
+                ) : one.tag ? (
+                  <TagBadge tag={one.tag} />
+                ) : (
+                  <span className='text-muted-foreground'>
+                    {t('agentResults.tagGone')}
+                  </span>
+                )}
+                <ChangedBy by={one.decidedBy} at={one.decidedAt} />
+              </div>
+            ))}
+            <ProcessLink ticket={row.original.ticket} runId={row.original.id} />
+          </div>
         ) : (
-          <span className='text-muted-foreground'>
-            {t('agentResults.tagGone')}
-          </span>
+          <span className='text-muted-foreground'>—</span>
         ),
-    },
-    {
-      id: 'reason',
-      header: t('agentResults.reason'),
-      cell: ({ row }) => <Reason>{row.original.reason}</Reason>,
-    },
-    {
-      id: 'answered',
-      header: t('agentResults.changedBy'),
-      cell: ({ row }) => (
-        <Answered by={row.original.decidedBy} at={row.original.decidedAt} />
-      ),
     },
   ];
   return (
-    <PagedTable
-      path='supportAgentAnswers?action=addTag,setPriority&status=rejected'
-      columns={columns}
-      empty={t('agentResults.empty.changed')}
+    <AgentRunsTable
+      // Another list, from its first page.
+      key={String(onlyChanged)}
+      capability='triage'
+      changedOnly={onlyChanged}
+      extraColumns={columns}
+      empty={onlyChanged ? t('agentResults.empty.changed') : undefined}
     />
+  );
+}
+
+/** Who changed what triage set, and when, on one line beside what was changed. */
+function ChangedBy({
+  by,
+  at,
+}: {
+  readonly by: { readonly name: string } | null;
+  readonly at: string | null;
+}): ReactElement | null {
+  const format = useTicketFormat();
+  if (!at) return null;
+  return (
+    <span className='text-xs whitespace-nowrap text-muted-foreground'>
+      {by?.name ?? '—'} · {format.dateTime(at)}
+    </span>
+  );
+}
+
+/**
+ * Narrows triage's runs to those a person took something back of. Kept in the address, and set on the line the tabs
+ * of another capability's page stand on.
+ */
+function ChangedSwitch(): ReactElement {
+  const { t } = useTranslation();
+  const [search, setSearch] = useSearchParams();
+  return (
+    <label className='flex shrink-0 items-center gap-2 text-sm'>
+      <Switch
+        size='sm'
+        checked={search.get('changed') === '1'}
+        onCheckedChange={(next: boolean) =>
+          setSearch(
+            (now) => {
+              const then = new URLSearchParams(now);
+              if (next) then.set('changed', '1');
+              else then.delete('changed');
+              return then;
+            },
+            { replace: true },
+          )
+        }
+      />
+      {t('agentResults.onlyChanged')}
+    </label>
   );
 }
 
@@ -622,10 +666,24 @@ export default function AgentResultsPage(): ReactElement {
   const [search] = useSearchParams();
   const [reloadKey, setReloadKey] = useState(0);
   const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
+  // Everything is read again when the page is come back to, in place of a button to press: what it lists changes
+  // as tickets come in and people answer, elsewhere.
+  const { reload: reloadStats } = stats;
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      reloadStats();
+      setReloadKey((key) => key + 1);
+    };
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [reloadStats]);
   if (!capability)
     return (
       <RouteChildPage>
-        <PageContainer>
+        <PageContainer className={settingsPage}>
           <PageHeader title={title} />
           <p className='text-sm text-muted-foreground'>
             {t('agentResults.unknown')}
@@ -642,23 +700,13 @@ export default function AgentResultsPage(): ReactElement {
   });
   return (
     <RouteChildPage>
-      <PageContainer>
+      <PageContainer className={settingsPage}>
         <PageHeader
           title={title}
           description={t(`agentResults.capabilities.${capability}.description`)}
           wideDescription
-          actions={
-            <Button
-              variant='outline'
-              onClick={() => {
-                stats.reload();
-                setReloadKey((key) => key + 1);
-              }}
-            >
-              <RefreshCwIcon data-icon='inline-start' />
-              {t('agentRuns.refresh')}
-            </Button>
-          }
+          // Back to where it was opened from, Agent settings as a rule: the page is reached from a card there.
+          back={<BackButton />}
         />
         <div className='flex flex-col gap-6'>
           {stats.error ? (
@@ -691,40 +739,44 @@ export default function AgentResultsPage(): ReactElement {
               so a tab is what Back returns to. What narrows the tab's list stands at the end of their line, and
               wraps under them when there is no room. */}
           <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-            <nav aria-label={title} className='flex flex-wrap gap-1'>
-              {tabs.map((one) => {
-                const Icon = TAB_ICONS[one];
-                const counted = TAB_COUNTS[one];
-                const params = new URLSearchParams(search);
-                params.set('tab', one);
-                return (
-                  <Link
-                    key={one}
-                    replace
-                    aria-current={one === tab ? 'page' : undefined}
-                    className={tabLinkClassName('default', 'gap-2')}
-                    to={{ search: params.toString() }}
-                  >
-                    <Icon aria-hidden='true' className='size-4 shrink-0' />
-                    {t(`agentResults.tabs.${one}`)}
-                    {/* Counted again when the page is refreshed, as the lists are. */}
-                    {counted ? (
-                      <TabCount key={reloadKey} path={counted} />
-                    ) : null}
-                  </Link>
-                );
-              })}
-            </nav>
+            {/* A page of one list has no tabs to choose between: its line holds what narrows the list alone. */}
+            {tabs.length > 1 ? (
+              <nav aria-label={title} className='flex flex-wrap gap-1'>
+                {tabs.map((one) => {
+                  const Icon = TAB_ICONS[one];
+                  const counted = TAB_COUNTS[one];
+                  const params = new URLSearchParams(search);
+                  params.set('tab', one);
+                  return (
+                    <Link
+                      key={one}
+                      replace
+                      aria-current={one === tab ? 'page' : undefined}
+                      className={tabLinkClassName('default', 'gap-2')}
+                      to={{ search: params.toString() }}
+                    >
+                      <Icon aria-hidden='true' className='size-4 shrink-0' />
+                      {t(`agentResults.tabs.${one}`)}
+                      {/* Counted again when the page is come back to, as the lists are. */}
+                      {counted ? (
+                        <TabCount key={reloadKey} path={counted} />
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </nav>
+            ) : null}
             {tab === 'groups' ? <TakenOutSwitch /> : null}
+            {capability === 'triage' ? <ChangedSwitch /> : null}
           </div>
-          {/* Another key asks each list again when the page is refreshed. */}
+          {/* Another key asks each list again when the page is come back to. */}
           <div key={`${tab}:${reloadKey}`}>
             {tab === 'groups' ? (
               <Groups />
             ) : tab === 'doubted' ? (
               <Doubted />
-            ) : tab === 'changed' ? (
-              <Changed />
+            ) : capability === 'triage' ? (
+              <TriageRuns />
             ) : (
               <AgentRunsTable capability={RUNS[capability]} />
             )}

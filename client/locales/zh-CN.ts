@@ -1609,6 +1609,9 @@ const zhCN: AppResource = {
     changedBy: '改掉的人',
     set: '分诊设置的',
     onlyTakenOut: '只看有工单被移出的',
+    // Triage's runs: the column of what a person took back, and the switch that keeps only those runs.
+    changed: '被改掉的',
+    onlyChanged: '只看被改掉的',
     tagGone: '标签已删除',
     states: {
       person: '由 {{name}} 确认归入',
@@ -1622,7 +1625,6 @@ const zhCN: AppResource = {
     tabs: {
       groups: '同类组',
       doubted: '可能相关',
-      changed: '被改掉的',
       runs: '运行记录',
     },
     empty: {
@@ -1651,7 +1653,7 @@ const zhCN: AppResource = {
     empty: '还没有运行记录。开启 Agent 后，新工单会出现在这里。',
     refresh: '刷新',
     ticket: '工单',
-    capability: '工作',
+    capability: '能力',
     status: '状态',
     result: '结果',
     authorizedBy: '授权人',
@@ -1681,22 +1683,25 @@ const zhCN: AppResource = {
     },
     noTags: '没有合适的标签',
     skillVersion: '技能第 {{version}} 版',
+    // The column's name on one capability's own page, where every run is that capability's.
+    skillVersionColumn: '技能版本',
     skillShipped: '技能（随系统发布）',
     capabilities: {
-      triage: '分诊',
+      // A capability with a card in Agent settings is named as its card is; the rest are parts of one.
+      triage: '工单分诊',
       summary: '摘要',
       draft: '起草回复',
       reply: '回复客户',
-      followUp: '跟进',
+      followUp: '任务完成后起草跟进',
       grouping: '找同类工单',
       groupBrief: '同类分组描述',
-      review: '质检',
+      review: '回复质检',
       insight: '每周洞察',
-      nextStep: '现状和下一步',
-      translate: '翻译',
+      nextStep: '工单现状和下一步',
+      translate: '多语言翻译',
       translateReply: '回复翻译',
       translateAck: '确认邮件翻译',
-      investigation: '调查',
+      investigation: '调查工单',
     },
     statuses: {
       queued: '排队中',

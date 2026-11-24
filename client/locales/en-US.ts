@@ -1700,6 +1700,9 @@ const enUS = {
     changedBy: 'Changed by',
     set: 'Set by triage',
     onlyTakenOut: 'Only groups a ticket was taken out of',
+    // Triage's runs: the column of what a person took back, and the switch that keeps only those runs.
+    changed: 'Changed by a person',
+    onlyChanged: 'Only runs a person changed',
     tagGone: 'Tag deleted',
     states: {
       person: 'put in by {{name}}',
@@ -1713,7 +1716,6 @@ const enUS = {
     tabs: {
       groups: 'Groups',
       doubted: 'Possibly related',
-      changed: 'Changed by a person',
       runs: 'Runs',
     },
     empty: {
@@ -1743,7 +1745,7 @@ const enUS = {
     empty: 'No runs yet. Once the agent is on, new tickets appear here.',
     refresh: 'Refresh',
     ticket: 'Ticket',
-    capability: 'Work',
+    capability: 'Capability',
     status: 'Status',
     result: 'Result',
     authorizedBy: 'Authorized by',
@@ -1773,22 +1775,25 @@ const enUS = {
     },
     noTags: 'No tag fits',
     skillVersion: 'Skill version {{version}}',
+    // The column's name on one capability's own page, where every run is that capability's.
+    skillVersionColumn: 'Skill version',
     skillShipped: 'Skill as shipped',
     capabilities: {
-      triage: 'Triage',
+      // A capability with a card in Agent settings is named as its card is; the rest are parts of one.
+      triage: 'Ticket triage',
       summary: 'Summary',
-      draft: 'Reply draft',
+      draft: 'Draft a reply',
       reply: 'Reply to the customer',
-      followUp: 'Follow-up',
-      grouping: 'Grouping',
+      followUp: 'Draft a follow-up when a task is done',
+      grouping: 'Find the same problem in other tickets',
       groupBrief: 'Group description',
-      review: 'Review',
-      insight: 'Weekly insight',
-      nextStep: 'Status and next step',
+      review: 'Review replies',
+      insight: 'Weekly insights',
+      nextStep: 'Status and next steps',
       translate: 'Translation',
       translateReply: 'Reply translation',
       translateAck: 'Acknowledgement translation',
-      investigation: 'Investigation',
+      investigation: 'Investigate tickets',
     },
     statuses: {
       queued: 'Queued',

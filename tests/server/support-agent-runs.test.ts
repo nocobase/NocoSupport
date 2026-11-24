@@ -3795,6 +3795,58 @@ test("triage sets the tags and priority itself, on the timeline as the agent's, 
     .body.data;
   expect(again).toHaveLength(2);
   expect(again.at(-1)).toMatchObject({ applied: false, suggestions: [] });
+
+  // The runs list says of each run what a person took back of what it set, with who did: the first triage's tag
+  // and priority, and nothing of the second, which set nothing.
+  const ofTicket = (runs: Body[]) =>
+    runs.filter((run) => run.ticket?.id === ticketId);
+  const listed = ofTicket(
+    (
+      await send(
+        lead,
+        'GET',
+        '/supportAgentRuns?capability=triage&pageSize=100',
+      )
+    ).body.data,
+  );
+  expect(listed).toHaveLength(2);
+  expect(listed.find((run) => run.id === first.id)!.changed).toEqual([
+    {
+      id: expect.any(String),
+      tag: { id: tag.id, name: tag.name, color: 'red' },
+      priority: null,
+      reason: expect.any(String),
+      decidedBy: { id: agent.user.id, name: expect.any(String) },
+      decidedAt: expect.any(String),
+    },
+    {
+      id: expect.any(String),
+      tag: null,
+      priority: 'high',
+      reason: expect.any(String),
+      decidedBy: { id: agent.user.id, name: expect.any(String) },
+      decidedAt: expect.any(String),
+    },
+  ]);
+  expect(listed.find((run) => run.id !== first.id)!.changed).toEqual([]);
+  // Narrowed to the runs something was taken back of, it answers the first alone, and counts only those.
+  const narrowed = (
+    await send(
+      lead,
+      'GET',
+      '/supportAgentRuns?capability=triage&changed=true&pageSize=100',
+    )
+  ).body;
+  expect(ofTicket(narrowed.data).map((run) => run.id)).toEqual([first.id]);
+  expect(narrowed.meta.total).toBe(narrowed.data.length);
+  expect(narrowed.data.every((run: Body) => run.changed.length > 0)).toBe(true);
+  // It is read as the list is: not by someone without the Agent settings.
+  expect(
+    (await send(agent, 'GET', '/supportAgentRuns?changed=true')).status,
+  ).toBe(403);
+  expect(
+    (await send(lead, 'GET', '/supportAgentRuns?changed=yes')).status,
+  ).toBe(400);
 });
 
 test("triage reads a priority somebody chose and keeps to it whatever the model says: a customer's impact only raised, a priority a colleague raised left alone", async ({

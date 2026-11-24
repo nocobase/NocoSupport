@@ -22,7 +22,7 @@ import { useLanguageName } from '../languages.js';
 type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
 
 /** One run as `GET /supportAgentRuns` answers it. */
-interface AgentRun {
+export interface AgentRun {
   readonly id: string;
   readonly capability:
     | 'triage'
@@ -89,6 +89,19 @@ interface AgentRun {
     readonly language?: string | null;
     readonly requested?: string | null;
   } | null;
+  /** What a person took back of what the run set by itself: a tag triage added, or the priority it set. */
+  readonly changed: readonly {
+    readonly id: string;
+    readonly tag: {
+      readonly id: string;
+      readonly name: string;
+      readonly color: TagRef['color'];
+    } | null;
+    readonly priority: Priority | null;
+    readonly reason: string;
+    readonly decidedBy: { readonly name: string } | null;
+    readonly decidedAt: string | null;
+  }[];
   readonly createdAt: string;
 }
 
@@ -229,13 +242,21 @@ function Outcome({ run }: { readonly run: AgentRun }): ReactElement | null {
 }
 
 /**
- * What the agents did, newest first: all of it on the runs page, or one capability's on that capability's own page.
- * The page around it asks again by giving it another `key`.
+ * What the agents did, newest first: all of it on the runs page, or one capability's on that capability's own page,
+ * which may narrow it to the runs a person took something back of (`changedOnly`) and add columns of its own after
+ * what came of a run (`extraColumns`). The page around it asks again by giving it another `key`.
  */
 export function AgentRunsTable({
   capability,
+  changedOnly = false,
+  extraColumns = [],
+  empty,
 }: {
   readonly capability?: AgentRun['capability'];
+  readonly changedOnly?: boolean;
+  readonly extraColumns?: ColumnDef<AgentRun>[];
+  /** What an empty list says, where it is not the runs page's own words. */
+  readonly empty?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -243,7 +264,7 @@ export function AgentRunsTable({
   const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
     `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}${
       capability ? `&capability=${capability}` : ''
-    }`,
+    }${changedOnly ? '&changed=true' : ''}`,
   );
   const columns: ColumnDef<AgentRun>[] = [
     {
@@ -276,8 +297,10 @@ export function AgentRunsTable({
             </span>
           );
         return (
+          // A title wraps within the column, where a long one on a line of its own took the table's room from what
+          // came of the run.
           <Link
-            className='font-medium hover:text-primary'
+            className='block max-w-64 min-w-40 font-medium whitespace-normal hover:text-primary'
             to={`/tickets/everything/${ticket.id}`}
           >
             {/* The number set back, as the lists of tickets draw it: the title is what is read. */}
@@ -291,21 +314,34 @@ export function AgentRunsTable({
     },
     {
       id: 'capability',
-      header: t('agentRuns.capability'),
+      // On one capability's own page every run is that capability's, so the column is what differs between them:
+      // the version of its skill a run worked by.
+      header: capability
+        ? t('agentRuns.skillVersionColumn')
+        : t('agentRuns.capability'),
       cell: ({ row }) => {
         const version = row.original.skillVersion;
+        // A library version, or the method as shipped.
+        const followed = version
+          ? /^v\d+$/u.test(version)
+            ? capability
+              ? version
+              : t('agentRuns.skillVersion', { version: version.slice(1) })
+            : t('agentRuns.skillShipped')
+          : null;
+        if (capability)
+          return followed ? (
+            <span className='tabular-nums'>{followed}</span>
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          );
         return (
           <div className='flex flex-col'>
             <span>
               {t(`agentRuns.capabilities.${row.original.capability}`)}
             </span>
-            {version ? (
-              // Which version of its skill it worked by: a library version, or the method as shipped.
-              <span className='text-xs text-muted-foreground'>
-                {/^v\d+$/u.test(version)
-                  ? t('agentRuns.skillVersion', { version: version.slice(1) })
-                  : t('agentRuns.skillShipped')}
-              </span>
+            {followed ? (
+              <span className='text-xs text-muted-foreground'>{followed}</span>
             ) : null}
           </div>
         );
@@ -325,6 +361,7 @@ export function AgentRunsTable({
       header: t('agentRuns.result'),
       cell: ({ row }) => <Outcome run={row.original} />,
     },
+    ...extraColumns,
     {
       id: 'authorizedBy',
       header: t('agentRuns.authorizedBy'),
@@ -349,7 +386,7 @@ export function AgentRunsTable({
       paginationState={pagination}
       onPaginationChange={setPagination}
       pageSizeOptions={[20, 50, 100]}
-      emptyMessage={t('agentRuns.empty')}
+      emptyMessage={empty ?? t('agentRuns.empty')}
       // No run is selected for anything: the pager says nothing of a selection.
       showSelectedCount={false}
     />

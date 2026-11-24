@@ -143,8 +143,45 @@ const run = {
   skillVersion: 'v9',
   failureCode: null,
   result: { groups: [], proposed: 0, doubted: 1, left: true },
+  changed: [],
   createdAt: '2026-11-23T08:00:00.000Z',
 };
+
+/** Two runs of triage: one a person took a tag and the priority back of, one left as it was set. */
+const triageRuns = [
+  {
+    ...run,
+    id: 'run-4',
+    capability: 'triage',
+    ticket: { id: 't-4', number: 4, title: 'Invoice total is wrong' },
+    result: { tags: [], priority: 'urgent', reason: 'Mentions an invoice.' },
+    changed: [
+      {
+        id: 's-4',
+        tag: { id: 'tag-1', name: 'Billing', color: 'blue' },
+        priority: null,
+        reason: 'Mentions an invoice.',
+        decidedBy: person,
+        decidedAt: '2026-11-22T10:00:00.000Z',
+      },
+      {
+        id: 's-5',
+        tag: null,
+        priority: 'urgent',
+        reason: 'Says production is down.',
+        decidedBy: person,
+        decidedAt: '2026-11-22T11:00:00.000Z',
+      },
+    ],
+  },
+  {
+    ...run,
+    id: 'run-5',
+    capability: 'triage',
+    ticket: { id: 't-5', number: 5, title: 'Cannot export' },
+    result: { tags: [], priority: 'normal', reason: 'A how-to question.' },
+  },
+];
 
 /** The page's reads, each list by its own query. */
 function resultsApi() {
@@ -162,11 +199,19 @@ function resultsApi() {
           : groups;
       return { data: shown, meta: { total: shown.length } };
     }
-    if (path === 'supportAgentRuns')
-      return {
-        data: [{ ...run, capability: query.capability }],
-        meta: { total: 1 },
-      };
+    if (path === 'supportAgentRuns') {
+      if (query.capability !== 'triage')
+        return {
+          data: [{ ...run, capability: query.capability }],
+          meta: { total: 1 },
+        };
+      // Only the runs something was taken back of, when asked for those.
+      const shown =
+        query.changed === 'true'
+          ? triageRuns.filter((one) => one.changed.length)
+          : triageRuns;
+      return { data: shown, meta: { total: shown.length } };
+    }
     if (path === 'supportAgentAnswers') {
       const action = query.action;
       if (action === 'maybeSame')
@@ -187,29 +232,7 @@ function resultsApi() {
           ],
           meta: { total: 2 },
         };
-      return {
-        data: [
-          answer({
-            id: 's-4',
-            action: 'addTag',
-            status: 'rejected',
-            tag: { id: 'tag-1', name: 'Billing', color: 'blue' },
-            reason: 'Mentions an invoice.',
-            decidedBy: person,
-            decidedAt: '2026-11-22T10:00:00.000Z',
-          }),
-          answer({
-            id: 's-5',
-            action: 'setPriority',
-            status: 'rejected',
-            priority: 'urgent',
-            reason: 'Says production is down.',
-            decidedBy: person,
-            decidedAt: '2026-11-22T11:00:00.000Z',
-          }),
-        ],
-        meta: { total: 2 },
-      };
+      throw new Error(`Unexpected answers: ${action}`);
     }
     throw new Error(`Unexpected call: ${call.path}`);
   });
@@ -390,9 +413,10 @@ it('takes the look for the same problem apart: its figures, its groups with who 
   expect(asked(api, 'supportAgentRuns', { capability: 'grouping' })).toBe(true);
 });
 
-it('takes triage apart: how much of what it set stayed, what a person changed, and its runs; a tab asked for by the address opens on it', async () => {
+it('takes triage apart in one list: how much of what it set stayed, and its runs, each with what a person changed of it, narrowed to those by a switch kept in the address', async () => {
   const api = resultsApi();
   render(api, '/agent-settings/results/triage');
+  const user = userEvent.setup();
   expect(
     await screen.findByRole('heading', {
       name: copy.capabilities.triage.title,
@@ -401,32 +425,74 @@ it('takes triage apart: how much of what it set stayed, what a person changed, a
   expect(
     await screen.findByText('75% kept · 4 set, 3 kept, 1 changed by a person'),
   ).toBeTruthy();
-  // What triage set and a person took back: the tag or the priority, why it was set, and who changed it.
-  expect(await screen.findByText('Billing')).toBeTruthy();
-  expect(screen.getByText('Mentions an invoice.')).toBeTruthy();
-  expect(screen.getByText('Says production is down.')).toBeTruthy();
-  expect(screen.getAllByText(person.name).length).toBe(2);
+  // No button to read again: the page reads again when it is come back to. (Its way back beside the title needs
+  // the application's routes to know where back is, which this harness does not mount.)
   expect(
-    asked(api, 'supportAgentAnswers', {
-      action: 'addTag,setPriority',
-      status: 'rejected',
-    }),
-  ).toBe(true);
-  expect(
-    screen.queryByRole('link', {
-      name: new RegExp(`^${copy.tabs.groups}`, 'u'),
-    }),
+    screen.queryByRole('button', { name: enUS.agentRuns.refresh }),
   ).toBeNull();
+  // One list, with no tabs to choose between: every run of triage, changed or not.
+  expect(screen.queryByRole('link', { name: copy.tabs.runs })).toBeNull();
+  expect(await screen.findByText('Invoice total is wrong')).toBeTruthy();
+  expect(screen.getByText('Cannot export')).toBeTruthy();
+  expect(asked(api, 'supportAgentRuns', { capability: 'triage' })).toBe(true);
+  expect(asked(api, 'supportAgentRuns', { changed: 'true' })).toBe(false);
+  // Every run here is triage's, so the column that names a run's capability elsewhere says what differs between
+  // them: the version of the skill each worked by.
+  expect(
+    screen.getByRole('columnheader', {
+      name: enUS.agentRuns.skillVersionColumn,
+    }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('columnheader', { name: enUS.agentRuns.capability }),
+  ).toBeNull();
+  expect(screen.getAllByText('v9').length).toBe(2);
+  expect(screen.queryByText(enUS.agentRuns.capabilities.triage)).toBeNull();
+  // What a person took back is said on the run that set it: the tag and the priority, who changed each and when,
+  // and the way to how the run went. What was set as it stayed says nothing there.
+  expect(screen.getByRole('columnheader', { name: copy.changed })).toBeTruthy();
+  const changed = document.querySelector('[data-run-changed="run-4"]');
+  if (!(changed instanceof HTMLElement)) throw new Error('run-4');
+  expect(within(changed).getByText('Billing')).toBeTruthy();
+  expect(
+    within(changed).getAllByText(new RegExp(person.name, 'u')).length,
+  ).toBe(2);
+  expect(
+    within(changed)
+      .getByRole('link', { name: copy.process })
+      .getAttribute('href'),
+  ).toContain('/tickets/everything/t-4/agent-runs/run-4');
+  expect(document.querySelector('[data-run-changed="run-5"]')).toBeNull();
+  // The list no longer reads what people changed by itself.
+  expect(asked(api, 'supportAgentAnswers')).toBe(false);
+
+  // Narrowed to the runs something was taken back of: where triage was wrong.
+  await user.click(screen.getByRole('switch', { name: copy.onlyChanged }));
+  await waitFor(() =>
+    expect(
+      asked(api, 'supportAgentRuns', { capability: 'triage', changed: 'true' }),
+    ).toBe(true),
+  );
+  await waitFor(() => expect(screen.queryByText('Cannot export')).toBeNull());
+  expect(screen.getByText('Invoice total is wrong')).toBeTruthy();
   cleanup();
 
+  // The address keeps it, so it is what a link or Back returns to.
   const direct = resultsApi();
-  render(direct, '/agent-settings/results/triage?tab=runs');
+  render(direct, '/agent-settings/results/triage?changed=1');
   await waitFor(() =>
-    expect(asked(direct, 'supportAgentRuns', { capability: 'triage' })).toBe(
-      true,
-    ),
+    expect(
+      asked(direct, 'supportAgentRuns', {
+        capability: 'triage',
+        changed: 'true',
+      }),
+    ).toBe(true),
   );
-  expect(asked(direct, 'supportAgentAnswers')).toBe(false);
+  expect(
+    (
+      await screen.findByRole('switch', { name: copy.onlyChanged })
+    ).getAttribute('aria-checked'),
+  ).toBe('true');
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {
