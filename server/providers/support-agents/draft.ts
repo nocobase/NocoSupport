@@ -28,7 +28,7 @@ import {
 } from '../../support/ai-state.js';
 import { AI_STATE_RULES, backgroundContext } from './request-system.js';
 import type { SkillLibrary } from './skills.js';
-import { conversationOf } from './summary.js';
+import { conversationOf, exchangeOf } from './summary.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
@@ -94,6 +94,7 @@ export async function draftSubject(
   ticketId: string,
   withState = false,
   skills?: SkillLibrary,
+  forCustomer = false,
 ): Promise<{
   readonly ticket: string;
   readonly sourceEntryId: string | null;
@@ -111,7 +112,9 @@ export async function draftSubject(
     .where('id', '=', ticketId)
     .executeTakeFirst();
   if (!ticket) return null;
-  const entries = await conversationOf(connection, ticketId, withState);
+  const entries = forCustomer
+    ? await exchangeOf(connection, ticketId)
+    : await conversationOf(connection, ticketId, withState);
   const aiState = withState
     ? await ticketAiStateOf(connection, ticket, entries, skills)
     : undefined;
@@ -155,6 +158,15 @@ export async function draftSubject(
     sourceEntryId: typeof last?.id === 'string' ? last.id : null,
   };
 }
+
+/**
+ * The ticket as an agent that answers its customer reads it: what the customer and the team wrote to each other, and
+ * nothing the team wrote for itself. A note may say what the customer must not hear, so it is not read at all.
+ */
+export const customerSubject = (
+  connection: DatabaseConnection,
+  ticketId: string,
+) => draftSubject(connection, ticketId, false, undefined, true);
 
 export function queryRequest(
   ticket: string,

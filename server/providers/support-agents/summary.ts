@@ -61,6 +61,26 @@ export async function conversationOf(
   return rows.reverse() as unknown as readonly ConversationEntry[];
 }
 
+/**
+ * What the customer and the team wrote to each other on a ticket, oldest first, with the latest of it: all an agent that
+ * answers the customer is given. The team's notes and what was settled elsewhere are left out here, by the query, so no
+ * rule has to keep them out of a reply.
+ */
+export async function exchangeOf(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<readonly ConversationEntry[]> {
+  const rows = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['id', 'type', 'content', 'action', 'changes'])
+    .where('ticketId', '=', ticketId)
+    .where('type', 'in', ['customerMessage', 'reply'])
+    .orderBy('id', 'desc')
+    .limit(MOST_ENTRIES)
+    .execute();
+  return rows.reverse() as unknown as readonly ConversationEntry[];
+}
+
 /** Whether a ticket has enough on it for a summary to save anyone any reading. */
 export function worthSummarizing(
   description: unknown,

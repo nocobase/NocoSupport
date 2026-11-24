@@ -50,6 +50,7 @@ import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
 import {
   asksForAPerson,
   customerReplyRequest,
+  customerSubject,
   draftRequest,
   draftSubject,
   parseCustomerReply,
@@ -932,7 +933,7 @@ export class SupportAgentService {
       ).values;
       if (mode === 'off') return null;
       const skill = await skillOf('customer-reply');
-      const subject = await draftSubject(this.root(), ticketId);
+      const subject = await customerSubject(this.root(), ticketId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
         readEntries(

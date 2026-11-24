@@ -1747,6 +1747,65 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   expect((await insightsOf(agent, ticketId)).customerReply.waiting).toBe(false);
 });
 
+test("the customer agent reads what the customer and the team wrote to each other, never the team's notes", async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'suggest');
+  const ticketId = await newTicket();
+  const written = (type: string, content: string) =>
+    send(agent, 'POST', `/tickets/${ticketId}/entries`, { type, content });
+  expect(
+    (await written('reply', '我们正在排查导出超时的原因。')).status,
+  ).toBeLessThan(300);
+  expect(
+    (await written('note', '内部结论：是我们的队列配置错了，先别告诉客户。'))
+      .status,
+  ).toBeLessThan(300);
+
+  model.requests.length = 0;
+  await customerWrites(app, ticketId, '现在有进展吗？');
+  model.script = [
+    { text: JSON.stringify({ queries: ['导出 超时'] }) },
+    {
+      text: JSON.stringify({
+        reply: '',
+        answerable: false,
+        citations: [],
+        gap: null,
+        handoff: { reason: 'noKnowledge', note: '客户在问排查进展。' },
+      }),
+    },
+  ];
+  await app.container.resolve(supportAgentsToken).drain(later(1));
+
+  const prepared = (await runsOf(app, ticketId))
+    .filter((row) => row.capability === 'reply')
+    .at(-1);
+  expect([prepared?.status, prepared?.failureCode]).toEqual([
+    'succeeded',
+    null,
+  ]);
+  // Both of its requests, the search and the writing, were given the exchange and not the note.
+  expect(model.requests.length).toBe(2);
+  for (const request of model.requests) {
+    const given = JSON.stringify(request);
+    expect(given).toContain('现在有进展吗');
+    expect(given).toContain('我们正在排查导出超时的原因');
+    expect(given).not.toContain('队列配置错了');
+  }
+  // What it read, as its process tells it, leaves the note out too.
+  const process = await send(
+    agent,
+    'GET',
+    `/tickets/${ticketId}/agentRuns/${prepared!.id}`,
+  );
+  expect(process.status).toBe(200);
+  expect(JSON.stringify(process.body.data)).not.toContain('队列配置错了');
+});
+
 test('a customer asking for a person is handed over without asking a model, and the owner is told', async ({
   app,
   testApp,
