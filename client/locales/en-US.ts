@@ -1786,7 +1786,10 @@ const enUS = {
     testMode: 'trying',
     openTickets: 'Open tickets',
     weekTickets: 'This week’s tickets',
-    groupTickets: 'A group of tickets',
+    groupTickets: 'A group no longer there',
+    // A group's description written again: that the one there still fitted, and the name it gave the group.
+    kept: 'Description still fits, kept',
+    renamed: 'Renamed “{{theme}}”',
     insight: '{{themes}} themes, {{spikes}} companies jumped',
     group_one: '{{theme}} ({{count}} ticket)',
     // The same, with the group's tickets by their numbers, for a look that recorded them.

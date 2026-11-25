@@ -62,6 +62,15 @@ export interface AgentRun {
     readonly summary?: string;
     /** A colleague's reply translated: the language it was put into. */
     readonly target?: string;
+    /** A group's description written again: the group as it stands, null once it is gone. */
+    readonly group?: {
+      readonly theme: string;
+      readonly tickets: readonly { readonly number: number }[];
+    } | null;
+    /** The description there still fitted, and was kept. */
+    readonly kept?: boolean;
+    /** The name it gave the group, where it gave one. */
+    readonly renamed?: string;
     readonly mode?: 'test' | 'suggest' | 'auto';
     readonly sent?: boolean;
     readonly held?: 'trust' | 'personReplied' | 'notGrounded';
@@ -394,6 +403,19 @@ function Outcome({
         {run.result.text}
       </p>
     );
+  // A group's description written again: what it wrote, or that the one there still fitted, and a new name.
+  if (run.capability === 'groupBrief' && run.result)
+    return (
+      <p
+        title={run.result.text}
+        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      >
+        {run.result.renamed
+          ? `${t('agentRuns.renamed', { theme: run.result.renamed })} · `
+          : ''}
+        {run.result.text ?? (run.result.kept ? t('agentRuns.kept') : '')}
+      </p>
+    );
   // An investigation's conclusion or a ticket's summary, at most two lines: the note it heads is the run's process.
   if (run.result?.summary)
     return (
@@ -568,7 +590,7 @@ export function AgentRunsTable({
         if (
           (capability === 'grouping' && !ticket) ||
           capability === 'insight' ||
-          capability === 'groupBrief'
+          (capability === 'groupBrief' && !row.original.result?.group)
         )
           return (
             <span className='text-muted-foreground'>
@@ -579,6 +601,20 @@ export function AgentRunsTable({
                     ? 'agentRuns.groupTickets'
                     : 'agentRuns.openTickets',
               )}
+            </span>
+          );
+        // A group's description is of the group: named as it stands, with its tickets by number.
+        const group = row.original.result?.group;
+        if (capability === 'groupBrief' && group)
+          return (
+            <span className='line-clamp-2 break-words whitespace-normal'>
+              {t('agentRuns.groupWith', {
+                theme: group.theme,
+                tickets: group.tickets
+                  .map((one) => `#${one.number}`)
+                  .join(t('agentRuns.numberJoin')),
+                count: group.tickets.length,
+              })}
             </span>
           );
         if (!ticket)

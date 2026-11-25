@@ -247,6 +247,25 @@ const AgentRun = z
             'For a translation, the language the customer wrote their own words in (null for none), and `requested`, one they asked to be answered in; `text` is the translation, absent when none was needed.',
         }),
         requested: z.string().nullable().optional(),
+        group: z
+          .object({
+            theme: z.string(),
+            tickets: z.array(
+              z.object({
+                id: z.string(),
+                number: z.number(),
+                title: z.string(),
+              }),
+            ),
+          })
+          .nullable()
+          .optional()
+          .meta({
+            description:
+              "For a group's description written again, the group as it stands, its tickets by number; null once it is gone. `kept` where the description there still fitted, `renamed` the name it gave the group.",
+          }),
+        kept: z.boolean().optional(),
+        renamed: z.string().optional(),
         target: z.string().optional().meta({
           description:
             "For a colleague's reply translated, the language it was put into; `text` is the translation.",
@@ -1185,6 +1204,31 @@ export function agentRunRoutes(
       const results = new Map(
         rows.map((row) => [str(row.id), agentRunResult(row.result)]),
       );
+      // The groups whose description a run wrote again, by their name as it stands and the tickets standing in them.
+      const describedIds = [
+        ...new Set(
+          rows
+            .filter((row) => row.capability === 'groupBrief')
+            .map((row) => str(results.get(str(row.id))?.groupId))
+            .filter(Boolean),
+        ),
+      ];
+      const [describedGroups, describedMembers] = describedIds.length
+        ? await Promise.all([
+            root()
+              .query.selectFrom('supportAgentGroups')
+              .select(['id', 'theme'])
+              .where('id', 'in', describedIds)
+              .execute(),
+            root()
+              .query.selectFrom('supportAgentSuggestions')
+              .select(['value', 'ticketId'])
+              .where('action', '=', 'linkTask')
+              .where('status', 'in', [...IN_GROUP])
+              .where('value', 'in', describedIds)
+              .execute(),
+          ])
+        : [[], []];
       const [tickets, people, tagRows] = await Promise.all([
         byIds(
           root(),
@@ -1192,6 +1236,7 @@ export function agentRunRoutes(
           ['id', 'number', 'title'],
           [
             ...rows.map((row) => str(row.ticketId)),
+            ...describedMembers.map((row) => str(row.ticketId)),
             ...backRows
               .filter((row) => row.action === 'linkTask')
               .map((row) => str(row.ticketId)),
@@ -1271,9 +1316,36 @@ export function agentRunRoutes(
               decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
             };
           });
+      /** A described group as it stands, its tickets by number; null once it is gone. */
+      const describedGroupOf = (groupId: unknown) => {
+        const group = describedGroups.find((one) => one.id === groupId);
+        if (!group) return null;
+        return {
+          theme: str(group.theme),
+          tickets: describedMembers
+            .filter((row) => row.value === groupId)
+            .flatMap((row) => {
+              const ticket = ticketOf(row.ticketId);
+              return ticket ? [ticket] : [];
+            })
+            .sort((a, b) => a.number - b.number),
+        };
+      };
       const resultOf = (id: string) => {
         const result = results.get(id);
         if (!result) return null;
+        // A group's description written again: the group, what it wrote or that it kept the one there, and a new
+        // name where it gave one.
+        if (typeof result.groupId === 'string')
+          return {
+            group: describedGroupOf(result.groupId),
+            ...(typeof result.text === 'string' ? { text: result.text } : {}),
+            ...(result.kept === true ? { kept: true } : {}),
+            ...(typeof result.theme === 'string' &&
+            typeof result.themeBefore === 'string'
+              ? { renamed: result.theme }
+              : {}),
+          };
         if (Array.isArray(result.themes))
           return {
             themes: (result.themes as Record<string, unknown>[]).map(

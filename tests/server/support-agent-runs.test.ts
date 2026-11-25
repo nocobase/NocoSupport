@@ -2890,6 +2890,43 @@ test('a new ticket is compared with the other recent tickets after its triage, a
     decidedBy: { id: agent.user.id },
     decidedAt: expect.any(String),
   });
+  // A writing of its description again is listed by the group as it stands, its standing tickets by number, and
+  // says when the description there still fitted.
+  const describedAt = new Date();
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.insertInto('supportAgentRuns')
+    .values({
+      id: `0${randomUUID().slice(0, 34)}`,
+      ticketId: null,
+      capability: 'groupBrief',
+      status: 'succeeded',
+      result: JSON.stringify({
+        groupId: standingGroup.id,
+        tickets: 3,
+        written: false,
+        kept: true,
+      }),
+      settingVersion: 1,
+      trigger: 'ticketCreated',
+      attempts: 1,
+      nextAttemptAt: describedAt,
+      createdAt: describedAt,
+      finishedAt: describedAt,
+    })
+    .execute();
+  const described = (
+    await send(
+      lead,
+      'GET',
+      '/supportAgentRuns?capability=groupBrief&pageSize=100',
+    )
+  ).body.data.find((one: Body) => one.result?.kept);
+  expect(described.result.group.theme).toBe(standingGroup.theme);
+  expect(
+    described.result.group.tickets.map((ticket: Body) => ticket.id).sort(),
+  ).toEqual([thirdTicket, fourthTicket, sixthTicket].sort());
   // The latest look that put a ticket in it, with the ticket it ran on: its process is that ticket's to open.
   expect(standingGroup.lastLook).toMatchObject({
     runId: expect.any(String),

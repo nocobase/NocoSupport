@@ -563,7 +563,16 @@ it('names each run by its skill and version, also where a capability’s page ho
     data: [
       run('r-1', 'grouping', 'v12'),
       // Followed as shipped, with no version in the library.
-      run('r-2', 'groupBrief', 'a1b2c3d4e5f6'),
+      {
+        ...run('r-2', 'groupBrief', 'a1b2c3d4e5f6'),
+        result: {
+          group: {
+            theme: 'Reminders sent twice',
+            tickets: [{ number: 61 }, { number: 72 }],
+          },
+          kept: true,
+        },
+      },
     ],
     meta: { total: 2 },
   }));
@@ -578,6 +587,16 @@ it('names each run by its skill and version, also where a capability’s page ho
   expect(screen.getByText('v12')).toBeTruthy();
   expect(screen.getByText('group-brief')).toBeTruthy();
   expect(screen.getByText(runs.shipped)).toBeTruthy();
+  // A group's description is listed by its group, and says when the one there still fitted.
+  expect(
+    screen.getByText(
+      runs.groupWith
+        .replace('{{theme}}', 'Reminders sent twice')
+        .replace('{{count}}', '2')
+        .replace('{{tickets}}', '#61, #72'),
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText(runs.kept)).toBeTruthy();
 });
 
 it('says what each translation run did: the customer’s language and whether it was translated, the language an acknowledgement goes in, and the language a reply was put into', async () => {

@@ -1690,7 +1690,10 @@ const zhCN: AppResource = {
     testMode: '试运行',
     openTickets: '未结束的工单',
     weekTickets: '本周的工单',
-    groupTickets: '一组同类工单',
+    groupTickets: '分组已不存在',
+    // A group's description written again: that the one there still fitted, and the name it gave the group.
+    kept: '描述仍然适用，未改',
+    renamed: '名称改为「{{theme}}」',
     insight: '{{themes}} 个主题，{{spikes}} 家客户工单突增',
     group_one: '{{theme}}（{{count}} 张工单）',
     // The same, with the group's tickets by their numbers, for a look that recorded them.
