@@ -273,7 +273,11 @@ export function TicketAssistantPanel({
   // page reads the ticket and finds either wanting.
   const askedRef = useRef<string>(undefined);
   const askKey = `${ticket.id}:${ticket.version}:${revision}`;
-  const wanting = summaryState === 'needed' || stepState === 'needed';
+  // Merged into another, it is worked on there: what the agents said of it stays to read, and nothing more is asked of
+  // them here (the server starts no run on it either).
+  const merged = Boolean(ticket.mergedIntoId);
+  const wanting =
+    !merged && (summaryState === 'needed' || stepState === 'needed');
   useEffect(() => {
     if (!wanting || askedRef.current === askKey) return;
     askedRef.current = askKey;
@@ -479,6 +483,7 @@ export function TicketAssistantPanel({
               {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
                   the same button turns, as the same-problem card's does, in place of words saying so. */}
               {insights.summary.text &&
+              !merged &&
               (summaryState === 'ready' ||
                 summaryState === 'failed' ||
                 updating ||
@@ -705,7 +710,7 @@ export function TicketAssistantPanel({
 
           {/* Only what the assistant does on the asker's word: the knowledge base and the company's tickets are a
               click away elsewhere, in the sidebar and the customer card. */}
-          {insights.enabled && investigation?.on ? (
+          {insights.enabled && investigation?.on && !merged ? (
             <PanelSection title={t('ticketAgent.sections.actions')}>
               <div className='flex flex-wrap gap-1.5'>
                 {/* Looked into again on the asker's word, as the same problem is looked for again: the first look is
@@ -742,7 +747,7 @@ export function TicketAssistantPanel({
         a card of the column in its own right, after the assistant's, read from what the assistant read. It stands
         while the look is on even with nothing found, as the ticket's tasks do with none linked: that is where to
         ask for a look, and where it says that one found nothing. */}
-      {groups.length || maybeSame || insights.similar?.on ? (
+      {!merged && (groups.length || maybeSame || insights.similar?.on) ? (
         <SideCard
           title={t('ticketAgent.sections.similar')}
           framed={false}

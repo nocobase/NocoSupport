@@ -481,6 +481,18 @@ export class SupportAgentService {
     );
     // Turned off since it was queued: no more calls are made in its name.
     if (!values.enabled) return this.finish(id, 'skipped', 'agentDisabled');
+    // Merged into another since it was queued: it is worked on there, and nothing is written of this one any more.
+    if (
+      run.ticketId &&
+      (
+        await this.root()
+          .query.selectFrom('tickets')
+          .select('mergedIntoId')
+          .where('id', '=', str(run.ticketId))
+          .executeTakeFirst()
+      )?.mergedIntoId
+    )
+      return this.finish(id, 'skipped', 'ticketMerged');
     if (!values.model) return this.fail(run, 'config', new Date());
     const { model, workingLanguage } = values;
     try {

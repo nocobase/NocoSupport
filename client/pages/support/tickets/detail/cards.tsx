@@ -333,6 +333,26 @@ export function PropertiesCard({
       <PropertyRow label={t('tickets.fields.source')}>
         <ChannelValue ticket={ticket} />
       </PropertyRow>
+      {ticket.mergedFrom?.length ? (
+        // What was said on them stays on them: each a click away, its number and title as a task's linked tickets.
+        <PropertyRow label={t('tickets.fields.mergedFrom')}>
+          <span className='flex min-w-0 flex-col gap-0.5 py-1'>
+            {ticket.mergedFrom.map((one) => (
+              <Link
+                key={one.id}
+                to={`/tickets/everything/${encodeURIComponent(one.id)}`}
+                title={one.title}
+                className='truncate hover:text-primary'
+              >
+                <span className='text-muted-foreground tabular-nums'>
+                  {format.number(one.number)}
+                </span>{' '}
+                {one.title}
+              </Link>
+            ))}
+          </span>
+        </PropertyRow>
+      ) : null}
       <PropertyRow label={t('tickets.fields.createdAt')}>
         <span className='block py-1'>{format.dateTime(ticket.createdAt)}</span>
       </PropertyRow>

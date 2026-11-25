@@ -1858,6 +1858,7 @@ const enUS = {
       agentDisabled: 'The agent was turned off.',
       skillMissing: 'A skill file is missing. Check the deployment.',
       ticketGone: 'The ticket was deleted.',
+      ticketMerged: 'The ticket was merged into another.',
       noAccess:
         'Whoever it reads as cannot see this ticket, so it was not read.',
     },
@@ -3549,6 +3550,7 @@ const enUS = {
       contact: 'Contact',
       service: 'Service',
       source: 'Channel',
+      mergedFrom: 'Merged in',
       impact: 'Impact',
       externalId: 'External ID',
       externalIdShort: 'ID',

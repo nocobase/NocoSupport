@@ -1295,6 +1295,19 @@ export async function ticketDetail(
     hasMailThread: mailLinked,
     replyChannelOff: await replyChannelOff(connection, row),
     mergedIntoId: text(row.mergedIntoId),
+    // The tickets merged into this one keep what was said on them: named here so they are a click away.
+    mergedFrom: (
+      await connection.query
+        .selectFrom('tickets')
+        .select(['id', 'number', 'title'])
+        .where('mergedIntoId', '=', str(row.id))
+        .orderBy('number', 'asc')
+        .execute()
+    ).map((one) => ({
+      id: str(one.id),
+      number: Number(one.number),
+      title: str(one.title),
+    })),
     externalId: text(row.externalId),
     portalAudience,
     ...summary,

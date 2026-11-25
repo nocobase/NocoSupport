@@ -2460,6 +2460,23 @@ test('merging keeps the source’s conversation and routes later mail on it to t
     (await send(w.admin, 'GET', `/tickets/${sourceId}/mail`)).body.data
       .mergedIntoNumber,
   ).toBe(await numberOf(targetId));
+  // The target names the tickets merged into it, a click away.
+  expect(
+    (await send(w.admin, 'GET', `/tickets/${targetId}`)).body.data.mergedFrom,
+  ).toEqual([
+    {
+      id: sourceId,
+      number: await numberOf(sourceId),
+      title: expect.any(String),
+    },
+  ]);
+  // No agent works on the merged ticket any more: asking for its summary queues nothing.
+  const runsBefore = (await w.rows('supportAgentRuns', { ticketId: sourceId }))
+    .length;
+  await send(w.admin, 'POST', `/tickets/${sourceId}/agentNextStep`, {});
+  expect(await w.rows('supportAgentRuns', { ticketId: sourceId })).toHaveLength(
+    runsBefore,
+  );
   // Each keeps what was written on it; the target gets the source's mail thread to answer by mail.
   const messages = async (ticketId: string) =>
     w.rows('ticketEntries', { ticketId, type: 'customerMessage' });

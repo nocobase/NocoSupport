@@ -443,6 +443,15 @@ export const TicketDetail = TicketSummary.extend({
       'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
   }),
   mergedIntoId: z.string().nullable().optional(),
+  mergedFrom: z
+    .array(
+      z.object({ id: z.string(), number: z.number().int(), title: z.string() }),
+    )
+    .optional()
+    .meta({
+      description:
+        'The tickets merged into this one, oldest first: each keeps its own conversation, read there.',
+    }),
   externalId: z.string().nullable().meta({
     description: 'The API caller’s own reference to this ticket.',
   }),

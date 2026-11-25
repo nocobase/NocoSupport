@@ -176,6 +176,12 @@ export interface TicketDetail extends Omit<
   'company' | 'contact'
 > {
   readonly mergedIntoId?: string | null;
+  /** The tickets merged into this one, which keep their own conversation. */
+  readonly mergedFrom?: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly title: string;
+  }[];
   readonly description: string | null;
   /** The files sent with the ticket when it was created (attachments design §3.3). */
   readonly descriptionFiles?: readonly AttachedFile[];

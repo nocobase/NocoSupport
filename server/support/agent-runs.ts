@@ -103,6 +103,18 @@ async function insertRun(
     readonly notBefore?: Date;
   },
 ): Promise<void> {
+  // A ticket merged into another is worked on there: nothing an agent does is asked of it any more.
+  if (
+    values.ticketId &&
+    (
+      await connection.query
+        .selectFrom('tickets')
+        .select('mergedIntoId')
+        .where('id', '=', values.ticketId)
+        .executeTakeFirst()
+    )?.mergedIntoId
+  )
+    return;
   await connection.query
     .insertInto('supportAgentRuns')
     .values({
