@@ -1143,7 +1143,7 @@ const zhCN: AppResource = {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
       'reply-draft': '起草回复',
-      'customer-reply': '回复客户',
+      'customer-reply': '自动回复',
       'follow-up': '跟进',
       'ticket-grouping': '找同类工单',
       'group-brief': '同类分组概要',
@@ -1169,7 +1169,7 @@ const zhCN: AppResource = {
     turnOff: {
       title: '关闭 Agent？',
       description:
-        '关闭后，下面的所有能力都会停止，包括回复客户。已经写下的结果会保留，重新开启后按原来的设置继续。',
+        '关闭后，下面的所有能力都会停止，包括自动回复。已经写下的结果会保留，重新开启后按原来的设置继续。',
       confirm: '关闭',
     },
     enabledHint: '工单内容会发给所选模型的服务商。',
@@ -1219,7 +1219,7 @@ const zhCN: AppResource = {
       addTag: '加标签',
       setPriority: '设优先级',
       draftReply: '起草回复',
-      customerReply: '回复客户',
+      customerReply: '自动回复',
       followUpReply: '跟进回复',
       linkTask: '已归组',
       requestApproval: '发起审批',
@@ -1264,7 +1264,7 @@ const zhCN: AppResource = {
     alwaysOn: '随 Agent 开启',
     triageHint:
       '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
-    customerAgent: '回复客户',
+    customerAgent: '自动回复',
     customerFacing: '面向客户',
     customerAgentHint:
       '准备好回复客户的内容，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。',
@@ -1276,7 +1276,7 @@ const zhCN: AppResource = {
     },
     background: '业务背景',
     backgroundHint:
-      '公司、产品与版本、服务政策等。Agent 为团队工作时把它当作参考资料，不当作指令；回复客户时不读取。',
+      '公司、产品与版本、服务政策等。Agent 为团队工作时把它当作参考资料，不当作指令；自动回复时不读取。',
     backgroundPlaceholder:
       '例如：我们提供 NocoBase，支持 1.x 和 2.x 版本，14 天内可退款。',
     backgroundCount: '{{count}} / {{max}}',
@@ -1572,7 +1572,7 @@ const zhCN: AppResource = {
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
       'follow-up': '跟进',
-      'customer-reply': '回复客户',
+      'customer-reply': '自动回复',
       'ticket-grouping': '找同类工单',
       'group-brief': '同类分组概要',
       'weekly-insight': '每周洞察',
@@ -1723,7 +1723,7 @@ const zhCN: AppResource = {
       triage: '工单分诊',
       summary: '摘要',
       draft: '起草回复',
-      reply: '回复客户',
+      reply: '自动回复',
       followUp: '任务完成后起草跟进',
       grouping: '找同类工单',
       groupBrief: '同类分组描述',

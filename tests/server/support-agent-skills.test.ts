@@ -203,6 +203,42 @@ test('the shipped skills are in the library from the start, and a run follows th
   expect(run?.skillVersion).toBe(`v${current.version + 1}`);
 });
 
+test('a skill that writes to a customer is read with the rules for writing to one, which people edit in one place', async ({
+  app,
+}) => {
+  const library = app.container.resolve(agentsToken).skills;
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const voice = await readSkill('customer-voice', { library, connection });
+  expect(voice.text).toContain('What stays inside the team');
+  // Each keeps its own version, and ends with the shared rules.
+  for (const slug of ['reply-draft', 'customer-reply', 'follow-up']) {
+    const own = (await library.get((await rowOf(app, slug))!.skillId)).version;
+    const read = await readSkill(slug, { library, connection });
+    expect(read.version).toBe(`v${own}`);
+    expect(read.text.endsWith(voice.text)).toBe(true);
+    expect(read.text.length).toBeGreaterThan(voice.text.length);
+  }
+  // What the team reads for itself has none of them.
+  expect(
+    (await readSkill('ticket-triage', { library, connection })).text,
+  ).not.toContain('What stays inside the team');
+
+  // Edited once, every reply to a customer follows it.
+  const row = (await rowOf(app, 'customer-voice'))!;
+  const current = await library.get(row.skillId);
+  await library.save(row.skillId, null, {
+    content: rewritten(current.content, 'Always sign as the support team.'),
+    files: [],
+    expectedRevision: current.version,
+  });
+  for (const slug of ['reply-draft', 'customer-reply', 'follow-up'])
+    expect(
+      (await readSkill(slug, { library, connection })).text.endsWith(
+        'Always sign as the support team.',
+      ),
+    ).toBe(true);
+});
+
 test('a later release brings up a skill nobody edited, and leaves an edited or deleted one as people left it', async ({
   app,
 }) => {

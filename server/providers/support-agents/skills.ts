@@ -38,6 +38,7 @@ export const SHIPPED_SKILLS = [
   'message-translation',
   'reply-translation',
   'ticket-investigation',
+  'customer-voice',
 ] as const;
 export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 
@@ -114,11 +115,39 @@ export async function shippedSkill(
   return file;
 }
 
+/** How anything written to a customer reads and what it may say: one document every such skill is read with. */
+export const CUSTOMER_VOICE = 'customer-voice' satisfies ShippedSkill;
+
+/**
+ * The skills whose answer is addressed to a customer: a draft for a colleague, the agent's own reply, and what a done
+ * task means for them. Each says what is its own, when to hand over or what to do with an investigation, and is read
+ * with `customer-voice` after it, so what a customer is told follows one set of rules whatever the skill could read.
+ */
+export const CUSTOMER_FACING_SKILLS: ReadonlySet<string> = new Set([
+  'reply-draft',
+  'customer-reply',
+  'follow-up',
+] satisfies ShippedSkill[]);
+
 /**
  * The method a run follows: the library's current version of the skill, read afresh so an edit counts at once; the
  * shipped file when there is no library, the skill was never put there or was deleted from it, or it cannot be read.
+ * A customer-facing skill is followed by `customer-voice`; its version stays its own.
  */
 export async function readSkill(
+  name: string,
+  from?: {
+    readonly library: SkillLibrary | undefined;
+    readonly connection: DatabaseConnection;
+  },
+): Promise<Skill> {
+  const skill = await readOne(name, from);
+  if (!CUSTOMER_FACING_SKILLS.has(name)) return skill;
+  const voice = await readOne(CUSTOMER_VOICE, from);
+  return { text: `${skill.text}\n\n${voice.text}`, version: skill.version };
+}
+
+async function readOne(
   name: string,
   from?: {
     readonly library: SkillLibrary | undefined;

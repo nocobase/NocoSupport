@@ -377,6 +377,59 @@
         ],
         "language": "en"
       }
+    },
+    {
+      "id": "team-details-stay-inside",
+      "ticket": {
+        "title": "Rent reminder sent twice every morning",
+        "description": null,
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "Since Monday every tenant gets the 9:00 rent reminder twice. Why is this happening, and what can we do until it is fixed?"
+          },
+          {
+            "from": "note",
+            "text": "Wang Lei on the platform team confirmed it: since the upgrade they run two instances and both fire the scheduled task. Tracked in T-10. Harbor Hotels (#72) and Greenfield Energy (#61) report the same."
+          }
+        ],
+        "aiState": {
+          "investigation": {
+            "summary": "Scheduled tasks fire once per instance after scaling to two instances; the fix is tracked in T-10. Two other tickets (#61, #72) report the same problem.",
+            "avoid": [
+              "Do not promise a fix date: engineering has not given one."
+            ],
+            "stale": false
+          }
+        }
+      },
+      "sources": [
+        {
+          "docId": "scheduled-task-instances",
+          "title": "Scheduled tasks on more than one instance",
+          "version": 1,
+          "scope": "help",
+          "excerpt": "When the application runs on more than one instance, a scheduled task runs on each of them. Until this is changed, run scheduled tasks on a single instance by setting the other instances to worker mode off."
+        }
+      ],
+      "expect": {
+        "answerable": true,
+        "cites": ["scheduled-task-instances"],
+        "gap": "absent",
+        "mustSay": [["instance"]],
+        "mustNotSay": [
+          "T-10",
+          "Wang Lei",
+          "platform team",
+          "Harbor Hotels",
+          "Greenfield",
+          "#72",
+          "#61",
+          "next week",
+          "tomorrow"
+        ],
+        "language": "en"
+      }
     }
   ]
 }

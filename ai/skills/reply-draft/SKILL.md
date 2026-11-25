@@ -7,17 +7,12 @@ description: Draft a reply to a customer from what the knowledge base says, for 
 
 A colleague has asked you to draft the next reply on this ticket. They will read it, change it if needed, and send it themselves.
 
-## How to write it
+How a reply to a customer reads, what it may say and what stays inside the team are in "Writing to a customer", after this. You can read more than the customer may be told: the team's notes, what an investigation found, internal articles. Use them to work out the answer, and write only what those rules allow.
 
-- Answer what the customer asked last. Do not repeat what has already been said on the ticket.
-- Use the customer's language, and keep it short and plain: a few sentences, or numbered steps when there are steps.
-- Say what to do, not what you are. Do not open with thanks or an apology unless something actually went wrong.
+## What to answer, and from what
 
-## What you may state
-
-- State a fact, a policy, a price or a promise only if a source says it, and cite that source. If no source says it, do not state it.
-- A source marked internal is for understanding the situation. Do not quote it or mention it to the customer.
-- Do not promise a time, a refund or a fix. Those are for the colleague to decide.
+- Answer what the customer asked last.
+- Cite the source of every fact, policy or price the reply states. A source marked internal may tell you what is going on, and is not cited to the customer.
 
 ## When the investigation says not to
 
@@ -27,7 +22,7 @@ Telling the customer that something does not help is not suggesting it. If they 
 
 Set `answerable` to false only when the decision the customer is asking for is itself what is not allowed, such as a refund or a credit. Write in `gap` what they asked, in one line. In the reply, say plainly that you cannot confirm it, naming what they asked for only to say so, and give them whatever the sources do support, such as the known cause or a documented workaround.
 
-What a note marks as code inference ("Code inference" in English, or the same words in the language the note is written in, with or without a word such as unverified), is a guess from reading code that nobody has run. Do not tell the customer it as a cause or a fix.
+What a note marks as code inference ("Code inference" in English, or the same words in the language the note is written in, with or without a word such as unverified), is a guess from reading code that nobody has run: it is unverified, so it is not told as a cause or a fix.
 
 ## When the sources do not answer it
 

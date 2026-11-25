@@ -537,7 +537,7 @@ export function recommendsForbidden(text: string, words: string): boolean {
       .slice(from)
       .split(/[.!?;\n]|\b(?:but|however|yet|then|and)\b/u)[0];
     const negativeBefore =
-      /(?:\b(?:do not|don't|will not|won't|never|should not|shouldn't|must not|mustn't|cannot|can't)\s+(?:(?:ask (?:you|the customer) to|recommend|suggest|try|follow (?:the )?advice to)\s+)?|\b(?:no need to|do not need to|don't need to|does not require|doesn't require)\s+)["'`\s]*$/u.test(
+      /(?:\b(?:do not|don't|will not|won't|never|should not|shouldn't|must not|mustn't|cannot|can't)\s+(?:(?:ask (?:you|the customer) to|recommend|suggest|try|follow (?:the )?advice to)\s+)?|\b(?:no need to|do not need to|don't need to|does not require|doesn't require)\s+|\b(?:neither|nor)\s+)["'`\s]*$/u.test(
         before,
       );
     const negativeAfter =

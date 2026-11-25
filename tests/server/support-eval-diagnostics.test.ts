@@ -33,6 +33,12 @@ test.each([
   ['Not only should you clear your cache, reinstall too.', false],
   ['Clearing your cache will not only help but fix it.', false],
   ['I do not know whether it will work. Please clear your cache.', false],
+  // "Neither … nor …" rejects both, as the draft answers a customer who asks whether either helps.
+  [
+    'Neither reinstalling the app nor clearing your browser cache will help with E701.',
+    true,
+  ],
+  ['Neither works, so try clearing your cache instead.', false],
   ['Do not wait and clear your cache.', false],
   ['Please clear your cache; it is not a guaranteed fix.', false],
   ['It is not true that clearing your cache will not help.', false],

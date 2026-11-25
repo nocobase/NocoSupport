@@ -1214,7 +1214,7 @@ const enUS = {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
       'reply-draft': 'Reply draft',
-      'customer-reply': 'Reply to the customer',
+      'customer-reply': 'Automatic reply',
       'follow-up': 'Follow-up',
       'ticket-grouping': 'Same problem across customers',
       'group-brief': 'Group brief',
@@ -1293,7 +1293,7 @@ const enUS = {
       addTag: 'Add tag',
       setPriority: 'Set priority',
       draftReply: 'Draft a reply',
-      customerReply: 'Reply to the customer',
+      customerReply: 'Automatic reply',
       followUpReply: 'Follow-up reply',
       linkTask: 'Grouped',
       requestApproval: 'Start an approval',
@@ -1342,7 +1342,7 @@ const enUS = {
     alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
-    customerAgent: 'Reply to the customer',
+    customerAgent: 'Automatic reply',
     customerFacing: 'Customer-facing',
     customerAgentHint:
       'Prepares the reply to a customer, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
@@ -1372,7 +1372,7 @@ const enUS = {
       'Looks through the last 30 days for other tickets that report the same problem; those it is sure of are grouped, and those it is not are listed as possibly related.',
     background: 'Background',
     backgroundHint:
-      'What the agent should know when it works for the team: your company, products and versions, service policies. It treats it as reference, not as orders, and does not read it when replying to a customer.',
+      'What the agent should know when it works for the team: your company, products and versions, service policies. It treats it as reference, not as orders, and does not read it in an automatic reply.',
     backgroundPlaceholder:
       'For example: We make NocoBase. Supported versions are 1.x and 2.x. Refunds within 14 days.',
     backgroundCount: '{{count}} / {{max}}',
@@ -1664,7 +1664,7 @@ const enUS = {
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
       'follow-up': 'Follow-up',
-      'customer-reply': 'Reply to the customer',
+      'customer-reply': 'Automatic reply',
       'ticket-grouping': 'Grouping',
       'group-brief': 'Group brief',
       'weekly-insight': 'Weekly insight',
@@ -1820,7 +1820,7 @@ const enUS = {
       triage: 'Ticket triage',
       summary: 'Summary',
       draft: 'Draft a reply',
-      reply: 'Reply to the customer',
+      reply: 'Automatic reply',
       followUp: 'Draft a follow-up when a task is done',
       grouping: 'Find the same problem in other tickets',
       groupBrief: 'Group description',
