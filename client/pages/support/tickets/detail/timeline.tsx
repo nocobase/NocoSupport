@@ -325,10 +325,11 @@ export function Timeline({
                   <CustomerChannelMark channel={openingChannel} />
                 ) : undefined
               }
-              // What the web form said, over its words, as a mail's envelope is.
+              // What the web form said, over its words, as a mail's envelope is; and how widely the problem reaches, as a
+              // customer in the portal or a system through the API said submitting it.
               byline={
-                ticket.form ? (
-                  <FormEnvelopeLine form={ticket.form} />
+                ticket.form || asksImpact(ticket) ? (
+                  <FormEnvelopeLine form={ticket.form} ticket={ticket} />
                 ) : undefined
               }
               speaker={{
@@ -1236,17 +1237,38 @@ function CustomerChannelMark({
  * What the web form said, over its opening message, as a mail's envelope is: the name, address and company the person
  * filled in, as they wrote them, whatever the ticket's contact has become since.
  */
+/** Whether the ticket's submission asked how widely the problem reaches: in the portal, or through the API. */
+const asksImpact = (ticket: TicketDetail): boolean =>
+  ticket.source === 'portal' || ticket.source === 'api';
+
 function FormEnvelopeLine({
   form,
+  ticket,
 }: {
-  readonly form: NonNullable<TicketDetail['form']>;
+  readonly form: TicketDetail['form'];
+  readonly ticket: TicketDetail;
 }): ReactElement {
   const { t } = useTranslation();
   const rows: readonly (readonly [string, string])[] = [
-    [t('tickets.timeline.form.name'), form.name],
-    [t('tickets.timeline.form.email'), form.email],
-    ...(form.company
-      ? [[t('tickets.timeline.form.company'), form.company] as const]
+    ...(form
+      ? [
+          [t('tickets.timeline.form.name'), form.name] as const,
+          [t('tickets.timeline.form.email'), form.email] as const,
+          ...(form.company
+            ? [[t('tickets.timeline.form.company'), form.company] as const]
+            : []),
+        ]
+      : []),
+    // Not sure included, as the customer answered it.
+    ...(asksImpact(ticket)
+      ? [
+          [
+            t('tickets.fields.impact'),
+            ticket.impact
+              ? t(`tickets.impact.${ticket.impact}`)
+              : t('portal.new.impactNone'),
+          ] as const,
+        ]
       : []),
   ];
   return (

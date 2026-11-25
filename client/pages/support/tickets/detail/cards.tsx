@@ -320,16 +320,8 @@ export function PropertiesCard({
         )}
         <RowError message={errors.participantIds} />
       </PropertyRow>
-      {/* What the customer said submitting it in the portal, not sure included; other tickets were not asked. */}
-      {ticket.source === 'portal' || ticket.source === 'api' ? (
-        <PropertyRow label={t('tickets.fields.impact')}>
-          <span className='block py-1'>
-            {ticket.impact
-              ? t(`tickets.impact.${ticket.impact}`)
-              : t('portal.new.impactNone')}
-          </span>
-        </PropertyRow>
-      ) : null}
+      {/* How widely the problem reaches, as the customer said submitting it, is over their opening words in the
+          timeline (`FormEnvelopeLine`), not a property: nobody changes it. */}
       <PropertyRow label={t('tickets.fields.source')}>
         <ChannelValue ticket={ticket} />
       </PropertyRow>

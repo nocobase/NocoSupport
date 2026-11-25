@@ -1978,11 +1978,12 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows a portal ticket’s impact, not sure included, and none on a ticket entered by staff', async () => {
+  it('shows a portal ticket’s impact over its opening words, not sure included, and none on a ticket entered by staff', async () => {
     const impactRow = () =>
       within(
         screen.getByRole('region', { name: enUS.tickets.cards.properties }),
       ).queryByText(enUS.tickets.fields.impact);
+    const said = () => screen.queryByText(enUS.tickets.fields.impact);
     detailAnswer = () => ({
       data: { ...detail, source: 'portal', impact: 'business' },
     });
@@ -1990,6 +1991,9 @@ describe('ticket page', () => {
     expect(
       await screen.findByText(enUS.tickets.impact.business),
     ).toBeInTheDocument();
+    // Over the customer's words, where they said it, and not among the properties nobody changes it from.
+    expect(said()?.closest('ol')).not.toBeNull();
+    expect(impactRow()).not.toBeInTheDocument();
     first.unmount();
 
     detailAnswer = () => ({
@@ -2004,7 +2008,7 @@ describe('ticket page', () => {
     detailAnswer = () => ({ data: { ...detail, source: 'manual' } });
     await render('/tickets/all/t-1');
     await screen.findByRole('heading', { name: summary.title });
-    expect(impactRow()).not.toBeInTheDocument();
+    expect(said()).not.toBeInTheDocument();
   });
 
   describe('the queue beside a ticket', () => {
