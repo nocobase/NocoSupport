@@ -1,4 +1,5 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
+import { cn } from 'cn';
 import {
   Fragment,
   useContext,
@@ -254,7 +255,21 @@ function SettingsColumn({
   readonly children: ReactNode;
 }): ReactElement {
   return active ? (
-    <div data-settings-column='' className='mx-auto h-full w-full max-w-5xl'>
+    <div
+      data-settings-column=''
+      // A plugin page's own title is set to the size and face every other page's title has (`PageHeader`,
+      // `font-heading text-2xl`): the Mail plugin's at `text-3xl` (1.0.0-beta.29, Studio PM-1916), and the
+      // Notification plugin's at `text-xl` without the heading face (2.0.0-beta.10). Remove each once its plugin's own
+      // title matches.
+      className={cn(
+        'mx-auto h-full w-full max-w-5xl',
+        '[&_h1.text-3xl]:text-2xl',
+        '[&_h1.text-xl:not(.font-heading)]:font-heading [&_h1.text-xl:not(.font-heading)]:text-2xl [&_h1.text-xl:not(.font-heading)]:tracking-[-0.035em]',
+        // And a plugin page framed at `sm:p-6` alone (the Notification plugin's) takes every page's `md:p-8`, so its
+        // title lines up with theirs.
+        "md:[&>[class~='sm:p-6']:not([class~='md:p-8'])]:p-8",
+      )}
+    >
       {children}
     </div>
   ) : (

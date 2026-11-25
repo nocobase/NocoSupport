@@ -19,8 +19,8 @@ export default function ReminderRulesPage(): ReactElement {
         title={t('navigation.notificationReminders')}
         description={t('workflowPresets.reminders.description')}
       />
-      {/* A short form reads best at a column's width. */}
-      <div className='flex max-w-3xl flex-col gap-6'>
+      {/* As wide as the settings column, as every settings page's cards are. */}
+      <div className='flex flex-col gap-6'>
         <RemindersSection />
       </div>
     </PageContainer>

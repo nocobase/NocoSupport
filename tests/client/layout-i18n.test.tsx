@@ -496,6 +496,12 @@ it('holds every System settings page to the 1024px column, a plugin page that se
   expect(column).not.toBeNull();
   expect(column?.classList).toContain('max-w-5xl');
   expect(column?.classList).toContain('mx-auto');
+  // A plugin's larger or smaller page title is brought to the size of every other page's (the Mail and Notification
+  // plugins').
+  expect(column?.classList).toContain('[&_h1.text-3xl]:text-2xl');
+  expect(column?.classList).toContain(
+    '[&_h1.text-xl:not(.font-heading)]:text-2xl',
+  );
 });
 
 /** A page declaring its whole trail, as the agents plugin's skill pages do. */

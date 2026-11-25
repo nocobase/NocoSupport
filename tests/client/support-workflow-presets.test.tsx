@@ -270,10 +270,10 @@ beforeEach(() => {
 describe('提醒规则', () => {
   it('holds both rules in fields on the page itself, with no switch, no way elsewhere to edit, and Save waiting for a change', async () => {
     await render('/settings/reminders');
-    expect(
-      await screen.findByRole('heading', { name: 'Reminders' }),
-    ).toBeVisible();
-    expect(screen.getByLabelText('Service ending reminder')).toHaveValue('30');
+    // The page's header names the rules (`page.tsx`); the card holds the form alone.
+    expect(await screen.findByLabelText('Service ending reminder')).toHaveValue(
+      '30',
+    );
     expect(screen.getByLabelText('Task due reminders')).toHaveValue('24');
     // Whether a person receives a reminder is their own choice (My notifications): the team has no switch for one,
     // and the SLA reminders, which follow each service's targets, have nothing to set.

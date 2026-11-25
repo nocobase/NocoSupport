@@ -218,7 +218,7 @@ export default function DemoDataPage(): ReactElement {
     );
     const hiddenCustomers = demo.accounts.length - shownAccounts.length;
     content = (
-      <div className='flex max-w-3xl flex-col gap-6'>
+      <div className='flex flex-col gap-6'>
         {problem === 'session' ? <SessionExpiredAlert inline /> : null}
         {problem && problem !== 'session' ? (
           <Alert variant='destructive'>
@@ -274,13 +274,18 @@ export default function DemoDataPage(): ReactElement {
               </Alert>
             ) : null}
             {demo.status !== 'none' ? (
-              <dl className='grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3'>
+              // Each count a small tile, its number over its name, so they sit in one row across the card at its full
+              // width rather than each name far from its number.
+              <dl className='grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9'>
                 {COUNTS.map((key) => (
-                  <div key={key} className='flex justify-between gap-2'>
-                    <dt className='text-muted-foreground'>
+                  <div
+                    key={key}
+                    className='flex flex-col-reverse gap-0.5 rounded-lg bg-muted/60 px-3 py-2'
+                  >
+                    <dt className='truncate text-xs text-muted-foreground'>
                       {t(`demoData.counts.${key}`)}
                     </dt>
-                    <dd className='font-medium tabular-nums'>
+                    <dd className='text-lg font-semibold tabular-nums'>
                       {demo.counts[key] ?? 0}
                     </dd>
                   </div>
