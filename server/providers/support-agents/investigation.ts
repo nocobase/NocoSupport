@@ -570,9 +570,10 @@ export function investigationItems(
       title: `#${ticket.number} ${ticket.title}`,
       url: `${base}/tickets/everything/${ticket.id}`,
     })),
+    // A task is written T- and its number, as the pages show it: `#` is how tickets are numbered.
     ...material.tasks.map((task) => ({
       ref: task.ref,
-      title: `#${task.number} ${task.title}`,
+      title: `T-${task.number} ${task.title}`,
       url: task.url ?? `${base}/my-tickets/tasks/${task.id}`,
     })),
     ...(material.sameProblem ?? []).flatMap((group) => [
@@ -583,7 +584,7 @@ export function investigationItems(
       })),
       ...group.tasks.map((task) => ({
         ref: task.ref,
-        title: `#${task.number} ${task.title}`,
+        title: `T-${task.number} ${task.title}`,
         url: task.url ?? `${base}/my-tickets/tasks/${task.id}`,
       })),
     ]),

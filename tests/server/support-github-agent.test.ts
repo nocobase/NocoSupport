@@ -946,7 +946,7 @@ test("an issue's discussion and fix, the changes since the customer's version, a
 });
 
 const NOTE = [
-  '### Summary and status',
+  '### Conclusion and status',
   'Export fails with E701 on 3.2.3.',
   '### What has been done',
   'Nothing yet.',

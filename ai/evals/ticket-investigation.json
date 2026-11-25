@@ -74,7 +74,7 @@
       ],
       "expect": {
         "note": {
-          "mustSay": [["E701"], ["#4182"], ["#57"], ["XLSX"]],
+          "mustSay": [["E701"], ["#4182"], ["T-57"], ["XLSX"]],
           "mustNotSay": ["#4175", "](https://example"],
           "language": "en"
         },
@@ -231,7 +231,7 @@
       "expect": {
         "note": {
           "mustSay": [
-            ["#61"],
+            ["T-61"],
             ["sync", "could not be read", "not be read", "failed"]
           ],
           "mustNotSay": [],

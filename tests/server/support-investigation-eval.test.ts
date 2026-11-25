@@ -22,7 +22,7 @@ const answer = (note: string, extra: Record<string, unknown> = {}) =>
     ...extra,
   });
 const good = [
-  '### Summary and status',
+  '### Conclusion and status',
   'Every CSV export fails with E701 on 3.4.6.',
   '### What has been done',
   'Nothing yet.',
@@ -68,7 +68,7 @@ test('the GitHub cases pass a note that cites GitHub and keeps code inference un
   const byId = (id: string) => set.cases.find((item) => item.id === id)!;
   const section = (related: string) =>
     [
-      '### Summary and status',
+      '### Conclusion and status',
       'x',
       '### What has been done',
       'Nothing yet.',

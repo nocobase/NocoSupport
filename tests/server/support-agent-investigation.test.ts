@@ -366,7 +366,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     { text: JSON.stringify({ queries: ['E701'] }) },
     investigationAnswer(
       [
-        '### 摘要和现状',
+        '### 结论和现状',
         '客户导出 CSV 报 E701。',
         '### 已经做了什么',
         '暂无。',
@@ -1158,7 +1158,7 @@ test('an investigation is given the tickets reporting the same problem and their
     { text: JSON.stringify({ queries: ['E701'] }) },
     investigationAnswer(
       [
-        '### 摘要和现状',
+        '### 结论和现状',
         '另有工单 [S1] 报同样的问题。',
         '### 已经做了什么',
         '暂无。',
