@@ -277,6 +277,12 @@ export function TicketChannelIcon({
 }
 
 /**
+ * The channels a customer writes in with no place of their own in them to name. A ticket staff entered by hand names
+ * the mailbox it is answered from, as its conversation goes on there.
+ */
+const NO_PLACE: ReadonlySet<string> = new Set(['form', 'portal', 'api']);
+
+/**
  * The channel a ticket came through: its mark alone, unfilled. Hovering or focusing it says which, and where in it the
  * ticket came from, a group or a mailbox, and a screen reader reads the same words. In a row that is a link, the link
  * keeps the one tab stop. `large` is sized to the line at the top of a ticket.
@@ -301,9 +307,10 @@ export function TicketChannel({
   const channel = t('tickets.sourceHint', {
     name: t(`tickets.source.${source}`),
   });
-  // A web form's ticket is answered by mail, but the customer wrote to no mailbox: only mail names one, here as in the
-  // properties and the lists.
-  const where = source === 'form' ? null : place;
+  // Where in the channel the customer wrote: a mail's mailbox, a chat's group. A ticket that came another way names
+  // none, even with a mail thread of its own (a web form's, answered by mail, or one a merged ticket brought in): the
+  // customer wrote to no mailbox there.
+  const where = NO_PLACE.has(source) ? null : place;
   const name = where ? `${channel} · ${where}` : channel;
   return (
     <Tooltip>

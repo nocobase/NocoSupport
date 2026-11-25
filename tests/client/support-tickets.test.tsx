@@ -2260,7 +2260,7 @@ describe('ticket page', () => {
           'header',
         )!,
       );
-    const channel = (source: 'email' | 'form') =>
+    const channel = (source: 'email' | 'form' | 'portal') =>
       enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source]);
     const hint = (source: 'email' | 'form') =>
       `${channel(source)} · help@acme.test`;
@@ -2273,17 +2273,20 @@ describe('ticket page', () => {
         options: [],
       },
     });
-    // A web form's ticket is answered by mail too, but the customer wrote to no mailbox: none is named for it.
-    detailAnswer = () => ({
-      data: { ...detail, source: 'form', hasMailThread: true },
-    });
-    const form = await render('/tickets/all/t-1');
-    await (await header()).findByRole('img', { name: channel('form') });
-    expect(
-      (await screen.findAllByText(enUS.tickets.source.form)).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText('help@acme.test')).toBeNull();
-    form.unmount();
+    // A web form's ticket is answered by mail too, and a portal ticket has a mail thread once a mail ticket was merged
+    // into it, but the customer wrote to no mailbox: none is named for either.
+    for (const source of ['form', 'portal'] as const) {
+      detailAnswer = () => ({
+        data: { ...detail, source, hasMailThread: true },
+      });
+      const view = await render('/tickets/all/t-1');
+      await (await header()).findByRole('img', { name: channel(source) });
+      expect(
+        (await screen.findAllByText(enUS.tickets.source[source])).length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByText('help@acme.test')).toBeNull();
+      view.unmount();
+    }
     for (const source of ['email'] as const) {
       detailAnswer = () => ({
         data: { ...detail, source, hasMailThread: true },
