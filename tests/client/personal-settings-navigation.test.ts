@@ -82,7 +82,7 @@ describe('Personal settings navigation', () => {
     ]);
     expect(firstNavigationPage(menu)?.path).toBe('/me/preferences');
     expect(
-      selectedNavigationId(routes, '/me/preferences', new Set(), menu),
+      selectedNavigationId(routes, '/me/preferences', new Set(), '', menu),
     ).toBe(routeKey(menu[0]!.children[0]!.route));
   });
 

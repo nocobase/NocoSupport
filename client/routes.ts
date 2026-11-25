@@ -41,12 +41,11 @@ import {
 } from '@nocobase/app-plugin-agents/client/routes';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import { inSettingsColumn } from './pages/support/agent/plugin-page.js';
-import { createAppClientConfig } from '@nocobase/app-client';
-import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
-import { includeNotificationTemplateRoutes } from './pages/settings/notification-routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
   defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
   type AppClientRouteDefinition,
   type AppClientRoutePageDefinition,
@@ -54,7 +53,7 @@ import {
 
 import type { ReactElement } from 'react';
 
-import systemSettingsRoutes from './pages/settings/routes.js';
+import personalSettingsRoutes from './pages/me/routes.js';
 import {
   JiraMark,
   NocoStudioMark,
@@ -1146,6 +1145,151 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
+    // What the web form brought in, for a person to make a ticket of or set aside.
+    parent: 'support',
+    name: 'formRequests',
+    path: '/form-requests',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.formRequests' },
+      action: 'read',
+    },
+    navigation: { title: 'formRequests.title', icon: FileText },
+    componentLoader: () => import('./pages/support/form-requests/index.js'),
+    children: [
+      {
+        name: 'formRequestDetail',
+        path: ':id',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/form-requests/detail.js'),
+      },
+      // The web form's settings in a drawer over the requests, as its settings page shows them.
+      {
+        name: 'formRequestsSettings',
+        path: 'settings',
+        authz: {
+          resource: { type: 'settings', id: 'support.webForm' },
+          action: 'read',
+        },
+        componentLoader: () =>
+          import('./pages/support/web-form/settings-drawer.js'),
+      },
+    ],
+  },
+  {
+    parent: 'support',
+    name: 'pendingMail',
+    path: '/pending-mail',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.pendingMail' },
+      action: 'read',
+    },
+    navigation: { title: 'mail.pending', icon: Mail },
+    componentLoader: () => import('./pages/support/mail/pending.js'),
+    children: [
+      {
+        name: 'pendingMailDetail',
+        path: ':id',
+        authz: 'skip',
+        componentLoader: () => import('./pages/support/mail/pending-detail.js'),
+      },
+      // The support mailboxes in a drawer over pending mail, as their settings page shows them, adding and editing a
+      // mailbox over it as there.
+      {
+        name: 'pendingMailSettings',
+        path: 'settings',
+        authz: {
+          resource: { type: 'settings', id: 'support.mailboxes' },
+          action: 'read',
+        },
+        componentLoader: () =>
+          import('./pages/support/mail/settings-drawer.js'),
+        children: [
+          {
+            name: 'pendingMailSettingsMailboxNew',
+            path: 'new',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'mail.addMailbox' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-editor.js'),
+          },
+          {
+            name: 'pendingMailSettingsMailboxEdit',
+            path: ':mailboxId/edit',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'mail.editMailbox' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-editor.js'),
+            children: [
+              {
+                name: 'pendingMailSettingsMailboxServerEdit',
+                path: 'server/:serverId',
+                authz: {
+                  resource: { type: 'settings', id: 'support.mailboxes' },
+                  action: 'connect',
+                },
+                componentLoader: () =>
+                  import('./pages/support/mail/mail-server-dialog.js'),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  // Each group channel's groups (Feishu groups, Slack, Discord and Teams channels), one entry per channel under
+  // Service > Channels (`intakeNavigation`), the channel's mark as its icon; `ChannelGroupsMenu` leaves out a channel
+  // that is neither connected nor has a group. Daily work, while each channel's connection stays in its settings; their
+  // own item, `support.imGroups`, so binding groups can be given without the connection.
+  channelGroupsRoute(
+    'feishu',
+    FeishuGroupsMark,
+    () => import('./pages/support/channel-groups/feishu.js'),
+    () => import('./pages/support/feishu/settings-drawer.js'),
+  ),
+  channelGroupsRoute(
+    'slack',
+    SlackGroupsMark,
+    () => import('./pages/support/channel-groups/slack.js'),
+    () => import('./pages/support/slack/settings-drawer.js'),
+  ),
+  channelGroupsRoute(
+    'discord',
+    DiscordGroupsMark,
+    () => import('./pages/support/channel-groups/discord.js'),
+    () => import('./pages/support/discord/settings-drawer.js'),
+  ),
+  channelGroupsRoute(
+    'teams',
+    TeamsGroupsMark,
+    () => import('./pages/support/channel-groups/teams.js'),
+    () => import('./pages/support/teams/settings-drawer.js'),
+  ),
+]);
+
+/**
+ * The application's System settings pages, under `/settings` (`defineSystemSettingsRoutes()`), each in a category: its
+ * own Business category, the support configuration its administrators open most, ahead of the built-in ones (it was
+ * the template's `settingsBusiness`, which the user asked to come first), and the built-in Automation, AI, System and
+ * Messages. Their names, paths and grants are those they had under the template's own settings group, so their URLs
+ * and stored grants are unchanged.
+ */
+const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
+  {
+    name: 'settingsBusiness',
+    category: true,
+    navigation: { title: 'settings.categories.business', order: 50 },
+    children: [],
+  },
+  {
     // The service catalog, in System settings' Business category: /settings/services. It checks the
     // `support.services` settings item, `read` to open and `update` to change, as its endpoints do. Services are
     // created and edited in place on the page, so it has no child routes.
@@ -1240,7 +1384,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // Workflow management: one entry; Definitions and Executions are its URL tabs, without navigation (Lifecycle UI).
     // It had a Presets tab; each preset is now set where it acts (see `pages/support/reminders/card.tsx`).
-    parent: 'settingsBusiness',
+    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
     name: 'workflows',
     path: '/workflows',
     auth: 'required',
@@ -1599,135 +1743,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // What the web form brought in, for a person to make a ticket of or set aside.
-    parent: 'support',
-    name: 'formRequests',
-    path: '/form-requests',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.formRequests' },
-      action: 'read',
-    },
-    navigation: { title: 'formRequests.title', icon: FileText },
-    componentLoader: () => import('./pages/support/form-requests/index.js'),
-    children: [
-      {
-        name: 'formRequestDetail',
-        path: ':id',
-        authz: 'skip',
-        componentLoader: () =>
-          import('./pages/support/form-requests/detail.js'),
-      },
-      // The web form's settings in a drawer over the requests, as its settings page shows them.
-      {
-        name: 'formRequestsSettings',
-        path: 'settings',
-        authz: {
-          resource: { type: 'settings', id: 'support.webForm' },
-          action: 'read',
-        },
-        componentLoader: () =>
-          import('./pages/support/web-form/settings-drawer.js'),
-      },
-    ],
-  },
-  {
-    parent: 'support',
-    name: 'pendingMail',
-    path: '/pending-mail',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.pendingMail' },
-      action: 'read',
-    },
-    navigation: { title: 'mail.pending', icon: Mail },
-    componentLoader: () => import('./pages/support/mail/pending.js'),
-    children: [
-      {
-        name: 'pendingMailDetail',
-        path: ':id',
-        authz: 'skip',
-        componentLoader: () => import('./pages/support/mail/pending-detail.js'),
-      },
-      // The support mailboxes in a drawer over pending mail, as their settings page shows them, adding and editing a
-      // mailbox over it as there.
-      {
-        name: 'pendingMailSettings',
-        path: 'settings',
-        authz: {
-          resource: { type: 'settings', id: 'support.mailboxes' },
-          action: 'read',
-        },
-        componentLoader: () =>
-          import('./pages/support/mail/settings-drawer.js'),
-        children: [
-          {
-            name: 'pendingMailSettingsMailboxNew',
-            path: 'new',
-            authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'mail.addMailbox' },
-            componentLoader: () =>
-              import('./pages/support/mail/mailbox-editor.js'),
-          },
-          {
-            name: 'pendingMailSettingsMailboxEdit',
-            path: ':mailboxId/edit',
-            authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'mail.editMailbox' },
-            componentLoader: () =>
-              import('./pages/support/mail/mailbox-editor.js'),
-            children: [
-              {
-                name: 'pendingMailSettingsMailboxServerEdit',
-                path: 'server/:serverId',
-                authz: {
-                  resource: { type: 'settings', id: 'support.mailboxes' },
-                  action: 'connect',
-                },
-                componentLoader: () =>
-                  import('./pages/support/mail/mail-server-dialog.js'),
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  // Each group channel's groups (Feishu groups, Slack, Discord and Teams channels), one entry per channel under
-  // Service > Channels (`intakeNavigation`), the channel's mark as its icon; `ChannelGroupsMenu` leaves out a channel
-  // that is neither connected nor has a group. Daily work, while each channel's connection stays in its settings; their
-  // own item, `support.imGroups`, so binding groups can be given without the connection.
-  channelGroupsRoute(
-    'feishu',
-    FeishuGroupsMark,
-    () => import('./pages/support/channel-groups/feishu.js'),
-    () => import('./pages/support/feishu/settings-drawer.js'),
-  ),
-  channelGroupsRoute(
-    'slack',
-    SlackGroupsMark,
-    () => import('./pages/support/channel-groups/slack.js'),
-    () => import('./pages/support/slack/settings-drawer.js'),
-  ),
-  channelGroupsRoute(
-    'discord',
-    DiscordGroupsMark,
-    () => import('./pages/support/channel-groups/discord.js'),
-    () => import('./pages/support/discord/settings-drawer.js'),
-  ),
-  channelGroupsRoute(
-    'teams',
-    TeamsGroupsMark,
-    () => import('./pages/support/channel-groups/teams.js'),
-    () => import('./pages/support/teams/settings-drawer.js'),
-  ),
-  {
     // The two overviews Connections replaced, /settings/channels and /settings/integrations: each goes to it, at the
     // group that holds what was there, so old links keep working. The page there checks the grants.
     parent: 'settingsBusiness',
@@ -1748,7 +1763,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // Agent settings' address while it was in System settings (/settings/agent): it goes to /agent-settings, so old
     // links keep working. The page there checks the grant.
-    parent: 'settingsAi',
+    parent: SYSTEM_SETTINGS_CATEGORIES.ai,
     name: 'supportAgentLegacy',
     path: '/agent',
     auth: 'required',
@@ -1787,7 +1802,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings
     // item `support.demoData` its endpoints check, `read` to open and `update` to import or remove.
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
     name: 'demoData',
     path: '/demo-data',
     auth: 'required',
@@ -1806,7 +1821,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     // The scheduled tasks (inbox design §9), such as the support reminders, on the scheduler plugin's API. The page
     // checks the grant every scheduler route checks: the page `scheduler.schedules` / `access`. (The plugin also
     // registers a settings item of the same id, which grants nothing its API checks; see `.agents/rules/components.md`.)
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
     name: 'scheduledTasks',
     path: '/scheduled-tasks',
     auth: 'required',
@@ -1837,7 +1852,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     // and Delivery log are administrators' views, each behind its own grant. A colleague with neither sees no tab
     // bar. The card opens the first view the viewer may open. Not named `notificationManagement`: the template would add its template view to a module of that name
     // whether or not an invitation mailer is configured (`./pages/settings/notification-routes.ts`).
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.messages,
     name: 'supportNotifications',
     navigation: {
       title: 'navigation.notifications',
@@ -1892,22 +1907,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
 ]);
 
-// The System settings shell (`./pages/settings/shell-routes.js`), with the template's prepared Users and Permission
-// management settings registered once now that the application has business capabilities to administer (AGENTS.md
-// "System settings are part of feature delivery"). The application's own settings join its categories above.
-export function createApplicationRoutes(
-  rawConfig: unknown = readAppClientRuntimeConfig(),
-): readonly AppClientRouteContribution[] {
-  const config = createAppClientConfig({ rawConfig });
-  return includeNotificationTemplateRoutes(
-    [
-      appRoutes,
-      settingsShellRoutes,
-      systemSettingsRoutes,
-      databaseExplorerRoutes,
-    ],
-    config.get<boolean>('notificationTemplates.invitationConfigured') === true,
-  );
+// The System settings home (`./pages/settings/shell-routes.js`), the application's settings pages, the personal settings
+// (`./pages/me/routes.js`) and the Database Explorer. Users, Roles and permissions, and the notification pages come from
+// their plugins (`client/plugins.ts`), at the same addresses they had here.
+export function createApplicationRoutes(): readonly AppClientRouteContribution[] {
+  return [
+    appRoutes,
+    settingsShellRoutes,
+    settingsRoutes,
+    personalSettingsRoutes,
+    databaseExplorerRoutes,
+  ];
 }
 
 const routes: readonly AppClientRouteContribution[] = createApplicationRoutes();

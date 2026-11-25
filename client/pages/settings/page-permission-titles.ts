@@ -13,7 +13,6 @@ export const pagePermissionTitles: PagePermissionTitles = {
   'skills-new': 'agentSettings.skills.newTitle',
   'skills-detail': 'agentSettings.skills.detailTitle',
   // The template detail drawer shares the list page grant.
-  notificationTemplate: 'settings.notificationTemplates',
   // The dialog that starts evaluations over the Evaluations page.
   agentEvalRun: 'agentEvals.runDialog.title',
   // A skill a capability follows or a set evaluates, in a drawer over Agent settings, the Evaluations page, a set's

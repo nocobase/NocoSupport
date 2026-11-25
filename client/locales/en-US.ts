@@ -2902,6 +2902,26 @@ const enUS = {
   // The users page lists staff and customer portal accounts apart (client/pages/settings/users.tsx).
   settings: {
     ...systemEnUS.settings,
+    // Application change: keys the user pages this application keeps (`client/pages/settings/users.tsx`,
+    // `user-form.tsx`) still read, which the template's settings copy dropped once the Users plugin took the pages over;
+    // and its own Business category.
+    assignedRoles: 'Assigned roles',
+    backToSource: 'Return to previous page',
+    editUser: 'Edit user',
+    noAssignedRoles: 'No assigned roles',
+    noRoleAccess:
+      'This user can still sign in and use account basics. No business access is granted by roles.',
+    noRolesFound: 'No roles found.',
+    revokeRoleHint: 'Access granted by the listed roles will be removed.',
+    revokeRoleTitle: 'Revoke roles from "{{name}}"?',
+    roleFilterIncomplete:
+      'Choose both a role scope and a role, or clear the filters.',
+    searchRoles: 'Search roles',
+    selectRoles: 'Select roles',
+    total_one: '{{count}} user',
+    total_other: '{{count}} users',
+    usersDescription: 'Manage accounts, access and active sessions.',
+    categories: { business: 'Business configuration' },
     resetPassword: {
       action: 'Reset password',
       title: 'Reset the password of "{{name}}"',

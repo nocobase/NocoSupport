@@ -2706,6 +2706,24 @@ const zhCN: AppResource = {
   'routeOverlay.openPage': '在整页中打开',
   settings: {
     ...systemZhCN.settings,
+    // Application change: keys the user pages this application keeps (`client/pages/settings/users.tsx`,
+    // `user-form.tsx`) still read, which the template's settings copy dropped once the Users plugin took the pages over;
+    // and its own Business category.
+    assignedRoles: '已分配角色',
+    backToSource: '返回原页面',
+    editUser: '编辑用户',
+    noAssignedRoles: '未分配角色',
+    noRoleAccess: '此用户仍可登录并使用账号基础功能，角色未授予业务访问。',
+    noRolesFound: '没有匹配的角色。',
+    revokeRoleHint: '将移除所列角色授予的访问权限。',
+    revokeRoleTitle: '撤销“{{name}}”的角色？',
+    roleFilterIncomplete: '请同时指定角色范围与角色，或清除筛选条件。',
+    searchRoles: '搜索角色',
+    selectRoles: '选择角色',
+    total_one: '共 {{count}} 位用户',
+    total_other: '共 {{count}} 位用户',
+    usersDescription: '管理用户账户、角色及登录会话。',
+    categories: { business: '业务配置' },
     resetPassword: {
       action: '重置密码',
       title: '重置“{{name}}”的密码',

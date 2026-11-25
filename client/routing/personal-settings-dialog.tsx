@@ -70,6 +70,7 @@ function DialogBody({ title }: { readonly title: string }) {
               routes,
               pathname,
               access.denied,
+              '',
               items,
             )}
           />
