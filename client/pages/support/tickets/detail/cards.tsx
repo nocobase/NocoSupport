@@ -3,7 +3,6 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react';
-import type { LifecycleClient } from '@nocobase/lifecycle/react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -46,7 +45,6 @@ import {
 } from '../types.js';
 import { type LiveTimer, useLiveSla } from './live-sla.js';
 import { TicketSlaResult } from './sla-badge.js';
-import { TicketStatusField } from './status-field.js';
 import { useTimerLines } from './timer-lines.js';
 
 const ID = 'ticket-card';
@@ -93,19 +91,21 @@ function usePeopleOptions(
   return options;
 }
 
-/** The ticket's particulars: status, priority, tags, owner and participants, edited in place (design §3.4). */
+/**
+ * The ticket's particulars: priority, tags, owner and participants, edited in place (design §3.4). Its status is the
+ * pill beside the title (`TicketStatusButton`), not a row here.
+ */
 export function PropertiesCard({
   ticket,
   onSaved,
   onNotFound,
   onChanged,
-  client,
   options,
   optionsError,
   onRetryOptions,
 }: CardProps & {
+  /** The ticket moved on under a claim: read it again. */
   readonly onChanged: () => void;
-  readonly client: LifecycleClient;
   readonly options: TicketOptions | undefined;
   readonly optionsError: boolean;
   readonly onRetryOptions: () => void;
@@ -161,24 +161,6 @@ export function PropertiesCard({
       framed={false}
       labels={labels}
     >
-      <PropertyRow
-        htmlFor='ticket-status'
-        label={
-          <RowLabel saving={optionsLoading}>
-            {t('tickets.fields.status')}
-          </RowLabel>
-        }
-      >
-        <TicketStatusField
-          ticket={ticket}
-          options={options}
-          optionsError={optionsError}
-          onRetryOptions={onRetryOptions}
-          editable={handle}
-          client={client}
-          onChanged={onChanged}
-        />
-      </PropertyRow>
       <PropertyRow
         htmlFor={`${ID}-priority`}
         label={

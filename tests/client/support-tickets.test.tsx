@@ -1740,7 +1740,10 @@ describe('ticket page', () => {
     await render('/tickets/all/t-1');
 
     await userEvent.click(
-      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('combobox', {
+        // The status beside the title names the status it is at: "Status: New".
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      }),
     );
     const option = (name: string) => screen.findByRole('option', { name });
     expect(await option(enUS.tickets.substatus.new)).toBeInTheDocument();
@@ -3200,7 +3203,10 @@ describe('ticket page', () => {
     await render('/tickets/all/t-1');
 
     await userEvent.click(
-      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('combobox', {
+        // The status beside the title names the status it is at: "Status: New".
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      }),
     );
     expect(
       await screen.findByRole('option', {
@@ -3547,7 +3553,10 @@ describe('ticket page', () => {
     });
     await render('/tickets/all/t-1');
     await userEvent.click(
-      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('combobox', {
+        // The status beside the title names the status it is at: "Status: New".
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      }),
     );
     await userEvent.click(
       await screen.findByRole('option', {

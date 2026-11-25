@@ -203,10 +203,16 @@ function TicketPageContent({
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
-  // A task or an approval brought into view from the timeline is in the side column: its tab opens.
-  useEffect(() => {
-    if (focusTaskId || focusApprovalId) setPane('details');
-  }, [focusTaskId, focusApprovalId]);
+  // A task or an approval brought into view (a dialog over the ticket created or linked it) is in the side column: its
+  // tab opens.
+  const focusTask = useCallback((id: string | null) => {
+    setFocusTaskId(id);
+    if (id) setPane('details');
+  }, []);
+  const focusApproval = useCallback((id: string | null) => {
+    setFocusApprovalId(id);
+    if (id) setPane('details');
+  }, []);
 
   const request = useListData<{ data: TicketDetail }>(
     `tickets/${encodeURIComponent(ticketId)}`,
@@ -391,8 +397,8 @@ function TicketPageContent({
               substatus: ticket.substatus,
               owner: ticket.owner,
             },
-            focusTask: setFocusTaskId,
-            focusApproval: setFocusApprovalId,
+            focusTask,
+            focusApproval,
             focusAfterApprovalDelete: focusApprovalsTitle,
           }
         : undefined,
@@ -451,6 +457,14 @@ function TicketPageContent({
   // The ticket's own actions: beside its title, or on a phone in the toolbar above it.
   const ticketActions = ticket ? (
     <>
+      {/* The ticket's status, first: changed here on every width, as the side column has no status row. */}
+      <TicketStatusButton
+        ticket={ticket}
+        options={ticketOptions.options}
+        editable={ticket.can.handle && !merged}
+        client={lifecycle.client}
+        onChanged={refreshAll}
+      />
       <Tooltip>
         <TooltipTrigger
           render={
@@ -666,21 +680,14 @@ function TicketPageContent({
           </span>
         )
       }
-      // Beside the title, as on a company's page: showing the customer's words alone, and the ticket's own menu. On a
-      // phone they stand in the toolbar instead, after the way through the list and the status.
+      // Beside the title, as on a company's page: the status, showing the customer's words alone, and the ticket's own
+      // menu. On a phone they stand in the toolbar instead, after the way through the list.
       titleActions={ticketActions}
       toolbar={
         ticket ? (
           <>
             <TicketStepper ticketId={ticket.id} />
             <span className='ml-auto flex shrink-0 items-center gap-1'>
-              <TicketStatusButton
-                ticket={ticket}
-                options={ticketOptions.options}
-                editable={ticket.can.handle && !merged}
-                client={lifecycle.client}
-                onChanged={refreshAll}
-              />
               {ticketActions}
             </span>
           </>
@@ -898,7 +905,6 @@ function TicketPageContent({
               onSaved={onSaved}
               onNotFound={onNotFound}
               onChanged={refreshAll}
-              client={lifecycle.client}
               options={ticketOptions.options}
               optionsError={Boolean(ticketOptions.error)}
               onRetryOptions={ticketOptions.reload}
