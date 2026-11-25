@@ -16,6 +16,7 @@ import {
   renderInvestigationNote,
 } from '../../server/providers/support-agents/investigation.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { draftSubject } from '../../server/providers/support-agents/draft.js';
 import { writeSimilarOutcome } from '../../server/support/agent-runs.js';
 import { createTicket, appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
@@ -1328,6 +1329,59 @@ test('an investigation is given the tickets reporting the same problem and their
     elsewhere,
     sibling,
   ]);
+});
+
+test('looking again reads only the latest investigation note, not the ones before it', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, entered } = await world(app, testApp);
+  const ticketId = await entered(`看过两次的工单 ${worlds}`);
+  for (const word of ['FIRST-LOOK', 'SECOND-LOOK']) {
+    const runId = randomUUID().slice(0, 36);
+    await db(app)
+      .query.insertInto('supportAgentRuns')
+      .values({
+        id: runId,
+        capability: 'investigation',
+        ticketId,
+        status: 'succeeded',
+        trigger: 'person',
+        settingVersion: 1,
+        authorizedById: agent.user.id,
+        attempts: 1,
+        nextAttemptAt: new Date(),
+        createdAt: new Date(),
+      })
+      .execute();
+    const note = await appendEntry(db(app), {
+      ticketId,
+      at: new Date(),
+      type: 'note',
+      actorType: 'agent',
+      actorId: null,
+      content: `### Conclusion\n${word}`,
+      customerVisible: false,
+    });
+    await db(app)
+      .query.updateTable('ticketEntries')
+      .set({ agentRunId: runId })
+      .where('id', '=', String(note.id))
+      .execute();
+  }
+  await appendEntry(db(app), {
+    ticketId,
+    at: new Date(),
+    type: 'note',
+    actorType: 'person',
+    actorId: agent.user.id,
+    content: 'A-COLLEAGUE-NOTE',
+    customerVisible: false,
+  });
+  const subject = await draftSubject(db(app), ticketId, true);
+  expect(subject?.ticket).toContain('SECOND-LOOK');
+  expect(subject?.ticket).toContain('A-COLLEAGUE-NOTE');
+  expect(subject?.ticket).not.toContain('FIRST-LOOK');
 });
 
 test('a colleague asks for an investigation again, on their own word, and never two at once', async ({

@@ -118,12 +118,34 @@ export async function draftSubject(
   const aiState = withState
     ? await ticketAiStateOf(connection, ticket, entries, skills)
     : undefined;
+  // Of the notes earlier investigations left, only the latest is read: it is the look a new one builds on, and the
+  // older ones would take the room of what was said and carry over what it already dropped.
+  const looks = forCustomer
+    ? []
+    : await connection.query
+        .selectFrom('ticketEntries')
+        .innerJoin(
+          'supportAgentRuns',
+          'supportAgentRuns.id',
+          'ticketEntries.agentRunId',
+        )
+        .select('ticketEntries.id as id')
+        .where('ticketEntries.ticketId', '=', ticketId)
+        .where('supportAgentRuns.capability', '=', 'investigation')
+        .orderBy('ticketEntries.id', 'desc')
+        .execute();
+  const earlierLooks = new Set(looks.slice(1).map((row) => String(row.id)));
   let room = MOST_CHARACTERS;
   const kept: { from: unknown; text: string }[] = [];
   const traceEntries: string[] = [];
   const traceEntryCharacters: Record<string, number> = {};
   for (const entry of [...entries].reverse()) {
-    if (!isConversationEntry(entry) || room <= 0) continue;
+    if (
+      !isConversationEntry(entry) ||
+      earlierLooks.has(String(entry.id)) ||
+      room <= 0
+    )
+      continue;
     // What was settled on the ticket, such as a merge, a reopening or a task's progress, is read as a sentence.
     const said =
       entry.type === 'activity'
