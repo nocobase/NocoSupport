@@ -105,7 +105,7 @@ const RULES = `Rules that always hold:
 - Refer to a ticket, an article or a task only by its "ref" in square brackets, such as [T1]. Never write a link, an address or a mention yourself.
 - Refs belong in "note" and "citations" only. "avoid" holds plain sentences shown without links: write no ref in them.
 - A ref becomes a link that shows the item's number and title: never write its title again beside it.
-- Say which sources were not checked, using "checks", and why. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks".
+- Say which sources were not checked, using "checks", and why. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks". Sources not checked for the same reason go in one line together, with the reason said once.
 - Write for colleagues. This note is never sent to the customer.
 
 Answer with one JSON object and nothing else: {"avoid": string[], "note": string, "citations": string[]}`;
