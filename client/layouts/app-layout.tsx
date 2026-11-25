@@ -96,8 +96,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                   <AppSidebarToggle />
                   {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
                       after the toggle, leading home as the sidebar's brand does and as the portal's header shows it,
-                      at 16px, the least the lockup is drawn at. */}
-                  <span className='-ml-2 flex shrink-0 md:hidden [&_svg]:h-4'>
+                      at the sidebar's 18px, the height the logo guideline gives a signed-in page's corner, below which
+                      the small version's light word blurs. */}
+                  <span className='-ml-2 flex shrink-0 md:hidden'>
                     <AppBrand />
                   </span>
                   <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
