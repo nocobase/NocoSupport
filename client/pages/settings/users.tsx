@@ -11,7 +11,6 @@ import {
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useSettingsData, useUserPermission } from './hooks.js';
-import { ResetPasswordDialog } from './reset-password-dialog.js';
 import {
   ApiClientError,
   resolveListState,
@@ -104,8 +103,6 @@ function UserActions({
   const canDisable = useUserPermission('disable', user.id);
   const canEnable = useUserPermission('enable', user.id);
   const canRevoke = useUserPermission('revoke-sessions', user.id);
-  const canResetPassword = useUserPermission('reset-password', user.id);
-  const [resetting, setResetting] = useState(false);
   const [action, setAction] = useState<
     'disable' | 'enable' | 'revokeSessions'
   >();
@@ -158,19 +155,7 @@ function UserActions({
             label: t('settings.revokeSessions'),
             onClick: () => setAction('revokeSessions'),
           },
-          // Application change: the Users plugin resets a password, the prepared page offered no way to.
-          canResetPassword && {
-            key: 'resetPassword',
-            label: t('settings.resetPassword.action'),
-            onClick: () => setResetting(true),
-          },
         ]}
-      />
-      <ResetPasswordDialog
-        user={user}
-        client={client}
-        open={resetting}
-        onClose={() => setResetting(false)}
       />
       <ConfirmAction
         open={Boolean(action)}

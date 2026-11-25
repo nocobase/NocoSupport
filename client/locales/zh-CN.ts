@@ -2628,7 +2628,6 @@ const zhCN: AppResource = {
   },
   navigation: {
     ...systemZhCN.navigation,
-    changePassword: '修改密码',
     channels: '渠道',
     connections: '连接',
     feishuGroups: '飞书 / Lark',
@@ -2706,20 +2705,6 @@ const zhCN: AppResource = {
   'routeOverlay.openPage': '在整页中打开',
   settings: {
     ...systemZhCN.settings,
-    resetPassword: {
-      action: '重置密码',
-      title: '重置“{{name}}”的密码',
-      description:
-        '请通过安全的方式告诉对方新密码，对方登录后可在账号菜单里自行修改。',
-      new: '新密码',
-      hint: '至少 8 个字符',
-      confirm: '确认新密码',
-      save: '重置密码',
-      tooShort: '新密码至少 8 个字符',
-      tooLong: '新密码最多 128 个字符',
-      mismatch: '两次输入的密码不一致',
-      saved: '已重置“{{name}}”的密码',
-    },
     userViews: {
       label: '账号类别',
       staff: '员工',

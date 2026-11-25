@@ -12,10 +12,10 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import { Skeleton } from '#components/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
+import { Choice } from './choice.js';
 
 /** One problem as `GET /supportTopIssues` answers it: a task the tickets are linked to, or a group of them. */
 interface TopIssue {
@@ -62,31 +62,22 @@ export function InsightsTopIssues(): ReactElement {
         <p className='text-sm text-muted-foreground'>
           {t('insights.issuesTab.note')}
         </p>
-        <ToggleGroup
-          aria-label={t('insights.issuesTab.range')}
-          variant='outline'
-          size='sm'
-          spacing={0}
-          value={[days]}
-          onValueChange={(next: string[]) => {
-            const chosen = RANGES.find((one) => one === next[0]);
-            if (chosen)
-              setSearch(
-                (now) => {
-                  const then = new URLSearchParams(now);
-                  then.set('days', chosen);
-                  return then;
-                },
-                { replace: true },
-              );
-          }}
-        >
-          {RANGES.map((one) => (
-            <ToggleGroupItem key={one} value={one}>
-              {t(`insights.reportTab.ranges.${one}`)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <Choice
+          label={t('insights.issuesTab.range')}
+          value={days}
+          values={RANGES}
+          name={(one) => t(`insights.reportTab.ranges.${one}`)}
+          onChange={(chosen) =>
+            setSearch(
+              (now) => {
+                const then = new URLSearchParams(now);
+                then.set('days', chosen);
+                return then;
+              },
+              { replace: true },
+            )
+          }
+        />
       </div>
       {request.error ? (
         <LoadError error={request.error} onRetry={request.reload} />

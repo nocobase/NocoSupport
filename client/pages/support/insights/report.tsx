@@ -36,11 +36,11 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { useListData } from '#hooks/use-list-data';
 
 import { CompanyLogo } from '../companies/company-logo.js';
 import { LoadError } from '../load-error.js';
+import { Choice } from './choice.js';
 import type { CompanyLogo as CompanyLogoFile } from '../types.js';
 import { useTicketFormat } from '../tickets/format.js';
 
@@ -186,41 +186,6 @@ export function InsightsReport(): ReactElement {
         <ReportBody report={report} granularity={granularity} />
       )}
     </div>
-  );
-}
-
-/** A choice of one of a few values, as pressed buttons. */
-function Choice<T extends string>({
-  label,
-  value,
-  values,
-  name,
-  onChange,
-}: {
-  readonly label: string;
-  readonly value: T;
-  readonly values: readonly T[];
-  readonly name: (value: T) => string;
-  readonly onChange: (value: T) => void;
-}): ReactElement {
-  return (
-    <ToggleGroup
-      aria-label={label}
-      variant='outline'
-      size='sm'
-      spacing={0}
-      value={[value]}
-      onValueChange={(next: string[]) => {
-        const chosen = values.find((one) => one === next[0]);
-        if (chosen) onChange(chosen);
-      }}
-    >
-      {values.map((one) => (
-        <ToggleGroupItem key={one} value={one}>
-          {name(one)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   );
 }
 

@@ -2815,7 +2815,6 @@ const enUS = {
   },
   navigation: {
     ...systemEnUS.navigation,
-    changePassword: 'Change password',
     channels: 'Channels',
     connections: 'Connections',
     feishuGroups: 'Feishu / Lark',
@@ -2902,20 +2901,6 @@ const enUS = {
   // The users page lists staff and customer portal accounts apart (client/pages/settings/users.tsx).
   settings: {
     ...systemEnUS.settings,
-    resetPassword: {
-      action: 'Reset password',
-      title: 'Reset the password of "{{name}}"',
-      description:
-        'Tell them the new password by a safe means; they can change it from their account menu after signing in.',
-      new: 'New password',
-      hint: 'At least 8 characters',
-      confirm: 'Confirm new password',
-      save: 'Reset password',
-      tooShort: 'The new password needs at least 8 characters',
-      tooLong: 'The new password can have at most 128 characters',
-      mismatch: 'The two passwords do not match',
-      saved: 'The password of "{{name}}" was reset',
-    },
     userViews: {
       label: 'Kinds of account',
       staff: 'Staff',

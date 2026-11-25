@@ -2,8 +2,7 @@ import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authenticat
 import { getAvatarInitials, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { KeyRound, LogOut, UserRound } from 'lucide-react';
-import { Link } from 'react-router';
+import { LogOut, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import {
@@ -81,12 +80,6 @@ export function UserMenu(): ReactElement {
         <LanguageSwitcher />
         <ThemeSettings />
         <DropdownMenuSeparator />
-        {/* Application change: the template's menu has no way to change one's own password, and Better Auth offers
-            only the call; the page is the application's own (`.agents/rules/shell.md`). */}
-        <DropdownMenuItem render={<Link to='/account/password' />}>
-          <KeyRound />
-          {t('navigation.changePassword')}
-        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={isLoggingOut}
           onClick={() => {
