@@ -520,6 +520,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/inbox',
   },
   {
+    // Changing one's own password, opened from the account menu (`client/layouts/components/user-menu.tsx`), so it has
+    // no sidebar entry. It concerns only the person signed in, and Better Auth checks the current password itself.
+    authz: 'skip',
+    auth: 'required',
+    breadcrumb: { title: 'navigation.changePassword' },
+    componentLoader: () => import('./pages/account/password.js'),
+    name: 'accountPassword',
+    path: '/account/password',
+  },
+  {
     // The customer portal (portal design §3.1): the top-level group `portal` renders in the portal shell
     // (`client/routing/app-router.tsx`), never in the staff one. Customers hold no business grants, so every page
     // skips page authorization; the server authorizes every `/portal/*` call by the contact link.
