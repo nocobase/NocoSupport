@@ -588,7 +588,7 @@ function TicketPageContent({
   const marks = ticket ? (
     <>
       {/* The number first, the channel's mark close after it, so the two read as one: which ticket, and where it came in. */}
-      <span className='flex shrink-0 items-center gap-1'>
+      <span className='flex shrink-0 items-center gap-1.5'>
         <span className='tabular-nums'>{format.number(ticket.number)}</span>
         {IM_SOURCES.has(ticket.source) ? (
           <TicketImChannel ticketId={ticket.id} source={ticket.source} />
