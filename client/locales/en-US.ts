@@ -705,7 +705,7 @@ const enUS = {
   knowledge: {
     tabs: { articles: 'Articles' },
     space: 'Space',
-    spaces: { help: 'Public', internal: 'Internal' },
+    spaces: { help: 'Help center', internal: 'Internal' },
   },
   knowledgeGaps: {
     description:
@@ -720,10 +720,10 @@ const enUS = {
   helpCenter: {
     title: 'Help center',
     description:
-      'Opens the articles of the Public knowledge space, so that anyone can read and search them with no account.',
+      'Opens the help center’s articles in the knowledge base, so that anyone can read and search them with no account.',
     enabled: 'Open the help center',
     enabledHint:
-      'Before opening it, make sure customers may see everything in the Public space.',
+      'Before opening it, make sure customers may see everything in the help center.',
     address: 'Address',
     open: 'Open',
     closedShort: 'Closed',
@@ -1136,7 +1136,7 @@ const enUS = {
       'Compared it with {{count}} other tickets, {{hidden}} of which you may not see',
     steps: 'What it looked up',
     customerSearchScope:
-      'Searches only public articles and external documents, never internal ones.',
+      'Searches only help center articles and external documents, never internal ones.',
     noSteps: 'It looked nothing up.',
     noStepsYet: 'No steps saved yet.',
     searched: 'Searched for “{{q}}”',
@@ -1350,7 +1350,7 @@ const enUS = {
     customerAgent: 'Automatic reply',
     customerFacing: 'Customer-facing',
     customerAgentHint:
-      'Prepares the reply to a customer, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that public articles or external documents support, on tickets no colleague has answered yet.',
+      'Prepares the reply to a customer, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that help center articles or external documents support, on tickets no colleague has answered yet.',
     customerLevels: {
       off: 'Off',
       suggest: 'On trial (drafts only)',

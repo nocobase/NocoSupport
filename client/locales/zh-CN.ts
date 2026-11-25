@@ -668,7 +668,7 @@ const zhCN: AppResource = {
   knowledge: {
     tabs: { articles: '文章' },
     space: '空间',
-    spaces: { help: '公开', internal: '内部' },
+    spaces: { help: '帮助中心', internal: '内部' },
   },
   knowledgeGaps: {
     description:
@@ -683,9 +683,9 @@ const zhCN: AppResource = {
   helpCenter: {
     title: '帮助中心',
     description:
-      '把知识库“公开”空间的文章开放出来，任何人不用账号都能查看和搜索。',
+      '把知识库里帮助中心的文章开放出来，任何人不用账号都能查看和搜索。',
     enabled: '开放帮助中心',
-    enabledHint: '开放前请确认“公开”空间里的内容都可以让客户看到。',
+    enabledHint: '开放前请确认帮助中心里的内容都可以让客户看到。',
     address: '访问地址',
     open: '已开放',
     closedShort: '未开放',
@@ -1080,7 +1080,7 @@ const zhCN: AppResource = {
     readTicketsHidden_other:
       '和另外 {{count}} 张工单做了比对，其中 {{hidden}} 张你无权查看',
     steps: '查了什么',
-    customerSearchScope: '只搜索公开文章和外部文档，不包含内部文章。',
+    customerSearchScope: '只搜索帮助中心文章和外部文档，不包含内部文章。',
     noSteps: '没有查询任何内容。',
     noStepsYet: '还没有保存的步骤。',
     searched: '搜索“{{q}}”',
@@ -1273,7 +1273,7 @@ const zhCN: AppResource = {
     customerAgent: '自动回复',
     customerFacing: '面向客户',
     customerAgentHint:
-      '准备回复客户的内容，或说明为什么该由客服接手。试运行时，内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有公开文章或外部文档依据、且还没有客服回复过的工单。',
+      '准备回复客户的内容，或说明为什么该由客服接手。试运行时，内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有帮助中心文章或外部文档依据、且还没有客服回复过的工单。',
     customerLevels: {
       off: '关闭',
       suggest: '试运行（只生成草稿）',
