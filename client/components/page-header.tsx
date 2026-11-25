@@ -106,6 +106,16 @@ export function PageHeader({
       {overline ? (
         <>
           <div className='flex h-8 min-w-0 items-center gap-2'>
+            {/* On a phone the back button leads this line, before the record's number, so the title below takes the
+                whole width; wider, it stands to the left of the title and this line. */}
+            {back ? (
+              <div
+                data-page-back=''
+                className='-mr-1 -ml-2 flex shrink-0 items-center md:hidden'
+              >
+                {back}
+              </div>
+            ) : null}
             <div className='flex min-w-0 items-center gap-2 text-sm text-muted-foreground'>
               {overline}
             </div>
@@ -158,12 +168,17 @@ export function PageHeader({
     // description that runs to two lines.
     <header className='flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-4'>
       {back ? (
-        // The button is as tall as the title's first line, so the two share a centre line.
-        // On a phone, in a page of the staff shell (its `main` is marked `data-header-back`), the way back is the arrow
-        // in the header after the logo (`.agents/rules/shell.md`), so the title keeps the whole width. The portal's
-        // pages and a drawer, laid over the page outside `main`, keep theirs: nothing above them leads back.
+        // The button is as tall as the title's first line, so the two share a centre line. A page with a line above its
+        // title has it there on a phone instead. `data-page-back` tells the staff shell's header to leave out its own
+        // arrow back on a phone (`.agents/rules/shell.md`).
         <div className='flex min-w-48 flex-1 items-start gap-2 sm:min-w-0'>
-          <div className='-ml-2 flex h-8 shrink-0 items-center max-md:in-data-[header-back]:hidden'>
+          <div
+            data-page-back=''
+            className={cn(
+              '-ml-2 flex h-8 shrink-0 items-center',
+              overline && 'max-md:hidden',
+            )}
+          >
             {back}
           </div>
           {heading}

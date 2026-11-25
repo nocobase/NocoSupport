@@ -137,7 +137,9 @@ export function Breadcrumbs({
     >
       <BreadcrumbList className='flex-nowrap'>
         {parent ? (
-          <BreadcrumbItem className='shrink-0 md:hidden'>
+          // `data-parent-arrow` (application addition) lets the staff shell leave it out on a phone while the page shows
+          // its own back button.
+          <BreadcrumbItem data-parent-arrow='' className='shrink-0 md:hidden'>
             <BreadcrumbLink
               aria-label={t('navigation.backTo', {
                 label: parent.label,

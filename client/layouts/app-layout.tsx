@@ -90,7 +90,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 badges={badges}
               />
             </AppSidebar>
-            <div className='flex min-w-0 flex-1 flex-col'>
+            <div className='group/shell flex min-w-0 flex-1 flex-col'>
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
                 <div className='flex min-w-0 items-center gap-3'>
                   <AppSidebarToggle />
@@ -104,20 +104,16 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                   <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
                   {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
                       Application change: on a phone it keeps only the arrow back to the parent page, as the page's
-                      own title names it just below. */}
+                      own title names it just below, and not that while the page shows its own back button
+                      (`data-page-back`, `client/components/page-header.tsx`). */}
                   <Breadcrumbs
                     denied={denied}
-                    className='max-md:[&_[data-slot=breadcrumb-page]]:hidden'
+                    className='max-md:[&_[data-slot=breadcrumb-page]]:hidden max-md:group-has-[[data-page-back]]/shell:[&_[data-parent-arrow]]:hidden'
                   />
                 </div>
                 <HeaderActions />
               </LayoutHeader>
-              {/* Application change: `data-header-back` tells a page header inside that, on a phone, the header's arrow
-                  is its way back (`client/components/page-header.tsx`). */}
-              <main
-                data-header-back=''
-                className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'
-              >
+              <main className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'>
                 <BrandWatermark className='-z-10' />
                 {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
