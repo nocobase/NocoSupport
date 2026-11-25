@@ -3591,6 +3591,8 @@ const enUS = {
       portal: 'Customer portal',
     },
     sourceHint: 'Channel: {{name}}',
+    copyLink: 'Copy ticket link',
+    linkCopied: 'Ticket link copied',
     impact: {
       self: 'Only me',
       team: 'Some of my colleagues',

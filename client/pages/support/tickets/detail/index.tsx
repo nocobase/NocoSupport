@@ -10,9 +10,11 @@ import {
   MailRecipientsContext,
   useMailRecipientsState,
 } from '../../mail/recipients.js';
+import { copyText, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  LinkIcon,
   MergeIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
@@ -31,6 +33,7 @@ import {
 import {
   Link,
   Outlet,
+  useHref,
   useLocation,
   useNavigate,
   useOutletContext,
@@ -175,6 +178,9 @@ function TicketPageContent({
 }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
+  const toaster = useToaster();
+  // The ticket's own address, without a drawer opened over it or the list's filters: what a colleague is sent to.
+  const ticketHref = useHref('.');
   const navigate = useNavigate();
   const format = useTicketFormat();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
@@ -542,7 +548,8 @@ function TicketPageContent({
               </TooltipContent>
             </Tooltip>
             {/* What it holds, and it is not there when it would hold nothing. */}
-            {canEdit || canMerge || canDelete ? (
+            {/* Always there: anyone who can see the ticket can pass on its link. */}
+            {ticket ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -557,6 +564,28 @@ function TicketPageContent({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end' className='w-auto min-w-40'>
                   <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        void copyText(
+                          new URL(ticketHref, window.location.origin).href,
+                        ).then((copied) =>
+                          toaster.show(
+                            copied
+                              ? {
+                                  type: 'success',
+                                  title: t('tickets.linkCopied'),
+                                }
+                              : {
+                                  type: 'error',
+                                  title: t('support.copyFailed'),
+                                },
+                          ),
+                        );
+                      }}
+                    >
+                      <LinkIcon />
+                      {t('tickets.copyLink')}
+                    </DropdownMenuItem>
                     {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
                         changed in place, by a double-click or the pencil after it. */}
                     {canEdit ? (

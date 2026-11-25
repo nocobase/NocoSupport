@@ -3398,6 +3398,27 @@ describe('ticket page', () => {
     expect(screen.getByTestId('location')).not.toHaveTextContent('t-1/');
   });
 
+  it('copies the ticket’s own link from its menu, for anyone who sees it, without a drawer opened over it', async () => {
+    const user = userEvent.setup();
+    detailAnswer = () => ({
+      data: { ...detail, can: { ...detail.can, handle: false } },
+    });
+    await render('/tickets/all/t-1');
+    await user.click(
+      await screen.findByRole('button', {
+        name: enUS.support.actions.moreActions,
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.copyLink }),
+    );
+    await waitFor(async () =>
+      expect(await navigator.clipboard.readText()).toMatch(
+        /\/tickets\/all\/t-1$/u,
+      ),
+    );
+  });
+
   it('offers no Delete to who may not, or on a ticket the customer submitted', async () => {
     await render('/tickets/all/t-1');
     await userEvent.click(

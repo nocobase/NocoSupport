@@ -3356,6 +3356,8 @@ const zhCN: AppResource = {
       portal: '客户工单中心',
     },
     sourceHint: '渠道：{{name}}',
+    copyLink: '复制工单链接',
+    linkCopied: '已复制工单链接',
     impact: {
       self: '只影响我',
       team: '影响部分同事',
