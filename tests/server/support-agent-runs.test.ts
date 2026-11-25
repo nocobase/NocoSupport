@@ -271,6 +271,29 @@ test('an investigation is listed by its conclusion, the first section of its not
   expect(JSON.stringify(listed.body.data)).not.toContain('#61');
 });
 
+test('the support report is read with the Agent settings item, and counts the tickets that came in', async ({
+  testApp,
+  request,
+}) => {
+  const { lead, agent, company, newTicket } = await world(testApp);
+  const path = '/supportReport?days=7&granularity=day&timeZone=Asia%2FShanghai';
+  expect((await request(path)).status).toBe(401);
+  expect((await send(agent, 'GET', path)).status).toBe(403);
+  await newTicket();
+  const read = await send(lead, 'GET', path);
+  expect(read.status).toBe(200);
+  const report = read.body.data;
+  expect(report.series).toHaveLength(7);
+  expect(report.overall.tickets).toBeGreaterThanOrEqual(1);
+  expect(report.open).toBeGreaterThanOrEqual(1);
+  expect(report.hours).toHaveLength(7);
+  // Each company by its name.
+  expect(report.breakdowns.company).toContainEqual(
+    expect.objectContaining({ key: company.id, label: expect.any(String) }),
+  );
+  expect((await send(lead, 'GET', '/supportReport?days=5')).status).toBe(400);
+});
+
 test('with the agents off a new ticket owes them nothing', async ({
   app,
   testApp,

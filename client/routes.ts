@@ -843,6 +843,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           },
         ],
       },
+      {
+        // How support is doing: the Report over a chosen period and the weekly Themes. Read with the Agent settings'
+        // `read`, as its endpoints are, until it has a grant of its own.
+        name: 'insights',
+        path: '/insights',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.insights', icon: TrendingUp },
+        componentLoader: () => import('./pages/support/insights/index.js'),
+      },
     ],
   },
   {
@@ -1119,18 +1132,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         navigation: { title: 'navigation.replyReviews', icon: ClipboardCheck },
         componentLoader: () => import('./pages/support/agent/reviews.js'),
-      },
-      {
-        // Each week of tickets summed up: their themes, and the companies whose tickets jumped.
-        name: 'agentInsights',
-        path: '/agent-insights',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.agentInsights', icon: TrendingUp },
-        componentLoader: () => import('./pages/support/agent/insights.js'),
       },
     ],
   },

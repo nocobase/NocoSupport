@@ -29,6 +29,7 @@ import { approvalSettingsRoutes } from './approval-settings.js';
 import { approvalRoutes } from './approvals.js';
 import { assigneeRoutes } from './assignees.js';
 import { inboxRoutes } from './inbox.js';
+import { reportRoutes } from './report.js';
 import { presetRoutes } from './presets.js';
 import { companyRoutes } from './companies.js';
 import { companyServiceRoutes } from './company-services.js';
@@ -335,6 +336,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
+    router.route('/', reportRoutes(database, authenticate, authorization));
     router.route(
       '/',
       agentProcessRoutes({

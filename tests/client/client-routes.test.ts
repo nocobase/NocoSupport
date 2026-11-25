@@ -275,6 +275,8 @@ describe('app client routes', () => {
         'contact-detail',
         ...contactTabs('contact-detail', true),
       ].map((name) => ({ name, authorizedAs: null })),
+      // Insights, beside the customers: read with the Agent settings item until it has a grant of its own.
+      { name: 'insights', authorizedAs: 'settings:support.agent' },
       // The catalog and the tags head System settings (their navigation order), before the template's pages.
       { name: 'formRequests', authorizedAs: 'settings:support.formRequests' },
       ...skipped(['formRequestDetail']),
@@ -341,7 +343,6 @@ describe('app client routes', () => {
       { name: 'usage', authorizedAs: 'usage' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
-      { name: 'agentInsights', authorizedAs: 'settings:support.agent' },
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },
       // Services are created and edited in place, so the catalog has no child routes.

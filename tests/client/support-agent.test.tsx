@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
-import InsightsPage from '../../client/pages/support/agent/insights.js';
+import { InsightsThemes } from '../../client/pages/support/insights/themes.js';
 import ReplyReviewsPage from '../../client/pages/support/agent/reviews.js';
 import { AgentRunsTable } from '../../client/pages/support/agent/runs.js';
 import {
@@ -903,7 +903,7 @@ it('shows each week with its themes, linked tickets and the customers whose tick
     ],
     meta: { total: 1, page: 1, pageSize: 8 },
   }));
-  renderSupport(<InsightsPage />, { api, grants: reader });
+  renderSupport(<InsightsThemes />, { api, grants: reader });
 
   expect(
     await screen.findByText(

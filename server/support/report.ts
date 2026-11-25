@@ -1,0 +1,264 @@
+// The support report: how many tickets came in and were finished, how fast they were first answered and finished,
+// how many kept to their SLA, when in the week they arrive and how each company, tag, channel, priority and owner
+// did. Read from the tickets as they stand, merged ones left out (they go on in the ticket they went into), counted
+// in the reader's time zone. Pure: the route reads the rows and hands them here.
+
+/** A ticket as the report reads it. */
+export interface ReportTicket {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+  readonly status: string;
+  readonly priority: string | null;
+  readonly source: string | null;
+  readonly companyId: string | null;
+  readonly ownerId: string | null;
+  readonly createdAt: Date;
+  readonly firstRespondedAt: Date | null;
+  readonly completedAt: Date | null;
+  readonly slaPolicy: boolean;
+  readonly slaBreached: boolean;
+  readonly slaDueAt: Date | null;
+  readonly tagIds: readonly string[];
+}
+
+export const REPORT_GRANULARITIES = ['day', 'week'] as const;
+export type ReportGranularity = (typeof REPORT_GRANULARITIES)[number];
+
+export const REPORT_DIMENSIONS = [
+  'company',
+  'tag',
+  'source',
+  'priority',
+  'owner',
+] as const;
+export type ReportDimension = (typeof REPORT_DIMENSIONS)[number];
+
+/** How a set of tickets did: how many, their median times in minutes (null with none), and their SLA. */
+export interface ReportFigures {
+  readonly tickets: number;
+  readonly firstResponse: number | null;
+  readonly resolution: number | null;
+  /** Of those with an SLA, how many kept to it and how many did not. */
+  readonly slaMet: number;
+  readonly slaBreached: number;
+}
+
+export interface ReportBucket {
+  /** The bucket's first day, `YYYY-MM-DD` in the reader's time zone. */
+  readonly start: string;
+  readonly created: number;
+  readonly done: number;
+  readonly firstResponse: number | null;
+  readonly resolution: number | null;
+}
+
+export interface Report {
+  readonly from: string;
+  readonly to: string;
+  /** Not finished now, whenever they came in. */
+  readonly open: number;
+  /** Of the tickets that came in over the period. */
+  readonly overall: ReportFigures;
+  /** Finished over the period, whenever they came in. */
+  readonly done: number;
+  readonly series: readonly ReportBucket[];
+  /** Tickets that came in, by weekday (0 Monday) and hour, in the reader's time zone. */
+  readonly hours: readonly (readonly number[])[];
+  /** Each dimension's values, most tickets first: the key, and how its tickets did. */
+  readonly breakdowns: Readonly<
+    Record<
+      ReportDimension,
+      readonly ({ readonly key: string } & ReportFigures)[]
+    >
+  >;
+  /** Not finished and past their SLA, the most overdue first. */
+  readonly breached: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly title: string;
+    readonly dueAt: string | null;
+  }[];
+}
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const FINISHED = 'done';
+/** At most this many values a dimension lists, the rest left out: the report reads the largest. */
+const MOST_PER_DIMENSION = 10;
+const MOST_BREACHED = 10;
+
+export function median(values: readonly number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Math.round(
+    sorted.length % 2
+      ? sorted[middle]
+      : (sorted[middle - 1] + sorted[middle]) / 2,
+  );
+}
+
+const minutesBetween = (from: Date, to: Date | null): number | null =>
+  to && to >= from ? (to.getTime() - from.getTime()) / MINUTE : null;
+
+function figuresOf(tickets: readonly ReportTicket[]): ReportFigures {
+  const withSla = tickets.filter((ticket) => ticket.slaPolicy);
+  const breached = withSla.filter((ticket) => ticket.slaBreached).length;
+  return {
+    tickets: tickets.length,
+    firstResponse: median(
+      tickets.flatMap(
+        (ticket) =>
+          minutesBetween(ticket.createdAt, ticket.firstRespondedAt) ?? [],
+      ),
+    ),
+    resolution: median(
+      tickets.flatMap(
+        (ticket) => minutesBetween(ticket.createdAt, ticket.completedAt) ?? [],
+      ),
+    ),
+    slaMet: withSla.length - breached,
+    slaBreached: breached,
+  };
+}
+
+/** The calendar day, weekday (0 Monday) and hour a moment falls on in a time zone. */
+function localOf(
+  at: Date,
+  timeZone: string,
+): { day: string; weekday: number; hour: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(at)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    day: `${parts.year}-${parts.month}-${parts.day}`,
+    weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(
+      parts.weekday,
+    ),
+    hour: Number(parts.hour),
+  };
+}
+
+/** The day `count` days after a `YYYY-MM-DD` day. */
+const dayAfter = (day: string, count: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY)
+    .toISOString()
+    .slice(0, 10);
+
+/** The Monday of the week a `YYYY-MM-DD` day is in. */
+const mondayOf = (day: string): string => {
+  const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return dayAfter(day, -weekday);
+};
+
+/**
+ * The report over the `days` days that end with today, in `timeZone`. `tickets` holds every ticket not merged into
+ * another; those that came in before the period still count for what is open and what was finished in it.
+ */
+export function buildReport(input: {
+  readonly tickets: readonly ReportTicket[];
+  readonly now: Date;
+  readonly days: number;
+  readonly granularity: ReportGranularity;
+  readonly timeZone: string;
+}): Report {
+  const { tickets, now, days, granularity, timeZone } = input;
+  const today = localOf(now, timeZone).day;
+  const first = dayAfter(today, 1 - days);
+  const inPeriod = (at: Date | null): boolean => {
+    if (!at) return false;
+    const day = localOf(at, timeZone).day;
+    return day >= first && day <= today;
+  };
+  const came = tickets.filter((ticket) => inPeriod(ticket.createdAt));
+  const finished = tickets.filter(
+    (ticket) => ticket.status === FINISHED && inPeriod(ticket.completedAt),
+  );
+
+  // Every bucket of the period, empty ones included, so a quiet day reads as nothing rather than as missing.
+  const bucketOf = (day: string): string =>
+    granularity === 'week' ? mondayOf(day) : day;
+  const starts: string[] = [];
+  for (let day = first; day <= today; day = dayAfter(day, 1))
+    if (!starts.includes(bucketOf(day))) starts.push(bucketOf(day));
+  const series = starts.map((start) => {
+    const of = (at: Date | null) =>
+      at && bucketOf(localOf(at, timeZone).day) === start;
+    const cameHere = came.filter((ticket) => of(ticket.createdAt));
+    const figures = figuresOf(cameHere);
+    return {
+      start,
+      created: cameHere.length,
+      done: finished.filter((ticket) => of(ticket.completedAt)).length,
+      firstResponse: figures.firstResponse,
+      resolution: figures.resolution,
+    };
+  });
+
+  const hours = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const ticket of came) {
+    const { weekday, hour } = localOf(ticket.createdAt, timeZone);
+    hours[weekday][hour] += 1;
+  }
+
+  const keysOf: Record<ReportDimension, (ticket: ReportTicket) => string[]> = {
+    company: (ticket) => [ticket.companyId ?? ''],
+    tag: (ticket) => [...ticket.tagIds],
+    source: (ticket) => [ticket.source ?? ''],
+    priority: (ticket) => [ticket.priority ?? ''],
+    owner: (ticket) => [ticket.ownerId ?? ''],
+  };
+  const breakdowns = Object.fromEntries(
+    REPORT_DIMENSIONS.map((dimension) => {
+      const groups = new Map<string, ReportTicket[]>();
+      for (const ticket of came)
+        for (const key of keysOf[dimension](ticket))
+          groups.set(key, [...(groups.get(key) ?? []), ticket]);
+      return [
+        dimension,
+        [...groups.entries()]
+          .map(([key, members]) => ({ key, ...figuresOf(members) }))
+          .sort((a, b) => b.tickets - a.tickets || a.key.localeCompare(b.key))
+          .slice(0, MOST_PER_DIMENSION),
+      ];
+    }),
+  ) as unknown as Report['breakdowns'];
+
+  const breached = tickets
+    .filter((ticket) => ticket.status !== FINISHED && ticket.slaBreached)
+    .sort(
+      (a, b) =>
+        (a.slaDueAt?.getTime() ?? Infinity) -
+        (b.slaDueAt?.getTime() ?? Infinity),
+    )
+    .slice(0, MOST_BREACHED)
+    .map((ticket) => ({
+      id: ticket.id,
+      number: ticket.number,
+      title: ticket.title,
+      dueAt: ticket.slaDueAt?.toISOString() ?? null,
+    }));
+
+  return {
+    from: first,
+    to: today,
+    open: tickets.filter((ticket) => ticket.status !== FINISHED).length,
+    overall: figuresOf(came),
+    done: finished.length,
+    series,
+    hours,
+    breakdowns,
+    breached,
+  };
+}

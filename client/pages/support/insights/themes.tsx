@@ -1,11 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
-import { Button } from '#components/ui/button';
 import {
   Empty,
   EmptyDescription,
@@ -15,7 +11,6 @@ import {
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
-import { settingsPage } from '../settings-layout.js';
 import { DetailSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
@@ -45,44 +40,33 @@ interface WeekInsight {
 /** The weeks shown: enough to see a trend, few enough to read. */
 const WEEKS = 8;
 
-/** Route `/agent-insights`: each week of tickets summed up for the team, newest first. */
-export default function InsightsPage(): ReactElement {
+/**
+ * The Themes tab of Insights: each week of tickets summed up by the agent, newest first, the themes they ran to and
+ * the companies whose tickets jumped. It was a page of its own under Agent management, `/agent-insights`, which is gone.
+ */
+export function InsightsThemes(): ReactElement {
   const { t } = useTranslation();
   const request = useListData<{ data: WeekInsight[] }>(
     `supportInsights?page=1&pageSize=${WEEKS}`,
   );
   const weeks = request.data?.data ?? [];
-  return (
-    <PageContainer className={settingsPage}>
-      <PageHeader
-        title={t('agentInsights.title')}
-        description={t('agentInsights.description')}
-        actions={
-          <Button variant='outline' onClick={request.reload}>
-            <RefreshCwIcon data-icon='inline-start' />
-            {t('agentRuns.refresh')}
-          </Button>
-        }
-      />
-      {request.error ? (
-        <LoadError error={request.error} onRetry={request.reload} />
-      ) : request.loading ? (
-        <DetailSkeleton />
-      ) : weeks.length ? (
-        <div className='flex max-w-3xl flex-col gap-6'>
-          {weeks.map((week) => (
-            <Week key={week.id} week={week} />
-          ))}
-        </div>
-      ) : (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t('agentInsights.emptyTitle')}</EmptyTitle>
-            <EmptyDescription>{t('agentInsights.empty')}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-    </PageContainer>
+  return request.error ? (
+    <LoadError error={request.error} onRetry={request.reload} />
+  ) : request.loading ? (
+    <DetailSkeleton />
+  ) : weeks.length ? (
+    <div className='flex max-w-3xl flex-col gap-6'>
+      {weeks.map((week) => (
+        <Week key={week.id} week={week} />
+      ))}
+    </div>
+  ) : (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{t('agentInsights.emptyTitle')}</EmptyTitle>
+        <EmptyDescription>{t('agentInsights.empty')}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
