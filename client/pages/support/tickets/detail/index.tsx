@@ -16,7 +16,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   LinkIcon,
   MergeIcon,
-  MessagesSquareIcon,
+  ListFilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SparklesIcon,
@@ -57,6 +57,11 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 
@@ -481,6 +486,32 @@ function TicketPageContent({
         onChanged={refreshAll}
         iconOnly={phone}
       />
+      {/* A way of reading the timeline: a toggle of its own where there is room, a check in the menu on a phone. Its
+          mark is a filter's, as speech bubbles read as the way into a conversation. While on, the timeline says so
+          above it, with the way back. */}
+      {phone ? null : (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-pressed={customerOnly}
+                aria-label={t('tickets.timeline.customerOnly')}
+                className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
+                onClick={() => setCustomerOnly((on) => !on)}
+              />
+            }
+          >
+            <ListFilterIcon />
+          </TooltipTrigger>
+          <TooltipContent>
+            {customerOnly
+              ? t('tickets.timeline.showAll')
+              : t('tickets.timeline.customerOnly')}
+          </TooltipContent>
+        </Tooltip>
+      )}
       {/* What it holds, and it is not there when it would hold nothing. */}
       {/* Always there: anyone who can see the ticket can pass on its link. */}
       {ticket ? (
@@ -497,19 +528,20 @@ function TicketPageContent({
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-auto min-w-40'>
-            <DropdownMenuGroup>
-              {/* A way of reading the timeline, not an action on the ticket: a check in the menu rather than a button
-                  of its own, whose speech bubbles read as the way into a conversation. While on, the timeline says so
-                  above it, with the way back. */}
-              <DropdownMenuCheckboxItem
-                checked={customerOnly}
-                onCheckedChange={(checked) => setCustomerOnly(checked)}
-              >
-                <MessagesSquareIcon />
-                {t('tickets.timeline.customerOnly')}
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
+            {phone ? (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuCheckboxItem
+                    checked={customerOnly}
+                    onCheckedChange={(checked) => setCustomerOnly(checked)}
+                  >
+                    <ListFilterIcon />
+                    {t('tickets.timeline.customerOnly')}
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
             <DropdownMenuGroup>
               <DropdownMenuItem
                 onClick={() => {

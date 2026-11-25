@@ -4052,14 +4052,12 @@ describe('ticket page', () => {
       });
       await render('/tickets/all/t-1');
       await screen.findByText('Looks like the certificate');
-      // A check in the ticket's menu.
-      await userEvent.click(
-        screen.getByRole('button', { name: enUS.support.actions.moreActions }),
-      );
-      const check = await screen.findByRole('menuitemcheckbox', {
+      // A toggle beside the ticket's menu where there is room (a check in that menu on a phone).
+      const toggle = screen.getByRole('button', {
         name: enUS.tickets.timeline.customerOnly,
       });
-      await userEvent.click(check);
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('We are on it')).toBeInTheDocument();
       expect(screen.queryByText('Looks like the certificate')).toBeNull();
       expect(
