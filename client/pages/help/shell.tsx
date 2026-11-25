@@ -32,7 +32,7 @@ export function HelpShell({
       </LayoutHeader>
       <main className='app-brand-surface relative isolate min-w-0 flex-1'>
         <BrandWatermark className='-z-10' />
-        <div className='mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-6 sm:py-14'>
+        <div className='mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-6 sm:px-6 sm:py-8'>
           {children}
         </div>
       </main>

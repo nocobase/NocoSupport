@@ -25,7 +25,7 @@ export default function HelpArticlePage(): ReactElement {
   return (
     <HelpShell>
       {/* The article on a sheet of its own, as wide as the list it was opened from, the way back at its top. */}
-      <div className='flex flex-col gap-3 rounded-xl border bg-card px-5 py-6 sm:px-10 sm:py-8'>
+      <div className='flex flex-col gap-3 rounded-xl border bg-card px-5 py-5 sm:px-10 sm:pt-6 sm:pb-10'>
         <Link
           className='-ml-1.5 inline-flex w-fit items-center gap-0.5 text-sm text-muted-foreground hover:text-primary'
           to='/help'
