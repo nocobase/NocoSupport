@@ -285,7 +285,6 @@ export function TicketAssistantPanel({
   }, [wanting, askKey, request]);
 
   if (!insights) return null;
-  const handedOver = Boolean(insights.customerReply?.handoff);
   const groups = insights.groups ?? [];
   const maybeSame = insights.maybeSame?.tickets.length
     ? insights.maybeSame
@@ -306,7 +305,8 @@ export function TicketAssistantPanel({
     summaryState === 'pending' ||
     summaryState === 'failed';
   // A grouping asks nothing of anyone: it says who else reports the problem, and sits apart from what waits on people.
-  const waitsOnPeople = handedOver || Boolean(sentReply) || Boolean(asked);
+  // A handover shows above the reply box instead (`AgentDraft`), where it is acted on.
+  const waitsOnPeople = Boolean(sentReply) || Boolean(asked);
   const saysWhereItStands =
     hasSummary || investigated || insights.triagePending;
   // The next step is the summary's last sentence: nothing of it shows apart from the summary.
@@ -598,32 +598,7 @@ export function TicketAssistantPanel({
 
           {waitsOnPeople ? (
             <PanelSection title={t('ticketAgent.sections.waiting')}>
-              {insights.customerReply?.handoff ? (
-                <div
-                  role='note'
-                  className='flex flex-col gap-1 rounded-md bg-(--status-warning-background) p-2 text-xs'
-                >
-                  <p className='font-medium text-(--status-warning)'>
-                    {t('ticketAgent.handoffTitle', {
-                      reason: t(
-                        `ticketAgent.handoffReasons.${insights.customerReply.handoff.reason}`,
-                        {
-                          defaultValue: t(
-                            'ticketAgent.handoffReasons.noKnowledge',
-                          ),
-                        },
-                      ),
-                    })}
-                  </p>
-                  {insights.customerReply.handoff.note ? (
-                    <p>{insights.customerReply.handoff.note}</p>
-                  ) : null}
-                  <AgentSource
-                    source={insights.customerReply}
-                    target={{ runId: insights.customerReply.runId }}
-                  />
-                </div>
-              ) : null}
+              {/* Its handover shows above the reply box, where it is acted on (`AgentDraft`). */}
               {sentReply ? (
                 <div
                   role='note'

@@ -2,10 +2,10 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 import { Markdown } from '#components/markdown';
 import { Button } from '#components/ui/button';
-import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import type { Named } from '../../types.js';
@@ -52,14 +52,16 @@ interface DraftRun {
 const POLL_MS = 1500;
 
 /**
- * Asks an agent to draft the reply, and shows what it wrote with what it rests on. Nothing is sent from here: using a
- * draft puts it in the editor beside what is already written, and the colleague sends it themselves.
+ * Shows what an agent drafted for the reply, with what it rests on, or the customer agent's handover. A draft is asked
+ * for from the reply box's own button (`askNow`), apart from these cards. Nothing is sent from here: using a draft puts
+ * it in the editor beside what is already written, and the colleague sends it themselves.
  */
 export function AgentDraft({
   ticketId,
   onUse,
   askNow = false,
   onAsked,
+  onWorkingChange,
 }: {
   readonly ticketId: string;
   /** The draft's words, and the run they came from, to send with the reply. */
@@ -68,6 +70,8 @@ export function AgentDraft({
   readonly askNow?: boolean;
   /** That ask has been taken up. */
   readonly onAsked?: () => void;
+  /** Whether a draft is being asked for or written, for the button that asks. */
+  readonly onWorkingChange?: (working: boolean) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -77,7 +81,12 @@ export function AgentDraft({
   const insights = useListData<{
     data: {
       enabled: boolean;
-      customerReply: { runId: string; waiting: boolean } | null;
+      customerReply: {
+        runId: string;
+        waiting: boolean;
+        /** It handed the ticket to a person, until someone answers the customer. */
+        handoff?: { reason: string; note: string } | null;
+      } | null;
       followUp: { runId: string } | null;
     };
   }>(`${path}/agentInsights`);
@@ -92,7 +101,9 @@ export function AgentDraft({
     .filter((id): id is string => Boolean(id))
     .sort()
     .at(-1);
-  const runId = asked ?? waiting;
+  // Its handover shows here too, where a colleague answers the customer, as a reply it prepared does, until someone has.
+  const handoff = prepared?.handoff ?? null;
+  const runId = asked ?? waiting ?? (handoff ? prepared?.runId : undefined);
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
@@ -113,6 +124,9 @@ export function AgentDraft({
   }, [working, reload, run.data]);
 
   const enabled = insights.data?.data.enabled;
+  useEffect(() => {
+    onWorkingChange?.(asking || working);
+  }, [asking, working, onWorkingChange]);
   const ask = useCallback(async (): Promise<void> => {
     setAsking(true);
     setDismissed(false);
@@ -148,31 +162,74 @@ export function AgentDraft({
       .catch(() => undefined);
   };
 
-  const askButton = (
-    <Button
-      variant='outline'
-      size='xs'
-      disabled={asking || working}
-      onClick={() => void ask()}
-    >
-      {asking || working ? (
-        <Spinner data-icon='inline-start' />
-      ) : (
-        <SparklesIcon data-icon='inline-start' />
-      )}
-      {working ? t('ticketAgent.drafting') : t('ticketAgent.draft')}
-    </Button>
-  );
   const draft = current?.draft;
   const basisStale = draft?.basis
     ? basisOutOfDate(draft.basis.investigationRunId, investigationShown)
     : false;
-  if (!current || working || dismissed)
-    return <div className='flex justify-start'>{askButton}</div>;
+  if (!current || working || dismissed) return null;
+  // Named as its card in Agent settings is, with the level it was prepared at: this is the capability that answers
+  // customers, and on trial its drafts are what earn sending.
+  const replyTitle = t(
+    current.level === 'auto'
+      ? 'ticketAgent.replyTitleHeld'
+      : 'ticketAgent.replyTitleTrial',
+  );
+  if (
+    handoff &&
+    current.kind === 'reply' &&
+    current.id === prepared?.runId &&
+    current.status === 'succeeded'
+  )
+    return (
+      <section
+        aria-label={replyTitle}
+        className='flex flex-col gap-2 rounded-md bg-tint p-3'
+      >
+        {/* Titled as the reply it prepares is, so the customer agent's card reads the same whatever it did; why it
+            handed over is the line under it. */}
+        <div className='flex items-center gap-2'>
+          <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+            <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
+            {replyTitle}
+          </h3>
+          {current.finishedAt ? (
+            <ProcessTime
+              at={current.finishedAt}
+              full={format.fullDateTime(current.finishedAt)}
+              runId={current.id}
+              what={t('ticketAgent.replyWrittenAt')}
+              className='shrink-0 whitespace-nowrap'
+            />
+          ) : null}
+        </div>
+        <p className='text-sm font-medium text-(--status-warning)'>
+          {t('ticketAgent.handoffLine', {
+            reason: t(`ticketAgent.handoffReasons.${handoff.reason}`, {
+              defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+            }),
+          })}
+        </p>
+        {handoff.note ? (
+          <p className='text-sm whitespace-pre-wrap'>{handoff.note}</p>
+        ) : null}
+        {draft?.gap ? (
+          <p className='text-xs text-muted-foreground'>
+            <Link
+              to='/knowledge-gaps'
+              target='_blank'
+              className='hover:text-primary'
+            >
+              {t('ticketAgent.draftGapNoted')}
+            </Link>
+          </p>
+        ) : null}
+        {/* Nothing to put in the editor: a draft from everything the team knows is the reply box's own button. It
+            stays until someone answers the customer. */}
+      </section>
+    );
   if (current.status !== 'succeeded' || !draft)
     return (
       <div className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
-        {askButton}
         {t('ticketAgent.draftFailed')}
         <AgentSource source={current} target={{ runId: current.id }} />
       </div>
@@ -186,13 +243,7 @@ export function AgentDraft({
         <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
           <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
           {current.kind === 'reply'
-            ? // Named as its card in Agent settings is, with the level it was prepared at: this is the capability
-              // that answers customers, and on trial its drafts are what earn sending.
-              t(
-                current.level === 'auto'
-                  ? 'ticketAgent.replyTitleHeld'
-                  : 'ticketAgent.replyTitleTrial',
-              )
+            ? replyTitle
             : current.kind !== 'followUp'
               ? t('ticketAgent.draftTitle')
               : current.approval
@@ -203,21 +254,24 @@ export function AgentDraft({
                     task: current.taskTitle ?? '',
                   })}
         </h3>
-        {/* The automatic reply starts on its own when a customer writes, so its card says only when it was written, the
-            time opening how; any other draft says what started it, with the way to its process. */}
-        {current.kind === 'reply' && current.finishedAt ? (
+        {/* Every draft's card says when it was written on the title's line, the time opening how; the title says what
+            it is, and its process who or what started it. */}
+        {current.finishedAt ? (
           <ProcessTime
             at={current.finishedAt}
             full={format.fullDateTime(current.finishedAt)}
             runId={current.id}
-            what={t('ticketAgent.replyWrittenAt')}
+            what={t(
+              current.kind === 'reply'
+                ? 'ticketAgent.replyWrittenAt'
+                : 'ticketAgent.draftWrittenAt',
+            )}
             className='shrink-0 whitespace-nowrap'
           />
-        ) : null}
+        ) : (
+          <AgentSource source={current} target={{ runId: current.id }} />
+        )}
       </div>
-      {current.kind === 'reply' ? null : (
-        <AgentSource source={current} target={{ runId: current.id }} />
-      )}
       {current.stale ? (
         <p className='text-xs text-(--status-warning)'>
           {t('ticketAgent.draftStale')}
@@ -271,7 +325,6 @@ export function AgentDraft({
         >
           {t('ticketAgent.reject')}
         </Button>
-        {current.stale ? askButton : null}
       </div>
     </section>
   );

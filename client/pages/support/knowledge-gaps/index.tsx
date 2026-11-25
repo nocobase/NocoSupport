@@ -126,6 +126,8 @@ export default function KnowledgeGapsPage(): ReactElement {
           onPaginationChange={setPagination}
           pageSizeOptions={[20, 50, 100]}
           emptyMessage={t('knowledgeGaps.empty')}
+          // Nothing here is selected: the pager says nothing of a selection.
+          showSelectedCount={false}
         />
       )}
     </PageContainer>

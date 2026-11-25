@@ -8,6 +8,7 @@ import {
   NotebookPenIcon,
   type LucideIcon,
   ReplyIcon,
+  SparklesIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -631,19 +632,35 @@ export function Composer({
   const empty = text.trim() === '' && pending.ids.length === 0;
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
-  // The automatic reply's draft waiting in the reply box (`agent-draft.tsx` reads the same, so this asks nothing more):
-  // while the box is closed, Reply carries a mark, so the draft is seen without opening the box to look.
+  // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
+  // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
+  // either is seen without opening the box to look.
   const insights = useListData<{
     data: {
       enabled: boolean;
-      customerReply: { runId: string; waiting: boolean } | null;
+      customerReply: {
+        runId: string;
+        waiting: boolean;
+        handoff?: { reason: string } | null;
+      } | null;
     };
   }>(`tickets/${encodeURIComponent(ticket.id)}/agentInsights`);
   const draftWaiting = Boolean(
     insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
   );
+  const handedOver = Boolean(
+    insights.data?.data.enabled && insights.data.data.customerReply?.handoff,
+  );
+  const waitingMark = draftWaiting
+    ? t('tickets.composer.draftWaiting')
+    : handedOver
+      ? t('tickets.composer.handoffWaiting')
+      : undefined;
   // Something on the page asked for a draft: the draft below the box asks for one as it shows.
   const [draftWanted, setDraftWanted] = useState(false);
+  // Whether a draft is being asked for or written, as the draft below the box says.
+  const [drafting, setDrafting] = useState(false);
+  const agentsOn = Boolean(insights.data?.data.enabled);
   // The assistant's box, in place of the reply and note box while it is open.
   const asked = assistant?.open === true;
   const closeAssistant = (): void => assistant?.onOpenChange(false);
@@ -826,6 +843,7 @@ export function Composer({
               ticketId={ticket.id}
               askNow={draftWanted}
               onAsked={() => setDraftWanted(false)}
+              onWorkingChange={setDrafting}
               onUse={(words, runId) => {
                 setDraftRunId(runId);
                 // Beside what is already written, never over it.
@@ -870,14 +888,36 @@ export function Composer({
               // The send button sits in the box, at the foot of what it sends.
               footer={
                 <>
+                  {/* Asking for a draft is the colleague's own tool, at the foot of what they write, apart from what
+                      the automatic reply prepared above the box. */}
+                  {mode === 'reply' && agentsOn ? (
+                    <Button
+                      variant='ghost'
+                      size='sm'
+                      // A quiet grey pill at rest; on hover only its words take the primary colour.
+                      className='bg-muted hover:bg-muted hover:text-primary dark:hover:bg-muted'
+                      disabled={drafting || sending}
+                      onClick={() => setDraftWanted(true)}
+                    >
+                      {drafting ? (
+                        <Spinner data-icon='inline-start' />
+                      ) : (
+                        <SparklesIcon data-icon='inline-start' />
+                      )}
+                      {drafting
+                        ? t('ticketAgent.drafting')
+                        : t('ticketAgent.draft')}
+                    </Button>
+                  ) : null}
                   {text.length >= COUNT_FROM ? (
-                    <span className='mr-auto text-xs text-muted-foreground tabular-nums'>
+                    <span className='text-xs text-muted-foreground tabular-nums'>
                       {t('tickets.composer.count', {
                         count: text.length,
                         max: MAX,
                       })}
                     </span>
                   ) : null}
+                  <span className='mr-auto' />
                   {blockedReason ? (
                     <span className='text-sm text-muted-foreground'>
                       {blockedReason}
@@ -1020,7 +1060,10 @@ export function Composer({
             const selected = open && !asked && item === mode;
             const unavailable = item === 'reply' && !canReply;
             const marked =
-              item === 'reply' && draftWaiting && !open && !unavailable;
+              item === 'reply' &&
+              waitingMark !== undefined &&
+              !open &&
+              !unavailable;
             const button = (
               <Button
                 key={item}
@@ -1030,10 +1073,10 @@ export function Composer({
                 disabled={unavailable}
                 aria-label={
                   marked
-                    ? `${t(`tickets.composer.modes.${item}`)}, ${t('tickets.composer.draftWaiting')}`
+                    ? `${t(`tickets.composer.modes.${item}`)}, ${waitingMark}`
                     : t(`tickets.composer.modes.${item}`)
                 }
-                title={marked ? t('tickets.composer.draftWaiting') : undefined}
+                title={marked ? waitingMark : undefined}
                 // In one row however narrow: the words give way before the icons do.
                 className='relative min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
                 onClick={() => {

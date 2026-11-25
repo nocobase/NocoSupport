@@ -230,6 +230,8 @@ export default function ReplyReviewsPage(): ReactElement {
           onPaginationChange={setPagination}
           pageSizeOptions={[20, 50, 100]}
           emptyMessage={t('replyReviews.empty')}
+          // Nothing here is selected: the pager says nothing of a selection.
+          showSelectedCount={false}
         />
       )}
     </PageContainer>

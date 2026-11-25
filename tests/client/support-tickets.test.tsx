@@ -3624,6 +3624,91 @@ describe('ticket page', () => {
     }
   });
 
+  it('marks Reply too while the automatic reply has handed the ticket to a person', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: {
+              runId: 'r-1',
+              waiting: false,
+              handoff: { reason: 'noKnowledge', note: '' },
+            },
+            suggestions: [],
+          },
+        };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const reply = await within(composer).findByRole('tab', {
+        name: `${enUS.tickets.composer.modes.reply}, ${enUS.tickets.composer.handoffWaiting}`,
+      });
+      expect(reply.querySelector('[data-draft-waiting]')).not.toBeNull();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
+  it('asks for a draft from the foot of the reply box, apart from what the automatic reply prepared', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: null,
+            suggestions: [],
+          },
+        };
+      if (call.path === 'tickets/t-1/agentDrafts' && call.method === 'POST')
+        return { data: { id: 'run-7' } };
+      if (call.path.startsWith('tickets/t-1/agentDrafts/'))
+        return { data: { id: 'run-7', status: 'running' } };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      await userEvent.click(
+        await within(composer).findByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      );
+      await userEvent.click(
+        await within(composer).findByRole('button', {
+          name: enUS.ticketAgent.draft,
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          api.mock.calls.some(
+            ([call]) =>
+              call.path === 'tickets/t-1/agentDrafts' && call.method === 'POST',
+          ),
+        ).toBe(true),
+      );
+      expect(
+        await within(composer).findByRole('button', {
+          name: new RegExp(enUS.ticketAgent.drafting),
+        }),
+      ).toBeDisabled();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('asks the assistant beside Reply and Note, not in the side panel', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {

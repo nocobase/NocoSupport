@@ -40,8 +40,13 @@ function apiFor(
   });
 }
 
-const render = (api: ReturnType<typeof apiFor>, onUse = vi.fn()) => {
-  renderSupport(<AgentDraft ticketId='t-1' onUse={onUse} />, {
+/** `askNow` as the reply box's own button asks for a draft; the card itself offers none. */
+const render = (
+  api: ReturnType<typeof apiFor>,
+  onUse = vi.fn(),
+  askNow = false,
+) => {
+  renderSupport(<AgentDraft ticketId='t-1' onUse={onUse} askNow={askNow} />, {
     api,
     grants: {},
   });
@@ -57,9 +62,8 @@ it('offers nothing while the agents are off', async () => {
 
 it('shows a draft with what it rests on, and only ever hands it over', async () => {
   const api = apiFor(run());
-  const onUse = render(api);
+  const onUse = render(api, vi.fn(), true);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: copy.draft }));
   expect(await screen.findByText('Sign-in spins')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: copy.draftUse }));
   expect(onUse).toHaveBeenCalledWith('Clear the cache and try again.', 'run-1');
@@ -79,9 +83,8 @@ it('says when nothing backs it, and sets it aside when asked', async () => {
       },
     }),
   );
-  render(api);
+  render(api, vi.fn(), true);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: copy.draft }));
   expect(await screen.findByText(new RegExp(copy.draftGapNoted))).toBeTruthy();
   await user.click(screen.getByRole('button', { name: copy.reject }));
   await waitFor(() =>
@@ -93,9 +96,7 @@ it('says when nothing backs it, and sets it aside when asked', async () => {
 
 it('will not hand over a draft the customer has overtaken', async () => {
   const api = apiFor(run({ stale: true }));
-  render(api);
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: copy.draft }));
+  render(api, vi.fn(), true);
   expect(await screen.findByText(copy.draftStale)).toBeTruthy();
   expect(screen.queryByRole('button', { name: copy.draftUse })).toBeNull();
 });
@@ -147,6 +148,76 @@ it('names an automatic reply by its level, and says only when it was written, th
   const source = screen.getByRole('link', { name: 'Sign-in spins' });
   expect(source.getAttribute('href')).toContain('/help/d-1');
   expect(source.getAttribute('target')).toBe('_blank');
+});
+
+it('shows a handover where the reply is written, with why, when and the gap it noted', async () => {
+  const api = apiFor(
+    run({
+      id: 'run-9',
+      kind: 'reply',
+      level: 'suggest',
+      finishedAt: '2026-11-25T09:00:00.000Z',
+      draft: {
+        text: '',
+        answerable: false,
+        gap: 'Scan to open',
+        citations: [],
+      },
+    }),
+    true,
+    {
+      runId: 'run-9',
+      waiting: false,
+      handoff: { reason: 'noKnowledge', note: 'Nothing covers QR codes.' },
+    },
+  );
+  render(api);
+  // Titled as the reply it prepares is, why it handed over the line under it.
+  expect(await screen.findByText(copy.replyTitleTrial)).toBeTruthy();
+  expect(
+    screen.getByText(
+      copy.handoffLine.replace('{{reason}}', copy.handoffReasons.noKnowledge),
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('Nothing covers QR codes.')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: new RegExp(copy.replyWrittenAt) })
+      .getAttribute('href'),
+  ).toContain('agent-runs/run-9');
+  expect(
+    screen.getByRole('link', { name: copy.draftGapNoted }).getAttribute('href'),
+  ).toContain('/knowledge-gaps');
+  // Nothing to put in the editor and nothing to reject; asking for a draft is the reply box's own button.
+  expect(screen.queryByRole('button', { name: copy.draftUse })).toBeNull();
+  expect(screen.queryByRole('button', { name: copy.reject })).toBeNull();
+  expect(screen.queryByRole('button', { name: copy.draft })).toBeNull();
+});
+
+it('words a handover with no note by its reason alone', async () => {
+  const api = apiFor(
+    run({
+      id: 'run-9',
+      kind: 'reply',
+      draft: { text: '', answerable: false, gap: null, citations: [] },
+    }),
+    true,
+    {
+      runId: 'run-9',
+      waiting: false,
+      handoff: { reason: 'requestedHuman', note: '' },
+    },
+  );
+  render(api);
+  expect(
+    await screen.findByText(
+      copy.handoffLine.replace(
+        '{{reason}}',
+        copy.handoffReasons.requestedHuman,
+      ),
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole('link', { name: copy.draftGapNoted })).toBeNull();
 });
 
 it('puts the follow-up drafted for a done task in the reply box, naming the task', async () => {
