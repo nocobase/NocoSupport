@@ -135,8 +135,8 @@ export function TicketQueue({
                   <span className='shrink-0 tabular-nums'>
                     {t('tickets.number', { number: ticket.number })}
                   </span>
-                  {/* Apart from the company's logo after it, so the two marks are not read as one. */}
-                  <span className='mx-1.5 inline-flex shrink-0'>
+                  {/* As the ticket's bar has them: the channel's mark close after the number, the company after a dot. */}
+                  <span className='ml-0.5 inline-flex shrink-0'>
                     <TicketChannel
                       source={ticket.source}
                       inLink
@@ -145,6 +145,12 @@ export function TicketQueue({
                   </span>
                   {ticket.company ? (
                     <>
+                      <span
+                        aria-hidden
+                        className='mx-0.5 text-muted-foreground/60'
+                      >
+                        ·
+                      </span>
                       <CompanyLogo
                         company={ticket.company}
                         size='sm'

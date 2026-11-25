@@ -1788,8 +1788,8 @@ describe('ticket page', () => {
       current: 'page',
     });
     expect(open).toHaveTextContent(summary.title);
-    // The number first in the row, in its short form, the company after it and the title below.
-    expect(open).toHaveTextContent(`#1024Acme`);
+    // The number first in the row, in its short form, the company after a dot and the title below.
+    expect(open).toHaveTextContent(`#1024·Acme`);
     expect(open).toHaveTextContent(summary.title);
     expect(open).toHaveTextContent(summary.tags[0]!.name);
     // Every row says who owns it, or that nobody does.
