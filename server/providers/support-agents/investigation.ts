@@ -229,6 +229,17 @@ export async function investigationMaterial(
     });
   else {
     const since = new Date(now.getTime() - COMPANY_DAYS * DAY_MS);
+    // One merged into another goes on there: the one it went into is what to read. Which were merged is read apart,
+    // as a fact of the ticket rather than a field the reader is shown.
+    const merged = (
+      await connection.query
+        .selectFrom('tickets')
+        .select('id')
+        .where('companyId', '=', companyId)
+        .where('mergedIntoId', 'is not', null)
+        .where('createdAt', '>', since)
+        .execute()
+    ).map((row) => str(row.id));
     const rows = await connection
       .repository('tickets')
       .withPolicy(ticketsPolicy)
@@ -237,6 +248,7 @@ export async function investigationMaterial(
           f.and([
             f.string('companyId').eq(companyId),
             f.string('id').ne(ticketId),
+            ...merged.map((id) => f.string('id').ne(id)),
             f.date('createdAt').after(since),
           ]),
         sort: (sort) => sort.field('createdAt').desc(),

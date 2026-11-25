@@ -343,6 +343,13 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   );
   await turn({ investigation: 'on' });
   const earlier = await entered(`导出报错 E701 ${worlds}`);
+  // Merged into the earlier one, it goes on there: it is not one of the company's tickets to read.
+  const merged = await entered(`导出也报错 ${worlds}`);
+  await db(app)
+    .query.updateTable('tickets')
+    .set({ mergedIntoId: earlier })
+    .where('id', '=', merged)
+    .execute();
   const elsewhere = await entered(`别家的工单 ${worlds}`, other);
   const doc = await article(
     lead,
