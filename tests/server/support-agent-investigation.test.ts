@@ -840,7 +840,7 @@ test('a note links only what it was given', () => {
       items,
     ),
   ).toBe(
-    'See Article and [#12 Other](/tickets/everything/t1), Article; x [y](/tickets/everything/t1) `https://evil.example` T9',
+    'See “Article” and [#12 Other](/tickets/everything/t1), “Article”; x [y](/tickets/everything/t1) `https://evil.example` T9',
   );
 });
 
@@ -849,6 +849,12 @@ test('links standing side by side are separated in the language of the note', ()
     { ref: 'S1', title: '#72', url: '/tickets/everything/s1' },
     { ref: 'S2', title: '#61', url: '/tickets/everything/s2' },
   ];
+  // A title with no link is quoted, so the words after it do not run into it.
+  expect(
+    renderInvestigationNote('手册 [A1] 给出办法', [
+      { ref: 'A1', title: '事故手册', url: null },
+    ]),
+  ).toBe('手册 “事故手册” 给出办法');
   expect(renderInvestigationNote('另有 [S1] [S2] 报告同一问题', items)).toBe(
     '另有 [#72](/tickets/everything/s1)、[#61](/tickets/everything/s2) 报告同一问题',
   );

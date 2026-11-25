@@ -108,6 +108,7 @@ const RULES = `Rules that always hold:
 - Say which sources were not checked, using "checks", and why. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks". Sources not checked for the same reason go in one line together, with the reason said once.
 - Values such as a status, a priority or a platform are keys: write them in plain words in the note's language, never the key itself.
 - Keep the note to about 500 Chinese characters or 300 English words, and "avoid" to at most three mistakes the team or a reply could plausibly make here: never a topic nobody raised, never a next step restated in the negative.
+- When an article gives the team's own way of handling this problem, such as a runbook, the next steps follow it first and cite it, its workaround included; a step you worked out yourself comes after it.
 - Related information holds at most about five items. When the ticket was looked into before, hold the earlier note and its "avoid" to these rules as if they were new: keep nothing only because it was written.
 - Write for colleagues. This note is never sent to the customer.
 
@@ -685,6 +686,10 @@ export function renderInvestigationNote(
   );
   // Links standing side by side, or with only spaces between, would read as one: Chinese and Japanese list them with 、, other languages with a comma.
   const separator = /[\u3040-\u30ff\u3400-\u9fff]/u.test(note) ? '、' : ', ';
+  // A title with no link would run into the words after it: it is quoted, in Japanese with 「」.
+  const [open, close] = /[\u3040-\u30ff]/u.test(note)
+    ? ['「', '」']
+    : ['“', '”'];
   const linked: string[] = [];
   const keep = (markdown: string): string => {
     linked.push(markdown);
@@ -706,7 +711,7 @@ export function renderInvestigationNote(
           if (!item) return null;
           return item.url
             ? keep(`[${item.title.replace(/[[\]]/gu, '')}](${item.url})`)
-            : item.title;
+            : `${open}${item.title}${close}`;
         });
         return parts.every((part) => part === null)
           ? whole.replace(/[[\]]/gu, '')
