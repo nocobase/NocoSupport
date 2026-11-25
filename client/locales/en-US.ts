@@ -1355,7 +1355,7 @@ const enUS = {
       'Drafts a reply telling the customer where a linked task stands, which waits in the reply box for the owner to send.',
     investigation: 'Investigate tickets',
     investigationHint:
-      'Reads the company’s tickets of the last 7 days, the tickets reporting the same problem, the knowledge base and the linked tasks; for a bug, also the issues, version changes and code of the repositories it may read. What it concludes, what to do next and what not to do go into one internal note, which is also the ticket’s summary.',
+      'Reads the company’s tickets of the last 7 days, the tickets reporting the same problem, the knowledge base and the linked tasks; for a bug, also the issues, version changes and code of the repositories it may read. What it concludes, what to do next and what not to do go into one internal note.',
     nextStep: 'Ticket summary',
     nextStepHint:
       'Says in two sentences what the customer needs, who it waits on now, and what to do next.',

@@ -589,19 +589,6 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setInvestigation(checked ? 'on' : 'off')}
             />
-            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after triage:
-              both act on a message as it arrives. One setting, `translate`, covers the customer's messages into the
-              team's language, a reply into the customer's, and finding the customer's language, which the name and
-              the hint say together. */}
-            <SwitchField
-              id='agent-translate'
-              label={t('agentSettings.translate')}
-              capability='translate'
-              facts={facts('translate', t('agentSettings.translateHint'))}
-              checked={translate === 'on'}
-              disabled={!editable}
-              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
-            />
             <SwitchField
               id='agent-next-step'
               label={t('agentSettings.nextStep')}
@@ -626,6 +613,19 @@ function Form({
                 </span>
               }
               facts={facts('draft', t('agentSettings.draftHint'))}
+            />
+            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after what
+              colleagues read and send on a ticket: the summary and the draft. One setting, `translate`, covers the
+              customer's messages into the team's language, a reply into the customer's, and finding the customer's
+              language, which the name and the hint say together. */}
+            <SwitchField
+              id='agent-translate'
+              label={t('agentSettings.translate')}
+              capability='translate'
+              facts={facts('translate', t('agentSettings.translateHint'))}
+              checked={translate === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
             />
             {/* The one capability that faces the customer, a card of the list's width as the others are: a level in
               place of a switch, since between off and sending by itself it can try or draft, and under its list
