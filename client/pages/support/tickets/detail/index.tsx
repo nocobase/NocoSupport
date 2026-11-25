@@ -587,26 +587,30 @@ function TicketPageContent({
   // The ticket's number, its channel, its company and its SLA: above its title, or from lg up in the bar across the page.
   const marks = ticket ? (
     <>
-      <span className='shrink-0 tabular-nums'>
-        {format.number(ticket.number)}
+      {/* The number first, the channel's mark close after it, so the two read as one: which ticket, and where it came in. */}
+      <span className='flex shrink-0 items-center gap-1'>
+        <span className='tabular-nums'>{format.number(ticket.number)}</span>
+        {IM_SOURCES.has(ticket.source) ? (
+          <TicketImChannel ticketId={ticket.id} source={ticket.source} />
+        ) : (
+          <TicketChannel
+            source={ticket.source}
+            large
+            // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
+            place={mailRecipients?.data.mailbox?.address}
+          />
+        )}
       </span>
-      {IM_SOURCES.has(ticket.source) ? (
-        <TicketImChannel ticketId={ticket.id} source={ticket.source} />
-      ) : (
-        <TicketChannel
-          source={ticket.source}
-          large
-          // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
-          place={mailRecipients?.data.mailbox?.address}
-        />
-      )}
-      {/* The company after the channel, as a list row has it: the short name, the full one on hover. Only the
-            name gives way to a narrow column, so the SLA after it always shows whole. */}
+      {/* The company after a dot, as a list row has it: the short name, the full one on hover. Only the name gives way
+          to a narrow column, so the SLA after it always shows whole. */}
       {ticket.company ? (
         <span
-          className='ml-1 flex min-w-0 items-center gap-1.5'
+          className='flex min-w-0 items-center gap-1.5'
           title={ticket.company.name}
         >
+          <span aria-hidden className='text-muted-foreground/60'>
+            ·
+          </span>
           <CompanyLogo
             company={ticket.company}
             size='sm'
