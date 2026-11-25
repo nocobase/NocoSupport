@@ -1,3 +1,4 @@
+import inbox from '../extensions/nocobase-inbox/locales/en-US.js';
 import notificationLogs, {
   type NotificationResource,
 } from '../extensions/nocobase-notification-logs-ui/locales/en-US.js';
@@ -2622,6 +2623,9 @@ const enUS = {
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
+  // The inbox block (`client/extensions/nocobase-inbox/`), which the template no longer ships and this application
+  // keeps for its own inbox page; the template's copy dropped its words with it.
+  ...inbox,
   // The file UI's own words, with one override: a file it cannot preview is said one way everywhere (attachments
   // design §7).
   fileUi: {
@@ -2921,6 +2925,21 @@ const enUS = {
     total_one: '{{count}} user',
     total_other: '{{count}} users',
     usersDescription: 'Manage accounts, access and active sessions.',
+    invalidEmail: 'Enter a valid email address',
+    userActionSaved: {
+      disable: 'Disabled user "{{name}}"',
+      enable: 'Enabled user "{{name}}"',
+      revokeSessions: 'Revoked active sessions for "{{name}}"',
+    },
+    roleFilter: 'Filter by role',
+    disableTitle: 'Disable user "{{name}}"?',
+    disableHint:
+      'This user will be unable to sign in and existing sessions will end.',
+    enableTitle: 'Enable user "{{name}}"?',
+    enableHint: 'This user will be able to sign in again.',
+    revokeTitle: 'Revoke sessions for "{{name}}"?',
+    revokeHint: 'This user will need to sign in again.',
+    passwordPolicy: 'Password does not meet the current password policy.',
     categories: { business: 'Business configuration' },
     resetPassword: {
       action: 'Reset password',

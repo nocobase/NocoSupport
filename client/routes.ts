@@ -1445,6 +1445,8 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     // from and of the systems whose items tasks follow, which keep their names, addresses and permissions.
     parent: 'settingsBusiness',
     name: 'supportConnections',
+    // A settings group is a module: one entry in the settings menu, its pages below it.
+    kind: 'module',
     navigation: {
       title: 'navigation.connections',
       description: 'navigation.descriptions.connections',
@@ -1854,6 +1856,8 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     // whether or not an invitation mailer is configured (`./pages/settings/notification-routes.ts`).
     parent: SYSTEM_SETTINGS_CATEGORIES.messages,
     name: 'supportNotifications',
+    // A settings group is a module: one entry in the settings menu, its pages below it.
+    kind: 'module',
     navigation: {
       title: 'navigation.notifications',
       description: 'navigation.descriptions.notifications',

@@ -14,10 +14,10 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '../../client/components/ui/tooltip';
-import { AppHeaderActionsContext } from '../../client/layouts/app-header-actions.js';
 import { AppNavigationBadgesContext } from '../../client/layouts/app-navigation-badges.js';
 import NotificationPreferencesPage from '../../client/pages/account/notifications.js';
 import { InboxNavigationBadges } from '../../client/pages/inbox/badge.js';
+import { InboxHeaderButton } from '../../client/pages/inbox/header-button.js';
 import InboxPage from '../../client/pages/inbox/index.js';
 import ScheduledTasksPage from '../../client/pages/settings/scheduled-tasks/index.js';
 import {
@@ -184,11 +184,12 @@ const api = vi.fn((call: ApiCall): unknown => {
 
 function ShellBadge(): ReactElement {
   const badges = useContext(AppNavigationBadgesContext);
-  // What the staff shell's header draws before the account menu.
-  const header = useContext(AppHeaderActionsContext);
   return (
     <>
-      <div data-testid='shell-header'>{header}</div>
+      {/* The header action the application registers before the account menu (`client/header-actions.ts`). */}
+      <div data-testid='shell-header'>
+        <InboxHeaderButton />
+      </div>
       <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
       <output data-testid='shell-approvals'>
         {String(badges.approvals ?? 0)}

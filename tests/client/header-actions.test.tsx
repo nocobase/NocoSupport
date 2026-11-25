@@ -443,9 +443,11 @@ describe('signed-in state', () => {
   });
 });
 
-it('registers no header action of its own, so the header shows only the account menu', async () => {
+// Application change: the template registers no header action; this application puts its own inbox button there in
+// place of the in-app plugin's (`client/header-actions.ts`).
+it('registers its own inbox button and hides the in-app plugin one', async () => {
   const { headerActions, headerActionOverrides } =
     await import('../../client/header-actions.js');
-  expect(headerActions).toEqual([]);
-  expect(headerActionOverrides).toEqual([]);
+  expect(headerActions.map(({ name }) => name)).toEqual(['supportInbox']);
+  expect(headerActionOverrides).toEqual([{ name: 'inbox', hidden: true }]);
 });

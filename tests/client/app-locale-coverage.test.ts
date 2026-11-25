@@ -68,7 +68,16 @@ function scan(source: string): {
   const keys = new Set<string>();
   const prefixes = new Set<string>();
   for (const match of code.matchAll(calledKey)) keys.add(match[1]);
-  for (const match of code.matchAll(namedKey)) keys.add(match[1]);
+  for (const match of code.matchAll(namedKey)) {
+    // Application change: a title followed by its own `namespace:` (a route component override's presentation)
+    // translates in that plugin's namespace, not the application's.
+    const rest = code.slice(
+      match.index + match[0].length,
+      match.index + match[0].length + 120,
+    );
+    if (/^\s*,\s*namespace:/u.test(rest)) continue;
+    keys.add(match[1]);
+  }
   for (const match of code.matchAll(interpolatedKey)) prefixes.add(match[1]);
   for (const match of code.matchAll(concatenatedKey)) prefixes.add(match[1]);
   return { keys, prefixes };

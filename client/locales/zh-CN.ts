@@ -1,3 +1,4 @@
+import inbox from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import notificationLogs from '../extensions/nocobase-notification-logs-ui/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -2477,6 +2478,9 @@ const zhCN: AppResource = {
   },
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
+  // The inbox block (`client/extensions/nocobase-inbox/`), which the template no longer ships and this application
+  // keeps for its own inbox page; the template's copy dropped its words with it.
+  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable': '这种文件不能在线预览，可以下载后查看。',
@@ -2723,6 +2727,20 @@ const zhCN: AppResource = {
     total_one: '共 {{count}} 位用户',
     total_other: '共 {{count}} 位用户',
     usersDescription: '管理用户账户、角色及登录会话。',
+    invalidEmail: '请输入有效邮箱',
+    userActionSaved: {
+      disable: '已禁用用户“{{name}}”',
+      enable: '已启用用户“{{name}}”',
+      revokeSessions: '已撤销“{{name}}”的登录会话',
+    },
+    roleFilter: '按角色筛选',
+    disableTitle: '禁用用户“{{name}}”？',
+    disableHint: '该用户将无法登录，现有会话将失效。',
+    enableTitle: '启用用户“{{name}}”？',
+    enableHint: '该用户可以重新登录。',
+    revokeTitle: '撤销用户“{{name}}”的会话？',
+    revokeHint: '该用户需要重新登录。',
+    passwordPolicy: '密码不符合当前密码策略。',
     categories: { business: '业务配置' },
     resetPassword: {
       action: '重置密码',

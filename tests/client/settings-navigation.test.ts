@@ -1,17 +1,20 @@
+import { authorizationPages } from '../helpers/plugin-routes.js';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
   resolveAppClientContributions,
   type AppClientRegisteredRoute,
+  type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 import foundation from '@nocobase/app-plugin-foundation/client/routes';
-import settings from '../../client/pages/settings/routes.js';
+import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import { overviewRoute } from '../../client/lib/navigation-transform.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
+  buildSettingsNavigation,
   filterRouteTree,
   selectedNavigationId,
   routeKey,
@@ -19,14 +22,22 @@ import {
 
 const componentLoader = async () => ({ default: () => null });
 const app = '@nocobase/app-template-default';
+// User management joins Accounts and permissions from its plugin, as the application's client/plugins.ts registers it.
+const users = {
+  packageName: '@nocobase/app-plugin-users',
+  source: 'plugin',
+  routes: usersRoutes,
+} as const;
 
-function resolve(...extra: ReturnType<typeof defineAppRoutes>[]) {
+function resolve(...extra: AppClientRouteContribution[]) {
   return resolveAppClientContributions([
     {
       packageName: app,
       source: 'application',
-      routes: [shell, settings, ...extra],
+      routes: [shell, ...extra],
     },
+    users,
+    authorizationPages(),
   ]).routes;
 }
 
@@ -50,14 +61,6 @@ const catalog = (
     category.route.name,
     category.modules.map((module) => [module.route.name, module.target.path]),
   ]);
-
-/** The System category's modules in the application's own settings (application addition). */
-const systemModules = (
-  routes: readonly AppClientRegisteredRoute[],
-  denied = new Set<string>(),
-) =>
-  catalog(routes, denied).find(([name]) => name === 'settingsSystem')?.[1] ??
-  [];
 
 describe('System settings navigation', () => {
   it('keeps the existing URLs and authorization of the settings pages', () => {
@@ -96,7 +99,9 @@ describe('System settings navigation', () => {
         },
       ],
     ]);
-    expect(find(routes, 'settingsUsers').id).toBe(`${app}:settingsUsers`);
+    expect(find(routes, 'settingsUsers').id).toBe(
+      '@nocobase/app-plugin-users:settingsUsers',
+    );
   });
 
   it('shows one sidebar entry that opens the home and stays selected on every settings page', () => {
@@ -118,11 +123,52 @@ describe('System settings navigation', () => {
       expect(selectedNavigationId(routes, path)).toBe(entry);
   });
 
+  it('lists the settings navigation by category, one entry per module selected on all of its pages', () => {
+    const routes = resolve();
+    const menu = buildSettingsNavigation(routes, new Set());
+    expect(
+      menu.map(({ route, children }) => [
+        route.name,
+        children.map((child) => [
+          child.route.path,
+          child.route.navigation?.title,
+        ]),
+      ]),
+    ).toEqual([
+      [
+        'systemSettings.account',
+        [
+          ['/settings/users', 'management.users'],
+          // A module of several views opens its first view and carries the module's title.
+          ['/settings/roles', 'settings.permissionManagement'],
+        ],
+      ],
+    ]);
+    const [users, permissions] = menu[0].children;
+    for (const [path, entry] of [
+      ['/settings/users', users],
+      ['/settings/users/create', users],
+      ['/settings/users/42/edit', users],
+      ['/settings/roles', permissions],
+      ['/settings/roles/member/edit', permissions],
+      ['/settings/default-access', permissions],
+    ] as const)
+      expect(selectedNavigationId(routes, path, new Set(), '', menu)).toBe(
+        routeKey(entry.route),
+      );
+    // A denied view leaves the module on the view still open to the viewer.
+    const roles = routeKey(find(routes, 'settingsRoles'));
+    expect(
+      buildSettingsNavigation(routes, new Set([roles]))[0].children[1].route
+        .path,
+    ).toBe('/settings/default-access');
+  });
+
   it('groups modules into categories, opens a tabbed module on its first readable tab and hides empty categories', () => {
     const routes = resolve();
     expect(catalog(routes)).toEqual([
       [
-        'settingsAccount',
+        'systemSettings.account',
         [
           ['settingsUsers', '/settings/users'],
           ['permissionManagement', '/settings/roles'],
@@ -132,7 +178,7 @@ describe('System settings navigation', () => {
     const roles = find(routes, 'settingsRoles');
     expect(catalog(routes, new Set([routeKey(roles)]))).toEqual([
       [
-        'settingsAccount',
+        'systemSettings.account',
         [
           ['settingsUsers', '/settings/users'],
           ['permissionManagement', '/settings/default-access'],
@@ -140,9 +186,14 @@ describe('System settings navigation', () => {
       ],
     ]);
     const denied = new Set(
-      ['settingsUsers', 'settingsRoles', 'settingsDefaultAccess'].map((name) =>
-        routeKey(find(routes, name)),
-      ),
+      [
+        'settingsUsers',
+        'settingsRoles',
+        'settingsDefaultAccess',
+        'settingsSharingRules',
+        'settingsRestrictionRules',
+        'settingsPermissionCheck',
+      ].map((name) => routeKey(find(routes, name))),
     );
     expect(catalog(routes, denied)).toEqual([]);
     // Without a module to open, the sidebar entry disappears too.
@@ -151,10 +202,11 @@ describe('System settings navigation', () => {
 
   it('adds a later module with several views to its category without another sidebar entry', () => {
     const routes = resolve(
-      defineAppRoutes([
+      defineSystemSettingsRoutes([
         {
-          parent: 'settingsSystem',
+          parent: 'messages',
           name: 'notificationManagement',
+          kind: 'module',
           navigation: {
             title: 'Notifications',
             description: 'Channels and delivery records.',
@@ -179,7 +231,7 @@ describe('System settings navigation', () => {
       '/settings/notifications/logs',
     );
     expect(catalog(routes).at(-1)).toEqual([
-      'settingsSystem',
+      'systemSettings.messages',
       [['notificationManagement', '/settings/notifications/logs']],
     ]);
     expect(buildRouteNavigation(routes, new Set())).toHaveLength(1);
@@ -188,7 +240,7 @@ describe('System settings navigation', () => {
     );
   });
 
-  it('places a plugin module registered outside the categories under System', () => {
+  it('places a plugin module in its built-in System category', () => {
     const routes = resolveAppClientContributions([
       { packageName: app, source: 'application', routes: [shell] },
       {
@@ -197,11 +249,11 @@ describe('System settings navigation', () => {
         routes: foundation,
       },
     ]).routes;
-    // The bare shell: only App Foundation, which only an unrestricted administrator may open.
+    // The bare shell: only the plugins page; the old App Foundation addresses lead to it and stay out of the menu.
     const menu = buildRouteNavigation(routes, new Set());
     expect(menu.map(({ route }) => route.name)).toEqual(['settingsHome']);
     expect(catalog(routes)).toEqual([
-      ['settingsSystem', [['foundation', '/foundation']]],
+      ['systemSettings.system', [['plugins', '/settings/plugins']]],
     ]);
     // The signed-in shell receives the tree filtered to its pages; empty categories keep their titles there.
     const signedIn = filterRouteTree(
@@ -209,46 +261,30 @@ describe('System settings navigation', () => {
       (route) => route.auth === 'required',
     );
     expect(catalog(signedIn)).toEqual([
-      ['settingsSystem', [['foundation', '/foundation']]],
+      ['systemSettings.system', [['plugins', '/settings/plugins']]],
     ]);
-    const page = find(routes, 'foundation');
-    expect(page.navigation?.description).toBe('nav.foundationDescription');
+    const page = find(routes, 'plugins');
+    expect(page.navigation?.description).toBe('nav.pluginsDescription');
     expect(buildRouteNavigation(routes, new Set([routeKey(page)]))).toEqual([]);
-  });
-
-  it('shows the notification template view as a System card once an invitation mailer is configured', () => {
-    const routes = resolveAppClientContributions([
-      {
-        packageName: app,
-        source: 'application',
-        routes: createApplicationRoutes({
-          notificationTemplates: { invitationConfigured: true },
-        }),
-      },
-    ]).routes;
-    // Application change: this application's own System modules come first.
-    expect(systemModules(routes)).toEqual([
-      ['demoData', '/settings/demo-data'],
-      ['scheduledTasks', '/settings/scheduled-tasks'],
-      // Notifications opens its first tab, the viewer's own notification choices.
-      ['supportNotifications', '/settings/notification-preferences'],
-      ['notificationManagement', '/settings/notifications/templates'],
-      ['databaseExplorer', '/settings/database-explorer'],
-    ]);
-    expect(
-      buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
-    ).toEqual(['support', 'agentTeam', 'settingsHome']);
   });
 });
 
-it('places database browsing in System and hides its card when access is denied', () => {
-  const routes = resolveAppClientContributions([
+/** The application's own settings, composed with the plugins that supply Accounts and permissions. */
+function applicationRoutes() {
+  return resolveAppClientContributions([
     {
       packageName: app,
       source: 'application',
-      routes: createApplicationRoutes({}),
+      routes: createApplicationRoutes(),
     },
+    users,
+    authorizationPages(),
   ]).routes;
+}
+
+// Application addition: the application's own settings, in its Business category ahead of the built-in ones.
+it('lists the application settings in categories, Business first, with database browsing last in System', () => {
+  const routes = applicationRoutes();
   const page = find(routes, 'databaseExplorer');
   expect(page.path).toBe('/settings/database-explorer');
   expect(page.auth).toBe('required');
@@ -256,23 +292,113 @@ it('places database browsing in System and hides its card when access is denied'
     resource: { type: 'page', id: 'database-explorer' },
     action: 'access',
   });
-  expect(systemModules(routes).at(-1)).toEqual([
-    'databaseExplorer',
-    '/settings/database-explorer',
+  const system = (modules: string[][]) => ['systemSettings.system', modules];
+  const before = [
+    [
+      'systemSettings.settingsBusiness',
+      [
+        ['serviceCatalog', '/settings/services'],
+        ['ticketTags', '/settings/tags'],
+        ['assignmentRules', '/settings/assignment-rules'],
+        // Connections opens its overview.
+        ['supportConnections', '/settings/connections'],
+        ['attachmentSettings', '/settings/attachments'],
+      ],
+    ],
+    [
+      'systemSettings.account',
+      [
+        ['settingsUsers', '/settings/users'],
+        ['permissionManagement', '/settings/roles'],
+      ],
+    ],
+    ['systemSettings.automation', [['workflows', '/settings/workflows']]],
+    // Notifications opens its first tab, the viewer's own notification choices.
+    [
+      'systemSettings.messages',
+      [['supportNotifications', '/settings/notification-preferences']],
+    ],
+  ];
+  const own = [
+    ['demoData', '/settings/demo-data'],
+    ['scheduledTasks', '/settings/scheduled-tasks'],
+  ];
+  expect(catalog(routes)).toEqual([
+    ...before,
+    system([...own, ['databaseExplorer', '/settings/database-explorer']]),
+  ]);
+  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
+    ...before,
+    system(own),
   ]);
   expect(
-    systemModules(routes, new Set([routeKey(page)])).map(([name]) => name),
-  ).not.toContain('databaseExplorer');
+    buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
+  ).toEqual(['support', 'agentTeam', 'settingsHome']);
+});
+
+it('keeps the application settings URLs and grants in their categories', () => {
+  const routes = applicationRoutes();
+  expect(
+    [
+      'serviceCatalog',
+      'ticketTags',
+      'workflows',
+      'demoData',
+      'scheduledTasks',
+    ].map((name) => {
+      const route = find(routes, name);
+      return [name, route.path, route.authz];
+    }),
+  ).toEqual([
+    [
+      'serviceCatalog',
+      '/settings/services',
+      {
+        resource: { type: 'settings', id: 'support.services' },
+        action: 'read',
+      },
+    ],
+    [
+      'ticketTags',
+      '/settings/tags',
+      { resource: { type: 'settings', id: 'support.tags' }, action: 'read' },
+    ],
+    [
+      'workflows',
+      '/settings/workflows',
+      {
+        resource: { type: 'settings', id: 'support.workflows' },
+        action: 'read',
+      },
+    ],
+    [
+      'demoData',
+      '/settings/demo-data',
+      {
+        resource: { type: 'settings', id: 'support.demoData' },
+        action: 'read',
+      },
+    ],
+    [
+      'scheduledTasks',
+      '/settings/scheduled-tasks',
+      {
+        resource: { type: 'page', id: 'scheduler.schedules' },
+        action: 'access',
+      },
+    ],
+  ]);
+  expect(find(routes, 'serviceCatalog').id).toBe(`${app}:serviceCatalog`);
+  // Denying the workflow page takes Automation out of the catalog.
+  expect(
+    catalog(routes, new Set([routeKey(find(routes, 'workflows'))])).map(
+      ([name]) => name,
+    ),
+  ).not.toContain('systemSettings.automation');
 });
 
 it('leads the breadcrumb level of a group with no page of its own (Connections) to its overview', () => {
-  const routes = resolveAppClientContributions([
-    {
-      packageName: app,
-      source: 'application',
-      routes: createApplicationRoutes({}),
-    },
-  ]).routes;
+  const routes = applicationRoutes();
   expect(overviewRoute(find(routes, 'supportConnections'))?.path).toBe(
     '/settings/connections',
   );
@@ -280,7 +406,9 @@ it('leads the breadcrumb level of a group with no page of its own (Connections) 
   expect(
     overviewRoute(find(routes, 'supportChannelsOverview')),
   ).toBeUndefined();
-  // A page, or another group, is not one of them.
+  // A page, or a category, is not one of them.
   expect(overviewRoute(find(routes, 'supportStudio'))).toBeUndefined();
-  expect(overviewRoute(find(routes, 'settingsBusiness'))).toBeUndefined();
+  expect(
+    overviewRoute(find(routes, 'systemSettings.settingsBusiness')),
+  ).toBeUndefined();
 });
