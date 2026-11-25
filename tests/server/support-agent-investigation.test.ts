@@ -844,6 +844,19 @@ test('a note links only what it was given', () => {
   );
 });
 
+test('links standing side by side are separated in the language of the note', () => {
+  const items = [
+    { ref: 'S1', title: '#72', url: '/tickets/everything/s1' },
+    { ref: 'S2', title: '#61', url: '/tickets/everything/s2' },
+  ];
+  expect(renderInvestigationNote('另有 [S1][S2] 报告同一问题', items)).toBe(
+    '另有 [#72](/tickets/everything/s1)、[#61](/tickets/everything/s2) 报告同一问题',
+  );
+  expect(renderInvestigationNote('Also [S1, S2] and [S1][S2].', items)).toBe(
+    'Also [#72](/tickets/everything/s1), [#61](/tickets/everything/s2) and [#72](/tickets/everything/s1), [#61](/tickets/everything/s2).',
+  );
+});
+
 test('a draft written with an up-to-date investigation is told to agree with it, and says so', async ({
   app,
   testApp,

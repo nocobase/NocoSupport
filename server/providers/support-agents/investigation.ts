@@ -683,6 +683,8 @@ export function renderInvestigationNote(
   const allowed = new Set(
     items.map((item) => item.url).filter((url): url is string => Boolean(url)),
   );
+  // Links standing side by side would read as one: Chinese and Japanese list them with 、, other languages with a comma.
+  const separator = /[\u3040-\u30ff\u3400-\u9fff]/u.test(note) ? '、' : ', ';
   const linked: string[] = [];
   const keep = (markdown: string): string => {
     linked.push(markdown);
@@ -708,16 +710,18 @@ export function renderInvestigationNote(
         });
         return parts.every((part) => part === null)
           ? whole.replace(/[[\]]/gu, '')
-          : parts.filter(Boolean).join(', ');
+          : parts.filter(Boolean).join(separator);
       },
     );
   text = text.replace(URL_PATTERN, (url) =>
     allowed.has(url) ? url : `\`${url}\``,
   );
-  return text.replace(
-    /\uE000(\d+)\uE000/gu,
-    (_whole, index: string) => linked[Number(index)] ?? '',
-  );
+  return text
+    .replace(/(\uE000\d+\uE000)(?=\uE000)/gu, `$1${separator}`)
+    .replace(
+      /\uE000(\d+)\uE000/gu,
+      (_whole, index: string) => linked[Number(index)] ?? '',
+    );
 }
 
 const REFS = /\s*\[((?:[ATKSPGRC]\d{1,2})(?:\s*,\s*[ATKSPGRC]\d{1,2})*)\]/gu;
