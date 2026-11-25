@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
+import { repliedVia } from './tickets.js';
 
 /**
  * The largest image this integration sends to Teams in a reply. Microsoft documents inline images up to 1 MB and keeps
@@ -167,13 +168,20 @@ export async function queueImReply(
     readonly payload?: unknown;
   },
 ): Promise<void> {
-  const thread = await connection.query
-    .selectFrom('supportImThreads')
-    .select(['provider', 'chatId', 'rootMessageId'])
-    .where('ticketId', '=', input.ticketId)
-    .orderBy('createdAt', 'asc')
-    .limit(1)
-    .executeTakeFirst();
+  const threadOf = (ticketId: string) =>
+    connection.query
+      .selectFrom('supportImThreads')
+      .select(['provider', 'chatId', 'rootMessageId'])
+      .where('ticketId', '=', ticketId)
+      .orderBy('createdAt', 'asc')
+      .limit(1)
+      .executeTakeFirst();
+  // Back where the customer last wrote: the group of a ticket merged into this one, when their latest message came from
+  // there; else this ticket's own.
+  const via = await repliedVia(connection, input.ticketId, input.entryId);
+  const thread =
+    (via ? await threadOf(String(via.id)) : undefined) ??
+    (await threadOf(input.ticketId));
   if (!thread) return;
   const chatId = String(thread.chatId);
   const provider = String(thread.provider) as ImProvider;

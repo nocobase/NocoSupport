@@ -29,6 +29,14 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Field, FieldError } from '#components/ui/field';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import {
   Tooltip,
@@ -136,6 +144,8 @@ interface EntryInput {
   readonly fileIds?: readonly string[];
   /** The agent's draft this reply was written from. */
   readonly agentDraftRunId?: string;
+  /** The ticket whose channels it goes through, as chosen: this one or one merged into it. */
+  readonly replyThroughId?: string;
   /** A reply translated before sending: what was written, in the team's language, kept for the team. */
   readonly original?: { readonly content: string; readonly language: string };
   readonly then?:
@@ -263,6 +273,15 @@ export function Composer({
   );
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
+  // Which ticket's channels a reply goes through when others were merged into this one: where the customer last wrote,
+  // unless a colleague picks another (null until they do).
+  const [replyThroughId, setReplyThroughId] = useState<string | null>(null);
+  const replyThrough = replyThroughId ?? ticket.replyVia?.id ?? ticket.id;
+  const throughSource =
+    replyThrough === ticket.id
+      ? ticket.source
+      : (ticket.mergedFrom?.find((one) => one.id === replyThrough)?.source ??
+        ticket.source);
   // The reply was put into the customer's language: what was written before, and into which language it went.
   const [original, setOriginal] = useState<{
     readonly content: string;
@@ -447,6 +466,7 @@ export function Composer({
       ...(mode === 'reply' && draftRunId
         ? { agentDraftRunId: draftRunId }
         : {}),
+      ...(mode === 'reply' && replyThroughId ? { replyThroughId } : {}),
       ...(mode === 'reply' && original
         ? {
             original: {
@@ -703,7 +723,15 @@ export function Composer({
     >
       {asked ? assistant.box(closeAssistant) : null}
       {open && !asked ? (
-        <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'>
+        // A note is tinted, so what the customer will not see never reads as a reply while it is written.
+        <div
+          // Raised clearly off the timeline it stands over, by its shadow and a firmer edge than a card's.
+          className={`flex flex-col gap-3 rounded-lg border p-4 shadow-lg shadow-foreground/10 ${
+            mode === 'note'
+              ? 'border-(--note-border) bg-(--note)'
+              : 'border-foreground/15 bg-card'
+          }`}
+        >
           <div className='flex items-center justify-between gap-2'>
             {/* What is being written, and to whom. */}
             <p className='flex max-w-full min-w-0 items-center gap-1.5 text-sm font-medium'>
@@ -732,8 +760,24 @@ export function Composer({
               </Button>
             )}
           </div>
-          {/* A reply by mail says whom it goes to and is copied to, under what it is. */}
-          {mode === 'reply' && ticket.hasMailThread ? (
+          {/* The customer last wrote on a ticket merged into this one: the reply goes back there, through its channel,
+              and only there, which is said before it is sent. */}
+          {mode === 'reply' && ticket.mergedFrom?.length ? (
+            <ReplyDestination
+              ticket={ticket}
+              value={replyThrough}
+              onChange={setReplyThroughId}
+            />
+          ) : null}
+          {/* A reply by mail says whom it goes to and is copied to, under what it is; not when it goes back to a chat. */}
+          {mode === 'reply' &&
+          ticket.hasMailThread &&
+          // On a ticket others were merged into, only a reply that goes by mail has recipients: not one to a chat's
+          // group, nor one through the portal, which the server sends no mail for either (`writeTicketEntry`).
+          !(
+            ticket.mergedFrom?.length &&
+            (IM_SOURCES.has(throughSource) || throughSource === 'portal')
+          ) ? (
             <div className='-mt-2'>
               <ReplyRecipients />
             </div>
@@ -794,6 +838,8 @@ export function Composer({
               disabled={sending || replyLanguage.translating}
               onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
               onEscape={closeBox}
+              // Only the box around a note is tinted; where it is written stays as plain as a reply's.
+              className={mode === 'note' ? 'bg-card dark:bg-card' : undefined}
               compact
               // What was written, beside its translation: under it, or a column of its own in full screen.
               aside={
@@ -1121,3 +1167,78 @@ const FEISHU_IMAGE_TYPES: ReadonlySet<string> = new Set([
   'image/tiff',
   'image/heic',
 ]);
+
+/**
+ * Which ticket's channels a reply goes through on a ticket others were merged into: where the customer last wrote,
+ * first and chosen by default; then this ticket's own; then each other merged ticket's.
+ */
+function ReplyDestination({
+  ticket,
+  value,
+  onChange,
+}: {
+  readonly ticket: TicketDetail;
+  readonly value: string;
+  readonly onChange: (ticketId: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  // A chat's group by its channel's name; anything else is answered by mail (a web form's too), the portal by itself.
+  const channelOf = (source: string) =>
+    IM_SOURCES.has(source)
+      ? t(`tickets.source.${source}`)
+      : source === 'portal'
+        ? t('tickets.source.portal')
+        : t('tickets.source.email');
+  const lastWritten = ticket.replyVia?.id ?? ticket.id;
+  const all = [
+    { id: ticket.id, number: ticket.number, source: ticket.source },
+    ...(ticket.mergedFrom ?? []),
+  ];
+  const ordered = [
+    ...all.filter((one) => one.id === lastWritten),
+    ...all.filter((one) => one.id === ticket.id && one.id !== lastWritten),
+    ...all.filter((one) => one.id !== ticket.id && one.id !== lastWritten),
+  ];
+  const items = Object.fromEntries(
+    ordered.map((one) => [
+      one.id,
+      t('tickets.composer.replyThrough', {
+        number: one.number,
+        channel: channelOf(one.source),
+      }),
+    ]),
+  );
+  return (
+    <div className='-mt-2 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+      <span>{t('tickets.composer.replyTo')}</span>
+      <Select
+        value={value}
+        items={items}
+        onValueChange={(next) => {
+          if (typeof next === 'string') onChange(next);
+        }}
+      >
+        <SelectTrigger
+          size='sm'
+          aria-label={t('tickets.composer.replyTo')}
+          className='h-6 w-auto gap-1 border-transparent bg-transparent px-1.5 text-xs text-foreground shadow-none hover:bg-muted dark:bg-transparent'
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className='w-max' alignItemWithTrigger={false}>
+          <SelectGroup>
+            {ordered.map((one) => (
+              <SelectItem key={one.id} value={one.id}>
+                {items[one.id]}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      {/* Said only of a merged ticket the customer last wrote on: otherwise the choice explains itself. */}
+      {value === lastWritten && lastWritten !== ticket.id ? (
+        <span>{t('tickets.composer.replyViaWhy')}</span>
+      ) : null}
+    </div>
+  );
+}

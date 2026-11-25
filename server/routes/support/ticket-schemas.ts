@@ -443,9 +443,22 @@ export const TicketDetail = TicketSummary.extend({
       'The lifecycle version: send it as `version` to PATCH and as `expectVersion` to fire.',
   }),
   mergedIntoId: z.string().nullable().optional(),
+  replyVia: z
+    .object({ id: z.string(), number: z.number().int(), source: z.string() })
+    .nullable()
+    .optional()
+    .meta({
+      description:
+        'The ticket merged into this one the customer last wrote on: a reply goes back there, through its channel (`source`). Null when they last wrote here.',
+    }),
   mergedFrom: z
     .array(
-      z.object({ id: z.string(), number: z.number().int(), title: z.string() }),
+      z.object({
+        id: z.string(),
+        number: z.number().int(),
+        title: z.string(),
+        source: z.string(),
+      }),
     )
     .optional()
     .meta({
@@ -676,6 +689,10 @@ export const CreateEntryInput = z
     agentDraftRunId: Id.optional().meta({
       description:
         'The agent’s draft this reply was written from; a reply records whether it went out as drafted or changed.',
+    }),
+    replyThroughId: Id.optional().meta({
+      description:
+        'With a reply on a ticket others were merged into: the ticket whose channels it goes through, this one or one of `mergedFrom`. Without it, where the customer last wrote (`replyVia`, else this ticket).',
     }),
     original: z
       .strictObject({

@@ -2468,6 +2468,7 @@ test('merging keeps the source’s conversation and routes later mail on it to t
       id: sourceId,
       number: await numberOf(sourceId),
       title: expect.any(String),
+      source: 'email',
     },
   ]);
   // No agent works on the merged ticket any more: asking for its summary queues nothing.
@@ -2498,6 +2499,39 @@ test('merging keeps the source’s conversation and routes later mail on it to t
       to: await numberOf(sourceId),
     },
   ]);
+  // Answered on the target, the reply goes back to the mail the customer wrote: under the source's number, and once.
+  expect(
+    (await send(w.admin, 'GET', `/tickets/${targetId}`)).body.data.replyVia,
+  ).toMatchObject({ id: sourceId, number: await numberOf(sourceId) });
+  const sourceNumber = await numberOf(sourceId);
+  w.sent.length = 0;
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${targetId}/entries`, {
+        type: 'reply',
+        content: 'We are on it.',
+      })
+    ).status,
+  ).toBe(201);
+  await vi.waitFor(() =>
+    expect(w.sent.at(-1)?.subject).toContain(`[#${sourceNumber}] `),
+  );
+  expect(w.sent).toHaveLength(1);
+  // Sent through the target's own channels by choice, it goes under the target's number.
+  w.sent.length = 0;
+  expect(
+    (
+      await send(w.admin, 'POST', `/tickets/${targetId}/entries`, {
+        type: 'reply',
+        content: 'Following up here.',
+        replyThroughId: targetId,
+      })
+    ).status,
+  ).toBe(201);
+  const targetNumber = await numberOf(targetId);
+  await vi.waitFor(() =>
+    expect(w.sent.at(-1)?.subject).toContain(`[#${targetNumber}] `),
+  );
   // The agents reading the target read what the customer wrote on the source too, its opening words among them.
   const read = await conversationOf(
     testApp.application.container.resolve(databaseManagerToken).connection(),

@@ -13,6 +13,7 @@ import { slaPolicyOfRow, slaRecordOf, slaValues } from './ticket-rows.js';
 import {
   appendEntry,
   hasMailThread,
+  repliedVia,
   portalAudienceOf,
   updateTicketIf,
   type TimelineEntryValues,
@@ -121,6 +122,11 @@ export async function writeTicketEntry(
     readonly mailContent?: string;
     /** Said in the customer's group already, by a colleague there: recorded as the reply it is, not sent again. */
     readonly inChannel?: boolean;
+    /**
+     * The ticket whose channels it goes through, as a colleague chose: this one, or one merged into it. Otherwise where
+     * the customer last wrote.
+     */
+    readonly replyThroughId?: string;
   },
   mail: ReplyMail | undefined,
   now: Date,
@@ -170,21 +176,52 @@ export async function writeTicketEntry(
     customerVisible: entry.type !== 'note',
     // An internal note's files stay internal with it: `customerVisible` governs who downloads them.
     fileIds: entry.fileIds,
+    // The choice is kept with the reply, for its mail to be put together the same way after the commit (`repliedVia`).
+    ...(entry.type === 'reply' && entry.replyThroughId
+      ? {
+          changes: [
+            { field: 'replyThroughId', from: null, to: entry.replyThroughId },
+          ],
+        }
+      : {}),
   });
   if (entry.type === 'reply' && !entry.inChannel) {
-    await queueImReply(connection, {
-      ticketId,
-      entryId: String(written.id),
-      content: entry.content,
-      fileIds: entry.fileIds ?? [],
-      payload: entry.payload,
-    });
-    await mail?.recordReply(
-      connection,
-      ticketId,
-      String(written.id),
-      entry.mailContent ?? entry.content,
+    // On a ticket others were merged into, a reply goes one way only, through one ticket's channel: the one the customer
+    // last wrote on, or the one a colleague chose (`repliedVia`, which reads the choice kept above). That ticket's group
+    // if it came from a chat; the portal alone if it came from the portal, which shows it; else its mail
+    // (`queueImReply` and the mail service each take that ticket's place). Any other ticket answers through all its
+    // channels, as always.
+    const via = await repliedVia(connection, ticketId, String(written.id));
+    const merged = Boolean(
+      await connection.query
+        .selectFrom('tickets')
+        .select('id')
+        .where('mergedIntoId', '=', ticketId)
+        .executeTakeFirst(),
     );
+    const through = via ?? row;
+    const way = !merged
+      ? 'all'
+      : IM_SOURCES.has(String(through.source))
+        ? 'chat'
+        : String(through.source) === 'portal'
+          ? 'portal'
+          : 'mail';
+    if (way === 'all' || way === 'chat')
+      await queueImReply(connection, {
+        ticketId,
+        entryId: String(written.id),
+        content: entry.content,
+        fileIds: entry.fileIds ?? [],
+        payload: entry.payload,
+      });
+    if (way === 'all' || way === 'mail')
+      await mail?.recordReply(
+        connection,
+        ticketId,
+        String(written.id),
+        entry.mailContent ?? entry.content,
+      );
   }
   // Notes record a response only when neither the portal nor an email thread can carry a public reply.
   const responds =

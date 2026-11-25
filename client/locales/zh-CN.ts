@@ -3621,6 +3621,9 @@ const zhCN: AppResource = {
       taskReturnedSame: '任务“{{task}}”已完成',
     },
     composer: {
+      replyTo: '发往',
+      replyThrough: '#{{number}} 的{{channel}}',
+      replyViaWhy: '客户最后一次在那里留言',
       chatFileTooLarge:
         '超过 {{size}} 的文件发不到{{channel}}：客户只会看到一句“另有几个附件未随消息发送”。',
       teamsFiles:

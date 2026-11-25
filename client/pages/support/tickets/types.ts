@@ -176,11 +176,18 @@ export interface TicketDetail extends Omit<
   'company' | 'contact'
 > {
   readonly mergedIntoId?: string | null;
+  /** The ticket merged into this one the customer last wrote on, where a reply goes back through its channel. */
+  readonly replyVia?: {
+    readonly id: string;
+    readonly number: number;
+    readonly source: string;
+  } | null;
   /** The tickets merged into this one, which keep their own conversation. */
   readonly mergedFrom?: readonly {
     readonly id: string;
     readonly number: number;
     readonly title: string;
+    readonly source: string;
   }[];
   readonly description: string | null;
   /** The files sent with the ticket when it was created (attachments design §3.3). */

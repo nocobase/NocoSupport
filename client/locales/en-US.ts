@@ -3862,6 +3862,9 @@ const enUS = {
       taskReturnedSame: 'The task "{{task}}" is done',
     },
     composer: {
+      replyTo: 'Send to',
+      replyThrough: '#{{number}}’s {{channel}}',
+      replyViaWhy: 'where the customer last wrote',
       chatFileTooLarge:
         'Files over {{size}} do not go to {{channel}}: the customer sees a note that some attachments were not sent.',
       teamsFiles:

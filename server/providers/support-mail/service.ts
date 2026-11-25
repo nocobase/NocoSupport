@@ -11,6 +11,7 @@ import {
   appendEntry,
   createTicket,
   updateTicketIf,
+  repliedVia,
 } from '../../support/tickets.js';
 import { reopenUntil, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { slaOnCustomerMessage } from '../../support/sla.js';
@@ -2003,6 +2004,21 @@ export class SupportMailService {
               mailboxId: str(row.mailboxId),
             },
           });
+        // A reply to what the customer wrote on a ticket merged into this one goes on in that ticket's mail, under its
+        // number and subject, so it reads as the answer to the mail they sent; it still answers their latest mail.
+        const via = row.entryId
+          ? await repliedVia(this.root(), str(row.ticketId), str(row.entryId))
+          : null;
+        const viaThread = via
+          ? await this.root()
+              .repository('supportMailThreads')
+              .findOne({
+                filter: {
+                  ticketId: str(via.id),
+                  mailboxId: str(row.mailboxId),
+                },
+              })
+          : null;
         const attachmentIds: string[] = [];
         if (row.entryId) {
           const attachments = await this.root()
@@ -2052,10 +2068,15 @@ export class SupportMailService {
           ],
           cc,
           // The customer's subject keeps the conversation together; without one, the ticket's title, as edited.
-          subject: mailSubject(
-            Number(ticket.number),
-            str(thread?.subject).trim() || str(ticket.title),
-          ),
+          subject: via
+            ? mailSubject(
+                Number(via.number),
+                str(viaThread?.subject).trim() || str(via.title),
+              )
+            : mailSubject(
+                Number(ticket.number),
+                str(thread?.subject).trim() || str(ticket.title),
+              ),
           text: body.text,
           html: body.html,
           attachmentIds,

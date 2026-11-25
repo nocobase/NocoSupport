@@ -698,6 +698,52 @@ export const ticketMerged = (): ApiError =>
   });
 
 /**
+ * The ticket merged into this one that the customer last wrote on, if their latest message before `beforeEntryId` came
+ * that way (`repliedOnNumber`): a reply then goes back where they wrote, its mail in that ticket's subject and its chat
+ * message to that ticket's group. Null when they last wrote on this ticket itself.
+ */
+export async function repliedVia(
+  connection: DatabaseConnection,
+  ticketId: string,
+  beforeEntryId?: string | null,
+): Promise<Row | null> {
+  // A reply whose way a colleague chose goes that way: through this ticket's own channels, or a merged ticket's.
+  if (beforeEntryId) {
+    const reply = await connection.query
+      .selectFrom('ticketEntries')
+      .select('changes')
+      .where('id', '=', beforeEntryId)
+      .executeTakeFirst();
+    const chosen = parseJson<readonly { field?: unknown; to?: unknown }[]>(
+      reply?.changes,
+    )?.find((change) => change.field === 'replyThroughId')?.to;
+    if (typeof chosen === 'string')
+      return chosen === ticketId
+        ? null
+        : ((await connection
+            .repository('tickets')
+            .findOne({ filter: { id: chosen, mergedIntoId: ticketId } })) ??
+            null);
+  }
+  let query = connection.query
+    .selectFrom('ticketEntries')
+    .select('changes')
+    .where('ticketId', '=', ticketId)
+    .where('type', '=', 'customerMessage');
+  if (beforeEntryId) query = query.where('id', '<', beforeEntryId);
+  const latest = await query.orderBy('id', 'desc').executeTakeFirst();
+  const number = parseJson<readonly { field?: unknown; to?: unknown }[]>(
+    latest?.changes,
+  )?.find((change) => change.field === 'repliedOnNumber')?.to;
+  if (typeof number !== 'number') return null;
+  return (
+    (await connection
+      .repository('tickets')
+      .findOne({ filter: { number, mergedIntoId: ticketId } })) ?? null
+  );
+}
+
+/**
  * The number of the ticket each of these was merged into, by the merged ticket's id: a picker offers such a ticket and
  * says where it went, and it cannot be chosen. Tickets not merged are left out.
  */
@@ -1295,11 +1341,22 @@ export async function ticketDetail(
     hasMailThread: mailLinked,
     replyChannelOff: await replyChannelOff(connection, row),
     mergedIntoId: text(row.mergedIntoId),
+    // Where a reply goes back to, when the customer last wrote on a ticket merged into this one.
+    replyVia: await (async () => {
+      const via = await repliedVia(connection, str(row.id));
+      return via
+        ? {
+            id: str(via.id),
+            number: Number(via.number),
+            source: str(via.source),
+          }
+        : null;
+    })(),
     // The tickets merged into this one keep what was said on them: named here so they are a click away.
     mergedFrom: (
       await connection.query
         .selectFrom('tickets')
-        .select(['id', 'number', 'title'])
+        .select(['id', 'number', 'title', 'source'])
         .where('mergedIntoId', '=', str(row.id))
         .orderBy('number', 'asc')
         .execute()
@@ -1307,6 +1364,7 @@ export async function ticketDetail(
       id: str(one.id),
       number: Number(one.number),
       title: str(one.title),
+      source: str(one.source),
     })),
     externalId: text(row.externalId),
     portalAudience,

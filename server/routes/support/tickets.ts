@@ -1383,6 +1383,20 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           'THEN_REPLY_ONLY',
           'Only a reply can change the ticket.',
         );
+      // A reply goes through this ticket's channels or those of a ticket merged into it, nobody else's.
+      if (
+        input.replyThroughId &&
+        (input.type !== 'reply' ||
+          (input.replyThroughId !== ticketId &&
+            !(await database.repository('tickets').exists({
+              filter: { id: input.replyThroughId, mergedIntoId: ticketId },
+            }))))
+      )
+        throw fieldError(
+          'replyThroughId',
+          'REPLY_THROUGH_INVALID',
+          'A reply goes through this ticket or one merged into it.',
+        );
 
       // A template's words are what Meta will send, whatever else was typed, and it may carry nothing more.
       let template: { content: string; payload: unknown } | null = null;
@@ -1468,6 +1482,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                 fileIds: input.fileIds,
                 payload: template?.payload,
                 mailContent: input.content || '',
+                replyThroughId: input.replyThroughId,
               },
               deps.mail?.(),
               now,
