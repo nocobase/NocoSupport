@@ -220,6 +220,8 @@ function TicketPageContent({
   // Below md, where the toolbar heads the page: the ticket's marks move up into it, and the status shows as its icon.
   const phone = useMediaQuery('(max-width: 767px)');
   const [summary, setSummary] = useState<string | null>(null);
+  // The title's translation, folded until asked for.
+  const [titleOpen, setTitleOpen] = useState(false);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
@@ -690,24 +692,37 @@ function TicketPageContent({
       compact
       description={
         ticket && translatedTitle ? (
-          // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
-          // "Translated from English:", so it is not read as a subtitle the customer wrote. Set apart by the dashed rule a
-          // message's translation has. The label and the title are one string, so each language spaces its own colon:
-          // Chinese runs on after a full-width one, English leaves a space.
-          <span className='mt-1 flex min-w-0 items-start gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
-            <SparklesIcon aria-hidden className='mt-1 size-3 shrink-0' />
-            <span className='min-w-0 break-words'>
-              {titleFrom
-                ? t('tickets.translation.titleFrom', {
-                    language: languageName(titleFrom),
-                    title: translatedTitle,
-                    interpolation: { escapeValue: false },
-                  })
-                : t('tickets.translation.titleLabel', {
-                    title: translatedTitle,
-                    interpolation: { escapeValue: false },
-                  })}
+          // Folded by default: the agents' mark and where it was translated from, as a message's translation is headed,
+          // with the way to open it at the far end; open, the translated title under that line. Set apart by the dashed
+          // rule a message's translation has, so it is not read as a subtitle the customer wrote.
+          <span className='mt-1 flex min-w-0 flex-col gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
+            <span className='flex min-w-0 items-center gap-1'>
+              <SparklesIcon aria-hidden className='size-3 shrink-0' />
+              <span className='min-w-0 truncate'>
+                {titleFrom
+                  ? t('tickets.translation.from', {
+                      language: languageName(titleFrom),
+                    })
+                  : t('tickets.translation.label')}
+              </span>
+              <Button
+                type='button'
+                variant='link'
+                size='sm'
+                className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+                aria-expanded={titleOpen}
+                onClick={() => setTitleOpen((open) => !open)}
+              >
+                {titleOpen
+                  ? t('tickets.translation.hide')
+                  : t('tickets.translation.show')}
+              </Button>
             </span>
+            {titleOpen ? (
+              <span className='min-w-0 break-words text-sm text-foreground'>
+                {translatedTitle}
+              </span>
+            ) : null}
           </span>
         ) : undefined
       }

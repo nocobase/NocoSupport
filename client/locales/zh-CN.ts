@@ -3668,8 +3668,6 @@ const zhCN: AppResource = {
     translation: {
       label: '译文',
       from: '译自{{language}}',
-      titleLabel: '译文：{{title}}',
-      titleFrom: '译自{{language}}：{{title}}',
       pending: '正在翻译…',
       failed: '没能翻译这条消息',
       hide: '收起译文',

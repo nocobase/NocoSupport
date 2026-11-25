@@ -311,10 +311,11 @@ export function TicketStatusButton({
           className={cn(
             'max-w-60 min-w-0 gap-1 rounded-full border-transparent bg-muted px-2.5 data-[size=default]:h-7 [&_svg]:size-3.5 hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden',
             // Its icon alone: a round button as large as the others beside it.
-            iconOnly && 'w-7 justify-center px-0',
+            iconOnly &&
+              'w-7 justify-center px-0 *:data-[slot=select-value]:flex-none',
           )}
         >
-          <SelectValue className='min-w-0'>
+          <SelectValue className={iconOnly ? 'flex-none' : 'min-w-0'}>
             {() => (
               <span className='flex min-w-0 items-center gap-1.5'>
                 <SubstatusIcon
