@@ -1065,6 +1065,8 @@ const zhCN: AppResource = {
     skillOnly: '技能 {{skill}}',
     backgroundIncluded: '带上了 Agent 设置里的业务背景',
     backgroundNone: 'Agent 设置里没有填写业务背景',
+    earlierRefs_one: '显示更早的 {{count}} 条',
+    earlierRefs_other: '显示更早的 {{count}} 条',
     readEntries_one: '读了 {{count}} 条时间线记录',
     readEntries_other: '读了 {{count}} 条时间线记录',
     readTickets_one: '和另外 {{count}} 张工单做了比对',

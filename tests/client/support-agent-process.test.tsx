@@ -354,6 +354,43 @@ it('shows the asker their question and the answer, and a colleague only the step
   ).toBeTruthy();
 });
 
+it('shows the newest few of a long timeline it read, and the earlier ones on one click', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        steps: [
+          {
+            seq: 1,
+            tool: 'read_timeline',
+            status: 'completed',
+            refs: [1, 2, 3, 4, 5, 6].map((n) => ({
+              type: 'entry',
+              id: `e-${n}`,
+              content: `Message ${n}`,
+            })),
+            hidden: 0,
+          },
+        ],
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(await within(drawer).findAllByText('Message 6')).not.toHaveLength(0);
+  expect(within(drawer).getAllByText('Message 4')).not.toHaveLength(0);
+  expect(within(drawer).queryAllByText('Message 3')).toHaveLength(0);
+  await userEvent
+    .setup()
+    .click(
+      within(drawer).getByRole('button', { name: 'Show 3 earlier items' }),
+    );
+  expect(within(drawer).getAllByText('Message 1')).not.toHaveLength(0);
+  expect(
+    within(drawer).queryByRole('button', { name: 'Show 3 earlier items' }),
+  ).toBeNull();
+});
+
 it('says of a look for the same problem that was not sure which tickets it found and that it grouped none', async () => {
   renderTicket(
     drawerApi(() => ({

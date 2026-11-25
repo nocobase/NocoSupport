@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleMinusIcon, RefreshCwIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
 import { Markdown } from '#components/markdown';
@@ -391,12 +391,19 @@ function InstructionView({
   );
 }
 
+/** The most references a step shows before the earlier ones are folded away. */
+const MOST_REFS_SHOWN = 3;
+
 function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
   const { t } = useTranslation();
   const wordless = (ref: ProcessRef): boolean =>
     ref.type === 'entry' && !ref.title && !ref.excerpt && !ref.content;
-  const shown = step.refs.filter((ref) => !wordless(ref));
-  const activities = step.refs.length - shown.length;
+  const listed = step.refs.filter((ref) => !wordless(ref));
+  const activities = step.refs.length - listed.length;
+  // A long timeline would fill the drawer: the newest few are shown, the rest one click away.
+  const [all, setAll] = useState(false);
+  const folded = !all && listed.length > MOST_REFS_SHOWN + 1;
+  const shown = folded ? listed.slice(-MOST_REFS_SHOWN) : listed;
   const translatedFailure =
     step.failureCode && GITHUB_FAILURES.has(step.failureCode);
   return (
@@ -426,6 +433,18 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
         <p className='text-xs text-muted-foreground'>
           {t('agentProcess.searchResults', { count: step.resultCount })}
         </p>
+      ) : null}
+      {folded ? (
+        <Button
+          variant='link'
+          size='sm'
+          className='h-auto self-start p-0 text-xs'
+          onClick={() => setAll(true)}
+        >
+          {t('agentProcess.earlierRefs', {
+            count: listed.length - shown.length,
+          })}
+        </Button>
       ) : null}
       {shown.length ? (
         <ul className='flex flex-col gap-1.5'>

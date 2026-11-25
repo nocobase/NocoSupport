@@ -1122,6 +1122,8 @@ const enUS = {
     skillOnly: 'Skill {{skill}}',
     backgroundIncluded: 'With the background from Agent settings',
     backgroundNone: 'No background was set in Agent settings',
+    earlierRefs_one: 'Show {{count}} earlier item',
+    earlierRefs_other: 'Show {{count}} earlier items',
     readEntries_one: 'Read {{count}} timeline entry',
     readEntries_other: 'Read {{count}} timeline entries',
     readTickets_one: 'Compared it with {{count}} other ticket',
