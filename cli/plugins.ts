@@ -4,7 +4,6 @@ import {
   type AppCliPlugins,
 } from '@nocobase/app-cli';
 import agents from '@nocobase/app-plugin-agents/cli';
-import foundation from '@nocobase/app-plugin-foundation/cli';
 import scheduler from '@nocobase/app-plugin-scheduler/cli';
 
 // The application's own build step, declared as a plugin entry since build hooks are contributed only by plugins: it
@@ -27,7 +26,6 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([
   scheduler,
   agents,
   supportBuild,
-  foundation,
 ]);
 
 export default cliPlugins;
