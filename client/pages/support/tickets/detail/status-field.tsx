@@ -377,9 +377,10 @@ export function TicketStatusButton({
       >
         <SelectTrigger
           id='ticket-status-button'
-          size='sm'
           aria-label={`${t('tickets.fields.status')}: ${name}`}
-          className='h-8 max-w-36 min-w-0 rounded-full px-2.5 disabled:opacity-100'
+          // A soft pill rather than a form's field: no border and no chevron (the trigger's own `svg` child), as the
+          // status it names is what it is about.
+          className='max-w-36 min-w-0 rounded-full border-transparent bg-muted px-3 font-medium hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden'
         >
           <SelectValue className='min-w-0'>
             {() => (
