@@ -1573,6 +1573,17 @@ export class SupportAgentService {
               }
             : parsed;
           await this.finish(id, 'succeeded', null, result, tx);
+          // Prepared when the customer wrote on a ticket a person has taken up, rather than asked for: it waits in
+          // the reply box for whoever handles the ticket, in place of one prepared on an earlier message.
+          if (run.trigger === 'customerMessage') {
+            await writePreparedDraftOutcome(
+              tx,
+              { id, ticketId },
+              { ...result, ready: result.text.length > 0 },
+              new Date(),
+            );
+            return;
+          }
           await writeDraftOutcome(tx, { id, ticketId }, result, new Date());
         },
       };

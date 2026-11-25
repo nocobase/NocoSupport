@@ -179,7 +179,44 @@ export const HANDOFF_REASONS = [
   'approval',
 ] as const;
 
-/** Queues a reply to prepare, once: a customer writing twice in a row gets one, read after both. */
+/**
+ * Whether a person has taken the ticket's conversation up: a colleague has replied to the customer on it, or the
+ * customer agent handed it over. From then on what the customer is told is a person's to send, written from everything
+ * the team knows, so a customer's next message has a draft prepared rather than the customer agent's reply.
+ */
+export async function takenUpByAPerson(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<boolean> {
+  const replied = await connection.query
+    .selectFrom('ticketEntries')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .where('type', '=', 'reply')
+    .where('actorType', '=', 'person')
+    .limit(1)
+    .executeTakeFirst();
+  if (replied) return true;
+  const last = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('result')
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'reply' satisfies AgentCapability)
+    .where('status', '=', 'succeeded' satisfies AgentRunStatus)
+    .orderBy('id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const result = parseJson<{ handoff?: unknown; mode?: unknown }>(last?.result);
+  // What was only tried reached nobody: a handover in it is not one.
+  return Boolean(result?.handoff) && result?.mode !== 'test';
+}
+
+/**
+ * Queues what a customer's message asks of the agents, once: a customer writing twice in a row gets one, read after
+ * both. Before a person has taken the conversation up it is the customer agent's reply (`reply`); after, while the
+ * customer agent suggests or sends, a draft from everything the team knows (`draft`, trigger `customerMessage`), for
+ * whoever handles the ticket to send. While it is only being tried it goes on preparing its own, to be judged.
+ */
 async function queueCustomerReply(
   connection: DatabaseConnection,
   ticketId: string,
@@ -189,6 +226,18 @@ async function queueCustomerReply(
 ): Promise<void> {
   const setting = read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
+  if (
+    setting.values.customerAgent !== 'test' &&
+    trigger === 'customerMessage' &&
+    (await takenUpByAPerson(connection, ticketId))
+  )
+    return queuePreparedDraft(
+      connection,
+      ticketId,
+      'customerMessage',
+      setting,
+      now,
+    );
   const waiting = await connection.query
     .selectFrom('supportAgentRuns')
     .select('id')
@@ -379,6 +428,8 @@ export async function reconsiderAfterCustomerMessage(
       .where('status', '=', 'pending')
       .where('action', '=', 'customerReply' satisfies AgentAction)
       .execute();
+    // So does a draft prepared on an earlier message, once a person has taken the ticket up.
+    await setAsidePreparedDrafts(savepoint, ticketId, ['customerMessage'], now);
     await queueCustomerReply(savepoint, ticketId, now);
   });
 }
@@ -809,10 +860,14 @@ export function markedAsAgents(text: string): string {
   return `${text.trim()}\n\n${note}`;
 }
 
-/** The triggers of a draft nobody asked for: a task done for the ticket, or an approval on it decided. */
+/**
+ * The triggers of a draft nobody asked for: a task done for the ticket, an approval on it decided, or the customer
+ * writing on a ticket a person has taken up.
+ */
 export const PREPARED_DRAFT_TRIGGERS = [
   'taskCompleted',
   'approvalDecided',
+  'customerMessage',
 ] as const;
 
 /**
@@ -906,18 +961,16 @@ export async function queueFollowUps(
 }
 
 /**
- * A prepared draft with something to say waits in the reply box, in place of one prepared on something settled earlier
- * that nobody used. One with nothing to say leaves nothing there.
+ * Sets aside the drafts prepared unasked for a ticket, by what started them, that still wait in the reply box: read
+ * with their runs, then marked.
  */
-export async function writePreparedDraftOutcome(
+async function setAsidePreparedDrafts(
   connection: DatabaseConnection,
-  run: { readonly id: string; readonly ticketId: string },
-  result: { readonly ready: boolean },
+  ticketId: string,
+  triggers: readonly (typeof PREPARED_DRAFT_TRIGGERS)[number][],
   now: Date,
 ): Promise<void> {
-  if (!result.ready) return;
-  // Those prepared before, on something settled earlier, and still waiting: read with their runs, then set aside.
-  const earlier = await connection.query
+  const waiting = await connection.query
     .selectFrom('supportAgentSuggestions')
     .innerJoin(
       'supportAgentRuns',
@@ -925,25 +978,62 @@ export async function writePreparedDraftOutcome(
       'supportAgentSuggestions.runId',
     )
     .select('supportAgentSuggestions.id as id')
-    .where('supportAgentSuggestions.ticketId', '=', run.ticketId)
+    .where('supportAgentSuggestions.ticketId', '=', ticketId)
     .where('action', '=', 'draftReply' satisfies AgentAction)
     .where(
       'supportAgentSuggestions.status',
       '=',
       'pending' satisfies SuggestionStatus,
     )
-    .where('supportAgentRuns.trigger', 'in', [...PREPARED_DRAFT_TRIGGERS])
+    .where('supportAgentRuns.trigger', 'in', [...triggers])
     .execute();
-  if (earlier.length)
+  if (!waiting.length) return;
+  await connection.query
+    .updateTable('supportAgentSuggestions')
+    .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+    .where(
+      'id',
+      'in',
+      waiting.map((row) => str(row.id)),
+    )
+    .execute();
+}
+
+/**
+ * A prepared draft with something to say waits in the reply box, in place of one prepared on something settled earlier
+ * that nobody used. One with nothing to say leaves nothing there.
+ */
+export async function writePreparedDraftOutcome(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  result: {
+    readonly ready: boolean;
+    readonly answerable?: boolean;
+    readonly gap?: string | null;
+  },
+  now: Date,
+): Promise<void> {
+  // What the knowledge base should have answered is noted whether or not there is a draft to show.
+  if (result.answerable === false && result.gap)
     await connection.query
-      .updateTable('supportAgentSuggestions')
-      .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
-      .where(
-        'id',
-        'in',
-        earlier.map((row) => str(row.id)),
-      )
+      .insertInto('supportKnowledgeGaps')
+      .values({
+        id: sortableId(),
+        ticketId: run.ticketId,
+        runId: run.id,
+        question: result.gap,
+        status: 'open',
+        createdAt: now,
+      })
       .execute();
+  if (!result.ready) return;
+  // Those prepared before and still waiting give way to it.
+  await setAsidePreparedDrafts(
+    connection,
+    run.ticketId,
+    PREPARED_DRAFT_TRIGGERS,
+    now,
+  );
   await connection.query
     .insertInto('supportAgentSuggestions')
     .values({

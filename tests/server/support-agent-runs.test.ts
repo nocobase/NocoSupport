@@ -1860,7 +1860,9 @@ test("the customer agent reads what the customer and the team wrote to each othe
 }) => {
   const { lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
-  await customerAgent(app, lead, await modelOf(lead), 'suggest');
+  // Only trying, so that it goes on preparing its own once a colleague has replied: suggesting, the next message
+  // would have a draft prepared from everything the team knows instead.
+  await customerAgent(app, lead, await modelOf(lead), 'test');
   const ticketId = await newTicket();
   const written = (type: string, content: string) =>
     send(agent, 'POST', `/tickets/${ticketId}/entries`, { type, content });
@@ -1903,14 +1905,10 @@ test("the customer agent reads what the customer and the team wrote to each othe
     expect(given).toContain('我们正在排查导出超时的原因');
     expect(given).not.toContain('队列配置错了');
   }
-  // What it read, as its process tells it, leaves the note out too.
-  const process = await send(
-    agent,
-    'GET',
-    `/tickets/${ticketId}/agentRuns/${prepared!.id}`,
-  );
-  expect(process.status).toBe(200);
-  expect(JSON.stringify(process.body.data)).not.toContain('队列配置错了');
+  // What it read, as its run records it, leaves the note out too. (What was only tried is not shown on the ticket,
+  // so it is read from the run itself.)
+  expect(prepared!.trace).toBeTruthy();
+  expect(JSON.stringify(prepared)).not.toContain('队列配置错了');
 });
 
 test('a customer asking for a person is handed over without asking a model, and the owner is told', async ({
@@ -1951,7 +1949,7 @@ test('a customer asking for a person is handed over without asking a model, and 
   expect((await insightsOf(agent, ticketId)).customerReply.handoff).toBe(null);
 });
 
-test('what the model hands over drafts nothing, and a new message overtakes a waiting draft', async ({
+test('what the model hands over drafts nothing, and from then on a customer’s message has a draft prepared from everything the team knows', async ({
   app,
   testApp,
 }) => {
@@ -1986,12 +1984,89 @@ test('what the model hands over drafts nothing, and a new message overtakes a wa
   ).body.data;
   expect(run.draft.text).toBe('');
 
+  // Handed over, the conversation is a person's: the customer agent prepares no more replies on it. Two messages in
+  // a row make one draft, which reads the last, written as a colleague's draft is.
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'note',
+    content: '财务确认多扣了一笔，下周退回。',
+  });
   await customerWrites(app, ticketId, '另外，发票怎么开？');
   await customerWrites(app, ticketId, '抬头和上次一样。');
-  const queued = (await runsOf(app, ticketId)).filter(
-    (row) => row.capability === 'reply' && row.status === 'queued',
+  const queuedNow = async () =>
+    (await runsOf(app, ticketId))
+      .filter((row) => row.status === 'queued')
+      .map((row) => [row.capability, row.trigger]);
+  expect(await queuedNow()).toEqual([['draft', 'customerMessage']]);
+  model.requests.length = 0;
+  model.script = [
+    { text: JSON.stringify({ queries: [] }) },
+    {
+      text: JSON.stringify({
+        reply: '发票会按上次的抬头开具。',
+        answerable: false,
+        citations: [],
+        gap: '发票怎么开',
+      }),
+    },
+  ];
+  await service.drain(later(2));
+  // It read what the team wrote for itself, which the customer agent never does.
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    '财务确认多扣了一笔',
   );
-  expect(queued).toHaveLength(1);
+  const prepared = (await insightsOf(agent, ticketId)).followUp;
+  expect(prepared).toMatchObject({ trigger: 'customerMessage' });
+  expect(
+    (
+      await send(
+        agent,
+        'GET',
+        `/tickets/${ticketId}/agentDrafts/${prepared.runId}`,
+      )
+    ).body.data,
+  ).toMatchObject({
+    kind: 'draft',
+    draft: { text: '发票会按上次的抬头开具。', gap: '发票怎么开' },
+  });
+
+  // The customer writes again: that draft answers the wrong thing, and another is on its way.
+  await customerWrites(app, ticketId, '算了，先不用开发票了。');
+  expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
+  expect(await queuedNow()).toEqual([['draft', 'customerMessage']]);
+});
+
+test('once a colleague has replied, a customer’s message has a draft prepared in place of the customer agent’s reply, and none while it is off or only trying', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'suggest');
+  const ticketId = await newTicket();
+  const queued = async () =>
+    (await runsOf(app, ticketId))
+      .filter((row) => row.status === 'queued')
+      .map((row) => row.capability);
+  // Nobody has taken it up: the customer agent's.
+  await customerWrites(app, ticketId, '导出报错了。');
+  expect(await queued()).toEqual(['reply']);
+  await setAsideOtherRuns(app);
+
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '请发一下报错截图。',
+  });
+  await customerWrites(app, ticketId, '截图发过去了。');
+  expect(await queued()).toEqual(['draft']);
+  await setAsideOtherRuns(app);
+
+  // Only trying, it goes on preparing its own, to be judged; off, a message asks nothing of the agents.
+  await customerAgent(app, lead, await modelOf(lead), 'test');
+  await customerWrites(app, ticketId, '收到了吗？');
+  expect(await queued()).toEqual(['reply']);
+  await customerAgent(app, lead, await modelOf(lead), 'off');
+  await customerWrites(app, ticketId, '在吗？');
+  expect(await queued()).toEqual([]);
 });
 
 test('while it only tries, what it prepares stays on the run and reaches nobody', async ({
@@ -2191,12 +2266,13 @@ test('while it may send, it drafts for a person once a person has replied, when 
     return JSON.parse(run!.result).held;
   };
 
-  // A conversation a person has taken up is theirs.
+  // A conversation a person has taken up is theirs: a reply already on its way when a colleague answers is held
+  // for them. (A message after that has a draft prepared in place of the customer agent's reply.)
+  await customerWrites(app, first, '怎么重置密码？');
   await send(agent, 'POST', `/tickets/${first}/entries`, {
     type: 'reply',
     content: '您好，我来跟进。',
   });
-  await customerWrites(app, first, '怎么重置密码？');
   expect(await heldOn(first, groundedReply('请点击忘记密码。'), 1)).toBe(
     'personReplied',
   );

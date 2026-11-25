@@ -1324,13 +1324,13 @@ const enUS = {
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft:
-          'When a colleague asks for a draft on a ticket; and, when turned on, when a task linked to the ticket is done or an approval on it is decided',
+          'When a colleague asks for a draft on a ticket; when the customer writes after a person has taken the ticket up (with Automatic reply on); and, with the switch below on, when a task is done or an approval decided',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
         grouping:
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
-          'When a customer writes or opens a ticket from a channel',
+          'When a customer writes or opens a ticket from a channel, before a person has taken it up',
         review: 'At most hourly, over replies sent in the last day',
         insights: 'Weekly, when tickets came in that week',
       },
@@ -1346,7 +1346,7 @@ const enUS = {
     customerAgent: 'Automatic reply',
     customerFacing: 'Customer-facing',
     customerAgentHint:
-      'Prepares the reply to a customer, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest.',
+      'Prepares the reply to a customer, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest. Once a colleague has replied or the ticket was handed over, a customer’s next message has a draft prepared by Draft a reply, from what the team knows.',
     customerLevels: {
       off: 'Off',
       test: 'Trying (records only)',
