@@ -4525,9 +4525,11 @@ const enUS = {
         'This ticket has ended. If the problem is still there, reply within {{remaining}} and it reopens.',
       closedNote:
         'This ticket has ended and can no longer be replied to. If you still need help, open a new ticket.',
-      mergedNote:
-        'This ticket was merged into #{{number}}. Please continue the conversation there.',
-      openMerged: 'View #{{number}}',
+      // Around the number of the ticket it went into, which is a link.
+      mergedNoteBefore: 'This ticket was merged into ',
+      mergedNoteAfter: '. Please continue the conversation there.',
+      mergedElsewhere:
+        'This ticket was merged into #{{number}}. Support continues there and will reach you the way that ticket came in, such as by email.',
       autoClosedNote:
         "This ticket was closed automatically because we didn't hear back from you; replies are off. If you still need help, open a new ticket.",
       newTicket: 'New ticket',

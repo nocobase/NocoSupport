@@ -197,7 +197,14 @@ const PortalTicket = z
         'True unless the ticket is finished and past the reopen period, or merged into another: within the period, a message reopens the ticket (`reopensOnReply`).',
     }),
     mergedInto: z
-      .object({ id: z.string(), number: z.number().int() })
+      .object({
+        id: z.string(),
+        number: z.number().int(),
+        visible: z.boolean().meta({
+          description:
+            'Whether the customer can open it here: a ticket that did not come through the portal is followed up by its own channel.',
+        }),
+      })
       .nullable()
       .meta({
         description:
@@ -589,6 +596,20 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
             select: (s) => s.fields('id', 'number'),
           })
       : undefined;
+    // Whether the customer sees it here, as they see any ticket: one from mail or a chat is followed up there.
+    const mergedVisible = mergedInto
+      ? Boolean(
+          await visibleTo(
+            caller,
+            'any',
+          )(
+            root()
+              .query.selectFrom('tickets')
+              .selectAll()
+              .where('id', '=', str(mergedInto.id)),
+          ).executeTakeFirst(),
+        )
+      : false;
     const reopens =
       !mergedInto &&
       row.status === 'done' &&
@@ -602,7 +623,11 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           : str(row.description),
       canReply: !mergedInto && (reopens || row.status !== 'done'),
       mergedInto: mergedInto
-        ? { id: str(mergedInto.id), number: Number(mergedInto.number) }
+        ? {
+            id: str(mergedInto.id),
+            number: Number(mergedInto.number),
+            visible: mergedVisible,
+          }
         : null,
       canResolve: row.status !== 'done',
       reopensOnReply: reopens,

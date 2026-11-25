@@ -4242,8 +4242,11 @@ const zhCN: AppResource = {
       reopensOnReplyNote:
         '这张工单已结束。如果问题还在，{{remaining}}内直接回复就会重新打开。',
       closedNote: '这张工单已结束，不能再回复。如有问题，请新建工单。',
-      mergedNote: '这张工单已合并到 #{{number}}，后续沟通请在那张工单中进行。',
-      openMerged: '查看 #{{number}}',
+      // Around the number of the ticket it went into, which is a link.
+      mergedNoteBefore: '这张工单已合并到 ',
+      mergedNoteAfter: '，后续沟通请在那张工单中进行。',
+      mergedElsewhere:
+        '这张工单已与 #{{number}} 合并，客服会在那里继续跟进，并通过它原来的方式（例如邮件）联系你。',
       autoClosedNote:
         '因长时间未收到你的回复，工单已自动关闭，不能再回复。如仍需帮助，请新建工单。',
       newTicket: '新建工单',

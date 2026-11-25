@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheckIcon, TicketPlusIcon } from 'lucide-react';
+import { CircleCheckIcon, MergeIcon, TicketPlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -467,14 +467,52 @@ function PortalTicketContent({
             <Conversation ticket={ticket} timeline={timeline} />
             {ticket.customerStatus === 'resolved' ||
             ticket.customerStatus === 'closed' ? (
-              // A note, not an alert: it informs and does not interrupt a screen reader (A8).
-              <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
-                <p>
+              // A note, not an alert: it informs and does not interrupt a screen reader (A8). A merged ticket's is amber,
+              // with the merge mark, as the team sees it: the conversation goes on elsewhere, which matters more than a
+              // ticket that ended.
+              <div
+                className={cn(
+                  'flex flex-col items-start gap-2 rounded-lg p-4 text-sm',
+                  ticket.mergedInto
+                    ? 'bg-(--status-warning-background) text-foreground'
+                    : 'border border-dashed text-muted-foreground',
+                )}
+              >
+                <p
+                  className={
+                    ticket.mergedInto ? 'flex items-start gap-2' : undefined
+                  }
+                >
                   {ticket.mergedInto ? (
-                    // Merged into another of theirs: the conversation goes on there, which is where to write.
-                    t('portal.ticket.mergedNote', {
-                      number: ticket.mergedInto.number,
-                    })
+                    <MergeIcon
+                      aria-hidden='true'
+                      className='mt-[0.2em] size-4 shrink-0 text-(--status-warning)'
+                    />
+                  ) : null}
+                  {ticket.mergedInto ? (
+                    // Merged into another of theirs: the conversation goes on there, which is where to write. The
+                    // number is the way there, as on the team's notice, not a button of its own.
+                    ticket.mergedInto.visible === false ? (
+                      // One the customer cannot open here, from mail or a chat: said, and followed up there.
+                      t('portal.ticket.mergedElsewhere', {
+                        number: ticket.mergedInto.number,
+                      })
+                    ) : (
+                      <span>
+                        {t('portal.ticket.mergedNoteBefore')}
+                        <Link
+                          to={{
+                            pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
+                            search: location.search,
+                          }}
+                          relative='path'
+                          className='font-medium text-primary hover:text-primary/80'
+                        >
+                          #{ticket.mergedInto.number}
+                        </Link>
+                        {t('portal.ticket.mergedNoteAfter')}
+                      </span>
+                    )
                   ) : ticket.reopensUntil ? (
                     <ReopensOnReplyNote until={ticket.reopensUntil} />
                   ) : ticket.closedReason === 'noReply' ? (
@@ -484,27 +522,8 @@ function PortalTicketContent({
                   )}
                 </p>
                 {/* A reply brings this one back: a new ticket is for when it no longer can. A merged one points to
-                    the ticket it went into instead. */}
-                {ticket.mergedInto ? (
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    nativeButton={false}
-                    render={
-                      <Link
-                        to={{
-                          pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
-                          search: location.search,
-                        }}
-                        relative='path'
-                      />
-                    }
-                  >
-                    {t('portal.ticket.openMerged', {
-                      number: ticket.mergedInto.number,
-                    })}
-                  </Button>
-                ) : ticket.reopensOnReply ? null : (
+                    the ticket it went into in its words instead. */}
+                {ticket.mergedInto || ticket.reopensOnReply ? null : (
                   <Button
                     variant='outline'
                     size='sm'

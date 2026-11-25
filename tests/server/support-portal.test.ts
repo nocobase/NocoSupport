@@ -522,7 +522,7 @@ test('turning the portal off refuses every customer until it is on again, and ke
 test('a ticket merged into another says where it went and takes no message, which goes on in that one', async ({
   testApp,
 }) => {
-  const { admin, lead, alice } = await world(testApp);
+  const { admin, lead, company, alice } = await world(testApp);
   const { session: customer } = await admit(testApp, lead, alice);
   const submit = async (title: string) =>
     (
@@ -543,10 +543,30 @@ test('a ticket merged into another says where it went and takes no message, whic
   const merged = (await send(customer, 'GET', `/portal/tickets/${again.id}`))
     .body.data;
   expect(merged).toMatchObject({
-    mergedInto: { id: first.id, number: first.number },
+    mergedInto: { id: first.id, number: first.number, visible: true },
     canReply: false,
     reopensOnReply: false,
   });
+  // Merged into one the customer cannot open here (staff entered it): named, and said not to be openable.
+  const internal = (
+    await send(admin, 'POST', '/tickets', {
+      title: '内部跟进',
+      companyId: company.id,
+      contactId: alice.id,
+    })
+  ).body.data as { id: string; number: number };
+  const third = await submit('提醒邮件第三次重复');
+  expect(
+    (
+      await send(admin, 'POST', `/tickets/${third.id}/merge`, {
+        targetId: internal.id,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await send(customer, 'GET', `/portal/tickets/${third.id}`)).body.data
+      .mergedInto,
+  ).toEqual({ id: internal.id, number: internal.number, visible: false });
   // Writing there is refused, and does not reopen it; the ticket it went into still takes messages.
   expect(
     (
