@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowDownUpIcon, ChevronDownIcon, TicketPlusIcon } from 'lucide-react';
+import { ArrowDownUpIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -209,7 +209,9 @@ export function QueueBar({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          {tools.newTicket && currentId !== undefined ? (
+          {/* Beside filtering and sorting, on a phone's list as beside an open ticket: creating one is not what
+              the page is mostly for, so it is a plus here rather than a button by the title. */}
+          {tools.newTicket ? (
             <Button
               variant='ghost'
               size='icon-sm'
@@ -219,7 +221,7 @@ export function QueueBar({
               title={t('tickets.create.action')}
               render={<Link to={tools.newTicket} />}
             >
-              <TicketPlusIcon />
+              <PlusIcon />
             </Button>
           ) : null}
         </span>

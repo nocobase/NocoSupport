@@ -505,6 +505,17 @@ describe('tickets list', () => {
     });
   });
 
+  it('offers New ticket as a plus beside filtering and sorting on a phone, and nowhere by the title', async () => {
+    await render('/tickets/all');
+    const newTicket = await screen.findByRole('button', {
+      name: enUS.tickets.create.action,
+    });
+    expect(newTicket.closest('nav')).not.toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: enUS.tickets.create.action }),
+    ).toHaveLength(1);
+  });
+
   it('marks what New ticket offers, with no line under the description', async () => {
     await render('/tickets/all/new');
     const dialog = await screen.findByRole('dialog', {

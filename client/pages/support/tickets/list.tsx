@@ -1,7 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
-import { ListTodoIcon, TicketPlusIcon, TicketIcon } from 'lucide-react';
+import { ListTodoIcon, PlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
   useEffect,
@@ -496,7 +496,7 @@ export function TicketList({
       render={<Link to={{ pathname: 'new', search: location.search }} />}
       nativeButton={false}
     >
-      <TicketPlusIcon data-icon='inline-start' />
+      <PlusIcon data-icon='inline-start' />
       {t('tickets.create.action')}
     </Button>
   );
@@ -862,10 +862,6 @@ export function TicketList({
               {loading && rows !== undefined ? (
                 <Spinner className='text-muted-foreground' />
               ) : null}
-              {/* Decided from loaded data: none while loading, none while the empty state carries it (L7). */}
-              {canCreate && rows !== undefined && !error && !emptyList
-                ? createButton
-                : null}
             </>
           }
         />
