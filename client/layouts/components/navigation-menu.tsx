@@ -614,11 +614,13 @@ function badgeTone({
   readonly live: boolean;
   readonly attention: boolean;
 }): string {
+  // A count is a number with no background (at the user's request): a tone that needs attention or is live says so
+  // in the primary color alone, and a plain one is muted beside its label.
   if (live)
-    return 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20';
+    return 'gap-1 px-1 text-primary peer-hover/menu-button:text-primary peer-data-active/menu-button:text-primary';
   if (attention)
-    return 'rounded-full bg-primary px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
-  return 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15';
+    return 'px-1 font-semibold text-primary peer-hover/menu-button:text-primary peer-data-active/menu-button:text-primary';
+  return 'px-1 text-muted-foreground';
 }
 
 function BadgeCount({

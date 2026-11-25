@@ -1262,7 +1262,7 @@ const zhCN: AppResource = {
         investigation:
           '新工单进来，分诊和找同类工单完成之后自动运行；客服手动运行',
         grouping: '新工单进来，分诊完成之后自动运行；客服手动运行',
-        customerAgent: '客户来信或从渠道提交工单时，客服接手之前',
+        customerAgent: '客户每次发来消息时；客服接手后不再运行',
         review: '最多每小时一次，抽查最近一天发出的回复',
         insights: '每周一次，这一周有新工单才运行',
       },

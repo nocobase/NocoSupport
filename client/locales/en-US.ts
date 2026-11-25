@@ -1338,7 +1338,7 @@ const enUS = {
         grouping:
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
-          'When a customer writes or opens a ticket from a channel, before a person has taken it up',
+          'Whenever the customer writes; no longer once a colleague takes it up',
         review: 'At most hourly, over replies sent in the last day',
         insights: 'Weekly, when tickets came in that week',
       },
