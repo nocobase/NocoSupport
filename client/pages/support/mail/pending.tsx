@@ -20,7 +20,7 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
-import { tabLinkClassName } from '#components/tab-link';
+import { TAB_ROW_NAV, tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
@@ -332,16 +332,13 @@ export default function PendingMailPage(): ReactElement {
   return (
     <>
       <PageContainer>
-        <div className='flex flex-col gap-1'>
+        <div className='flex flex-col gap-1 @container'>
           {/* As the task list's views: the views right after the title, each with its mark and how many it holds, the
               list's tools at the far end, wrapping as they must on a narrow screen. Links, in the address, so a mail
               opened from one returns to it. */}
           <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
             <PageHeader title={t('mail.pending')} />
-            <nav
-              aria-label={t('mail.pendingView')}
-              className='flex flex-wrap gap-1'
-            >
+            <nav aria-label={t('mail.pendingView')} className={TAB_ROW_NAV}>
               {(['pending', 'processed', 'ignored'] as const).map((tab) => {
                 const Icon = VIEW_ICONS[tab];
                 return (

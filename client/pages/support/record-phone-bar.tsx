@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Button } from '#components/ui/button';
 
 /**
- * On a phone, the top of a record's page (a ticket's, a task's, an approval's), held there as the page scrolls: the way
+ * Below lg, the top of a record's page (a ticket's, a task's, an approval's), held there as the page scrolls: the way
  * back, what leads the record (its number, its marks), its actions, and once its title has scrolled away, the title's
  * first line under them. A grid item beside the conversation and the side column rather than in either, so it is held
  * whichever shows. A rule under it from edge to edge (the page container's padding taken back), pulled up against the
@@ -32,10 +32,11 @@ export function RecordPhoneBar({
   return (
     <div
       data-page-back=''
+      data-slot='record-bar'
       // `min-w-0`: a grid item, which would otherwise widen the page's one column to all it holds.
-      className='sticky top-0 z-20 -mx-4 -mt-4 min-w-0 border-b bg-background px-4 sm:-mx-6 sm:-mt-6 sm:px-6'
+      className='sticky top-0 z-20 -mx-4 -mt-4 min-w-0 border-b bg-background px-4 sm:-mx-6 sm:-mt-6 sm:px-6 md:-mx-8 md:-mt-8 md:px-8'
     >
-      <div className='flex h-10 min-w-0 items-center gap-1'>
+      <div className='flex h-10 min-w-0 items-center gap-1 md:h-11'>
         <div className='-ml-2 flex shrink-0 items-center'>{back}</div>
         {steps}
         <div className='ml-1 flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground'>

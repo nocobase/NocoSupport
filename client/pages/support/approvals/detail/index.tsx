@@ -152,16 +152,15 @@ function ApprovalPageContent({
   const [gone, setGone] = useState(false);
   const notFound = gone || statusOf(request.error) === 404;
   const approval = notFound ? undefined : request.data?.data;
-  // On its own page below lg, as a ticket's: what it says or the side column, one at a time, by the Details button; on a
-  // phone a bar held at the top, with the title's first line once it has scrolled away. A drawer over a ticket keeps the
+  // On its own page below lg, as a ticket's: what it says or the side column, one at a time, by the Details button, and
+  // a bar held at the top, with the title's first line once it has scrolled away. A drawer over a ticket keeps the
   // two under each other.
   const wide = useMediaQuery('(min-width: 1024px)');
-  const phone = useMediaQuery('(max-width: 767px)');
   const [pane, setPane] = useState<'body' | 'details'>('body');
   const headRef = useRef<HTMLDivElement>(null);
   const titleAway = useTitleAway(
     headRef,
-    phone && !nested && approval !== undefined,
+    !wide && !nested && approval !== undefined,
   );
   const lifecycle = useTicketLifecycle(APPROVAL_LIFECYCLE, approvalId);
 
@@ -716,7 +715,7 @@ function ApprovalPageContent({
     </>
   );
   const phoneBar =
-    paged && phone && approval ? (
+    paged && !wide && approval ? (
       <RecordPhoneBar
         back={<BackButton />}
         lead={
