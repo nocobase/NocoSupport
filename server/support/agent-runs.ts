@@ -181,8 +181,8 @@ export const HANDOFF_REASONS = [
 
 /**
  * Whether a person has taken the ticket's conversation up: a colleague has replied to the customer on it, or the
- * customer agent handed it over. From then on what the customer is told is a person's to send, written from everything
- * the team knows, so a customer's next message has a draft prepared rather than the customer agent's reply.
+ * customer agent handed it over. From then on what the customer is told is a person's to send, so a customer's next
+ * message asks nothing of the agents; whoever handles it asks for a draft when they want one.
  */
 export async function takenUpByAPerson(
   connection: DatabaseConnection,
@@ -213,8 +213,7 @@ export async function takenUpByAPerson(
 
 /**
  * Queues what a customer's message asks of the agents, once: a customer writing twice in a row gets one, read after
- * both. Before a person has taken the conversation up it is the customer agent's reply (`reply`); after, a draft from
- * everything the team knows (`draft`, trigger `customerMessage`), for whoever handles the ticket to send.
+ * both. It is the customer agent's reply (`reply`), and only before a person has taken the conversation up.
  */
 async function queueCustomerReply(
   connection: DatabaseConnection,
@@ -225,17 +224,12 @@ async function queueCustomerReply(
 ): Promise<void> {
   const setting = read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
+  // Once a person has it, what the customer is told is theirs: nothing is prepared unasked. They ask for a draft.
   if (
     trigger === 'customerMessage' &&
     (await takenUpByAPerson(connection, ticketId))
   )
-    return queuePreparedDraft(
-      connection,
-      ticketId,
-      'customerMessage',
-      setting,
-      now,
-    );
+    return;
   const waiting = await connection.query
     .selectFrom('supportAgentRuns')
     .select('id')
@@ -860,103 +854,14 @@ export function markedAsAgents(text: string): string {
 
 /**
  * The triggers of a draft nobody asked for: a task done for the ticket, an approval on it decided, or the customer
- * writing on a ticket a person has taken up.
+ * writing on a ticket a person has taken up. None of them queues a draft any more (a draft is asked for by a person),
+ * but runs queued before that, and the drafts they left waiting, are still told apart by them.
  */
 export const PREPARED_DRAFT_TRIGGERS = [
   'taskCompleted',
   'approvalDecided',
   'customerMessage',
 ] as const;
-
-/**
- * Queues the draft that tells a ticket's customer what was just settled for it, while the agents are on and preparing
- * such drafts is (`followUp` in the setting, which names the switch from when this was a capability of its own). An open
- * ticket only, and once while one waits. It is a `draft` run, told apart by its trigger.
- */
-async function queuePreparedDraft(
-  savepoint: DatabaseConnection,
-  ticketId: string,
-  trigger: (typeof PREPARED_DRAFT_TRIGGERS)[number],
-  setting: Awaited<ReturnType<typeof readSetting<'agent'>>>,
-  now: Date,
-): Promise<void> {
-  const waiting = await savepoint.query
-    .selectFrom('supportAgentRuns')
-    .select('id')
-    .where('ticketId', '=', ticketId)
-    .where('capability', '=', 'draft' satisfies AgentCapability)
-    .where('trigger', 'in', [...PREPARED_DRAFT_TRIGGERS])
-    .where('status', '=', 'queued' satisfies AgentRunStatus)
-    .limit(1)
-    .execute();
-  if (waiting.length) return;
-  await insertRun(savepoint, {
-    capability: 'draft',
-    trigger,
-    ticketId,
-    settingVersion: setting.version,
-    authorizedById: setting.updatedById,
-    now,
-  });
-}
-
-/** An approval on a ticket was decided: a draft of what it means for the customer is prepared, as when a task is done. */
-export async function queueFollowUp(
-  connection: DatabaseConnection,
-  ticketId: string,
-  now: Date,
-): Promise<void> {
-  await contained(connection, ticketId, async (savepoint) => {
-    const setting = await readSetting(savepoint, 'agent');
-    if (!setting.values.enabled || setting.values.followUp === 'off') return;
-    const ticket = await savepoint.query
-      .selectFrom('tickets')
-      .select('id')
-      .where('id', '=', ticketId)
-      .where('status', '!=', 'done')
-      .where('mergedIntoId', 'is', null)
-      .executeTakeFirst();
-    if (!ticket) return;
-    await queuePreparedDraft(
-      savepoint,
-      ticketId,
-      'approvalDecided',
-      setting,
-      now,
-    );
-  });
-}
-
-/**
- * A task is done: each open ticket it was done for gets a draft of what that means for its customer. Contained, so the
- * task's completion never fails on it.
- */
-export async function queueFollowUps(
-  connection: DatabaseConnection,
-  taskId: string,
-  now: Date,
-): Promise<void> {
-  await contained(connection, taskId, async (savepoint) => {
-    const setting = await readSetting(savepoint, 'agent');
-    if (!setting.values.enabled || setting.values.followUp === 'off') return;
-    const tickets = await savepoint.query
-      .selectFrom('ticketTaskLinks')
-      .innerJoin('tickets', 'tickets.id', 'ticketTaskLinks.ticketId')
-      .select('tickets.id')
-      .where('ticketTaskLinks.taskId', '=', taskId)
-      .where('tickets.status', '!=', 'done')
-      .where('tickets.mergedIntoId', 'is', null)
-      .execute();
-    for (const ticket of tickets)
-      await queuePreparedDraft(
-        savepoint,
-        str(ticket.id),
-        'taskCompleted',
-        setting,
-        now,
-      );
-  });
-}
 
 /**
  * Sets aside the drafts prepared unasked for a ticket, by what started them, that still wait in the reply box: read

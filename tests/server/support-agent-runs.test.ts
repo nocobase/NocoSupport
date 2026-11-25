@@ -208,7 +208,6 @@ test('reading runs and turning the agents on need the settings item', async ({
     model: null,
     triage: 'auto',
     customerAgent: 'off',
-    followUp: 'suggest',
     grouping: 'suggest',
     review: 'off',
     insights: 'on',
@@ -2097,7 +2096,7 @@ test('a customer asking for a person is handed over without asking a model, and 
   expect((await insightsOf(agent, ticketId)).customerReply.handoff).toBe(null);
 });
 
-test('what the model hands over drafts nothing, and from then on a customer’s message has a draft prepared from everything the team knows', async ({
+test('what the model hands over drafts nothing, and from then on a customer’s message asks nothing of the agents', async ({
   app,
   testApp,
 }) => {
@@ -2144,58 +2143,15 @@ test('what the model hands over drafts nothing, and from then on a customer’s 
     { question: '多扣的续费怎么申请退回', status: 'open', runId: handed.runId },
   ]);
 
-  // Handed over, the conversation is a person's: the customer agent prepares no more replies on it. Two messages in
-  // a row make one draft, which reads the last, written as a colleague's draft is.
-  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'note',
-    content: '财务确认多扣了一笔，下周退回。',
-  });
+  // Handed over, the conversation is a person's: a customer's message prepares nothing, neither the customer agent's
+  // reply nor a draft. Whoever handles it asks for a draft when they want one.
   await customerWrites(app, ticketId, '另外，发票怎么开？');
-  await customerWrites(app, ticketId, '抬头和上次一样。');
-  const queuedNow = async () =>
-    (await runsOf(app, ticketId))
-      .filter((row) => row.status === 'queued')
-      .map((row) => [row.capability, row.trigger]);
-  expect(await queuedNow()).toEqual([['draft', 'customerMessage']]);
-  model.requests.length = 0;
-  model.script = [
-    { text: JSON.stringify({ queries: [] }) },
-    {
-      text: JSON.stringify({
-        reply: '发票会按上次的抬头开具。',
-        answerable: false,
-        citations: [],
-        gap: '发票怎么开',
-      }),
-    },
-  ];
-  await service.drain(later(2));
-  // It read what the team wrote for itself, which the customer agent never does.
-  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
-    '财务确认多扣了一笔',
-  );
-  const prepared = (await insightsOf(agent, ticketId)).followUp;
-  expect(prepared).toMatchObject({ trigger: 'customerMessage' });
   expect(
-    (
-      await send(
-        agent,
-        'GET',
-        `/tickets/${ticketId}/agentDrafts/${prepared.runId}`,
-      )
-    ).body.data,
-  ).toMatchObject({
-    kind: 'draft',
-    draft: { text: '发票会按上次的抬头开具。', gap: '发票怎么开' },
-  });
-
-  // The customer writes again: that draft answers the wrong thing, and another is on its way.
-  await customerWrites(app, ticketId, '算了，先不用开发票了。');
-  expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
-  expect(await queuedNow()).toEqual([['draft', 'customerMessage']]);
+    (await runsOf(app, ticketId)).filter((row) => row.status === 'queued'),
+  ).toEqual([]);
 });
 
-test('once a colleague has replied, a customer’s message has a draft prepared in place of the customer agent’s reply, and none while it is off', async ({
+test('once a colleague has replied, a customer’s message asks nothing of the agents, as it does while the customer agent is off', async ({
   app,
   testApp,
 }) => {
@@ -2217,8 +2173,7 @@ test('once a colleague has replied, a customer’s message has a draft prepared 
     content: '请发一下报错截图。',
   });
   await customerWrites(app, ticketId, '截图发过去了。');
-  expect(await queued()).toEqual(['draft']);
-  await setAsideOtherRuns(app);
+  expect(await queued()).toEqual([]);
 
   // Off, a message asks nothing of the agents.
   await customerAgent(app, lead, await modelOf(lead), 'off');
@@ -2486,104 +2441,21 @@ async function taskDone(session: Session, ticketId: string, title: string) {
   return task;
 }
 
-test('a task done for a ticket has a draft prepared of what it means for the customer, which the owner decides by sending', async ({
+test('a task done for a ticket prepares no draft: the owner asks for one when they want it', async ({
   app,
   testApp,
 }) => {
   const { lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
-  // Only preparing a draft on what was settled is at work.
   await customerAgent(app, lead, await modelOf(lead), 'off');
   const ticketId = await newTicket();
-  const service = app.container.resolve(supportAgentsToken);
-
-  // A draft's two calls: what to look up, then the reply. What was settled is what it rests on, so it cites nothing.
-  model.script = [
-    { text: JSON.stringify({ queries: [] }) },
-    {
-      text: JSON.stringify({
-        reply: '问题已修复，请升级到 2.3.1 后再试。',
-        answerable: false,
-        citations: [],
-        gap: null,
-      }),
-    },
-  ];
-  const task = await taskDone(agent, ticketId, `修复缓存${worlds}`);
-  await service.drain(later(1));
-  // The task's own words were the model's to read, never the customer's to see.
-  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
-    '缓存配置问题',
-  );
-  const { followUp } = await insightsOf(agent, ticketId);
-  expect(followUp).toEqual({
-    runId: expect.any(String),
-    trigger: 'taskCompleted',
-    authorizedBy: { id: lead.user.id, name: lead.user.name },
-  });
-  const draft = (
-    await send(
-      agent,
-      'GET',
-      `/tickets/${ticketId}/agentDrafts/${followUp.runId}`,
-    )
-  ).body.data;
-  expect(draft).toMatchObject({
-    kind: 'followUp',
-    taskTitle: task.title,
-    // Answered by what was settled, with no article to cite and nothing missing from the knowledge base.
-    draft: {
-      text: '问题已修复，请升级到 2.3.1 后再试。',
-      answerable: true,
-      gap: null,
-    },
-  });
-  expect(await repliesOf(agent, ticketId)).toEqual([]);
-  // It is a draft's run, told apart by what started it, and counted with the drafts people ask for.
+  await setAsideOtherRuns(app);
+  await taskDone(agent, ticketId, `修复缓存${worlds}`);
   expect(
-    (await runsOf(app, ticketId)).find((row) => row.id === followUp.runId),
-  ).toMatchObject({ capability: 'draft', trigger: 'taskCompleted' });
-
-  const accepted = async () =>
-    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
-      (row: Body) => row.action === 'draftReply',
-    ).accepted;
-  const before = await accepted();
-  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'reply',
-    content: '问题已修复，请升级到 2.3.1 后再试。',
-    agentDraftRunId: followUp.runId,
-  });
-  expect(await accepted()).toBe(before + 1);
-  expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
-
-  // Nothing for the customer to hear: nothing waits.
-  model.script = [
-    { text: JSON.stringify({ queries: [] }) },
-    {
-      text: JSON.stringify({
-        reply: '',
-        answerable: false,
-        citations: [],
-        gap: null,
-      }),
-    },
-  ];
-  await taskDone(agent, ticketId, `整理日志${worlds}`);
-  await service.drain(later(2));
-  expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
-
-  // Turned off, a done task asks nothing of the agents.
-  const current = await send(lead, 'GET', '/supportSettings/agent');
-  await send(lead, 'PUT', '/supportSettings/agent', {
-    version: current.body.data.version,
-    values: { ...current.body.data.values, followUp: 'off' },
-  });
-  await taskDone(agent, ticketId, `复盘${worlds}`);
-  const queued = (await runsOf(app, ticketId)).filter(
-    (row) => row.capability === 'draft' && row.status === 'queued',
-  );
-  expect(queued).toEqual([]);
+    (await runsOf(app, ticketId)).filter(
+      (row) => row.capability === 'draft' && row.status === 'queued',
+    ),
+  ).toEqual([]);
 });
 
 /** What the model was last asked, as the run put it: the user message's JSON. */
@@ -4048,7 +3920,7 @@ test('each week is summed up for the team, and a company whose tickets jumped ha
   expect(await service.summarize()).toBe(false);
 });
 
-test('a request only an approval grants is prepared for the owner to start, and its decision drafts the reply', async ({
+test('a request only an approval grants is prepared for the owner to start, and its decision prepares no draft', async ({
   app,
   testApp,
 }) => {
@@ -4133,35 +4005,12 @@ test('a request only an approval grants is prepared for the owner to start, and 
     ).status,
   ).toBe(200);
 
-  // The decision is a draft's to tell the customer, for the owner to send.
-  model.script = [
-    { text: JSON.stringify({ queries: [] }) },
-    {
-      text: JSON.stringify({
-        reply: '您的退款已批准，3 到 5 个工作日原路退回。',
-        answerable: false,
-        citations: [],
-        gap: null,
-      }),
-    },
-  ];
-  await service.drain(later(2));
-  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
-    '财务已原路退回',
-  );
-  const { followUp } = await insightsOf(agent, ticketId);
-  const shown = (
-    await send(
-      agent,
-      'GET',
-      `/tickets/${ticketId}/agentDrafts/${followUp.runId}`,
-    )
-  ).body.data;
-  expect(shown).toMatchObject({
-    kind: 'followUp',
-    approval: { number: draft.number, status: 'approved' },
-    draft: { text: '您的退款已批准，3 到 5 个工作日原路退回。' },
-  });
+  // The decision is the owner's to tell the customer: no draft is prepared for it.
+  expect(
+    (await runsOf(app, ticketId)).filter(
+      (row) => row.capability === 'draft' && row.status === 'queued',
+    ),
+  ).toEqual([]);
 });
 
 test("triage sets the tags and priority itself, on the timeline as the agent's, and leaves alone what a person took back", async ({

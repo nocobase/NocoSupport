@@ -134,7 +134,6 @@ for (const configured of [false, true]) {
               nextStep: 'off',
               insights: 'off',
               grouping: 'off',
-              followUp: 'off',
             },
           })
         ).status,

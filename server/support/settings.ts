@@ -86,12 +86,6 @@ export const AgentSettings = z.strictObject({
       z.enum(['off', 'suggest', 'auto']),
     )
     .default('off'),
-  /**
-   * Whether a draft is prepared, unasked, when a task is done for a ticket or an approval on it decided, telling the
-   * customer what that means for them, for its owner to send. It is the reply draft's, on its card; the name is from
-   * when it was a capability of its own.
-   */
-  followUp: z.enum(['suggest', 'off']).default('suggest'),
   /** Whether the open tickets are read now and then for one problem reported by several customers, for owners to link. */
   grouping: z.enum(['suggest', 'off']).default('suggest'),
   /**
@@ -238,7 +232,6 @@ export const SETTINGS = {
       model: null,
       triage: 'auto',
       customerAgent: 'off',
-      followUp: 'suggest',
       grouping: 'suggest',
       review: 'off',
       insights: 'on',

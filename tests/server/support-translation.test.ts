@@ -145,7 +145,6 @@ async function world(testApp: TestApp) {
         nextStep: 'off',
         insights: 'off',
         grouping: 'off',
-        followUp: 'off',
         ...values,
       },
     });

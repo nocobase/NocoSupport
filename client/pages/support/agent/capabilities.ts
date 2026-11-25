@@ -11,8 +11,7 @@ export const CAPABILITY_FACTS = {
     mode: 'call',
   },
   nextStep: { skills: ['ticket-brief'], mode: 'call' },
-  // Asked for by a colleague on a ticket, which works whenever the agent is on; and prepared when a task is done for
-  // the ticket or an approval on it decided, which has a switch on its card (the `followUp` setting).
+  // Asked for by a colleague on a ticket, and only then; it works whenever the agent is on.
   draft: { skills: ['reply-draft'], mode: 'run' },
   investigation: { skills: ['ticket-investigation'], mode: 'run' },
   // The second writes what a group's tickets share again when one joins or leaves it.

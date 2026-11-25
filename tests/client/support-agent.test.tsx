@@ -61,7 +61,6 @@ function settingsApi(
   // The server answers every value, merged over its defaults.
   const values = {
     customerAgent: 'off',
-    followUp: 'suggest',
     grouping: 'suggest',
     review: 'off',
     insights: 'on',
@@ -338,7 +337,6 @@ it('turns the agent on at once, with the model and the version it read, and asks
         triage: 'suggest',
         nextStep: 'on',
         customerAgent: 'off',
-        followUp: 'suggest',
         grouping: 'suggest',
         review: 'off',
         insights: 'on',
@@ -726,8 +724,6 @@ it('lists everything the one agent can do in one card, replying to the customer 
     copy.investigation,
     copy.translate,
     copy.nextStep,
-    // On the draft's card: what it prepares unasked, when a task is done or an approval decided.
-    copy.draftWhenSettled,
     copy.review,
     copy.insights,
   ])

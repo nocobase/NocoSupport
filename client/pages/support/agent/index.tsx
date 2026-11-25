@@ -62,7 +62,6 @@ interface Setting {
     /** On, it sets a new ticket's tags and priority itself. A server from before that may still say `suggest`. */
     readonly triage: 'auto' | 'suggest' | 'off';
     readonly customerAgent: CustomerLevel;
-    readonly followUp: 'suggest' | 'off';
     readonly grouping: 'suggest' | 'off';
     readonly review: 'on' | 'off';
     readonly insights: 'on' | 'off';
@@ -215,7 +214,6 @@ function Form({
   const [customerAgent, setCustomerAgent] = useState(
     setting.values.customerAgent,
   );
-  const [followUp, setFollowUp] = useState(setting.values.followUp);
   const [grouping, setGrouping] = useState(setting.values.grouping);
   const [review, setReview] = useState(setting.values.review);
   const [insights, setInsights] = useState(setting.values.insights);
@@ -292,7 +290,6 @@ function Form({
       translate,
       nextStep,
       investigation,
-      followUp,
       grouping,
       customerAgent,
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
@@ -596,10 +593,8 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
             />
-            {/* Asked for on a ticket, it works whenever the agent is on, so the card has no switch of its own and stands
-              here so that the list is everything the agent does. What it prepares unasked, when a task is done for a
-              ticket or an approval on it decided, has one, under what the card says of it (the `followUp` setting,
-              which was a card of its own while that was a capability of its own). */}
+            {/* Asked for on a ticket, and only then, it works whenever the agent is on, so the card has no switch of its
+              own and stands here so that the list is everything the agent does. */}
             <CapabilityCard
               capability='draft'
               heading={
@@ -612,28 +607,7 @@ function Form({
                   {t('agentSettings.alwaysOn')}
                 </span>
               }
-              facts={
-                <>
-                  {facts('draft', t('agentSettings.draftHint'))}
-                  <div className='mt-auto flex items-center justify-between gap-4 border-t bg-muted/40 px-4 py-3'>
-                    <FieldLabel
-                      htmlFor='agent-follow-up'
-                      className='font-normal text-pretty'
-                    >
-                      {t('agentSettings.draftWhenSettled')}
-                    </FieldLabel>
-                    <Switch
-                      id='agent-follow-up'
-                      className='shrink-0'
-                      checked={followUp === 'suggest'}
-                      disabled={!editable}
-                      onCheckedChange={(checked) =>
-                        setFollowUp(checked ? 'suggest' : 'off')
-                      }
-                    />
-                  </div>
-                </>
-              }
+              facts={facts('draft', t('agentSettings.draftHint'))}
             />
             {/* The one capability that faces the customer, a card of the list's width as the others are: a level in
               place of a switch, since between off and sending by itself it can try or draft, and under its list

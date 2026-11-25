@@ -1331,8 +1331,7 @@ const enUS = {
           "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
-        draft:
-          'When a colleague asks for a draft on a ticket; when the customer writes after a person has taken the ticket up (with Automatic reply on); and, with the switch below on, when a task is done or an approval decided',
+        draft: 'When a colleague runs it by hand',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
         grouping:
@@ -1345,9 +1344,7 @@ const enUS = {
     },
     draft: 'Draft a reply',
     draftHint:
-      'Drafts a reply from the knowledge base, the team’s notes and what the investigation found, for a colleague to edit and send. When a task is done or an approval decided, it can also prepare a draft telling the customer where things stand.',
-    draftWhenSettled:
-      'Prepare a draft when a task is done or an approval is decided',
+      'Drafts a reply from the knowledge base, the team’s notes and what the investigation found, for a colleague to edit and send.',
     alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
