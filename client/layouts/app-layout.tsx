@@ -94,16 +94,20 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
                 <div className='flex min-w-0 items-center gap-3'>
                   <AppSidebarToggle />
-                  {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo after
-                      the toggle, leading home as the sidebar's brand does and as the portal's header shows it, at 16px,
-                      the least the lockup is drawn at, to leave the page's name room. The trail after it still names
-                      only the page. */}
-                  <span className='flex shrink-0 md:hidden [&_svg]:h-4'>
+                  {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
+                      after the toggle, leading home as the sidebar's brand does and as the portal's header shows it,
+                      at 16px, the least the lockup is drawn at. */}
+                  <span className='-ml-2 flex shrink-0 md:hidden [&_svg]:h-4'>
                     <AppBrand />
                   </span>
-                  <div className='h-5 w-px shrink-0 bg-border' />
-                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
-                  <Breadcrumbs denied={denied} />
+                  <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
+                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                      Application change: on a phone it keeps only the arrow back to the parent page, as the page's
+                      own title names it just below. */}
+                  <Breadcrumbs
+                    denied={denied}
+                    className='max-md:[&_[data-slot=breadcrumb-page]]:hidden'
+                  />
                 </div>
                 <HeaderActions />
               </LayoutHeader>
