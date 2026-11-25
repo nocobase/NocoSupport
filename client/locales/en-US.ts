@@ -3820,8 +3820,6 @@ const enUS = {
       editTitle: 'Edit title',
       readOnly: 'You may not handle tickets, so you can only view this one.',
       panes: { label: 'Ticket', timeline: 'Timeline', details: 'Details' },
-      summaryMore: 'Show the whole summary',
-      summaryLess: 'Show less of the summary',
     },
     claim: {
       action: 'Claim',

@@ -54,6 +54,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
@@ -108,6 +109,7 @@ import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusButton } from './status-field.js';
 import { TicketStepper } from './stepper.js';
+import { TicketSummaryLine } from './summary-line.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
@@ -194,9 +196,17 @@ function TicketPageContent({
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [customerOnly, setCustomerOnly] = useState(false);
+  // Below lg the timeline and the side column are two tabs rather than one column under the other; the summary shows
+  // above the timeline there (`TicketSummaryLine`).
+  const [pane, setPane] = useState<'timeline' | 'details'>('timeline');
+  const [summary, setSummary] = useState<string | null>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
+  // A task or an approval brought into view from the timeline is in the side column: its tab opens.
+  useEffect(() => {
+    if (focusTaskId || focusApprovalId) setPane('details');
+  }, [focusTaskId, focusApprovalId]);
 
   const request = useListData<{ data: TicketDetail }>(
     `tickets/${encodeURIComponent(ticketId)}`,
@@ -744,15 +754,46 @@ function TicketPageContent({
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
-            <TicketMailContext value={ticketMail}>
-              <TicketMailNotice />
-              <Timeline
-                ticket={ticket}
-                timeline={timeline}
-                customerOnly={customerOnly}
-              />
-            </TicketMailContext>
-            <div className={cn(COMPOSER_FOOT, edges)}>
+            {/* Below lg: the timeline, or what the side column holds, one at a time. */}
+            <Tabs
+              value={pane}
+              onValueChange={(next) =>
+                setPane(next === 'details' ? 'details' : 'timeline')
+              }
+              className='lg:hidden'
+            >
+              <TabsList
+                variant='line'
+                aria-label={t('tickets.detail.panes.label')}
+              >
+                <TabsTrigger value='timeline'>
+                  {t('tickets.detail.panes.timeline')}
+                </TabsTrigger>
+                <TabsTrigger value='details'>
+                  {t('tickets.detail.panes.details')}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div
+              className={cn('contents', pane === 'details' && 'max-lg:hidden')}
+            >
+              {summary ? <TicketSummaryLine text={summary} /> : null}
+              <TicketMailContext value={ticketMail}>
+                <TicketMailNotice />
+                <Timeline
+                  ticket={ticket}
+                  timeline={timeline}
+                  customerOnly={customerOnly}
+                />
+              </TicketMailContext>
+            </div>
+            <div
+              className={cn(
+                COMPOSER_FOOT,
+                edges,
+                pane === 'details' && 'max-lg:hidden',
+              )}
+            >
               {ticket.can.handle ? (
                 <ImReplyWindow
                   ticketId={ticket.id}
@@ -832,7 +873,7 @@ function TicketPageContent({
           <div ref={endRef} />
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
-        <aside className={ASIDE}>
+        <aside className={cn(ASIDE, pane === 'timeline' && 'max-lg:hidden')}>
           {/* The agents' card reads its own data after the ticket, and would push what is below it down when it
               arrives: the column shows as a skeleton until it has answered, then whole. Its cards are mounted
               meanwhile, so that read is under way. */}
@@ -843,6 +884,7 @@ function TicketPageContent({
               revision={request.revision}
               onSettled={showAside}
               onEnabledChange={setAssistantOn}
+              onSummary={setSummary}
             />
             <PropertiesCard
               ticket={ticket}

@@ -3582,8 +3582,6 @@ const zhCN: AppResource = {
       editTitle: '编辑标题',
       readOnly: '你没有处理工单的权限，只能查看。',
       panes: { label: '工单', timeline: '时间线', details: '详情' },
-      summaryMore: '展开摘要',
-      summaryLess: '收起摘要',
     },
     claim: {
       action: '认领',

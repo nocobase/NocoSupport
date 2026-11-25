@@ -3635,6 +3635,30 @@ describe('ticket page', () => {
     }
   });
 
+  it('shows the timeline or the side column, one at a time, below lg', async () => {
+    await render('/tickets/all/t-1');
+    const panes = await screen.findByRole('tablist', {
+      name: enUS.tickets.detail.panes.label,
+    });
+    const timeline = within(panes).getByRole('tab', {
+      name: enUS.tickets.detail.panes.timeline,
+    });
+    const details = within(panes).getByRole('tab', {
+      name: enUS.tickets.detail.panes.details,
+    });
+    expect(timeline).toHaveAttribute('aria-selected', 'true');
+    const aside = document.querySelector('aside');
+    expect(aside).toHaveClass('max-lg:hidden');
+
+    await userEvent.click(details);
+    expect(details).toHaveAttribute('aria-selected', 'true');
+    expect(aside).not.toHaveClass('max-lg:hidden');
+    expect(
+      screen.getByRole('region', { name: enUS.tickets.composer.label })
+        .parentElement,
+    ).toHaveClass('max-lg:hidden');
+  });
+
   it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {
     await render('/tickets/all/t-1');
     const composer = await screen.findByRole('region', {
@@ -3646,7 +3670,7 @@ describe('ticket page', () => {
       });
     expect(tab('reply')).toBeInTheDocument();
     // A customer writes their own messages: nobody records one for them.
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(within(composer).getAllByRole('tab')).toHaveLength(2);
     expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument();
 
     await userEvent.click(tab('note'));
