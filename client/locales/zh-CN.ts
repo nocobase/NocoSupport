@@ -927,9 +927,7 @@ const zhCN: AppResource = {
     ask: '工单助手',
     assistantTitle: '工单助手',
     suggested: {
-      nextStep: '这张工单现在进展到哪了？下一步该做什么？',
       history: '这家公司以前遇到过类似的问题吗？',
-      knowledge: '知识库里有没有能用上的文章？',
       note: '把目前的排查进展整理成一条备注',
     },
     assistantPlaceholder: '问问这张工单的情况，或让它记一条备注',

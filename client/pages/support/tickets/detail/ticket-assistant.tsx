@@ -65,8 +65,11 @@ export interface FollowUpTarget {
 }
 
 const POLL_MS = 1500;
-/** Ways to begin, offered before anything is asked; each is asked as it reads. */
-const SUGGESTED = ['nextStep', 'history', 'knowledge', 'note'] as const;
+/**
+ * Ways to begin, offered before anything is asked; each is asked as it reads. Only what nothing else on the page does:
+ * where the ticket stands is the panel's summary, and the knowledge base is searched by every draft and investigation.
+ */
+const SUGGESTED = ['history', 'note'] as const;
 /** The methods a question may follow, typed as `/name`: the server offers these and no others. */
 const ASSISTANT_SKILLS = [
   'ticket-investigation',

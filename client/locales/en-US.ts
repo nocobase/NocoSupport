@@ -973,9 +973,7 @@ const enUS = {
     ask: 'Ticket assistant',
     assistantTitle: 'Ticket assistant',
     suggested: {
-      nextStep: 'Where does this ticket stand, and what should happen next?',
       history: 'Has this company had a problem like this before?',
-      knowledge: 'Is there an article in the knowledge base that would help?',
       note: 'Write up what has been found so far as a note',
     },
     assistantPlaceholder: 'Ask about this ticket, or have it write a note',
