@@ -1003,6 +1003,53 @@ export async function queueGroupBrief(
 }
 
 /**
+ * Takes a ticket out of every group it stands in, inside the caller's transaction, as it is deleted or merged into
+ * another: it no longer reports the problem on its own. A group left with one ticket and nothing a person said of it is
+ * no group, as when a look takes its ticket out; the others stay together, and what they share is written again.
+ */
+export async function leaveGroups(
+  connection: DatabaseConnection,
+  ticketId: string,
+  now: Date,
+  actorId: string,
+): Promise<void> {
+  const query = connection.query;
+  // The groups it stands in, read before its places go: each is one ticket fewer once they have.
+  const stoodIn = await query
+    .selectFrom('supportAgentSuggestions')
+    .select('value')
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('ticketId', '=', ticketId)
+    .where('status', 'in', [...IN_GROUP])
+    .execute();
+  await query
+    .deleteFrom('supportAgentSuggestions')
+    .where('action', '=', 'linkTask' satisfies AgentAction)
+    .where('ticketId', '=', ticketId)
+    .execute();
+  for (const groupId of new Set(stoodIn.map((row) => String(row.value)))) {
+    const rest = await query
+      .selectFrom('supportAgentSuggestions')
+      .select(['id', 'status'])
+      .where('action', '=', 'linkTask' satisfies AgentAction)
+      .where('value', '=', groupId)
+      .execute();
+    const standing = rest.filter((row) => row.status !== 'rejected');
+    if (standing.length <= 1 && standing.length === rest.length) {
+      await query
+        .deleteFrom('supportAgentSuggestions')
+        .where('action', '=', 'linkTask' satisfies AgentAction)
+        .where('value', '=', groupId)
+        .execute();
+      await query
+        .deleteFrom('supportAgentGroups')
+        .where('id', '=', groupId)
+        .execute();
+    } else await queueGroupBrief(connection, groupId, now, actorId);
+  }
+}
+
+/**
  * A ticket's place in a group, while it stands: `pending` as the look found it, or `accepted` where a person put it
  * there, by saying a ticket the look was not sure of does report the same problem (or, before, by linking a task
  * from the card). The figures of how often the look was right count only what the look itself placed.

@@ -5322,3 +5322,56 @@ test('deleting a ticket of a group has what the others share written again, whic
       .execute(),
   ).toEqual([]);
 });
+
+test('merging a ticket of a group takes it out, as deleting does: the others stay together and a group of one goes', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const [a, b, c] = [await newTicket(), await newTicket(), await newTicket()];
+  await turn(true, { grouping: 'suggest' });
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const made = (await writeSimilarOutcome(
+    connection,
+    `r${randomUUID().slice(0, 34)}`,
+    a,
+    {
+      theme: '提醒邮件重复发送',
+      reason: '三张工单都在报每天的提醒邮件发了两封。',
+      ticketIds: [b, c],
+      confidence: 'certain',
+    },
+    new Date(Date.now() - 60_000),
+  ))!;
+  const standing = async () =>
+    (
+      await connection.query
+        .selectFrom('supportAgentSuggestions')
+        .select('ticketId')
+        .where('action', '=', 'linkTask')
+        .where('value', '=', made.groupId)
+        .execute()
+    )
+      .map((row) => String(row.ticketId))
+      .sort();
+
+  // Merged into another of the group: it goes on there, and no longer stands in the group by itself.
+  expect(
+    (await send(lead, 'POST', `/tickets/${c}/merge`, { targetId: b })).status,
+  ).toBe(200);
+  expect(await standing()).toEqual([a, b].sort());
+
+  // Merged again, one ticket is left, which is no group.
+  expect(
+    (await send(lead, 'POST', `/tickets/${b}/merge`, { targetId: a })).status,
+  ).toBe(200);
+  expect(await standing()).toEqual([]);
+  expect(
+    await connection.query
+      .selectFrom('supportAgentGroups')
+      .select('id')
+      .where('id', '=', made.groupId)
+      .execute(),
+  ).toEqual([]);
+});

@@ -27,6 +27,7 @@ import {
   uploadRefusal,
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
+import { leaveGroups } from '../../support/agent-runs.js';
 import {
   ackLanguageOf,
   type AckLanguage,
@@ -2238,6 +2239,8 @@ export class SupportMailService {
       },
     });
     const now = new Date();
+    // It goes on in the target: it no longer reports a problem with other tickets on its own.
+    await leaveGroups(connection, sourceId, now, actorId);
     for (const [ticketId, other] of [
       [sourceId, targetId],
       [targetId, sourceId],
