@@ -1,12 +1,17 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
-import { Fragment, useContext, useMemo, type ReactElement } from 'react';
+import {
+  Fragment,
+  useContext,
+  useMemo,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
 
 import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
 import { PageContainerClassContext } from '#components/page-container-context';
-import { cn } from 'cn';
 
 import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
 import { RouteTreeProvider } from '../routing/route-context.js';
@@ -190,16 +195,7 @@ export function AppLayout({
                         moved by the page's scrolling nor stretched by its height. */}
                     {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
                         `use-stuck`; its bar is the global one, shown while scrolling. */}
-                    <div
-                      className={cn(
-                        'app-scroll h-full overflow-y-auto',
-                        // Application change (`.agents/rules/shell.md`): a plugin's page that frames itself with a
-                        // `div` of its own and takes no width option is kept to the settings column from here, by the
-                        // page padding only a page's frame has.
-                        inSettings &&
-                          "[&>div[class*='md:p-8']]:mx-auto [&>div[class*='md:p-8']]:max-w-5xl",
-                      )}
-                    >
+                    <div className='app-scroll h-full overflow-y-auto'>
                       {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
                       {banner}
                       <Background>
@@ -209,9 +205,16 @@ export function AppLayout({
                         <PageContainerClassContext.Provider
                           value={inSettings ? settingsPage : undefined}
                         >
-                          <RouteLeaveBoundary hidden={loading}>
-                            <Outlet />
-                          </RouteLeaveBoundary>
+                          {/* Application change (`.agents/rules/shell.md`): and no page of System settings is wider
+                              than the column, whatever frames it, a plugin's page included: the column holds the page
+                              itself here, so one that takes no width option stays in it too. */}
+                          <SettingsColumn
+                            active={inSettings && !inPersonalSettings}
+                          >
+                            <RouteLeaveBoundary hidden={loading}>
+                              <Outlet />
+                            </RouteLeaveBoundary>
+                          </SettingsColumn>
                         </PageContainerClassContext.Provider>
                       </Background>
                     </div>
@@ -236,4 +239,25 @@ function RememberSettingsReturn({
   // The layout's own answer for this location, so a page the application owns under a disabled surface is remembered.
   useRememberSettingsReturn(() => inSettings);
   return null;
+}
+
+/**
+ * Application change (`.agents/rules/shell.md`): the System settings column around the page, at the width of
+ * `settingsPage` and the full height a full-height page (the Database Explorer) measures from; elsewhere the page as
+ * it is, with no element added.
+ */
+function SettingsColumn({
+  active,
+  children,
+}: {
+  readonly active: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return active ? (
+    <div data-settings-column='' className='mx-auto h-full w-full max-w-5xl'>
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
+  );
 }

@@ -461,8 +461,8 @@ it('renders plugin personal settings pages in the full main content area', async
   expect(screen.getByRole('main')).toContainElement(
     screen.getByText('Plugin page'),
   );
-  // Application change: the settings column's own rule keeps a plugin page that frames itself to the column, through
-  // an arbitrary variant on the scrolling area; a page without that frame is held to no width.
+  // Application change: the System settings column holds System settings pages only; a personal settings page is held to
+  // no width.
   const widths: string[] = [];
   for (
     let element = screen.getByText('Plugin page').parentElement;
@@ -473,6 +473,29 @@ it('renders plugin personal settings pages in the full main content area', async
       ...[...element.classList].filter((token) => token.startsWith('max-w-')),
     );
   expect(widths).toEqual([]);
+});
+
+it('holds every System settings page to the 1024px column, a plugin page that sets no width included', async () => {
+  // Application change (`.agents/rules/shell.md`): the column wraps the page itself, so a page whose own frame takes
+  // the whole width still stays within it.
+  await setup(
+    <Routes>
+      <Route element={<AppLayout routes={settingsFixture()} />}>
+        <Route
+          path='/settings/users'
+          element={<div className='w-full p-4 md:p-8'>Plugin settings</div>}
+        />
+        <Route path='/projects' element={<p>Business page</p>} />
+      </Route>
+    </Routes>,
+    '/settings/users',
+  );
+  const column = screen
+    .getByText('Plugin settings')
+    .closest('[data-settings-column]');
+  expect(column).not.toBeNull();
+  expect(column?.classList).toContain('max-w-5xl');
+  expect(column?.classList).toContain('mx-auto');
 });
 
 /** A page declaring its whole trail, as the agents plugin's skill pages do. */

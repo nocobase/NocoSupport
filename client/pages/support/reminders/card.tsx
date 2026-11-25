@@ -6,14 +6,7 @@ import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '#components/ui/card';
+import { Card, CardContent, CardFooter } from '#components/ui/card';
 import {
   Field,
   FieldDescription,
@@ -249,15 +242,8 @@ export function RemindersSection(): ReactElement {
           {t('workflowPresets.readOnly')}
         </p>
       ) : null}
+      {/* The page's header names the rules and says what they are for (`page.tsx`); the card holds the form alone. */}
       <Card data-preset='reminders'>
-        <CardHeader>
-          <CardTitle>
-            <h2>{t('workflowPresets.reminders.title')}</h2>
-          </CardTitle>
-          <CardDescription>
-            {t('workflowPresets.reminders.description')}
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <form
             id={FORM_ID}
