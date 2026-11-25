@@ -1,6 +1,7 @@
 import { KnowledgeView } from '@nocobase/app-plugin-knowledge/client/pages';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { cn } from 'cn';
@@ -25,7 +26,12 @@ type Space = keyof typeof SPACES;
  */
 export default function KnowledgePage(): ReactElement {
   const { t } = useTranslation();
-  const [space, setSpace] = useState<Space>('help');
+  // In the address (`?space=internal`), so a link to an article of the Internal space opens it there. Switching starts
+  // the space at its home, as the knowledge view's own parameters belong to the space they were set in.
+  const [params, setParams] = useSearchParams();
+  const space: Space = params.get('space') === 'internal' ? 'internal' : 'help';
+  const setSpace = (next: Space): void =>
+    setParams(next === 'help' ? {} : { space: next });
   return (
     <section
       className={cn(

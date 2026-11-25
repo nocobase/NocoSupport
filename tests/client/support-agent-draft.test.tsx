@@ -136,7 +136,19 @@ it('names an automatic reply by its level, and says only when it was written, th
   expect(time.getAttribute('href')).toContain('agent-runs/run-9');
   // Not what started it: it always starts by itself.
   expect(screen.queryByText(enUS.agentSource.ticketCreated)).toBeNull();
-  expect(screen.getAllByRole('link')).toHaveLength(1);
+  // The time is the one way to how it was written; the other link is the article it cites, under its label, opening in
+  // its own space of the knowledge base.
+  expect(
+    screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('href')?.includes('agent-runs')),
+  ).toHaveLength(1);
+  expect(screen.getByText(copy.draftSources)).toBeTruthy();
+  const source = screen.getByRole('link', { name: 'Sign-in spins' });
+  expect(source.getAttribute('href')).toContain(
+    '/knowledge?space=help&doc=d-1',
+  );
+  expect(source.getAttribute('target')).toBe('_blank');
 });
 
 it('puts the follow-up drafted for a done task in the reply box, naming the task', async () => {

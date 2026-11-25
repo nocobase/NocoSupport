@@ -1005,6 +1005,7 @@ const enUS = {
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by the agent',
     replyTitleTrial: 'Automatic reply · On trial',
+    draftSources: 'Sources:',
     replyTitleHeld: 'Automatic reply · This one needs a colleague to send',
     replyWrittenAt: 'Automatic reply written',
     followUpTitle: 'Task “{{task}}” is done: the agent drafted the follow-up',

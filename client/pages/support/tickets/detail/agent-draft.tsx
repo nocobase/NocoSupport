@@ -2,6 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 import { Markdown } from '#components/markdown';
 import { Button } from '#components/ui/button';
@@ -257,6 +258,7 @@ export function AgentDraft({
       ) : null}
       {draft.citations.length ? (
         <ul className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+          <li>{t('ticketAgent.draftSources')}</li>
           {draft.citations.map((citation) => (
             <li key={citation.docId}>
               {citation.url ? (
@@ -264,10 +266,19 @@ export function AgentDraft({
                   href={citation.url}
                   target='_blank'
                   rel='noreferrer'
-                  className='hover:text-primary'
+                  className='underline underline-offset-2 hover:text-primary'
                 >
                   {citation.title}
                 </a>
+              ) : citation.scope === 'help' || citation.scope === 'internal' ? (
+                // An article of the knowledge base opens there, in its own space, in another tab so the ticket stays.
+                <Link
+                  to={`/knowledge?space=${citation.scope}&doc=${encodeURIComponent(citation.docId)}`}
+                  target='_blank'
+                  className='underline underline-offset-2 hover:text-primary'
+                >
+                  {citation.title}
+                </Link>
               ) : (
                 citation.title
               )}
@@ -281,7 +292,7 @@ export function AgentDraft({
       <div className='flex items-center gap-2'>
         {draft.text && !current.stale ? (
           <Button
-            size='xs'
+            size='sm'
             onClick={() => {
               onUse(draft.text, current.id);
               setDismissed(true);
@@ -292,7 +303,7 @@ export function AgentDraft({
         ) : null}
         <Button
           variant='ghost'
-          size='xs'
+          size='sm'
           onClick={() => void reject(current.id)}
         >
           {t('ticketAgent.reject')}

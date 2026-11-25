@@ -960,6 +960,7 @@ const zhCN: AppResource = {
     drafting: '正在起草…',
     draftTitle: 'Agent 起草的回复',
     replyTitleTrial: '自动回复 · 试运行',
+    draftSources: '参考：',
     replyTitleHeld: '自动回复 · 这条需确认后发出',
     replyWrittenAt: '自动回复生成于',
     followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
