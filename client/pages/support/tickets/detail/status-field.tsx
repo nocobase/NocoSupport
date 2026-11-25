@@ -36,6 +36,7 @@ import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 
 import { RequiredMark } from '../../required-mark.js';
+import { cn } from 'cn';
 import { useTicketFormat } from '../format.js';
 import { SubstatusIcon } from '../substatus-icon.js';
 import { TICKET_LIFECYCLE } from '../options.js';
@@ -253,12 +254,15 @@ export function TicketStatusButton({
   editable,
   client,
   onChanged,
+  iconOnly = false,
 }: {
   readonly ticket: TicketDetail;
   readonly options: TicketOptions | undefined;
   readonly editable: boolean;
   readonly client: LifecycleClient;
   readonly onChanged: () => void;
+  /** Its icon alone, for a phone's crowded toolbar; the name is its accessible name and shows under the pointer. */
+  readonly iconOnly?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -297,10 +301,18 @@ export function TicketStatusButton({
         <SelectTrigger
           id='ticket-status-button'
           aria-label={`${t('tickets.fields.status')}: ${[name, until].filter(Boolean).join(' ')}`}
-          title={reopenUntil}
+          title={
+            iconOnly
+              ? [name, until, reopenUntil].filter(Boolean).join(' · ')
+              : reopenUntil
+          }
           // A soft pill rather than a form's field: no border and no chevron (the trigger's own `svg` child), as the
           // status it names is what it is about. As tall as the icon buttons beside it, in the line's own weight.
-          className='max-w-60 min-w-0 gap-1 rounded-full border-transparent bg-muted px-2.5 data-[size=default]:h-7 [&_svg]:size-3.5 hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden'
+          className={cn(
+            'max-w-60 min-w-0 gap-1 rounded-full border-transparent bg-muted px-2.5 data-[size=default]:h-7 [&_svg]:size-3.5 hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden',
+            // Its icon alone: a round button as large as the others beside it.
+            iconOnly && 'w-7 justify-center px-0',
+          )}
         >
           <SelectValue className='min-w-0'>
             {() => (
@@ -309,8 +321,8 @@ export function TicketStatusButton({
                   status={ticket.status}
                   substatusKey={current?.key}
                 />
-                <span className='truncate'>{name}</span>
-                {until ? (
+                {iconOnly ? null : <span className='truncate'>{name}</span>}
+                {until && !iconOnly ? (
                   <span className='truncate font-normal text-muted-foreground'>
                     {until}
                   </span>

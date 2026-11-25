@@ -35,6 +35,15 @@ export const COMPOSER_FOOT = cn(
   'lg:before:bg-linear-to-t lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
   'lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
 );
+// Below lg on a ticket's page: the composer's foot held at the bottom of the screen while the page scrolls, over the
+// same glass as at lg, reaching the screen's edges and clear of a phone's home indicator. Only the ticket's page: the
+// task's, the approval's and the portal's keep theirs at the history's end.
+export const COMPOSER_FOOT_PINNED = cn(
+  'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6',
+  'max-lg:before:pointer-events-none max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-top-8 max-lg:before:bottom-0 max-lg:before:-z-10',
+  'max-lg:before:bg-linear-to-t max-lg:before:from-background/90 max-lg:before:via-background/70 max-lg:before:to-transparent max-lg:before:backdrop-blur-sm',
+  'max-lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
+);
 // `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
 export const CONVERSATION =
   'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto lg:[scrollbar-width:thin]';

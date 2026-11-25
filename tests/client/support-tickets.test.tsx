@@ -4052,12 +4052,14 @@ describe('ticket page', () => {
       });
       await render('/tickets/all/t-1');
       await screen.findByText('Looks like the certificate');
-      const toggle = screen.getByRole('button', {
+      // A check in the ticket's menu.
+      await userEvent.click(
+        screen.getByRole('button', { name: enUS.support.actions.moreActions }),
+      );
+      const check = await screen.findByRole('menuitemcheckbox', {
         name: enUS.tickets.timeline.customerOnly,
       });
-
-      await userEvent.click(toggle);
-      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(check);
       expect(screen.getByText('We are on it')).toBeInTheDocument();
       expect(screen.queryByText('Looks like the certificate')).toBeNull();
       expect(
@@ -4066,7 +4068,10 @@ describe('ticket page', () => {
         ).queryByText(/Agent One changed/u),
       ).toBeNull();
 
-      await userEvent.click(toggle);
+      // The timeline says it shows the customer's words alone, with the way back to everything.
+      await userEvent.click(
+        screen.getByRole('button', { name: enUS.tickets.timeline.showAll }),
+      );
       expect(
         screen.getByText('Looks like the certificate'),
       ).toBeInTheDocument();

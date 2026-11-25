@@ -48,18 +48,15 @@ import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 
@@ -97,6 +94,7 @@ import {
   ASIDE,
   COLUMNS,
   COMPOSER_FOOT,
+  COMPOSER_FOOT_PINNED,
   CONVERSATION,
   CONVERSATION_HEAD,
   MIDDLE,
@@ -214,6 +212,8 @@ function TicketPageContent({
   const [pane, setPane] = useState<'timeline' | 'details'>('timeline');
   // From lg up, where the side column stands beside the conversation: the bar across both (`bar`).
   const wide = useMediaQuery('(min-width: 1024px)');
+  // Below md, where the toolbar heads the page: the ticket's marks move up into it, and the status shows as its icon.
+  const phone = useMediaQuery('(max-width: 767px)');
   const [summary, setSummary] = useState<string | null>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
@@ -479,28 +479,8 @@ function TicketPageContent({
         editable={ticket.can.handle && !merged}
         client={lifecycle.client}
         onChanged={refreshAll}
+        iconOnly={phone}
       />
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-pressed={customerOnly}
-              aria-label={t('tickets.timeline.customerOnly')}
-              className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
-              onClick={() => setCustomerOnly((on) => !on)}
-            />
-          }
-        >
-          <MessagesSquareIcon />
-        </TooltipTrigger>
-        <TooltipContent>
-          {customerOnly
-            ? t('tickets.timeline.showAll')
-            : t('tickets.timeline.customerOnly')}
-        </TooltipContent>
-      </Tooltip>
       {/* What it holds, and it is not there when it would hold nothing. */}
       {/* Always there: anyone who can see the ticket can pass on its link. */}
       {ticket ? (
@@ -517,6 +497,19 @@ function TicketPageContent({
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-auto min-w-40'>
+            <DropdownMenuGroup>
+              {/* A way of reading the timeline, not an action on the ticket: a check in the menu rather than a button
+                  of its own, whose speech bubbles read as the way into a conversation. While on, the timeline says so
+                  above it, with the way back. */}
+              <DropdownMenuCheckboxItem
+                checked={customerOnly}
+                onCheckedChange={(checked) => setCustomerOnly(checked)}
+              >
+                <MessagesSquareIcon />
+                {t('tickets.timeline.customerOnly')}
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem
                 onClick={() => {
@@ -689,7 +682,7 @@ function TicketPageContent({
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
       // SLA alone beside them, as the ticket's status and priority are at the top of its side column. From lg up they
       // stand in the bar across the page instead.
-      overline={wide ? undefined : marks}
+      overline={wide || phone ? undefined : marks}
       title={
         ticket ? (
           // Edited in place, as a task's title is: a double-click, or the pencil after it.
@@ -728,8 +721,12 @@ function TicketPageContent({
       toolbar={
         ticket ? (
           <>
-            <TicketStepper ticketId={ticket.id} />
-            <span className='ml-auto flex shrink-0 items-center gap-1'>
+            {/* The ticket's place in the list is left to assistive technology here: the marks take its room. */}
+            <TicketStepper ticketId={ticket.id} position={false} />
+            <div className='ml-1 flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground'>
+              {marks}
+            </div>
+            <span className='flex shrink-0 items-center gap-1'>
               {ticketActions}
             </span>
           </>
@@ -837,6 +834,20 @@ function TicketPageContent({
               className={cn('contents', pane === 'details' && 'max-lg:hidden')}
             >
               {summary ? <TicketSummaryLine text={summary} /> : null}
+              {customerOnly ? (
+                <p className='flex items-center gap-1 text-xs text-muted-foreground'>
+                  {t('tickets.timeline.customerOnly')}
+                  <span aria-hidden>·</span>
+                  <Button
+                    variant='link'
+                    size='xs'
+                    className='h-auto px-0'
+                    onClick={() => setCustomerOnly(false)}
+                  >
+                    {t('tickets.timeline.showAll')}
+                  </Button>
+                </p>
+              ) : null}
               <TicketMailContext value={ticketMail}>
                 <TicketMailNotice />
                 <Timeline
@@ -849,6 +860,7 @@ function TicketPageContent({
             <div
               className={cn(
                 COMPOSER_FOOT,
+                COMPOSER_FOOT_PINNED,
                 edges,
                 pane === 'details' && 'max-lg:hidden',
               )}

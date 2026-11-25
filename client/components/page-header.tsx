@@ -118,8 +118,9 @@ export function PageHeader({
       {bar ? (
         // On a phone only: the back button and the caller's row, over the record's number and its title.
         // A rule under it from edge to edge (the page container's padding taken back): it is the page's controls,
-        // apart from the record below, as the bar across a wide screen is.
-        <div className='-mx-4 mb-2 flex h-10 min-w-0 items-center gap-1 border-b px-4 sm:-mx-6 sm:px-6 md:hidden'>
+        // apart from the record below, as the bar across a wide screen is. Pulled up against the header, so its controls
+        // stand as far from the header's rule as from its own.
+        <div className='-mx-4 -mt-1 mb-2 flex h-10 min-w-0 items-center gap-1 border-b px-4 sm:-mx-6 sm:px-6 md:hidden'>
           {back ? (
             <div data-page-back='' className='-ml-2 flex shrink-0 items-center'>
               {back}
@@ -152,14 +153,14 @@ export function PageHeader({
           </div>
           {h1}
         </>
-      ) : titleActions || titleBadge ? (
+      ) : (titleActions && !bar) || titleBadge ? (
         // The badge and the actions stay on the title's first line however many lines it takes.
         <div className='flex min-w-0 items-start gap-2'>
           {h1}
           {titleBadge ? (
             <div className='flex h-8 shrink-0 items-center'>{titleBadge}</div>
           ) : null}
-          {titleActions ? (
+          {titleActions && !bar ? (
             <div className='ml-auto flex h-8 shrink-0 items-center gap-1'>
               {titleActions}
             </div>
