@@ -13,6 +13,7 @@ import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 
 import { PageBreadcrumbProvider } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AppBrand } from './components/app-brand.js';
 import { LayoutHeader } from './components/layout-header.js';
 import {
   AppSidebar,
@@ -93,6 +94,13 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
                 <div className='flex min-w-0 items-center gap-3'>
                   <AppSidebarToggle />
+                  {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo after
+                      the toggle, leading home as the sidebar's brand does and as the portal's header shows it, at 16px,
+                      the least the lockup is drawn at, to leave the page's name room. The trail after it still names
+                      only the page. */}
+                  <span className='flex shrink-0 md:hidden [&_svg]:h-4'>
+                    <AppBrand />
+                  </span>
                   <div className='h-5 w-px shrink-0 bg-border' />
                   {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
                   <Breadcrumbs denied={denied} />
