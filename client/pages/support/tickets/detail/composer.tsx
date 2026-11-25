@@ -631,6 +631,17 @@ export function Composer({
   const empty = text.trim() === '' && pending.ids.length === 0;
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
+  // The automatic reply's draft waiting in the reply box (`agent-draft.tsx` reads the same, so this asks nothing more):
+  // while the box is closed, Reply carries a mark, so the draft is seen without opening the box to look.
+  const insights = useListData<{
+    data: {
+      enabled: boolean;
+      customerReply: { runId: string; waiting: boolean } | null;
+    };
+  }>(`tickets/${encodeURIComponent(ticket.id)}/agentInsights`);
+  const draftWaiting = Boolean(
+    insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
+  );
   // Something on the page asked for a draft: the draft below the box asks for one as it shows.
   const [draftWanted, setDraftWanted] = useState(false);
   // The assistant's box, in place of the reply and note box while it is open.
@@ -1008,6 +1019,8 @@ export function Composer({
             const Icon = MODE_ICONS[item];
             const selected = open && !asked && item === mode;
             const unavailable = item === 'reply' && !canReply;
+            const marked =
+              item === 'reply' && draftWaiting && !open && !unavailable;
             const button = (
               <Button
                 key={item}
@@ -1015,9 +1028,14 @@ export function Composer({
                 aria-selected={selected}
                 variant='outline'
                 disabled={unavailable}
-                aria-label={t(`tickets.composer.modes.${item}`)}
+                aria-label={
+                  marked
+                    ? `${t(`tickets.composer.modes.${item}`)}, ${t('tickets.composer.draftWaiting')}`
+                    : t(`tickets.composer.modes.${item}`)
+                }
+                title={marked ? t('tickets.composer.draftWaiting') : undefined}
                 // In one row however narrow: the words give way before the icons do.
-                className='min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
+                className='relative min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
                 onClick={() => {
                   // Pressed again while its box is open, it closes the box, as the box's own close does: what was
                   // written waits. Not while a send is still to settle.
@@ -1039,6 +1057,13 @@ export function Composer({
                 <span className='truncate'>
                   {t(`tickets.composer.modes.${item}`)}
                 </span>
+                {marked ? (
+                  <span
+                    data-draft-waiting=''
+                    aria-hidden='true'
+                    className='absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-background'
+                  />
+                ) : null}
               </Button>
             );
             // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.

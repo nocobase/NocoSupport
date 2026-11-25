@@ -262,9 +262,11 @@ export function AgentDraft({
             {t('ticketAgent.draftUse')}
           </Button>
         ) : null}
+        {/* A quiet action beside Use: on hover only its words take the primary colour, with no background. */}
         <Button
           variant='ghost'
           size='sm'
+          className='hover:bg-transparent hover:text-primary aria-expanded:bg-transparent dark:hover:bg-transparent'
           onClick={() => void reject(current.id)}
         >
           {t('ticketAgent.reject')}

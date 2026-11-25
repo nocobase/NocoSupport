@@ -3579,6 +3579,51 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('marks Reply while the automatic reply has a draft waiting and the box is closed', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: { runId: 'r-1', waiting: true },
+            suggestions: [],
+          },
+        };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const reply = await within(composer).findByRole('tab', {
+        name: `${enUS.tickets.composer.modes.reply}, ${enUS.tickets.composer.draftWaiting}`,
+      });
+      expect(reply.querySelector('[data-draft-waiting]')).not.toBeNull();
+      // Note carries none.
+      expect(
+        within(composer)
+          .getByRole('tab', { name: enUS.tickets.composer.modes.note })
+          .querySelector('[data-draft-waiting]'),
+      ).toBeNull();
+      // Open, the draft is in front of the colleague: Reply carries no mark.
+      await userEvent.click(reply);
+      await waitFor(() =>
+        expect(
+          within(composer).getByRole('tab', {
+            name: enUS.tickets.composer.modes.reply,
+          }),
+        ).toBeInTheDocument(),
+      );
+      expect(composer.querySelector('[data-draft-waiting]')).toBeNull();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('asks the assistant beside Reply and Note, not in the side panel', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
