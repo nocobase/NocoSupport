@@ -13,7 +13,6 @@ import { StatusBadge } from '#components/status-badge';
 import { cn } from 'cn';
 
 import { PriorityIcon, TagBadge } from '../../badges.js';
-import { CompanyLogo } from '../../companies/company-logo.js';
 import { TicketChannel } from '../channel.js';
 import { useTicketFormat } from '../format.js';
 import { SlaResultTag, SummarySlaTag } from '../sla-tag.js';
@@ -151,11 +150,6 @@ export function TicketQueue({
                       >
                         ·
                       </span>
-                      <CompanyLogo
-                        company={ticket.company}
-                        size='sm'
-                        className='size-4 [&_svg]:size-3'
-                      />
                       <span className='truncate'>{company}</span>
                     </>
                   ) : null}
