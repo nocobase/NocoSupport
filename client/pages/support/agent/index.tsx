@@ -63,7 +63,6 @@ interface Setting {
     readonly triage: 'auto' | 'suggest' | 'off';
     readonly customerAgent: CustomerLevel;
     readonly grouping: 'suggest' | 'off';
-    readonly review: 'on' | 'off';
     readonly insights: 'on' | 'off';
     readonly nextStep: 'on' | 'off';
     /** Absent from an older server, which does not investigate. */
@@ -215,7 +214,6 @@ function Form({
     setting.values.customerAgent,
   );
   const [grouping, setGrouping] = useState(setting.values.grouping);
-  const [review, setReview] = useState(setting.values.review);
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
   const [investigation, setInvestigation] = useState(
@@ -293,7 +291,6 @@ function Form({
       grouping,
       customerAgent,
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
-      review,
       insights,
     },
   } satisfies Record<Card, Partial<Setting['values']>>;
@@ -759,16 +756,8 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
             />
-            {/* The two that run on a clock and report to the team. */}
-            <SwitchField
-              id='agent-review'
-              label={t('agentSettings.review')}
-              capability='review'
-              facts={facts('review', t('agentSettings.reviewHint'))}
-              checked={review === 'on'}
-              disabled={!editable}
-              onChange={(checked) => setReview(checked ? 'on' : 'off')}
-            />
+            {/* The one that runs on a clock and reports to the team. Reply review has no switch: it reviews the replies the
+                automatic reply sends directly, and so goes with sending directly (`queueReviews`). */}
             <SwitchField
               id='agent-insights'
               label={t('agentSettings.insights')}

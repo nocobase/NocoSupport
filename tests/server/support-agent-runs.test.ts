@@ -209,7 +209,6 @@ test('reading runs and turning the agents on need the settings item', async ({
     triage: 'auto',
     customerAgent: 'off',
     grouping: 'suggest',
-    review: 'off',
     insights: 'on',
     nextStep: 'on',
     investigation: 'on',
@@ -3716,7 +3715,7 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   expect(await groupExists(kept.groupId)).toBe(true);
 });
 
-test('replies customers were sent are sampled for review, for the team only, and a poor one counts against the agent sending', async ({
+test('every reply the agent sent directly is reviewed, colleagues’ never, for the team only, and a poor one counts against the agent sending', async ({
   app,
   testApp,
 }) => {
@@ -3771,14 +3770,8 @@ test('replies customers were sent are sampled for review, for the team only, and
     })
     .execute();
 
-  // Off by default: it judges colleagues' work, so someone has to turn it on.
-  expect(await service.review(later(1))).toBe(0);
-  const current = await send(lead, 'GET', '/supportSettings/agent');
-  await send(lead, 'PUT', '/supportSettings/agent', {
-    version: current.body.data.version,
-    values: { ...current.body.data.values, review: 'on' },
-  });
-  expect(await service.review(later(1))).toBe(2);
+  // No switch of its own: the agent's reply is reviewed while the agents are on, the colleague's not at all.
+  expect(await service.review(later(1))).toBe(1);
   // Not again within the hour, and not the same reply twice.
   expect(await service.review(later(2))).toBe(0);
   model.answer = {
@@ -3791,8 +3784,8 @@ test('replies customers were sent are sampled for review, for the team only, and
   model.answer = { text: '' };
 
   const list = (await send(lead, 'GET', '/supportReplyReviews')).body;
-  expect(list.data).toHaveLength(2);
-  expect(list.meta.average).toEqual({ person: 2, agent: 2 });
+  expect(list.data).toHaveLength(1);
+  expect(list.meta.average).toMatchObject({ agent: 2 });
   const byAgent = (
     await send(lead, 'GET', '/supportReplyReviews?author=agent&poor=true')
   ).body.data;
@@ -3804,9 +3797,8 @@ test('replies customers were sent are sampled for review, for the team only, and
     }),
   ]);
   expect(
-    (await send(lead, 'GET', '/supportReplyReviews?author=person')).body.data[0]
-      .author,
-  ).toMatchObject({ type: 'person', name: agent.user.name });
+    (await send(lead, 'GET', '/supportReplyReviews?author=person')).body.data,
+  ).toEqual([]);
   // The agent's poor reply counts against it sending, as one marked wrong does.
   const [suggestion] = await connection.query
     .selectFrom('supportAgentSuggestions')

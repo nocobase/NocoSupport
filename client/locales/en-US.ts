@@ -1293,7 +1293,7 @@ const enUS = {
       sample: 'Replies to look at',
       percent: 'Sent as drafted, at least (%)',
       barHint:
-        'While sending directly, it checks before every reply and goes back to trial when short.',
+        'While sending directly, it checks before every reply and goes back to trial when short. Every reply it sends is reviewed afterwards, and a poor review counts as a wrong one.',
       invalid:
         'Enter {{min}} to {{max}} replies and a whole percentage from 70 to 100.',
       notMet: 'The figures are not there yet, so it cannot send directly.',
@@ -1340,7 +1340,6 @@ const enUS = {
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
           'Whenever the customer writes; no longer once a colleague takes it up',
-        review: 'At most hourly, over replies sent in the last day',
         insights: 'Weekly, when tickets came in that week',
       },
     },
@@ -1372,9 +1371,6 @@ const enUS = {
     insights: 'Weekly insights',
     insightsHint:
       'How many tickets came in this week against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
-    review: 'Review replies',
-    reviewHint:
-      'Checks a sample of replies customers were sent: all those the agent sent itself, and a few of colleagues’. Each is scored for answering what was asked, being right, promising nothing unbacked and its tone. Only the team sees the results; a poor score for the agent’s reply counts against letting it send. It judges colleagues’ work, so turn it on once the team knows.',
     grouping: 'Find the same problem in other tickets',
     groupingHint:
       'Looks through the last 30 days for other tickets that report the same problem; those it is sure of are grouped, and those it is not are listed as possibly related.',
@@ -1800,7 +1796,7 @@ const enUS = {
   replyReviews: {
     title: 'Reply review',
     description:
-      'Replies customers were sent, checked for answering what was asked, being right, promising nothing unbacked and their tone. Only the team sees this.',
+      'The replies the automatic reply sent customers directly, each checked afterwards for answering what was asked, being right, promising nothing unbacked and its tone; a poor score counts against sending directly. Only the team sees this.',
     ticket: 'Ticket',
     author: 'Written by',
     agent: 'Agent',

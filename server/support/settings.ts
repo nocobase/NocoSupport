@@ -88,11 +88,6 @@ export const AgentSettings = z.strictObject({
     .default('off'),
   /** Whether the open tickets are read now and then for one problem reported by several customers, for owners to link. */
   grouping: z.enum(['suggest', 'off']).default('suggest'),
-  /**
-   * Whether replies customers were sent are sampled and reviewed for the team. Off until an administrator turns it on,
-   * since it judges colleagues' work as well as the agents'.
-   */
-  review: z.enum(['on', 'off']).default('off'),
   /** Whether each week's tickets are summed up for the team, and owners told when a company's tickets jump. */
   insights: z.enum(['on', 'off']).default('on'),
   /**
@@ -233,7 +228,6 @@ export const SETTINGS = {
       triage: 'auto',
       customerAgent: 'off',
       grouping: 'suggest',
-      review: 'off',
       insights: 'on',
       nextStep: 'on',
       investigation: 'on',

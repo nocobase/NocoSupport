@@ -1501,22 +1501,23 @@ async function mergeGroups(
   return moved;
 }
 
-/** How often replies are sampled for review, at most, and how many colleagues' replies each time. */
+/** How often replies are reviewed, at most, and how many each time. */
 export const REVIEW_EVERY_MS = 60 * 60 * 1000;
-const PERSON_REPLIES_PER_PASS = 3;
 const MOST_REVIEWS_PER_PASS = 10;
 const REVIEW_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Queues reviews of replies customers were sent in the last day and nobody has reviewed: every reply an agent sent, and a
- * few of colleagues' each hour. Only while the agents and reviewing are on.
+ * Queues reviews of the replies an agent sent customers by itself in the last day that nobody has reviewed: the check
+ * after sending that sending directly carries, a poor one counting against it (`writeReviewOutcome`). An agent's reply
+ * is only ever one it sent directly, a draft a colleague sent being the colleague's, so there is nothing to review until
+ * the automatic reply sends, and no switch of its own. Colleagues' replies are not reviewed. Only while the agents are on.
  */
 export async function queueReviews(
   connection: DatabaseConnection,
   now: Date,
 ): Promise<number> {
   const setting = await readSetting(connection, 'agent');
-  if (!setting.values.enabled || setting.values.review === 'off') return 0;
+  if (!setting.values.enabled) return 0;
   const last = await connection.query
     .selectFrom('supportAgentRuns')
     .select('createdAt')
@@ -1527,7 +1528,6 @@ export async function queueReviews(
   const lastAt = toDate(last?.createdAt);
   if (lastAt && now.getTime() - lastAt.getTime() < REVIEW_EVERY_MS) return 0;
   const recent = async (actorType: string, limit: number) => {
-    if (limit <= 0) return [];
     const candidates = await connection.query
       .selectFrom('ticketEntries')
       .select(['id', 'ticketId'])
@@ -1553,11 +1553,7 @@ export async function queueReviews(
     return candidates.filter((row) => !seen.has(str(row.id))).slice(0, limit);
   };
   const agents = await recent('agent', MOST_REVIEWS_PER_PASS);
-  const people = await recent(
-    'person',
-    Math.min(PERSON_REPLIES_PER_PASS, MOST_REVIEWS_PER_PASS - agents.length),
-  );
-  for (const entry of [...agents, ...people])
+  for (const entry of agents)
     await insertRun(connection, {
       capability: 'review',
       trigger: 'schedule',
@@ -1567,7 +1563,7 @@ export async function queueReviews(
       sourceEntryId: str(entry.id),
       now,
     });
-  return agents.length + people.length;
+  return agents.length;
 }
 
 /** A review at or under this counts against letting the agent send, as a reply marked wrong does. */

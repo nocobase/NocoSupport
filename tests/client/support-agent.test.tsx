@@ -62,7 +62,6 @@ function settingsApi(
   const values = {
     customerAgent: 'off',
     grouping: 'suggest',
-    review: 'off',
     insights: 'on',
     translate: 'on',
     workingLanguage: 'zh-CN',
@@ -338,7 +337,6 @@ it('turns the agent on at once, with the model and the version it read, and asks
         nextStep: 'on',
         customerAgent: 'off',
         grouping: 'suggest',
-        review: 'off',
         insights: 'on',
         translate: 'on',
         workingLanguage: 'zh-CN',
@@ -692,7 +690,6 @@ it('says on each capability’s card how people answered its work, with no table
   for (const capability of [
     'investigation',
     'translate',
-    'review',
     'insights',
     'nextStep',
   ]) {
@@ -724,10 +721,13 @@ it('lists everything the one agent can do in one card, replying to the customer 
     copy.investigation,
     copy.translate,
     copy.nextStep,
-    copy.review,
     copy.insights,
   ])
     expect(list.getByRole('switch', { name })).toBeTruthy();
+  // Reply review has no card: it goes with sending directly.
+  expect(
+    list.queryByRole('switch', { name: enUS.replyReviews.title }),
+  ).toBeNull();
   // A level in place of a switch, named as the capability is, with the one mark of its kind on the page.
   expect(list.getByRole('combobox', { name: copy.customerAgent })).toBeTruthy();
   expect(list.getAllByText(copy.customerFacing).length).toBe(1);

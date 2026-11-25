@@ -130,7 +130,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
         await service.drain();
       },
     });
-    // Whether replies are due to be sampled for review; `queueReviews` decides.
+    // Whether the agent's own replies are due for review; `queueReviews` decides.
     await this.schedule.addJob({
       name: 'review',
       options: { every: GROUP_CHECK_EVERY_MS },
