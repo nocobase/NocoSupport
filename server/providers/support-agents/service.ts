@@ -134,6 +134,11 @@ import {
   groupSubject,
   parseGroupDescription,
 } from './group-brief.js';
+import {
+  type GapAdvice,
+  gapAdviceRequest,
+  parseGapAdvice,
+} from './gap-advice.js';
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
   MOST_OUTPUT_TOKENS,
@@ -178,6 +183,14 @@ export class ReplyTranslationFailed extends Error {
   constructor(readonly code: string) {
     super(`The reply could not be translated (${code}).`);
     this.name = 'ReplyTranslationFailed';
+  }
+}
+
+/** A knowledge gap could not be advised on, with the failure's code. */
+export class GapAdviceFailed extends Error {
+  constructor(readonly code: string) {
+    super(`The knowledge gap could not be advised on (${code}).`);
+    this.name = 'GapAdviceFailed';
   }
 }
 
@@ -703,6 +716,125 @@ export class SupportAgentService {
       );
       await this.finish(id, 'failed', code);
       throw new ReplyTranslationFailed(code);
+    }
+  }
+
+  /**
+   * Where a knowledge gap belongs in the knowledge base, and what to write, as far as its ticket shows
+   * (`gap-advice.ts`): a run of its own on the word of whoever asked, carried out at once, as a reply's translation is.
+   * It searches as them, keeps the advice on the gap and returns it. Writes nothing else. A failure ends the run and is
+   * thrown with its code; a gap that is gone or already filled answers null.
+   */
+  async adviseGap(input: {
+    readonly gapId: string;
+    readonly authorizedById: string;
+  }): Promise<GapAdvice | null> {
+    const gap = await this.root()
+      .query.selectFrom('supportKnowledgeGaps')
+      .select(['id', 'ticketId', 'question', 'status'])
+      .where('id', '=', input.gapId)
+      .executeTakeFirst();
+    if (!gap || gap.status !== 'open') return null;
+    const setting = await readSetting(this.root(), 'agent');
+    const { values } = setting;
+    if (!values.enabled) throw new GapAdviceFailed('agentDisabled');
+    if (!values.model) throw new GapAdviceFailed('config');
+    const skill = await this.skill('knowledge-gap-advice');
+    const now = new Date();
+    const id = sortableId();
+    await this.root()
+      .query.insertInto('supportAgentRuns')
+      .values({
+        id,
+        capability: 'gapAdvice',
+        trigger: 'person',
+        trace: JSON.stringify({
+          instruction: {
+            skill: 'knowledge-gap-advice',
+            skillVersion: skill.version,
+            settingVersion: setting.version,
+            backgroundIncluded: false,
+          },
+          steps: [],
+        }),
+        ticketId: str(gap.ticketId),
+        status: 'running' satisfies AgentRunStatus,
+        settingVersion: setting.version,
+        authorizedById: input.authorizedById,
+        attempts: 1,
+        nextAttemptAt: now,
+        startedAt: now,
+        leaseUntil: new Date(now.getTime() + LEASE_MS),
+        modelService: values.model.modelService,
+        model: values.model.model,
+        skillVersion: skill.version,
+        createdAt: now,
+      })
+      .execute();
+    try {
+      const subject = await draftSubject(
+        this.root(),
+        str(gap.ticketId),
+        true,
+        this.skills(),
+      );
+      // The ticket is gone: the gap is still a question, answered from the sources alone.
+      const ticket = subject?.ticket ?? JSON.stringify(null);
+      const question = str(gap.question);
+      const looked = await this.gateway().generate({
+        ...queryRequest(JSON.stringify({ question })),
+        model: values.model,
+        source: 'nocosupport.gapAdvice',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const sources = await this.linked(
+        await findSources(
+          this.knowledge(),
+          { userId: input.authorizedById },
+          parseQueries(looked.text),
+        ),
+      );
+      const request = gapAdviceRequest(skill.text, question, ticket, sources);
+      const { text } = await this.gateway().generate({
+        system: agentRequestSystem(
+          request.system,
+          'gapAdvice',
+          values.workingLanguage,
+          null,
+        ),
+        prompt: request.prompt,
+        model: values.model,
+        source: 'nocosupport.gapAdvice',
+        maxOutputTokens: MOST_OUTPUT_TOKENS,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const advice = parseGapAdvice(text, sources);
+      await this.root().transaction(async (tx) => {
+        await this.finish(id, 'succeeded', null, advice, tx);
+        await tx.query
+          .updateTable('supportKnowledgeGaps')
+          .set({
+            advice: JSON.stringify(advice),
+            adviceRunId: id,
+            advisedAt: new Date(),
+          })
+          .where('id', '=', input.gapId)
+          .execute();
+      });
+      return advice;
+    } catch (error) {
+      const code = failureCodeOf(error);
+      this.logger.warn(
+        {
+          runId: id,
+          code,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'A knowledge gap could not be advised on.',
+      );
+      await this.finish(id, 'failed', code);
+      throw new GapAdviceFailed(code);
     }
   }
 
@@ -1804,6 +1936,8 @@ const RUNS_PAGE: Record<AgentCapability, string> = {
   nextStep: 'nextStep',
   summary: 'nextStep',
   draft: 'draft',
+  // The gaps a draft finds, and the advice on filling them.
+  gapAdvice: 'draft',
   translate: 'translate',
   translateReply: 'translate',
   translateAck: 'translate',

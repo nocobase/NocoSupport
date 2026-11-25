@@ -3,7 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, Outlet } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
@@ -16,22 +16,14 @@ import { LoadError } from '../load-error.js';
 import { settingsPage } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
-
-/** One row of `GET /supportKnowledgeGaps`. */
-interface KnowledgeGap {
-  readonly id: string;
-  readonly question: string;
-  readonly ticket: {
-    readonly id: string;
-    readonly number: number;
-    readonly title: string;
-  } | null;
-  readonly createdAt: string;
-}
+import { AdviceSummary } from './advice.js';
+import type { KnowledgeGap } from './types.js';
 
 /**
  * Route `/knowledge-gaps`: what a draft could not answer from the knowledge base, for a person to write down; an entry
- * of its own under Knowledge base, with the count of open gaps beside it (`useKnowledgeGapsBadge`).
+ * of its own under Knowledge base, with the count of open gaps beside it (`useKnowledgeGapsBadge`). Each gap says in a
+ * line where its answer belongs, once someone has asked (`AdviceSummary`), and opens in a drawer with the whole advice
+ * (`./advice.tsx`).
  */
 export default function KnowledgeGapsPage(): ReactElement {
   const { t } = useTranslation();
@@ -67,8 +59,30 @@ export default function KnowledgeGapsPage(): ReactElement {
       id: 'question',
       header: t('knowledgeGaps.question'),
       cell: ({ row }) => (
-        <span className='whitespace-normal'>{row.original.question}</span>
+        <Link
+          className='whitespace-normal hover:text-primary'
+          to={encodeURIComponent(row.original.id)}
+        >
+          {row.original.question}
+        </Link>
       ),
+    },
+    {
+      id: 'advice',
+      header: t('knowledgeGaps.advice'),
+      cell: ({ row }) =>
+        row.original.advice ? (
+          <span className='whitespace-normal'>
+            <AdviceSummary advice={row.original.advice} />
+          </span>
+        ) : (
+          <Link
+            className='text-muted-foreground hover:text-primary'
+            to={encodeURIComponent(row.original.id)}
+          >
+            {t('knowledgeGaps.noAdviceYet')}
+          </Link>
+        ),
     },
     {
       id: 'ticket',
@@ -130,6 +144,7 @@ export default function KnowledgeGapsPage(): ReactElement {
           showSelectedCount={false}
         />
       )}
+      <Outlet context={{ reload: request.reload }} />
     </PageContainer>
   );
 }

@@ -10,6 +10,7 @@ const FOR_THE_TEAM = new Set([
   'insight',
   'review',
   'investigation',
+  'gapAdvice',
 ]);
 
 /** What the queued agent writes to the customer, once their language is known. */

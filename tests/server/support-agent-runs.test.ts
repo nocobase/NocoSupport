@@ -1608,6 +1608,114 @@ test('what the knowledge base cannot answer becomes a gap for a person to fill',
   expect(resolved.body.data).toEqual({ resolved: true });
 });
 
+test('a person who keeps the knowledge base asks where a gap belongs and what to write, from what was found', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const doc = await article(
+    lead,
+    'help',
+    `导入历史数据${worlds}`,
+    '## 导入步骤\n上传文件后等待导入完成。',
+  );
+  const question = `导入卡在 60% 怎么办${worlds}`;
+  model.script = [
+    { text: JSON.stringify({ queries: ['导入'] }) },
+    { text: JSON.stringify(draftAnswer('', [], question)) },
+  ];
+  const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  await vi.waitFor(async () =>
+    expect(
+      (
+        await send(
+          agent,
+          'GET',
+          `/tickets/${ticketId}/agentDrafts/${asked.body.data.id}`,
+        )
+      ).body.data.status,
+    ).toBe('succeeded'),
+  );
+  const listed = await send(lead, 'GET', '/supportKnowledgeGaps?pageSize=50');
+  const gap = listed.body.data.find((item: Body) => item.question === question);
+  expect(gap.advice).toBeNull();
+  const path = `/supportKnowledgeGaps/${gap.id}/advice`;
+
+  // Only those who may edit the knowledge base ask, and only when signed in.
+  expect((await send(agent, 'POST', path)).status).toBe(403);
+  expect((await request(path, { method: 'POST' })).status).toBe(401);
+
+  model.script = [
+    { text: JSON.stringify({ queries: ['导入'] }) },
+    {
+      text: JSON.stringify({
+        placement: 'existing',
+        source: 1,
+        section: '导入步骤',
+        title: null,
+        visibility: null,
+        reason: '这篇讲导入，缺少卡住时的处理。',
+        outline: ['卡住时先看什么', '怎么继续'],
+        content: null,
+        unknowns: ['卡住的原因是否总是附件太大？'],
+      }),
+    },
+  ];
+  const advised = await send(lead, 'POST', path);
+  expect(advised.status).toBe(200);
+  expect(advised.body.data.advice).toMatchObject({
+    placement: 'existing',
+    target: { docId: doc.id, scope: 'help' },
+    section: '导入步骤',
+    outline: ['卡住时先看什么', '怎么继续'],
+    content: null,
+    unknowns: ['卡住的原因是否总是附件太大？'],
+  });
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(question);
+  // Kept on the gap: the list and the gap itself say it.
+  const again = await send(lead, 'GET', `/supportKnowledgeGaps/${gap.id}`);
+  expect(again.body.data.advice.target.docId).toBe(doc.id);
+  expect(again.body.data.advisedAt).not.toBeNull();
+
+  // A source the answer names that was never found is no place: a new article is suggested instead.
+  model.script = [
+    { text: JSON.stringify({ queries: ['导入'] }) },
+    {
+      text: JSON.stringify({
+        placement: 'existing',
+        source: 9,
+        section: '不存在',
+        title: '导入卡住怎么办',
+        visibility: 'public',
+        reason: '没有合适的文章。',
+        outline: [],
+        content: null,
+        unknowns: [],
+      }),
+    },
+  ];
+  const invented = await send(lead, 'POST', path);
+  expect(invented.body.data.advice).toMatchObject({
+    placement: 'new',
+    target: null,
+    section: null,
+    title: '导入卡住怎么办',
+    visibility: 'public',
+  });
+
+  // Filled, it is asked about no more.
+  await send(lead, 'POST', `/supportKnowledgeGaps/${gap.id}/resolve`);
+  const filled = await send(lead, 'POST', path);
+  expect(filled.status).toBe(400);
+  expect(filled.body.error.reason).toBe('KNOWLEDGE_GAP_RESOLVED');
+});
+
 test('drafts need the ticket in hand and the agents on', async ({
   testApp,
 }) => {

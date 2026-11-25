@@ -941,6 +941,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'navigation.knowledgeGaps', icon: CircleHelp },
         componentLoader: () =>
           import('./pages/support/knowledge-gaps/index.js'),
+        children: [
+          {
+            // One gap and the advice on filling it, in a drawer over the list. The API checks who may read and ask.
+            name: 'knowledgeGap',
+            path: ':gapId',
+            authz: 'skip',
+            breadcrumb: { title: 'knowledgeGaps.adviceTitle' },
+            componentLoader: () =>
+              import('./pages/support/knowledge-gaps/advice.js'),
+          },
+        ],
       },
       {
         // Other websites whose pages the Public space keeps as articles. Under the knowledge base's page grant, as the

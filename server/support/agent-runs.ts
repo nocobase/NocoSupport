@@ -30,6 +30,8 @@ export const AGENT_CAPABILITIES = [
   'translateReply',
   'translateAck',
   'investigation',
+  // Where a knowledge gap belongs and what to write, asked for on the Knowledge gaps page (`adviseGap`).
+  'gapAdvice',
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 

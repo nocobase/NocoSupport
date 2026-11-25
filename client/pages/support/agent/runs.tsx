@@ -35,7 +35,8 @@ export interface AgentRun {
     | 'translate'
     | 'translateReply'
     | 'translateAck'
-    | 'investigation';
+    | 'investigation'
+    | 'gapAdvice';
   readonly status: Status;
   readonly ticket: {
     readonly id: string;

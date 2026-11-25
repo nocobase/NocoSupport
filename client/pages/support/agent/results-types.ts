@@ -68,7 +68,8 @@ export const RESULT_RUNS: Readonly<
   similar: ['grouping', 'groupBrief'],
   investigation: ['investigation'],
   nextStep: ['nextStep', 'summary'],
-  draft: ['draft'],
+  // With the advice on filling what a draft could not answer.
+  draft: ['draft', 'gapAdvice'],
   translate: ['translate', 'translateReply', 'translateAck'],
   customerAgent: ['reply'],
   review: ['review'],
@@ -84,6 +85,7 @@ export const RUN_SKILL: Readonly<Record<string, string>> = {
   nextStep: 'ticket-brief',
   summary: 'ticket-summary',
   draft: 'reply-draft',
+  gapAdvice: 'knowledge-gap-advice',
   translate: 'message-translation',
   translateReply: 'reply-translation',
   translateAck: 'message-translation',

@@ -38,6 +38,7 @@ export const SHIPPED_SKILLS = [
   'reply-translation',
   'ticket-investigation',
   'customer-voice',
+  'knowledge-gap-advice',
 ] as const;
 export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 

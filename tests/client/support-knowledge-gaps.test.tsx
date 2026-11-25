@@ -1,0 +1,118 @@
+import { realtimeClientToken } from '@nocobase/app-client';
+import type { ApiCall } from '@nocobase/app-testing/client';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import KnowledgeGapDrawer from '../../client/pages/support/knowledge-gaps/advice.js';
+import KnowledgeGapsPage from '../../client/pages/support/knowledge-gaps/index.js';
+import { renderSupport, type Grants } from '../helpers/support-client.js';
+
+afterEach(cleanup);
+
+const manager: Grants = { 'kb:kb.knowledge': ['read.all', 'edit.all'] };
+const reader: Grants = { 'kb:kb.knowledge': ['read.all'] };
+const copy = enUS.knowledgeGaps;
+
+const ticket = { id: 't-1', number: 53, title: 'Import stuck at 60%' };
+const advice = {
+  placement: 'existing',
+  target: { docId: 'd-1', title: 'Importing history', scope: 'help' },
+  section: 'Steps',
+  title: null,
+  visibility: null,
+  reason: 'It covers importing but not an import that stops.',
+  outline: ['What to check first', 'How to resume'],
+  content: null,
+  unknowns: ['Is it always a large attachment?'],
+};
+const gap = (withAdvice: boolean) => ({
+  id: 'g-1',
+  question: 'What to do when an import stops at 60%',
+  status: 'open',
+  ticket,
+  createdAt: '2026-11-25T02:00:00.000Z',
+  advice: withAdvice ? advice : null,
+  advisedAt: withAdvice ? '2026-11-26T02:00:00.000Z' : null,
+});
+
+function page(grants: Grants, route: string, advised: boolean) {
+  const api = vi.fn((call: ApiCall) => {
+    if (call.method === 'GET' && call.path === 'supportKnowledgeGaps')
+      return { data: [gap(advised)], meta: { total: 1 } };
+    if (call.method === 'GET' && call.path === 'supportKnowledgeGaps/g-1')
+      return { data: gap(advised) };
+    if (
+      call.method === 'POST' &&
+      call.path === 'supportKnowledgeGaps/g-1/advice'
+    )
+      return { data: gap(true) };
+    throw new Error(`Unexpected ${call.method} ${call.path}`);
+  });
+  renderSupport(
+    <Routes>
+      <Route path='/knowledge-gaps' element={<KnowledgeGapsPage />}>
+        <Route path=':gapId' element={<KnowledgeGapDrawer />} />
+      </Route>
+    </Routes>,
+    {
+      route,
+      grants,
+      api,
+      services: (app) => {
+        const realtime = app.container.resolve(realtimeClientToken);
+        vi.spyOn(realtime, 'watch').mockReturnValue({
+          close: vi.fn(),
+        } as never);
+        vi.spyOn(realtime, 'subscribe').mockReturnValue(vi.fn());
+        vi.spyOn(realtime, 'onOpen').mockReturnValue(vi.fn());
+      },
+    },
+  );
+  return api;
+}
+
+const advised = (api: ReturnType<typeof page>) =>
+  api.mock.calls.filter(
+    ([call]) => call.method === 'POST' && call.path.endsWith('/advice'),
+  );
+
+it('says in the list where each gap belongs, once asked, and opens the gap from its question', async () => {
+  page(manager, '/knowledge-gaps', true);
+  const question = await screen.findByRole('link', {
+    name: 'What to do when an import stops at 60%',
+  });
+  expect(
+    screen.getByText(
+      copy.placements.existing.replace('{{title}}', 'Importing history'),
+    ),
+  ).toBeInTheDocument();
+  await userEvent.click(question);
+  const drawer = await screen.findByRole('dialog');
+  expect(within(drawer).getByText('What to check first')).toBeInTheDocument();
+  expect(within(drawer).getByText(copy.noContent)).toBeInTheDocument();
+  expect(
+    within(drawer).getByText('Is it always a large attachment?'),
+  ).toBeInTheDocument();
+  // The way to the article, in the drawer's footer.
+  expect(screen.getByText(copy.openArticle).closest('a')).toHaveAttribute(
+    'href',
+    '/knowledge?space=help&doc=d-1',
+  );
+});
+
+it('asks for advice when a gap without any opens for someone who may edit the knowledge base, and not for a reader', async () => {
+  const api = page(manager, '/knowledge-gaps/g-1', false);
+  const drawer = await screen.findByRole('dialog');
+  await waitFor(() => expect(advised(api)).toHaveLength(1));
+  expect(
+    await within(drawer).findByText('What to check first'),
+  ).toBeInTheDocument();
+  cleanup();
+
+  const read = page(reader, '/knowledge-gaps/g-1', false);
+  expect(await screen.findByText(copy.noAdvice)).toBeInTheDocument();
+  expect(advised(read)).toHaveLength(0);
+});

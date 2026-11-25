@@ -28,8 +28,13 @@ import {
 import type { SupportAgentService } from '../../providers/support-agents/service.js';
 import {
   agentRunResult,
+  GapAdviceFailed,
   ReplyTranslationFailed,
 } from '../../providers/support-agents/service.js';
+import {
+  type GapAdvice,
+  GapAdviceSchema,
+} from '../../providers/support-agents/gap-advice.js';
 import { foundCustomerLanguage } from '../../providers/support-agents/translate.js';
 import { MAILBOX_SETTINGS } from '../../providers/support-mail/contracts.js';
 import { ACK_LANGUAGES, AckTexts } from '../../support/acknowledgements.js';
@@ -4121,8 +4126,29 @@ export function agentRunRoutes(
         .object({ id: z.string(), number: z.number(), title: z.string() })
         .nullable(),
       createdAt: z.iso.datetime(),
+      advice: GapAdviceSchema.nullable(),
+      advisedAt: z.iso.datetime().nullable(),
     })
     .meta({ ref: 'SupportKnowledgeGap' });
+  // A gap as the list and its drawer show it, with the advice kept on it when someone has asked for one.
+  const gapOf = (
+    row: Record<string, unknown>,
+    ticket: Record<string, unknown> | undefined,
+  ) => ({
+    id: str(row.id),
+    question: str(row.question),
+    status: str(row.status) === 'resolved' ? 'resolved' : 'open',
+    ticket: ticket
+      ? {
+          id: str(ticket.id),
+          number: Number(ticket.number),
+          title: str(ticket.title),
+        }
+      : null,
+    createdAt: toDate(row.createdAt)!.toISOString(),
+    advice: parseJson<GapAdvice>(row.advice) ?? null,
+    advisedAt: toDate(row.advisedAt)?.toISOString() ?? null,
+  });
   const knowledgeCan =
     (level: 'read' | 'edit'): MiddlewareHandler<SupportEnv> =>
     async (c, next) => {
@@ -4168,24 +4194,99 @@ export function agentRunRoutes(
         rows.map((row) => str(row.ticketId)),
       );
       return c.json({
-        data: rows.map((row) => {
-          const ticket = tickets.get(str(row.ticketId));
-          return {
-            id: str(row.id),
-            question: str(row.question),
-            status: 'open' as const,
-            ticket: ticket
-              ? {
-                  id: str(ticket.id),
-                  number: Number(ticket.number),
-                  title: str(ticket.title),
-                }
-              : null,
-            createdAt: toDate(row.createdAt)!.toISOString(),
-          };
-        }),
+        data: rows.map((row) => gapOf(row, tickets.get(str(row.ticketId)))),
         meta: { total, page, pageSize },
       });
+    },
+  );
+
+  const readGap = async (gapId: string) => {
+    const row = await root()
+      .repository('supportKnowledgeGaps')
+      .findOne({ filter: { id: gapId } });
+    if (!row)
+      throw new ApiError({
+        status: 'NOT_FOUND',
+        reason: 'KNOWLEDGE_GAP_NOT_FOUND',
+        domain: SUPPORT_DOMAIN,
+        message: 'There is no such knowledge gap.',
+      });
+    const tickets = await byIds(
+      root(),
+      'tickets',
+      ['id', 'number', 'title'],
+      [str(row.ticketId)],
+    );
+    return gapOf(row, tickets.get(str(row.ticketId)));
+  };
+
+  routes.get(
+    '/supportKnowledgeGaps/:gapId',
+    authenticate,
+    authorization,
+    knowledgeCan('read'),
+    describeRoute({
+      tags,
+      summary: 'Read a knowledge gap',
+      operationId: 'getSupportKnowledgeGap',
+      description:
+        'With the advice on filling it, when someone has asked for one. Requires `kb.knowledge` `read.all`.',
+      responses: {
+        '200': dataResponse(KnowledgeGap),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ gapId: Id })),
+    async (c) => c.json({ data: await readGap(c.req.valid('param').gapId) }),
+  );
+
+  routes.post(
+    '/supportKnowledgeGaps/:gapId/advice',
+    authenticate,
+    authorization,
+    knowledgeCan('edit'),
+    describeRoute({
+      tags,
+      summary: 'Ask where a knowledge gap belongs and what to write',
+      operationId: 'adviseSupportKnowledgeGap',
+      description:
+        'Searches the knowledge base as the caller, asks the model once to choose an article, an external page or a new article, and keeps the advice on the gap, replacing any earlier one. Text to paste is given only when the ticket establishes the answer. Requires `kb.knowledge` `edit.all`; the agents must be on with a model chosen (`FAILED_PRECONDITION`, `AGENT_OFF` or `AGENT_MODEL_REQUIRED`). A gap already filled is `FAILED_PRECONDITION` `KNOWLEDGE_GAP_RESOLVED`.',
+      responses: {
+        '200': dataResponse(KnowledgeGap),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ gapId: Id })),
+    async (c) => {
+      const { gapId } = c.req.valid('param');
+      const gap = await readGap(gapId);
+      if (gap.status !== 'open')
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'KNOWLEDGE_GAP_RESOLVED',
+          domain: SUPPORT_DOMAIN,
+          message: 'This knowledge gap is already filled.',
+        });
+      try {
+        await service().adviseGap({ gapId, authorizedById: userIdOf(c) });
+      } catch (error) {
+        if (!(error instanceof GapAdviceFailed)) throw error;
+        if (error.code === 'agentDisabled' || error.code === 'config')
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason:
+              error.code === 'config' ? 'AGENT_MODEL_REQUIRED' : 'AGENT_OFF',
+            domain: SUPPORT_DOMAIN,
+            message: 'The agents are not available.',
+          });
+        throw new ApiError({
+          status: 'UNAVAILABLE',
+          reason: 'GAP_ADVICE_FAILED',
+          domain: SUPPORT_DOMAIN,
+          message: 'No advice could be had; asking again may do.',
+        });
+      }
+      return c.json({ data: await readGap(gapId) });
     },
   );
 

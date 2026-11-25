@@ -12,7 +12,8 @@ export const CAPABILITY_FACTS = {
   },
   nextStep: { skills: ['ticket-brief'], mode: 'call' },
   // Asked for by a colleague on a ticket, and only then; it works whenever the agent is on.
-  draft: { skills: ['reply-draft'], mode: 'run' },
+  // The second suggests how to fill what a draft could not answer, asked for on the Knowledge gaps page.
+  draft: { skills: ['reply-draft', 'knowledge-gap-advice'], mode: 'run' },
   investigation: { skills: ['ticket-investigation'], mode: 'run' },
   // The second writes what a group's tickets share again when one joins or leaves it.
   grouping: { skills: ['ticket-grouping', 'group-brief'], mode: 'call' },
