@@ -65,6 +65,8 @@ import {
 } from '#components/ui/tooltip';
 import { cn } from 'cn';
 import { useListData } from '#hooks/use-list-data';
+import { useMediaQuery } from '#hooks/use-media-query';
+import { useTitleAway } from '#hooks/use-title-away';
 
 import { ApprovalStatusMark } from '../../badges.js';
 import { SIDE_CARD_ACTION, SideCard } from '../../tasks/side-card.js';
@@ -73,6 +75,7 @@ import {
   COLUMNS,
   COLUMNS_IN_DRAWER,
   COMPOSER_FOOT,
+  COMPOSER_FOOT_PINNED,
   CONVERSATION,
   CONVERSATION_HEAD,
   MIDDLE,
@@ -107,6 +110,7 @@ import {
   WithdrawConfirm,
 } from './actions.js';
 import { ApprovalComposer } from './composer.js';
+import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import { ApprovalDescription } from './description.js';
 import { History, PersonValue, Result, Section } from './parts.js';
 import { ApprovalItemAndApprover } from './properties.js';
@@ -148,6 +152,17 @@ function ApprovalPageContent({
   const [gone, setGone] = useState(false);
   const notFound = gone || statusOf(request.error) === 404;
   const approval = notFound ? undefined : request.data?.data;
+  // On its own page below lg, as a ticket's: what it says or the side column, one at a time, by the Details button; on a
+  // phone a bar held at the top, with the title's first line once it has scrolled away. A drawer over a ticket keeps the
+  // two under each other.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [pane, setPane] = useState<'body' | 'details'>('body');
+  const headRef = useRef<HTMLDivElement>(null);
+  const titleAway = useTitleAway(
+    headRef,
+    phone && !nested && approval !== undefined,
+  );
   const lifecycle = useTicketLifecycle(APPROVAL_LIFECYCLE, approvalId);
 
   useEffect(() => {
@@ -685,12 +700,41 @@ function ApprovalPageContent({
     </>
   ) : undefined;
 
+  const paged = !nested && approval !== undefined;
+  const details = paged && pane === 'details';
+  const actions = (
+    <>
+      {headerActions}
+      {paged && !wide ? (
+        <DetailsToggle
+          shown={details}
+          onToggle={() =>
+            setPane((shown) => (shown === 'details' ? 'body' : 'details'))
+          }
+        />
+      ) : null}
+    </>
+  );
+  const phoneBar =
+    paged && phone && approval ? (
+      <RecordPhoneBar
+        back={<BackButton />}
+        lead={
+          <span className='shrink-0 tabular-nums'>
+            {format.number(approval.number)}
+          </span>
+        }
+        actions={actions}
+        title={format.itemName(approval.item)}
+        titleAway={titleAway}
+      />
+    ) : null;
   // One line, as a task's: back, its status as a mark, the number then the item, and what can be done with it.
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
       // closes instead.
-      back={nested ? undefined : <BackButton />}
+      back={nested || phoneBar ? undefined : <BackButton />}
       compact
       media={
         approval ? (
@@ -727,7 +771,7 @@ function ApprovalPageContent({
           )}
         </span>
       }
-      titleActions={headerActions}
+      titleActions={phoneBar ? undefined : actions}
     />
   );
 
@@ -741,25 +785,40 @@ function ApprovalPageContent({
         // Laid out as a task's page: the parts under a title that stays at the column's head, the side column the
         // page's height against its right edge.
         <div className={columnsClass}>
+          {phoneBar}
           <div className={MIDDLE}>
             <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
-              <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+              <div
+                ref={headRef}
+                className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}
+              >
                 {header}
               </div>
-              {body}
-              {/* As a task's page: the comment box at the history's foot. */}
-              <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>
-                <ApprovalComposer
-                  approval={approval}
-                  onPosted={(posted) => replaceData({ data: posted })}
-                  onRefresh={reloadApproval}
-                  onForbidden={reloadApproval}
-                  onNotFound={onNotFound}
-                />
+              {/* What it says and its comment box, which Details replaces below lg. */}
+              <div className={cn('contents', details && 'max-lg:hidden')}>
+                {body}
+                {/* As a task's page: the comment box at the history's foot. */}
+                <div
+                  className={cn(
+                    COMPOSER_FOOT,
+                    !nested && COMPOSER_FOOT_PINNED,
+                    MIDDLE_EDGES,
+                  )}
+                >
+                  <ApprovalComposer
+                    approval={approval}
+                    onPosted={(posted) => replaceData({ data: posted })}
+                    onRefresh={reloadApproval}
+                    onForbidden={reloadApproval}
+                    onNotFound={onNotFound}
+                  />
+                </div>
               </div>
             </div>
           </div>
-          <aside className={ASIDE}>{side}</aside>
+          <aside className={cn(ASIDE, paged && !details && 'max-lg:hidden')}>
+            {side}
+          </aside>
         </div>
       ) : nested ? (
         // The drawer's body leaves the padding to the page's columns from lg up: this takes it back.

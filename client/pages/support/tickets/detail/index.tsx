@@ -18,7 +18,6 @@ import {
   MergeIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
-  PanelRightIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SparklesIcon,
@@ -64,6 +63,7 @@ import {
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
+import { useTitleAway } from '#hooks/use-title-away';
 
 import {
   TICKET_APPROVALS_TITLE_ID,
@@ -112,6 +112,7 @@ import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusButton } from './status-field.js';
 import { TicketStepper } from './stepper.js';
+import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
@@ -219,7 +220,6 @@ function TicketPageContent({
   const phone = useMediaQuery('(max-width: 767px)');
   // On a phone, whether the title has scrolled up under the toolbar, which then shows its first line.
   const headRef = useRef<HTMLDivElement>(null);
-  const [titleAway, setTitleAway] = useState(false);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
@@ -381,27 +381,7 @@ function TicketPageContent({
     if (gone) notFoundRef.current?.focus();
   }, [gone]);
 
-  // The title counts as away once its whole box has gone up under the toolbar (the scroller's top less the toolbar's
-  // height), in whatever scrolls the page: the layout's `app-scroll`, or the layer a ticket opened over a list is.
-  const hasTicket = ticket !== undefined;
-  useEffect(() => {
-    if (!phone || !hasTicket || typeof IntersectionObserver !== 'function')
-      return;
-    const heading = headRef.current?.querySelector('h1');
-    if (!heading) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        const top = entry.rootBounds?.top ?? 0;
-        setTitleAway(
-          !entry.isIntersecting && entry.boundingClientRect.top < top,
-        );
-      },
-      { root: scrollerOf(heading), rootMargin: '-40px 0px 0px 0px' },
-    );
-    observer.observe(heading);
-    return () => observer.disconnect();
-  }, [phone, hasTicket]);
+  const titleAway = useTitleAway(headRef, phone && ticket !== undefined);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const onPosted = useCallback(
@@ -537,19 +517,12 @@ function TicketPageContent({
       {/* Below lg, where the side column does not stand beside the conversation: what it holds, in the conversation's
           place, and back again. */}
       {wide ? null : (
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          aria-pressed={pane === 'details'}
-          aria-label={t('tickets.detail.panes.details')}
-          title={t('tickets.detail.panes.details')}
-          className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
-          onClick={() =>
+        <DetailsToggle
+          shown={pane === 'details'}
+          onToggle={() =>
             setPane((shown) => (shown === 'details' ? 'timeline' : 'details'))
           }
-        >
-          <PanelRightIcon />
-        </Button>
+        />
       )}
       {/* What it holds, and it is not there when it would hold nothing. */}
       {/* Always there: anyone who can see the ticket can pass on its link. */}
@@ -712,34 +685,18 @@ function TicketPageContent({
       </div>
     ) : null;
 
-  // On a phone, at the top of the conversation and held there as it scrolls: the way back, through the list, the
-  // ticket's marks and its actions; once the title has scrolled away, its first line under them. A rule under it from
-  // edge to edge (the page container's padding taken back), pulled up against the header so its controls stand as far
-  // from the header's rule as from its own. `data-page-back` tells the staff header to leave out its own arrow back.
+  // On a phone, the top of the page, held there as it scrolls (`RecordPhoneBar`). The ticket's place in the list is left
+  // to assistive technology there: the marks take its room.
   const phoneBar =
     phone && ticket ? (
-      <div
-        data-page-back=''
-        // `min-w-0`: a grid item, which would otherwise widen the page's one column to all it holds.
-        className='sticky top-0 z-20 -mx-4 -mt-4 min-w-0 border-b bg-background px-4 sm:-mx-6 sm:-mt-6 sm:px-6'
-      >
-        <div className='flex h-10 min-w-0 items-center gap-1'>
-          <div className='-ml-2 flex shrink-0 items-center'>{backButton}</div>
-          {/* The ticket's place in the list is left to assistive technology here: the marks take its room. */}
-          <TicketStepper ticketId={ticket.id} position={false} />
-          <div className='ml-1 flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground'>
-            {marks}
-          </div>
-          <span className='flex shrink-0 items-center gap-1'>
-            {ticketActions}
-          </span>
-        </div>
-        {titleAway ? (
-          <p className='-mt-1 truncate pb-2 text-sm font-semibold' aria-hidden>
-            {ticket.title}
-          </p>
-        ) : null}
-      </div>
+      <RecordPhoneBar
+        back={backButton}
+        steps={<TicketStepper ticketId={ticket.id} position={false} />}
+        lead={marks}
+        actions={ticketActions}
+        title={ticket.title}
+        titleAway={titleAway}
+      />
     ) : null;
 
   const header = (
@@ -1117,13 +1074,4 @@ function TicketPageContent({
       ) : null}
     </>
   );
-}
-
-/** The nearest ancestor that scrolls up and down, or null for the window. */
-function scrollerOf(element: Element): Element | null {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const overflow = getComputedStyle(node).overflowY;
-    if (overflow === 'auto' || overflow === 'scroll') return node;
-  }
-  return null;
 }

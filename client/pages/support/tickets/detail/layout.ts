@@ -36,8 +36,8 @@ export const COMPOSER_FOOT = cn(
   'lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
 );
 // Below lg on a ticket's page: the composer's foot held at the bottom of the screen while the page scrolls, over the
-// same glass as at lg, reaching the screen's edges and clear of a phone's home indicator. Only the ticket's page: the
-// task's, the approval's and the portal's keep theirs at the history's end.
+// same glass as at lg, reaching the screen's edges and clear of a phone's home indicator. A ticket's, a task's and an
+// approval's own pages; the portal's, and a drawer, keep theirs at the history's end.
 export const COMPOSER_FOOT_PINNED = cn(
   'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6',
   'max-lg:before:pointer-events-none max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-top-8 max-lg:before:bottom-0 max-lg:before:-z-10',
