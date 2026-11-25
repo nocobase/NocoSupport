@@ -50,12 +50,16 @@ export function PendingMailRow({
     <li
       className={cn(
         RULED_ROW,
+        // On a phone a grid of two or three lines rather than each part on lines of its own: the mail with when it came
+        // at its right, then who wrote it with why it waits; the mailbox and the addresses stay for wider screens. The
+        // middle column lets the mail run past the reason's tag, up to the time alone.
+        'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-x-3 max-md:gap-y-1',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=pending-mail-link]:focus-visible]:ring-[3px] has-[[data-slot=pending-mail-link]:focus-visible]:ring-ring/50',
       )}
     >
       {/* The mail: its subject, and the start of what it says. */}
-      <div className='flex min-w-0 flex-col gap-0.5 md:flex-1'>
+      <div className='flex min-w-0 flex-col gap-0.5 max-md:col-span-2 max-md:col-start-1 max-md:row-start-1 md:flex-1'>
         {/* The paperclip after the subject, as mail lists show it. */}
         <div className='flex min-w-0 items-center gap-1.5'>
           {to ? (
@@ -88,7 +92,12 @@ export function PendingMailRow({
         ) : null}
       </div>
       {/* Who wrote it: their name over their address, or the address alone. */}
-      <div className={cn(SENDER_COLUMN, 'flex min-w-0 items-center')}>
+      <div
+        className={cn(
+          SENDER_COLUMN,
+          'flex min-w-0 items-center max-md:col-start-1 max-md:row-start-2',
+        )}
+      >
         <span className='sr-only'>{t('mail.from')}</span>
         <div className='flex min-w-0 flex-col'>
           <span className='truncate text-sm leading-snug' title={sender}>
@@ -96,7 +105,7 @@ export function PendingMailRow({
           </span>
           {named ? (
             <span
-              className='truncate text-xs text-muted-foreground'
+              className='truncate text-xs text-muted-foreground max-md:hidden'
               title={address}
             >
               {address}
@@ -105,7 +114,12 @@ export function PendingMailRow({
         </div>
       </div>
       {/* The support mailbox it came to: its name over its address, as the sender is shown. */}
-      <div className={cn(MAILBOX_COLUMN, 'flex min-w-0 items-center')}>
+      <div
+        className={cn(
+          MAILBOX_COLUMN,
+          'flex min-w-0 items-center max-md:hidden',
+        )}
+      >
         <span className='sr-only'>{t('mail.supportMailbox')}</span>
         {mail.mailbox ? (
           <div className='flex min-w-0 flex-col'>
@@ -130,11 +144,16 @@ export function PendingMailRow({
         className={cn(
           ignored ? IGNORED_REASON_COLUMN : REASON_COLUMN,
           'min-w-0',
+          // A processed mail's ticket takes a line of its own; a reason's tag sits at the sender's right.
+          mail.state === 'processed'
+            ? 'max-md:col-span-3 max-md:row-start-3'
+            : 'max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end',
         )}
       >
         {/* Processed mail names the ticket it went into instead of why it waited. */}
         {mail.state === 'processed' ? (
-          <div className='flex min-w-0 flex-col gap-0.5'>
+          // On a phone the ticket and how the mail went in share one line.
+          <div className='flex min-w-0 flex-col gap-0.5 max-md:flex-row max-md:items-baseline max-md:gap-2'>
             {mail.ticket ? (
               // Its own way to the ticket, over the row's link to the mail.
               <Link
@@ -155,7 +174,7 @@ export function PendingMailRow({
             )}
             {/* How it went in: on its own, as a new ticket or into one, or by someone's hand. */}
             {mail.outcome ? (
-              <span className='truncate text-xs text-muted-foreground'>
+              <span className='truncate text-xs text-muted-foreground max-md:shrink-0'>
                 {mail.processedBy
                   ? t('mail.claimedBy', {
                       name: mail.processedBy.name || t('mail.someone'),
@@ -176,6 +195,7 @@ export function PendingMailRow({
         className={cn(
           RECEIVED_COLUMN,
           'flex items-center text-xs whitespace-nowrap text-muted-foreground',
+          'max-md:col-start-3 max-md:row-start-1 max-md:h-5 max-md:self-start max-md:justify-self-end',
         )}
       >
         <span>
@@ -192,6 +212,7 @@ export function PendingMailRow({
           className={cn(
             IGNORED_AT_COLUMN,
             'flex min-w-0 flex-col justify-center text-xs whitespace-nowrap text-muted-foreground',
+            'max-md:col-span-3 max-md:row-start-3 max-md:flex-row max-md:justify-start max-md:gap-1.5',
           )}
         >
           {mail.ignoredAt ? (

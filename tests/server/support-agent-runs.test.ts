@@ -2057,7 +2057,7 @@ test('what the model hands over drafts nothing, and from then on a customer’s 
         reply: '已为您退款。',
         answerable: false,
         citations: [],
-        gap: null,
+        gap: '多扣的续费怎么申请退回',
         handoff: { reason: 'sensitive', note: '客户要求退还多扣的续费。' },
       }),
     },
@@ -2073,6 +2073,18 @@ test('what the model hands over drafts nothing, and from then on a customer’s 
     await send(agent, 'GET', `/tickets/${ticketId}/agentDrafts/${handed.runId}`)
   ).body.data;
   expect(run.draft.text).toBe('');
+  // What the help center should have answered is noted though nothing was drafted.
+  expect(
+    await app.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.selectFrom('supportKnowledgeGaps')
+      .select(['question', 'status', 'runId'])
+      .where('ticketId', '=', ticketId)
+      .execute(),
+  ).toEqual([
+    { question: '多扣的续费怎么申请退回', status: 'open', runId: handed.runId },
+  ]);
 
   // Handed over, the conversation is a person's: the customer agent prepares no more replies on it. Two messages in
   // a row make one draft, which reads the last, written as a colleague's draft is.

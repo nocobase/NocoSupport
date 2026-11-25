@@ -37,6 +37,7 @@ import { TEAM_LANGUAGES, useLanguageName } from '../languages.js';
 import { ConfirmSwitch } from '../confirm-switch.js';
 import { LoadError } from '../load-error.js';
 import { twoColumnFields, settingsPage } from '../settings-layout.js';
+import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import {
   CapabilityFacts,
   CapabilityIcon,
@@ -672,10 +673,21 @@ function Form({
                     if (level) setCustomerAgent(level);
                   }}
                 >
-                  <SelectTrigger id='agent-customer' className='w-40 shrink-0'>
+                  {/* As wide as the level chosen, whose brackets say what it does: a fixed width cut them off. The
+                      row wraps, so a long one goes under the name on a narrow card. */}
+                  <SelectTrigger
+                    id='agent-customer'
+                    className='w-auto max-w-full shrink-0'
+                  >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  {/* As wide as its longest level, which says in brackets what the level does: at the trigger's width
+                      those were cut off. It hangs from the trigger's right edge, where the card ends. */}
+                  <SelectContent
+                    className={SELECT_CONTENT}
+                    align='end'
+                    alignItemWithTrigger={false}
+                  >
                     <SelectGroup>
                       {CUSTOMER_LEVELS.map((level) => (
                         <SelectItem

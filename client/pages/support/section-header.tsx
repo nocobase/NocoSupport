@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { PageHeader } from '#components/page-header';
-import { tabLinkClassName } from '#components/tab-link';
+import { TAB_ROW_NAV, tabLinkClassName } from '#components/tab-link';
 import { cn } from 'cn';
 
 export interface SectionTab {
@@ -36,10 +36,10 @@ export function SectionHeader({
   readonly description?: ReactNode;
 }): ReactElement {
   return (
-    <div className='flex flex-col gap-1 sm:gap-2'>
+    <div className='flex flex-col gap-1 @container sm:gap-2'>
       <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
         <PageHeader title={title} />
-        <nav aria-label={title} className='flex flex-wrap gap-1'>
+        <nav aria-label={title} className={TAB_ROW_NAV}>
           {tabs.map(({ key, to, icon: Icon, iconClassName, label, count }) => (
             <Link
               key={key}

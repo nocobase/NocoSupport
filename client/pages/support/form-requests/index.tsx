@@ -15,7 +15,7 @@ import { AppliedFiltersBar, FilterMenu } from '#components/filter-menu';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Spinner } from '#components/ui/spinner';
-import { tabLinkClassName } from '#components/tab-link';
+import { TAB_ROW_NAV, tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useUrlSearch } from '#hooks/use-url-search';
 import { cn } from 'cn';
@@ -265,47 +265,48 @@ export default function FormRequestsPage(): ReactElement {
         {/* As the mail page's: the views right after the title, each with its mark and how many it holds, the tools at
             the far end, wrapping as they must on a narrow screen; no description under it. Links, in the address, so a
             request opened from one returns to it. */}
-        <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
-          <PageHeader title={t('formRequests.title')} />
-          <nav
-            aria-label={t('formRequests.view')}
-            className='flex flex-wrap gap-1'
-          >
-            {VIEWS.map((tab) => {
-              const Icon = VIEW_ICONS[tab];
-              return (
-                <Link
-                  key={tab}
-                  aria-current={view === tab ? 'page' : undefined}
-                  className={tabLinkClassName('default', 'gap-2')}
-                  replace
-                  to={{ search: viewSearch(tab) }}
-                  onClick={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
-                >
-                  <Icon
-                    aria-hidden='true'
-                    className={cn('size-4 shrink-0', VIEW_COLORS[tab])}
-                  />
-                  {t(`formRequests.views.${tab}`)}
-                  {viewCounts[tab] !== undefined ? (
-                    <span className='font-normal text-muted-foreground tabular-nums'>
-                      {viewCounts[tab]}
-                    </span>
-                  ) : null}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className='ml-auto flex flex-wrap items-center gap-1'>
-            {request.loading && request.data ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null}
-            <FilterMenu
-              dimensions={[]}
-              keyword={filterKeyword}
-              onClear={() => clearSearch()}
-            />
-            <ChannelSettingsLink settings='support.webForm' />
+        <div className='@container'>
+          <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
+            <PageHeader title={t('formRequests.title')} />
+            <nav aria-label={t('formRequests.view')} className={TAB_ROW_NAV}>
+              {VIEWS.map((tab) => {
+                const Icon = VIEW_ICONS[tab];
+                return (
+                  <Link
+                    key={tab}
+                    aria-current={view === tab ? 'page' : undefined}
+                    className={tabLinkClassName('default', 'gap-2')}
+                    replace
+                    to={{ search: viewSearch(tab) }}
+                    onClick={() =>
+                      setPagination((p) => ({ ...p, pageIndex: 0 }))
+                    }
+                  >
+                    <Icon
+                      aria-hidden='true'
+                      className={cn('size-4 shrink-0', VIEW_COLORS[tab])}
+                    />
+                    {t(`formRequests.views.${tab}`)}
+                    {viewCounts[tab] !== undefined ? (
+                      <span className='font-normal text-muted-foreground tabular-nums'>
+                        {viewCounts[tab]}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className='ml-auto flex flex-wrap items-center gap-1'>
+              {request.loading && request.data ? (
+                <Spinner className='text-muted-foreground' />
+              ) : null}
+              <FilterMenu
+                dimensions={[]}
+                keyword={filterKeyword}
+                onClear={() => clearSearch()}
+              />
+              <ChannelSettingsLink settings='support.webForm' />
+            </div>
           </div>
         </div>
         <div className='flex flex-col gap-4'>
@@ -335,6 +336,42 @@ export default function FormRequestsPage(): ReactElement {
               onClearFilters={() => clearSearch()}
               // The page's own list, ruled as the mail list and a channel's groups are.
               variant='ruled'
+              // On a phone each request is a card: who wrote and when over what they asked, and in the processed view
+              // the ticket made of it, rather than a table wider than the screen.
+              renderCard={(row) => {
+                const item = row.original;
+                return (
+                  <Link
+                    to={{ pathname: item.id, search: location.search }}
+                    className='flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover'
+                  >
+                    <span className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
+                      <span className='min-w-0 truncate'>
+                        {item.company
+                          ? `${item.name} · ${item.company}`
+                          : item.name}
+                      </span>
+                      <span className='ml-auto shrink-0'>
+                        {when(item.createdAt)}
+                      </span>
+                    </span>
+                    <span className='truncate font-medium'>{item.title}</span>
+                    {item.preview ? (
+                      <span className='truncate text-xs text-muted-foreground'>
+                        {item.preview}
+                      </span>
+                    ) : null}
+                    {view === 'converted' && item.ticket ? (
+                      <span className='truncate text-xs'>
+                        <span className='text-muted-foreground tabular-nums'>
+                          #{item.ticket.number}
+                        </span>{' '}
+                        {item.ticket.title}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              }}
             />
           )}
         </div>

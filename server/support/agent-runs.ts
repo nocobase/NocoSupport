@@ -708,6 +708,20 @@ export async function writeCustomerReplyOutcome(
   now: Date,
 ): Promise<void> {
   if (mode === 'test') return;
+  // What the help center should have answered is noted whether it drafted or handed over: a handover because the
+  // knowledge base does not say is where a gap is most often found, and it was lost while only a draft noted one.
+  if (!result.answerable && result.gap)
+    await connection.query
+      .insertInto('supportKnowledgeGaps')
+      .values({
+        id: sortableId(),
+        ticketId: run.ticketId,
+        runId: run.id,
+        question: result.gap,
+        status: 'open',
+        createdAt: now,
+      })
+      .execute();
   if (result.handoff) {
     // What it sent last did not settle it: that counts against sending.
     await connection.query
@@ -781,18 +795,6 @@ export async function writeCustomerReplyOutcome(
         value: run.id,
         reason: '',
         status: 'pending' satisfies SuggestionStatus,
-        createdAt: now,
-      })
-      .execute();
-  if (!result.answerable && result.gap)
-    await connection.query
-      .insertInto('supportKnowledgeGaps')
-      .values({
-        id: sortableId(),
-        ticketId: run.ticketId,
-        runId: run.id,
-        question: result.gap,
-        status: 'open',
         createdAt: now,
       })
       .execute();

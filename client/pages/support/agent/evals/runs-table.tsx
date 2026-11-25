@@ -48,7 +48,8 @@ export function EvalRunsTable({
   return (
     <Table>
       {/* Where an evaluation ran is the tooltip of when it started and in its details, not a column: the page
-          keeps to the settings pages' width, which these columns fill. Of the two rates only the one that
+          keeps to the settings pages' width, which these columns fill. On a phone only when, the result and the rate
+          show; the rest is in the run's details. Of the two rates only the one that
           decides the result is a column; the single-attempt rate, read to see why, is in the details. */}
       <TableHeader>
         <TableRow>
@@ -61,7 +62,7 @@ export function EvalRunsTable({
               })}
             />
           </TableHead>
-          <TableHead className='text-right'>
+          <TableHead className='text-right max-md:hidden'>
             {t('agentEvals.attemptsHead')}
           </TableHead>
           <TableHead className='text-right'>
@@ -70,9 +71,15 @@ export function EvalRunsTable({
               hint={t('agentEvals.passAllHint', { minPass: latest?.minPass })}
             />
           </TableHead>
-          <TableHead>{t('agentEvals.model')}</TableHead>
-          <TableHead>{t('agentEvals.skill')}</TableHead>
-          <TableHead>{t('agentEvals.evalSetHash')}</TableHead>
+          <TableHead className='max-md:hidden'>
+            {t('agentEvals.model')}
+          </TableHead>
+          <TableHead className='max-md:hidden'>
+            {t('agentEvals.skill')}
+          </TableHead>
+          <TableHead className='max-md:hidden'>
+            {t('agentEvals.evalSetHash')}
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -108,18 +115,21 @@ export function EvalRunsTable({
                 </span>
               ) : null}
             </TableCell>
-            <TableCell className='text-right text-muted-foreground tabular-nums'>
+            <TableCell className='text-right text-muted-foreground tabular-nums max-md:hidden'>
               {run.runs}
             </TableCell>
             <TableCell className='text-right font-medium tabular-nums'>
               {rates.rate(run.passAll)}
             </TableCell>
-            <TableCell className='font-mono text-xs'>
+            <TableCell className='font-mono text-xs max-md:hidden'>
               {run.model ?? t('agentEvals.noModel')}
             </TableCell>
             {/* Every row's skill version and set hash alike, as tags: which are the current ones is said once, in the
                 set's facts above, not again in colour on every row. */}
-            <TableCell title={skillVersion(run.skillVersion)}>
+            <TableCell
+              className='max-md:hidden'
+              title={skillVersion(run.skillVersion)}
+            >
               {run.skillVersion ? (
                 <span className={IDENTIFIER_TAG}>
                   {version(run.skillVersion)}
@@ -128,7 +138,10 @@ export function EvalRunsTable({
                 version(run.skillVersion)
               )}
             </TableCell>
-            <TableCell title={run.evalSetHash ?? undefined}>
+            <TableCell
+              className='max-md:hidden'
+              title={run.evalSetHash ?? undefined}
+            >
               {run.evalSetHash ? (
                 <span className={IDENTIFIER_TAG}>
                   {run.evalSetHash.slice(0, 12)}

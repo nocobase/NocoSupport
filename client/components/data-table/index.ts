@@ -3,6 +3,7 @@ export {
   type DataTableCardParts,
   type DataTableProps,
 } from './data-table.js';
+export { ColumnsCard } from './columns-card.js';
 export { DataTableFilter, type DataTableFilterProps } from './filters.js';
 export {
   DataTablePagination,

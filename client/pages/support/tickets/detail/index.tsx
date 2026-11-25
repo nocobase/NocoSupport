@@ -381,7 +381,7 @@ function TicketPageContent({
     if (gone) notFoundRef.current?.focus();
   }, [gone]);
 
-  const titleAway = useTitleAway(headRef, phone && ticket !== undefined);
+  const titleAway = useTitleAway(headRef, !wide && ticket !== undefined);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const onPosted = useCallback(
@@ -675,7 +675,17 @@ function TicketPageContent({
           queue && 'xl:-ml-6 xl:pl-6',
         )}
       >
-        {backButton}
+        {/* The arrow's glyph, not its button, in line with the title below; then, where the list is not beside the
+            ticket, its previous and next tickets, as below lg. */}
+        <span
+          className={cn(
+            '-ml-2 flex shrink-0 items-center gap-1',
+            queue && 'xl:hidden',
+          )}
+        >
+          <BackButton />
+          <TicketStepper ticketId={ticket.id} />
+        </span>
         <div className='flex h-8 min-w-0 items-center gap-2 text-sm text-muted-foreground'>
           {marks}
         </div>
@@ -685,13 +695,13 @@ function TicketPageContent({
       </div>
     ) : null;
 
-  // On a phone, the top of the page, held there as it scrolls (`RecordPhoneBar`). The ticket's place in the list is left
-  // to assistive technology there: the marks take its room.
+  // Below lg, the top of the page, held there as it scrolls (`RecordPhoneBar`). On a phone the ticket's place in the
+  // list is left to assistive technology: the marks take its room.
   const phoneBar =
-    phone && ticket ? (
+    !wide && ticket ? (
       <RecordPhoneBar
         back={backButton}
-        steps={<TicketStepper ticketId={ticket.id} position={false} />}
+        steps={<TicketStepper ticketId={ticket.id} position={!phone} />}
         lead={marks}
         actions={ticketActions}
         title={ticket.title}
@@ -703,7 +713,7 @@ function TicketPageContent({
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
       // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
-      back={wide || (phone && ticket) ? undefined : backButton}
+      back={wide || ticket ? undefined : backButton}
       compact
       description={
         ticket && translatedTitle ? (
@@ -731,7 +741,7 @@ function TicketPageContent({
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
       // SLA alone beside them, as the ticket's status and priority are at the top of its side column. From lg up they
       // stand in the bar across the page instead.
-      overline={wide || phone ? undefined : marks}
+      overline={wide || ticket ? undefined : marks}
       title={
         ticket ? (
           // Edited in place, as a task's title is: a double-click, or the pencil after it.
@@ -766,7 +776,7 @@ function TicketPageContent({
       }
       // Beside the title, as on a company's page: the status, showing the customer's words alone, and the ticket's own
       // menu. On a phone they stand in the toolbar instead, after the way through the list.
-      titleActions={wide || phone ? undefined : ticketActions}
+      titleActions={wide || ticket ? undefined : ticketActions}
     />
   );
 

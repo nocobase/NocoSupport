@@ -240,16 +240,15 @@ function TaskPageContent({
   }, [gone]);
 
   const endRef = useRef<HTMLDivElement>(null);
-  // On its own page below lg, as a ticket's: the history or the side column, one at a time, by the Details button; on a
-  // phone a bar held at the top, with the title's first line once it has scrolled away. A drawer over a ticket keeps the
+  // On its own page below lg, as a ticket's: the history or the side column, one at a time, by the Details button, and
+  // a bar held at the top, with the title's first line once it has scrolled away. A drawer over a ticket keeps the
   // two under each other.
   const wide = useMediaQuery('(min-width: 1024px)');
-  const phone = useMediaQuery('(max-width: 767px)');
   const [pane, setPane] = useState<'history' | 'details'>('history');
   const headRef = useRef<HTMLDivElement>(null);
   const titleAway = useTitleAway(
     headRef,
-    phone && !nested && task !== undefined,
+    !wide && !nested && task !== undefined,
   );
   const onPosted = useCallback(
     (entries: readonly TaskEntry[], saved: TaskDetail) => {
@@ -655,7 +654,7 @@ function TaskPageContent({
     </>
   );
   const phoneBar =
-    paged && phone && task ? (
+    paged && !wide && task ? (
       <RecordPhoneBar
         back={<BackButton />}
         lead={
@@ -671,7 +670,7 @@ function TaskPageContent({
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
-      // closes instead, and on a phone the bar at the top holds it, with the actions.
+      // closes instead, and below lg the bar at the top holds it, with the actions.
       back={nested || phoneBar ? undefined : <BackButton />}
       compact
       media={headerMark}

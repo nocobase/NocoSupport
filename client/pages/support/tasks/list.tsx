@@ -45,7 +45,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
-import { tabLinkClassName } from '#components/tab-link';
+import { TAB_ROW_NAV, tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import {
@@ -589,7 +589,7 @@ function TaskList({
 
   return (
     <PageContainer>
-      <div className='flex flex-col'>
+      <div className='flex flex-col @container'>
         {/* The tabs right after the title and the list's tools at the far end, wrapping as they must on a narrow screen. Its rule
             crosses the whole content area, undoing the page's padding. */}
         <div
@@ -600,10 +600,7 @@ function TaskList({
           )}
         >
           <PageHeader title={t('tasks.title')} />
-          <nav
-            aria-label={t('tasks.views.label')}
-            className='flex flex-wrap gap-1'
-          >
+          <nav aria-label={t('tasks.views.label')} className={TAB_ROW_NAV}>
             {tabs.map(({ tab, total }) => {
               const target = tabTarget(tab);
               const current = tab === shownTab;

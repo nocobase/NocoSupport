@@ -55,7 +55,7 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 import { Spinner } from '#components/ui/spinner';
-import { tabLinkClassName } from '#components/tab-link';
+import { TAB_ROW_NAV, tabLinkClassName } from '#components/tab-link';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import {
@@ -514,7 +514,7 @@ function ApprovalList({
 
   return (
     <PageContainer>
-      <div className='flex flex-col'>
+      <div className='flex flex-col @container'>
         {/* As the tasks list: the tabs right after the title and the list's tools at the far end, wrapping as they must
             on a narrow screen. Its rule crosses the whole content area, undoing the page's padding. */}
         <div
@@ -528,7 +528,7 @@ function ApprovalList({
           {views.length > 1 ? (
             <nav
               aria-label={t('approvals.views.label')}
-              className='flex flex-wrap gap-1'
+              className={TAB_ROW_NAV}
             >
               {views.map((tab) => {
                 const Icon = VIEW_ICONS[tab];

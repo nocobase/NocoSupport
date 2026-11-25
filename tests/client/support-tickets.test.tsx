@@ -319,6 +319,15 @@ function Pages() {
 let keys: { readonly path: string; readonly key: string | null }[] = [];
 const servicesAsked = (): boolean =>
   api.mock.calls.some(([call]) => call.path === 'tickets/t-1/serviceOptions');
+/**
+ * The bar at the top of a ticket's page, which holds its number, channel and SLA tag: in these tests, as below lg, where
+ * the bar is held at the top of the page. Called with the heading once it shows, so the ticket has loaded.
+ */
+function barOf(heading: HTMLElement): HTMLElement {
+  void heading;
+  return document.querySelector<HTMLElement>('[data-slot="record-bar"]')!;
+}
+
 function render(route: string, grants: Grants = handler) {
   return renderSupport(<Pages />, {
     route,
@@ -2242,9 +2251,7 @@ describe('ticket page', () => {
       enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source]);
     const header = async () =>
       within(
-        (await screen.findByRole('heading', { name: summary.title })).closest(
-          'header',
-        )!,
+        barOf(await screen.findByRole('heading', { name: summary.title })),
       );
     const icon = async (name: string) =>
       (await header())
@@ -2280,9 +2287,7 @@ describe('ticket page', () => {
   it('marks the channel alone at a ticket’s top, naming a mail ticket’s mailbox on hover, and writes it out in the properties', async () => {
     const header = async () =>
       within(
-        (await screen.findByRole('heading', { name: summary.title })).closest(
-          'header',
-        )!,
+        barOf(await screen.findByRole('heading', { name: summary.title })),
       );
     const channel = (source: 'email' | 'form' | 'portal') =>
       enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source[source]);
@@ -2429,9 +2434,7 @@ describe('ticket page', () => {
       return render('/tickets/all/t-1');
     };
     const header = async () =>
-      (await screen.findByRole('heading', { name: summary.title })).closest(
-        'header',
-      )!;
+      barOf(await screen.findByRole('heading', { name: summary.title }));
 
     // The timer that comes due first, not the others.
     let view = await show('ok', {
@@ -2626,7 +2629,7 @@ describe('ticket page', () => {
       const heading = await screen.findByRole('heading', {
         name: summary.title,
       });
-      await userEvent.hover(within(heading.closest('header')!).getByText(tag));
+      await userEvent.hover(within(barOf(heading)).getByText(tag));
       const tip = await waitFor(() => {
         const found = document.querySelector<HTMLElement>(
           '[data-slot="tooltip-content"]',
@@ -3028,9 +3031,7 @@ describe('ticket page', () => {
       'u',
     );
     const heading = await screen.findByRole('heading', { name: summary.title });
-    await userEvent.hover(
-      await within(heading.closest('header')!).findByText(left),
-    );
+    await userEvent.hover(await within(barOf(heading)).findByText(left));
     const tooltip = () =>
       document.querySelector<HTMLElement>('[data-slot="tooltip-content"]')!;
     await waitFor(() => expect(tooltip()).toBeInTheDocument());
@@ -3051,9 +3052,7 @@ describe('ticket page', () => {
     expect(
       within(details).queryByText(enUS.services.kind.nextResponse),
     ).not.toBeInTheDocument();
-    await userEvent.unhover(
-      await within(heading.closest('header')!).findByText(left),
-    );
+    await userEvent.unhover(await within(barOf(heading)).findByText(left));
 
     const queue = await screen.findByRole('navigation', {
       name: enUS.tickets.title,
@@ -3101,9 +3100,7 @@ describe('ticket page', () => {
     });
     const header = async () =>
       within(
-        (await screen.findByRole('heading', { name: summary.title })).closest(
-          'header',
-        )!,
+        barOf(await screen.findByRole('heading', { name: summary.title })),
       );
     // Before its warning, and with none set: the minutes, as all being well.
     for (const warnMinutes of [6, null]) {
@@ -3168,9 +3165,7 @@ describe('ticket page', () => {
     await render('/tickets/all/t-1');
     expect(
       await within(
-        (await screen.findByRole('heading', { name: summary.title })).closest(
-          'header',
-        )!,
+        barOf(await screen.findByRole('heading', { name: summary.title })),
       ).findByText(enUS.tickets.sla.remaining.replace('{{duration}}', '30m')),
     ).toBeInTheDocument();
   });
