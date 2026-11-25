@@ -335,9 +335,11 @@ export function TicketChannel({
             large ? 'size-4' : 'size-3.5',
             // A mark of its own (ours is drawn in the current colour) keeps the text's full colour, not the muted words'.
             mark && 'text-foreground',
-            // The envelope's outline, open at its flap, reads a little low beside the number's digits, which have no
-            // descenders: half a pixel up, as the filled marks of the other channels need not be.
-            source === 'email' && '-translate-y-[0.5px]',
+            // The envelope stands a little high beside the number's digits: its outline is taller than their ink and
+            // centred on the line, while the digits' ink sits lower, and its flap weighs on its upper half. Half a pixel
+            // down sets the two on one centre line (measured against the digits' ink); the filled marks of the other
+            // channels need nothing.
+            source === 'email' && 'translate-y-[0.5px]',
           )}
         />
       </TooltipTrigger>
