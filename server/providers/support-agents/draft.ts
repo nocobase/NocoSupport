@@ -28,7 +28,7 @@ import {
 } from '../../support/ai-state.js';
 import { AI_STATE_RULES, backgroundContext } from './request-system.js';
 import type { SkillLibrary } from './skills.js';
-import { conversationOf, exchangeOf } from './summary.js';
+import { conversationOf, exchangeOf, settledText } from './summary.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
@@ -123,17 +123,23 @@ export async function draftSubject(
   const traceEntries: string[] = [];
   const traceEntryCharacters: Record<string, number> = {};
   for (const entry of [...entries].reverse()) {
-    if (
-      !isConversationEntry(entry) ||
-      typeof entry.content !== 'string' ||
-      room <= 0
-    )
-      continue;
-    const text = entry.content.slice(0, room);
+    if (!isConversationEntry(entry) || room <= 0) continue;
+    // What was settled on the ticket, such as a merge, a reopening or a task's progress, is read as a sentence.
+    const said =
+      entry.type === 'activity'
+        ? await settledText(connection, entry)
+        : typeof entry.content === 'string'
+          ? entry.content
+          : null;
+    if (!said) continue;
+    const text = said.slice(0, room);
     room -= text.length;
-    kept.unshift({ from: entry.type, text });
+    kept.unshift({
+      from: entry.type === 'activity' ? 'settled' : entry.type,
+      text,
+    });
     traceEntries.unshift(String(entry.id));
-    if (text.length < entry.content.length)
+    if (text.length < said.length)
       traceEntryCharacters[String(entry.id)] = text.length;
   }
   const last = [...entries]

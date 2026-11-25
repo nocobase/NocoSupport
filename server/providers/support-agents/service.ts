@@ -1343,13 +1343,21 @@ export class SupportAgentService {
       const github = this.github();
       const reader = github?.agentReader();
       const repos = reader ? await reader.repos() : [];
+      const tags = await ticketTagNames(this.root(), ticketId);
+      // What the ticket stands at now, which says how urgent it is and what it is about; how it got there is not read.
+      const now = await this.root()
+        .query.selectFrom('tickets')
+        .select(['priority'])
+        .where('id', '=', ticketId)
+        .executeTakeFirst();
+      const investigated = JSON.stringify({
+        ...(JSON.parse(subject.ticket) as Record<string, unknown>),
+        priority: str(now?.priority) || null,
+        tags,
+      });
       const looked = await this.gateway().generate({
         ...(repos.length
-          ? investigationQueryRequest(
-              subject.ticket,
-              await ticketTagNames(this.root(), ticketId),
-              background,
-            )
+          ? investigationQueryRequest(subject.ticket, tags, background)
           : queryRequest(subject.ticket, background)),
         model,
         source: 'nocosupport.investigation',
@@ -1429,7 +1437,7 @@ export class SupportAgentService {
       return {
         ...investigationRequest(
           skill.text,
-          subject.ticket,
+          investigated,
           material,
           sources,
           checks,

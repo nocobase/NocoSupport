@@ -24,6 +24,9 @@ export interface ConversationEntry {
  * out of date after one.
  */
 const SETTLED = [
+  'merged',
+  // Only a reopening is read of a status change (`isReopened`); the others are left out as they are read.
+  'statusChanged',
   'taskStatusChanged',
   'approvalSubmitted',
   'approvalApproved',
@@ -133,8 +136,22 @@ export async function conversationText(
 
 type Change = { readonly field?: unknown; readonly to?: unknown };
 
-/** A task or approval event as a sentence the model reads, with a done task's last notes and a decision's comment. */
-async function settledText(
+/** A ticket that was done and is open again: what was done before did not settle it. */
+export function isReopened(entry: ConversationEntry): boolean {
+  if (entry.action !== 'statusChanged') return false;
+  const status = (
+    parseJson<readonly { field?: unknown; from?: unknown; to?: unknown }[]>(
+      entry.changes,
+    ) ?? []
+  ).find((change) => change.field === 'status');
+  return status?.from === 'done' && status.to !== 'done';
+}
+
+/**
+ * A task or approval event as a sentence the model reads, with a done task's last notes and a decision's comment; a
+ * merge, and a done ticket opened again. Null for what a model does not read, such as any other status change.
+ */
+export async function settledText(
   connection: DatabaseConnection,
   entry: ConversationEntry,
 ): Promise<string | null> {
@@ -144,6 +161,19 @@ async function settledText(
     const to = changes.find((change) => change.field === field)?.to;
     return typeof to === 'string' || typeof to === 'number' ? String(to) : '';
   };
+  if (entry.action === 'merged') {
+    const into = changes.find((change) => change.field === 'mergedIntoId') as
+      { readonly from?: unknown; readonly to?: unknown } | undefined;
+    const other = value('otherNumber');
+    // Written on both tickets: on the one that went on, the id it names is its own.
+    return into?.from === into?.to
+      ? `Ticket #${other} was merged into this ticket: what was said on it is now part of this one.`
+      : `This ticket was merged into #${other}, where it goes on.`;
+  }
+  if (entry.action === 'statusChanged')
+    return isReopened(entry)
+      ? 'The ticket was done and was opened again: what was done before did not settle it.'
+      : null;
   if (entry.action === 'taskStatusChanged') {
     const status = value('status');
     const title = value('taskTitle');

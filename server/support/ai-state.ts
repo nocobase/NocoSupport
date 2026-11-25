@@ -8,7 +8,10 @@ import {
   readSkill,
   type SkillLibrary,
 } from '../providers/support-agents/skills.js';
-import { worthSummarizing } from '../providers/support-agents/summary.js';
+import {
+  isReopened,
+  worthSummarizing,
+} from '../providers/support-agents/summary.js';
 import { parseJson, toDate } from './ticket-rows.js';
 import { APPROVAL_REQUESTS } from './agent-runs.js';
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -469,6 +472,8 @@ export async function ticketAiStateOf(
 
 export function isConversationEntry(entry: ConversationEntry): boolean {
   return (
+    str(entry.action) === 'merged' ||
+    isReopened(entry) ||
     ['customerMessage', 'reply', 'note'].includes(str(entry.type)) ||
     [
       'taskStatusChanged',

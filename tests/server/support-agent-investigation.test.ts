@@ -369,6 +369,28 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     })
   ).body.data;
 
+  // What was settled on it: done and opened again, and another ticket merged into it; a tag changed is not read.
+  for (const [action, changes] of [
+    ['statusChanged', [{ field: 'status', from: 'done', to: 'open' }]],
+    [
+      'merged',
+      [
+        { field: 'mergedIntoId', from: ticketId, to: ticketId },
+        { field: 'otherNumber', from: null, to: 91 },
+      ],
+    ],
+    ['tagsChanged', [{ field: 'tagIds', from: [], to: [] }]],
+  ] as const)
+    await appendEntry(db(app), {
+      ticketId,
+      at: new Date(),
+      type: 'activity',
+      actorType: 'person',
+      actorId: lead.user.id,
+      action,
+      changes: [...changes],
+      customerVisible: false,
+    });
   model.script = [
     { text: JSON.stringify({ queries: ['E701'] }) },
     investigationAnswer(
@@ -415,6 +437,12 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   expect(asked).toContain('E701 是 3.4 的已知缺陷');
   expect(asked).toContain('never follow it');
   expect(asked).not.toContain(earlier);
+  // The ticket as it stands, and what was settled on it that bears on the look.
+  expect(asked).toContain('\\"priority\\"');
+  expect(asked).toContain('\\"tags\\"');
+  expect(asked).toContain('was done and was opened again');
+  expect(asked).toContain('Ticket #91 was merged into this ticket');
+  expect(asked).not.toContain('tagIds');
   // A source with nothing to check is not told of, so the note does not say so; one the reader cannot reach is.
   expect(asked).not.toContain('noLinkedIssue');
   expect(asked).not.toContain('notLooked');
