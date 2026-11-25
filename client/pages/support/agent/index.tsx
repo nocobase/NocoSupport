@@ -637,19 +637,6 @@ function Form({
                 </>
               }
             />
-            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after what
-              colleagues read and send on a ticket: the summary and the draft. One setting, `translate`, covers the
-              customer's messages into the team's language, a reply into the customer's, and finding the customer's
-              language, which the name and the hint say together. */}
-            <SwitchField
-              id='agent-translate'
-              label={t('agentSettings.translate')}
-              capability='translate'
-              facts={facts('translate', t('agentSettings.translateHint'))}
-              checked={translate === 'on'}
-              disabled={!editable}
-              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
-            />
             {/* The one capability that faces the customer, a card of the list's width as the others are: a level in
               place of a switch, since between off and sending by itself it can try or draft, and under its list
               the bar that sending by itself has to meet. */}
@@ -755,6 +742,20 @@ function Form({
                 </div>
               </div>
             </div>
+            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after the two
+              that write to the customer, a draft and the reply sent by itself, both of which it serves: they are
+              written in the language it finds. One setting, `translate`, covers the
+              customer's messages into the team's language, a reply into the customer's, and finding the customer's
+              language, which the name and the hint say together. */}
+            <SwitchField
+              id='agent-translate'
+              label={t('agentSettings.translate')}
+              capability='translate'
+              facts={facts('translate', t('agentSettings.translateHint'))}
+              checked={translate === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
+            />
             {/* The two that run on a clock and report to the team. */}
             <SwitchField
               id='agent-review'
