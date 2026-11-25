@@ -1019,6 +1019,12 @@ export function Composer({
                 // In one row however narrow: the words give way before the icons do.
                 className='min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
                 onClick={() => {
+                  // Pressed again while its box is open, it closes the box, as the box's own close does: what was
+                  // written waits. Not while a send is still to settle.
+                  if (selected) {
+                    if (!mustStayOpen) closeBox();
+                    return;
+                  }
                   closeAssistant();
                   changeMode(item);
                   if (open && !asked) {

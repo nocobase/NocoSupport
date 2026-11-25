@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { useMediaQuery } from '#hooks/use-media-query';
 import { cn } from 'cn';
 
 export interface PageHeaderProps {
@@ -44,12 +43,6 @@ export interface PageHeaderProps {
    */
   readonly overline?: ReactNode;
   /**
-   * A row of its own at the top on a phone, after the back button, such as moving to the list's next record and the
-   * record's quick actions (application addition): with it, a phone shows neither the back button nor `titleActions`
-   * on the `overline`'s line, so the caller puts the actions a phone needs into this row. Wider screens ignore it.
-   */
-  readonly toolbar?: ReactNode;
-  /**
    * A smaller title on the same line height, for a page whose title is a record's long text; the description starts
    * under `media` rather than under the title (application addition).
    */
@@ -73,14 +66,9 @@ export function PageHeader({
   overline,
   title,
   titleActions,
-  toolbar,
   titleBadge,
   wideDescription = false,
 }: PageHeaderProps): ReactElement {
-  // The toolbar is a phone's alone; there it holds the title actions, so they are drawn once, in one place or the other.
-  // Below `md`, the width `useIsMobile` and the sidebar use.
-  const phone = useMediaQuery('(max-width: 767px)');
-  const bar = phone && toolbar ? toolbar : null;
   const h1 = (
     <h1
       className={cn(
@@ -115,26 +103,12 @@ export function PageHeader({
           {eyebrow}
         </div>
       ) : null}
-      {bar ? (
-        // On a phone only: the back button and the caller's row, over the record's number and its title.
-        // A rule under it from edge to edge (the page container's padding taken back): it is the page's controls,
-        // apart from the record below, as the bar across a wide screen is. Pulled up against the header, so its controls
-        // stand as far from the header's rule as from its own.
-        <div className='-mx-4 -mt-1 mb-2 flex h-10 min-w-0 items-center gap-1 border-b px-4 sm:-mx-6 sm:px-6 md:hidden'>
-          {back ? (
-            <div data-page-back='' className='-ml-2 flex shrink-0 items-center'>
-              {back}
-            </div>
-          ) : null}
-          {bar}
-        </div>
-      ) : null}
       {overline ? (
         <>
           <div className='flex h-8 min-w-0 items-center gap-2'>
             {/* On a phone the back button leads this line, before the record's number, so the title below takes the
-                whole width; wider, it stands to the left of the title and this line. A toolbar holds it instead. */}
-            {back && !bar ? (
+                whole width; wider, it stands to the left of the title and this line. */}
+            {back ? (
               <div
                 data-page-back=''
                 className='-mr-1 -ml-2 flex shrink-0 items-center md:hidden'
@@ -145,7 +119,7 @@ export function PageHeader({
             <div className='flex min-w-0 items-center gap-2 text-sm text-muted-foreground'>
               {overline}
             </div>
-            {titleActions && !bar ? (
+            {titleActions ? (
               <div className='ml-auto flex shrink-0 items-center gap-1'>
                 {titleActions}
               </div>
@@ -153,14 +127,14 @@ export function PageHeader({
           </div>
           {h1}
         </>
-      ) : (titleActions && !bar) || titleBadge ? (
+      ) : titleActions || titleBadge ? (
         // The badge and the actions stay on the title's first line however many lines it takes.
         <div className='flex min-w-0 items-start gap-2'>
           {h1}
           {titleBadge ? (
             <div className='flex h-8 shrink-0 items-center'>{titleBadge}</div>
           ) : null}
-          {titleActions && !bar ? (
+          {titleActions ? (
             <div className='ml-auto flex h-8 shrink-0 items-center gap-1'>
               {titleActions}
             </div>
@@ -202,7 +176,7 @@ export function PageHeader({
             data-page-back=''
             className={cn(
               '-ml-2 flex h-8 shrink-0 items-center',
-              (overline || bar) && 'max-md:hidden',
+              overline && 'max-md:hidden',
             )}
           >
             {back}

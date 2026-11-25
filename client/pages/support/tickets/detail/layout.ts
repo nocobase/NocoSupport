@@ -46,7 +46,7 @@ export const COMPOSER_FOOT_PINNED = cn(
 );
 // `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
 export const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto';
 // The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
 // at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
 // The glass is even over the whole head, however many lines it holds (a two-line title, its translation under it), and
@@ -66,4 +66,4 @@ export const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
 // The side column of a ticket, a task or an approval: its cards close together, as every side column's are (styles.css),
 // and as little padding at its ends.
 export const ASIDE =
-  'flex min-w-0 flex-col gap-4 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)]';

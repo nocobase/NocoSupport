@@ -547,13 +547,9 @@ label:has(> .sr-only:focus-visible),
 }
 
 /* Brand tint belongs to the application shell, independent of each page's content. */
-/* The page's scrolling area: a thin scrollbar whose track is the page's own ground, so the brand tint behind the
-   page does not show through it as a stripe beside a full-width band such as a pinned list header. */
-.app-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent)
-    var(--background);
-}
+/* The page's scrolling area (`app-scroll`, which use-stuck finds) sets no scrollbar of its own: set here, the
+   standard properties were inherited by every scroller in the page, and Chromium then drew each bar always, ignoring
+   the -webkit- rules below that show it only while scrolling. */
 
 .app-brand-surface {
   background-image: radial-gradient(
@@ -721,6 +717,13 @@ label:has(> .sr-only:focus-visible),
     var(--muted-foreground) 30%,
     transparent
   );
+}
+/* On a phone no bar at all: the screen is narrow, and a finger scrolls without one. */
+@media (width < 48rem) {
+  ::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
 }
 @supports not selector(::-webkit-scrollbar) {
   * {

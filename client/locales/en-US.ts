@@ -3907,6 +3907,8 @@ const enUS = {
     translation: {
       label: 'Translation',
       from: 'Translated from {{language}}',
+      titleLabel: 'Translation: {{title}}',
+      titleFrom: 'Translated from {{language}}: {{title}}',
       pending: 'Translating…',
       failed: 'This message could not be translated',
       hide: 'Hide translation',

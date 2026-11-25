@@ -16,7 +16,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   LinkIcon,
   MergeIcon,
-  ListFilterIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SparklesIcon,
@@ -52,7 +53,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
@@ -219,9 +219,10 @@ function TicketPageContent({
   const wide = useMediaQuery('(min-width: 1024px)');
   // Below md, where the toolbar heads the page: the ticket's marks move up into it, and the status shows as its icon.
   const phone = useMediaQuery('(max-width: 767px)');
+  // On a phone, whether the title has scrolled up under the toolbar, which then shows its first line.
+  const headRef = useRef<HTMLDivElement>(null);
+  const [titleAway, setTitleAway] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
-  // The title's translation, folded until asked for.
-  const [titleOpen, setTitleOpen] = useState(false);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
@@ -383,6 +384,27 @@ function TicketPageContent({
     if (gone) notFoundRef.current?.focus();
   }, [gone]);
 
+  // The title counts as away once its whole box has gone up under the toolbar (the scroller's top less the toolbar's
+  // height), in whatever scrolls the page: the layout's `app-scroll`, or the layer a ticket opened over a list is.
+  const hasTicket = ticket !== undefined;
+  useEffect(() => {
+    if (!phone || !hasTicket || typeof IntersectionObserver !== 'function')
+      return;
+    const heading = headRef.current?.querySelector('h1');
+    if (!heading) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        const top = entry.rootBounds?.top ?? 0;
+        setTitleAway(
+          !entry.isIntersecting && entry.boundingClientRect.top < top,
+        );
+      },
+      { root: scrollerOf(heading), rootMargin: '-40px 0px 0px 0px' },
+    );
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, [phone, hasTicket]);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const onPosted = useCallback(
@@ -489,7 +511,7 @@ function TicketPageContent({
         iconOnly={phone}
       />
       {/* A way of reading the timeline: a toggle of its own where there is room, a check in the menu on a phone. Its
-          mark is a filter's, as speech bubbles read as the way into a conversation. While on, the timeline says so
+          mark folds the timeline, as speech bubbles read as the way into a conversation. While on, the timeline says so
           above it, with the way back. */}
       {phone ? null : (
         <Tooltip>
@@ -505,7 +527,8 @@ function TicketPageContent({
               />
             }
           >
-            <ListFilterIcon />
+            {/* Folding the timeline to the customer's words, and open again: what pressing it does next. */}
+            {customerOnly ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
           </TooltipTrigger>
           <TooltipContent>
             {customerOnly
@@ -531,18 +554,15 @@ function TicketPageContent({
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-auto min-w-40'>
             {phone ? (
-              <>
-                <DropdownMenuGroup>
-                  <DropdownMenuCheckboxItem
-                    checked={customerOnly}
-                    onCheckedChange={(checked) => setCustomerOnly(checked)}
-                  >
-                    <ListFilterIcon />
-                    {t('tickets.timeline.customerOnly')}
-                  </DropdownMenuCheckboxItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-              </>
+              <DropdownMenuGroup>
+                <DropdownMenuCheckboxItem
+                  checked={customerOnly}
+                  onCheckedChange={(checked) => setCustomerOnly(checked)}
+                >
+                  <ChevronsDownUpIcon />
+                  {t('tickets.timeline.customerOnly')}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
             ) : null}
             <DropdownMenuGroup>
               <DropdownMenuItem
@@ -684,45 +704,61 @@ function TicketPageContent({
       </div>
     ) : null;
 
+  // On a phone, at the top of the conversation and held there as it scrolls: the way back, through the list, the
+  // ticket's marks and its actions; once the title has scrolled away, its first line under them. A rule under it from
+  // edge to edge (the page container's padding taken back), pulled up against the header so its controls stand as far
+  // from the header's rule as from its own. `data-page-back` tells the staff header to leave out its own arrow back.
+  const phoneBar =
+    phone && ticket ? (
+      <div
+        data-page-back=''
+        className='sticky top-0 z-20 -mx-4 -mt-1 border-b bg-background px-4 sm:-mx-6 sm:px-6'
+      >
+        <div className='flex h-10 min-w-0 items-center gap-1'>
+          <div className='-ml-2 flex shrink-0 items-center'>{backButton}</div>
+          {/* The ticket's place in the list is left to assistive technology here: the marks take its room. */}
+          <TicketStepper ticketId={ticket.id} position={false} />
+          <div className='ml-1 flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground'>
+            {marks}
+          </div>
+          <span className='flex shrink-0 items-center gap-1'>
+            {ticketActions}
+          </span>
+        </div>
+        {titleAway ? (
+          <p className='-mt-1 truncate pb-2 text-sm font-semibold' aria-hidden>
+            {ticket.title}
+          </p>
+        ) : null}
+      </div>
+    ) : null;
+
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
       // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
-      back={wide ? undefined : backButton}
+      back={wide || (phone && ticket) ? undefined : backButton}
       compact
       description={
         ticket && translatedTitle ? (
-          // Folded by default: the agents' mark and where it was translated from, as a message's translation is headed,
-          // with the way to open it at the far end; open, the translated title under that line. Set apart by the dashed
-          // rule a message's translation has, so it is not read as a subtitle the customer wrote.
-          <span className='mt-1 flex min-w-0 flex-col gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
-            <span className='flex min-w-0 items-center gap-1'>
-              <SparklesIcon aria-hidden className='size-3 shrink-0' />
-              <span className='min-w-0 truncate'>
-                {titleFrom
-                  ? t('tickets.translation.from', {
-                      language: languageName(titleFrom),
-                    })
-                  : t('tickets.translation.label')}
-              </span>
-              <Button
-                type='button'
-                variant='link'
-                size='sm'
-                className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
-                aria-expanded={titleOpen}
-                onClick={() => setTitleOpen((open) => !open)}
-              >
-                {titleOpen
-                  ? t('tickets.translation.hide')
-                  : t('tickets.translation.show')}
-              </Button>
+          // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
+          // "Translated from English:", so it is not read as a subtitle the customer wrote. Set apart by the dashed rule a
+          // message's translation has. The label and the title are one string, so each language spaces its own colon:
+          // Chinese runs on after a full-width one, English leaves a space.
+          <span className='mt-1 flex min-w-0 items-start gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
+            <SparklesIcon aria-hidden className='mt-1 size-3 shrink-0' />
+            <span className='min-w-0 break-words'>
+              {titleFrom
+                ? t('tickets.translation.titleFrom', {
+                    language: languageName(titleFrom),
+                    title: translatedTitle,
+                    interpolation: { escapeValue: false },
+                  })
+                : t('tickets.translation.titleLabel', {
+                    title: translatedTitle,
+                    interpolation: { escapeValue: false },
+                  })}
             </span>
-            {titleOpen ? (
-              <span className='min-w-0 break-words text-sm text-foreground'>
-                {translatedTitle}
-              </span>
-            ) : null}
           </span>
         ) : undefined
       }
@@ -764,21 +800,7 @@ function TicketPageContent({
       }
       // Beside the title, as on a company's page: the status, showing the customer's words alone, and the ticket's own
       // menu. On a phone they stand in the toolbar instead, after the way through the list.
-      titleActions={wide ? undefined : ticketActions}
-      toolbar={
-        ticket ? (
-          <>
-            {/* The ticket's place in the list is left to assistive technology here: the marks take its room. */}
-            <TicketStepper ticketId={ticket.id} position={false} />
-            <div className='ml-1 flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground'>
-              {marks}
-            </div>
-            <span className='flex shrink-0 items-center gap-1'>
-              {ticketActions}
-            </span>
-          </>
-        ) : undefined
-      }
+      titleActions={wide || phone ? undefined : ticketActions}
     />
   );
 
@@ -847,8 +869,10 @@ function TicketPageContent({
         {bar}
         <div className={cn(MIDDLE, 'lg:row-start-2')}>
           <div className={cn(CONVERSATION, edges)}>
+            {phoneBar}
             {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
             <div
+              ref={headRef}
               className={cn(
                 CONVERSATION_HEAD,
                 edges,
@@ -1104,4 +1128,13 @@ function TicketPageContent({
       ) : null}
     </>
   );
+}
+
+/** The nearest ancestor that scrolls up and down, or null for the window. */
+function scrollerOf(element: Element): Element | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === 'auto' || overflow === 'scroll') return node;
+  }
+  return null;
 }
