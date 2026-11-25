@@ -18,6 +18,7 @@ import {
   MergeIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
+  PanelRightIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SparklesIcon,
@@ -56,7 +57,6 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
@@ -113,7 +113,6 @@ import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusButton } from './status-field.js';
 import { TicketStepper } from './stepper.js';
-import { TicketSummaryLine } from './summary-line.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
@@ -212,8 +211,8 @@ function TicketPageContent({
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [customerOnly, setCustomerOnly] = useState(false);
-  // Below lg the timeline and the side column are two tabs rather than one column under the other; the summary shows
-  // above the timeline there (`TicketSummaryLine`).
+  // Below lg the timeline or the side column, one at a time, the Details button at the top switching between them,
+  // rather than one column under the other.
   const [pane, setPane] = useState<'timeline' | 'details'>('timeline');
   // From lg up, where the side column stands beside the conversation: the bar across both (`bar`).
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -222,7 +221,6 @@ function TicketPageContent({
   // On a phone, whether the title has scrolled up under the toolbar, which then shows its first line.
   const headRef = useRef<HTMLDivElement>(null);
   const [titleAway, setTitleAway] = useState(false);
-  const [summary, setSummary] = useState<string | null>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
@@ -537,6 +535,23 @@ function TicketPageContent({
           </TooltipContent>
         </Tooltip>
       )}
+      {/* Below lg, where the side column does not stand beside the conversation: what it holds, in the conversation's
+          place, and back again. */}
+      {wide ? null : (
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          aria-pressed={pane === 'details'}
+          aria-label={t('tickets.detail.panes.details')}
+          title={t('tickets.detail.panes.details')}
+          className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
+          onClick={() =>
+            setPane((shown) => (shown === 'details' ? 'timeline' : 'details'))
+          }
+        >
+          <PanelRightIcon />
+        </Button>
+      )}
       {/* What it holds, and it is not there when it would hold nothing. */}
       {/* Always there: anyone who can see the ticket can pass on its link. */}
       {ticket ? (
@@ -712,7 +727,8 @@ function TicketPageContent({
     phone && ticket ? (
       <div
         data-page-back=''
-        className='sticky top-0 z-20 -mx-4 -mt-1 border-b bg-background px-4 sm:-mx-6 sm:px-6'
+        // `min-w-0`: a grid item, which would otherwise widen the page's one column to all it holds.
+        className='sticky top-0 z-20 -mx-4 -mt-4 min-w-0 border-b bg-background px-4 sm:-mx-6 sm:-mt-6 sm:px-6'
       >
         <div className='flex h-10 min-w-0 items-center gap-1'>
           <div className='-ml-2 flex shrink-0 items-center'>{backButton}</div>
@@ -867,9 +883,11 @@ function TicketPageContent({
       // As a company's page: the header heads the left column, so the side column starts at the top of the page.
       <MailRecipientsContext value={mailRecipients}>
         {bar}
+        {/* Beside the conversation and the side column rather than in either, so it is held at the top whichever is
+            shown. */}
+        {phoneBar}
         <div className={cn(MIDDLE, 'lg:row-start-2')}>
           <div className={cn(CONVERSATION, edges)}>
-            {phoneBar}
             {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
             <div
               ref={headRef}
@@ -881,30 +899,9 @@ function TicketPageContent({
             >
               {header}
             </div>
-            {/* Below lg: the timeline, or what the side column holds, one at a time. */}
-            <Tabs
-              value={pane}
-              onValueChange={(next) =>
-                setPane(next === 'details' ? 'details' : 'timeline')
-              }
-              className='lg:hidden'
-            >
-              <TabsList
-                variant='line'
-                aria-label={t('tickets.detail.panes.label')}
-              >
-                <TabsTrigger value='timeline'>
-                  {t('tickets.detail.panes.timeline')}
-                </TabsTrigger>
-                <TabsTrigger value='details'>
-                  {t('tickets.detail.panes.details')}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
             <div
               className={cn('contents', pane === 'details' && 'max-lg:hidden')}
             >
-              {summary ? <TicketSummaryLine text={summary} /> : null}
               {customerOnly ? (
                 <p className='flex items-center gap-1 text-xs text-muted-foreground'>
                   {t('tickets.timeline.customerOnly')}
@@ -1039,7 +1036,6 @@ function TicketPageContent({
               revision={request.revision}
               onSettled={showAside}
               onEnabledChange={setAssistantOn}
-              onSummary={setSummary}
             />
             <PropertiesCard
               ticket={ticket}

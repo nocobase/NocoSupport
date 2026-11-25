@@ -3834,7 +3834,7 @@ const enUS = {
       title: 'Ticket',
       editTitle: 'Edit title',
       readOnly: 'You may not handle tickets, so you can only view this one.',
-      panes: { label: 'Ticket', timeline: 'Timeline', details: 'Details' },
+      panes: { details: 'Details' },
     },
     claim: {
       action: 'Claim',

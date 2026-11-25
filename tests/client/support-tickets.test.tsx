@@ -3668,28 +3668,26 @@ describe('ticket page', () => {
     }
   });
 
-  it('shows the timeline or the side column, one at a time, below lg', async () => {
+  it('shows the timeline or the side column, one at a time, below lg, by the Details button', async () => {
     await render('/tickets/all/t-1');
-    const panes = await screen.findByRole('tablist', {
-      name: enUS.tickets.detail.panes.label,
-    });
-    const timeline = within(panes).getByRole('tab', {
-      name: enUS.tickets.detail.panes.timeline,
-    });
-    const details = within(panes).getByRole('tab', {
+    const details = await screen.findByRole('button', {
       name: enUS.tickets.detail.panes.details,
     });
-    expect(timeline).toHaveAttribute('aria-selected', 'true');
+    expect(details).toHaveAttribute('aria-pressed', 'false');
     const aside = document.querySelector('aside');
     expect(aside).toHaveClass('max-lg:hidden');
 
     await userEvent.click(details);
-    expect(details).toHaveAttribute('aria-selected', 'true');
+    expect(details).toHaveAttribute('aria-pressed', 'true');
     expect(aside).not.toHaveClass('max-lg:hidden');
     expect(
       screen.getByRole('region', { name: enUS.tickets.composer.label })
         .parentElement,
     ).toHaveClass('max-lg:hidden');
+
+    // Pressed again, the timeline is back.
+    await userEvent.click(details);
+    expect(aside).toHaveClass('max-lg:hidden');
   });
 
   it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {
