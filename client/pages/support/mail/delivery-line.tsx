@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { MailIcon, RotateCwIcon } from 'lucide-react';
+import { MailIcon, MergeIcon, RotateCwIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -208,31 +208,39 @@ export function TicketMailNotice(): ReactElement | null {
   return (
     <>
       {mail.mergedIntoId ? (
-        <p className='rounded-md bg-muted px-3 py-2 text-sm'>
-          {/* The ticket it went into by number, the number being the way there; an older server says no number. */}
-          {mail.mergedIntoNumber === null ? (
-            <>
-              {t('mail.mergedHint')}
-              <SentenceGap />
-              <Link
-                className='text-primary hover:text-primary/80'
-                to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
-              >
-                {t('mail.openTarget')}
-              </Link>
-            </>
-          ) : (
-            <>
-              {t('mail.mergedIntoBefore')}
-              <Link
-                className='text-primary hover:text-primary/80'
-                to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
-              >
-                #{mail.mergedIntoNumber}
-              </Link>
-              {t('mail.mergedIntoAfter')}
-            </>
-          )}
+        // Close under the ticket's title, which it speaks of, rather than a timeline's gap below it; with the mark the
+        // menu's Merge ticket has.
+        <p className='-mt-2 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm'>
+          <MergeIcon
+            aria-hidden='true'
+            className='mt-[0.2em] size-4 shrink-0 text-muted-foreground'
+          />
+          <span>
+            {/* The ticket it went into by number, the number being the way there; an older server says no number. */}
+            {mail.mergedIntoNumber === null ? (
+              <>
+                {t('mail.mergedHint')}
+                <SentenceGap />
+                <Link
+                  className='text-primary hover:text-primary/80'
+                  to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
+                >
+                  {t('mail.openTarget')}
+                </Link>
+              </>
+            ) : (
+              <>
+                {t('mail.mergedIntoBefore')}
+                <Link
+                  className='text-primary hover:text-primary/80'
+                  to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
+                >
+                  #{mail.mergedIntoNumber}
+                </Link>
+                {t('mail.mergedIntoAfter')}
+              </>
+            )}
+          </span>
         </p>
       ) : null}
       <MailFailure error={mail.error} />
