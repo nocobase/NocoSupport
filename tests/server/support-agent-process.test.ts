@@ -280,6 +280,8 @@ it('gives a draft every passage of an article its searches matched, once each, w
         .mockResolvedValueOnce([
           hit('support-ends', 'After it ends: no new versions.'),
         ]),
+      // Neither can be read whole here, so their excerpts stay.
+      get: vi.fn().mockRejectedValue(new Error('gone')),
     },
   } as unknown as Knowledge;
   const sources = await findSources(knowledge, { userId: 'viewer' }, [
@@ -292,6 +294,52 @@ it('gives a draft every passage of an article its searches matched, once each, w
       'The licence never expires.\n\nAfter it ends: no new versions.',
     ],
     ['other', 'Pricing.'],
+  ]);
+});
+
+it('gives the whole of a short document found, since a search answers with a few words around a match', async () => {
+  const article =
+    'The licence never expires.\n\n## After it ends\n\n- No new versions.';
+  const knowledge = {
+    docs: {
+      searchMany: vi.fn().mockResolvedValue([
+        {
+          docId: 'short',
+          title: 'Short',
+          version: 2,
+          scope: 'help',
+          excerpt: '…never expires…',
+        },
+        {
+          docId: 'moved',
+          title: 'Moved',
+          version: 1,
+          scope: 'help',
+          excerpt: '…moved…',
+        },
+        {
+          docId: 'long',
+          title: 'Long',
+          version: 1,
+          scope: 'help',
+          excerpt: '…long…',
+        },
+      ]),
+      get: vi.fn(async (_reader: unknown, docId: string) =>
+        docId === 'short'
+          ? { version: 2, content: article }
+          : docId === 'moved'
+            ? { version: 2, content: 'A later version.' }
+            : { version: 1, content: 'x'.repeat(5000) },
+      ),
+    },
+  } as unknown as Knowledge;
+  const sources = await findSources(knowledge, { userId: 'viewer' }, ['ends']);
+  expect(sources.map((source) => [source.docId, source.excerpt])).toEqual([
+    ['short', article],
+    // Another version than the one found, and one too long, keep what the search answered.
+    ['moved', '…moved…'],
+    ['long', '…long…'],
   ]);
 });
 

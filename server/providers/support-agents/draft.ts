@@ -301,7 +301,31 @@ export async function findSources(
         });
     }
   }
-  return [...found.values()];
+  return Promise.all(
+    [...found.values()].map((source) => whole(knowledge, reader, source)),
+  );
+}
+
+/**
+ * A source as the whole of its document when that fits within the limit. A search answers with a short excerpt around
+ * the words it matched, and the answer is often further on, in a section the words did not reach: an article's
+ * "After it ends" under a question that asked about the end. Its excerpts stay when the document is longer, has moved
+ * on to another version since, or cannot be read.
+ */
+async function whole(
+  knowledge: Knowledge,
+  reader: KnowledgeReader,
+  source: DraftSource,
+): Promise<DraftSource> {
+  const doc = await knowledge.docs.get(reader, source.docId).catch(() => null);
+  const content = doc?.content.trim();
+  if (
+    !content ||
+    doc?.version !== source.version ||
+    content.length > EXCERPT_CHARACTERS
+  )
+    return source;
+  return { ...source, excerpt: content };
 }
 
 export function draftRequest(
