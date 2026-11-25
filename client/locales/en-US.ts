@@ -736,7 +736,7 @@ const enUS = {
     closed: 'The help center is not open yet.',
     search: 'Search help articles',
     empty: 'No articles found.',
-    back: 'Back to the help center',
+    back: 'Back',
     notFound: 'This article could not be found.',
     heading: 'How can we help?',
     subheading:

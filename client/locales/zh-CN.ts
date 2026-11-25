@@ -698,7 +698,7 @@ const zhCN: AppResource = {
     closed: '帮助中心暂未开放。',
     search: '搜索帮助文章',
     empty: '没有找到相关文章。',
-    back: '返回帮助中心',
+    back: '返回',
     notFound: '没有找到这篇文章。',
     heading: '有什么可以帮你？',
     subheading: '搜索帮助文章，或浏览下面的常见问题。',
