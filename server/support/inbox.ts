@@ -4,10 +4,10 @@
 // A fact ("Zhang San assigned #1024 to you") is one `supportNotices` row with a unique fact key, so recording it
 // again changes nothing and sending it again replays the first send (the key is also the notification's
 // idempotency key). Recording never fails the business write: it runs in a savepoint whose failure is logged and
-// dropped. Sending happens after the commit, through `@nocobase/app-plugin-notification`'s `inbox` channel (an
-// `in-app` channel); a send that fails stays pending and the reminder task retries it. Each person's preferences
-// are read when the fact is sent. Only enabled colleagues receive anything: a
-// customer's portal account, or a disabled user, never does.
+// dropped. Sending happens after the commit, as the notification plugin's kind `support.<type>` (`notify()`), which the
+// `inbox` channel (an `in-app` channel) delivers; a send that fails stays pending and the reminder task retries it.
+// The plugin always delivers a kind in the inbox, so there is no choice to turn a type off.
+// Only enabled colleagues receive anything: a customer's portal account, or a disabled user, never does.
 
 import { randomUUID } from 'node:crypto';
 
@@ -25,7 +25,7 @@ export const NOTICE_SOURCE = 'support';
 /** The realtime topic (user audience) that tells a person's inbox to refresh what the support feature answers. */
 export const INBOX_TOPIC = 'support:inbox';
 
-/** The information types a person may turn off. */
+/** The information types the support feature tells people about; each is the notification kind `support.<type>`. */
 export const NOTIFICATION_TYPES = [
   'ticketAssigned',
   'taskAssigned',
@@ -49,6 +49,9 @@ export const NOTIFICATION_TYPES = [
   'channelGroupUnbound',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/** The notification kind a type is sent as. */
+export const kindOf = (type: string): string => `support.${type}`;
 
 // An approval waiting on its approver is a notification like the others (`approvalRequested`), settled once it is
 // decided or withdrawn; a realtime hint on `INBOX_TOPIC` also tells the approver's sidebar count of approvals.
@@ -256,31 +259,6 @@ export function refreshInboxes(
     connection.afterCommit(() => inboxRuntime.current?.refresh(users));
 }
 
-// Preferences.
-
-export type NotificationChoices = Record<NotificationType, boolean>;
-
-/** Every type on, then the stored choices. */
-export function choicesOf(stored: unknown): NotificationChoices {
-  const parsed = parseJson<Record<string, unknown>>(stored) ?? {};
-  return Object.fromEntries(
-    NOTIFICATION_TYPES.map((type) => [type, parsed[type] !== false]),
-  ) as NotificationChoices;
-}
-
-export async function preferencesOf(
-  connection: DatabaseConnection,
-  userIds: readonly string[],
-): Promise<Map<string, NotificationChoices>> {
-  if (!userIds.length) return new Map();
-  const rows = await connection.query
-    .selectFrom('supportNotificationPreferences')
-    .select(['userId', 'types'])
-    .where('userId', 'in', [...userIds])
-    .execute();
-  return new Map(rows.map((row) => [str(row.userId), choicesOf(row.types)]));
-}
-
 // Reading notices back for the inbox block.
 
 export interface InboxNoticeView {
@@ -319,20 +297,21 @@ export function noticeView(row: Row): InboxNoticeView {
 
 // Sending.
 
-/** What sending needs of the notification plugin: its `send()`. */
+/** What sending needs of the notification plugin: its `notify()`. */
 export interface InboxSender {
-  send(input: {
-    readonly idempotencyKey: string;
-    readonly source: { readonly type: string; readonly referenceId: string };
-    readonly messages: {
-      readonly [channel: string]: {
-        readonly to: string;
-        readonly title: string;
-        readonly body: string;
-        readonly target?: { readonly type: 'route'; readonly path: string };
-      };
-    };
-  }): Promise<{ readonly notificationId: string }>;
+  notify(
+    kind: string,
+    input: {
+      readonly to: readonly string[];
+      readonly data: Readonly<Record<string, string>>;
+      readonly idempotencyKey: string;
+      readonly source: { readonly type: string; readonly referenceId: string };
+      readonly target?: { readonly type: 'route'; readonly path: string };
+    },
+  ): Promise<{
+    readonly send?: { readonly notificationId: string };
+    readonly skipped: readonly { readonly reason: string }[];
+  }>;
 }
 
 /** What one dispatch did, by outcome: the stable keys of the reminder task's result. */
@@ -397,13 +376,10 @@ export class InboxDispatcher {
       ).filter((row) => !tried.has(str(row.id)));
       if (!rows.length) break;
       const users = [...new Set(rows.map((row) => str(row.userId)))];
-      const [active, preferences] = await Promise.all([
-        activeUsers(this.options.connection(), users),
-        preferencesOf(this.options.connection(), users),
-      ]);
+      const active = await activeUsers(this.options.connection(), users);
       for (const row of rows) {
         tried.add(str(row.id));
-        const outcome = await this.deliver(row, active, preferences);
+        const outcome = await this.deliver(row, active);
         result[outcome] += 1;
       }
     }
@@ -413,7 +389,6 @@ export class InboxDispatcher {
   private async deliver(
     row: Row,
     active: ReadonlySet<string>,
-    preferences: ReadonlyMap<string, NotificationChoices>,
   ): Promise<keyof DispatchResult> {
     const connection = this.options.connection();
     const id = str(row.id);
@@ -431,33 +406,38 @@ export class InboxDispatcher {
       await update({ status: 'skipped', skipReason: 'recipient' });
       return 'skippedRecipient';
     }
-    if (preferences.get(userId)?.[type] === false) {
-      await update({ status: 'skipped', skipReason: 'preference' });
-      return 'skippedByPreference';
-    }
     const attempts = Number(row.attempts ?? 0) + 1;
     try {
       const target =
         typeof row.targetPath === 'string' && row.targetPath
           ? { type: 'route' as const, path: row.targetPath }
           : undefined;
-      const sent = await this.options.sender().send({
-        idempotencyKey: `support:${str(row.factKey)}`,
+      // The text was rendered when the fact was recorded; the kind's content passes it through. The key differs from
+      // the one the earlier `send()` used, so a fact pending since then is not taken for a different request.
+      const result = await this.options.sender().notify(kindOf(type), {
+        to: [userId],
+        data: { title: str(row.title), body: str(row.body) },
+        idempotencyKey: `support.notify:${str(row.factKey)}`,
         source: { type: `support.${type}`, referenceId: id },
-        messages: {
-          [INBOX_CHANNEL]: {
-            to: userId,
-            title: str(row.title),
-            body: str(row.body),
-            ...(target ? { target } : {}),
-          },
-        },
+        ...(target ? { target } : {}),
       });
+      if (!result.send) {
+        // Nobody to send to: no in-app channel reaches the person (or, should a kind ever be optional, they turned it off).
+        const byPreference = result.skipped.some(
+          (skip) => skip.reason === 'preference',
+        );
+        await update({
+          status: 'skipped',
+          attempts,
+          skipReason: byPreference ? 'preference' : 'recipient',
+        });
+        return byPreference ? 'skippedByPreference' : 'skippedRecipient';
+      }
       await update({
         status: 'sent',
         attempts,
         lastError: null,
-        notificationId: sent.notificationId,
+        notificationId: result.send.notificationId,
         sentAt: new Date(),
       });
       return 'sent';

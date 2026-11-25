@@ -15,11 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '../../client/components/ui/tooltip';
 import { AppNavigationBadgesContext } from '../../client/layouts/app-navigation-badges.js';
-import NotificationPreferencesPage from '../../client/pages/account/notifications.js';
 import { InboxNavigationBadges } from '../../client/pages/inbox/badge.js';
 import { InboxHeaderButton } from '../../client/pages/inbox/header-button.js';
 import InboxPage from '../../client/pages/inbox/index.js';
-import ScheduledTasksPage from '../../client/pages/settings/scheduled-tasks/index.js';
 import {
   agent,
   apiError,
@@ -28,9 +26,9 @@ import {
 } from '../helpers/support-client.js';
 
 // The inbox: the support notifications worded from their notices, an approval waiting on the viewer among them, the
-// header's Inbox button with its unread count, the sidebar counts, the personal Notification settings page and
-// Settings → Scheduled tasks, against the server contract (server/routes/support/inbox.ts, the approvals list and the
-// scheduler plugin's routes).
+// header's Inbox button with its unread count and the sidebar counts, against the server contract
+// (server/routes/support/inbox.ts and the approvals list). Notification settings and scheduled tasks are the plugins'
+// pages.
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };
 const refund = { id: 'i-refund', key: 'refund', name: null };
@@ -155,8 +153,6 @@ let messagesAnswer: (call: ApiCall) => unknown;
 let detailA1: () => unknown;
 let noticesAnswer: () => unknown;
 let watched: { topic: string; onEvent?: (payload: unknown) => void }[] = [];
-let preferencesAnswer: (call: ApiCall) => unknown;
-let schedulesAnswer: (call: ApiCall) => unknown;
 let tasksAnswer: (call: ApiCall) => unknown;
 
 const api = vi.fn((call: ApiCall): unknown => {
@@ -177,8 +173,6 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (method === 'GET' && path === 'tasks') return tasksAnswer(call);
   if (method === 'GET' && path === 'formRequests')
     return { data: [], meta: { page: 1, pageSize: 1, total: 3 } };
-  if (path === 'me/notificationPreferences') return preferencesAnswer(call);
-  if (path.startsWith('scheduler/schedules')) return schedulesAnswer(call);
   return apiError(404, 'NOT_HANDLED');
 });
 
@@ -213,14 +207,6 @@ function render(
         <Route element={<InboxNavigationBadges />}>
           <Route path='/shell' element={<ShellBadge />} />
         </Route>
-        <Route
-          path='/account/notifications'
-          element={<NotificationPreferencesPage />}
-        />
-        <Route
-          path='/settings/scheduled-tasks'
-          element={<ScheduledTasksPage />}
-        />
         <Route path='*' element={<p>Elsewhere</p>} />
       </Routes>
     </TooltipProvider>,
@@ -258,8 +244,6 @@ beforeEach(() => {
   noticesAnswer = () => ({ data: notices });
   messagesAnswer = () => ({ data: messages, meta: {} });
   watched = [];
-  preferencesAnswer = () => apiError(500);
-  schedulesAnswer = () => apiError(500);
   tasksAnswer = () => apiError(500);
 });
 
@@ -340,7 +324,7 @@ describe('inbox: 审批待我处理', () => {
     expect(await screen.findByText('1 unread')).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Notification settings' }),
-    ).toHaveAttribute('href', '/settings/notification-preferences');
+    ).toHaveAttribute('href', '/me/notifications');
   });
 
   it('opens from the header on every staff page, with the count of unread notifications', async () => {
@@ -502,201 +486,6 @@ describe('inbox: 通知', () => {
   });
 });
 
-describe('通知设置', () => {
-  const record = (version: number, ticketAssigned = true) => ({
-    types: {
-      ticketAssigned,
-      taskAssigned: true,
-      ticketCustomerMessage: true,
-      ticketSlaWarning: true,
-      ticketSlaBreached: true,
-      taskDueSoon: true,
-      serviceExpiring: true,
-      approvalDecided: true,
-    },
-    version,
-    updatedAt: null,
-  });
-
-  it('saves a switched type at once with the version read, and says so', async () => {
-    const user = userEvent.setup();
-    preferencesAnswer = (call) =>
-      call.method === 'PUT' ? { data: record(1, false) } : { data: record(0) };
-    const view = await render('/account/notifications');
-    // An approval waiting on me is a notification like the others: a switch, not a fixed line.
-    const decisions = await screen.findByRole('switch', {
-      name: 'Approval waiting for me',
-    });
-    expect(decisions).toBeChecked();
-    expect(decisions).not.toHaveAttribute('aria-disabled', 'true');
-    const assigned = screen.getByRole('switch', {
-      name: 'Ticket assigned to me',
-    });
-    expect(assigned).toHaveAccessibleDescription(
-      'When someone else or an assignment rule makes you a ticket’s owner',
-    );
-    await user.click(assigned);
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'me/notificationPreferences',
-          method: 'PUT',
-          json: { version: 0, types: { ticketAssigned: false } },
-        }),
-      ),
-    );
-    await waitFor(() =>
-      expect(view.toasts()).toEqual([
-        expect.objectContaining({
-          type: 'success',
-          title: 'Turned off "Ticket assigned to me"',
-        }),
-      ]),
-    );
-    expect(assigned).not.toBeChecked();
-    expect(assigned).toHaveFocus();
-  });
-
-  it('re-sends a change once on a stale version when the latest still differs', async () => {
-    const user = userEvent.setup();
-    let puts = 0;
-    preferencesAnswer = (call) => {
-      if (call.method !== 'PUT') return { data: record(0) };
-      puts += 1;
-      return puts === 1
-        ? apiError(409, 'RECORD_CHANGED', {
-            metadata: { record: record(4) },
-          })
-        : { data: record(5, false) };
-    };
-    await render('/account/notifications');
-    await user.click(
-      await screen.findByRole('switch', { name: 'Ticket assigned to me' }),
-    );
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          method: 'PUT',
-          json: { version: 4, types: { ticketAssigned: false } },
-        }),
-      ),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByRole('switch', { name: 'Ticket assigned to me' }),
-      ).not.toBeChecked(),
-    );
-  });
-
-  it('switches back with a retry when the outcome is unknown', async () => {
-    const user = userEvent.setup();
-    preferencesAnswer = (call) =>
-      call.method === 'PUT' ? apiError(503) : { data: record(0) };
-    await render('/account/notifications');
-    const assigned = await screen.findByRole('switch', {
-      name: 'Ticket assigned to me',
-    });
-    await user.click(assigned);
-    expect(
-      await screen.findByText(
-        'Couldn’t confirm that "Ticket assigned to me" was saved.',
-      ),
-    ).toBeVisible();
-    expect(assigned).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
-  });
-});
-
-describe('定时任务', () => {
-  const reminders = {
-    id: 's-1',
-    appName: 'main',
-    key: 'support.reminders',
-    title: 'Support reminders',
-    description: 'Server words',
-    cron: '*/5 * * * *',
-    timezone: 'UTC',
-    enabled: true,
-    targetType: 'app.support-reminders',
-    lifecycleState: 'active',
-    definitionHash: 'h',
-    runCount: 12,
-    completedCount: 11,
-    nextRunAt: '2026-10-30T10:05:00.000Z',
-    lastRunAt: '2026-10-30T10:00:00.000Z',
-    scheduleStatus: 'active',
-    targetState: 'ready',
-    targetSummary: { targetLabel: 'app.support-reminders' },
-  };
-  const access: Grants = { 'page:scheduler.schedules': ['access'] };
-
-  it('lists the reminder task in the application’s words, and pauses it only after asking', async () => {
-    const user = userEvent.setup();
-    schedulesAnswer = (call) =>
-      call.method === 'POST'
-        ? { data: { ...reminders, enabled: false, scheduleStatus: 'paused' } }
-        : { data: [reminders], meta: { page: 1, pageSize: 100, total: 1 } };
-    const view = await render('/settings/scheduled-tasks', access);
-    await waitFor(() =>
-      expect(
-        screen.getByRole('link', { name: 'Ticket and task reminders' }),
-      ).toBeVisible(),
-    );
-    const toggle = () =>
-      screen.getByRole('switch', {
-        name: 'Enable "Ticket and task reminders"',
-      });
-    await user.click(toggle());
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Pause scheduled task "Ticket and task reminders"?',
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(toggle()).toBeChecked();
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ method: 'POST' }),
-    );
-    await user.click(toggle());
-    await user.click(
-      within(
-        await screen.findByRole('alertdialog', {
-          name: /Pause scheduled task/u,
-        }),
-      ).getByRole('button', { name: 'Pause' }),
-    );
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          method: 'POST',
-          path: 'scheduler/schedules/s-1/disable',
-        }),
-      ),
-    );
-    await waitFor(() =>
-      expect(view.toasts()).toEqual([
-        expect.objectContaining({
-          type: 'success',
-          title: 'Paused "Ticket and task reminders"',
-        }),
-      ]),
-    );
-    await waitFor(() => expect(toggle()).not.toBeChecked());
-  });
-
-  it('says where scheduled tasks come from when there are none', async () => {
-    schedulesAnswer = () => ({
-      data: [],
-      meta: { page: 1, pageSize: 100, total: 0 },
-    });
-    await render('/settings/scheduled-tasks', access);
-    expect(await screen.findByText('No scheduled tasks')).toBeVisible();
-    expect(
-      screen.getByText(
-        'Scheduled tasks are defined by the application and appear here once it is deployed.',
-      ),
-    ).toBeVisible();
-  });
-});
-
 describe('inbox: review additions', () => {
   it('shows nothing selected until the viewer picks an item, and never an item before its notice', async () => {
     let release!: () => void;
@@ -836,18 +625,5 @@ describe('inbox: review additions', () => {
     expect(
       api.mock.calls.some(([request]) => request.path === 'approvals'),
     ).toBe(false);
-  });
-
-  it.each([
-    [401, 'Sign in again'],
-    [403, null],
-    [500, 'Retry'],
-  ])('通知设置 explains a failed load (%i)', async (status, button) => {
-    preferencesAnswer = () => apiError(status);
-    await render('/account/notifications');
-    if (button)
-      expect(await screen.findByRole('button', { name: button })).toBeVisible();
-    else expect(await screen.findByText(/permission/u)).toBeVisible();
-    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

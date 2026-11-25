@@ -312,17 +312,16 @@ it('lists the application settings in categories, Business first, with database 
         ['permissionManagement', '/settings/roles'],
       ],
     ],
-    ['systemSettings.automation', [['workflows', '/settings/workflows']]],
-    // Notifications opens its first tab, the viewer's own notification choices.
+    // The reminder rules follow the workflows; Messages holds only the notification plugin's pages.
     [
-      'systemSettings.messages',
-      [['supportNotifications', '/settings/notification-preferences']],
+      'systemSettings.automation',
+      [
+        ['workflows', '/settings/workflows'],
+        ['notificationReminders', '/settings/reminders'],
+      ],
     ],
   ];
-  const own = [
-    ['demoData', '/settings/demo-data'],
-    ['scheduledTasks', '/settings/scheduled-tasks'],
-  ];
+  const own = [['demoData', '/settings/demo-data']];
   expect(catalog(routes)).toEqual([
     ...before,
     system([...own, ['databaseExplorer', '/settings/database-explorer']]),
@@ -344,7 +343,7 @@ it('keeps the application settings URLs and grants in their categories', () => {
       'ticketTags',
       'workflows',
       'demoData',
-      'scheduledTasks',
+      'notificationReminders',
     ].map((name) => {
       const route = find(routes, name);
       return [name, route.path, route.authz];
@@ -380,20 +379,25 @@ it('keeps the application settings URLs and grants in their categories', () => {
       },
     ],
     [
-      'scheduledTasks',
-      '/settings/scheduled-tasks',
+      'notificationReminders',
+      '/settings/reminders',
       {
-        resource: { type: 'page', id: 'scheduler.schedules' },
-        action: 'access',
+        resource: { type: 'settings', id: 'support.workflows' },
+        action: 'read',
       },
     ],
   ]);
   expect(find(routes, 'serviceCatalog').id).toBe(`${app}:serviceCatalog`);
-  // Denying the workflow page takes Automation out of the catalog.
+  // Denying the workflow and reminder rule pages takes Automation out of the catalog.
   expect(
-    catalog(routes, new Set([routeKey(find(routes, 'workflows'))])).map(
-      ([name]) => name,
-    ),
+    catalog(
+      routes,
+      new Set(
+        ['workflows', 'notificationReminders'].map((name) =>
+          routeKey(find(routes, name)),
+        ),
+      ),
+    ).map(([name]) => name),
   ).not.toContain('systemSettings.automation');
 });
 

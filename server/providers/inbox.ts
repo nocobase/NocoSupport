@@ -1,4 +1,7 @@
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import {
+  notificationServiceToken,
+  notificationTemplateRegistryToken,
+} from '@nocobase/app-plugin-notification/server';
 import { schedulerServiceToken } from '@nocobase/app-plugin-scheduler/server/tokens';
 import type { Application } from '@nocobase/app-server/application';
 import { i18nToken } from '@nocobase/app-server/i18n';
@@ -19,6 +22,7 @@ import {
   type DispatchResult,
   type NoticeType,
 } from '../support/inbox.js';
+import { supportNotificationKinds } from '../support/notification-kinds.js';
 import { sweepReminders, type SweepResult } from '../support/inbox-senders.js';
 
 /** The inbox's server side, for the scheduled task and for tests: send what is pending, and find what is due. */
@@ -47,6 +51,7 @@ export default class InboxProvider extends ServiceProvider<Application> {
   readonly name = 'app/inbox';
   private dispatcher: InboxDispatcher | undefined;
   private closeTopic: (() => void) | undefined;
+  private releaseKinds: (() => void)[] = [];
 
   override register(): void {
     this.app.container.singleton(supportInboxToken, () => ({
@@ -71,31 +76,45 @@ export default class InboxProvider extends ServiceProvider<Application> {
           })
       : undefined;
     this.closeTopic = topic ? () => topic.close() : undefined;
-    let translate: Translator | undefined;
-    const t = (key: string, params: Record<string, unknown>) => {
+    const translators = new Map<string, Translator>();
+    const t = (
+      locale: string | undefined,
+      key: string,
+      params: Record<string, unknown>,
+    ) => {
       if (!this.app.container.has(i18nToken)) return key;
       const i18n = this.app.container.resolve(i18nToken);
-      translate ??= i18n.getFixedT(APP_NAMESPACE, i18n.getDefaultLocale());
+      const language = locale ?? i18n.getDefaultLocale();
+      let translate = translators.get(language);
+      if (!translate) {
+        translate = i18n.getFixedT(APP_NAMESPACE, language);
+        translators.set(language, translate);
+      }
       return translate(key, params);
     };
+    const render = (
+      locale: string | undefined,
+      type: NoticeType,
+      params: Readonly<Record<string, string | number>>,
+    ) => {
+      // A parameter written `@a.b` is itself a key under `inbox`, such as a timer's or an item's name.
+      const values = Object.fromEntries(
+        Object.entries(params).map(([name, value]) => [
+          name,
+          typeof value === 'string' && value.startsWith('@')
+            ? t(locale, `inbox.${value.slice(1)}`, {})
+            : String(value),
+        ]),
+      );
+      if (!values.actor) values.actor = t(locale, 'inbox.someone', {});
+      const options = { ...values, interpolation: { escapeValue: false } };
+      return {
+        title: t(locale, `inbox.${type}.title`, options),
+        body: t(locale, `inbox.${type}.body`, options),
+      };
+    };
     inboxRuntime.current = {
-      render: (type: NoticeType, params) => {
-        // A parameter written `@a.b` is itself a key under `inbox`, such as a timer's or an item's name.
-        const values = Object.fromEntries(
-          Object.entries(params).map(([name, value]) => [
-            name,
-            typeof value === 'string' && value.startsWith('@')
-              ? t(`inbox.${value.slice(1)}`, {})
-              : String(value),
-          ]),
-        );
-        if (!values.actor) values.actor = t('inbox.someone', {});
-        const options = { ...values, interpolation: { escapeValue: false } };
-        return {
-          title: t(`inbox.${type}.title`, options),
-          body: t(`inbox.${type}.body`, options),
-        };
-      },
+      render: (type: NoticeType, params) => render(undefined, type, params),
       kick: () => {
         this.inbox()
           .flush()
@@ -114,6 +133,19 @@ export default class InboxProvider extends ServiceProvider<Application> {
       },
       warn,
     };
+
+    // The support types as notification kinds: listed in System settings › Notifications, chosen per person in
+    // Personal settings › Notifications, and what `notify()` sends.
+    if (this.app.container.has(notificationTemplateRegistryToken)) {
+      const registry = this.app.container.resolve(
+        notificationTemplateRegistryToken,
+      );
+      const locales = this.app.container.has(i18nToken)
+        ? [...this.app.container.resolve(i18nToken).getLocales()]
+        : ['en-US'];
+      for (const kind of supportNotificationKinds(render, locales))
+        this.releaseKinds.push(registry.register(kind));
+    }
 
     if (!this.app.container.has(schedulerServiceToken))
       return Promise.resolve();
@@ -155,6 +187,7 @@ export default class InboxProvider extends ServiceProvider<Application> {
   }
 
   override shutdown(): Promise<void> {
+    for (const release of this.releaseKinds.splice(0)) release();
     inboxRuntime.current = null;
     this.closeTopic?.();
     this.closeTopic = undefined;

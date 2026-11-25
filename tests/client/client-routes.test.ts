@@ -293,9 +293,9 @@ describe('app client routes', () => {
         authorizedAs: 'settings:support.attachments',
       })),
       // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
-      // plugins; Automation, this application's workflow management; Messages, Notifications' three tabs; AI, the old
-      // address of Agent settings, which redirects to it and leaves the check to it; and System. The help center has
-      // no settings page: its switch is on the knowledge base.
+      // plugins; Automation, this application's workflow management and reminder rules; AI, the old address of Agent
+      // settings, which redirects to it and leaves the check to it; and System. Messages holds only the notification
+      // plugin's pages. The help center has no settings page: its switch is on the knowledge base.
       ...systemSettingsAuthorizations,
       ...[
         'workflows',
@@ -305,21 +305,14 @@ describe('app client routes', () => {
         'workflowExecution',
         'workflowExecutionLegacy',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // My notifications: every signed-in colleague's own (inbox design §8).
-      { name: 'accountNotifications', authorizedAs: null },
       // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
       {
         name: 'notificationReminders',
         authorizedAs: 'settings:support.workflows',
       },
-      // The page grant the notification logs' own API checks (inbox design §10).
-      { name: 'notificationLogs', authorizedAs: 'notification.logs' },
       { name: 'supportAgentLegacy', authorizedAs: null },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
-      // The page grant the scheduler's own API checks (inbox design §9.1).
-      { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
-      { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
       // The template's Database Explorer, last in the System category.
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
@@ -341,15 +334,19 @@ describe('app client routes', () => {
         '/settings/workflows',
         '/settings/attachments',
         '/settings/attachments/files',
-        '/settings/scheduled-tasks',
-        '/settings/notification-logs',
+        '/settings/reminders',
         '/settings/database-explorer',
       ]),
     );
-    // The template's own notification template pages left with the Notification plugin's.
-    expect(pagePaths(resolveRoutes().routes)).not.toContain(
+    // The template's own notification template pages left with the Notification plugin's; the scheduled tasks, My
+    // notifications and the delivery log are the scheduler and notification plugins' pages now.
+    for (const path of [
       '/settings/notifications/templates',
-    );
+      '/settings/scheduled-tasks',
+      '/settings/notification-preferences',
+      '/settings/notification-logs',
+    ])
+      expect(pagePaths(resolveRoutes().routes)).not.toContain(path);
     const built = resolveAppClientContributions([
       registeredPluginRoutes('@nocobase/app-plugin-users'),
       authorizationPages(),
@@ -363,51 +360,30 @@ describe('app client routes', () => {
       });
   });
 
-  it('keeps 收件箱 out of the sidebar and gives System settings’ 通知 its three tabs', () => {
-    // The inbox opens from the header's button beside the account menu, which carries its unread count; the personal
-    // notification choices are the first tab of System settings' Notifications, which the inbox also links to.
+  it('keeps 收件箱 out of the sidebar, and the reminder rules a page of Automation', () => {
+    // The inbox opens from the header's button beside the account menu, which carries its unread count. Notifications
+    // in System settings and in Personal settings are the notification plugin's pages; the application keeps only
+    // its reminder rules, at their former address, behind the workflow settings item.
     const [own, , settings] = applicationRoutes;
     const names = own.routes.map((route) => route.name);
     expect(names.slice(0, 2)).toEqual(['home', 'inbox']);
     const inbox = own.routes.find((route) => route.name === 'inbox');
     expect(inbox).not.toHaveProperty('navigation');
     expect(inbox).toHaveProperty('breadcrumb.title', 'navigation.inbox');
-    const notifications = settings.routes.find(
-      (route) => route.name === 'supportNotifications',
-    );
-    // In the built-in Messages category, one module whose pages are its tabs.
-    expect(notifications).toMatchObject({
-      parent: 'messages',
-      kind: 'module',
-      navigation: { title: 'navigation.notifications' },
-    });
-    // My notifications and the logs keep their addresses, and the logs their page grant; the reminder rules stand
-    // between them behind the workflow settings item.
     expect(
-      notifications?.children?.map((route) => [
-        route.name,
-        route.path,
-        route.authz,
-      ]),
-    ).toEqual([
-      ['accountNotifications', '/notification-preferences', 'skip'],
-      [
-        'notificationReminders',
-        '/reminders',
-        {
-          resource: { type: 'settings', id: 'support.workflows' },
-          action: 'read',
-        },
-      ],
-      [
-        'notificationLogs',
-        '/notification-logs',
-        {
-          resource: { type: 'page', id: 'notification.logs' },
-          action: 'access',
-        },
-      ],
-    ]);
+      settings.routes.find((route) => route.name === 'supportNotifications'),
+    ).toBeUndefined();
+    expect(
+      settings.routes.find((route) => route.name === 'notificationReminders'),
+    ).toMatchObject({
+      parent: 'automation',
+      path: '/reminders',
+      navigation: { title: 'navigation.notificationReminders' },
+      authz: {
+        resource: { type: 'settings', id: 'support.workflows' },
+        action: 'read',
+      },
+    });
   });
 });
 

@@ -6,12 +6,10 @@ import {
   CircleHelp,
   ClipboardCheck,
   ClipboardList,
-  BellRing,
   Contact,
   Cpu,
   Gauge,
   DatabaseZap,
-  FileClock,
   Globe,
   KeyRound,
   FileText,
@@ -27,7 +25,6 @@ import {
   Stamp,
   Tags,
   Ticket,
-  Timer,
   TrendingUp,
   FlaskConical,
   UserRoundCheck,
@@ -1820,94 +1817,24 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     componentLoader: () => import('./pages/support/demo-data/index.js'),
   },
   {
-    // The scheduled tasks (inbox design §9), such as the support reminders, on the scheduler plugin's API. The page
-    // checks the grant every scheduler route checks: the page `scheduler.schedules` / `access`. (The plugin also
-    // registers a settings item of the same id, which grants nothing its API checks; see `.agents/rules/components.md`.)
-    parent: SYSTEM_SETTINGS_CATEGORIES.system,
-    name: 'scheduledTasks',
-    path: '/scheduled-tasks',
+    // Reminder rules: the automatic reminders, the whole team's, edited on the page itself, behind the workflow settings
+    // item the server checks when they are read and saved. Every support type is a notification kind (`support.<type>`),
+    // always delivered in the inbox; the channels, the kinds and the delivery log are the notification plugin's System
+    // settings › Messages › Notifications. Name and address stay those of the former Notifications module's tab.
+    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
+    name: 'notificationReminders',
+    path: '/reminders',
     auth: 'required',
     authz: {
-      resource: { type: 'page', id: 'scheduler.schedules' },
-      action: 'access',
+      resource: { type: 'settings', id: 'support.workflows' },
+      action: 'read',
     },
     navigation: {
-      title: 'navigation.scheduledTasks',
-      description: 'navigation.descriptions.scheduledTasks',
-      icon: Timer,
+      title: 'navigation.notificationReminders',
+      description: 'navigation.descriptions.notificationReminders',
+      icon: AlarmClock,
     },
-    componentLoader: () => import('./pages/settings/scheduled-tasks/index.js'),
-    children: [
-      {
-        name: 'scheduledTask',
-        path: ':scheduleId',
-        breadcrumb: { title: 'scheduledTasks.detailTitle' },
-        componentLoader: () =>
-          import('./pages/settings/scheduled-tasks/detail.js'),
-      },
-    ],
-  },
-  {
-    // Notifications: one module of System settings with three views, its tabs (`SettingsModulePage`). My
-    // notifications is each colleague's own choice of which notifications reach their inbox; it concerns only the
-    // viewer, so it needs no grant, and every colleague sees System settings with at least this card. Reminder rules
-    // and Delivery log are administrators' views, each behind its own grant. A colleague with neither sees no tab
-    // bar. The card opens the first view the viewer may open. Not named `notificationManagement`: the template would add its template view to a module of that name
-    // whether or not an invitation mailer is configured (`./pages/settings/notification-routes.ts`).
-    parent: SYSTEM_SETTINGS_CATEGORIES.messages,
-    name: 'supportNotifications',
-    // A settings group is a module: one entry in the settings menu, its pages below it.
-    kind: 'module',
-    navigation: {
-      title: 'navigation.notifications',
-      description: 'navigation.descriptions.notifications',
-      icon: BellRing,
-    },
-    breadcrumb: { title: 'navigation.notifications' },
-    children: [
-      {
-        // Also opened from the inbox (inbox design §8).
-        name: 'accountNotifications',
-        path: '/notification-preferences',
-        auth: 'required',
-        authz: 'skip',
-        navigation: {
-          title: 'navigation.notificationPreferences',
-          icon: BellRing,
-        },
-        componentLoader: () => import('./pages/account/notifications.js'),
-      },
-      {
-        // Reminder rules: the automatic reminders, the whole team's, edited on the page itself, behind the workflow
-        // settings item the server checks when they are read and saved.
-        name: 'notificationReminders',
-        path: '/reminders',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.workflows' },
-          action: 'read',
-        },
-        navigation: {
-          title: 'navigation.notificationReminders',
-          icon: AlarmClock,
-        },
-        componentLoader: () => import('./pages/support/reminders/page.js'),
-      },
-      {
-        // Delivery log (inbox design §10): the UI Library's notification logs block, behind the grant
-        // `/api/notifications/logs` checks, the page `notification.logs` / `access`. Its name, address and page id
-        // stay those of the logs page, which stored grants name.
-        name: 'notificationLogs',
-        path: '/notification-logs',
-        auth: 'required',
-        authz: {
-          resource: { type: 'page', id: 'notification.logs' },
-          action: 'access',
-        },
-        navigation: { title: 'navigation.notificationLogs', icon: FileClock },
-        componentLoader: () => import('./pages/settings/notification-logs.js'),
-      },
-    ],
+    componentLoader: () => import('./pages/support/reminders/page.js'),
   },
 ]);
 
