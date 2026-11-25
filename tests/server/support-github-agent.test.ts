@@ -17,6 +17,7 @@ import { GITHUB_TOOLS } from '../../server/providers/support-agents/assistant-gi
 import {
   excerptOf,
   gatherGithub,
+  INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
   type GithubReads,
 } from '../../server/providers/support-agents/investigation-github.js';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
@@ -95,6 +96,19 @@ beforeAll(async () => {
       }
       if (q.startsWith('fixture-empty'))
         return send200(response, { items: [] });
+      if (q.startsWith('split ')) {
+        if (q.endsWith(' is:pull-request'))
+          return send200(response, { items: [] });
+        if (!q.endsWith(' is:issue')) {
+          response.statusCode = 422;
+          response.setHeader('content-type', 'application/json');
+          return response.end(
+            JSON.stringify({
+              message: "Query must include 'is:issue' or 'is:pull-request'",
+            }),
+          );
+        }
+      }
       return send200(response, {
         total_count: 1,
         items: q.includes('repo:noco/app')
@@ -832,6 +846,30 @@ test('issue search records redacted diagnostics and gives agents stable failure 
   expect(warn).toHaveBeenCalledTimes(6);
 });
 
+test('a split search costs one investigation call and its HTTP requests stay bounded', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, fromCustomer } = await world(app, testApp);
+  const ticketId = await fromCustomer('Export fails', 'E701');
+  const budget = new CallBudget(2, 2);
+  const session = await githubOf(app)
+    .agentReader()
+    .open(await authzOf(app, lead.user.id), ticketId, budget);
+  asked.length = 0;
+  await expect(session.searchIssues('split E701')).resolves.toMatchObject([
+    { ref: 'noco/app#12' },
+  ]);
+  await expect(session.searchIssues('split E701')).resolves.toHaveLength(1);
+  expect(budget.used).toBe(1);
+  expect(asked).toHaveLength(3);
+  await expect(session.searchIssues('split E702')).rejects.toMatchObject({
+    code: 'CALL_LIMIT',
+  });
+  expect(budget.used).toBe(2);
+  expect(asked).toHaveLength(4);
+});
+
 test("an issue's discussion and fix, the changes since the customer's version, and files at it", async ({
   app,
   testApp,
@@ -920,7 +958,7 @@ const NOTE = [
   'Suggest upgrading to v3.2.5.',
 ].join('\n');
 
-test('an investigation of a bug reads GitHub as whoever turned it on, within its limit, and links only what GitHub answered', async ({
+test('a bug investigation reads releases and code after two split searches and links only what GitHub answered', async ({
   app,
   testApp,
 }) => {
@@ -934,7 +972,11 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
     {
       text: JSON.stringify({
         queries: ['E701'],
-        github: { bug: true, terms: ['E701'], version: '3.2.3' },
+        github: {
+          bug: true,
+          terms: ['split E701', 'split CSV export'],
+          version: '3.2.3',
+        },
       }),
     },
     {
@@ -974,9 +1016,21 @@ test('an investigation of a bug reads GitHub as whoever turned it on, within its
     '/repos/noco/app/contents/src/new-export.ts?ref=v3.2.3',
   ]);
   // Within the run's limit, and code searched only where the token reads contents.
-  expect(asked.length).toBeLessThanOrEqual(INVESTIGATION_GITHUB_CALLS);
+  expect(asked.filter((one) => one.startsWith('/search/issues'))).toEqual(
+    ['split E701', 'split CSV export'].flatMap((term) =>
+      ['', ' is:issue', ' is:pull-request'].map(
+        (qualifier) =>
+          `/search/issues?q=${term} repo:noco/app repo:Noco/Docs${qualifier}&per_page=10`,
+      ),
+    ),
+  );
+  expect(asked.length).toBeGreaterThan(INVESTIGATION_GITHUB_CALLS);
+  expect(asked.length).toBeLessThanOrEqual(
+    INVESTIGATION_GITHUB_CALLS + INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
+  );
+  expect(asked).toContain('/repos/noco/app/releases?per_page=50');
   expect(asked.filter((one) => one.startsWith('/search/code'))).toEqual([
-    '/search/code?q=E701 repo:noco/app&per_page=10',
+    '/search/code?q=split E701 repo:noco/app&per_page=10',
   ]);
   // The first call asked whether it is a bug; the second had GitHub's words as data, with the rules for them.
   expect(JSON.stringify(model.requests[0]?.messages)).toContain('github.bug');

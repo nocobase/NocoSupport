@@ -103,6 +103,7 @@ import {
   investigationQueryRequest,
   parseInvestigationQueries,
   type GithubMaterial,
+  INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
 } from './investigation-github.js';
 import {
   CallBudget,
@@ -1373,7 +1374,10 @@ export class SupportAgentService {
             const session = await reader.open(
               authz,
               ticketId,
-              new CallBudget(INVESTIGATION_GITHUB_CALLS),
+              new CallBudget(
+                INVESTIGATION_GITHUB_CALLS,
+                INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
+              ),
             );
             githubMaterial = await gatherGithub(
               session,

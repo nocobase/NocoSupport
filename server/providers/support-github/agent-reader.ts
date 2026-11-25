@@ -33,7 +33,7 @@ type Row = Record<string, unknown>;
 
 /** The most repositories the agents may be given. */
 export const MOST_AGENT_REPOS = 10;
-/** The most requests one investigation asks of GitHub; answers kept from before cost none. */
+/** The most calls one investigation makes. Issue search counts once, and cached answers cost nothing. */
 export const INVESTIGATION_GITHUB_CALLS = 10;
 /** The most requests one assistant answer asks of GitHub. */
 export const ASSISTANT_GITHUB_CALLS = 20;
@@ -101,14 +101,27 @@ export function agentReposOf(app: Row | undefined): AgentRepo[] {
 /** How many requests a run has left. Spending past the limit refuses the request before it is sent. */
 export class CallBudget {
   private spent = 0;
+  private fallbackSpent = 0;
 
-  constructor(readonly most: number) {}
+  constructor(
+    readonly most: number,
+    private readonly mostIssueSearchFallbackRequests = 0,
+  ) {}
 
   get used(): number {
     return this.spent;
   }
 
-  spend(): void {
+  spend(kind?: 'issueSearchFallback'): void {
+    if (
+      kind === 'issueSearchFallback' &&
+      this.mostIssueSearchFallbackRequests
+    ) {
+      if (this.fallbackSpent >= this.mostIssueSearchFallbackRequests)
+        throw new GithubAgentRefusal('CALL_LIMIT');
+      this.fallbackSpent += 1;
+      return;
+    }
     if (this.spent >= this.most) throw new GithubAgentRefusal('CALL_LIMIT');
     this.spent += 1;
   }
@@ -230,7 +243,7 @@ export class GithubAgentReader {
       throw new GithubAgentRefusal('NO_TASK_ACCESS');
     return new GithubAgentSession(
       this,
-      this.github.agentGateway(app, () => budget.spend()),
+      this.github.agentGateway(app, (kind) => budget.spend(kind)),
       `${String(app.updatedAt)}`,
       repos,
     );

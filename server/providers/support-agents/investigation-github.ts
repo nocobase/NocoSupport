@@ -26,6 +26,8 @@ type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
 
 const MOST_QUERIES = 3;
 const MOST_TERMS = 2;
+/** Each term may require one Issue request and one pull request after GitHub rejects a mixed search. */
+export const INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS = MOST_TERMS * 2;
 const ISSUES_PER_TERM = 5;
 const MOST_ISSUES = 6;
 const MOST_RELEASES = 5;

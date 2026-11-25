@@ -69,6 +69,12 @@ export class GithubApiError extends ExternalApiError {
   }
 }
 
+class IssueSearchTypeRequired extends GithubApiError {
+  constructor(detail?: string) {
+    super(GITHUB_INVALID_QUERY, 422, detail);
+  }
+}
+
 /**
  * An issue or a pull request, as a task keeps it: its key is `owner/repo#12` in lower case (GitHub's names are not case
  * sensitive), its label `Owner/Repo#12` as GitHub writes it.
@@ -329,7 +335,7 @@ export interface GithubGatewayOptions {
    * Called before each request GitHub is sent; it may throw to stop it. The agents' reader counts what a run asks with
    * it (`agent-reader.ts`).
    */
-  readonly beforeRequest?: () => void;
+  readonly beforeRequest?: (kind?: 'issueSearchFallback') => void;
 }
 
 export class GithubGateway {
@@ -344,15 +350,20 @@ export class GithubGateway {
   }
 
   /** One request is about to be asked of GitHub. */
-  protected spend(): void {
-    this.options.beforeRequest?.();
+  protected spend(kind?: 'issueSearchFallback'): void {
+    this.options.beforeRequest?.(kind);
   }
 
   private async request(
     path: string,
-    init: { method?: string; json?: unknown; accept?: string } = {},
+    init: {
+      method?: string;
+      json?: unknown;
+      accept?: string;
+      issueSearchFallback?: boolean;
+    } = {},
   ): Promise<Payload> {
-    this.spend();
+    this.spend(init.issueSearchFallback ? 'issueSearchFallback' : undefined);
     let response: Response;
     try {
       response = await fetch(`${this.apiUrl}${path}`, {
@@ -426,6 +437,17 @@ export class GithubGateway {
           message,
         ),
       );
+      if (
+        !inaccessible &&
+        path.startsWith('/search/issues?') &&
+        !init.issueSearchFallback &&
+        messages.some((message) =>
+          /^Query must include 'is:issue' or 'is:pull-request'\.?$/iu.test(
+            message,
+          ),
+        )
+      )
+        throw new IssueSearchTypeRequired(detail);
       throw new GithubApiError(
         inaccessible ? GITHUB_NOT_FOUND : GITHUB_INVALID_QUERY,
         status,
@@ -527,24 +549,25 @@ export class GithubGateway {
     limit = MOST_SEARCH_HITS,
   ): Promise<readonly GithubIssueHit[]> {
     const query = scopedQuery(q, repos);
-    const search = async (scoped: string) =>
+    const search = async (scoped: string, issueSearchFallback = false) =>
       rowsOf(
         (
           await this.request(
             `/search/issues?q=${encodeURIComponent(scoped)}&per_page=${limit}`,
+            { issueSearchFallback },
           )
         ).items,
       );
     let items: Payload[];
-    // GitHub App user access tokens require an explicit issue or pull request qualifier.
-    if (this.token.startsWith('ghu_')) {
-      const issues = await search(`${query} is:issue`);
-      const pulls = await search(`${query} is:pull-request`);
+    try {
+      items = await search(query);
+    } catch (error) {
+      if (!(error instanceof IssueSearchTypeRequired)) throw error;
+      const issues = await search(`${query} is:issue`, true);
+      const pulls = await search(`${query} is:pull-request`, true);
       items = [...issues, ...pulls]
         .sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0))
         .slice(0, limit);
-    } else {
-      items = await search(query);
     }
     return items.map((item) => ({
       ref: refOfUrl(text(item.repository_url), Number(item.number)),

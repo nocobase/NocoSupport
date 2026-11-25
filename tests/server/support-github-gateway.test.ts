@@ -32,41 +32,83 @@ it('preserves the combined search for personal access tokens', async () => {
   expect(url.searchParams.get('q')).toBe(scoped);
 });
 
-it('uses the two required qualifiers for GitHub App user access tokens and keeps both result types', async () => {
-  const queries: string[] = [];
-  const spend = vi.fn();
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
-    const query = new URL(String(request)).searchParams.get('q') ?? '';
-    queries.push(query);
-    const pull = query === `${scoped} is:pull-request`;
-    if (!(pull || query === `${scoped} is:issue`))
-      return Response.json({ message: 'Validation Failed' }, { status: 422 });
-    return Response.json({
-      items: [
-        {
-          score: pull ? 2 : 1,
-          number: pull ? 11225 : 6155,
-          repository_url: `https://api.github.com/repos/${repo}`,
-          ...(pull ? { pull_request: { merged_at: '2026-11-19' } } : {}),
-        },
-      ],
+it.each(['github_pat_fixture', 'ghu_fixture', 'other_fixture'])(
+  'splits searches after the missing-type refusal for %s and keeps both result types',
+  async (credential) => {
+    const queries: string[] = [];
+    const spend = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+      const query = new URL(String(request)).searchParams.get('q') ?? '';
+      queries.push(query);
+      const pull = query === `${scoped} is:pull-request`;
+      if (!(pull || query === `${scoped} is:issue`))
+        return Response.json(
+          { message: "Query must include 'is:issue' or 'is:pull-request'" },
+          { status: 422 },
+        );
+      return Response.json({
+        items: [
+          {
+            score: pull ? 2 : 1,
+            number: pull ? 11225 : 6155,
+            repository_url: `https://api.github.com/repos/${repo}`,
+            ...(pull ? { pull_request: { merged_at: '2026-11-19' } } : {}),
+          },
+        ],
+      });
     });
+    const gateway = new GithubGateway(credential, undefined, {
+      beforeRequest: spend,
+    });
+    await expect(search(gateway)).resolves.toMatchObject([
+      { ref: `${repo}#11225`, pull: true, merged: true },
+      { ref: `${repo}#6155`, pull: false },
+    ]);
+    await expect(gateway.searchIssues(term, [repo], 1)).resolves.toHaveLength(
+      1,
+    );
+    expect(queries).toEqual([
+      scoped,
+      `${scoped} is:issue`,
+      `${scoped} is:pull-request`,
+      scoped,
+      `${scoped} is:issue`,
+      `${scoped} is:pull-request`,
+    ]);
+    expect(spend.mock.calls.flat()).toEqual([
+      undefined,
+      'issueSearchFallback',
+      'issueSearchFallback',
+      undefined,
+      'issueSearchFallback',
+      'issueSearchFallback',
+    ]);
+  },
+);
+
+it('stops the issue search fallback at a GitHub rate limit', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          message: 'Validation Failed',
+          errors: [
+            { message: "Query must include 'is:issue' or 'is:pull-request'." },
+          ],
+        },
+        { status: 422 },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ message: 'Search rate limit' }, { status: 429 }),
+    );
+  await expect(search()).rejects.toMatchObject({
+    code: 'GITHUB_RATE_LIMITED',
+    status: 429,
+    detail: 'Search rate limit',
   });
-  const gateway = new GithubGateway('ghu_fixture', undefined, {
-    beforeRequest: spend,
-  });
-  await expect(search(gateway)).resolves.toMatchObject([
-    { ref: `${repo}#11225`, pull: true, merged: true },
-    { ref: `${repo}#6155`, pull: false },
-  ]);
-  await expect(gateway.searchIssues(term, [repo], 1)).resolves.toHaveLength(1);
-  expect(queries).toEqual([
-    `${scoped} is:issue`,
-    `${scoped} is:pull-request`,
-    `${scoped} is:issue`,
-    `${scoped} is:pull-request`,
-  ]);
-  expect(spend).toHaveBeenCalledTimes(4);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it.each([
@@ -147,10 +189,11 @@ it.each([
 ] as const)(
   'maps HTTP %i with headers %j and body %j to %s',
   async (status, headers, body, code, detail) => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json(body, { status, headers }),
-    );
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json(body, { status, headers }));
     await expect(search()).rejects.toMatchObject({ status, code, detail });
+    expect(fetch).toHaveBeenCalledTimes(1);
   },
 );
 
