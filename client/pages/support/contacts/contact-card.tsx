@@ -164,7 +164,8 @@ export function ContactCard({
   ];
 
   return (
-    <div className='flex flex-col gap-6'>
+    // As close as the cards of every side column (styles.css).
+    <div className='flex flex-col gap-4'>
       <PropertyCard
         title={t('contacts.detail.card')}
         variant='inline'

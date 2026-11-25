@@ -91,8 +91,11 @@ export function CompanyDrawerPage(): ReactElement {
 // negative margins undo the page's padding). In a drawer the column is parted from the tabs by a rule that runs to the
 // drawer's footer: the column stretches down the body and over its bottom padding.
 const ASIDE = {
-  page: 'lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-6',
-  drawer: 'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-5 lg:pl-6',
+  // Padded as a ticket's side column is, so every side column reads alike; the rule between its cards reaches past
+  // that padding (`--side-gutter`, styles.css).
+  page: 'lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-4 lg:[--side-gutter:calc(var(--spacing)*4)]',
+  drawer:
+    'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-4 lg:pl-4 lg:[--side-gutter:calc(var(--spacing)*4)]',
 } as const;
 // The two columns: in a drawer they fill the body's height, so the side column's rule reaches its bottom.
 const COLUMNS = {

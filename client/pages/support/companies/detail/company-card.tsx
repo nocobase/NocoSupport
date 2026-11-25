@@ -126,7 +126,8 @@ export function CompanyCard({
   ) => values.map((value) => ({ value, label: label(value) }));
 
   return (
-    <div className='flex flex-col gap-6'>
+    // As close as the cards of every side column (styles.css).
+    <div className='flex flex-col gap-4'>
       <PropertyCard
         title={t('companies.detail.card')}
         variant='inline'

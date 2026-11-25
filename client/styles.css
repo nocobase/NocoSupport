@@ -225,11 +225,11 @@
    sits as far below the rule as the column's gap above it. The rule runs the
    column's full width: on wide screens the side column (the company page's
    aside) pads its cards by `p-6`, or by its own `--side-gutter`, which the rule
-   reaches past. A column whose gap is smaller says so in `--side-section-gap`,
-   as a ticket's does, holding many cards. */
+   reaches past. Close, as every side column holds many cards: the gap of
+   theirs, `gap-4`, on each side of the rule. */
 [data-framed='false'] + [data-framed='false'] {
   position: relative;
-  padding-top: var(--side-section-gap, calc(var(--spacing) * 6));
+  padding-top: calc(var(--spacing) * 4);
 }
 [data-framed='false'] + [data-framed='false']::before {
   content: '';
