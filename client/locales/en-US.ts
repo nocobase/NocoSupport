@@ -738,6 +738,12 @@ const enUS = {
     empty: 'No articles found.',
     back: 'Back to the help center',
     notFound: 'This article could not be found.',
+    heading: 'How can we help?',
+    subheading:
+      'Search the help articles, or browse the common questions below.',
+    found_one: '{{count}} article found',
+    found_other: '{{count}} articles found',
+    allArticles: 'All articles',
   },
   knowledgeSources: {
     title: 'External documents',

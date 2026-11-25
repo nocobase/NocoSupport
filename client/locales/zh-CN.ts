@@ -700,6 +700,11 @@ const zhCN: AppResource = {
     empty: '没有找到相关文章。',
     back: '返回帮助中心',
     notFound: '没有找到这篇文章。',
+    heading: '有什么可以帮你？',
+    subheading: '搜索帮助文章，或浏览下面的常见问题。',
+    found_one: '找到 {{count}} 篇相关文章',
+    found_other: '找到 {{count}} 篇相关文章',
+    allArticles: '全部文章',
   },
   knowledgeSources: {
     title: '外部文档',
