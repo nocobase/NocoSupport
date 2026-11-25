@@ -7,6 +7,13 @@ import { cn } from 'cn';
  * same border, padding and title), its actions at the bottom. Without a frame it sits straight on a side column, as
  * an unframed `PropertyCard` does.
  */
+/**
+ * A text button at a side card's head, such as Add task or Link ticket: quiet, and under the pointer or while its menu
+ * is open only its words darken, with no fill, so the head reads as a title with an action and not as a toolbar.
+ */
+export const SIDE_CARD_ACTION =
+  'text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-foreground dark:aria-expanded:bg-transparent';
+
 export function SideCard({
   title,
   titleId,

@@ -34,7 +34,7 @@ import type { Named } from '../../types.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import { usePropertyLabels } from '../../use-property-labels.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
-import { SideCard } from '../side-card.js';
+import { SIDE_CARD_ACTION, SideCard } from '../side-card.js';
 import type { TaskDetail } from '../types.js';
 import { TaskDueField } from './due-field.js';
 import { UnlinkConfirm } from '../unlink-confirm.js';
@@ -328,7 +328,7 @@ export function TaskTicketsCard({
             id={`${ID}-link`}
             variant='ghost'
             size='xs'
-            className='text-muted-foreground'
+            className={SIDE_CARD_ACTION}
             nativeButton={false}
             render={
               <Link to={{ pathname: 'link-ticket', search: location.search }} />

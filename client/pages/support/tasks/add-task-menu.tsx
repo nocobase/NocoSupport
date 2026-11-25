@@ -27,6 +27,7 @@ import {
   usePlatformCopy,
 } from './platform-copy.js';
 import type { TaskExternalPlatform } from './types.js';
+import { SIDE_CARD_ACTION } from './side-card.js';
 
 /** What a task added from an integration does: follow an issue that is there, or open a new one. */
 export type ExternalMode = 'follow' | 'open';
@@ -192,8 +193,7 @@ export function AddTaskMenu({
             id='ticket-tasks-add'
             variant='ghost'
             size='xs'
-            // No fill under the pointer or while open: only the words darken, a quiet action at a card's head.
-            className='text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-foreground dark:aria-expanded:bg-transparent'
+            className={SIDE_CARD_ACTION}
           />
         }
       >

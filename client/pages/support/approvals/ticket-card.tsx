@@ -34,7 +34,7 @@ import { descriptionWords } from '../description-words.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { RowError } from '../inline-fields.js';
 import { RelativeTime } from '../relative-time.js';
-import { SideCard } from '../tasks/side-card.js';
+import { SIDE_CARD_ACTION, SideCard } from '../tasks/side-card.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { type ApprovalFormat, useApprovalFormat } from './format.js';
 import { useApprovalPermissions } from './permissions.js';
@@ -245,8 +245,7 @@ export function TicketApprovalsCard({
       <Button
         variant='ghost'
         size='xs'
-        // No fill under the pointer, as adding a task beside it: only the words darken.
-        className='text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent'
+        className={SIDE_CARD_ACTION}
         nativeButton={false}
         render={
           <Link to={{ pathname: 'new-approval', search: location.search }} />

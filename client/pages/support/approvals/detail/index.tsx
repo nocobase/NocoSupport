@@ -67,7 +67,7 @@ import { cn } from 'cn';
 import { useListData } from '#hooks/use-list-data';
 
 import { ApprovalStatusMark } from '../../badges.js';
-import { SideCard } from '../../tasks/side-card.js';
+import { SIDE_CARD_ACTION, SideCard } from '../../tasks/side-card.js';
 import {
   ASIDE,
   COLUMNS,
@@ -547,7 +547,7 @@ function ApprovalPageContent({
               <Button
                 variant='ghost'
                 size='xs'
-                className='text-muted-foreground'
+                className={SIDE_CARD_ACTION}
                 nativeButton={false}
                 render={
                   <Link

@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, XIcon } from 'lucide-react';
+import { CheckIcon, UnlinkIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { cn } from 'cn';
@@ -490,6 +490,8 @@ export function GroupCard({
                 setAsking('self');
               }}
             >
+              {/* Taken out of the group, as the mark of a link broken. */}
+              <UnlinkIcon data-icon='inline-start' />
               {t('ticketAgent.groupLeave')}
             </Button>
           ) : null}
