@@ -2743,7 +2743,7 @@ export function agentRunRoutes(
       summary: 'Ask where a ticket stands and what to do next',
       operationId: 'requestTicketAgentNextStep',
       description:
-        'Queues one run that writes the ticket’s summary and its next step together, on the word of whoever asks, unless the ticket has both up to date or a run on its way; with `again`, also over up-to-date ones, as when a person finds them wanting. A finished ticket gets its summary alone, and none when it is too short to need one. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read both from `agentInsights`.',
+        'Queues one run that writes the ticket’s summary and its next step together, unless the ticket has both up to date or a run on its way; with `again`, also over up-to-date ones, on the word of whoever asks, as when a person finds them wanting; without it, the run is recorded as started by the timeline changing (`timelineChanged`), since every page that has the ticket open asks at once. A finished ticket gets its summary alone, and none when it is too short to need one. Requires `support.tickets` `view` on this ticket. Answers whether one was queued; read both from `agentInsights`.',
       responses: {
         '200': dataResponse(z.object({ queued: z.boolean() })),
         ...apiErrorResponses,
@@ -2774,21 +2774,45 @@ export function agentRunRoutes(
         summary.state !== 'pending';
       if (!asked) return c.json({ data: { queued: false } });
       const now = new Date();
+      // Written again by hand, on the asker's word; otherwise because the timeline changed, on no one's: every open
+      // page asks the moment it reads the change, and whichever asks first queues the one run all of them then show.
+      const person = again === 'true';
+      const id = sortableId();
       await root()
         .query.insertInto('supportAgentRuns')
         .values({
-          id: sortableId(),
+          id,
           capability: 'nextStep',
           ticketId,
           status: 'queued',
-          trigger: 'person',
+          trigger: person ? 'person' : 'timelineChanged',
           settingVersion: setting.version,
-          authorizedById: userIdOf(c),
+          authorizedById: person ? userIdOf(c) : setting.updatedById,
           attempts: 0,
           nextAttemptAt: now,
           createdAt: now,
         })
         .execute();
+      // Pages asking at once may each have found none on its way: the earliest run stays, and the others are taken
+      // back before anything carries them out.
+      const first = await root()
+        .query.selectFrom('supportAgentRuns')
+        .select('id')
+        .where('ticketId', '=', ticketId)
+        .where('capability', '=', 'nextStep')
+        .where('status', 'in', ['queued', 'running'])
+        .orderBy('id')
+        .executeTakeFirst();
+      if (first && str(first.id) !== id) {
+        await root()
+          .query.deleteFrom('supportAgentRuns')
+          .where('id', '=', id)
+          .where('status', '=', 'queued')
+          .execute();
+        return c.json({ data: { queued: false } });
+      }
+      // Everyone with the ticket open shows it being written, whoever asked.
+      service().announce(ticketId);
       service().kick();
       return c.json({ data: { queued: true } });
     },

@@ -32,7 +32,7 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import { reasonOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
-import { AgentSource, AgentStateMeta, ProcessTime } from './agent-source.js';
+import { AgentSource, ProcessTime } from './agent-source.js';
 import { SideCard } from '../../tasks/side-card.js';
 import {
   type Group,
@@ -294,6 +294,9 @@ export function TicketAssistantPanel({
     investigation?.state === 'ready' ||
     investigation?.state === 'pending' ||
     investigation?.state === 'failed';
+  // Being written, or about to be: an out-of-date summary is asked for the moment the page reads it, by every page that
+  // has the ticket open, so it shows turning rather than saying it is out of date.
+  const updating = summaryState === 'pending' || summaryState === 'needed';
   const hasSummary =
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
@@ -478,7 +481,7 @@ export function TicketAssistantPanel({
               {insights.summary.text &&
               (summaryState === 'ready' ||
                 summaryState === 'failed' ||
-                summaryState === 'pending' ||
+                updating ||
                 insights.summary.stale) ? (
                 <Tooltip>
                   <TooltipTrigger
@@ -489,30 +492,26 @@ export function TicketAssistantPanel({
                         // On its way it answers no press and still the pointer, as the same-problem card's does.
                         className={cn(
                           'text-muted-foreground',
-                          summaryState === 'pending' &&
+                          updating &&
                             'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
                         )}
                         aria-label={t(
-                          summaryState === 'pending'
+                          updating
                             ? 'ticketAgent.summaryUpdating'
                             : 'ticketAgent.summaryAgain',
                         )}
-                        aria-disabled={summaryState === 'pending' || undefined}
+                        aria-disabled={updating || undefined}
                         onClick={() => {
-                          if (summaryState !== 'pending') void request(true);
+                          if (!updating) void request(true);
                         }}
                       />
                     }
                   >
-                    {summaryState === 'pending' ? (
-                      <Spinner />
-                    ) : (
-                      <RefreshCwIcon />
-                    )}
+                    {updating ? <Spinner /> : <RefreshCwIcon />}
                   </TooltipTrigger>
                   <TooltipContent side='left'>
                     {t(
-                      summaryState === 'pending'
+                      updating
                         ? 'ticketAgent.summaryUpdating'
                         : 'ticketAgent.summaryAgain',
                     )}
@@ -526,13 +525,11 @@ export function TicketAssistantPanel({
             <div className='flex flex-col gap-2'>
               {insights.summary.text ? (
                 <div className='flex flex-col gap-1'>
+                  {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
+                      under it. */}
                   <p className='text-sm' title={t('ticketAgent.source')}>
                     {insights.summary.text}
                   </p>
-                  {/* Out of date, said under it; when and how it was written are in the heading. */}
-                  {insights.summary.stale ? (
-                    <AgentStateMeta stale source={{}} />
-                  ) : null}
                 </div>
               ) : investigation?.state === 'pending' ? (
                 <div

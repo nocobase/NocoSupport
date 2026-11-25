@@ -268,6 +268,24 @@ export class SupportAgentService {
       undefined,
   ) {}
 
+  private announcers: ((ticketId: string) => void)[] = [];
+
+  /**
+   * Called with a ticket's id when a run on it is queued by a page or ends, however it ended: runs are written outside
+   * the Repository, so nothing else tells the pages that have the ticket open. Answers how to stop.
+   */
+  onTicketRun(announce: (ticketId: string) => void): () => void {
+    this.announcers.push(announce);
+    return () => {
+      this.announcers = this.announcers.filter((one) => one !== announce);
+    };
+  }
+
+  /** Tells the pages that have a ticket open that one of its runs was queued or ended. */
+  announce(ticketId: string): void {
+    for (const announce of this.announcers) announce(ticketId);
+  }
+
   /** The version of a skill a run would follow now, to tell what an older one wrote. */
   async skillVersion(name: ShippedSkill): Promise<string> {
     return (await this.skill(name)).version;
@@ -382,6 +400,7 @@ export class SupportAgentService {
       if (!(await this.claim(run, at))) continue;
       taken += 1;
       await this.carryOut(run, at);
+      if (run.ticketId) this.announce(str(run.ticketId));
     }
     return taken;
   }

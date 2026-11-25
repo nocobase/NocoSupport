@@ -8,6 +8,7 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { isActiveUser } from '../routes/support/shared.js';
+import { supportAgentsToken } from './support-agents.js';
 
 /** Which tickets changed; empty when a write did not say which, and every open view reads again. */
 export interface TicketsChanged {
@@ -129,8 +130,16 @@ export default class SupportLiveProvider extends ServiceProvider<Application> {
         },
       },
     );
+    // An agent's run on a ticket is written outside the Repository: its service says when one was queued or ended, so
+    // an open ticket shows the summary being written, and then the same one, to everyone who has it open.
+    const offRuns = this.app.container.has(supportAgentsToken)
+      ? this.app.container
+          .resolve(supportAgentsToken)
+          .onTicketRun((id) => publish(() => tickets.publish({ ids: [id] })))
+      : () => {};
     this.release = [
       off,
+      offRuns,
       () => tickets.close(),
       () => intake.close(),
       () => tasks.close(),

@@ -18,6 +18,7 @@ const AUTOMATIC = [
   'customerMessage',
   'taskCompleted',
   'groupChanged',
+  'timelineChanged',
   'approvalDecided',
   'schedule',
 ] as const;

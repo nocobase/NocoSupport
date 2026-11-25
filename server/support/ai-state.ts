@@ -88,10 +88,22 @@ export async function summaryOf(
       .execute());
   const entries =
     context?.entries ?? (await conversationOf(connection, ticketId));
-  // Said or settled after what a run read: the run's own entry is the newest of the whole timeline, so what counts is
-  // whether the conversation went on past it.
+  // Anything added to the timeline after what a run read, of whatever kind: a message, a reply, a note, an agent's
+  // note or what the system recorded. A run reads up to the newest entry of the whole timeline.
+  const latestId = context
+    ? (context.latestEntryId ?? '')
+    : str(
+        (
+          await connection.query
+            .selectFrom('ticketEntries')
+            .select('id')
+            .where('ticketId', '=', ticketId)
+            .orderBy('id', 'desc')
+            .executeTakeFirst()
+        )?.id,
+      );
   const saidSince = (run: Record<string, unknown> | undefined) =>
-    entries.some((entry) => str(entry.id) > str(run?.sourceEntryId));
+    latestId !== '' && latestId !== str(run?.sourceEntryId);
   const ready = runs.find(
     (run) => run.status === 'succeeded' && summaryTextOf(run),
   );

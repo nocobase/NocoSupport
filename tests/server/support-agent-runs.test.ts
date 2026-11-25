@@ -527,7 +527,7 @@ const briefAnswer = (summary: string, actions: Body[] = []) => ({
   text: JSON.stringify({ summary, actions }),
 });
 
-test('one run writes where the ticket stands and what to do next, on the word of whoever opens it, and only when it would say something new', async ({
+test('one run writes where the ticket stands and what to do next, on no one’s word when the page asks, and only when it would say something new', async ({
   app,
   testApp,
 }) => {
@@ -552,6 +552,12 @@ test('one run writes where the ticket stands and what to do next, on the word of
   expect(asked.body.data).toEqual({ queued: true });
   // A second person opening it meanwhile does not pay for another.
   const again = await send(lead, 'POST', path);
+  // Pages asking at once: whichever comes second takes its run back.
+  expect(
+    (await runsOf(app, ticketId)).filter(
+      (one) => one.capability === 'nextStep',
+    ),
+  ).toHaveLength(1);
   expect(again.body.data).toEqual({ queued: false });
   // Whoever asked is looking at the page, so it is taken up without waiting for the schedule.
   await vi.waitFor(async () =>
@@ -562,9 +568,11 @@ test('one run writes where the ticket stands and what to do next, on the word of
   const runs = await runsOf(app, ticketId);
   expect(runs.filter((run) => run.capability === 'summary')).toEqual([]);
   const [run] = runs.filter((one) => one.capability === 'nextStep');
+  // Asked by the page, not by the person looking at it: started by the timeline, under whoever turned the agents on.
   expect(run).toMatchObject({
     status: 'succeeded',
-    authorizedById: agent.user.id,
+    trigger: 'timelineChanged',
+    authorizedById: lead.user.id,
     skillVersion: expect.any(String),
   });
   // The next step is said in the summary: actions a model still sends are not kept.
@@ -583,13 +591,36 @@ test('one run writes where the ticket stands and what to do next, on the word of
     actions: [],
   });
 
-  // New words on the ticket make both out of date, and the old ones still show until new ones come.
-  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'note',
-    content: '配置已恢复。',
+  // Written again by hand, on the asker's word, though it is up to date.
+  model.answer = briefAnswer('客户无法登录，等配置恢复后回复。');
+  expect((await send(agent, 'POST', `${path}?again=true`)).body.data).toEqual({
+    queued: true,
+  });
+  await vi.waitFor(async () =>
+    expect((await insightsOf(agent, ticketId)).summary.text).toBe(
+      '客户无法登录，等配置恢复后回复。',
+    ),
+  );
+  expect(
+    (await runsOf(app, ticketId)).find(
+      (one) => one.capability === 'nextStep' && one.trigger === 'person',
+    ),
+  ).toMatchObject({ authorizedById: agent.user.id });
+
+  // Anything added to the timeline makes both out of date, what the system recorded too, and the old ones still show
+  // until new ones come.
+  await appendEntry(app.container.resolve(databaseManagerToken).connection(), {
+    ticketId,
+    at: new Date(),
+    type: 'activity',
+    actorType: 'system',
+    actorId: null,
+    action: 'priorityChanged',
+    content: null,
+    customerVisible: false,
   });
   expect(await insightsOf(agent, ticketId)).toMatchObject({
-    summary: { state: 'needed', text: '客户无法登录，等配置恢复。' },
+    summary: { state: 'needed', text: '客户无法登录，等配置恢复后回复。' },
     nextStep: { state: 'needed' },
   });
 });

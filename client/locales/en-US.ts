@@ -1096,6 +1096,7 @@ const enUS = {
     customerMessage: 'Automatic, when the customer wrote',
     taskCompleted: 'Automatic, when a linked task was done',
     groupChanged: 'By itself when a group of tickets changed',
+    timelineChanged: 'Automatic, when the timeline changed',
     approvalDecided: 'Automatic, when an approval was decided',
     schedule: 'Automatic, on a schedule',
     person: 'Asked by {{name}}',

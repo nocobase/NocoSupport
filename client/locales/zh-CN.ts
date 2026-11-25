@@ -1042,6 +1042,7 @@ const zhCN: AppResource = {
     customerMessage: '客户来信时自动',
     taskCompleted: '关联任务完成时自动',
     groupChanged: '同类分组变化时自动',
+    timelineChanged: '时间线更新后自动',
     approvalDecided: '审批有结果时自动',
     schedule: '定时自动',
     person: '{{name}} 要求',

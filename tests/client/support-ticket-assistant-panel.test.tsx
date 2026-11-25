@@ -1192,7 +1192,7 @@ it('offers to start the approval a customer’s request calls for, or to set it 
   expect(screen.queryByRole('button', { name: copy.requestStart })).toBeNull();
 });
 
-it('links the summary’s time to its process, and marks it out of date', async () => {
+it('links the summary’s time to its process, and shows one being written again turning, with no word of it being out of date', async () => {
   const at = new Date(Date.now() - 60 * 60_000).toISOString();
   render(
     apiFor({
@@ -1224,7 +1224,28 @@ it('links the summary’s time to its process, and marks it out of date', async 
       .getByRole('link', { name: new RegExp(`^${source.view}: `, 'u') })
       .getAttribute('href'),
   ).toContain('agent-runs/run-s');
-  // Only the summary read less than the timeline has now; it can be written again.
-  expect(screen.getAllByText(copy.stale)).toHaveLength(1);
+  // Out of date but not yet asked for again: nothing says so, and it can be written again.
+  expect(screen.queryByText(copy.stale)).toBeNull();
   expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
+  cleanup();
+
+  // Out of date, as the page asks for it again: the button turns, and still nothing says it is out of date.
+  render(
+    apiFor({
+      summary: {
+        state: 'needed',
+        text: 'Uploads fail over 10 MB.',
+        at,
+        runId: 'run-s',
+        trigger: 'timelineChanged',
+        authorizedBy: null,
+        stale: true,
+      },
+    }),
+  );
+  expect(await screen.findByText('Uploads fail over 10 MB.')).toBeTruthy();
+  expect(screen.queryByText(copy.stale)).toBeNull();
+  expect(
+    screen.getByRole('button', { name: copy.summaryUpdating }),
+  ).toBeTruthy();
 });
