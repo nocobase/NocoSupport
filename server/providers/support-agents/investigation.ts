@@ -122,7 +122,7 @@ const RULES = `Rules that always hold:
 - Values such as a status, a priority or a platform are keys: write them in plain words in the note's language, never the key itself.
 - Keep the note to about 500 Chinese characters or 300 English words, and "avoid" to at most three mistakes the team or a reply could plausibly make here: never a topic nobody raised, never a next step restated in the negative.
 - When an article gives the team's own way of handling this problem, such as a runbook, the next steps follow it first and cite it, its workaround included; a step you worked out yourself comes after it.
-- In the next steps, call an article Related information already names by a short name, such as "the runbook", without its ref or title again.
+- In the next steps, call an article Related information already names by a short name, such as "the runbook", without its ref or title again, and say in the step itself what it says to do, its workaround included, in a few words: an internal article may have no link to open.
 - Related information holds at most about five items. When the ticket was looked into before, hold the earlier note and its "avoid" to these rules as if they were new: keep nothing only because it was written.
 - Write for colleagues. This note is never sent to the customer.
 
