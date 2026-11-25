@@ -54,5 +54,8 @@ export const CONVERSATION_HEAD = cn(
 // beside it, or the page's padding where there is none, with its contents kept in the column.
 export const MIDDLE_EDGES = 'lg:-mr-6 lg:-ml-8 lg:pr-6 lg:pl-8';
 export const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
+// The side column of a ticket, a task or an approval holds many cards: they stand closer than a company's, by a
+// smaller gap on each side of the rule between them (`--side-section-gap`, styles.css) and less padding at the
+// column's ends.
 export const ASIDE =
-  'flex min-w-0 flex-col gap-6 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-6 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 [--side-section-gap:calc(var(--spacing)*4)] lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[scrollbar-width:thin]';

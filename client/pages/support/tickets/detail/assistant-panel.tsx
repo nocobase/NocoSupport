@@ -453,7 +453,7 @@ export function TicketAssistantPanel({
           // An unframed card of the side column, as the property cards are: the rule under it runs the column's full width
           // (styles.css), not stopping at the column's padding.
           data-framed='false'
-          className='flex flex-col gap-4'
+          className='flex flex-col gap-3'
         >
           {/* Headed by the summary, as the side column's other cards are by what they hold: when it was written beside
               the title, a link to how, and the way to write it again, as the same-problem card has them. No mark of
