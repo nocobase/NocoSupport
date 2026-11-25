@@ -673,13 +673,16 @@ function TicketPageContent({
           <span aria-hidden className='text-muted-foreground/60'>
             ·
           </span>
-          <CompanyLogo
-            company={ticket.company}
-            size='sm'
-            // As large as the channel's mark before it.
-            className='size-4 [&_svg]:size-2.5'
-          />
-          <span className='truncate'>
+          {/* Not on a phone, whose toolbar keeps its room for the name, which gives way before the SLA and the actions. */}
+          {phone ? null : (
+            <CompanyLogo
+              company={ticket.company}
+              size='sm'
+              // As large as the channel's mark before it.
+              className='size-4 [&_svg]:size-2.5'
+            />
+          )}
+          <span className='min-w-0 truncate'>
             {ticket.company.shortName || ticket.company.name}
           </span>
         </span>
