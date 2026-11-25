@@ -2649,6 +2649,45 @@ test('mailbox connection derives a service actor, and ticket mail operations res
       })
     ).status,
   ).toBe(400);
+  // An agent's set narrowed to the tickets they own or take part in, as an administrator may narrow it: every agent
+  // handles every ticket otherwise.
+  const stored = await w.database
+    .connection()
+    .query.selectFrom('authorizationPermissionSets')
+    .select('grants')
+    .where('key', '=', 'support-agent')
+    .executeTakeFirstOrThrow();
+  let grants: unknown = stored.grants;
+  while (typeof grants === 'string') grants = JSON.parse(grants);
+  const narrowed = (grants as Record<string, any>[]).map((grant) =>
+    grant.resource.type === 'composite' &&
+    grant.resource.id === 'support.tickets'
+      ? {
+          ...grant,
+          actions: (grant.actions as Record<string, any>[]).map((one) =>
+            one.action === 'handle'
+              ? {
+                  ...one,
+                  policy: {
+                    type: 'composite',
+                    scopes: { tickets: 'support.ticketsInvolved' },
+                  },
+                }
+              : one,
+          ),
+        }
+      : grant,
+  );
+  const setKey = `mail-involved-${w.num}`;
+  expect(
+    (
+      await send(w.admin, 'POST', '/authorization/permissionSets', {
+        key: setKey,
+        title: 'Agent on their own tickets',
+        grants: narrowed,
+      })
+    ).status,
+  ).toBe(201);
   const username = `mailagent${w.num}`;
   const password = 'Support-test-123!';
   expect(
@@ -2658,7 +2697,7 @@ test('mailbox connection derives a service actor, and ticket mail operations res
         email: `${username}@example.test`,
         name: 'Scoped agent',
         password,
-        roleScopes: { app: ['support-agent'] },
+        roleScopes: { app: [setKey] },
       })
     ).status,
   ).toBe(201);

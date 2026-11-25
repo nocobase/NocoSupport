@@ -257,10 +257,10 @@ test('creating a ticket checks its customer, owner and operation key', async ({
   expect(detail.body.data.ticketCount).toBe(3);
 });
 
-test('agents handle their own tickets and those they take part in; supervisors handle all', async ({
+test('every agent handles every ticket, and who works on one they do not own takes part in it', async ({
   testApp,
 }) => {
-  const { agent, other, lead, company, contact } = await world(testApp);
+  const { agent, other, lead, nobody, company, contact } = await world(testApp);
   const ticket = (
     await send(agent, 'POST', '/tickets', {
       title: '打印机卡纸',
@@ -270,42 +270,32 @@ test('agents handle their own tickets and those they take part in; supervisors h
     })
   ).body.data;
   const id = ticket.id as string;
+  const participants = async () =>
+    (await send(lead, 'GET', `/tickets/${id}`)).body.data.participantIds;
+  // The owner works on it: still its owner only.
+  expect(ticket.participantIds).toEqual([]);
 
-  // Another agent sees it but may not work on it.
+  // Another agent may work on it too, and does.
   const seen = await send(other, 'GET', `/tickets/${id}`);
   expect(seen.body.data.can).toEqual({
-    handle: false,
+    handle: true,
     assign: false,
     claim: false,
     delete: false,
   });
-  expect(
-    seen.body.data.available.every(
-      (t: Body) =>
-        !t.allowed &&
-        t.blockers.some((b: Body) => b.code === 'TICKET_HANDLE_DENIED'),
-    ),
-  ).toBe(true);
-  expect(
-    (
-      await send(other, 'POST', `/tickets/${id}/entries`, {
-        type: 'note',
-        content: '我来看看',
-      })
-    ).status,
-  ).toBe(403);
-  expect((await fire(other, id, 'pause')).status).toBe(403);
-  // Refused for permission before the missing key or the empty body is looked at.
-  expect(await bare(other, 'POST', `/tickets/${id}/entries`)).toBe(403);
-  expect(await bare(other, 'POST', `/lifecycles/tickets/${id}/fire`)).toBe(403);
-  expect(
-    (
-      await send(other, 'PATCH', `/tickets/${id}`, {
-        version: ticket.version,
-        priority: 'high',
-      })
-    ).body.error.reason,
-  ).toBe('TICKET_HANDLE_DENIED');
+  // Who may only read tickets may not.
+  const read = await send(nobody, 'GET', `/tickets/${id}`);
+  if (read.status === 200) {
+    expect(read.body.data.can.handle).toBe(false);
+    expect(
+      (
+        await send(nobody, 'POST', `/tickets/${id}/entries`, {
+          type: 'note',
+          content: '我来看看',
+        })
+      ).status,
+    ).toBe(403);
+  }
   // Changing the owner needs `assign`, which agents do not hold.
   expect(
     (
@@ -315,19 +305,6 @@ test('agents handle their own tickets and those they take part in; supervisors h
       })
     ).body.error.reason,
   ).toBe('TICKET_ASSIGN_DENIED');
-
-  // The supervisor adds the other agent, who may then handle it.
-  const added = await send(lead, 'PATCH', `/tickets/${id}`, {
-    version: ticket.version,
-    participantIds: [other.user.id],
-    priority: 'urgent',
-  });
-  expect(added.status).toBe(200);
-  expect(added.body.data).toMatchObject({
-    version: ticket.version + 1,
-    priority: 'urgent',
-    participantIds: [other.user.id],
-  });
   expect(
     (
       await send(other, 'POST', `/tickets/${id}/entries`, {
@@ -336,6 +313,17 @@ test('agents handle their own tickets and those they take part in; supervisors h
       })
     ).status,
   ).toBe(201);
+  // Working on it made them take part, once however often they do.
+  expect(await participants()).toEqual([other.user.id]);
+  expect(
+    (
+      await send(other, 'POST', `/tickets/${id}/entries`, {
+        type: 'note',
+        content: '再补一句',
+      })
+    ).status,
+  ).toBe(201);
+  expect(await participants()).toEqual([other.user.id]);
   const mine = await send(other, 'GET', '/tickets?view=mine');
   expect(mine.body.data.map((t: Body) => t.id)).toEqual([id]);
   expect(
@@ -363,6 +351,17 @@ test('agents handle their own tickets and those they take part in; supervisors h
       .body.meta.total,
   ).toBe(0);
 
+  // Changing who takes part is no work on the ticket: the supervisor who does it does not take part.
+  const before = (await send(lead, 'GET', `/tickets/${id}`)).body.data;
+  const added = await send(lead, 'PATCH', `/tickets/${id}`, {
+    version: before.version,
+    participantIds: [other.user.id, nobody.user.id],
+  });
+  expect(added.status).toBe(200);
+  expect(added.body.data.participantIds.sort()).toEqual(
+    [other.user.id, nobody.user.id].sort(),
+  );
+
   // A stale version is refused with the ticket as it is now.
   const stale = await send(agent, 'PATCH', `/tickets/${id}`, {
     version: ticket.version,
@@ -381,16 +380,13 @@ test('agents handle their own tickets and those they take part in; supervisors h
     tagIds: [],
   });
   expect(reassigned.body.data.ownerId).toBe(other.user.id);
+  // A participant made its owner is its owner only; the supervisor who did it does not take part.
+  expect(reassigned.body.data.participantIds).toEqual([nobody.user.id]);
   const actions = (
     await send(lead, 'GET', `/tickets/${id}/entries`)
   ).body.data.map((entry: Body) => entry.action);
   expect(actions).toEqual(
-    expect.arrayContaining([
-      'created',
-      'participantsChanged',
-      'priorityChanged',
-      'assigned',
-    ]),
+    expect.arrayContaining(['created', 'participantsChanged', 'assigned']),
   );
 });
 
@@ -410,22 +406,14 @@ test('anyone who handles tickets may claim one nobody owns, and only that', asyn
   const claim = (session: typeof agent, version = ticket.version) =>
     send(session, 'POST', `/tickets/${id}/claim`, { version });
 
-  // Unowned: the agent reads it, and may take it but not yet touch it.
+  // Unowned: the agent may take it, and may work on it before.
   const read = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
   expect(read.can).toEqual({
-    handle: false,
+    handle: true,
     assign: false,
     delete: false,
     claim: true,
   });
-  expect(
-    (
-      await send(agent, 'POST', `/tickets/${id}/entries`, {
-        type: 'note',
-        content: '先记一下',
-      })
-    ).status,
-  ).toBe(403);
   expect(
     (await request(`/tickets/${id}/claim`, { method: 'POST' })).status,
   ).toBe(401);
@@ -878,10 +866,11 @@ test('a ticket takes the service the company holds, and someone may change it', 
   expect((await send(lead, 'GET', '/tickets?q=987654321')).body.data).toEqual(
     [],
   );
+  // The supervisor changed a ticket's service, which is work on it: they take part in that one.
   expect(
     (await send(lead, 'GET', '/tickets?view=mine&sort=attention')).body.meta
       .total,
-  ).toBe(0);
+  ).toBe(1);
   expect(
     (
       await send(
@@ -1311,7 +1300,7 @@ test('the seed gives agents and supervisors their ticket grants', async ({
       ticketsResource.reference().grant({
         view: { tickets: all },
         create: { tickets: all },
-        handle: { tickets: 'support.ticketsInvolved' },
+        handle: { tickets: all },
       }),
     ]),
   );

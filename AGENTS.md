@@ -151,6 +151,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/accounts.md](.agents/rules/accounts.md)                   | Deleting accounts, or adding a table that holds a user id                                                    |
 | [.agents/rules/knowledge-sources.md](.agents/rules/knowledge-sources.md) | Changing how external documents are read into the help space, or their citations                             |
 | [.agents/rules/lifecycles.md](.agents/rules/lifecycles.md)               | Changing a lifecycle definition, its parameters, or anything that reads or saves them                        |
+| [.agents/rules/ticket-handling.md](.agents/rules/ticket-handling.md)     | Changing who may work on a ticket, its owner or participants, or writing its timeline outside `appendEntry`  |
 
 ## Visible and manageable role assignments
 

@@ -48,6 +48,7 @@ import {
   sortableId,
   toDate,
 } from './ticket-rows.js';
+import { isServiceAccount } from './service-accounts.js';
 import { emitTicketWebhooks } from './webhook-events.js';
 import {
   localDate,
@@ -622,6 +623,67 @@ export interface TimelineEntryValues {
   agentExecutionId?: string | null;
 }
 
+/**
+ * What only says who owns or takes part in a ticket, and its creation, whose colleague the ticket names already as
+ * who entered it: writing these is no work on the ticket.
+ */
+const MEMBERSHIP_ACTIONS = new Set([
+  'created',
+  'assigned',
+  'ownerChanged',
+  'participantsChanged',
+]);
+
+/**
+ * Keeps a ticket's participants to who worked on it. A colleague who works on a ticket they do not own becomes one
+ * of its participants, so the ticket says who worked on it now that every agent may handle every ticket (a
+ * channel's service account, which writes what came through the channel, is no colleague); a
+ * participant who becomes its owner is its owner only. Changing who owns or takes part in it is no work on it.
+ */
+async function keepParticipants(
+  connection: DatabaseConnection,
+  entry: TimelineEntryValues,
+): Promise<void> {
+  const owner = entry.changes?.find((change) => change.field === 'ownerId')?.to;
+  if (typeof owner === 'string' && owner)
+    await connection.query
+      .deleteFrom('ticketParticipants')
+      .where('ticketId', '=', entry.ticketId)
+      .where('userId', '=', owner)
+      .execute();
+  const actorId = entry.actorId;
+  if (
+    entry.actorType !== 'person' ||
+    !actorId ||
+    MEMBERSHIP_ACTIONS.has(entry.action ?? '')
+  )
+    return;
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .select('ownerId')
+    .where('id', '=', entry.ticketId)
+    .executeTakeFirst();
+  if (!ticket || ticket.ownerId === actorId) return;
+  // A channel's service account writes what came through it: it is no colleague.
+  if (await isServiceAccount(connection, actorId)) return;
+  const already = await connection.query
+    .selectFrom('ticketParticipants')
+    .select('id')
+    .where('ticketId', '=', entry.ticketId)
+    .where('userId', '=', actorId)
+    .executeTakeFirst();
+  if (already) return;
+  await connection.query
+    .insertInto('ticketParticipants')
+    .values({
+      id: randomUUID(),
+      ticketId: entry.ticketId,
+      userId: actorId,
+      createdAt: entry.at,
+    })
+    .execute();
+}
+
 export async function appendEntry(
   connection: DatabaseConnection,
   entry: TimelineEntryValues,
@@ -644,6 +706,7 @@ export async function appendEntry(
       agentExecutionId: entry.agentExecutionId ?? null,
     },
   });
+  await keepParticipants(connection, entry);
   const fileCount = entry.fileIds?.length
     ? await attachFiles(connection, {
         fileIds: entry.fileIds,

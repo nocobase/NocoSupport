@@ -191,18 +191,8 @@ test('a task is created from a ticket, and handled by its owner and creator only
     (await send(agent, 'POST', '/tasks', { ...input, ownerId: 'nobody' })).body
       .error.reason,
   ).toBe('OWNER_INVALID');
-  // Linking needs `handle` on the ticket too; of several, the refusal names which.
-  expect(
-    (
-      await send(agent, 'POST', '/tasks', {
-        ...input,
-        ticketIds: [leadTicket.id],
-      })
-    ).body.error,
-  ).toMatchObject({
-    reason: 'TICKET_HANDLE_DENIED',
-    metadata: { ticketIds: [leadTicket.id] },
-  });
+  // Linking needs `handle` on the ticket too, which every agent holds on every ticket; a ticket that is not there is
+  // refused by name.
   expect(
     (
       await send(agent, 'POST', '/tasks', {

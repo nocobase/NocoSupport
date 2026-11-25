@@ -939,13 +939,65 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(addedTo.length).toBeGreaterThan(0);
   expect(addedTo.length).toBeLessThan(zhCN.tickets.length);
   const demoTicketIds = tickets.map((t) => String(t.id));
+  // Besides those the story brings in, a colleague who wrote on a ticket they do not own takes part in it, as in the
+  // application: every participant is one or the other, and never the ticket's owner.
+  const taking = await query()
+    .selectFrom('ticketParticipants')
+    .innerJoin('tickets', 'tickets.id', 'ticketParticipants.ticketId')
+    .select([
+      'ticketParticipants.ticketId as ticketId',
+      'ticketParticipants.userId as userId',
+      'tickets.ownerId as ownerId',
+    ])
+    .where('ticketParticipants.ticketId', 'in', demoTicketIds)
+    .execute();
+  expect(taking.length).toBeGreaterThanOrEqual(
+    addedTo.reduce((sum, one) => sum + one.added.length, 0),
+  );
+  expect(taking.filter((row) => row.userId === row.ownerId)).toEqual([]);
+  const wrote = new Set(
+    (
+      await query()
+        .selectFrom('ticketEntries')
+        .select(['ticketId', 'actorId'])
+        .where('ticketId', 'in', demoTicketIds)
+        .where('actorType', '=', 'person')
+        .where((eb) =>
+          eb.or([
+            eb('action', 'is', null),
+            eb('action', 'not in', [
+              'created',
+              'assigned',
+              'ownerChanged',
+              'participantsChanged',
+            ]),
+          ]),
+        )
+        .execute()
+    ).map((row) => `${String(row.ticketId)}:${String(row.actorId)}`),
+  );
+  const brought = new Set(
+    (
+      await query()
+        .selectFrom('ticketEntries')
+        .select(['ticketId', 'changes'])
+        .where('ticketId', 'in', demoTicketIds)
+        .where('action', '=', 'participantsChanged')
+        .execute()
+    ).flatMap((row) => {
+      let changes: unknown = row.changes;
+      while (typeof changes === 'string') changes = JSON.parse(changes);
+      return (changes as { to: string[] }[]).flatMap((change) =>
+        change.to.map((userId) => `${String(row.ticketId)}:${userId}`),
+      );
+    }),
+  );
   expect(
-    await query()
-      .selectFrom('ticketParticipants')
-      .select('id')
-      .where('ticketId', 'in', demoTicketIds)
-      .execute(),
-  ).toHaveLength(addedTo.reduce((sum, one) => sum + one.added.length, 0));
+    taking.filter((row) => {
+      const key = `${String(row.ticketId)}:${String(row.userId)}`;
+      return !wrote.has(key) && !brought.has(key);
+    }),
+  ).toEqual([]);
   expect(
     await query()
       .selectFrom('ticketEntries')

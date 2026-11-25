@@ -50,6 +50,7 @@ import {
   ticketsResource,
   WORKFLOWS_SETTINGS,
 } from '../support/resources.js';
+import { SERVICE_ACCOUNT_TABLES } from '../support/service-accounts.js';
 import { wakeDueTickets } from '../support/tickets.js';
 import { lifecycleRuntimeToken, lifecycleSweepToken } from './lifecycles.js';
 
@@ -143,18 +144,6 @@ export const customerAccountGuard: UserRoleScope = {
         .execute();
   },
 };
-
-/** Integrations whose service account an app acts as: the account goes when the integration does, not before. */
-const SERVICE_ACCOUNT_TABLES = [
-  'supportApiClients',
-  'supportMailboxes',
-  'supportFeishuApps',
-  'supportSlackApps',
-  'supportDiscordApps',
-  'supportTeamsApps',
-  'supportWechatApps',
-  'supportWhatsappApps',
-] as const;
 
 async function assertNothingRestsOn(
   connection: DatabaseConnection,

@@ -3675,8 +3675,7 @@ const enUS = {
     detail: {
       title: 'Ticket',
       editTitle: 'Edit title',
-      readOnly:
-        "You are not this ticket's owner or a participant, so you can only view it.",
+      readOnly: 'You may not handle tickets, so you can only view this one.',
     },
     claim: {
       action: 'Claim',
@@ -3894,8 +3893,7 @@ const enUS = {
       created: 'Created',
       moved: 'Ticket set to "{{status}}"',
       blockers: {
-        TICKET_HANDLE_DENIED:
-          "You are not this ticket's owner or a participant.",
+        TICKET_HANDLE_DENIED: 'You may not handle this ticket.',
         fallback: "This can't be done right now.",
       },
       reopenUntil: 'A customer reply reopens it until {{time}}',

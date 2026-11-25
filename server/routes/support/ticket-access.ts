@@ -55,10 +55,7 @@ export function denied(reason: string, message: string): ApiError {
 }
 
 export const handleDenied = (): ApiError =>
-  denied(
-    'TICKET_HANDLE_DENIED',
-    'Handling this ticket is not allowed: it is neither yours nor one you take part in.',
-  );
+  denied('TICKET_HANDLE_DENIED', 'Handling this ticket is not allowed.');
 
 /** A lifecycle refusal as the standard error body; anything else as it is. */
 export function lifecycleApiError(

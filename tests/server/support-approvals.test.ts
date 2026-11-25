@@ -260,14 +260,6 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
   expect(await bare(nobody, 'POST', '/approvals')).toBe(403);
   expect((await send(nobody, 'GET', '/approvals?view=mine')).status).toBe(403);
   expect(
-    (
-      await send(agent, 'POST', '/approvals', {
-        ...input,
-        ticketId: leadTicket.id,
-      })
-    ).body.error.reason,
-  ).toBe('TICKET_HANDLE_DENIED');
-  expect(
     (await send(agent, 'POST', '/approvals', { ...input, ticketId: 'missing' }))
       .body.error.reason,
   ).toBe('TICKET_INVALID');
@@ -894,7 +886,7 @@ test('approval items are fixed and approvers are workflow parameters; agents rea
   ).map((entry) => entry.id);
   expect(assignees).not.toContain(customerId);
 
-  // Ticket options: the tickets the caller handles.
+  // Ticket options: the tickets the caller handles, which for an agent is every ticket.
   const options = (
     (await send(agent, 'GET', `/approvalTicketOptions?q=${ticket.number}`)).body
       .data as Body[]
@@ -910,7 +902,7 @@ test('approval items are fixed and approvers are workflow parameters; agents rea
         )
       ).body.data as Body[]
     ).length,
-  ).toBe(0);
+  ).toBe(1);
 });
 
 test('workflow management lists the approvals lifecycle and its executions', async ({

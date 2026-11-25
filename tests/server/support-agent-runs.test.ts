@@ -1607,10 +1607,32 @@ test('the assistant writes notes and tags as the person, on this ticket only, an
     elsewhere.body.data.filter((entry: Body) => entry.type === 'note'),
   ).toEqual([]);
 
-  // Someone who may only see it can ask, but what the tool writes is refused as them.
-  const viewer = await person(testApp, admin, `viewer2${worlds}`, [
-    'support-agent',
-  ]);
+  // Someone who may only see it can ask, but what the tool writes is refused as them: every agent handles every
+  // ticket, so the viewer holds a set of their own that only reads tickets.
+  const viewerSet = `ticket-viewer-${worlds}`;
+  expect(
+    (
+      await send(admin, 'POST', '/authorization/permissionSets', {
+        key: viewerSet,
+        title: 'Ticket viewer',
+        grants: [
+          {
+            resource: { type: 'composite', id: 'support.tickets' },
+            actions: [
+              {
+                action: 'view',
+                policy: {
+                  type: 'composite',
+                  scopes: { tickets: 'allRecords' },
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).status,
+  ).toBe(201);
+  const viewer = await person(testApp, admin, `viewer2${worlds}`, [viewerSet]);
   model.script = [
     { tool: 'support_add_note', args: { content: '不该写入。' } },
     { text: '没有权限。' },

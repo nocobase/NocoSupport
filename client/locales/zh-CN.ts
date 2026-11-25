@@ -3437,7 +3437,7 @@ const zhCN: AppResource = {
     detail: {
       title: '工单详情',
       editTitle: '编辑标题',
-      readOnly: '你不是这张工单的负责人或参与人，只能查看。',
+      readOnly: '你没有处理工单的权限，只能查看。',
     },
     claim: {
       action: '认领',
@@ -3651,7 +3651,7 @@ const zhCN: AppResource = {
       created: '创建',
       moved: '工单已改为“{{status}}”',
       blockers: {
-        TICKET_HANDLE_DENIED: '你不是这张工单的负责人或参与人。',
+        TICKET_HANDLE_DENIED: '你没有处理这张工单的权限。',
         fallback: '现在不能这样操作。',
       },
       reopenUntil: '客户可在 {{time}} 前回复并重新打开',
