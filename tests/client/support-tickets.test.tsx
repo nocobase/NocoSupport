@@ -380,6 +380,16 @@ async function openComposer(): Promise<HTMLElement> {
   return composer;
 }
 
+/** The ticket's customer card: the company is named at the ticket's top too, by its short name and logo. */
+const customerCard = async () =>
+  within(
+    (
+      await screen.findAllByRole('region', {
+        name: enUS.tickets.cards.customer,
+      })
+    )[0]!,
+  );
+
 describe('tickets list', () => {
   it('opens on All, keeping the query, and lists the tickets with their header action', async () => {
     await render('/tickets?priority=urgent');
@@ -4307,7 +4317,7 @@ describe('ticket page', () => {
     ).service.id;
     const changeable = async (): Promise<boolean> => {
       await render('/tickets/all/t-1');
-      await screen.findByText(detail.company.name);
+      await (await customerCard()).findByText(detail.company.name);
       await waitFor(() => expect(servicesAsked()).toBe(true));
       // The row turns editable once the options have answered.
       await act(async () => {
@@ -4551,7 +4561,9 @@ describe('ticket page', () => {
       'composite:support.contacts': ['view'],
     });
     expect(
-      await screen.findByRole('link', { name: detail.company.name }),
+      await (
+        await customerCard()
+      ).findByRole('link', { name: detail.company.name }),
     ).toHaveAttribute('href', '/with-drawers/t-1/companies/c-1');
     expect(
       screen.getByRole('link', { name: detail.contact.name }),
@@ -4560,7 +4572,9 @@ describe('ticket page', () => {
 
     // No right to view them: their names as text.
     await render('/with-drawers/t-1');
-    expect(await screen.findByText(detail.company.name)).toBeInTheDocument();
+    expect(
+      await (await customerCard()).findByText(detail.company.name),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: detail.company.name }),
     ).not.toBeInTheDocument();
@@ -4571,7 +4585,9 @@ describe('ticket page', () => {
       ...handler,
       'composite:support.companies': ['view'],
     });
-    expect(await screen.findByText(detail.company.name)).toBeInTheDocument();
+    expect(
+      await (await customerCard()).findByText(detail.company.name),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: detail.company.name }),
     ).not.toBeInTheDocument();

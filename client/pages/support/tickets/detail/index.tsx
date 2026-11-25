@@ -69,6 +69,7 @@ import { DeleteDialog } from '../../delete-dialog.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
+import { CompanyLogo } from '../../companies/company-logo.js';
 import { TicketChannel } from '../channel.js';
 import { useTicketFormat } from '../format.js';
 import {
@@ -473,7 +474,9 @@ function TicketPageContent({
       overline={
         ticket ? (
           <>
-            <span className='tabular-nums'>{format.number(ticket.number)}</span>
+            <span className='shrink-0 tabular-nums'>
+              {format.number(ticket.number)}
+            </span>
             {IM_SOURCES.has(ticket.source) ? (
               <TicketImChannel ticketId={ticket.id} source={ticket.source} />
             ) : (
@@ -484,11 +487,30 @@ function TicketPageContent({
                 place={mailRecipients?.data.mailbox?.address}
               />
             )}
+            {/* The company after the channel, as a list row has it: the short name, the full one on hover. Only the
+                name gives way to a narrow column, so the SLA after it always shows whole. */}
+            {ticket.company ? (
+              <span
+                className='ml-1 flex min-w-0 items-center gap-1.5'
+                title={ticket.company.name}
+              >
+                <CompanyLogo
+                  company={ticket.company}
+                  size='sm'
+                  className='size-5 [&_svg]:size-3'
+                />
+                <span className='truncate'>
+                  {ticket.company.shortName || ticket.company.name}
+                </span>
+              </span>
+            ) : null}
             {ticket.sla.status !== 'none' ? (
-              <TicketSlaBadge
-                sla={ticket.sla}
-                done={ticket.status === 'done'}
-              />
+              <span className='inline-flex shrink-0'>
+                <TicketSlaBadge
+                  sla={ticket.sla}
+                  done={ticket.status === 'done'}
+                />
+              </span>
             ) : null}
           </>
         ) : undefined
