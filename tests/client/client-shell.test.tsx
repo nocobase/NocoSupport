@@ -22,6 +22,7 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -360,6 +361,25 @@ describe('application shell', () => {
     );
   });
 
+  it('lets a signed-in customer read the help center, and sends them to the portal from other optional pages', async () => {
+    const pages = [
+      createRoute('help', '/help', 'optional', () => <p>Help center</p>),
+      createRoute('device', '/device', 'optional', () => <p>Device page</p>),
+      createRoute('portalHome', '/portal/tickets/mine', 'required', () => (
+        <p>Portal home</p>
+      )),
+    ];
+    renderApplication('/help', true, pages, { customer: true });
+    expect(await screen.findByText('Help center')).toBeVisible();
+    cleanup();
+
+    renderApplication('/device', true, pages, { customer: true });
+    await waitFor(() =>
+      expect(screen.queryByText('Device page')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText('Help center')).not.toBeInTheDocument();
+  });
+
   it('keeps guest pages outside the application shell', async () => {
     renderApplication('/login', false, [
       createRoute('login', '/login', 'guest', GuestPage),
@@ -381,6 +401,8 @@ function renderApplication(
   routes: readonly AppClientRegisteredRoute[] = [],
   options: {
     readonly authorization?: Pick<AuthorizationClient, 'can'>;
+    /** Signed in as a customer of the portal. */
+    readonly customer?: boolean;
   } = {},
 ): void {
   const clientRoutes = [
@@ -427,16 +449,18 @@ function renderApplication(
                       : // Web form requests waiting, beside its entry: none.
                         path === 'formRequests'
                         ? { data: [], meta: { total: 0 } }
-                        : // What the knowledge base could not answer and nobody has settled, beside its entry.
-                          path === 'supportKnowledgeGaps'
-                          ? { data: [], meta: { total: 2 } }
-                          : {
-                              data: {
-                                fallback: false,
-                                locale: 'en-US',
-                                requestedLocale: 'en-US',
+                        : path === 'portal/session'
+                          ? { data: { portal: options.customer ?? false } }
+                          : // What the knowledge base could not answer and nobody has settled, beside its entry.
+                            path === 'supportKnowledgeGaps'
+                            ? { data: [], meta: { total: 2 } }
+                            : {
+                                data: {
+                                  fallback: false,
+                                  locale: 'en-US',
+                                  requestedLocale: 'en-US',
+                                },
                               },
-                            },
           ),
       ),
   };

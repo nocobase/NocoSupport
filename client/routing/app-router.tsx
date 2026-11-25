@@ -28,6 +28,11 @@ import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
 
 /** The top-level route group of the customer portal (client/routes.ts). */
 const PORTAL_ROUTE = 'portal';
+/**
+ * Application change: optional pages anyone reads, a signed-in customer included, so they are not sent to the portal
+ * as other optional pages are. The help center's articles are the same for everyone. Recorded in .agents/rules/shell.md.
+ */
+const OPEN_TO_CUSTOMERS = new Set(['help', 'helpArticle']);
 
 export interface AppRouterProps {
   readonly clientRoutes: readonly AppClientRegisteredRoute[];
@@ -39,7 +44,14 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
     const routes = withSettingsShell(clientRoutes);
     return {
       guest: routes.filter((route) => route.auth === 'guest'),
-      optional: routes.filter((route) => route.auth === 'optional'),
+      optional: routes.filter(
+        (route) =>
+          route.auth === 'optional' && !OPEN_TO_CUSTOMERS.has(route.name),
+      ),
+      open: routes.filter(
+        (route) =>
+          route.auth === 'optional' && OPEN_TO_CUSTOMERS.has(route.name),
+      ),
       // Application change (portal design §3.1): the top-level group `portal` renders in the portal shell, every
       // other signed-in route in the staff shell. The template has one signed-in shell; customers must never see
       // the staff sidebar. Recorded in .agents/rules/shell.md.
@@ -119,6 +131,11 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
           <Route element={<StandalonePageLayout />}>
             {renderRouteTree(routeGroups.optional)}
           </Route>
+        </Route>
+
+        {/* The help center: for anyone, a signed-in customer too. */}
+        <Route element={<StandalonePageLayout />}>
+          {renderRouteTree(routeGroups.open)}
         </Route>
 
         {/* Settings pages moved under `/settings` keep their former URLs (`#lib/settings-redirects`). */}
