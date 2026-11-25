@@ -4249,18 +4249,6 @@ const zhCN: AppResource = {
       title: '没有需要你处理的工单',
       description: '分给你或你参与的工单会出现在这里。',
     },
-    tabs: { label: '我的工单视图', tickets: '工单', tasks: '任务' },
-    tasks: {
-      scope: { all: '全部' },
-      empty: {
-        title: '没有分给你的任务',
-        description: '别人把任务分给你后会出现在这里。',
-      },
-      todoEmpty: {
-        description: '已完成的任务在“全部”里。',
-        showAll: '查看全部',
-      },
-    },
   },
 
   approvals: {

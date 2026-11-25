@@ -459,7 +459,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   expect(notes[0]).toMatchObject({ actorType: 'agent' });
   const content: string = notes[0]!.content;
   expect(content).toContain(`/tickets/everything/${earlier})`);
-  expect(content).toContain(`/my-tickets/tasks/${task.id})`);
+  expect(content).toContain(`/tasks/mine/${task.id})`);
   expect(content).toContain(doc.title);
   expect(content).not.toContain('](https://evil.example');
   expect(content).toContain('`https://evil.example/raw`');

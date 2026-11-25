@@ -664,12 +664,23 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           },
           ticketPageRoutes('my-tickets', false, true),
           {
-            // My tickets → Tasks: the tab of tasks assigned to me (tasks design §3.8).
+            // The address of My tickets' former Tasks tab, and of a task under it: goes to Tasks → Mine, so older
+            // links keep working.
             name: 'my-tickets-tasks',
             path: 'tasks',
             authz: 'skip',
-            componentLoader: () => import('./pages/support/tasks/my-tasks.js'),
-            children: [taskPageRoutes('my-tickets-tasks')],
+            componentLoader: () =>
+              import('./pages/support/tasks/my-tasks-legacy.js'),
+            children: [
+              {
+                name: 'my-tickets-tasks-task',
+                path: ':taskId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/tasks/my-tasks-legacy.js'),
+                children: [],
+              },
+            ],
           },
         ],
       },

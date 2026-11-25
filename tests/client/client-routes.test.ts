@@ -244,7 +244,7 @@ describe('app client routes', () => {
       { name: 'myTickets', authorizedAs: 'support.myTickets' },
       ...skipped(['my-tickets-new']),
       ...skipped(ticketPage('my-tickets', false, true)),
-      ...skipped(['my-tickets-tasks', ...taskPage('my-tickets-tasks')]),
+      ...skipped(['my-tickets-tasks', 'my-tickets-tasks-task']),
       { name: 'tickets', authorizedAs: 'support.tickets' },
       ...skipped([
         'tickets-view',

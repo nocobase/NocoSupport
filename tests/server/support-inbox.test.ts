@@ -277,7 +277,7 @@ test('an owner someone else chose is told once, with what the inbox renders', as
     actor: { id: lead.user.id, name: lead.user.name },
     task: { id: task.id, title: '回访客户' },
   });
-  expect(assigned[0]!.targetPath).toBe(`/my-tickets/tasks/${task.id}`);
+  expect(assigned[0]!.targetPath).toBe(`/tasks/mine/${task.id}`);
   expect(assigned[0]).toMatchObject({
     subjectType: 'task',
     subjectId: task.id,
@@ -320,7 +320,7 @@ test('a task comment tells each colleague it mentions, once, never the writer or
   expect(mentioned[0]).toMatchObject({
     subjectType: 'task',
     subjectId: task.id,
-    targetPath: `/my-tickets/tasks/${task.id}`,
+    targetPath: `/tasks/mine/${task.id}`,
   });
   expect(await noticesOf(app, other.user.id, 'taskMentioned')).toHaveLength(1);
   expect(await noticesOf(app, lead.user.id, 'taskMentioned')).toEqual([]);

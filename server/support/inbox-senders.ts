@@ -76,8 +76,7 @@ export const myTicketPath = (ticketId: string): string =>
   `/my-tickets/${ticketId}`;
 export const allTicketsPath = (ticketId: string): string =>
   `/tickets/everything/${ticketId}`;
-export const taskPath = (taskId: string): string =>
-  `/my-tickets/tasks/${taskId}`;
+export const taskPath = (taskId: string): string => `/tasks/mine/${taskId}`;
 export const myApprovalPath = (approvalId: string): string =>
   `/approvals/mine/${approvalId}`;
 export const approverApprovalPath = (approvalId: string): string =>

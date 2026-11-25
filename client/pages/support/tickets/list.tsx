@@ -4,7 +4,6 @@ import type { ColumnSort } from '@tanstack/react-table';
 import { ListTodoIcon, TicketPlusIcon, TicketIcon } from 'lucide-react';
 import {
   type ReactElement,
-  type ReactNode,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -182,14 +181,11 @@ export function TicketList({
   view,
   ownOnly = false,
   title,
-  tabs,
 }: {
   readonly view: TicketView;
   /** Every choice in its menu narrows this list, staying here: `?view=` holds a view of work among its tickets. */
   readonly ownOnly?: boolean;
   readonly title?: string;
-  /** Under the title, where the list is the page. */
-  readonly tabs?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -874,7 +870,6 @@ export function TicketList({
           }
         />
       )}
-      {ticketOpen ? null : tabs}
       {content}
       <TicketPageCover />
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}

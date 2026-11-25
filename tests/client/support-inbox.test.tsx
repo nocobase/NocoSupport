@@ -447,7 +447,7 @@ describe('inbox: 通知', () => {
           notificationId: 'n-9',
           title: 'Wang Fang mentioned you in a task comment',
           body: 'Plan the integration',
-          target: { type: 'route', path: '/my-tickets/tasks/k-1' },
+          target: { type: 'route', path: '/tasks/mine/k-1' },
           createdAt: '2026-10-30T08:00:00.000Z',
         },
       ],

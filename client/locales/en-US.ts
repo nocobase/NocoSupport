@@ -4529,18 +4529,6 @@ const enUS = {
       title: 'Nothing needs you right now',
       description: 'Tickets assigned to you or that include you appear here.',
     },
-    tabs: { label: 'My tickets views', tickets: 'Tickets', tasks: 'Tasks' },
-    tasks: {
-      scope: { all: 'All' },
-      empty: {
-        title: 'No tasks assigned to you',
-        description: 'Tasks someone assigns to you show up here.',
-      },
-      todoEmpty: {
-        description: 'Done tasks are under "All".',
-        showAll: 'Show all',
-      },
-    },
   },
 
   approvals: {

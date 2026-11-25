@@ -32,7 +32,7 @@ import {
 import { DueInput } from '../../client/pages/support/tasks/due-input.js';
 import TasksPage from '../../client/pages/support/tasks/index.js';
 import TaskListPage from '../../client/pages/support/tasks/list.js';
-import MyTasksTab from '../../client/pages/support/tasks/my-tasks.js';
+import LegacyMyTasksRedirect from '../../client/pages/support/tasks/my-tasks-legacy.js';
 import LinkTicketPage from '../../client/pages/support/tasks/link-ticket.js';
 import LinkTaskPage from '../../client/pages/support/tasks/link-task.js';
 import NewTaskPage from '../../client/pages/support/tasks/new.js';
@@ -313,7 +313,10 @@ function Pages() {
         >
           <Route path='link-task' element={<LinkTaskPage />} />
         </Route>
-        <Route path='/my-tickets/tasks' element={<MyTasksTab />} />
+        {/* The address of My tickets' former Tasks tab, nested as client/routes.ts declares it. */}
+        <Route path='/my-tickets/tasks' element={<LegacyMyTasksRedirect />}>
+          <Route path=':taskId' element={<LegacyMyTasksRedirect />} />
+        </Route>
         {/* A company's Tasks tab, under the record page that hands it the company. */}
         <Route
           element={
@@ -1413,54 +1416,23 @@ describe('tasks list', () => {
   });
 });
 
-describe('my tasks', () => {
-  it('filters to all tasks through the header menu, with no text search', async () => {
-    await render('/my-tickets/tasks');
-    await screen.findByRole('link', { name: summary.title });
-
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.listToolbar.filters }),
-    );
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: enUS.tasks.fields.status }),
-    );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', {
-        name: enUS.myTickets.tasks.scope.all,
-      }),
-    );
+describe("My tickets' former Tasks tab", () => {
+  it('goes to Tasks → Mine, keeping the query', async () => {
+    await render('/my-tickets/tasks?status=all');
     await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'tasks',
-          query: expect.objectContaining({ view: 'mine', status: 'all' }),
-        }),
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/tasks\/mine\?status=all$/u,
       ),
-    );
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '/my-tickets/tasks?status=all',
     );
   });
 
-  it('shows all tasks straight from the empty state while done tasks exist', async () => {
-    listAnswer = (call) =>
-      call.query?.status === 'all' ? page([summary]) : page([]);
-    await render('/my-tickets/tasks');
-
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: enUS.myTickets.tasks.todoEmpty.showAll,
-      }),
-    );
+  it("takes a task's address there to that task under Mine", async () => {
+    await render('/my-tickets/tasks/k-1');
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/my-tickets/tasks?status=all',
+        /^\/tasks\/mine\/k-1$/u,
       ),
     );
-    expect(
-      await screen.findByRole('link', { name: summary.title }),
-    ).toBeInTheDocument();
   });
 });
 

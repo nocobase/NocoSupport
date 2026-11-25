@@ -624,7 +624,7 @@ export function investigationItems(
     ...material.tasks.map((task) => ({
       ref: task.ref,
       title: `T-${task.number} ${task.title}`,
-      url: task.url ?? `${base}/my-tickets/tasks/${task.id}`,
+      url: task.url ?? `${base}/tasks/mine/${task.id}`,
     })),
     ...(material.sameProblem ?? []).flatMap((group) => [
       ...group.tickets.map((ticket) => ({
@@ -637,7 +637,7 @@ export function investigationItems(
       ...group.tasks.map((task) => ({
         ref: task.ref,
         title: `T-${task.number} ${task.title}`,
-        url: task.url ?? `${base}/my-tickets/tasks/${task.id}`,
+        url: task.url ?? `${base}/tasks/mine/${task.id}`,
       })),
     ]),
     ...githubItems(material.github),
