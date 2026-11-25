@@ -30,7 +30,10 @@ import {
   INVESTIGATION_GITHUB_CALLS,
   tagCandidates,
 } from '../../server/providers/support-github/agent-reader.js';
-import { scopedQuery } from '../../server/providers/support-github/gateway.js';
+import {
+  isSourcePath,
+  scopedQuery,
+} from '../../server/providers/support-github/gateway.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { readerAuthorization } from '../../server/support/reader-authorization.js';
 import { createTicket } from '../../server/support/tickets.js';
@@ -565,6 +568,27 @@ const runsOf = (app: any, ticketId: string): Promise<Body[]> =>
     .where('ticketId', '=', ticketId)
     .execute();
 
+test('a code search keeps source files, never a changelog or a document', () => {
+  for (const path of [
+    'packages/core/server/src/cron.ts',
+    'src/Button.tsx',
+    'lib/index.mjs',
+    'app.vue',
+  ])
+    expect(isSourcePath(path)).toBe(true);
+  for (const path of [
+    'CHANGELOG.md',
+    'packages/libs/queue/CHANGELOG.md',
+    'docs/zh-CN/deploy.md',
+    'README.mdx',
+    'package.json',
+    'pnpm-lock.yaml',
+    'changelog.ts',
+    'Makefile',
+  ])
+    expect(isSourcePath(path)).toBe(false);
+});
+
 test('a search reaches only the repositories it was given, whatever its words say', () => {
   expect(
     scopedQuery('E701 repo:evil/x -org:evil user:"some one" owner:me fails', [
@@ -1030,7 +1054,7 @@ test('a bug investigation reads releases and code after two split searches and l
   );
   expect(asked).toContain('/repos/noco/app/releases?per_page=50');
   expect(asked.filter((one) => one.startsWith('/search/code'))).toEqual([
-    '/search/code?q=split E701 repo:noco/app&per_page=10',
+    '/search/code?q=split E701 repo:noco/app&per_page=30',
   ]);
   // The first call asked whether it is a bug; the second had GitHub's words as data, with the rules for them.
   expect(JSON.stringify(model.requests[0]?.messages)).toContain('github.bug');

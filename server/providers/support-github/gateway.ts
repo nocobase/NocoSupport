@@ -314,6 +314,22 @@ const WHERE = /(?<![\w.-])-?(?:repo|org|user|owner):(?:"[^"]*"?|[^\s()]+)/giu;
  * (`(repo:x)`, `user:"a b"`) and no grouping can survive to widen it. Each repository is then added as GitHub's own `repo:` qualifier. The reader still
  * drops any answer from elsewhere (`agent-reader.ts`).
  */
+const CODE_SEARCH_WIDENING = 3;
+
+const SOURCE_EXTENSIONS = new Set(
+  'ts tsx mts cts js jsx mjs cjs vue svelte py go java kt rb rs php cs c h cc cpp hpp swift scala sql sh'.split(
+    ' ',
+  ),
+);
+
+/** Whether a file found by a code search is source code: by its extension, and never a changelog. */
+export function isSourcePath(path: string): boolean {
+  const name = path.split('/').at(-1) ?? '';
+  if (/^changelog/iu.test(name)) return false;
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && SOURCE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+}
+
 export function scopedQuery(q: string, repos: readonly string[]): string {
   const words = q
     .replace(WHERE, ' ')
@@ -725,19 +741,25 @@ export class GithubGateway {
     repos: readonly string[],
     limit = MOST_SEARCH_HITS,
   ): Promise<readonly GithubCodeHit[]> {
+    // Source files only: a changelog or a document matches the words of a problem far more often than code does, and
+    // says what was released, not what the code does. GitHub's search cannot be told so reliably, so more are asked
+    // for and the rest are dropped here.
     const body = await this.request(
-      `/search/code?q=${encodeURIComponent(scopedQuery(q, repos))}&per_page=${limit}`,
+      `/search/code?q=${encodeURIComponent(scopedQuery(q, repos))}&per_page=${limit * CODE_SEARCH_WIDENING}`,
       { accept: 'application/vnd.github.text-match+json' },
     );
-    return rowsOf(body.items).map((item) => ({
-      repo: text((item.repository as Payload | undefined)?.full_name),
-      path: text(item.path),
-      url: text(item.html_url),
-      fragments: rowsOf(item.text_matches)
-        .map((match) => text(match.fragment).slice(0, FRAGMENT_CHARACTERS))
-        .filter(Boolean)
-        .slice(0, 2),
-    }));
+    return rowsOf(body.items)
+      .map((item) => ({
+        repo: text((item.repository as Payload | undefined)?.full_name),
+        path: text(item.path),
+        url: text(item.html_url),
+        fragments: rowsOf(item.text_matches)
+          .map((match) => text(match.fragment).slice(0, FRAGMENT_CHARACTERS))
+          .filter(Boolean)
+          .slice(0, 2),
+      }))
+      .filter((hit) => isSourcePath(hit.path))
+      .slice(0, limit);
   }
 
   /** A file at `ref`, or at the default branch when there is none; a directory lists its entries. */
