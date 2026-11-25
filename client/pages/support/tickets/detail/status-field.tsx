@@ -299,8 +299,8 @@ export function TicketStatusButton({
           aria-label={`${t('tickets.fields.status')}: ${[name, until].filter(Boolean).join(' ')}`}
           title={reopenUntil}
           // A soft pill rather than a form's field: no border and no chevron (the trigger's own `svg` child), as the
-          // status it names is what it is about.
-          className='h-7 max-w-60 min-w-0 gap-1 rounded-full border-transparent bg-muted px-2.5 font-medium [&_svg]:size-3.5 hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden'
+          // status it names is what it is about. As tall as the icon buttons beside it, in the line's own weight.
+          className='max-w-60 min-w-0 gap-1 rounded-full border-transparent bg-muted px-2.5 data-[size=default]:h-7 [&_svg]:size-3.5 hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden'
         >
           <SelectValue className='min-w-0'>
             {() => (

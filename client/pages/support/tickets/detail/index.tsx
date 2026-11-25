@@ -610,7 +610,8 @@ function TicketPageContent({
           <CompanyLogo
             company={ticket.company}
             size='sm'
-            className='size-5 [&_svg]:size-3'
+            // As large as the channel's mark before it.
+            className='size-4 [&_svg]:size-2.5'
           />
           <span className='truncate'>
             {ticket.company.shortName || ticket.company.name}
