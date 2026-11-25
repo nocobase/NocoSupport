@@ -7,6 +7,7 @@ import {
   SparklesIcon,
   SquareIcon,
   SquarePenIcon,
+  TextSearchIcon,
   XIcon,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
@@ -421,12 +422,28 @@ export function AssistantConversation({
           </ul>
         ) : null}
         <div className='flex items-center justify-between gap-2'>
-          <p
-            id={`${ticketId}-skill-hint`}
-            className='text-xs text-muted-foreground'
-          >
-            {t('ticketAgent.skillHint')}
-          </p>
+          <div className='flex min-w-0 items-center gap-2'>
+            {/* Looking into the ticket again is asked here, with the investigation's method, and answered in this
+                conversation rather than rewriting the panel's conclusion and adding to the timeline. A button of its
+                own, as Draft a reply is at the foot of the reply box. */}
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='shrink-0 bg-muted hover:bg-muted hover:text-primary dark:hover:bg-muted'
+              disabled={sending || running}
+              onClick={() => void ask('/ticket-investigation')}
+            >
+              <TextSearchIcon data-icon='inline-start' />
+              {t('ticketAgent.investigateTicket')}
+            </Button>
+            <p
+              id={`${ticketId}-skill-hint`}
+              className='truncate text-xs text-muted-foreground'
+            >
+              {t('ticketAgent.skillHint')}
+            </p>
+          </div>
           <div className='flex shrink-0 gap-2'>
             {running ? (
               <Button

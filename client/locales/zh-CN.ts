@@ -799,7 +799,6 @@ const zhCN: AppResource = {
       status: '工单现状',
       waiting: '等人处理',
       similar: '同类工单',
-      actions: '常用操作',
       conversation: '问助手',
     },
     investigation: {
@@ -809,7 +808,6 @@ const zhCN: AppResource = {
       waitingAfterOthers: '分诊和找同类工单完成后开始调查…',
       waiting: '排队中，马上开始调查…',
       failed: '调查没有完成。',
-      startFailed: '没有发起成功，请稍后重试。',
       notChecked: '没查',
       sources: {
         ticket: '本工单',
@@ -844,10 +842,6 @@ const zhCN: AppResource = {
       companyTickets: '这家公司的历史工单',
       findSimilar: '找同类工单',
       findingSimilar: '正在找同类工单…',
-      investigate: '调查这张工单',
-      investigateAgain: '重新调查',
-      investigating: '正在调查…',
-      investigationWaiting: '等待调查…',
     },
     similarEmpty: '没有找到同类工单',
     similarWaitingTriage: '分诊完成后开始找同类工单…',
@@ -858,6 +852,7 @@ const zhCN: AppResource = {
     similarAt: '查找于',
     skillsTitle: '技能',
     skillHint: '输入 / 选择技能',
+    investigateTicket: '调查工单',
     skillClear: '去掉技能',
     skills: {
       'ticket-investigation': {

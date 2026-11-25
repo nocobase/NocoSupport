@@ -89,11 +89,7 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
 it('with nothing said yet, offers no links to elsewhere, the conversation being at the composer', async () => {
   render(apiFor({}));
   const panel = await screen.findByRole('region', { name: copy.panelTitle });
-  // The knowledge base and the company's tickets are reached from the sidebar and the customer card: with no
-  // investigation to ask for, there are no common actions.
-  expect(
-    screen.queryByRole('group', { name: copy.sections.actions }),
-  ).toBeNull();
+  // The knowledge base and the company's tickets are reached from the sidebar and the customer card.
   expect(
     screen.queryByRole('button', { name: copy.actions.searchKnowledge }),
   ).toBeNull();
@@ -163,93 +159,23 @@ it('shows the summary as where the ticket stands, and leaves what the investigat
   expect(screen.queryByRole('button', { name: copy.followUp })).toBeNull();
 });
 
-it('offers an investigation on the asker’s word while it can be asked for: the first, another, or one on its way', async () => {
-  const investigation = {
-    state: 'none',
-    runId: null,
-    at: null,
-    avoid: [],
-    sources: [],
-    stale: false,
-    failure: null,
-  };
-  // An older server, or investigation turned off: nothing to ask for.
-  render(apiFor({ investigation }));
-  await screen.findByRole('region', { name: copy.panelTitle });
-  expect(
-    screen.queryByRole('button', { name: copy.actions.investigate }),
-  ).toBeNull();
-  cleanup();
-
-  // A ticket never looked into, such as one a colleague entered.
-  const api = apiFor({ investigation: { ...investigation, on: true } });
-  render(api);
-  const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole('button', { name: copy.actions.investigate }),
-  );
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) =>
-          call.path.endsWith('/agentInvestigation') && call.method === 'POST',
-      ),
-    ).toBe(true),
-  );
-  cleanup();
-
-  // Looked into already: asked for again.
+it('offers no investigation here: looking into the ticket again is asked of the assistant', async () => {
   render(
     apiFor({
       investigation: {
-        ...investigation,
         state: 'ready',
         runId: 'inv-1',
+        at: null,
+        avoid: [],
+        sources: [],
+        stale: false,
+        failure: null,
         on: true,
       },
     }),
   );
-  expect(
-    await screen.findByRole('button', { name: copy.actions.investigateAgain }),
-  ).toBeTruthy();
-  cleanup();
-
-  // One on its way: said, and not asked for twice.
-  render(
-    apiFor({ investigation: { ...investigation, state: 'pending', on: true } }),
-  );
-  expect(
-    (
-      (await screen.findByRole('button', {
-        name: (name) => name.includes(copy.actions.investigating),
-      })) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
-  cleanup();
-
-  // A new ticket's waits for its triage and its look for the same problem: it says so, rather than seeming under way.
-  render(
-    apiFor({
-      investigation: {
-        ...investigation,
-        state: 'pending',
-        waiting: 'afterOthers',
-        on: true,
-      },
-    }),
-  );
-  expect(
-    (
-      (await screen.findByRole('button', {
-        name: (name) => name.includes(copy.actions.investigationWaiting),
-      })) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
-  expect(
-    screen.queryByRole('button', {
-      name: (name) => name.includes(copy.actions.investigating),
-    }),
-  ).toBeNull();
+  await screen.findByRole('region', { name: copy.panelTitle });
+  expect(screen.queryByRole('button', { name: /investigat/iu })).toBeNull();
 });
 
 it('says an investigation is under way, or that it did not finish, with its process', async () => {

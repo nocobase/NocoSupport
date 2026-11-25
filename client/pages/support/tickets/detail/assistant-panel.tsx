@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon, TextSearchIcon } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
@@ -391,20 +391,6 @@ export function TicketAssistantPanel({
       reload();
     }
   };
-  // Asked from the ticket: its customer said more since it was looked into, or it never was (a colleague entered
-  // it, or it came in before investigation was on).
-  const investigate = async (): Promise<void> => {
-    try {
-      await api.request({ path: `${path}/agentInvestigation`, method: 'POST' });
-    } catch {
-      toaster.show({
-        type: 'error',
-        title: t('ticketAgent.investigation.startFailed'),
-      });
-    } finally {
-      reload();
-    }
-  };
   // Asked from the ticket, for one whose problem became clear only after it came in.
   const findSimilar = async (): Promise<void> => {
     try {
@@ -683,39 +669,8 @@ export function TicketAssistantPanel({
             </PanelSection>
           ) : null}
 
-          {/* Only what the assistant does on the asker's word: the knowledge base and the company's tickets are a
-              click away elsewhere, in the sidebar and the customer card. */}
-          {insights.enabled && investigation?.on && !merged ? (
-            <PanelSection title={t('ticketAgent.sections.actions')}>
-              <div className='flex flex-wrap gap-1.5'>
-                {/* Looked into again on the asker's word, as the same problem is looked for again: the first look is
-                    made as a customer's ticket comes in, and only then. */}
-                {investigation?.on ? (
-                  <Button
-                    variant='outline'
-                    size='xs'
-                    disabled={investigation.state === 'pending'}
-                    onClick={() => void investigate()}
-                  >
-                    {investigation.state === 'pending' ? (
-                      <Spinner data-icon='inline-start' />
-                    ) : (
-                      <TextSearchIcon data-icon='inline-start' />
-                    )}
-                    {t(
-                      investigation.state === 'pending'
-                        ? investigation.waiting
-                          ? 'ticketAgent.actions.investigationWaiting'
-                          : 'ticketAgent.actions.investigating'
-                        : investigation.runId || investigation.failure
-                          ? 'ticketAgent.actions.investigateAgain'
-                          : 'ticketAgent.actions.investigate',
-                    )}
-                  </Button>
-                ) : null}
-              </div>
-            </PanelSection>
-          ) : null}
+          {/* Looking into the ticket again is asked of the assistant below the conversation (its Investigate ticket),
+              answered there rather than rewriting the conclusion here and adding to the timeline. */}
         </section>
       ) : null}
       {/* Who else reports the problem is a fact about the ticket, as its tasks are, not something the assistant asks:

@@ -841,7 +841,6 @@ const enUS = {
       status: 'Where it stands',
       waiting: 'Waiting on people',
       similar: 'Same problem elsewhere',
-      actions: 'Quick actions',
       conversation: 'Ask the assistant',
     },
     investigation: {
@@ -852,7 +851,6 @@ const enUS = {
         'Investigates once triage and the look for the same problem are done…',
       waiting: 'Queued, starting shortly…',
       failed: 'The investigation did not finish.',
-      startFailed: 'It could not be started. Try again shortly.',
       notChecked: 'not checked',
       sources: {
         ticket: 'This ticket',
@@ -889,10 +887,6 @@ const enUS = {
       companyTickets: "This company's tickets",
       findSimilar: 'Find the same problem',
       findingSimilar: 'Looking for the same problem…',
-      investigate: 'Investigate this ticket',
-      investigateAgain: 'Investigate again',
-      investigating: 'Investigating…',
-      investigationWaiting: 'Waiting to investigate…',
     },
     similarEmpty: 'No other ticket reports this problem',
     similarWaitingTriage: 'Looks for the same problem once triage is done…',
@@ -903,6 +897,7 @@ const enUS = {
     similarAt: 'Looked',
     skillsTitle: 'Methods',
     skillHint: 'Type / to choose a method',
+    investigateTicket: 'Investigate ticket',
     skillClear: 'Remove the method',
     skills: {
       'ticket-investigation': {

@@ -87,6 +87,20 @@ it('offers ways to begin before anything is asked, asking the one chosen', async
   });
 });
 
+it('investigates the ticket from a button of its own, asked with the investigation method and answered here', async () => {
+  const api = apiFor({});
+  const user = await open(api);
+  await user.click(
+    await screen.findByRole('button', { name: copy.investigateTicket }),
+  );
+  await waitFor(() =>
+    expect(sent(api)).toEqual({
+      text: copy.skills['ticket-investigation'].ask,
+      skill: 'ticket-investigation',
+    }),
+  );
+});
+
 it('sends what is typed, and clears it', async () => {
   const api = apiFor({});
   const user = await open(api);
