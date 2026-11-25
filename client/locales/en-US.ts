@@ -1321,7 +1321,7 @@ const enUS = {
         translate:
           "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
         nextStep:
-          'When someone opens a ticket whose summary is missing or out of date',
+          'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft: 'When a colleague asks for a draft on a ticket',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
@@ -1358,7 +1358,7 @@ const enUS = {
       'Reads the company’s tickets of the last 7 days, the tickets reporting the same problem, the knowledge base and the linked tasks; for a bug, also the issues, version changes and code of the repositories it may read. What it concludes, what to do next and what not to do go into one internal note, which is also the ticket’s summary.',
     nextStep: 'Ticket summary',
     nextStepHint:
-      'Says in two or three sentences what the customer needs, who it waits on now, and what to do next.',
+      'Says in two sentences what the customer needs, who it waits on now, and what to do next.',
     insights: 'Weekly insights',
     insightsHint:
       'How many tickets came in this week against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
