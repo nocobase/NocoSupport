@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
+import { LEASE_RENEW_MS } from '../../server/providers/support-agents/service.js';
 import {
   investigationMaterial,
   renderInvestigationNote,
@@ -1456,6 +1457,45 @@ test('a colleague asks for an investigation again, on their own word, and never 
     queued: false,
   });
   expect((await insightsOf(agent, ticketId)).investigation.on).toBe(false);
+});
+
+test('a working run holds a short lease and renews it, so one whose process is lost is taken up again soon', async ({
+  app,
+  testApp,
+}) => {
+  const { fromCustomer, turn } = await world(app, testApp);
+  await turn({ investigation: 'off', triage: 'auto' });
+  const ticketId = await fromCustomer('导出报错', '导出 CSV 报 E701。');
+  await setAsideRunsBut(app, ticketId);
+  const service = app.container.resolve(supportAgentsToken);
+  service.leaseRenewMs = 50;
+  let release = () => {};
+  model.script = [
+    {
+      text: JSON.stringify({ tagIds: [], priority: 'normal', reason: 'x' }),
+      hold: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    },
+  ];
+  const now = new Date();
+  const pass = service.drain(now);
+  const leaseOf = async () =>
+    new Date((await runsOf(app, ticketId))[0]!.leaseUntil).getTime();
+  // Taken up for a minute, not for a run's longest time.
+  await vi.waitFor(async () =>
+    expect((await runsOf(app, ticketId))[0]?.status).toBe('running'),
+  );
+  const first = await leaseOf();
+  expect(first - now.getTime()).toBeLessThanOrEqual(61_000);
+  // Renewed while it works.
+  await vi.waitFor(async () => expect(await leaseOf()).toBeGreaterThan(first), {
+    timeout: 2_000,
+  });
+  release();
+  await pass;
+  service.leaseRenewMs = LEASE_RENEW_MS;
+  expect((await runsOf(app, ticketId))[0]?.status).toBe('succeeded');
 });
 
 test('each run of a pass starts when it is taken up, not when the pass began', async ({

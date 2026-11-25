@@ -166,7 +166,15 @@ export const MOST_ATTEMPTS = 3;
 const MODEL_TIMEOUT_MS = 90_000;
 /** How long an acknowledgement waits for its translation before it goes as written. */
 const ACKNOWLEDGEMENT_TIMEOUT_MS = 15_000;
-/** Long enough for one attempt with the SDK's own retries; a run still held after this lost its process. */
+/**
+ * How long a run taken up from the queue is held for. It is renewed while the run works (`LEASE_RENEW_MS`), so a run
+ * whose process was lost, as on every restart of a development server, is taken up again within a minute rather than
+ * after a run's longest time.
+ */
+const RUN_LEASE_MS = 60_000;
+/** How often a working run renews its lease: well within `RUN_LEASE_MS`, so a slow database does not lose it. */
+export const LEASE_RENEW_MS = 20_000;
+/** Long enough for one attempt with the SDK's own retries; held by a run carried out in a request, never renewed. */
 const LEASE_MS = 5 * 60_000;
 const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
 /** A reply could not be translated, with the failure's code. */
@@ -363,6 +371,9 @@ export class SupportAgentService {
     });
   }
 
+  /** How often a working run renews its lease; shorter only in tests. */
+  leaseRenewMs = LEASE_RENEW_MS;
+
   /** Takes up what is due. Answers how many runs it took. */
   async drain(now: Date = new Date()): Promise<number> {
     const due = await this.root()
@@ -399,7 +410,22 @@ export class SupportAgentService {
       }
       if (!(await this.claim(run, at))) continue;
       taken += 1;
-      await this.carryOut(run, at);
+      const renewal = setInterval(() => {
+        void this.root()
+          .query.updateTable('supportAgentRuns')
+          .set({ leaseUntil: new Date(clock().getTime() + RUN_LEASE_MS) })
+          .where('id', '=', str(run.id))
+          .where('status', '=', 'running' satisfies AgentRunStatus)
+          .execute()
+          // A renewal missed is made up by the next; one that keeps failing lets the run be taken up again.
+          .catch(() => undefined);
+      }, this.leaseRenewMs);
+      renewal.unref?.();
+      try {
+        await this.carryOut(run, at);
+      } finally {
+        clearInterval(renewal);
+      }
       if (run.ticketId) this.announce(str(run.ticketId));
     }
     return taken;
@@ -459,7 +485,7 @@ export class SupportAgentService {
       .set({
         status: 'running' satisfies AgentRunStatus,
         attempts: Number(run.attempts) + 1,
-        leaseUntil: new Date(now.getTime() + LEASE_MS),
+        leaseUntil: new Date(now.getTime() + RUN_LEASE_MS),
         startedAt: now,
       })
       .where('id', '=', str(run.id))
