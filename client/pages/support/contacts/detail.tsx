@@ -89,10 +89,10 @@ export function ContactDrawerPage(): ReactElement {
 // the page's right edge, or parted from the tabs by a rule running to a drawer's footer.
 const ASIDE = {
   // Padded as a ticket's side column is, so every side column reads alike; the rule between its cards reaches past
-  // that padding (`--side-gutter`, styles.css).
+  // that padding (`--side-gutter`, styles.css), and in a drawer to its right edge, past the body's `px-6`.
   page: 'lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-4 lg:[--side-gutter:calc(var(--spacing)*4)]',
   drawer:
-    'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-4 lg:pl-4 lg:[--side-gutter:calc(var(--spacing)*4)]',
+    'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-4 lg:pl-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[--side-gutter-end:calc(var(--spacing)*6)]',
 } as const;
 const COLUMNS = {
   page: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]',
