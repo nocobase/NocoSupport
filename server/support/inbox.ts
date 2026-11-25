@@ -274,7 +274,7 @@ export async function preferencesOf(
 ): Promise<Map<string, NotificationChoices>> {
   if (!userIds.length) return new Map();
   const rows = await connection.query
-    .selectFrom('notificationPreferences')
+    .selectFrom('supportNotificationPreferences')
     .select(['userId', 'types'])
     .where('userId', 'in', [...userIds])
     .execute();

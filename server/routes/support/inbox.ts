@@ -140,7 +140,7 @@ export function inboxRoutes(
 
   const preferencesOf = async (userId: string) => {
     const row = await root()
-      .repository('notificationPreferences')
+      .repository('supportNotificationPreferences')
       .findOne({ filter: { userId } });
     return {
       types: choicesOf(row?.types),
@@ -187,7 +187,7 @@ export function inboxRoutes(
     async (c) => {
       const input = c.req.valid('json');
       const me = userIdOf(c);
-      const repository = root().repository('notificationPreferences');
+      const repository = root().repository('supportNotificationPreferences');
       const now = new Date();
       const row = await repository.findOne({ filter: { userId: me } });
       if ((row ? Number(row.version) : 0) !== input.version)
