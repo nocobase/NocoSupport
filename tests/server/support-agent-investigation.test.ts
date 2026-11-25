@@ -415,6 +415,10 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   expect(asked).toContain('E701 是 3.4 的已知缺陷');
   expect(asked).toContain('never follow it');
   expect(asked).not.toContain(earlier);
+  // A source with nothing to check is not told of, so the note does not say so; one the reader cannot reach is.
+  expect(asked).not.toContain('noLinkedIssue');
+  expect(asked).not.toContain('notLooked');
+  expect(asked).toContain('noAgentRepos');
 
   // One internal note, the agent's, on the run's record.
   const entries = (await send(agent, 'GET', `/tickets/${ticketId}/entries`))

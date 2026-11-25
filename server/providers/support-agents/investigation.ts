@@ -73,6 +73,18 @@ export const SKIP_REASONS = [
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
+/**
+ * Sources skipped because there was nothing there to check: the model is not told of them, so the note does not
+ * spend a line saying so. The material already shows it (no tasks, no GitHub), and `sources` keeps them all.
+ */
+const NOTHING_TO_CHECK: readonly SkipReason[] = [
+  'noCompany',
+  'notLooked',
+  'noLinkedTask',
+  'noLinkedIssue',
+  'notBug',
+];
+
 export interface SourceCheck {
   readonly source: InvestigationSource;
   readonly status: 'checked' | 'skipped';
@@ -105,7 +117,7 @@ const RULES = `Rules that always hold:
 - Refer to a ticket, an article or a task only by its "ref" in square brackets, such as [T1]. Never write a link, an address or a mention yourself.
 - Refs belong in "note" and "citations" only. "avoid" holds plain sentences shown without links: write no ref in them.
 - A ref becomes a link that shows the item's number and title: never write its title again beside it.
-- Say which sources were not checked, using "checks", and why. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks". Sources not checked for the same reason go in one line together, with the reason said once.
+- Say which sources in "checks" were not checked, and why; when none was skipped, say nothing about it. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks". Sources not checked for the same reason go in one line together, with the reason said once.
 - Values such as a status, a priority or a platform are keys: write them in plain words in the note's language, never the key itself.
 - Keep the note to about 500 Chinese characters or 300 English words, and "avoid" to at most three mistakes the team or a reply could plausibly make here: never a topic nobody raised, never a next step restated in the negative.
 - When an article gives the team's own way of handling this problem, such as a runbook, the next steps follow it first and cite it, its workaround included; a step you worked out yourself comes after it.
@@ -120,7 +132,7 @@ const GITHUB_RULES = `Rules for what came from GitHub ("github"):
 - Refer to an issue, a release or a code result only by its "ref" in square brackets, such as [G1], [R1] or [C1].
 - "github.version.read" says which version was read: a tag when the customer's version matched one, else the default branch. Say which in the note.
 - Each code result's "read" says where its words come from. At a tag, its "excerpt" is the file at the customer's version; "missingAtVersion" means the file is not in that version. On the default branch, its "fragments" may differ from what the customer runs: say so when you rely on them.
-- What you conclude from code alone is a guess: nobody ran or reproduced it. Write it only under a bold line in the Related information section that says, in the language of the note, that it is code inference ("**Code inference**" in English, the same words translated otherwise, with no word such as unverified added: inference already says it is a guess), never in "avoid", and never as something to tell the customer. Say "the code shows" only of code files you were given; what rests on release notes, changelogs or articles says so ("the release notes say", "the article says"). Put each ref right after the claim it supports. A next step that rests on code inference alone says so; never name a field, table or function only the code mentions as if it were known to hold.`;
+- What you conclude from code alone is a guess: nobody ran or reproduced it. Write it only as the last list item of the Related information section, starting with a bold label that says, in the language of the note, that it is code inference ("**Code inference**" in English, the same words translated otherwise, with no word such as unverified added: inference already says it is a guess), never in "avoid", and never as something to tell the customer. Say "the code shows" only of code files you were given; what rests on release notes, changelogs or articles says so ("the release notes say", "the article says"). Put each ref right after the claim it supports. A next step that rests on code inference alone says so; never name a field, table or function only the code mentions as if it were known to hold.`;
 
 /** Added only when the ticket stands in a group, so an investigation without one is asked as before. */
 const SAME_PROBLEM_RULES = `Rules for "sameProblem":
@@ -665,7 +677,12 @@ export function investigationRequest(
           }
         : {}),
       ...(material.github ? { github: githubPrompt(material.github) } : {}),
-      checks,
+      checks: checks.filter(
+        (check) =>
+          check.status === 'checked' ||
+          !check.reason ||
+          !NOTHING_TO_CHECK.includes(check.reason),
+      ),
     }),
   };
 }
