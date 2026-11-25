@@ -16,6 +16,7 @@ import { useTicketFormat } from '../format.js';
 import { agentSourceText } from './agent-source-data.js';
 import { TriageSet, type TriageSetValues } from './agent-triage.js';
 import { ASSISTANT_TOOLS } from './assistant-tools.js';
+import { Citations, citationsOf } from './citations.js';
 
 /** One reference a step read, as far as the viewer may see it now. */
 export interface ProcessRef {
@@ -773,7 +774,17 @@ function ResultView({
   const rest = Object.fromEntries(
     Object.entries(value).filter(
       ([key, item]) =>
-        !['text', 'note', 'reason', 'actions'].includes(key) &&
+        // What the page says otherwise: the citations as their row, and whether it could answer and at which level,
+        // which the reply itself and the run's name tell.
+        ![
+          'text',
+          'note',
+          'reason',
+          'actions',
+          'citations',
+          'answerable',
+          'mode',
+        ].includes(key) &&
         !(key === 'summary' && summary) &&
         item !== null &&
         item !== undefined,
@@ -789,6 +800,7 @@ function ResultView({
       {reason ? (
         <p className='break-words whitespace-pre-wrap'>{reason}</p>
       ) : null}
+      <Citations citations={citationsOf(value.citations)} />
       {actions?.length ? (
         <ul className='list-disc pl-5'>
           {actions.map((action) => (

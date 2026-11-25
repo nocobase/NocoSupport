@@ -98,7 +98,13 @@ const queuedRun = {
       hidden: 0,
     },
   ],
-  conclusion: { text: 'Raise the limit in **Settings**.', answerable: true },
+  conclusion: {
+    text: 'Raise the limit in **Settings**.',
+    answerable: true,
+    mode: 'suggest',
+    citations: [{ docId: 'doc-1', title: 'Upload size guide', scope: 'help' }],
+    handoff: { reason: 'complex', note: 'Needs the server logs.' },
+  },
   legacy: false,
   shared: false,
 };
@@ -202,9 +208,18 @@ it('opens how an output came about from its source, in one click, with every ste
   expect(
     within(drawer).getByText('It read only the first 17 characters.'),
   ).toBeTruthy();
-  // The conclusion's words, and the rest of the result a click away.
+  // The conclusion's words, the articles it rests on as the draft card shows them, and the rest of the result a click
+  // away, without what the page already says: whether it could answer and at which level.
   expect(within(drawer).getByText('Settings').tagName).toBe('STRONG');
-  expect(within(drawer).getByText(copy.details)).toBeTruthy();
+  expect(within(drawer).getByText(enUS.ticketAgent.draftSources)).toBeTruthy();
+  expect(
+    within(drawer)
+      .getAllByRole('link', { name: 'Upload size guide' })
+      .some((link) => link.getAttribute('href')?.includes('doc=doc-1')),
+  ).toBe(true);
+  const details = within(drawer).getByText(copy.details).closest('details')!;
+  expect(details.textContent).toContain('Needs the server logs.');
+  expect(details.textContent).not.toMatch(/answerable|"mode"|citations/u);
   expect(
     api.mock.calls.filter(([call]) => call.path.includes('agentRuns')),
   ).toHaveLength(1);

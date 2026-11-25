@@ -1,0 +1,74 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+import { Link } from 'react-router';
+
+export interface Citation {
+  readonly docId: string;
+  readonly title: string;
+  readonly scope: string;
+  /** The page an external document was read from. */
+  readonly url?: string;
+}
+
+/**
+ * The articles a reply rests on, after its label: an external document opens the page it was read from, an article of
+ * the knowledge base opens there, in its own space; both in another tab, so the ticket stays. The draft card and a
+ * run's process show the same row.
+ */
+export function Citations({
+  citations,
+}: {
+  readonly citations: readonly Citation[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!citations.length) return null;
+  const link = 'underline underline-offset-2 hover:text-primary';
+  return (
+    <p className='flex flex-wrap items-baseline gap-y-1 text-xs text-muted-foreground'>
+      {/* The label's own colon is its gap: a full-width one already holds a character's space. */}
+      <span>{t('ticketAgent.draftSources')}</span>
+      <span className='flex flex-wrap gap-x-3 gap-y-1'>
+        {citations.map((citation) => (
+          <span key={citation.docId}>
+            {citation.url ? (
+              <a
+                href={citation.url}
+                target='_blank'
+                rel='noreferrer'
+                className={link}
+              >
+                {citation.title}
+              </a>
+            ) : citation.scope === 'help' || citation.scope === 'internal' ? (
+              <Link
+                to={`/knowledge?space=${citation.scope}&doc=${encodeURIComponent(citation.docId)}`}
+                target='_blank'
+                className={link}
+              >
+                {citation.title}
+              </Link>
+            ) : (
+              citation.title
+            )}
+            {citation.scope === 'internal'
+              ? ` (${t('knowledge.spaces.internal')})`
+              : ''}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
+
+/** Citations as a run's result stores them; anything else is left out. */
+export function citationsOf(value: unknown): readonly Citation[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is Citation =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as Citation).docId === 'string' &&
+      typeof (item as Citation).title === 'string' &&
+      typeof (item as Citation).scope === 'string',
+  );
+}

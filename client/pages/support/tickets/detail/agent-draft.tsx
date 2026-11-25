@@ -2,7 +2,6 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router';
 
 import { Markdown } from '#components/markdown';
 import { Button } from '#components/ui/button';
@@ -12,18 +11,12 @@ import { useListData } from '#hooks/use-list-data';
 import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
+import { type Citation, Citations } from './citations.js';
 import {
   basisOutOfDate,
   useInvestigationFreshness,
 } from './investigation-freshness.js';
 
-interface Citation {
-  readonly docId: string;
-  readonly title: string;
-  readonly scope: string;
-  /** The page an external document was read from. */
-  readonly url?: string;
-}
 /** `GET tickets/:id/agentDrafts/:runId`. */
 interface DraftRun {
   readonly id: string;
@@ -256,39 +249,7 @@ export function AgentDraft({
           ) : null}
         </p>
       ) : null}
-      {draft.citations.length ? (
-        <ul className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
-          <li>{t('ticketAgent.draftSources')}</li>
-          {draft.citations.map((citation) => (
-            <li key={citation.docId}>
-              {citation.url ? (
-                <a
-                  href={citation.url}
-                  target='_blank'
-                  rel='noreferrer'
-                  className='underline underline-offset-2 hover:text-primary'
-                >
-                  {citation.title}
-                </a>
-              ) : citation.scope === 'help' || citation.scope === 'internal' ? (
-                // An article of the knowledge base opens there, in its own space, in another tab so the ticket stays.
-                <Link
-                  to={`/knowledge?space=${citation.scope}&doc=${encodeURIComponent(citation.docId)}`}
-                  target='_blank'
-                  className='underline underline-offset-2 hover:text-primary'
-                >
-                  {citation.title}
-                </Link>
-              ) : (
-                citation.title
-              )}
-              {citation.scope === 'internal'
-                ? ` (${t('knowledge.spaces.internal')})`
-                : ''}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Citations citations={draft.citations} />
       <div className='flex items-center gap-2'>
         {draft.text && !current.stale ? (
           <Button
