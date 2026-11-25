@@ -3,7 +3,11 @@ import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/se
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseManager } from '@nocobase/db';
 import { describe, expect, it, vi } from 'vitest';
-import { findSources } from '../../server/providers/support-agents/draft.js';
+import {
+  findSources,
+  parseDraft,
+  withoutSourceMarks,
+} from '../../server/providers/support-agents/draft.js';
 import { assistantExecutionOf } from '../../server/routes/support/agent-process.js';
 import {
   projectTrace,
@@ -253,6 +257,76 @@ it('knowledge-search failure observation exposes a controlled code and rethrows 
   expect(start).toHaveBeenCalledWith('lookup');
   expect(failed).toHaveBeenCalledWith('unknown');
   expect(completed).not.toHaveBeenCalled();
+});
+
+it('gives a draft every passage of an article its searches matched, once each, where it kept only the first', async () => {
+  const hit = (docId: string, excerpt: string) => ({
+    docId,
+    title: docId,
+    version: 1,
+    scope: 'help',
+    excerpt,
+  });
+  const knowledge = {
+    docs: {
+      searchMany: vi
+        .fn()
+        // The article's opening, then the passage that answers, then the same passage again from another term.
+        .mockResolvedValueOnce([
+          hit('support-ends', 'The licence never expires.'),
+          hit('support-ends', 'After it ends: no new versions.'),
+          hit('other', 'Pricing.'),
+        ])
+        .mockResolvedValueOnce([
+          hit('support-ends', 'After it ends: no new versions.'),
+        ]),
+    },
+  } as unknown as Knowledge;
+  const sources = await findSources(knowledge, { userId: 'viewer' }, [
+    'support',
+    'ends',
+  ]);
+  expect(sources.map((source) => [source.docId, source.excerpt])).toEqual([
+    [
+      'support-ends',
+      'The licence never expires.\n\nAfter it ends: no new versions.',
+    ],
+    ['other', 'Pricing.'],
+  ]);
+});
+
+it('takes the marks a model writes for its sources out of a reply, which a customer would read as stray numbers', () => {
+  expect(
+    withoutSourceMarks(
+      '授权永久有效【1】。企业版为优先支持 [2]。详见模板打印（来源 3）和插件 (source 1, 2)。',
+    ),
+  ).toBe('授权永久有效。企业版为优先支持。详见模板打印和插件。');
+  // A link keeps its text, and a number in a sentence is not a mark.
+  expect(withoutSourceMarks('See [the guide](https://x.test/1), step 2.')).toBe(
+    'See [the guide](https://x.test/1), step 2.',
+  );
+  // The parsed draft has none, while what it cites stays in its list.
+  const source = {
+    docId: 'a',
+    title: 'A',
+    version: 1,
+    scope: 'help',
+    excerpt: 'x',
+  };
+  expect(
+    parseDraft(
+      JSON.stringify({
+        reply: 'It never expires【1】.',
+        answerable: true,
+        citations: [1],
+        gap: null,
+      }),
+      [source],
+    ),
+  ).toMatchObject({
+    text: 'It never expires.',
+    citations: [{ docId: 'a' }],
+  });
 });
 
 it('records a queued run step with each record once', () => {

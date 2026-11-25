@@ -9,7 +9,8 @@ import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import type { Named } from '../../types.js';
-import { AgentSource } from './agent-source.js';
+import { useTicketFormat } from '../format.js';
+import { AgentSource, ProcessTime } from './agent-source.js';
 import {
   basisOutOfDate,
   useInvestigationFreshness,
@@ -27,12 +28,16 @@ interface DraftRun {
   readonly id: string;
   /** Asked for, prepared when the customer wrote, or a follow-up once a task was done. */
   readonly kind: 'draft' | 'reply' | 'followUp';
+  /** The customer agent's level when it prepared a reply: absent from an older server. */
+  readonly level?: 'suggest' | 'auto' | null;
   readonly taskTitle: string | null;
   readonly approval: {
     readonly number: number;
     readonly status: 'approved' | 'rejected';
   } | null;
   readonly status: 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+  /** When it was written: absent from an older server. */
+  readonly finishedAt?: string | null;
   /** What started it, and on whose word: absent from an older server. */
   readonly trigger?: string | null;
   readonly authorizedBy?: Named | null;
@@ -71,6 +76,7 @@ export function AgentDraft({
   readonly onAsked?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const format = useTicketFormat();
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticketId)}`;
@@ -182,17 +188,42 @@ export function AgentDraft({
       aria-label={t('ticketAgent.draftTitle')}
       className='flex flex-col gap-2 rounded-md bg-tint p-3'
     >
-      <h3 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
-        <SparklesIcon className='size-3.5' aria-hidden />
-        {current.kind !== 'followUp'
-          ? t('ticketAgent.draftTitle')
-          : current.approval
-            ? t(`ticketAgent.followUpApproval.${current.approval.status}`, {
-                number: current.approval.number,
-              })
-            : t('ticketAgent.followUpTitle', { task: current.taskTitle ?? '' })}
-      </h3>
-      <AgentSource source={current} target={{ runId: current.id }} />
+      <div className='flex items-center gap-2'>
+        <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+          <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
+          {current.kind === 'reply'
+            ? // Named as its card in Agent settings is, with the level it was prepared at: this is the capability
+              // that answers customers, and on trial its drafts are what earn sending.
+              t(
+                current.level === 'auto'
+                  ? 'ticketAgent.replyTitleHeld'
+                  : 'ticketAgent.replyTitleTrial',
+              )
+            : current.kind !== 'followUp'
+              ? t('ticketAgent.draftTitle')
+              : current.approval
+                ? t(`ticketAgent.followUpApproval.${current.approval.status}`, {
+                    number: current.approval.number,
+                  })
+                : t('ticketAgent.followUpTitle', {
+                    task: current.taskTitle ?? '',
+                  })}
+        </h3>
+        {/* The automatic reply starts on its own when a customer writes, so its card says only when it was written, the
+            time opening how; any other draft says what started it, with the way to its process. */}
+        {current.kind === 'reply' && current.finishedAt ? (
+          <ProcessTime
+            at={current.finishedAt}
+            full={format.fullDateTime(current.finishedAt)}
+            runId={current.id}
+            what={t('ticketAgent.replyWrittenAt')}
+            className='shrink-0 whitespace-nowrap'
+          />
+        ) : null}
+      </div>
+      {current.kind === 'reply' ? null : (
+        <AgentSource source={current} target={{ runId: current.id }} />
+      )}
       {current.stale ? (
         <p className='text-xs text-(--status-warning)'>
           {t('ticketAgent.draftStale')}

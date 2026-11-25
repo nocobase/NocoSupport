@@ -74,11 +74,18 @@ export const AgentSettings = z.strictObject({
     )
     .default('auto'),
   /**
-   * The customer agent, which prepares a reply as soon as a customer writes: off; trying, where what it prepares is only
-   * recorded, to be judged before anyone sees it; suggesting, where it waits in the reply box for a person to send; or
-   * sending, where a reply it can rest on the help center goes out marked as an agent's, while `customerTrust` holds.
+   * The customer agent, which prepares a reply as soon as a customer writes: off; on trial (`suggest`), where what it
+   * prepares waits in the reply box for a person to send, and how much of it goes out unchanged is what earns sending;
+   * or sending, where a reply it can rest on the help center goes out marked as an agent's, while `customerTrust`
+   * holds. There was a level before the trial, `test`, where what it prepared was only recorded and reached nobody: a
+   * draft a person has to send is no risk to show, so a record that says `test` is read as the trial.
    */
-  customerAgent: z.enum(['off', 'test', 'suggest', 'auto']).default('off'),
+  customerAgent: z
+    .preprocess(
+      (value) => (value === 'test' ? 'suggest' : value),
+      z.enum(['off', 'suggest', 'auto']),
+    )
+    .default('off'),
   /**
    * Whether a draft is prepared, unasked, when a task is done for a ticket or an approval on it decided, telling the
    * customer what that means for them, for its owner to send. It is the reply draft's, on its card; the name is from

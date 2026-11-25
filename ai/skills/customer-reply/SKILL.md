@@ -26,5 +26,5 @@ In `note`, tell the colleague in two or three sentences what the customer wants,
 How a reply to a customer reads, what it may say and what stays inside the team are in "Writing to a customer", after this.
 
 - Answer what the customer asked last.
-- Cite the source of every fact the reply states.
+- Give the source of every fact the reply states in `citations`, by its number. The reply itself carries no source numbers or marks.
 - If the sources should have answered and did not, write in `gap` the question they could not answer, in one line.

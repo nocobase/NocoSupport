@@ -1008,13 +1008,7 @@ export class SupportAgentService {
           );
           // Anything it does not send waits for a person, as when it only suggests.
           if (!sending?.sent)
-            await writeCustomerReplyOutcome(
-              tx,
-              { id, ticketId },
-              result,
-              mode === 'auto' ? 'suggest' : mode,
-              now,
-            );
+            await writeCustomerReplyOutcome(tx, { id, ticketId }, result, now);
         };
       if (asksForAPerson(subject.ticket))
         return {

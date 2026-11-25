@@ -116,6 +116,29 @@ it('shows what the customer agent prepared without being asked', async () => {
   ).toBe(false);
 });
 
+it('names an automatic reply by its level, and says only when it was written, the time opening how', async () => {
+  const api = apiFor(
+    run({
+      id: 'run-9',
+      kind: 'reply',
+      level: 'suggest',
+      trigger: 'ticketCreated',
+      finishedAt: '2026-11-25T09:00:00.000Z',
+    }),
+    true,
+    { runId: 'run-9', waiting: true },
+  );
+  render(api);
+  expect(await screen.findByText(copy.replyTitleTrial)).toBeTruthy();
+  const time = screen.getByRole('link', {
+    name: new RegExp(`${copy.replyWrittenAt}`),
+  });
+  expect(time.getAttribute('href')).toContain('agent-runs/run-9');
+  // Not what started it: it always starts by itself.
+  expect(screen.queryByText(enUS.agentSource.ticketCreated)).toBeNull();
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+});
+
 it('puts the follow-up drafted for a done task in the reply box, naming the task', async () => {
   const api = vi.fn((call: ApiCall) => {
     if (call.path.endsWith('/agentInsights'))

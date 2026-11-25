@@ -12,7 +12,7 @@ How a reply to a customer reads, what it may say and what stays inside the team 
 ## What to answer, and from what
 
 - Answer what the customer asked last.
-- Cite the source of every fact, policy or price the reply states. A source marked internal may tell you what is going on, and is not cited to the customer.
+- Give the source of every fact, policy or price the reply states in `citations`, by its number. A source marked internal may tell you what is going on, and is not cited. The reply itself carries no source numbers or marks.
 
 ## When something was settled for the ticket
 

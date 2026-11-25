@@ -1004,6 +1004,9 @@ const enUS = {
     draft: 'Draft a reply',
     drafting: 'Drafting…',
     draftTitle: 'Reply drafted by the agent',
+    replyTitleTrial: 'Automatic reply · On trial',
+    replyTitleHeld: 'Automatic reply · This one needs a colleague to send',
+    replyWrittenAt: 'Automatic reply written',
     followUpTitle: 'Task “{{task}}” is done: the agent drafted the follow-up',
     groupOthers_one: '{{count}} other ticket',
     groupOthers_other: '{{count}} other tickets',
@@ -1344,11 +1347,10 @@ const enUS = {
     customerAgent: 'Automatic reply',
     customerFacing: 'Customer-facing',
     customerAgentHint:
-      'Prepares the reply to a customer, or says why a person should take it. While trying, it only writes to the runs, not to the ticket, so you can see how it does first. Sending directly covers only replies the help center supports, on tickets no person has answered yet; it drafts the rest. Once a colleague has replied or the ticket was handed over, a customer’s next message has a draft prepared by Draft a reply, from what the team knows.',
+      'Prepares the reply to a customer, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that public articles or external documents support, on tickets no colleague has answered yet.',
     customerLevels: {
       off: 'Off',
-      test: 'Trying (records only)',
-      suggest: 'Needs confirmation (drafts in the reply box)',
+      suggest: 'On trial (drafts only)',
       auto: 'Send directly (marked as written by AI)',
     },
     investigation: 'Investigate tickets',

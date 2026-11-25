@@ -785,7 +785,7 @@ it('asks for the bar to send directly only once replying to the customer works',
   expect(screen.queryByLabelText(copy.trust.sample)).toBeNull();
   await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   await user.click(
-    await screen.findByRole('option', { name: copy.customerLevels.test }),
+    await screen.findByRole('option', { name: copy.customerLevels.suggest }),
   );
   expect(screen.getByLabelText(copy.trust.sample)).toBeTruthy();
   expect(screen.getByLabelText(copy.trust.percent)).toBeTruthy();

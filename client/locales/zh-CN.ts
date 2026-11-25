@@ -959,6 +959,9 @@ const zhCN: AppResource = {
     draft: '起草回复',
     drafting: '正在起草…',
     draftTitle: 'Agent 起草的回复',
+    replyTitleTrial: '自动回复 · 试运行',
+    replyTitleHeld: '自动回复 · 这条需确认后发出',
+    replyWrittenAt: '自动回复生成于',
     followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
     groupOthers_one: '另有 {{count}} 张工单',
     groupOthers_other: '另有 {{count}} 张工单',
@@ -1268,11 +1271,10 @@ const zhCN: AppResource = {
     customerAgent: '自动回复',
     customerFacing: '面向客户',
     customerAgentHint:
-      '准备好回复客户的内容，或说明为什么该由人处理。试运行时只记在运行记录里，不出现在工单上，适合先看看效果。直接发送只用于有帮助中心依据、还没有人回复过的工单，其余照样起草。客服回复过或工单转给人之后，客户再来消息改由“起草回复”结合内部信息准备草稿。',
+      '准备回复客户的内容，或说明为什么该由客服接手。试运行时，内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有公开文章或外部文档依据、且还没有客服回复过的工单。',
     customerLevels: {
       off: '关闭',
-      test: '试运行（只记录）',
-      suggest: '需确认（草稿放进回复框）',
+      suggest: '试运行（只生成草稿）',
       auto: '直接发送（注明由 AI 回复）',
     },
     background: '业务背景',

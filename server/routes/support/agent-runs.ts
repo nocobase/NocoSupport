@@ -3079,6 +3079,13 @@ export function agentRunRoutes(
           : task || approval
             ? ('followUp' as const)
             : ('draft' as const),
+      // The customer agent's level when it prepared this, which its draft's heading says: on trial, or held back
+      // while it may send.
+      level:
+        run.capability === 'reply' &&
+        (result?.mode === 'suggest' || result?.mode === 'auto')
+          ? result.mode
+          : null,
       taskTitle: task ? str(task.title) : null,
       approval: approval
         ? {
@@ -3088,6 +3095,7 @@ export function agentRunRoutes(
         : null,
       status: run.status as (typeof AGENT_RUN_STATUSES)[number],
       failureCode: str(run.failureCode) || null,
+      finishedAt: toDate(run.finishedAt)?.toISOString() ?? null,
       // The customer said more after it was written, so it answers the wrong thing.
       stale:
         run.status === 'succeeded' &&
@@ -3125,6 +3133,10 @@ export function agentRunRoutes(
         description:
           'Asked for by a person, prepared when the customer wrote, or a follow-up once a task was done.',
       }),
+      level: z.enum(['suggest', 'auto']).nullable().meta({
+        description:
+          'For a reply the customer agent prepared: its level then, on trial (`suggest`) or sending by itself (`auto`), where this one was held for a person. Null for any other draft.',
+      }),
       taskTitle: z.string().nullable().meta({
         description: 'For a follow-up, the task it reports on.',
       }),
@@ -3140,6 +3152,9 @@ export function agentRunRoutes(
         }),
       status: z.enum(AGENT_RUN_STATUSES),
       failureCode: z.string().nullable(),
+      finishedAt: z.iso.datetime().nullable().meta({
+        description: 'When it was written; null while it is still running.',
+      }),
       stale: z.boolean(),
       draft: z
         .object({

@@ -1950,10 +1950,11 @@ test("the customer agent reads what the customer and the team wrote to each othe
 }) => {
   const { lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
-  // Only trying, so that it goes on preparing its own once a colleague has replied: suggesting, the next message
-  // would have a draft prepared from everything the team knows instead.
-  await customerAgent(app, lead, await modelOf(lead), 'test');
+  await customerAgent(app, lead, await modelOf(lead), 'suggest');
   const ticketId = await newTicket();
+  // The customer writes before anyone has taken the ticket up, so the reply is the customer agent's; a colleague
+  // answers and notes something while it is on its way. (A message after that would have a draft prepared instead.)
+  await customerWrites(app, ticketId, '现在有进展吗？');
   const written = (type: string, content: string) =>
     send(agent, 'POST', `/tickets/${ticketId}/entries`, { type, content });
   expect(
@@ -1965,7 +1966,6 @@ test("the customer agent reads what the customer and the team wrote to each othe
   ).toBeLessThan(300);
 
   model.requests.length = 0;
-  await customerWrites(app, ticketId, '现在有进展吗？');
   model.script = [
     { text: JSON.stringify({ queries: ['导出 超时'] }) },
     {
@@ -2137,7 +2137,7 @@ test('what the model hands over drafts nothing, and from then on a customer’s 
   expect(await queuedNow()).toEqual([['draft', 'customerMessage']]);
 });
 
-test('once a colleague has replied, a customer’s message has a draft prepared in place of the customer agent’s reply, and none while it is off or only trying', async ({
+test('once a colleague has replied, a customer’s message has a draft prepared in place of the customer agent’s reply, and none while it is off', async ({
   app,
   testApp,
 }) => {
@@ -2162,25 +2162,24 @@ test('once a colleague has replied, a customer’s message has a draft prepared 
   expect(await queued()).toEqual(['draft']);
   await setAsideOtherRuns(app);
 
-  // Only trying, it goes on preparing its own, to be judged; off, a message asks nothing of the agents.
-  await customerAgent(app, lead, await modelOf(lead), 'test');
-  await customerWrites(app, ticketId, '收到了吗？');
-  expect(await queued()).toEqual(['reply']);
+  // Off, a message asks nothing of the agents.
   await customerAgent(app, lead, await modelOf(lead), 'off');
   await customerWrites(app, ticketId, '在吗？');
   expect(await queued()).toEqual([]);
 });
 
-test('while it only tries, what it prepares stays on the run and reaches nobody', async ({
+test('a level saved as record-only, which is no longer offered, is read as the trial: what is prepared waits for a person', async ({
   app,
   testApp,
 }) => {
   const { lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
   await customerAgent(app, lead, await modelOf(lead), 'test');
+  expect(
+    (await send(lead, 'GET', '/supportSettings/agent')).body.data.values
+      .customerAgent,
+  ).toBe('suggest');
   const ticketId = await newTicket();
-  // Two messages in a row make one run, which reads the last.
-  await customerWrites(app, ticketId, '快点。');
   await customerWrites(app, ticketId, '我要转人工。');
   await app.container.resolve(supportAgentsToken).drain(later(1));
 
@@ -2189,20 +2188,13 @@ test('while it only tries, what it prepares stays on the run and reaches nobody'
   );
   expect([run?.status, run?.failureCode]).toEqual(['succeeded', null]);
   expect(JSON.parse(run!.result)).toMatchObject({
-    mode: 'test',
+    mode: 'suggest',
     handoff: { reason: 'requestedHuman' },
   });
-  expect((await insightsOf(agent, ticketId)).customerReply).toBe(null);
-  const notices: Body[] = await app.container
-    .resolve(databaseManagerToken)
-    .connection()
-    .query.selectFrom('supportNotices')
-    .selectAll()
-    .where('subjectId', '=', ticketId)
-    .execute();
-  expect(notices.filter((notice) => notice.type === 'agentHandoff')).toEqual(
-    [],
-  );
+  // It reaches the ticket, as the trial does.
+  expect((await insightsOf(agent, ticketId)).customerReply).toMatchObject({
+    handoff: { reason: 'requestedHuman' },
+  });
 });
 
 /** Sets the customer agent's latest decided replies to `statuses`, newest first, in place of whatever came before. */

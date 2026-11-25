@@ -73,13 +73,9 @@ interface Setting {
     readonly customerTrust: Bar;
   };
 }
-type CustomerLevel = 'off' | 'test' | 'suggest' | 'auto';
-const CUSTOMER_LEVELS: readonly CustomerLevel[] = [
-  'off',
-  'test',
-  'suggest',
-  'auto',
-];
+// Off, on trial (`suggest`: its drafts wait in the reply box for a person to send), or sending by itself.
+type CustomerLevel = 'off' | 'suggest' | 'auto';
+const CUSTOMER_LEVELS: readonly CustomerLevel[] = ['off', 'suggest', 'auto'];
 interface Bar {
   readonly sample: number;
   readonly unchangedPercent: number;

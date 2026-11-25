@@ -207,15 +207,14 @@ export async function takenUpByAPerson(
     .limit(1)
     .executeTakeFirst();
   const result = parseJson<{ handoff?: unknown; mode?: unknown }>(last?.result);
-  // What was only tried reached nobody: a handover in it is not one.
+  // A run from when a reply could be only recorded (`mode: 'test'`) reached nobody: a handover in it is not one.
   return Boolean(result?.handoff) && result?.mode !== 'test';
 }
 
 /**
  * Queues what a customer's message asks of the agents, once: a customer writing twice in a row gets one, read after
- * both. Before a person has taken the conversation up it is the customer agent's reply (`reply`); after, while the
- * customer agent suggests or sends, a draft from everything the team knows (`draft`, trigger `customerMessage`), for
- * whoever handles the ticket to send. While it is only being tried it goes on preparing its own, to be judged.
+ * both. Before a person has taken the conversation up it is the customer agent's reply (`reply`); after, a draft from
+ * everything the team knows (`draft`, trigger `customerMessage`), for whoever handles the ticket to send.
  */
 async function queueCustomerReply(
   connection: DatabaseConnection,
@@ -227,7 +226,6 @@ async function queueCustomerReply(
   const setting = read ?? (await readSetting(connection, 'agent'));
   if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
   if (
-    setting.values.customerAgent !== 'test' &&
     trigger === 'customerMessage' &&
     (await takenUpByAPerson(connection, ticketId))
   )
@@ -688,8 +686,8 @@ export async function settleDraftOnReply(
 }
 
 /**
- * Records what a customer agent prepared. While it is only trying, nothing reaches anyone: the run keeps it, to be judged.
- * Otherwise a draft waits in the reply box, and a handover tells the owner why a person should take it.
+ * Records what a customer agent prepared and did not send: a draft waits in the reply box, and a handover tells the
+ * owner why a person should take it.
  */
 export async function writeCustomerReplyOutcome(
   connection: DatabaseConnection,
@@ -704,10 +702,8 @@ export async function writeCustomerReplyOutcome(
       readonly summary: string;
     } | null;
   },
-  mode: 'test' | 'suggest',
   now: Date,
 ): Promise<void> {
-  if (mode === 'test') return;
   // What the help center should have answered is noted whether it drafted or handed over: a handover because the
   // knowledge base does not say is where a gap is most often found, and it was lost while only a draft noted one.
   if (!result.answerable && result.gap)
