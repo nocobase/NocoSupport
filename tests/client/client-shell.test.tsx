@@ -36,6 +36,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRouter } from '../../client/routing/app-router.tsx';
 import { AppThemeProvider } from '../../client/theme/index.ts';
 
+vi.mock('../../package.json', () => ({
+  default: {
+    name: 'team-portal',
+    version: '9.0.0',
+    nocobase: {
+      templatePackage: '@nocobase/app-template-enterprise',
+      defaultTemplateVersion: '1.2.3',
+    },
+  },
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 
 /** The sidebar's entries; the header's breadcrumb names the current page as well. */
@@ -319,9 +330,12 @@ describe('application shell', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Open navigation' }),
     );
-    expect(
-      await screen.findByRole('dialog', { name: 'Application navigation' }),
-    ).toBeVisible();
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Application navigation',
+    });
+    expect(drawer).toBeVisible();
+    // Application change: the footer names the application beside its version, not the template it came from.
+    expect(within(drawer).getByText('Default Template')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>
       expect(
@@ -420,6 +434,7 @@ function renderApplication(
   ]);
   const app = {
     config: createAppClientConfig({ rawConfig: {} }),
+    runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
       resolve: (token: unknown) => {

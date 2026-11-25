@@ -1,5 +1,5 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
-import { useContext, useMemo, type ReactElement } from 'react';
+import { Fragment, useContext, useMemo, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
 
@@ -8,10 +8,16 @@ import { Breadcrumbs } from '#components/breadcrumbs';
 import { PageContainerClassContext } from '#components/page-container-context';
 import { cn } from 'cn';
 
+import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 
-import { PageBreadcrumbProvider } from '@nocobase/app-client';
+import {
+  AppAsideOutlet,
+  AppLayoutProviders,
+  PageBreadcrumbProvider,
+  PersonalSettingsBackground,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { AppBrand } from './components/app-brand.js';
 import { LayoutHeader } from './components/layout-header.js';
@@ -29,7 +35,11 @@ import {
 } from '../pages/support/global-search.js';
 import { settingsPage } from '../pages/support/settings-layout.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
+import { SettingsBack } from './components/settings-back.js';
+import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
+  buildPersonalSettingsNavigation,
+  buildSettingsNavigation,
   useRouteNavigation,
   selectedNavigationId,
 } from '../routing/route-navigation.js';
@@ -37,115 +47,193 @@ import {
 import { AppLayoutBannerContext } from './app-layout-banner.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
 import { AppNavigationItemsContext } from './app-navigation-items.js';
+import { SETTINGS_HOME } from '#lib/navigation-transform';
+import {
+  isPersonalSettingsPath,
+  isSettingsPath,
+  useRememberSettingsReturn,
+  withSettingsShell,
+} from '../routing/settings-shell.js';
 
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
 }
 
-/** Whether the address is System settings' home or a page under it. */
-function inSettings(pathname: string): boolean {
-  return pathname === '/settings' || pathname.startsWith('/settings/');
-}
-
-export function AppLayout({ routes }: AppLayoutProps): ReactElement {
+export function AppLayout({
+  routes: registered,
+}: AppLayoutProps): ReactElement {
   // The browser decides what it renders; this tells the server the same language so its messages match.
   useSyncServerLocale();
 
   const { t } = useTranslation();
-  const { items: menuItems, denied, loading } = useRouteNavigation(routes);
-  const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   const { pathname, search } = useLocation();
+  // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
+  const routes = useMemo(() => withSettingsShell(registered), [registered]);
+  const { items, denied, loading } = useRouteNavigation(routes);
+  const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   const extendMenu = useContext(AppNavigationItemsContext);
+  // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
+  // the single System settings entry stands apart at the bottom of the menu, and personal settings open from the
+  // account menu.
+  const hasPersonalSettings = routes.some(
+    (route) => route.surface === 'personalSettings',
+  );
+  const Background = hasPersonalSettings
+    ? PersonalSettingsBackground
+    : Fragment;
+  const inPersonalSettings =
+    hasPersonalSettings && isPersonalSettingsPath(pathname);
+  const inSettings =
+    (routes.some((route) => route.surface === 'systemSettings') &&
+      isSettingsPath(pathname)) ||
+    inPersonalSettings;
+  const settingsItems = useMemo(
+    () =>
+      !inSettings || loading
+        ? []
+        : inPersonalSettings
+          ? buildPersonalSettingsNavigation(routes, denied)
+          : buildSettingsNavigation(routes, denied),
+    [inSettings, inPersonalSettings, loading, routes, denied],
+  );
+  const settingsEntry = items.filter(
+    (item) => item.route.name === SETTINGS_HOME,
+  );
+  const menuItems = inSettings
+    ? settingsItems
+    : items.filter((item) => item.route.name !== SETTINGS_HOME);
   const selectedKey = selectedNavigationId(
     routes,
     pathname,
     denied,
     search,
-    extendMenu,
+    // Application change: the layout's own additions to its menu (the ticket tags), but not to the settings menu.
+    inSettings ? settingsItems : extendMenu,
   );
   const badges = useContext(AppNavigationBadgesContext);
   const banner = useContext(AppLayoutBannerContext);
-  const navigationLabel = t('navigation.label', {
-    defaultValue: 'Application navigation',
-  });
+  const navigationLabel = inPersonalSettings
+    ? t('settings.personal.navigation')
+    : inSettings
+      ? t('settings.navigation', { defaultValue: 'Settings navigation' })
+      : t('navigation.label', { defaultValue: 'Application navigation' });
 
   return (
-    // The shell owns the business route tree used by its pages and navigation.
-    <RouteTreeProvider routes={routes} access={access}>
-      <PageBreadcrumbProvider>
-        <AppSidebarProvider>
-          {/* Application change (`.agents/rules/shell.md`): the global search, beside the brand, first in the
-              collapsed sidebar, and on ⌘K / Ctrl K. */}
-          <GlobalSearchProvider>
-            <AppSidebar
-              action={<SearchBrandButton />}
-              label={navigationLabel}
-              footer={<AppSidebarFooter />}
-            >
-              <NavigationMenu
-                items={extendMenu(menuItems)}
+    // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers wrap all
+    // of it, so the header, the pages and the asides share them.
+    <AppLayoutProviders>
+      <RouteTreeProvider routes={routes} access={access}>
+        <PageBreadcrumbProvider>
+          <AppSidebarProvider>
+            {/* Application change (`.agents/rules/shell.md`): the global search, beside the brand, first in the
+                collapsed sidebar, and on ⌘K / Ctrl K. */}
+            <GlobalSearchProvider>
+              <AppSidebar
+                action={<SearchBrandButton />}
                 label={navigationLabel}
-                selectedKey={selectedKey}
-                before={<SearchNavButton />}
-                badges={badges}
-              />
-            </AppSidebar>
-            <div className='group/shell flex min-w-0 flex-1 flex-col'>
-              {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
-              <LayoutHeader className='sticky top-0 z-40 justify-between max-md:h-13'>
-                <div className='flex min-w-0 items-center gap-3'>
-                  <AppSidebarToggle />
-                  {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
-                      after the toggle, leading home as the sidebar's brand does and as the portal's header shows it,
-                      at the sidebar's 18px, the height the logo guideline gives a signed-in page's corner, below which
-                      the small version's light word blurs. */}
-                  <span className='-ml-2 flex shrink-0 md:hidden'>
-                    <AppBrand />
-                  </span>
-                  <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
-                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
-                      Application change: on a phone it keeps only the arrow back to the parent page, as the page's
-                      own title names it just below, and not that while the page shows its own back button
-                      (`data-page-back`, `client/components/page-header.tsx`). */}
-                  <Breadcrumbs
-                    denied={denied}
-                    className='max-md:[&_[data-slot=breadcrumb-page]]:hidden max-md:group-has-[[data-page-back]]/shell:[&_[data-parent-arrow]]:hidden'
-                  />
+                footer={
+                  <>
+                    {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
+                    {!inSettings && settingsEntry.length ? (
+                      <div className='shrink-0 border-t border-sidebar-border'>
+                        <NavigationMenu
+                          items={settingsEntry}
+                          label={t('settings.title')}
+                          selectedKey={undefined}
+                        />
+                      </div>
+                    ) : null}
+                    <AppSidebarFooter />
+                  </>
+                }
+              >
+                {inSettings ? <SettingsBack /> : null}
+                {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
+                <NavigationMenu
+                  items={inSettings ? menuItems : extendMenu(menuItems)}
+                  label={navigationLabel}
+                  selectedKey={selectedKey}
+                  before={inSettings ? undefined : <SearchNavButton />}
+                  badges={badges}
+                />
+              </AppSidebar>
+              <div className='group/shell flex min-w-0 flex-1 flex-col'>
+                {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
+                <LayoutHeader className='sticky top-0 z-40 justify-between max-md:h-13'>
+                  <div className='flex min-w-0 items-center gap-3'>
+                    <AppSidebarToggle />
+                    {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
+                        after the toggle, leading home as the sidebar's brand does and as the portal's header shows it,
+                        at the sidebar's 18px, the height the logo guideline gives a signed-in page's corner, below which
+                        the small version's light word blurs. */}
+                    <span className='-ml-2 flex shrink-0 md:hidden'>
+                      <AppBrand />
+                    </span>
+                    <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
+                    {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                        Application change: on a phone it keeps only the arrow back to the parent page, as the page's
+                        own title names it just below, and not that while the page shows its own back button
+                        (`data-page-back`, `client/components/page-header.tsx`). */}
+                    <Breadcrumbs
+                      denied={denied}
+                      className='max-md:[&_[data-slot=breadcrumb-page]]:hidden max-md:group-has-[[data-page-back]]/shell:[&_[data-parent-arrow]]:hidden'
+                    />
+                  </div>
+                  <HeaderActions />
+                </LayoutHeader>
+                {/* The content row: the page, and beside it the asides plugins register, which take the width they need
+                    while the page narrows. */}
+                <div className='relative flex min-h-0 flex-1'>
+                  <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
+                    <BrandWatermark className='-z-10' />
+                    {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+                        moved by the page's scrolling nor stretched by its height. */}
+                    {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
+                        `use-stuck`; its bar is the global one, shown while scrolling. */}
+                    <div
+                      className={cn(
+                        'app-scroll h-full overflow-y-auto',
+                        // Application change (`.agents/rules/shell.md`): a plugin's page that frames itself with a
+                        // `div` of its own and takes no width option is kept to the settings column from here, by the
+                        // page padding only a page's frame has.
+                        inSettings &&
+                          "[&>div[class*='md:p-8']]:mx-auto [&>div[class*='md:p-8']]:max-w-5xl",
+                      )}
+                    >
+                      {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
+                      {banner}
+                      <Background>
+                        <RememberSettingsReturn inSettings={inSettings} />
+                        {/* Application change (`.agents/rules/shell.md`): every page of System settings keeps to the
+                            settings column, lists and covering pages included, without asking for it itself. */}
+                        <PageContainerClassContext.Provider
+                          value={inSettings ? settingsPage : undefined}
+                        >
+                          <RouteLeaveBoundary hidden={loading}>
+                            <Outlet />
+                          </RouteLeaveBoundary>
+                        </PageContainerClassContext.Provider>
+                      </Background>
+                    </div>
+                  </main>
+                  <AppAsideOutlet />
                 </div>
-                <HeaderActions />
-              </LayoutHeader>
-              <main className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'>
-                <BrandWatermark className='-z-10' />
-                {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
-            moved by the page's scrolling nor stretched by its height. */}
-                {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for `use-stuck`; its bar is the global one, shown while scrolling. */}
-                <div
-                  className={cn(
-                    'app-scroll h-full overflow-y-auto',
-                    // Application change (`.agents/rules/shell.md`): a plugin's page that frames itself with a `div`
-                    // of its own and takes no width option (App Foundation's capability guide) is kept to the
-                    // settings column from here, by the page padding only a page's frame has.
-                    inSettings(pathname) &&
-                      "[&>div[class*='md:p-8']]:mx-auto [&>div[class*='md:p-8']]:max-w-5xl",
-                  )}
-                >
-                  {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
-                  {banner}
-                  {/* Application change (`.agents/rules/shell.md`): every page of System settings keeps to the
-                      settings column, lists and covering pages included, without asking for it itself. */}
-                  <PageContainerClassContext.Provider
-                    value={inSettings(pathname) ? settingsPage : undefined}
-                  >
-                    <RouteLeaveBoundary hidden={loading}>
-                      <Outlet />
-                    </RouteLeaveBoundary>
-                  </PageContainerClassContext.Provider>
-                </div>
-              </main>
-            </div>
-          </GlobalSearchProvider>
-        </AppSidebarProvider>
-      </PageBreadcrumbProvider>
-    </RouteTreeProvider>
+              </div>
+              {hasPersonalSettings && <PersonalSettingsDialog />}
+            </GlobalSearchProvider>
+          </AppSidebarProvider>
+        </PageBreadcrumbProvider>
+      </RouteTreeProvider>
+    </AppLayoutProviders>
   );
+}
+
+function RememberSettingsReturn({
+  inSettings,
+}: {
+  readonly inSettings: boolean;
+}): null {
+  // The layout's own answer for this location, so a page the application owns under a disabled surface is remembered.
+  useRememberSettingsReturn(() => inSettings);
+  return null;
 }

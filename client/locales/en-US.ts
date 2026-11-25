@@ -1,6 +1,4 @@
-import notificationLogs, {
-  type NotificationResource,
-} from '../extensions/nocobase-notification-logs-ui/locales/en-US.js';
+import inbox from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
@@ -2622,33 +2620,15 @@ const enUS = {
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
+  // The inbox block (`client/extensions/nocobase-inbox/`), which the template no longer ships and this application
+  // keeps for its own inbox page; the template's copy dropped its words with it.
+  ...inbox,
   // The file UI's own words, with one override: a file it cannot preview is said one way everywhere (attachments
   // design §7).
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       "This file can't be previewed here; download it to open it.",
-  },
-  // The UI Library's notification logs block (`/settings/notification-logs`).
-  // Its own resource type carries `overrides`, which this resource's type would wrap again; the words are the same.
-  notificationLogs: {
-    ...(notificationLogs.notificationLogs as Omit<
-      NotificationResource,
-      'overrides'
-    >),
-    // The block's English statuses are lower case; this application capitalizes its labels.
-    status: {
-      pending: 'Pending',
-      processing: 'Processing',
-      completed: 'Completed',
-      partial: 'Partly delivered',
-      failed: 'Failed',
-      unknown: 'Unknown',
-      preparing: 'Preparing',
-      submitting: 'Submitting',
-      retrying: 'Retrying',
-      accepted: 'Accepted',
-    },
   },
   // The account menu's entry to the personal notification settings (inbox design §8.1).
   // The inbox block's words the support inbox rewords (inbox design §11.1).
@@ -2863,13 +2843,11 @@ const enUS = {
     attachments: 'Attachments',
     demoData: 'Demo data',
     inbox: 'Inbox',
-    notificationPreferences: 'My notifications',
-    scheduledTasks: 'Scheduled tasks',
     notificationReminders: 'Reminder rules',
-    notificationLogs: 'Delivery log',
-    notifications: 'Notifications',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
     descriptions: {
+      notificationReminders:
+        'The automatic reminders on tickets, tasks and services, for the whole team.',
       services:
         'The support services customers buy, with their response and resolution targets.',
       tags: 'The tags that sort tickets by area, and their colours.',
@@ -2889,10 +2867,6 @@ const enUS = {
       models: 'The AI model services the agent calls, and their keys.',
       demoData:
         'Import a demo dataset to try the application, and remove it again.',
-      scheduledTasks:
-        'The jobs that run on a schedule, and when each last ran.',
-      notifications:
-        'Choose which notifications you receive. Administrators set the reminder rules and read the delivery log here.',
     },
   },
   // The application's name, read out for the logo on the sign-in pages.
@@ -2902,6 +2876,41 @@ const enUS = {
   // The users page lists staff and customer portal accounts apart (client/pages/settings/users.tsx).
   settings: {
     ...systemEnUS.settings,
+    // Application change: keys the user pages this application keeps (`client/pages/settings/users.tsx`,
+    // `user-form.tsx`) still read, which the template's settings copy dropped once the Users plugin took the pages over;
+    // and its own Business category.
+    assignedRoles: 'Assigned roles',
+    backToSource: 'Return to previous page',
+    editUser: 'Edit user',
+    noAssignedRoles: 'No assigned roles',
+    noRoleAccess:
+      'This user can still sign in and use account basics. No business access is granted by roles.',
+    noRolesFound: 'No roles found.',
+    revokeRoleHint: 'Access granted by the listed roles will be removed.',
+    revokeRoleTitle: 'Revoke roles from "{{name}}"?',
+    roleFilterIncomplete:
+      'Choose both a role scope and a role, or clear the filters.',
+    searchRoles: 'Search roles',
+    selectRoles: 'Select roles',
+    total_one: '{{count}} user',
+    total_other: '{{count}} users',
+    usersDescription: 'Manage accounts, access and active sessions.',
+    invalidEmail: 'Enter a valid email address',
+    userActionSaved: {
+      disable: 'Disabled user "{{name}}"',
+      enable: 'Enabled user "{{name}}"',
+      revokeSessions: 'Revoked active sessions for "{{name}}"',
+    },
+    roleFilter: 'Filter by role',
+    disableTitle: 'Disable user "{{name}}"?',
+    disableHint:
+      'This user will be unable to sign in and existing sessions will end.',
+    enableTitle: 'Enable user "{{name}}"?',
+    enableHint: 'This user will be able to sign in again.',
+    revokeTitle: 'Revoke sessions for "{{name}}"?',
+    revokeHint: 'This user will need to sign in again.',
+    passwordPolicy: 'Password does not meet the current password policy.',
+    categories: { business: 'Business configuration' },
     resetPassword: {
       action: 'Reset password',
       title: 'Reset the password of "{{name}}"',
@@ -5098,6 +5107,106 @@ const enUS = {
       saveFailed: "Couldn't save. Try again later.",
     },
   },
+  // The support types as the notification plugin's kinds (`server/support/notification-kinds.ts`), shown on its
+  // System settings and Personal settings Notifications pages.
+  notificationKinds: {
+    contributor: 'NocoSupport',
+    businessRule:
+      'Recorded with the change that causes it and sent once it is saved; a send that fails is retried by the Support reminders task every five minutes.',
+    languagePolicy:
+      'Written in the application’s default language when the event happens.',
+    variables: {
+      title: 'The notification’s title',
+      body: 'The notification’s text',
+    },
+    categories: {
+      tickets: 'Tickets',
+      tasks: 'Tasks',
+      approvals: 'Approvals',
+      customers: 'Customers and services',
+      agents: 'Agents',
+      sources: 'Channels and documents',
+    },
+    name: {
+      ticketAssigned: 'Ticket assigned to you',
+      ticketCustomerMessage: 'New customer message',
+      ticketCustomerSilent: 'Customer has not replied',
+      ticketSlaWarning: 'SLA due soon',
+      ticketSlaBreached: 'SLA overdue',
+      ticketTaskCompleted: 'Task on your ticket completed',
+      ticketReplyUndelivered: 'Reply not delivered',
+      taskAssigned: 'Task assigned to you',
+      taskMentioned: 'Mentioned in a task',
+      taskDueSoon: 'Task due soon',
+      taskSyncFailed: 'Task lost its issue',
+      approvalRequested: 'Approval waiting on you',
+      approvalDecided: 'Approval decided',
+      approvalCommented: 'Comment on an approval',
+      serviceExpiring: 'Service ending soon',
+      customerSpike: 'Ticket spike',
+      agentRunFailed: 'Agent could not work',
+      agentHandoff: 'Agent hands over',
+      knowledgeSyncFailed: 'Document sync failed',
+      channelGroupUnbound: 'Group waits to be bound',
+    },
+    trigger: {
+      ticketAssigned:
+        'When someone else or an assignment rule makes you a ticket’s owner',
+      ticketCustomerMessage:
+        'When a customer writes on a ticket you own or take part in',
+      ticketCustomerSilent:
+        'When a ticket you own has waited on the customer for days',
+      ticketSlaWarning: 'When a ticket you own is close to an SLA target',
+      ticketSlaBreached: 'When a ticket you own misses an SLA target',
+      ticketTaskCompleted: 'When someone completes a task on a ticket you own',
+      ticketReplyUndelivered:
+        'When a reply on a ticket you own could not be sent to its group or number',
+      taskAssigned: 'When someone else makes you a task’s owner',
+      taskMentioned: 'When someone @-mentions you in a task comment',
+      taskDueSoon: 'When a task you own is due within 24 hours',
+      taskSyncFailed:
+        'When a task you own can no longer read its GitHub issue or pull request',
+      approvalRequested: 'When someone submits an approval you decide',
+      approvalDecided: 'When an approval you submitted is approved or rejected',
+      approvalCommented:
+        'When someone comments on an approval you submitted or decide',
+      serviceExpiring:
+        'When a service of a company you own ends within 30 days',
+      customerSpike:
+        'When a company you own sends more than twice its usual tickets in a week',
+      agentRunFailed:
+        'When the agent could not work on a ticket you own, or cannot call its model',
+      agentHandoff:
+        'When the agent thinks a person should take a ticket you own',
+      knowledgeSyncFailed:
+        'When an external document source you saved last could not be synced at all',
+      channelGroupUnbound:
+        'When a group in a channel you manage waits to be bound to a company',
+    },
+    recipients: {
+      ticketAssigned: 'The ticket’s new owner',
+      ticketCustomerMessage: 'The ticket’s owner and participants',
+      ticketCustomerSilent: 'The ticket’s owner',
+      ticketSlaWarning: 'The ticket’s owner',
+      ticketSlaBreached: 'The ticket’s owner',
+      ticketTaskCompleted: 'The ticket’s owner',
+      ticketReplyUndelivered: 'The ticket’s owner',
+      taskAssigned: 'The task’s new owner',
+      taskMentioned: 'The colleague mentioned',
+      taskDueSoon: 'The task’s owner',
+      taskSyncFailed: 'The task’s owner',
+      approvalRequested: 'The approvers',
+      approvalDecided: 'Who submitted the approval',
+      approvalCommented:
+        'The approval’s applicant and approvers, except who commented',
+      serviceExpiring: 'The company’s owner',
+      customerSpike: 'The company’s owner',
+      agentRunFailed: 'The ticket’s owner',
+      agentHandoff: 'The ticket’s owner',
+      knowledgeSyncFailed: 'Who saved the source last',
+      channelGroupUnbound: 'The channel’s managers',
+    },
+  },
   supportInbox: {
     withFiles_one: ' (with {{count}} file)',
     withFiles_other: ' (with {{count}} files)',
@@ -5243,178 +5352,6 @@ const enUS = {
         rejectedNoReason: 'Rejected by {{approver}}',
       },
     },
-  },
-  notificationPreferences: {
-    description:
-      'Choose which notifications reach your inbox. Only you are affected. Turning one off stops new ones; the ones you already have stay.',
-    notificationsCard: 'Notifications',
-    hint: {
-      knowledgeSyncFailed:
-        'When an external document source you saved last could not be synced at all',
-      channelGroupUnbound:
-        'When a group in a channel you manage waits to be bound to a company',
-      taskSyncFailed:
-        'When a task you own can no longer read its GitHub issue or pull request',
-      agentHandoff:
-        'When the agent thinks a person should take a ticket you own',
-      customerSpike:
-        'When a company you own sends more than twice its usual tickets in a week',
-      agentRunFailed:
-        'When the agent could not work on a ticket you own, or cannot call its model',
-      ticketReplyUndelivered:
-        'When a reply on a ticket you own could not be sent to its group or number',
-      ticketAssigned:
-        'When someone else or an assignment rule makes you a ticket’s owner',
-      taskAssigned: 'When someone else makes you a task’s owner',
-      taskMentioned: 'When someone @-mentions you in a task comment',
-      ticketCustomerMessage:
-        'When a customer writes on a ticket you own or take part in',
-      ticketSlaWarning: 'When a ticket you own is close to an SLA target',
-      ticketSlaBreached: 'When a ticket you own misses an SLA target',
-      taskDueSoon: 'When a task you own is due soon',
-      serviceExpiring: 'When a service of a company you own is ending soon',
-      approvalRequested: 'When someone submits an approval for you to decide',
-      approvalDecided: 'When an approval you submitted is approved or rejected',
-      approvalCommented:
-        'When someone comments on an approval you submitted or decide',
-      ticketCustomerSilent:
-        'When a ticket you own has waited for the customer longer than set',
-      ticketTaskCompleted: 'When a task linked to a ticket you own is done',
-    },
-    turnedOn: 'Turned on "{{label}}"',
-    turnedOff: 'Turned off "{{label}}"',
-    changedElsewhere:
-      'Your notification settings were just changed elsewhere. Showing the latest.',
-    unknown: 'Couldn’t confirm that "{{label}}" was saved.',
-    forbidden: "You can't change notification settings.",
-    failed: '"{{label}}" wasn\'t saved.',
-    saving: 'Saving',
-  },
-  scheduledTasks: {
-    title: 'Scheduled tasks',
-    description:
-      'Tasks that run on a schedule, such as ticket and task reminders. Pause or resume them and see how each run went.',
-    detailTitle: 'Scheduled task',
-    columns: {
-      task: 'Task',
-      schedule: 'Schedule',
-      nextRunAt: 'Next run',
-      lastRunAt: 'Last run',
-      runs: 'Run count',
-      succeeded: 'Succeeded',
-      status: 'Status',
-      enabled: 'Enabled',
-    },
-    fields: {
-      key: 'Key',
-      timezone: 'Time zone',
-      target: 'What it runs',
-    },
-    info: 'Details',
-    status: {
-      active: 'Active',
-      paused: 'Paused',
-      inactive: 'Retired',
-      unavailable: "Can't run",
-    },
-    occurrence: {
-      pending: 'Queued',
-      running: 'Running',
-      waiting: 'Waiting',
-      succeeded: 'Succeeded',
-      failed: 'Failed',
-      skipped: 'Skipped',
-      cancelled: 'Cancelled',
-      timed_out: 'Timed out',
-      triggered: 'Triggered',
-    },
-    historyColumns: {
-      status: 'Status',
-      started: 'Started',
-      finished: 'Finished',
-      duration: 'Duration',
-      attempts: 'Attempts',
-      result: 'Result',
-      reason: 'Reason',
-    },
-    seconds: '{{count}} s',
-    never: "Hasn't run yet",
-    cap: 'Only the first {{count}} scheduled tasks are shown.',
-    empty: 'No scheduled tasks',
-    emptyDescription:
-      'Scheduled tasks are defined by the application and appear here once it is deployed.',
-    history: 'Run history',
-    historyEmpty: 'No runs yet',
-    historyEmptyDescription: 'Runs appear here after the first one.',
-    loadMore: 'Load more',
-    loadMoreFailed: "Couldn't load more runs",
-    notFound: "This scheduled task doesn't exist",
-    backToList: 'Back to scheduled tasks',
-    enable: 'Enable "{{title}}"',
-    pause: {
-      title: 'Pause scheduled task "{{title}}"?',
-      description:
-        "It stops running on schedule. A run in progress isn't affected. You can resume it any time.",
-      confirm: 'Pause',
-    },
-    paused: 'Paused "{{title}}"',
-    resumed: 'Resumed "{{title}}"',
-    gone: 'Scheduled task "{{title}}" no longer exists',
-    forbidden: "You don't have permission to manage scheduled tasks.",
-    unknownPause: 'Couldn’t confirm that "{{title}}" was paused.',
-    unknownResume: 'Couldn’t confirm that "{{title}}" was resumed.',
-    titles: {
-      support_reminders: 'Ticket and task reminders',
-      support_fileCleanup: 'Unused upload cleanup',
-    },
-    descriptions: {
-      support_reminders:
-        "Every 5 minutes, checks for tickets near or past their SLA targets, tickets waiting too long for the customer, and tasks and services ending soon; sends reminders according to each person's notification settings, and marks reminders that no longer apply as handled.",
-      support_fileCleanup:
-        'Every hour, deletes uploads that were never sent or saved within 24 hours of being uploaded.',
-    },
-    schedules: {
-      support_reminders: 'Every 5 minutes (UTC)',
-      support_fileCleanup: 'Every hour at :17 (UTC)',
-    },
-    targets: {
-      'app_support-reminders': 'Sends ticket and task reminders',
-      'app_support-file-cleanup': 'Deletes unused uploads',
-    },
-    results: {
-      sent: 'Sent: {{count}}',
-      slaWarnings: 'Nearly overdue: {{count}}',
-      slaBreaches: 'Overdue: {{count}}',
-      tasksDueSoon: 'Tasks due soon: {{count}}',
-      servicesExpiring: 'Services ending: {{count}}',
-      customerSilent: 'Customer silent: {{count}}',
-      deleted: 'Deleted: {{count}}',
-      settled: 'Marked handled: {{count}}',
-      skippedByPreference: 'Skipped by settings: {{count}}',
-      skippedRecipient: 'Skipped, recipient unavailable: {{count}}',
-      retrying: 'To retry: {{count}}',
-      failed: 'Failed: {{count}}',
-      other: 'Other: {{count}}',
-    },
-    reasons: {
-      'target-disabled': "The task's target is disabled",
-      'target-missing': "The task's target is missing",
-      'target-invalid': "The target's configuration is invalid",
-      'target-not-found': "The task's target is missing",
-      'invalid-config': 'The configuration is invalid',
-      'dispatch-failed': "It couldn't start",
-      'observer-failed': "Its result couldn't be checked",
-      'observer-unavailable': "Its result couldn't be checked",
-      'support-reminders-failed': 'The reminder run failed; see the server log',
-      'attachment-cleanup-failed': 'The cleanup failed; see the server log',
-      'config-must-be-an-object': "The task's configuration is invalid",
-      unknown: 'Unknown reason',
-    },
-  },
-  supportNotificationLogs: {
-    loadFailed: "Couldn't load the notification logs. Try again.",
-    forbidden: "You don't have permission to view the notification logs.",
-    sessionExpired: 'Your session has expired. Sign in again.',
   },
   attachments: {
     editor: {
@@ -5631,7 +5568,7 @@ const enUS = {
     reminders: {
       title: 'Reminders',
       description:
-        'How long ahead a service ending and a task due are told, for everyone. These reminders reach the inbox like any other notification, and each colleague can turn theirs off under My notifications.',
+        'How long ahead a service ending and a task due are told, for everyone. These reminders reach the inbox like any other notification.',
       serviceTitle: 'Service ending reminder',
       taskTitle: 'Task due reminders',
       serviceDays: 'Service ending reminder',

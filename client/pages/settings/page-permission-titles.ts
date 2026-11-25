@@ -1,4 +1,4 @@
-import type { PagePermissionTitles } from './page-permissions.js';
+import type { PagePermissionTitles } from '@nocobase/app-plugin-authorization/client/settings';
 
 /** Permission labels for application pages without navigation/breadcrumb titles (including overlays).
  * Keys are existing route names; values are application translation keys.
@@ -13,7 +13,6 @@ export const pagePermissionTitles: PagePermissionTitles = {
   'skills-new': 'agentSettings.skills.newTitle',
   'skills-detail': 'agentSettings.skills.detailTitle',
   // The template detail drawer shares the list page grant.
-  notificationTemplate: 'settings.notificationTemplates',
   // The dialog that starts evaluations over the Evaluations page.
   agentEvalRun: 'agentEvals.runDialog.title',
   // A skill a capability follows or a set evaluates, in a drawer over Agent settings, the Evaluations page, a set's

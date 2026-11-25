@@ -339,16 +339,18 @@ describe('entry counts', () => {
       ['unassigned', '4'],
       ['breached', '2'],
     ] as const) {
+      // The template's sub-menu count sits at the end of the link itself, after its truncated label.
       const link = screen.getByRole('link', { name: `${name} · ${count}` });
-      expect(link).toHaveClass('pr-8');
       expect(
-        link.parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
+        link.querySelector('[data-slot="navigation-sub-badge"]'),
       ).toHaveTextContent(count);
     }
     expect(
       screen
         .getByRole('link', { name: 'warning' })
-        .parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
+        .parentElement?.querySelector(
+          '[data-slot="navigation-sub-badge"], [data-slot="sidebar-menu-badge"]',
+        ),
     ).toBeNull();
   });
 

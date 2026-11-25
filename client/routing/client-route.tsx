@@ -30,7 +30,7 @@ import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
 import { pagePermissionTitles } from '../pages/settings/page-permission-titles.js';
-import { pagePermissionTitle } from '../pages/settings/page-permissions.js';
+import { pagePermissionTitle } from '@nocobase/app-plugin-authorization/client/settings';
 
 export interface ClientRouteProps {
   readonly route: AppClientRegisteredRoute;

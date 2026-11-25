@@ -1,17 +1,15 @@
 import {
+  authorizationPages,
+  registeredPluginRoutes,
+} from '../helpers/plugin-routes.js';
+import {
   resolveAppClientContributions,
   type AppClientRegisteredRoute,
   type AppClientRouteComponentLoader,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
-import systemSettingsRoutes from '../../client/pages/settings/routes.js';
-import settingsShellRoutes from '../../client/pages/settings/shell-routes.js';
-import applicationRoutes, {
-  createApplicationRoutes,
-} from '../../client/routes.ts';
-import { includeNotificationTemplateRoutes } from '../../client/pages/settings/notification-routes.js';
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import applicationRoutes from '../../client/routes.ts';
 
 /** The company page's tabs and their overlays, under the page and under the contacts list's company drawer. */
 // A contact's tabs, as `contactTabRoutes` names them; the contact page's also open the contact's company in a drawer.
@@ -47,136 +45,6 @@ const companyTabs = (owner: string): string[] => [
 ];
 
 describe('app client routes', () => {
-  it('joins the settings system category across contributions without moving the log URL', () => {
-    const shell = defineAppRoutes([
-      {
-        name: 'settings',
-        path: '/settings',
-        navigation: { title: 'Settings' },
-        children: [
-          {
-            name: 'settingsSystem',
-            navigation: { title: 'System' },
-            children: [],
-          },
-        ],
-      },
-    ]);
-    const logs = defineAppRoutes([
-      {
-        name: 'notificationManagement',
-        parent: 'settingsSystem',
-        navigation: { title: 'Notifications' },
-        children: [
-          {
-            name: 'notificationLogs',
-            path: '/notifications/logs',
-            auth: 'required',
-            authz: {
-              resource: { type: 'page', id: 'notification.logs' },
-              action: 'access',
-            },
-            componentLoader: () =>
-              import('../../client/pages/settings/notification-templates.js'),
-          },
-        ],
-      },
-    ]);
-    const routes = includeNotificationTemplateRoutes([shell, logs], true);
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes,
-      },
-    ]);
-    expect(pagePaths(built.routes)).toEqual([
-      '/settings/notifications/logs',
-      '/settings/notifications/templates',
-      '/settings/notifications/templates/:templateId',
-    ]);
-    expect(built.routes[0].children[0].children).toHaveLength(1);
-    const created = includeNotificationTemplateRoutes([shell], true);
-    expect(
-      created
-        .flatMap((part) => part.routes)
-        .find((route) => route.name === 'notificationManagement')?.parent,
-    ).toBe('settingsSystem');
-  });
-
-  it('exposes configured invitation templates through the real application route factory', async () => {
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: createApplicationRoutes({
-          notificationTemplates: { invitationConfigured: true },
-        }),
-      },
-    ]);
-    expect(pagePaths(built.routes)).toContain(
-      '/settings/notifications/templates',
-    );
-    expect(pageAuthorizations(built.routes)).toContainEqual({
-      name: 'notificationTemplates',
-      authorizedAs: 'notification.templates',
-    });
-    for (const loader of componentLoadersIn(built.routes))
-      await expect(loader()).resolves.toMatchObject({
-        default: expect.any(Function),
-      });
-  });
-
-  it('reuses the notification module and preserves its logs and existing grants', () => {
-    const existing = defineAppRoutes([
-      {
-        name: 'settings',
-        path: '/settings',
-        navigation: { title: 'Settings' },
-        children: [
-          {
-            name: 'notificationManagement',
-            navigation: { title: 'Notifications' },
-            children: [
-              {
-                name: 'notificationLogs',
-                path: '/notification-logs',
-                auth: 'required',
-                authz: {
-                  resource: { type: 'page', id: 'existing.notification.logs' },
-                  action: 'access',
-                },
-                componentLoader: () =>
-                  import('../../client/pages/settings/notification-templates.js'),
-              },
-            ],
-          },
-        ],
-      },
-    ]);
-    const once = includeNotificationTemplateRoutes([existing], false);
-    expect(includeNotificationTemplateRoutes(once, true)).toBe(once);
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: once,
-      },
-    ]);
-    expect(pagePaths(built.routes)).toEqual([
-      '/settings/notification-logs',
-      '/settings/notifications/templates',
-      '/settings/notifications/templates/:templateId',
-    ]);
-    expect(pageAuthorizations(built.routes)).toEqual([
-      { name: 'notificationLogs', authorizedAs: 'existing.notification.logs' },
-      { name: 'notificationTemplates', authorizedAs: 'notification.templates' },
-      // A template's own address keeps the list page's grant.
-      { name: 'notificationTemplate', authorizedAs: 'notification.templates' },
-    ]);
-    expect(built.routes[0].children).toHaveLength(1);
-  });
-
   it('keeps the landing page and the authentication pages', () => {
     // The authentication plugin and this application have to agree on these paths: it sends an unknown visitor to
     // /login, sends a signed-in user who opens a guest page back to /, and mails a reset link to /reset-password,
@@ -309,40 +177,55 @@ describe('app client routes', () => {
         ...[
           `${channel}GroupsCompany`,
           ...companyTabs(`${channel}GroupsCompany`),
+          // A group member's contact in a drawer, with the contact page's own tabs.
+          `${channel}GroupsContact`,
+          ...contactTabs(`${channel}GroupsContact`),
         ].map((name) => ({ name, authorizedAs: null })),
       ]),
       // Agent settings, first with the agents.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       // One capability's results taken apart, over the settings and read as they are.
       { name: 'agentResults', authorizedAs: null },
+      { name: 'agentResultsRun', authorizedAs: null },
+      // A skill and an evaluation set opened from Agent settings: the skill under the skill library's grant.
+      { name: 'agentSettingsSkill', authorizedAs: 'settings:agents.skills' },
+      { name: 'agentSettingsEvalSet', authorizedAs: null },
+      {
+        name: 'agentSettingsEvalSetSkill',
+        authorizedAs: 'settings:agents.skills',
+      },
       { name: 'knowledge', authorizedAs: 'knowledge' },
       { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
       { name: 'knowledgeSources', authorizedAs: 'knowledge' },
       // A source is added and edited in a drawer, by those who may edit the knowledge base.
       { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
       { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
-      // The Agents plugin's skill library, model services and usage, placed in this group.
-      { name: 'skills', authorizedAs: 'skills' },
-      { name: 'skills-new', authorizedAs: 'skills' },
-      { name: 'skills-detail', authorizedAs: 'skills' },
+      // The Agents plugin's skill library, model services and usage, placed in this group. Since Agents 2.0.0-beta.20
+      // the skill library and usage check its settings items rather than page grants of their own.
+      { name: 'skills', authorizedAs: 'settings:agents.skills' },
+      { name: 'skills-new', authorizedAs: 'settings:agents.skills' },
+      { name: 'skills-detail', authorizedAs: 'settings:agents.skills' },
       // The evaluations, listed after Skills: a set's cases, its history and one evaluation open over them and grant
       // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
       // skill library's own grant.
       { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
       { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
       { name: 'agentEvalSetDrawer', authorizedAs: null },
-      { name: 'agentEvalSetDrawerSkill', authorizedAs: 'skills' },
+      {
+        name: 'agentEvalSetDrawerSkill',
+        authorizedAs: 'settings:agents.skills',
+      },
       { name: 'agentEvalSet', authorizedAs: null },
-      { name: 'agentEvalSetSkill', authorizedAs: 'skills' },
+      { name: 'agentEvalSetSkill', authorizedAs: 'settings:agents.skills' },
       { name: 'agentEvalHistoryDrawer', authorizedAs: null },
       { name: 'agentEvalHistoryDrawerRun', authorizedAs: null },
       { name: 'agentEvalSetHistory', authorizedAs: null },
       { name: 'agentEvalSetHistoryRun', authorizedAs: null },
-      { name: 'agentEvalSkill', authorizedAs: 'skills' },
+      { name: 'agentEvalSkill', authorizedAs: 'settings:agents.skills' },
       { name: 'agentEvalDrawer', authorizedAs: null },
       { name: 'agentEval', authorizedAs: null },
       { name: 'models', authorizedAs: 'settings:agents.services' },
-      { name: 'usage', authorizedAs: 'usage' },
+      { name: 'usage', authorizedAs: 'settings:agents.prices' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
@@ -358,14 +241,6 @@ describe('app client routes', () => {
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
       ),
-      ...[
-        'workflows',
-        'workflowDefinitions',
-        'workflowDefinition',
-        'workflowExecutions',
-        'workflowExecution',
-        'workflowExecutionLegacy',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
       // Settings → Connections: the overview shows what each connection's own grant allows, and asks for none itself.
       { name: 'supportConnectionsOverview', authorizedAs: null },
       { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
@@ -377,6 +252,8 @@ describe('app client routes', () => {
       ...[
         'supportWhatsappCompany',
         ...companyTabs('supportWhatsappCompany'),
+        'supportWhatsappContact',
+        ...contactTabs('supportWhatsappContact'),
       ].map((name) => ({ name, authorizedAs: null })),
       { name: 'supportDiscord', authorizedAs: 'settings:support.discord' },
       { name: 'supportTeams', authorizedAs: 'settings:support.teams' },
@@ -384,9 +261,12 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.wechat',
       })),
-      ...['supportWechatCompany', ...companyTabs('supportWechatCompany')].map(
-        (name) => ({ name, authorizedAs: null }),
-      ),
+      ...[
+        'supportWechatCompany',
+        ...companyTabs('supportWechatCompany'),
+        'supportWechatContact',
+        ...contactTabs('supportWechatContact'),
+      ].map((name) => ({ name, authorizedAs: null })),
       { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
       ...[
         'supportApiClients',
@@ -412,34 +292,37 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
-      // The Accounts category follows, then the AI category's old address of Agent settings, which redirects to it and
-      // leaves the check to it. The help center has no settings page: its switch is on the knowledge base.
+      // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
+      // plugins; Automation, this application's workflow management and reminder rules; AI, the old address of Agent
+      // settings, which redirects to it and leaves the check to it; and System. Messages holds only the notification
+      // plugin's pages. The help center has no settings page: its switch is on the knowledge base.
       ...systemSettingsAuthorizations,
-      { name: 'supportAgentLegacy', authorizedAs: null },
-      // Settings → Demo data: import and remove the demo dataset.
-      { name: 'demoData', authorizedAs: 'settings:support.demoData' },
-      // The page grants the scheduler's and the notification logs' own APIs check (inbox design §9.1, §10).
-      { name: 'scheduledTasks', authorizedAs: 'scheduler.schedules' },
-      { name: 'scheduledTask', authorizedAs: 'scheduler.schedules' },
-      // Notifications' three tabs. My notifications: every signed-in colleague's own (inbox design §8).
-      { name: 'accountNotifications', authorizedAs: null },
+      ...[
+        'workflows',
+        'workflowDefinitions',
+        'workflowDefinition',
+        'workflowExecutions',
+        'workflowExecution',
+        'workflowExecutionLegacy',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
       // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
       {
         name: 'notificationReminders',
         authorizedAs: 'settings:support.workflows',
       },
-      { name: 'notificationLogs', authorizedAs: 'notification.logs' },
+      { name: 'supportAgentLegacy', authorizedAs: null },
+      // Settings → Demo data: import and remove the demo dataset.
+      { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The template's Database Explorer, last in the System category.
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
+      // Personal settings belong to whoever is signed in, so they stay out of page authorization.
+      { name: 'personalSettingsHome', authorizedAs: null },
+      { name: 'personalAppearance', authorizedAs: null },
     ]);
   });
 
-  it('registers the prepared system settings once, now that the application has business capabilities', async () => {
-    // The bare template kept /settings out until a business capability needed administering; this application has
-    // the customers feature, so client/routes.ts registers the prepared contribution, exactly once.
-    expect(
-      applicationRoutes.filter((routes) => routes === systemSettingsRoutes),
-    ).toHaveLength(1);
+  it('registers Users, Roles and permissions beside the application settings, in their categories', async () => {
+    // Users, roles and default access come from their plugins now; the application's own settings keep their URLs.
     expect(pagePaths(resolveRoutes().routes)).toEqual(
       expect.arrayContaining([
         '/settings/users',
@@ -451,75 +334,60 @@ describe('app client routes', () => {
         '/settings/workflows',
         '/settings/attachments',
         '/settings/attachments/files',
-        '/settings/scheduled-tasks',
-        '/settings/notification-logs',
+        '/settings/reminders',
+        '/settings/database-explorer',
       ]),
     );
+    // The template's own notification template pages left with the Notification plugin's; the scheduled tasks, My
+    // notifications and the delivery log are the scheduler and notification plugins' pages now.
+    for (const path of [
+      '/settings/notifications/templates',
+      '/settings/scheduled-tasks',
+      '/settings/notification-preferences',
+      '/settings/notification-logs',
+    ])
+      expect(pagePaths(resolveRoutes().routes)).not.toContain(path);
     const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        routes: [settingsShellRoutes, systemSettingsRoutes],
-        source: 'application',
-      },
+      registeredPluginRoutes('@nocobase/app-plugin-users'),
+      authorizationPages(),
     ]);
-    expect(pageAuthorizations(built.routes)).toEqual([
-      { name: 'settingsHome', authorizedAs: null },
-      ...systemSettingsAuthorizations,
-    ]);
+    expect(pageAuthorizations(built.routes)).toEqual(
+      systemSettingsAuthorizations,
+    );
     for (const loader of componentLoadersIn(built.routes))
       await expect(loader()).resolves.toMatchObject({
         default: expect.any(Function),
       });
   });
 
-  it('keeps 收件箱 out of the sidebar and gives System settings’ 通知 its three tabs', () => {
-    // The inbox opens from the header's button beside the account menu, which carries its unread count; the personal
-    // notification choices are the first tab of System settings' Notifications, which the inbox also links to.
-    const names = applicationRoutes[0].routes.map((route) => route.name);
+  it('keeps 收件箱 out of the sidebar, and the reminder rules a page of Automation', () => {
+    // The inbox opens from the header's button beside the account menu, which carries its unread count. Notifications
+    // in System settings and in Personal settings are the notification plugin's pages; the application keeps only
+    // its reminder rules, at their former address, behind the workflow settings item.
+    const [own, , settings] = applicationRoutes;
+    const names = own.routes.map((route) => route.name);
     expect(names.slice(0, 2)).toEqual(['home', 'inbox']);
-    const inbox = applicationRoutes[0].routes.find(
-      (route) => route.name === 'inbox',
-    );
+    const inbox = own.routes.find((route) => route.name === 'inbox');
     expect(inbox).not.toHaveProperty('navigation');
     expect(inbox).toHaveProperty('breadcrumb.title', 'navigation.inbox');
-    const notifications = applicationRoutes[0].routes.find(
-      (route) => route.name === 'supportNotifications',
-    );
-    expect(notifications).toMatchObject({
-      parent: 'settingsSystem',
-      navigation: { title: 'navigation.notifications' },
-    });
-    // My notifications and the logs keep their addresses, and the logs their page grant; the reminder rules stand
-    // between them behind the workflow settings item.
     expect(
-      notifications?.children?.map((route) => [
-        route.name,
-        route.path,
-        route.authz,
-      ]),
-    ).toEqual([
-      ['accountNotifications', '/notification-preferences', 'skip'],
-      [
-        'notificationReminders',
-        '/reminders',
-        {
-          resource: { type: 'settings', id: 'support.workflows' },
-          action: 'read',
-        },
-      ],
-      [
-        'notificationLogs',
-        '/notification-logs',
-        {
-          resource: { type: 'page', id: 'notification.logs' },
-          action: 'access',
-        },
-      ],
-    ]);
+      settings.routes.find((route) => route.name === 'supportNotifications'),
+    ).toBeUndefined();
+    expect(
+      settings.routes.find((route) => route.name === 'notificationReminders'),
+    ).toMatchObject({
+      parent: 'automation',
+      path: '/reminders',
+      navigation: { title: 'navigation.notificationReminders' },
+      authz: {
+        resource: { type: 'settings', id: 'support.workflows' },
+        action: 'read',
+      },
+    });
   });
 });
 
-/** The pages of the template's prepared System settings contribution, in depth-first order. */
+/** Accounts and permissions: the Users and authorization plugins' System settings pages, in depth-first order. */
 const systemSettingsAuthorizations = [
   { name: 'settingsUsers', authorizedAs: 'user:*' },
   { name: 'settingsUserCreate', authorizedAs: 'user:*' },
@@ -545,6 +413,17 @@ const systemSettingsAuthorizations = [
     name,
     authorizedAs: 'settings:authorization.default-access',
   })),
+  // Each kind of data rule opens at its own address, guarded by its own read permission.
+  {
+    name: 'settingsSharingRules',
+    authorizedAs: 'settings:authorization.sharing-rules',
+  },
+  {
+    name: 'settingsRestrictionRules',
+    authorizedAs: 'settings:authorization.restriction-rules',
+  },
+  // Reading anyone's permissions is for an unrestricted role only.
+  { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
 ];
 
 /** This application's own contribution, registered the way the client runtime registers it. */
@@ -555,6 +434,8 @@ function resolveRoutes() {
       routes: applicationRoutes,
       source: 'application',
     },
+    registeredPluginRoutes('@nocobase/app-plugin-users'),
+    authorizationPages(),
   ]);
 }
 

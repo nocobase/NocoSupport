@@ -1,8 +1,8 @@
+import ConversationSharingProvider from './conversation-sharing.js';
 import DemoProvider from './demo.js';
 import FilesProvider from './files.js';
 import InboxProvider from './inbox.js';
 import LifecycleProvider from './lifecycles.js';
-import NotificationManagementProvider from './notification-management.js';
 import SubmissionProvider from './submission.js';
 import SupportMailProvider from './support-mail.js';
 import SupportFeishuProvider from './support-feishu.js';
@@ -46,7 +46,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportKnowledgeSourcesProvider,
   SupportAgentsProvider,
   DemoProvider,
-  NotificationManagementProvider,
+  ConversationSharingProvider,
 ];
 
 export default serviceProviders;

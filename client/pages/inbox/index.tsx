@@ -26,13 +26,14 @@ export default function InboxPage(): ReactElement {
   );
 }
 
-/** On the heading, after Mark all as read: the way to the viewer's own notification choices, named in words. */
+/** On the heading, after Mark all as read: the way to the viewer's own notification choices (the notification plugin's
+ * Personal settings › Notifications), named in words. */
 function SettingsLink(): ReactElement {
   const { t } = useTranslation();
   return (
     <Button
       variant='ghost'
-      render={<Link to='/settings/notification-preferences' />}
+      render={<Link to='/me/notifications' />}
       nativeButton={false}
     >
       <Settings2Icon data-icon='inline-start' />

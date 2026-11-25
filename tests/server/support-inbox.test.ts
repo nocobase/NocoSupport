@@ -149,7 +149,7 @@ test('declares every route and asks for a session', async ({
   request,
 }) => {
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
-  for (const path of ['/inbox/notices?ids=x', '/me/notificationPreferences'])
+  for (const path of ['/inbox/notices?ids=x'])
     expect({ path, status: (await request(path)).status }).toEqual({
       path,
       status: 401,
@@ -401,68 +401,50 @@ test('a customer message tells the owner and participants, never who recorded it
     { status: 'skipped', skipReason: 'recipient', notificationId: null },
   ]);
   // A customer has no inbox of their own.
-  expect(
-    (await send(customer, 'GET', '/me/notificationPreferences')).body.error
-      .reason,
-  ).toBe('PORTAL_ACCOUNT_NOT_ALLOWED');
   expect((await send(customer, 'GET', '/inbox/notices?ids=x')).status).toBe(
     403,
   );
 });
 
-test('each person chooses which types reach them, saved with a version', async ({
+test('every type is a notification kind, always delivered in the inbox', async ({
   app,
   testApp,
 }) => {
   const w = await world(testApp);
-  const { agent, other, lead } = w;
-  const initial = await send(agent, 'GET', '/me/notificationPreferences');
-  expect(initial.body.data).toMatchObject({ version: 0, updatedAt: null });
-  expect(Object.values(initial.body.data.types)).toHaveLength(20);
-  expect(Object.values(initial.body.data.types).every(Boolean)).toBe(true);
-
-  const saved = await send(agent, 'PUT', '/me/notificationPreferences', {
-    version: 0,
-    types: { ticketAssigned: false },
-  });
-  expect(saved.status).toBe(200);
-  expect(saved.body.data).toMatchObject({
-    version: 1,
-    types: { ticketAssigned: false, taskAssigned: true },
-  });
-  const stale = await send(agent, 'PUT', '/me/notificationPreferences', {
-    version: 0,
-    types: { taskAssigned: false },
-  });
-  expect(stale.status).toBe(409);
-  expect(stale.body.error.metadata.record).toMatchObject({
-    version: 1,
-    types: { ticketAssigned: false, taskAssigned: true },
-  });
+  const { agent, lead } = w;
+  const kinds = (
+    (await send(agent, 'GET', '/notifications/preferences')).body.data
+      .kinds as Body[]
+  ).filter((kind) => String(kind.id).startsWith('support.'));
+  expect(kinds).toHaveLength(20);
   expect(
-    (
-      await send(agent, 'PUT', '/me/notificationPreferences', {
-        version: 1,
-        types: { bogus: true },
-      })
-    ).status,
-  ).toBe(400);
-  // Only one's own: a colleague's are untouched.
-  expect(
-    (await send(other, 'GET', '/me/notificationPreferences')).body.data.types
-      .ticketAssigned,
-  ).toBe(true);
+    kinds.find((kind) => kind.id === 'support.ticketAssigned'),
+  ).toMatchObject({
+    name: { ns: 'nocosupport', key: 'notificationKinds.name.ticketAssigned' },
+    channels: [
+      { type: 'in-app', policy: 'required', adjustable: false, enabled: true },
+    ],
+  });
+  // Nobody can turn one off.
+  const refused = await send(agent, 'PUT', '/notifications/preferences', {
+    items: [
+      { kind: 'support.ticketAssigned', channelType: 'in-app', enabled: false },
+    ],
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('NOTIFICATION_PREFERENCE_REQUIRED');
 
-  // Read when sending: the type turned off is skipped, the others still arrive.
+  // Sent as its kind, recorded in the plugin's delivery log under it.
   await newTicket(lead, w, agent.user.id);
-  await send(lead, 'POST', '/tasks', { title: '照常', ownerId: agent.user.id });
   await inboxOf(app).flush();
-  expect(await noticesOf(app, agent.user.id, 'ticketAssigned')).toMatchObject([
-    { status: 'skipped', skipReason: 'preference' },
-  ]);
-  expect(await noticesOf(app, agent.user.id, 'taskAssigned')).toMatchObject([
-    { status: 'sent' },
-  ]);
+  const [notice] = await noticesOf(app, agent.user.id, 'ticketAssigned');
+  expect(notice).toMatchObject({ status: 'sent' });
+  const service = (app as App).container.resolve<Body>(
+    notificationServiceToken,
+  );
+  expect(
+    await service.getNotification(String(notice!.notificationId)),
+  ).toBeTruthy();
 });
 
 test('a failed send never fails the business write, and is retried', async ({
@@ -475,7 +457,7 @@ test('a failed send never fails the business write, and is retried', async ({
     notificationServiceToken,
   );
   const spy = vi
-    .spyOn(service, 'send')
+    .spyOn(service, 'notify')
     .mockRejectedValue(Object.assign(new Error('down'), { code: 'DOWN' }));
   try {
     const created = await newTicket(lead, w, agent.user.id);

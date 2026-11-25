@@ -7,7 +7,6 @@ import { expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import CompanyTicketsTab from '../../client/pages/support/companies/detail/tickets.js';
 import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
-import { NotificationLogsView } from '../../client/extensions/nocobase-notification-logs-ui/page.js';
 import { agent, apiError, renderSupport } from '../helpers/support-client.js';
 
 const ticket = {
@@ -174,70 +173,4 @@ it('moves back from an execution page past the end', async () => {
   expect(await screen.findByText(/Console shows a blank page/u)).toBeVisible();
   expect(pagesAsked).toEqual(['5', '1']);
   expect(screen.queryByText(/No executions yet/u)).toBeNull();
-});
-
-it('reads the embedded delivery logs again by itself, with no Refresh to press, and gets over a failed read', async () => {
-  let fail = false;
-  const loadLogs = vi.fn(() =>
-    fail ? Promise.reject(new Error('Logs are away')) : Promise.resolve([]),
-  );
-  renderSupport(
-    <NotificationLogsView loadLogs={loadLogs as never} embedded />,
-    {
-      route: '/',
-      grants: {},
-      api: () => apiError(404, 'NOT_HANDLED'),
-    },
-  );
-  expect(await screen.findByText('No deliveries yet')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
-  expect(loadLogs).toHaveBeenCalledTimes(1);
-
-  // Coming back to the page reads them again; what is listed stays while it does.
-  window.dispatchEvent(new Event('focus'));
-  await waitFor(() => expect(loadLogs).toHaveBeenCalledTimes(2));
-  expect(screen.getByText('No deliveries yet')).toBeVisible();
-
-  // A read that fails says so, and the next one that succeeds takes the failure away by itself.
-  fail = true;
-  window.dispatchEvent(new Event('focus'));
-  expect(await screen.findByText('Logs are away')).toBeVisible();
-  fail = false;
-  window.dispatchEvent(new Event('focus'));
-  expect(await screen.findByText('No deliveries yet')).toBeVisible();
-  expect(screen.queryByText('Logs are away')).toBeNull();
-});
-
-it('waits for delivery logs before saying there are none, through an aborted read', async () => {
-  const reads: {
-    resolve: (logs: never[]) => void;
-    reject: (reason: Error) => void;
-    signal: AbortSignal;
-  }[] = [];
-  const loadLogs = vi.fn(
-    (signal: AbortSignal) =>
-      new Promise<never[]>((resolve, reject) => {
-        reads.push({ resolve, reject, signal });
-      }),
-  );
-  renderSupport(<NotificationLogsView loadLogs={loadLogs as never} />, {
-    route: '/',
-    grants: {},
-    api: () => apiError(404, 'NOT_HANDLED'),
-  });
-  const refresh = await screen.findByRole('button', { name: 'Refresh' });
-  expect(screen.queryByText('Deliveries shown')).toBeNull();
-
-  await userEvent.click(refresh);
-  await waitFor(() => expect(reads.length).toBeGreaterThan(1));
-  const aborted = reads.at(-2)!;
-  expect(aborted.signal.aborted).toBe(true);
-  aborted.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(screen.queryByText('No deliveries yet')).toBeNull();
-  expect(screen.queryByText('Deliveries shown')).toBeNull();
-
-  reads.at(-1)!.resolve([]);
-  expect(await screen.findByText('No deliveries yet')).toBeVisible();
-  expect(screen.getByText('Deliveries shown')).toBeVisible();
 });

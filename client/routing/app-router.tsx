@@ -18,10 +18,13 @@ import {
   StaffOnly,
 } from './portal-identity.js';
 import { HistoryTrail } from './history-trail-tracker.js';
+import { withSettingsShell } from './settings-shell.js';
 import { filterRouteTree } from './route-navigation.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
+import { SettingsRedirect } from './settings-redirect.js';
+import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
 
 /** The top-level route group of the customer portal (client/routes.ts). */
 const PORTAL_ROUTE = 'portal';
@@ -31,24 +34,25 @@ export interface AppRouterProps {
 }
 
 export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
-  const routeGroups = useMemo(
-    () => ({
-      guest: clientRoutes.filter((route) => route.auth === 'guest'),
-      optional: clientRoutes.filter((route) => route.auth === 'optional'),
+  const routeGroups = useMemo(() => {
+    // Settings pages render in the same shell, under the application's own Settings group.
+    const routes = withSettingsShell(clientRoutes);
+    return {
+      guest: routes.filter((route) => route.auth === 'guest'),
+      optional: routes.filter((route) => route.auth === 'optional'),
       // Application change (portal design §3.1): the top-level group `portal` renders in the portal shell, every
       // other signed-in route in the staff shell. The template has one signed-in shell; customers must never see
       // the staff sidebar. Recorded in .agents/rules/shell.md.
       required: filterRouteTree(
-        clientRoutes,
+        routes,
         (route) => route.auth === 'required',
       ).filter((route) => route.name !== PORTAL_ROUTE),
       portal: filterRouteTree(
-        clientRoutes.filter((route) => route.name === PORTAL_ROUTE),
+        routes.filter((route) => route.name === PORTAL_ROUTE),
         (route) => route.auth === 'required',
       ),
-    }),
-    [clientRoutes],
-  );
+    };
+  }, [clientRoutes]);
 
   return (
     <>
@@ -116,6 +120,17 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
             {renderRouteTree(routeGroups.optional)}
           </Route>
         </Route>
+
+        {/* Settings pages moved under `/settings` keep their former URLs (`#lib/settings-redirects`). */}
+        {clientRoutes.some((route) => route.surface === 'systemSettings') &&
+          SETTINGS_REDIRECTS.map(([from]) => (
+            // `/users/*` also matches `/users` itself.
+            <Route
+              key={from}
+              path={`${from}/*`}
+              element={<SettingsRedirect />}
+            />
+          ))}
 
         <Route path='*' element={<Navigate to='/' replace />} />
       </Routes>
