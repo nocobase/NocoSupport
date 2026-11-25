@@ -18,6 +18,7 @@ import {
   excerptOf,
   gatherGithub,
   INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
+  parseInvestigationQueries,
   type GithubReads,
 } from '../../server/providers/support-agents/investigation-github.js';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
@@ -1322,6 +1323,63 @@ test("an investigation gives code at the customer's version when it is a tag, an
     matched: false,
     text: 'a\nb',
   });
+});
+
+test('code is searched for the names the model gave, each in its own search, and their hits taken in turn', async () => {
+  const reads = stubReads(null);
+  const asked: string[] = [];
+  reads.searchCode = (q) => {
+    asked.push(q);
+    return Promise.resolve(
+      q === 'cron'
+        ? [hit('noco/app', 'cron.ts'), hit('noco/app', 'shared.ts')]
+        : [hit('noco/app', 'shared.ts'), hit('noco/app', 'lock.ts')],
+    );
+  };
+  const material = await gatherGithub(
+    reads,
+    {
+      bug: true,
+      terms: ['cron job runs twice'],
+      code: ['cron', 'lockManager'],
+      version: null,
+    },
+    '',
+    WEB,
+  );
+  expect(asked).toEqual(['cron', 'lockManager']);
+  expect(material.code.map((item) => item.path)).toEqual([
+    'cron.ts',
+    'shared.ts',
+    'lock.ts',
+  ]);
+  // Without names, the first issue term is searched, as before.
+  asked.length = 0;
+  await gatherGithub(
+    reads,
+    { bug: true, terms: ['E701'], version: null },
+    '',
+    WEB,
+  );
+  expect(asked).toEqual(['E701']);
+  // Names come only for a bug, at most two, one name each.
+  expect(
+    parseInvestigationQueries(
+      JSON.stringify({
+        queries: [],
+        github: {
+          bug: true,
+          terms: ['x'],
+          code: [' cron ', 'cron', 'lockManager', 'third'],
+        },
+      }),
+    ).github.code,
+  ).toEqual(['cron', 'lockManager']);
+  expect(
+    parseInvestigationQueries(
+      JSON.stringify({ queries: [], github: { bug: false, code: ['cron'] } }),
+    ).github.code,
+  ).toEqual([]);
 });
 
 test('the customer agent never reads GitHub', async ({ app, testApp }) => {

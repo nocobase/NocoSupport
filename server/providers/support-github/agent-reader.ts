@@ -33,8 +33,9 @@ type Row = Record<string, unknown>;
 
 /** The most repositories the agents may be given. */
 export const MOST_AGENT_REPOS = 10;
-/** The most calls one investigation makes. Issue search counts once, and cached answers cost nothing. */
-export const INVESTIGATION_GITHUB_CALLS = 10;
+/** The most calls one investigation makes. Issue search counts once, and cached answers cost nothing. Eleven since
+ * code is searched for up to two names, each its own search. */
+export const INVESTIGATION_GITHUB_CALLS = 11;
 /** The most requests one assistant answer asks of GitHub. */
 export const ASSISTANT_GITHUB_CALLS = 20;
 /** How long an answer is kept. */
