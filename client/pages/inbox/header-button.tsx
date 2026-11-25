@@ -35,7 +35,8 @@ export function InboxHeaderButton(): ReactElement {
             }
             aria-current={current ? 'page' : undefined}
             // The account menu's own circle beside it: the same size, border and ground, so the two read as a pair.
-            className='relative size-10 rounded-full border border-border bg-background/60 text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground'
+            // A size down on a phone, where the header is lower.
+            className='relative size-10 max-md:size-8 rounded-full border border-border bg-background/60 text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground'
             render={<Link to='/inbox' />}
           />
         }

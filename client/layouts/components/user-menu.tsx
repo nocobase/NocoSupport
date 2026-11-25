@@ -52,7 +52,8 @@ export function UserMenu(): ReactElement {
         aria-label={t('account.openMenu', {
           defaultValue: 'Open account menu',
         })}
-        className='flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-background/60 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
+        // Application change: a size down on a phone, where the header is lower (`.agents/rules/shell.md`).
+        className='flex size-10 max-md:size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-background/60 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
       >
         {identity?.avatar ? (
           <img
