@@ -91,7 +91,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               />
             </AppSidebar>
             <div className='group/shell flex min-w-0 flex-1 flex-col'>
-              <LayoutHeader className='sticky top-0 z-40 justify-between'>
+              {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
+              <LayoutHeader className='sticky top-0 z-40 justify-between max-md:h-13'>
                 <div className='flex min-w-0 items-center gap-3'>
                   <AppSidebarToggle />
                   {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
