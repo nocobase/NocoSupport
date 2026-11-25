@@ -62,6 +62,9 @@
   --status-warning-background: rgb(255 246 229);
   /* Application token: what the agents do, such as the ticket assistant's mark. */
   --ai: rgb(109 40 217);
+  /* Application token: an internal note being written, so it never reads as a reply to the customer. */
+  --note: rgb(255 250 237);
+  --note-border: rgb(240 212 160);
   --primary-foreground: rgb(255 255 255);
   --secondary: oklch(0.96 0 0);
   --secondary-foreground: oklch(0.22 0 0);
@@ -118,6 +121,8 @@
   --status-warning: rgb(242 190 103);
   --status-warning-background: rgb(57 43 24);
   --ai: rgb(196 167 255);
+  --note: rgb(44 36 23);
+  --note-border: rgb(96 74 38);
   --primary-foreground: rgb(10 24 64);
   --secondary: oklch(0.24 0 0);
   --secondary-foreground: oklch(0.985 0 0);
