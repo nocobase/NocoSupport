@@ -1580,7 +1580,27 @@ const zhCN: AppResource = {
     title: '洞察',
     tabs: '洞察视图',
     report: '报表',
+    issues: '热门问题',
     themes: '主题',
+    // The Top issues tab.
+    issuesTab: {
+      range: '时间范围',
+      task: '任务',
+      group: '同类分组',
+      recent_one: '期间新增 {{count}} 张',
+      recent_other: '期间新增 {{count}} 张',
+      open_one: '未结束 {{count}} 张',
+      open_other: '未结束 {{count}} 张',
+      tickets_one: '共 {{count}} 张',
+      tickets_other: '共 {{count}} 张',
+      companies_one: '{{count}} 家公司',
+      companies_other: '{{count}} 家公司',
+      statuses: { todo: '待处理', done: '已完成' },
+      empty: '这段时间没有多张工单报的问题。',
+      emptyNote:
+        '工单关联到同一个任务，或被找同类工单归为一组，才会出现在这里。',
+      note: '这段时间新建的工单背后的问题：关联的任务和同类分组，按期间新增的工单数排序。',
+    },
     // The Report tab.
     reportTab: {
       range: '时间范围',
@@ -1594,15 +1614,22 @@ const zhCN: AppResource = {
       sla: 'SLA 达成率',
       ofTickets_one: '期间新建 {{count}} 张工单的中位数',
       ofTickets_other: '期间新建 {{count}} 张工单的中位数',
-      doneNote_one: '期间结束 {{count}} 张',
-      doneNote_other: '期间结束 {{count}} 张',
+      doneNote_one:
+        '期间结束 {{count}} 张，重开 {{reopened}} 次，不含等客户的暂停时间',
+      doneNote_other:
+        '期间结束 {{count}} 张，重开 {{reopened}} 次，不含等客户的暂停时间',
       slaNote: '{{breached}} 张超时',
       volume: '工单量',
-      volumeNote: { day: '每天新建和结束的工单', week: '每周新建和结束的工单' },
+      volumeNote: {
+        day: '每天新建、结束和重开的工单',
+        week: '每周新建、结束和重开的工单',
+      },
       created: '新建',
       doneSeries: '结束',
+      reopenedSeries: '重开',
       times: '响应和解决时长',
-      timesNote: '期间新建工单的首次响应和解决时长中位数，单位小时',
+      timesNote:
+        '期间新建工单的首次响应和解决时长中位数，单位小时，解决时长不含暂停时间',
       hours: '新建工单的时段',
       hoursNote: '一周里每个小时新建的工单，颜色越深越多',
       hourCell: '{{weekday}} {{hour}} 点：{{count}} 张',
@@ -1620,6 +1647,7 @@ const zhCN: AppResource = {
       breakdownBy: '按维度',
       dimensions: {
         company: '公司',
+        service: '服务等级',
         tag: '标签',
         source: '渠道',
         priority: '优先级',
@@ -1627,6 +1655,7 @@ const zhCN: AppResource = {
       },
       none: {
         company: '没有公司',
+        service: '没有服务',
         tag: '没有标签',
         source: '没有渠道',
         priority: '没有优先级',
@@ -1657,12 +1686,13 @@ const zhCN: AppResource = {
     count_one: '{{count}} 张工单（上周 {{previous}} 张）',
     count_other: '{{count}} 张工单（上周 {{previous}} 张）',
     themes: '主题',
-    theme_one: '{{theme}}（{{count}} 张）',
-    theme_other: '{{theme}}（{{count}} 张）',
     noThemes: '本周工单没有集中的主题。',
     spikes: '工单突增的客户',
     spike: '本周 {{tickets}} 张，平时每周约 {{usual}} 张',
-    companyGone: '已删除的公司',
+    companyGone: '这家公司已删除',
+    // A theme whose tickets were all deleted after the week was summed up.
+    ticketsGone: '当时的工单都已删除',
+    noSpikes: '没有工单突增的客户。',
     emptyTitle: '还没有洞察',
     empty: 'Agent 开启后，每周会汇总一次工单。',
   },
@@ -3551,6 +3581,9 @@ const zhCN: AppResource = {
       title: '工单详情',
       editTitle: '编辑标题',
       readOnly: '你没有处理工单的权限，只能查看。',
+      panes: { label: '工单', timeline: '时间线', details: '详情' },
+      summaryMore: '展开摘要',
+      summaryLess: '收起摘要',
     },
     claim: {
       action: '认领',

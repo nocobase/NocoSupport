@@ -36,11 +36,13 @@ const reportData = {
   open: 9,
   overall: figures(12),
   done: 7,
+  reopened: 2,
   series: [
     {
       start: '2026-11-24',
       created: 5,
       done: 3,
+      reopened: 1,
       firstResponse: 60,
       resolution: 600,
     },
@@ -48,6 +50,7 @@ const reportData = {
       start: '2026-11-25',
       created: 7,
       done: 4,
+      reopened: 1,
       firstResponse: 120,
       resolution: null,
     },
@@ -60,6 +63,7 @@ const reportData = {
       { key: 'c-1', label: 'Harbour Freight', ...figures(8) },
       { key: '', label: '', ...figures(4) },
     ],
+    service: [{ key: 's-1', label: '企业版优先支持', ...figures(6) }],
     tag: [],
     source: [{ key: 'email', label: 'email', ...figures(12) }],
     priority: [],
@@ -75,11 +79,46 @@ const reportData = {
   ],
 };
 
+const issues = [
+  {
+    kind: 'task',
+    id: 'task-1',
+    title: 'Fix scheduled tasks running twice',
+    number: 18,
+    status: 'todo',
+    external: {
+      platform: 'github',
+      key: 'nocobase#123',
+      url: 'https://example.test/123',
+    },
+    recent: 3,
+    open: 2,
+    tickets: 4,
+    companies: 3,
+    sample: [{ id: 't-58', number: 58, title: 'Reminders sent twice' }],
+  },
+  {
+    kind: 'group',
+    id: 'g-1',
+    title: 'Garbled column names in exports',
+    number: null,
+    status: null,
+    external: null,
+    recent: 2,
+    open: 2,
+    tickets: 2,
+    companies: 2,
+    sample: [{ id: 't-61', number: 61, title: 'CSV headers garbled' }],
+  },
+];
+
 function api() {
   return vi.fn((call: ApiCall) =>
     call.path === 'supportReport'
       ? { data: reportData }
-      : { data: [], meta: { total: 0, page: 1, pageSize: 8 } },
+      : call.path === 'supportTopIssues'
+        ? { data: issues }
+        : { data: [], meta: { total: 0, page: 1, pageSize: 8 } },
   );
 }
 
@@ -153,4 +192,38 @@ it('has the weekly themes as a tab of their own', async () => {
   expect(
     requests.mock.calls.some(([call]) => call.path === 'supportReport'),
   ).toBe(false);
+});
+
+it('ranks the problems the tickets report, as linked tasks and same-problem groups, in a tab of their own', async () => {
+  const requests = api();
+  renderSupport(<InsightsPage />, {
+    route: '/insights?tab=issues',
+    api: requests,
+    grants: reader,
+  });
+  const task = await screen.findByRole('link', {
+    name: 'Fix scheduled tasks running twice',
+  });
+  expect(task.getAttribute('href')).toContain('/tasks/all/task-1');
+  expect(
+    screen.getByRole('link', { name: /nocobase#123/u }).getAttribute('href'),
+  ).toBe('https://example.test/123');
+  // A group has no page of its own: its name, and its tickets to open.
+  expect(screen.getByText('Garbled column names in exports')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: /CSV headers garbled/u })
+      .getAttribute('href'),
+  ).toContain('/tickets/everything/t-61');
+  const order = screen
+    .getAllByRole('listitem')
+    .map((one) => one.textContent ?? '');
+  expect(order.findIndex((one) => one.includes('running twice'))).toBeLessThan(
+    order.findIndex((one) => one.includes('Garbled')),
+  );
+  expect(
+    requests.mock.calls.some(
+      ([call]) => call.path === 'supportTopIssues' && call.query?.days === '30',
+    ),
+  ).toBe(true);
 });

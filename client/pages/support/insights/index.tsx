@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChartColumnIcon, SparklesIcon } from 'lucide-react';
+import { ChartColumnIcon, FlameIcon, SparklesIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -9,22 +9,26 @@ import { tabLinkClassName } from '#components/tab-link';
 
 import { InsightsReport } from './report.js';
 import { InsightsThemes } from './themes.js';
+import { InsightsTopIssues } from './top-issues.js';
 
 const TABS = [
   { key: 'report', icon: ChartColumnIcon },
+  { key: 'issues', icon: FlameIcon },
   { key: 'themes', icon: SparklesIcon },
 ] as const;
 
 /**
- * Route `/insights`: how support is doing, for whoever leads it. Two tabs, kept in the address (`tab`): the Report,
- * figures and charts over a chosen period, and the Themes the agent finds in each week's tickets. It is business,
+ * Route `/insights`: how support is doing, for whoever leads it. Three tabs, kept in the address (`tab`): the Report,
+ * figures and charts over a chosen period; the Top issues, the problems most tickets report, as the team follows them
+ * in tasks and same-problem groups; and the Themes the agent finds in each week's tickets. It is business,
  * beside tickets and companies, not Agent management, where the weekly themes stood as `/agent-insights`: what it says
  * is of the customers and the tickets, not of the agents.
  */
 export default function InsightsPage(): ReactElement {
   const { t } = useTranslation();
   const [search] = useSearchParams();
-  const tab = search.get('tab') === 'themes' ? 'themes' : 'report';
+  const tab =
+    TABS.find((one) => one.key === search.get('tab'))?.key ?? 'report';
   return (
     <PageContainer>
       <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
@@ -46,7 +50,13 @@ export default function InsightsPage(): ReactElement {
           ))}
         </nav>
       </div>
-      {tab === 'themes' ? <InsightsThemes /> : <InsightsReport />}
+      {tab === 'themes' ? (
+        <InsightsThemes />
+      ) : tab === 'issues' ? (
+        <InsightsTopIssues />
+      ) : (
+        <InsightsReport />
+      )}
     </PageContainer>
   );
 }

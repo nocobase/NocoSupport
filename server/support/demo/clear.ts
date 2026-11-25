@@ -28,6 +28,7 @@ import { deleteFiles, FILES_COLLECTION } from '../files.js';
 import { removeSource } from '../knowledge-sources/sync.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
 import { restartEmptyNumbering } from '../tickets.js';
+import { parseJson } from '../ticket-rows.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
 import { DEMO_GITHUB_LOGIN } from '../../providers/support-github/demo-gateway.js';
 import { DEMO_JIRA_LOGIN } from '../../providers/support-jira/demo-gateway.js';
@@ -364,6 +365,39 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       ['supportAgentRuns', 'id'],
     ] as const)
       await deleteWhere(connection, table, column, tracked.supportAgentRuns);
+    // A week summed up while the demo was there names its tickets and companies: it goes with them, and the run that
+    // wrote it, since its themes and the companies whose tickets jumped would point at nothing once they are gone.
+    // The next week is summed up from what is left.
+    const demoTickets = new Set(tickets);
+    const demoCompanies = new Set(companies);
+    const cited = (
+      await connection.query
+        .selectFrom('supportInsights')
+        .select(['id', 'runId', 'themes', 'spikes'])
+        .execute()
+    ).filter(
+      (week) =>
+        (parseJson<readonly { ticketIds?: unknown }[]>(week.themes) ?? []).some(
+          (theme) =>
+            Array.isArray(theme.ticketIds) &&
+            theme.ticketIds.some((id) => demoTickets.has(str(id))),
+        ) ||
+        (parseJson<readonly { companyId?: unknown }[]>(week.spikes) ?? []).some(
+          (spike) => demoCompanies.has(str(spike.companyId)),
+        ),
+    );
+    await deleteWhere(
+      connection,
+      'supportInsights',
+      'id',
+      cited.map((week) => str(week.id)),
+    );
+    await deleteWhere(
+      connection,
+      'supportAgentRuns',
+      'id',
+      cited.map((week) => str(week.runId)).filter(Boolean),
+    );
     for (const table of [
       'ticketEntries',
       'ticketNextResponses',
@@ -627,8 +661,64 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       });
     }
   }
+  await clearOrphanWeeks(root);
   await root.query.deleteFrom('supportDemoRecords').allowAllRows().execute();
   // With nothing left but what was here before, numbering carries on from that; with nothing at all, it starts at 1.
   await restartEmptyNumbering(root);
   await context.progress(100);
+}
+
+/**
+ * Weeks summed up whose tickets and companies are all gone, left by a demo removed before removal took its weeks
+ * with it: they would show themes of no tickets and companies that are not there. A week citing anything still here
+ * stays.
+ */
+async function clearOrphanWeeks(root: DatabaseConnection): Promise<void> {
+  const weeks = await root.query
+    .selectFrom('supportInsights')
+    .select(['id', 'runId', 'themes', 'spikes'])
+    .execute();
+  const cited = weeks.map((week) => ({
+    week,
+    tickets: (
+      parseJson<readonly { ticketIds?: unknown }[]>(week.themes) ?? []
+    ).flatMap((theme) =>
+      Array.isArray(theme.ticketIds) ? theme.ticketIds.map(str) : [],
+    ),
+    companies: (
+      parseJson<readonly { companyId?: unknown }[]>(week.spikes) ?? []
+    ).map((spike) => str(spike.companyId)),
+  }));
+  const tickets = await idsWhere(
+    root,
+    'tickets',
+    'id',
+    cited.flatMap((one) => one.tickets),
+  );
+  const companies = await idsWhere(
+    root,
+    'companies',
+    'id',
+    cited.flatMap((one) => one.companies),
+  );
+  const orphans = cited
+    .filter(
+      (one) =>
+        (one.tickets.length || one.companies.length) &&
+        !one.tickets.some((id) => tickets.includes(id)) &&
+        !one.companies.some((id) => companies.includes(id)),
+    )
+    .map((one) => one.week);
+  await deleteWhere(
+    root,
+    'supportInsights',
+    'id',
+    orphans.map((week) => str(week.id)),
+  );
+  await deleteWhere(
+    root,
+    'supportAgentRuns',
+    'id',
+    orphans.map((week) => str(week.runId)).filter(Boolean),
+  );
 }

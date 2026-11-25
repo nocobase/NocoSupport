@@ -2,6 +2,8 @@
 
 Settings → Demo data (`/settings/demo-data`, `client/pages/support/demo-data/index.tsx`) lets an administrator import a demo dataset into an ordinary installation and remove it again. It is a product feature, not a seed and not the demo-mode plugin (which is not registered here).
 
+Removal (`clearDemo`, `server/support/demo/clear.ts`) also takes the weeks summed up (`supportInsights`, with the run that wrote each) whose themes cite a demo ticket or whose jumps name a demo company, and any week whose tickets and companies are all gone, left by a demo removed before removal took its weeks: their themes would count no tickets and name companies that are not there. A week citing only real tickets and companies stays.
+
 ## What the dataset contains
 
 The story is written per language in `server/support/demo/content/` (`types.ts` is its shape, `zh-CN.ts` the Chinese text; en-US content to be added: a new `en-US.ts` must tell the same story — the same keys, relations and timing — and be added to `DEMO_LANGUAGES` and `demoContent`). While only one language exists the page imports it without offering a choice; `language` on `POST /demoData/import` and in the status stay so a second language needs no API change.

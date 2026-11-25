@@ -2207,7 +2207,21 @@ export function agentRunRoutes(
       ),
       spikes: z.array(
         z.object({
-          company: z.object({ id: z.string(), name: z.string() }).nullable(),
+          company: z
+            .object({
+              id: z.string(),
+              name: z.string(),
+              shortName: z.string().nullable(),
+              logo: z
+                .object({
+                  fileId: z.string(),
+                  mimeType: z.string(),
+                  contentUrl: z.string(),
+                  updatedAt: z.string(),
+                })
+                .nullable(),
+            })
+            .nullable(),
           tickets: z.number().int(),
           usual: z.number().meta({
             description: 'The company’s average week over the four before.',
@@ -2271,10 +2285,12 @@ export function agentRunRoutes(
         byIds(
           root(),
           'companies',
-          ['id', 'name'],
+          ['id', 'name', 'shortName', 'logoFileId'],
           parsed.flatMap((item) => item.spikes.map((spike) => spike.companyId)),
         ),
       ]);
+      // Each company by its mark and its short name, as a ticket's row shows it.
+      const logos = await companyLogos(root(), [...companies.values()]);
       return c.json({
         data: parsed.map(({ row, themes, spikes }) => ({
           id: str(row.id),
@@ -2302,7 +2318,12 @@ export function agentRunRoutes(
             const company = companies.get(spike.companyId);
             return {
               company: company
-                ? { id: str(company.id), name: str(company.name) }
+                ? {
+                    id: str(company.id),
+                    name: str(company.name),
+                    shortName: str(company.shortName) || null,
+                    logo: logos.get(str(company.id)) ?? null,
+                  }
                 : null,
               tickets: spike.tickets,
               usual: spike.usual,

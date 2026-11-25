@@ -19,6 +19,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 import {
   leaveUnfoundGroup,
   queueGroupBrief,
+  writeInsightOutcome,
   writeMaybeSame,
   writeSimilarOutcome,
 } from '../../server/support/agent-runs.js';
@@ -292,6 +293,72 @@ test('the support report is read with the Agent settings item, and counts the ti
     expect.objectContaining({ key: company.id, label: expect.any(String) }),
   );
   expect((await send(lead, 'GET', '/supportReport?days=5')).status).toBe(400);
+  expect(report.reopened).toEqual(expect.any(Number));
+  expect(report.breakdowns.service).toEqual(expect.any(Array));
+  // The problems most tickets report: read like the report.
+  expect((await request('/supportTopIssues')).status).toBe(401);
+  expect((await send(agent, 'GET', '/supportTopIssues')).status).toBe(403);
+  const issues = await send(lead, 'GET', '/supportTopIssues?days=7');
+  expect(issues.status).toBe(200);
+  expect(issues.body.data).toEqual(expect.any(Array));
+});
+
+test('a week is kept with only the tickets and companies still there, and not at all when none is', async ({
+  app,
+  testApp,
+}) => {
+  const { company, newTicket } = await world(testApp);
+  const ticketId = await newTicket();
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  await connection.query.deleteFrom('supportInsights').allowAllRows().execute();
+  const week = (
+    themes: { theme: string; note: string; ticketIds: string[] }[],
+    spikes: { companyId: string; tickets: number; usual: number }[],
+  ) => ({
+    periodStart: new Date('2026-11-16T00:00:00Z'),
+    periodEnd: new Date('2026-11-23T00:00:00Z'),
+    tickets: 5,
+    previousTickets: 3,
+    themes,
+    spikes,
+  });
+  // Read before a demo was removed under it: one theme's tickets and one company are gone by the time it is kept.
+  await writeInsightOutcome(
+    connection,
+    'run-1',
+    week(
+      [
+        { theme: 'Export', note: '', ticketIds: [ticketId, 'gone-1'] },
+        { theme: 'Billing', note: '', ticketIds: ['gone-2', 'gone-3'] },
+      ],
+      [
+        { companyId: company.id, tickets: 3, usual: 0 },
+        { companyId: 'gone-company', tickets: 4, usual: 1 },
+      ],
+    ),
+    new Date(),
+  );
+  // Everything it found is gone: nothing is kept.
+  await writeInsightOutcome(
+    connection,
+    'run-2',
+    week(
+      [{ theme: 'Print', note: '', ticketIds: ['gone-4'] }],
+      [{ companyId: 'gone-company', tickets: 4, usual: 1 }],
+    ),
+    new Date(),
+  );
+  const kept = await connection.query
+    .selectFrom('supportInsights')
+    .selectAll()
+    .execute();
+  expect(kept.map((row) => row.runId)).toEqual(['run-1']);
+  expect(JSON.parse(String(kept[0].themes))).toEqual([
+    { theme: 'Export', note: '', ticketIds: [ticketId] },
+  ]);
+  expect(JSON.parse(String(kept[0].spikes))).toEqual([
+    { companyId: company.id, tickets: 3, usual: 0 },
+  ]);
 });
 
 test('with the agents off a new ticket owes them nothing', async ({
@@ -3892,8 +3959,9 @@ test('each week is summed up for the team, and a company whose tickets jumped ha
       ],
     },
   ]);
+  // The company as a ticket's row shows it: its name, its short name and its logo, none here.
   expect(week.spikes).toContainEqual({
-    company: { id: busy.id, name: busy.name },
+    company: { id: busy.id, name: busy.name, shortName: null, logo: null },
     tickets: 3,
     usual: 0,
   });

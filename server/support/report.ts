@@ -1,7 +1,8 @@
 // The support report: how many tickets came in and were finished, how fast they were first answered and finished,
 // how many kept to their SLA, when in the week they arrive and how each company, tag, channel, priority and owner
 // did. Read from the tickets as they stand, merged ones left out (they go on in the ticket they went into), counted
-// in the reader's time zone. Pure: the route reads the rows and hands them here.
+// in the reader's time zone. Times leave out what a ticket spent paused, waiting on the customer. Pure: the route reads
+// the rows and hands them here.
 
 /** A ticket as the report reads it. */
 export interface ReportTicket {
@@ -12,6 +13,8 @@ export interface ReportTicket {
   readonly priority: string | null;
   readonly source: string | null;
   readonly companyId: string | null;
+  /** The service the customer is entitled to on it: the customer's tier. */
+  readonly serviceId: string | null;
   readonly ownerId: string | null;
   readonly createdAt: Date;
   readonly firstRespondedAt: Date | null;
@@ -19,6 +22,8 @@ export interface ReportTicket {
   readonly slaPolicy: boolean;
   readonly slaBreached: boolean;
   readonly slaDueAt: Date | null;
+  /** Minutes it spent paused, waiting on the customer, over all its pauses. */
+  readonly pausedMinutes: number;
   readonly tagIds: readonly string[];
 }
 
@@ -27,6 +32,7 @@ export type ReportGranularity = (typeof REPORT_GRANULARITIES)[number];
 
 export const REPORT_DIMENSIONS = [
   'company',
+  'service',
   'tag',
   'source',
   'priority',
@@ -49,6 +55,8 @@ export interface ReportBucket {
   readonly start: string;
   readonly created: number;
   readonly done: number;
+  /** Finished tickets opened again by the customer or a colleague. */
+  readonly reopened: number;
   readonly firstResponse: number | null;
   readonly resolution: number | null;
 }
@@ -62,6 +70,8 @@ export interface Report {
   readonly overall: ReportFigures;
   /** Finished over the period, whenever they came in. */
   readonly done: number;
+  /** Times a finished ticket was opened again over the period. */
+  readonly reopened: number;
   readonly series: readonly ReportBucket[];
   /** Tickets that came in, by weekday (0 Monday) and hour, in the reader's time zone. */
   readonly hours: readonly (readonly number[])[];
@@ -113,10 +123,14 @@ function figuresOf(tickets: readonly ReportTicket[]): ReportFigures {
           minutesBetween(ticket.createdAt, ticket.firstRespondedAt) ?? [],
       ),
     ),
+    // Less the time it spent paused, waiting on the customer, which is no time the team took.
     resolution: median(
-      tickets.flatMap(
-        (ticket) => minutesBetween(ticket.createdAt, ticket.completedAt) ?? [],
-      ),
+      tickets.flatMap((ticket) => {
+        const minutes = minutesBetween(ticket.createdAt, ticket.completedAt);
+        return minutes === null
+          ? []
+          : [Math.max(0, minutes - ticket.pausedMinutes)];
+      }),
     ),
     slaMet: withSla.length - breached,
     slaBreached: breached,
@@ -172,6 +186,8 @@ export function buildReport(input: {
   readonly days: number;
   readonly granularity: ReportGranularity;
   readonly timeZone: string;
+  /** When a finished ticket was opened again, each time it was, merged tickets' left out. */
+  readonly reopens?: readonly Date[];
 }): Report {
   const { tickets, now, days, granularity, timeZone } = input;
   const today = localOf(now, timeZone).day;
@@ -182,6 +198,7 @@ export function buildReport(input: {
     return day >= first && day <= today;
   };
   const came = tickets.filter((ticket) => inPeriod(ticket.createdAt));
+  const reopens = (input.reopens ?? []).filter((at) => inPeriod(at));
   const finished = tickets.filter(
     (ticket) => ticket.status === FINISHED && inPeriod(ticket.completedAt),
   );
@@ -201,6 +218,7 @@ export function buildReport(input: {
       start,
       created: cameHere.length,
       done: finished.filter((ticket) => of(ticket.completedAt)).length,
+      reopened: reopens.filter((at) => of(at)).length,
       firstResponse: figures.firstResponse,
       resolution: figures.resolution,
     };
@@ -214,6 +232,7 @@ export function buildReport(input: {
 
   const keysOf: Record<ReportDimension, (ticket: ReportTicket) => string[]> = {
     company: (ticket) => [ticket.companyId ?? ''],
+    service: (ticket) => [ticket.serviceId ?? ''],
     tag: (ticket) => [...ticket.tagIds],
     source: (ticket) => [ticket.source ?? ''],
     priority: (ticket) => [ticket.priority ?? ''],
@@ -256,6 +275,7 @@ export function buildReport(input: {
     open: tickets.filter((ticket) => ticket.status !== FINISHED).length,
     overall: figuresOf(came),
     done: finished.length,
+    reopened: reopens.length,
     series,
     hours,
     breakdowns,

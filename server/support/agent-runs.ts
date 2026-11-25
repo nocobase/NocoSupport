@@ -1778,6 +1778,49 @@ export async function writeInsightOutcome(
   },
   now: Date,
 ): Promise<void> {
+  // Only what is still here when it is kept: the tickets and companies it read may have gone while it ran, as when
+  // a demo dataset is removed then. A theme left with no ticket goes, and a week left with nothing it found, though it
+  // found something, is not kept, as it would count tickets and name companies that are not there.
+  const cited = [
+    ...new Set(insight.themes.flatMap((theme) => theme.ticketIds)),
+  ];
+  const standing = new Set(
+    cited.length
+      ? (
+          await connection.query
+            .selectFrom('tickets')
+            .select('id')
+            .where('id', 'in', cited)
+            .execute()
+        ).map((row) => str(row.id))
+      : [],
+  );
+  const named = insight.spikes.map((spike) => spike.companyId);
+  const present = new Set(
+    named.length
+      ? (
+          await connection.query
+            .selectFrom('companies')
+            .select('id')
+            .where('id', 'in', named)
+            .execute()
+        ).map((row) => str(row.id))
+      : [],
+  );
+  const themes = insight.themes
+    .map((theme) => ({
+      ...theme,
+      ticketIds: theme.ticketIds.filter((id) => standing.has(id)),
+    }))
+    .filter((theme) => theme.ticketIds.length);
+  const spikes = insight.spikes.filter((spike) => present.has(spike.companyId));
+  if (
+    (insight.themes.length || insight.spikes.length) &&
+    !themes.length &&
+    !spikes.length
+  )
+    return;
+  insight = { ...insight, themes, spikes };
   await connection.query
     .insertInto('supportInsights')
     .values({

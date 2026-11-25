@@ -1469,9 +1469,42 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     })
     .execute();
 
+  // A week summed up while the demo was there, citing one of its tickets, and one citing only the real ticket.
+  const demoTicket = await query()
+    .selectFrom('tickets')
+    .select('id')
+    .where('id', '!=', realTicket.body.data.id)
+    .executeTakeFirstOrThrow();
+  const week = (id: string, ticketIds: string[]) => ({
+    id,
+    runId: id,
+    periodStart: new Date('2026-11-09T00:00:00Z'),
+    periodEnd: new Date('2026-11-16T00:00:00Z'),
+    tickets: ticketIds.length,
+    previousTickets: 0,
+    themes: JSON.stringify([{ theme: 'Export', note: '', ticketIds }]),
+    spikes: JSON.stringify([]),
+    createdAt: new Date(),
+  });
+  await query()
+    .insertInto('supportInsights')
+    .values([
+      week('demo-week', [String(demoTicket.id), realTicket.body.data.id]),
+      week('real-week', [realTicket.body.data.id]),
+      // Left by an earlier demo removed before removal took its weeks: it cites nothing still here.
+      week('orphan-week', [randomUUID()]),
+    ])
+    .execute();
+
   const clearing = await send(lead, 'POST', '/demoData/clear', {});
   expect(clearing.status).toBe(202);
   await demo.idle();
+  // The week citing the demo goes with it, and so does the one citing nothing left; the one citing real tickets stays.
+  expect(
+    (await query().selectFrom('supportInsights').select('id').execute()).map(
+      (row) => row.id,
+    ),
+  ).toEqual(['real-week']);
   expect(
     await query().selectFrom('supportApiClients').select('id').execute(),
   ).toEqual([]);

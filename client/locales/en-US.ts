@@ -1671,7 +1671,27 @@ const enUS = {
     title: 'Insights',
     tabs: 'Insights views',
     report: 'Report',
+    issues: 'Top issues',
     themes: 'Themes',
+    // The Top issues tab.
+    issuesTab: {
+      range: 'Period',
+      task: 'Task',
+      group: 'Same-problem group',
+      recent_one: '{{count}} new in the period',
+      recent_other: '{{count}} new in the period',
+      open_one: '{{count}} open',
+      open_other: '{{count}} open',
+      tickets_one: '{{count}} in all',
+      tickets_other: '{{count}} in all',
+      companies_one: '{{count}} company',
+      companies_other: '{{count}} companies',
+      statuses: { todo: 'To do', done: 'Done' },
+      empty: 'No problem reported by several tickets in this period.',
+      emptyNote:
+        'A problem shows here once tickets are linked to one task, or grouped by the look for the same problem.',
+      note: 'The problems behind the tickets of the period: their linked tasks and same-problem groups, most new tickets first.',
+    },
     // The Report tab.
     reportTab: {
       range: 'Period',
@@ -1685,19 +1705,22 @@ const enUS = {
       sla: 'SLA met',
       ofTickets_one: 'Median of {{count}} new ticket',
       ofTickets_other: 'Median of {{count}} new tickets',
-      doneNote_one: '{{count}} finished',
-      doneNote_other: '{{count}} finished',
+      doneNote_one:
+        '{{count}} finished, reopened {{reopened}} times; paused time left out',
+      doneNote_other:
+        '{{count}} finished, reopened {{reopened}} times; paused time left out',
       slaNote: '{{breached}} breached',
       volume: 'Ticket volume',
       volumeNote: {
-        day: 'Tickets created and finished each day',
-        week: 'Tickets created and finished each week',
+        day: 'Tickets created, finished and reopened each day',
+        week: 'Tickets created, finished and reopened each week',
       },
       created: 'Created',
       doneSeries: 'Finished',
+      reopenedSeries: 'Reopened',
       times: 'Response and resolution times',
       timesNote:
-        'Median first response and resolution time of new tickets, in hours',
+        'Median first response and resolution time of new tickets, in hours; resolution leaves out paused time',
       hours: 'When tickets come in',
       hoursNote: 'New tickets by hour of the week; darker is more',
       hourCell: '{{weekday}} {{hour}}:00: {{count}}',
@@ -1715,6 +1738,7 @@ const enUS = {
       breakdownBy: 'Break down by',
       dimensions: {
         company: 'Company',
+        service: 'Service level',
         tag: 'Tag',
         source: 'Channel',
         priority: 'Priority',
@@ -1722,6 +1746,7 @@ const enUS = {
       },
       none: {
         company: 'No company',
+        service: 'No service',
         tag: 'No tag',
         source: 'No channel',
         priority: 'No priority',
@@ -1752,12 +1777,13 @@ const enUS = {
     count_one: '{{count}} ticket ({{previous}} the week before)',
     count_other: '{{count}} tickets ({{previous}} the week before)',
     themes: 'Themes',
-    theme_one: '{{theme}} ({{count}} ticket)',
-    theme_other: '{{theme}} ({{count}} tickets)',
     noThemes: 'This week’s tickets had no theme in common.',
     spikes: 'Customers whose tickets jumped',
     spike: '{{tickets}} this week, about {{usual}} in a usual week',
-    companyGone: 'Deleted company',
+    companyGone: 'This company was deleted',
+    // A theme whose tickets were all deleted after the week was summed up.
+    ticketsGone: 'Its tickets have all been deleted since',
+    noSpikes: 'No company’s tickets jumped.',
     emptyTitle: 'No insights yet',
     empty: 'Once the agent is on, each week of tickets is summed up here.',
   },
@@ -3793,6 +3819,9 @@ const enUS = {
       title: 'Ticket',
       editTitle: 'Edit title',
       readOnly: 'You may not handle tickets, so you can only view this one.',
+      panes: { label: 'Ticket', timeline: 'Timeline', details: 'Details' },
+      summaryMore: 'Show the whole summary',
+      summaryLess: 'Show less of the summary',
     },
     claim: {
       action: 'Claim',

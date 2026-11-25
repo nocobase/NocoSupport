@@ -16,6 +16,7 @@ const ticket = (overrides: Partial<ReportTicket>): ReportTicket => ({
   priority: 'normal',
   source: 'email',
   companyId: 'c1',
+  serviceId: 's1',
   ownerId: 'u1',
   createdAt: at('2026-11-24T02:00:00Z'),
   firstRespondedAt: null,
@@ -23,6 +24,7 @@ const ticket = (overrides: Partial<ReportTicket>): ReportTicket => ({
   slaPolicy: false,
   slaBreached: false,
   slaDueAt: null,
+  pausedMinutes: 0,
   tagIds: [],
   ...overrides,
 });
@@ -139,4 +141,31 @@ test('by week, the buckets start on Mondays and hold the days of the period in t
   });
   for (const bucket of report.series)
     expect(new Date(`${bucket.start}T00:00:00Z`).getUTCDay()).toBe(1);
+});
+
+test('a resolution leaves out the time spent paused, and a reopen is counted on the day it happened', () => {
+  const report = buildReport({
+    now: at('2026-11-25T08:00:00Z'),
+    days: 7,
+    granularity: 'day',
+    timeZone: 'UTC',
+    tickets: [
+      // Six hours from coming in to finished, two of them waiting on the customer.
+      ticket({
+        status: 'done',
+        createdAt: at('2026-11-24T02:00:00Z'),
+        completedAt: at('2026-11-24T08:00:00Z'),
+        pausedMinutes: 120,
+        serviceId: 'enterprise',
+      }),
+    ],
+    reopens: [at('2026-11-25T03:00:00Z'), at('2026-11-01T03:00:00Z')],
+  });
+  expect(report.overall.resolution).toBe(240);
+  // The one before the period is left out.
+  expect(report.reopened).toBe(1);
+  expect(report.series.at(-1)?.reopened).toBe(1);
+  expect(report.breakdowns.service.map((row) => row.key)).toEqual([
+    'enterprise',
+  ]);
 });

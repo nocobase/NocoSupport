@@ -39,7 +39,9 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { useListData } from '#hooks/use-list-data';
 
+import { CompanyLogo } from '../companies/company-logo.js';
 import { LoadError } from '../load-error.js';
+import type { CompanyLogo as CompanyLogoFile } from '../types.js';
 import { useTicketFormat } from '../tickets/format.js';
 
 /** How a set of tickets did, as `GET /supportReport` answers it: times are median minutes, null with none. */
@@ -51,7 +53,14 @@ interface Figures {
   readonly slaBreached: number;
 }
 
-const DIMENSIONS = ['company', 'tag', 'source', 'priority', 'owner'] as const;
+const DIMENSIONS = [
+  'company',
+  'service',
+  'tag',
+  'source',
+  'priority',
+  'owner',
+] as const;
 type Dimension = (typeof DIMENSIONS)[number];
 
 interface Report {
@@ -60,16 +69,27 @@ interface Report {
   readonly open: number;
   readonly overall: Figures;
   readonly done: number;
+  readonly reopened: number;
   readonly series: readonly {
     readonly start: string;
     readonly created: number;
     readonly done: number;
+    readonly reopened: number;
     readonly firstResponse: number | null;
     readonly resolution: number | null;
   }[];
   readonly hours: readonly (readonly number[])[];
   readonly breakdowns: Readonly<
-    Record<Dimension, readonly ({ key: string; label: string } & Figures)[]>
+    Record<
+      Dimension,
+      readonly ({
+        key: string;
+        label: string;
+        /** A company's short name and logo. */
+        shortName?: string | null;
+        logo?: CompanyLogoFile | null;
+      } & Figures)[]
+    >
   >;
   readonly breached: readonly {
     readonly id: string;
@@ -253,6 +273,10 @@ function ReportBody({
       label: t('insights.reportTab.doneSeries'),
       color: 'var(--chart-2)',
     },
+    reopened: {
+      label: t('insights.reportTab.reopenedSeries'),
+      color: 'var(--chart-3)',
+    },
   } satisfies ChartConfig;
   const times = {
     firstResponseHours: {
@@ -281,7 +305,10 @@ function ReportBody({
         <Metric
           title={t('insights.reportTab.resolution')}
           value={duration(report.overall.resolution)}
-          note={t('insights.reportTab.doneNote', { count: report.done })}
+          note={t('insights.reportTab.doneNote', {
+            count: report.done,
+            reopened: report.reopened,
+          })}
         />
         <Metric
           title={t('insights.reportTab.sla')}
@@ -315,6 +342,7 @@ function ReportBody({
               <ChartLegend content={<ChartLegendContent />} />
               <Bar dataKey='created' fill='var(--color-created)' radius={3} />
               <Bar dataKey='done' fill='var(--color-done)' radius={3} />
+              <Bar dataKey='reopened' fill='var(--color-reopened)' radius={3} />
             </BarChart>
           </ChartContainer>
         </ChartCard>
@@ -591,7 +619,23 @@ function Breakdowns({
                     <TableCell
                       className={cn(!row.key && 'text-muted-foreground')}
                     >
-                      {nameOf(row)}
+                      {dimension === 'company' && row.key && row.label ? (
+                        // A company by its mark and its short name; the full name on hover.
+                        <span
+                          className='flex min-w-0 items-center gap-2'
+                          title={row.label}
+                        >
+                          <CompanyLogo
+                            company={{ id: row.key, logo: row.logo ?? null }}
+                            size='sm'
+                          />
+                          <span className='truncate'>
+                            {row.shortName || row.label}
+                          </span>
+                        </span>
+                      ) : (
+                        nameOf(row)
+                      )}
                     </TableCell>
                     <TableCell className='text-right tabular-nums'>
                       {row.tickets}

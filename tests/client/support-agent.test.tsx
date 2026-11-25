@@ -905,13 +905,9 @@ it('shows each week with its themes, linked tickets and the customers whose tick
   }));
   renderSupport(<InsightsThemes />, { api, grants: reader });
 
-  expect(
-    await screen.findByText(
-      insights.theme_other
-        .replace('{{theme}}', 'Export times out')
-        .replace('{{count}}', '2'),
-    ),
-  ).toBeTruthy();
+  // A theme by its name, with how many tickets beside it.
+  const theme = (await screen.findByText('Export times out')).closest('li')!;
+  expect(theme.textContent).toMatch(/^2/u);
   expect(screen.getByText('A help article would answer most.')).toBeTruthy();
   expect(
     screen.getByText(
