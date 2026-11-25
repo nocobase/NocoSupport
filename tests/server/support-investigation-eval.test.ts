@@ -33,12 +33,14 @@ const good = [
 ].join('\n');
 
 test('the investigation judge passes a note that meets the case, through the product parser', () => {
+  expect(judgeInvestigation(answer(good), known)).toEqual([]);
+  // What not to do is in "avoid" alone: a section of it in the note is one too many.
   expect(
     judgeInvestigation(
       answer(`${good}\n### What not to do\n- Do not promise a fix date.`),
       known,
     ),
-  ).toEqual([]);
+  ).toEqual(['5 sections (expected 4)']);
 });
 
 test('it fails an invented ref, a missing section, a forbidden ticket and an empty avoid', () => {
