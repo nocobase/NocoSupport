@@ -403,7 +403,10 @@ function TicketPageContent({
 
   const canDelete = ticket?.can.delete === true;
   // Only a ticket entered by hand has a description of the team's; any other's title is changed in place.
-  const canEdit = ticket?.can.handle === true && ticket.source === 'manual';
+  // A ticket merged into another is worked on there: its title, properties and claim are read only.
+  const merged = Boolean(ticket?.mergedIntoId);
+  const canEdit =
+    ticket?.can.handle === true && ticket.source === 'manual' && !merged;
   // A ticket with mail shows how each reply's mail went beside the reply, and may be merged into another (mail design).
   const hasMail = Boolean(
     ticket &&
@@ -497,13 +500,13 @@ function TicketPageContent({
             <TicketTitleText
               ref={setTitleElement}
               ticket={ticket}
-              editable={ticket.can.handle}
+              editable={ticket.can.handle && !merged}
               editing={editingTitle}
               onEditingChange={setEditingTitle}
               onSaved={onSaved}
               onNotFound={onNotFound}
             />
-            {ticket.can.handle && !editingTitle ? (
+            {ticket.can.handle && !merged && !editingTitle ? (
               <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
             ) : null}
           </span>
@@ -747,11 +750,11 @@ function TicketPageContent({
               ) : (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
                   <p>
-                    {ticket.can.claim
+                    {ticket.can.claim && !merged
                       ? t('tickets.claim.readOnly')
                       : t('tickets.detail.readOnly')}
                   </p>
-                  {ticket.can.claim ? (
+                  {ticket.can.claim && !merged ? (
                     <ClaimButton
                       ticket={ticket}
                       onClaimed={onSaved}
@@ -816,7 +819,8 @@ function TicketPageContent({
             />
             <TicketTasksCard
               ticketId={ticket.id}
-              canHandle={ticket.can.handle}
+              // Merged into another: tasks and approvals are added on that one.
+              canHandle={ticket.can.handle && !merged}
               nested={nested}
               // The ticket's reads (Refresh, polling, a write) move it, and the card reads its tasks again.
               revision={request.revision}
@@ -826,7 +830,8 @@ function TicketPageContent({
             />
             <TicketApprovalsCard
               ticketId={ticket.id}
-              canHandle={ticket.can.handle}
+              // Merged into another: tasks and approvals are added on that one.
+              canHandle={ticket.can.handle && !merged}
               nested={nested}
               revision={request.revision}
               focusApprovalId={focusApprovalId}

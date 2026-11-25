@@ -555,8 +555,22 @@ export function activitySentences(
         }),
       ];
     }
-    case 'merged':
-      return [t('mail.mergeActivity', { actor })];
+    case 'merged': {
+      // The other ticket by number, where it was recorded: the one this went into, or the one that came into this.
+      // Which side this is reads from the change: the source's names the other ticket, the target's itself as source.
+      const merge = change('mergedIntoId');
+      const number = change('otherNumber')?.to;
+      if (typeof number !== 'number')
+        return [t('mail.mergeActivity', { actor })];
+      return [
+        t(
+          merge?.from === merge?.to
+            ? 'mail.mergedFromActivity'
+            : 'mail.mergedIntoActivity',
+          { actor, number },
+        ),
+      ];
+    }
     default:
       return [t('tickets.activity.fallback', { actor })];
   }

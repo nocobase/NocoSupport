@@ -660,10 +660,11 @@ async function keepParticipants(
     return;
   const ticket = await connection.query
     .selectFrom('tickets')
-    .select('ownerId')
+    .select(['ownerId', 'mergedIntoId'])
     .where('id', '=', entry.ticketId)
     .executeTakeFirst();
-  if (!ticket || ticket.ownerId === actorId) return;
+  // A ticket merged into another is worked on there: merging it, and what closes it, makes nobody take part in it.
+  if (!ticket || ticket.mergedIntoId || ticket.ownerId === actorId) return;
   // A channel's service account writes what came through it: it is no colleague.
   if (await isServiceAccount(connection, actorId)) return;
   const already = await connection.query
@@ -682,6 +683,51 @@ async function keepParticipants(
       createdAt: entry.at,
     })
     .execute();
+}
+
+/**
+ * A ticket merged into another is worked on there: nothing of it changes any more, its status, owner, priority,
+ * tags, participants, tasks or approvals. Only a note may still be written on it.
+ */
+export const ticketMerged = (): ApiError =>
+  new ApiError({
+    status: 'FAILED_PRECONDITION',
+    domain: 'support',
+    reason: 'TICKET_MERGED',
+    message: 'This ticket was merged into another: change that one instead.',
+  });
+
+/**
+ * The number of the ticket each of these was merged into, by the merged ticket's id: a picker offers such a ticket and
+ * says where it went, and it cannot be chosen. Tickets not merged are left out.
+ */
+export async function mergedIntoNumbers(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+): Promise<Map<string, number>> {
+  const targets = [
+    ...new Set(
+      rows.flatMap((row) => (row.mergedIntoId ? [str(row.mergedIntoId)] : [])),
+    ),
+  ];
+  if (!targets.length) return new Map();
+  const numbers = new Map(
+    (
+      await connection.query
+        .selectFrom('tickets')
+        .select(['id', 'number'])
+        .where('id', 'in', targets)
+        .execute()
+    ).map((row) => [str(row.id), Number(row.number)]),
+  );
+  return new Map(
+    rows.flatMap((row) => {
+      const number = row.mergedIntoId
+        ? numbers.get(str(row.mergedIntoId))
+        : undefined;
+      return number === undefined ? [] : [[str(row.id), number] as const];
+    }),
+  );
 }
 
 export async function appendEntry(

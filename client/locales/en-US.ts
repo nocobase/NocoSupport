@@ -2398,6 +2398,9 @@ const enUS = {
     retryWaiting: 'Retried; the mail still needs a person',
     retryUnchanged: 'Retry did not succeed; the mail is still waiting',
     mergedHint: 'This ticket was merged. Reply on the destination ticket.',
+    // Around the number of the ticket it went into, which is a link.
+    mergedIntoBefore: 'This ticket was merged into ',
+    mergedIntoAfter: '. Reply there.',
     openTarget: 'Open destination ticket',
     rejected: 'Not accepted for: {{addresses}}',
     refreshUnavailable:
@@ -2425,11 +2428,14 @@ const enUS = {
     },
     merge: 'Merge ticket',
     mergeHint:
-      'Move this conversation, attachments and followers to another ticket for the same company and contact. This ticket will close and point to the destination.',
+      'Move this ticket’s messages, attachments, tags, participants and Cc to another ticket of the same contact. This ticket closes and links to that one.',
     merged: 'Ticket merged',
     target: 'Destination ticket',
     chooseTarget: 'Search tickets by title or number',
     mergeActivity: '{{actor}} merged this conversation with another ticket.',
+    mergedIntoActivity:
+      '{{actor}} merged this ticket into #{{number}}, closing it',
+    mergedFromActivity: '{{actor}} merged #{{number}} into this ticket',
     failed:
       'Could not complete this action. Check the current state and try again.',
     reasons: {
@@ -3601,6 +3607,7 @@ const enUS = {
     },
     sourceHint: 'Channel: {{name}}',
     copyLink: 'Copy ticket link',
+    mergedInto: 'Merged into {{number}}',
     linkCopied: 'Ticket link copied',
     impact: {
       self: 'Only me',

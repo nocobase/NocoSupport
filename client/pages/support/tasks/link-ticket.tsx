@@ -100,6 +100,7 @@ export default function LinkTicketPage(): ReactElement {
           .filter(Boolean)
           .join(' · '),
         trailing: ticketOption(row, format).trailing,
+        disabled: ticketOption(row, format).disabled,
       })}
       onLinkMany={link}
     />

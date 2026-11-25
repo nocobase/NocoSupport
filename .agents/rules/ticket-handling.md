@@ -9,5 +9,8 @@ A ticket's participants are who worked on it besides its owner, kept by `keepPar
 - A person's timeline entry on a ticket they do not own adds them as a participant, once. Entries that only say who owns or takes part in it (`assigned`, `ownerChanged`, `participantsChanged`) and the ticket's creation (`created`, whose colleague the ticket names already) are no work on it.
 - An entry whose `changes` set `ownerId` takes the new owner out of the participants: an owner is the owner only.
 - People may still be added or removed by hand through the ticket's `participantIds`.
+- A ticket merged into another (`mergedIntoId`) gains no participants: merging it, and the closing the merge makes, are work on the ticket it went into.
+
+A merged ticket is read only. The update, claim and status routes, linking a task and starting or moving an approval to it answer `TICKET_MERGED` (`ticketMerged` in `server/support/tickets.ts`); only a note may still be written on it. The ticket pickers of tasks and approvals still offer it, with `mergedIntoNumber`, shown as merged and not to be chosen.
 
 So any write that is work on a ticket goes through `appendEntry` with the person as `actorType: 'person'`, or it does not count.

@@ -57,6 +57,8 @@ export interface RecordLifecycleRoutes {
   fireActions?: readonly string[];
   /** Whether the caller may change this record's status at all; `handle` reaching it by default. */
   canFire?: (c: Context<SupportEnv>, id: string) => Promise<boolean>;
+  /** Why the record's status cannot change at all now, whoever asks, such as a ticket merged into another. */
+  refuseFire?: (id: string) => Promise<ApiError | null>;
   /** Whether the caller may fire this transition, once the request is valid; anything `canFire` admits by default. */
   mayFire?: (
     c: Context<SupportEnv>,
@@ -263,6 +265,8 @@ export function recordLifecycleRoutes(
         !(await config.mayFire(c, recordId, body.transition))
       )
         throw config.handleDenied();
+      const refusal = await config.refuseFire?.(recordId);
+      if (refusal) throw refusal;
       try {
         const result = await runtime().fire(
           lifecycle,

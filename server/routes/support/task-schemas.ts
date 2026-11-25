@@ -335,4 +335,8 @@ export const TicketOption = TicketRef.extend({
   status: z.enum(TICKET_STATES),
   substatus: SubstatusRef.nullable(),
   company: Named.nullable(),
+  mergedIntoNumber: z.number().int().nullable().meta({
+    description:
+      'The number of the ticket this one was merged into; such a ticket is offered but cannot be chosen.',
+  }),
 }).meta({ ref: 'SupportTaskTicketOption' });

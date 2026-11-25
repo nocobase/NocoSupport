@@ -22,6 +22,7 @@ export interface TicketMailState {
   readonly acknowledgements: readonly Delivery[];
   readonly followers: number;
   readonly mergedIntoId: string | null;
+  readonly mergedIntoNumber: number | null;
   /** The customer messages shown cut short, by entry, with their mail's whole text. */
   readonly cutBodies: ReadonlyMap<string, FullBody>;
   /** The customer messages made from mail whose body could not be downloaded, by entry. */
@@ -103,6 +104,7 @@ export function useTicketMailState(
     acknowledgements,
     followers: data.followers.length,
     mergedIntoId: data.mergedIntoId,
+    mergedIntoNumber: data.mergedIntoNumber ?? null,
     cutBodies: new Map(
       (data.cutBodies ?? []).map(({ entryId, ...body }) => [entryId, body]),
     ),

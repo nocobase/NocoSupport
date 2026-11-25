@@ -2370,6 +2370,95 @@ test('merging moves messages and routes later mail to the target, while preservi
     status: 'done',
     mergedIntoId: targetId,
   });
+  const numberOf = async (id: string) =>
+    Number((await w.rows('tickets', { id }))[0]!.number);
+  // Nothing of the merged ticket changes any more, and merging it made nobody take part in it.
+  const [merged] = await w.rows('tickets', { id: sourceId });
+  const refused = async (response: { status: number; body: unknown }) => {
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(response.body)).toContain('TICKET_MERGED');
+  };
+  await refused(
+    await send(w.admin, 'PATCH', `/tickets/${sourceId}`, {
+      version: Number(merged!.lifecycleVersion),
+      priority: 'urgent',
+    }),
+  );
+  await refused(
+    await send(w.admin, 'POST', `/lifecycles/tickets/${sourceId}/fire`, {
+      transition: 'reopen',
+      requestId: key(),
+    }),
+  );
+  await refused(
+    await send(w.admin, 'POST', `/tickets/${sourceId}/claim`, {
+      version: Number(merged!.lifecycleVersion),
+    }),
+  );
+  expect(
+    await w.rows('ticketParticipants', { ticketId: sourceId }),
+  ).toHaveLength(0);
+  // No task or approval goes on it: pickers offer it as merged, and linking is refused.
+  const options = (
+    await send(
+      w.admin,
+      'GET',
+      `/taskTicketOptions?q=${await numberOf(sourceId)}`,
+    )
+  ).body.data as { id: string; mergedIntoNumber: number | null }[];
+  expect(options.find((one) => one.id === sourceId)?.mergedIntoNumber).toBe(
+    await numberOf(targetId),
+  );
+  // The person who merged it, as the merge's own entry names them.
+  const [mergeEntry] = await w.rows('ticketEntries', {
+    ticketId: sourceId,
+    action: 'merged',
+  });
+  const created = await send(w.admin, 'POST', '/tasks', {
+    title: 'Look into it',
+    ownerId: String(mergeEntry!.actorId),
+  });
+  expect(created.status).toBe(201);
+  await refused(
+    await send(
+      w.admin,
+      'PUT',
+      `/tickets/${sourceId}/tasks/${String(created.body.data.id)}`,
+    ),
+  );
+  // Closed straight away, never by way of Resolved: it went on in the target.
+  const [closedStatus] = await w.rows('ticketSubstatuses', { key: 'closed' });
+  expect((await w.rows('tickets', { id: sourceId }))[0]!.substatusId).toBe(
+    closedStatus!.id,
+  );
+  const [closing] = await w.rows('ticketEntries', {
+    ticketId: sourceId,
+    action: 'statusChanged',
+  });
+  expect(closing!.changes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ field: 'substatusId', to: closedStatus!.id }),
+    ]),
+  );
+  // Each side's timeline names the other ticket by number, and the source's notice the target's.
+  for (const [ticketId, other] of [
+    [sourceId, targetId],
+    [targetId, sourceId],
+  ]) {
+    const [entry] = await w.rows('ticketEntries', {
+      ticketId,
+      action: 'merged',
+    });
+    expect(entry!.changes).toEqual(
+      expect.arrayContaining([
+        { field: 'otherNumber', from: null, to: await numberOf(other!) },
+      ]),
+    );
+  }
+  expect(
+    (await send(w.admin, 'GET', `/tickets/${sourceId}/mail`)).body.data
+      .mergedIntoNumber,
+  ).toBe(await numberOf(targetId));
   expect(
     await w.rows('ticketEntries', {
       ticketId: targetId,

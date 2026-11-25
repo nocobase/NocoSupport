@@ -57,6 +57,8 @@ export interface CodedOption extends Named {
   readonly lead?: ReactNode;
   /** What qualifies it at the row's end in the list, such as a status. */
   readonly trailing?: ReactNode;
+  /** Shown but not to be chosen, with its `trailing` saying why, such as a ticket merged into another. */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -304,7 +306,12 @@ export function RemotePicker({
         </ComboboxEmpty>
         <ComboboxList>
           {(item: Named) => (
-            <ComboboxItem key={item.id} value={item} className={ITEM_ROOM}>
+            <ComboboxItem
+              key={item.id}
+              value={item}
+              disabled={(item as CodedOption).disabled}
+              className={ITEM_ROOM}
+            >
               {mark?.(item)}
               {item.name}
               {(item as CodedOption).trailing}
@@ -360,6 +367,7 @@ export function RemoteMultiPicker({
       key={option.id}
       value={option}
       title={optionLabel(option)}
+      disabled={option.disabled}
       className={ITEM_ROOM}
     >
       <OptionText item={option} />

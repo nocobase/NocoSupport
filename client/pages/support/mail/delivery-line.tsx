@@ -209,14 +209,30 @@ export function TicketMailNotice(): ReactElement | null {
     <>
       {mail.mergedIntoId ? (
         <p className='rounded-md bg-muted px-3 py-2 text-sm'>
-          {t('mail.mergedHint')}
-          <SentenceGap />
-          <Link
-            className='text-primary hover:text-primary/80'
-            to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
-          >
-            {t('mail.openTarget')}
-          </Link>
+          {/* The ticket it went into by number, the number being the way there; an older server says no number. */}
+          {mail.mergedIntoNumber === null ? (
+            <>
+              {t('mail.mergedHint')}
+              <SentenceGap />
+              <Link
+                className='text-primary hover:text-primary/80'
+                to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
+              >
+                {t('mail.openTarget')}
+              </Link>
+            </>
+          ) : (
+            <>
+              {t('mail.mergedIntoBefore')}
+              <Link
+                className='text-primary hover:text-primary/80'
+                to={`/tickets/everything/${encodeURIComponent(mail.mergedIntoId)}`}
+              >
+                #{mail.mergedIntoNumber}
+              </Link>
+              {t('mail.mergedIntoAfter')}
+            </>
+          )}
         </p>
       ) : null}
       <MailFailure error={mail.error} />

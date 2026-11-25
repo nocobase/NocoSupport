@@ -96,7 +96,8 @@ function changesAnything(entry: Entry): boolean {
  * as adding both, and a status moved three times as each status in turn. Nothing else may come between them, and the
  * run lasts at most ten minutes from its first change: one made later starts a new line. Tags or participants that come back to where they began stay apart.
  */
-export function mergeFieldChanges(entries: readonly Entry[]): MergedEntry[] {
+export function mergeFieldChanges(given: readonly Entry[]): MergedEntry[] {
+  const entries = foldMergeClosing(given);
   const result: MergedEntry[] = [];
   let run: Entry[] = [];
   const flush = () => {
@@ -128,6 +129,29 @@ export function mergeFieldChanges(entries: readonly Entry[]): MergedEntry[] {
   }
   flush();
   return result.flatMap(splitAddedAndRemoved);
+}
+
+/**
+ * Merging a ticket into another closes it, which the lifecycle records as a change of status just before the merge's
+ * own line. Read on its own it looks like someone closed the ticket by hand: it is left out, the merge's line saying
+ * the ticket was closed. Only the change by the same person a moment before; a status changed by hand earlier stays.
+ */
+function foldMergeClosing(entries: readonly Entry[]): Entry[] {
+  const result: Entry[] = [];
+  for (const entry of entries) {
+    const previous = result[result.length - 1];
+    if (
+      entry.action === 'merged' &&
+      previous &&
+      (previous.action === 'statusChanged' ||
+        previous.action === 'substatusChanged') &&
+      previous.actorId === entry.actorId &&
+      Math.abs(Date.parse(entry.at) - Date.parse(previous.at)) <= 5_000
+    )
+      result.pop();
+    result.push(entry);
+  }
+  return result;
 }
 
 /**

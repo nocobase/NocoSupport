@@ -1,3 +1,4 @@
+import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { useTicketFormat } from '../tickets/format.js';
@@ -19,6 +20,20 @@ export function TicketOptionStatus({
         className='size-3.5'
       />
       {format.substatusName(substatus)}
+    </span>
+  );
+}
+
+/** Where a ticket merged into another went, at the end of its row in a picker, in place of its status. */
+export function TicketOptionMerged({
+  number,
+}: {
+  readonly number: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <span className='ml-auto shrink-0 pl-2 text-xs font-normal text-muted-foreground'>
+      {t('tickets.mergedInto', { number })}
     </span>
   );
 }

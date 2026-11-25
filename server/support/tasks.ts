@@ -31,6 +31,7 @@ import {
   appendEntry,
   byIds,
   substatusesById,
+  ticketMerged,
   userNames,
   type Named,
   type SubstatusView,
@@ -271,6 +272,8 @@ export async function linkTask(
 ): Promise<boolean> {
   const ticketId = str(ticket.id);
   const taskId = str(task.id);
+  // A ticket merged into another is worked on there: a task is linked to that one.
+  if (ticket.mergedIntoId) throw ticketMerged();
   const existing = await connection.query
     .selectFrom('ticketTaskLinks')
     .select('id')

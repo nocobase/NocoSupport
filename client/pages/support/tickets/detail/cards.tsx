@@ -121,8 +121,10 @@ export function PropertiesCard({
     onNotFound,
     fieldMessage,
   });
-  const handle = ticket.can.handle && !denied;
-  const assign = ticket.can.assign && !denied;
+  // A ticket merged into another is read only: it is worked on there (the server refuses too, `TICKET_MERGED`).
+  const merged = Boolean(ticket.mergedIntoId);
+  const handle = ticket.can.handle && !denied && !merged;
+  const assign = ticket.can.assign && !denied && !merged;
   const ownerOptions = useAssigneeOptions(assign, ticket.owner);
   // The owner is on the ticket already: not offered, nor listed, as a participant too.
   const people = usePeopleOptions(handle, ticket.participants)
@@ -257,7 +259,7 @@ export function PropertiesCard({
           disabled={!assign}
           onChange={(value) => void save('ownerId', value)}
         />
-        {ticket.can.claim ? (
+        {ticket.can.claim && !merged ? (
           // At the row's end under the pointer, left of the pencil when the owner can be changed, as a row's other
           // actions are; not a line of its own under the value. Always shown where nothing hovers.
           <span
@@ -426,7 +428,8 @@ export function CustomerCard({
     onNotFound,
     fieldMessage,
   });
-  const handle = ticket.can.handle && !denied;
+  // Merged into another, its customer stays as it was: the merge required the same company and contact.
+  const handle = ticket.can.handle && !denied && !ticket.mergedIntoId;
 
   // The services this ticket can use: the company's active ones and the default (loaded while it may be changed).
   const [reloadCount, setReloadCount] = useState(0);

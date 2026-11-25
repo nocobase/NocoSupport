@@ -1725,6 +1725,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               deliveries: z.array(DeliveryView),
               followers: z.array(z.object({ id: Id, contactId: Id })),
               mergedIntoId: Id.nullable(),
+              // The ticket it was merged into by number, for the notice over its timeline to name.
+              mergedIntoNumber: z.number().nullable().optional(),
               // The messages shown cut short: their mail's whole length, and where its whole text is read.
               cutBodies: z.array(
                 z.object({ entryId: Id, length: z.number(), url: z.string() }),
@@ -1770,6 +1772,14 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const ticket = await root()
           .repository('tickets')
           .findOne({ filter: { id: ticketId } });
+        const mergedInto = ticket?.mergedIntoId
+          ? await root()
+              .repository('tickets')
+              .findOne({
+                filter: { id: str(ticket.mergedIntoId) },
+                select: (s) => s.fields('number'),
+              })
+          : null;
         const cut = await root()
           .repository('supportMailMessages')
           .findMany({
@@ -1810,6 +1820,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             })),
             followers,
             mergedIntoId: ticket?.mergedIntoId ?? null,
+            mergedIntoNumber:
+              mergedInto?.number === undefined || mergedInto.number === null
+                ? null
+                : Number(mergedInto.number),
             cutBodies: cut
               .filter((r) => r.entryId)
               .map((r) => ({

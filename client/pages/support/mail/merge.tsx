@@ -22,6 +22,8 @@ export default function MergeTicketPage() {
   return (
     <RouteDialog
       title={t('mail.merge')}
+      // Under the title, as a dialog's description, not the form's first line, which stood apart from the title.
+      description={t('mail.mergeHint')}
       className='sm:max-w-lg'
       beforeClose={() => !busyRef.current}
     >
@@ -90,7 +92,6 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
         void submit();
       }}
     >
-      <p className='text-sm text-muted-foreground'>{t('mail.mergeHint')}</p>
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void submit(input)}

@@ -137,3 +137,37 @@ describe('a run of changes to one field', () => {
     expect(mergeFieldChanges(rule)).toHaveLength(2);
   });
 });
+
+describe('merging a ticket into another', () => {
+  const closing = (minute: number, over: Partial<Entry> = {}) =>
+    change(
+      'statusChanged',
+      minute,
+      [
+        { field: 'status', from: 'open', to: 'done' },
+        { field: 'substatusId', from: 's-open', to: 's-closed' },
+      ],
+      over,
+    );
+  const merged = (minute: number) =>
+    change('merged', minute, [
+      { field: 'mergedIntoId', from: 't-1', to: 't-2' },
+      { field: 'otherNumber', from: null, to: 58 },
+    ]);
+
+  it('leaves out the closing the merge made, which its own line says', () => {
+    const shown = mergeFieldChanges([note(0), closing(5), merged(5)]);
+    expect(shown.map((entry) => entry.action)).toEqual(['created', 'merged']);
+  });
+
+  it('keeps a status a person changed earlier, or someone else changed', () => {
+    expect(
+      mergeFieldChanges([closing(1), merged(5)]).map((entry) => entry.action),
+    ).toEqual(['statusChanged', 'merged']);
+    expect(
+      mergeFieldChanges([closing(5, { actorId: 'u-2' }), merged(5)]).map(
+        (entry) => entry.action,
+      ),
+    ).toEqual(['statusChanged', 'merged']);
+  });
+});

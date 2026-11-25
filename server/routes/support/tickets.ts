@@ -63,6 +63,7 @@ import {
   handleDenied,
   lifecycleApiError,
   reachesTicket,
+  ticketMerged,
   ticketNotFound,
   ticketPolicy,
 } from './ticket-access.js';
@@ -886,6 +887,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       const authz = c.get('authz');
       // Whether the ticket exists is judged by `view`; what may change, by `handle` and `assign` on it.
       const current = await visibleTicket(c, database, ticketId);
+      if (current.mergedIntoId) throw ticketMerged();
       const handles =
         input.title !== undefined ||
         input.description !== undefined ||
@@ -1184,7 +1186,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       const { version } = c.req.valid('json');
       const me = userIdOf(c);
       const authz = c.get('authz');
-      await visibleTicket(c, database, ticketId);
+      if ((await visibleTicket(c, database, ticketId)).mergedIntoId)
+        throw ticketMerged();
       const claimed = await database.transaction(async (connection) => {
         const row = await connection
           .repository('tickets')

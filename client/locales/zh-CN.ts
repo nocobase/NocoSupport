@@ -2263,6 +2263,9 @@ const zhCN: AppResource = {
     retryWaiting: '已重试，邮件仍需人工处理',
     retryUnchanged: '重试未成功，邮件仍在待处理',
     mergedHint: '此工单已被合并，请在目标工单中回复。',
+    // Around the number of the ticket it went into, which is a link.
+    mergedIntoBefore: '此工单已合并到 ',
+    mergedIntoAfter: '，请在那张工单中回复。',
     openTarget: '打开目标工单',
     rejected: '以下收件人未被接受：{{addresses}}',
     refreshUnavailable:
@@ -2290,11 +2293,13 @@ const zhCN: AppResource = {
     },
     merge: '合并工单',
     mergeHint:
-      '将消息、附件和关注人移入同公司同联系人的另一工单。当前工单会关闭并保留目标链接。',
+      '把这张工单的消息、附件、标签、参与人和抄送移到同一联系人的另一张工单。这张工单会关闭，并留下指向那张工单的链接。',
     merged: '工单已合并',
     target: '目标工单',
     chooseTarget: '搜索工单标题或编号',
     mergeActivity: '{{actor}} 合并了此工单的会话。',
+    mergedIntoActivity: '{{actor}} 把此工单合并到 #{{number}}，此工单已关闭',
+    mergedFromActivity: '{{actor}} 把 #{{number}} 合并到此工单',
     failed: '操作未完成，请确认当前状态后重试。',
     reasons: {
       MAIL_SERVER_IN_USE: '有邮箱正通过这个服务器连接，请先移除该连接。',
@@ -3367,6 +3372,7 @@ const zhCN: AppResource = {
     },
     sourceHint: '渠道：{{name}}',
     copyLink: '复制工单链接',
+    mergedInto: '已合并到 {{number}}',
     linkCopied: '已复制工单链接',
     impact: {
       self: '只影响我',

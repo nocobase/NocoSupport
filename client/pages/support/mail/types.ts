@@ -132,6 +132,8 @@ export interface TicketMail {
   deliveries: Delivery[];
   followers: { id: string; contactId: string }[];
   mergedIntoId: string | null;
+  /** The number of the ticket it was merged into; absent from an older server. */
+  mergedIntoNumber?: number | null;
   /** The ticket's messages shown cut short, and their mail's whole text. */
   cutBodies: (FullBody & { entryId: string })[];
   /** The customer messages made from mail whose body could not be downloaded. */

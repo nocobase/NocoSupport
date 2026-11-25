@@ -2222,15 +2222,18 @@ export class SupportMailService {
       filter: { ownerType: 'ticket', ownerId: sourceId },
       values: { ownerId: targetId },
     });
+    const closed = await connection
+      .repository('ticketSubstatuses')
+      .findOne({ filter: { key: 'closed', status: 'done' } });
+    // Closed straight away, not by way of the default Resolved: it was not resolved here, it went on in the target.
+    // The timeline shows this change as part of the merge's line (`foldMergeClosing`), not as a change of its own.
     if (source.status !== 'done')
       await this.runtime().fire(TICKET_LIFECYCLE, sourceId, 'complete', {
         actor: { id: actorId },
         requestId: `merge:${sourceId}`,
+        ...(closed ? { input: { substatusId: str(closed.id) } } : {}),
         transaction: connection,
       });
-    const closed = await connection
-      .repository('ticketSubstatuses')
-      .findOne({ filter: { key: 'closed', status: 'done' } });
     await connection.repository('tickets').updateOne({
       filter: { id: sourceId },
       values: {
@@ -2241,10 +2244,11 @@ export class SupportMailService {
     const now = new Date();
     // It goes on in the target: it no longer reports a problem with other tickets on its own.
     await leaveGroups(connection, sourceId, now, actorId);
-    for (const [ticketId, other] of [
-      [sourceId, targetId],
-      [targetId, sourceId],
-    ])
+    // Each side says the other by number: the source the ticket it went into, the target the ticket that came in.
+    for (const [ticketId, other, otherNumber] of [
+      [sourceId, targetId, target.number],
+      [targetId, sourceId, source.number],
+    ] as const)
       await appendEntry(connection, {
         ticketId,
         at: now,
@@ -2252,7 +2256,10 @@ export class SupportMailService {
         actorType: 'person',
         actorId,
         action: 'merged',
-        changes: [{ field: 'mergedIntoId', from: sourceId, to: other }],
+        changes: [
+          { field: 'mergedIntoId', from: sourceId, to: other },
+          { field: 'otherNumber', from: null, to: Number(otherNumber) },
+        ],
       });
     return { sourceId, targetId };
   }

@@ -30,7 +30,12 @@ import {
   type TaskDetailView,
 } from '../../support/tasks.js';
 import { toDate } from '../../support/ticket-rows.js';
-import { activeUsers, byIds, substatusesById } from '../../support/tickets.js';
+import {
+  activeUsers,
+  byIds,
+  mergedIntoNumbers,
+  substatusesById,
+} from '../../support/tickets.js';
 import { recordLifecycleRoutes } from './lifecycle-routes.js';
 import {
   allOf,
@@ -114,13 +119,9 @@ const ExternalAssigneeSchema = z
         'What the platform takes as the assignee: a GitHub login, a Linear user id, a Jira account id, a NocoBase Studio user id.',
     }),
     name: z.string(),
-    detail: z
-      .string()
-      .nullable()
-      .optional()
-      .meta({
-        description: 'What tells two of one name apart, such as an email.',
-      }),
+    detail: z.string().nullable().optional().meta({
+      description: 'What tells two of one name apart, such as an email.',
+    }),
   })
   .meta({ id: 'TaskExternalAssignee' });
 const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
@@ -1285,7 +1286,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           sort: (s) => [s.field('updatedAt').desc(), s.field('id').asc()],
           limit,
         });
-      const [companies, substatuses] = await Promise.all([
+      const [companies, substatuses, merged] = await Promise.all([
         byIds(
           database.connection(),
           'companies',
@@ -1296,6 +1297,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           database.connection(),
           rows.map((row) => row.substatusId),
         ),
+        mergedIntoNumbers(database.connection(), rows),
       ]);
       return c.json({
         data: rows.map((row) => {
@@ -1309,6 +1311,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             company: company
               ? { id: str(company.id), name: str(company.name) }
               : null,
+            mergedIntoNumber: merged.get(str(row.id)) ?? null,
           };
         }),
       });

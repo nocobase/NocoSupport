@@ -54,6 +54,8 @@ export function denied(reason: string, message: string): ApiError {
   });
 }
 
+export { ticketMerged } from '../../support/tickets.js';
+
 export const handleDenied = (): ApiError =>
   denied('TICKET_HANDLE_DENIED', 'Handling this ticket is not allowed.');
 

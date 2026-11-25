@@ -335,6 +335,10 @@ export const ApprovalTicketOption = z
     substatus: SubstatusRef.nullable(),
     owner: Named.nullable(),
     company: Named.nullable(),
+    mergedIntoNumber: z.number().int().nullable().meta({
+      description:
+        'The number of the ticket this one was merged into; such a ticket is offered but cannot be chosen.',
+    }),
   })
   .meta({ ref: 'SupportApprovalTicketOption' });
 

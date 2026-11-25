@@ -42,6 +42,7 @@ import {
 import {
   activeUsers,
   byIds,
+  mergedIntoNumbers,
   substatusesById,
   userNames,
 } from '../../support/tickets.js';
@@ -94,6 +95,7 @@ import {
   handleDenied,
   lifecycleApiError,
   reachesTicket,
+  ticketMerged,
   ticketNotFound,
   ticketPolicy,
 } from './ticket-access.js';
@@ -467,6 +469,17 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     },
   );
 
+  // A ticket merged into another is worked on there: no approval is started on it or moved to it.
+  const refuseMergedTicket = async (ticketId: string): Promise<void> => {
+    const ticket = await root()
+      .repository('tickets')
+      .findOne({
+        filter: { id: ticketId },
+        select: (s) => s.fields('mergedIntoId'),
+      });
+    if (ticket?.mergedIntoId) throw ticketMerged();
+  };
+
   routes.get(
     '/approvalTicketOptions',
     authenticate,
@@ -507,7 +520,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           limit,
         });
       // Each with its status, as a new task's ticket options are.
-      const [companies, substatuses] = await Promise.all([
+      const [companies, substatuses, merged] = await Promise.all([
         byIds(
           root(),
           'companies',
@@ -518,6 +531,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           root(),
           rows.map((row) => row.substatusId),
         ),
+        mergedIntoNumbers(root(), rows),
       ]);
       const owners = await userNames(
         root(),
@@ -535,6 +549,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             company: company
               ? { id: str(company.id), name: str(company.name) }
               : null,
+            mergedIntoNumber: merged.get(str(row.id)) ?? null,
           };
         }),
       });
@@ -584,6 +599,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         );
       if (!(await reachesTicket(database, authz, 'handle', input.ticketId)))
         throw handleDenied();
+      await refuseMergedTicket(input.ticketId);
       await checkItem(root(), input.itemId);
       if (input.approverId) await checkApprover(root(), input.approverId, me);
       let result;
@@ -780,6 +796,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           );
         if (!(await reachesTicket(database, authz, 'handle', input.ticketId)))
           throw handleDenied();
+        await refuseMergedTicket(input.ticketId);
       }
       const stale = async () => {
         const row = await database
