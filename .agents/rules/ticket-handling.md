@@ -11,6 +11,8 @@ A ticket's participants are who worked on it besides its owner, kept by `keepPar
 - People may still be added or removed by hand through the ticket's `participantIds`.
 - A ticket merged into another (`mergedIntoId`) gains no participants: merging it, and the closing the merge makes, are work on the ticket it went into.
 
+Merging leaves the source's conversation where it was written: its messages, notes, files, tags, participants and what its agents wrote stay on it, and it is read there (`SupportMailService.merge`). The target gets a copy of the source's mail threads and Cc, so later mail on the source is taken to the target (`target`, which follows `mergedIntoId`) and the target can answer by mail; a chat thread follows `mergedIntoId` the same way. Such a message says where it was written (`changes` `repliedOnNumber`, shown as "Replied on #107"). The target's agents read the customer's words on tickets merged into it (`mergedInMessages` in `server/providers/support-agents/summary.ts`), a mail ticket's first mail once. A customer message on a merged ticket from the portal or the API is refused (`recordCustomerMessage`), and the portal says which ticket it went into (`mergedInto`).
+
 A merged ticket is read only. The update, claim and status routes, linking a task and starting or moving an approval to it answer `TICKET_MERGED` (`ticketMerged` in `server/support/tickets.ts`); only a note may still be written on it. The ticket pickers of tasks and approvals still offer it, with `mergedIntoNumber`, shown as merged and not to be chosen.
 
 So any write that is work on a ticket goes through `appendEntry` with the person as `actorType: 'person'`, or it does not count.

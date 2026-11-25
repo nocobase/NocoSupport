@@ -37,6 +37,82 @@ const SETTLED = [
 const MOST_TASK_NOTES = 3;
 const TASK_CHARACTERS = 1500;
 
+/**
+ * What the customer wrote on the tickets merged into this one, as their own messages: their opening words (a form's,
+ * the portal's, kept as the ticket's description, said where the ticket was created) and every message after. A merged
+ * ticket keeps its conversation where it was written, so this is how the ticket it went into is read whole; its team's
+ * notes and replies, and what its agents wrote, stay with it.
+ */
+async function mergedInMessages(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<ConversationEntry[]> {
+  const merged = await connection.query
+    .selectFrom('tickets')
+    .select(['id', 'description'])
+    .where('mergedIntoId', '=', ticketId)
+    .execute();
+  if (!merged.length) return [];
+  const rows = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['id', 'ticketId', 'type', 'content', 'action', 'changes'])
+    .where(
+      'ticketId',
+      'in',
+      merged.map((row) => String(row.id)),
+    )
+    .where('deletedAt', 'is', null)
+    .where((where) =>
+      where.or([
+        where('type', '=', 'customerMessage'),
+        where.and([
+          where('type', '=', 'activity'),
+          where('action', '=', 'created'),
+        ]),
+      ]),
+    )
+    .execute();
+  const descriptions = new Map(
+    merged.map((row) => [String(row.id), row.description]),
+  );
+  return rows.flatMap((row): ConversationEntry[] => {
+    if (row.type === 'customerMessage')
+      return [
+        {
+          id: row.id,
+          type: row.type,
+          content: row.content,
+          action: row.action,
+          changes: row.changes,
+        },
+      ];
+    const description = descriptions.get(String(row.ticketId));
+    // A ticket from mail holds its first mail both as its description and as a message: read once.
+    const said = rows.some(
+      (other) =>
+        other.ticketId === row.ticketId &&
+        other.type === 'customerMessage' &&
+        typeof other.content === 'string' &&
+        typeof description === 'string' &&
+        other.content.trim() === description.trim(),
+    );
+    return typeof description === 'string' && description.trim() && !said
+      ? [{ id: row.id, type: 'customerMessage', content: description }]
+      : [];
+  });
+}
+
+/** Oldest first, of entries from one ticket and those merged into it, keeping the latest `MOST_ENTRIES`. */
+function latestFirst(
+  own: readonly ConversationEntry[],
+  merged: readonly ConversationEntry[],
+): readonly ConversationEntry[] {
+  return [...own, ...merged]
+    .sort((a, b) => String(b.id).localeCompare(String(a.id)))
+    .slice(0, MOST_ENTRIES)
+    .reverse();
+}
+
 /** What is said on a ticket, oldest first, with the latest of it: a later entry makes a summary out of date. */
 export async function conversationOf(
   connection: DatabaseConnection,
@@ -63,7 +139,10 @@ export async function conversationOf(
     .orderBy('id', 'desc')
     .limit(MOST_ENTRIES)
     .execute();
-  return rows.reverse() as unknown as readonly ConversationEntry[];
+  return latestFirst(
+    rows as unknown as readonly ConversationEntry[],
+    await mergedInMessages(connection, ticketId),
+  );
 }
 
 /**
@@ -83,7 +162,11 @@ export async function exchangeOf(
     .orderBy('id', 'desc')
     .limit(MOST_ENTRIES)
     .execute();
-  return rows.reverse() as unknown as readonly ConversationEntry[];
+  // What the customer wrote on a ticket merged into this one is part of what they asked here.
+  return latestFirst(
+    rows as unknown as readonly ConversationEntry[],
+    await mergedInMessages(connection, ticketId),
+  );
 }
 
 /** Whether a ticket has enough on it for a summary to save anyone any reading. */

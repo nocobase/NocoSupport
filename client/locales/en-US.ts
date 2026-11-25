@@ -2445,7 +2445,7 @@ const enUS = {
     },
     merge: 'Merge ticket',
     mergeHint:
-      'Move this ticket’s messages, attachments, tags, participants and Cc to another ticket of the same contact. This ticket closes and links to that one.',
+      'Merge this ticket into another of the same contact. This ticket closes and keeps what is on it; the customer’s later replies to it go to that one.',
     merged: 'Ticket merged',
     target: 'Destination ticket',
     chooseTarget: 'Search tickets by title or number',
@@ -3796,6 +3796,7 @@ const enUS = {
       olderFailed: 'Earlier entries could not be loaded.',
       description: 'Description',
       customerMessage: 'Customer message',
+      repliedOn: 'Replied on #{{number}}',
       recordedBy: 'Entered by {{name}}',
       form: { name: 'Name', email: 'Email', company: 'Company' },
       reply: 'Reply',
@@ -4436,6 +4437,9 @@ const enUS = {
         'This ticket has ended. If the problem is still there, reply within {{remaining}} and it reopens.',
       closedNote:
         'This ticket has ended and can no longer be replied to. If you still need help, open a new ticket.',
+      mergedNote:
+        'This ticket was merged into #{{number}}. Please continue the conversation there.',
+      openMerged: 'View #{{number}}',
       autoClosedNote:
         "This ticket was closed automatically because we didn't hear back from you; replies are off. If you still need help, open a new ticket.",
       newTicket: 'New ticket',

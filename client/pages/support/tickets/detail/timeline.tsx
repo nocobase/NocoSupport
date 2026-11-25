@@ -95,6 +95,14 @@ import { useTicketMail } from '../../mail/ticket-mail.js';
 const ENTRY_HASH = 'entry-';
 
 /** The ticket's timeline: its description, then every entry, oldest first (design §3.4). */
+/** The number of the merged ticket a customer's message was written on, if it was; none, or one. */
+function repliedOnOf(entry: { readonly changes?: Entry['changes'] }): number[] {
+  const number = entry.changes?.find(
+    (change) => change.field === 'repliedOnNumber',
+  )?.to;
+  return typeof number === 'number' ? [number] : [];
+}
+
 export function Timeline({
   ticket,
   timeline,
@@ -533,11 +541,15 @@ function EntryItem({
         icon={<MessageSquareIcon />}
         label={t('tickets.timeline.customerMessage')}
         // Where the ticket came from is its Source on the side; a message only says when someone else wrote it down.
-        meta={
-          entry.actorType === 'person'
+        meta={[
+          ...(entry.actorType === 'person'
             ? [t('tickets.timeline.recordedBy', { name: actorName })]
-            : []
-        }
+            : []),
+          // Written on a ticket merged into this one, in its mail thread or chat: said by that ticket's number.
+          ...repliedOnOf(entry).map((number) =>
+            t('tickets.timeline.repliedOn', { number }),
+          ),
+        ]}
         at={entry.at}
         format={format}
         entryId={entry.id}

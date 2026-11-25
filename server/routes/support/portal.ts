@@ -194,8 +194,15 @@ const PortalTicket = z
     description: z.string().nullable(),
     canReply: z.boolean().meta({
       description:
-        'True unless the ticket is finished and past the reopen period: within it, a message reopens the ticket (`reopensOnReply`).',
+        'True unless the ticket is finished and past the reopen period, or merged into another: within the period, a message reopens the ticket (`reopensOnReply`).',
     }),
+    mergedInto: z
+      .object({ id: z.string(), number: z.number().int() })
+      .nullable()
+      .meta({
+        description:
+          'The ticket this one was merged into, where the conversation goes on; null when it was not merged.',
+      }),
     reopensOnReply: z.boolean().meta({
       description:
         'Whether a message now reopens the ticket: it is finished, and within the reopen period.',
@@ -573,15 +580,30 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     } = summary;
     const reopenDays = await reopenWithinDays(deps.runtime(), row);
     const until = reopenUntil(row.completedAt, reopenDays);
+    // Merged into another: no message goes on here, and the customer is sent to that ticket.
+    const mergedInto = row.mergedIntoId
+      ? await root()
+          .repository('tickets')
+          .findOne({
+            filter: { id: str(row.mergedIntoId) },
+            select: (s) => s.fields('id', 'number'),
+          })
+      : undefined;
     const reopens =
-      row.status === 'done' && until !== null && new Date() <= until;
+      !mergedInto &&
+      row.status === 'done' &&
+      until !== null &&
+      new Date() <= until;
     return {
       ...core,
       description:
         row.description === null || row.description === undefined
           ? null
           : str(row.description),
-      canReply: reopens || row.status !== 'done',
+      canReply: !mergedInto && (reopens || row.status !== 'done'),
+      mergedInto: mergedInto
+        ? { id: str(mergedInto.id), number: Number(mergedInto.number) }
+        : null,
       canResolve: row.status !== 'done',
       reopensOnReply: reopens,
       reopenWithinDays: reopenDays,

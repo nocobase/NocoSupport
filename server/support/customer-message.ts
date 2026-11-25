@@ -40,6 +40,11 @@ export async function recordCustomerMessage(
   const tickets = transaction.repository('tickets');
   let row = await tickets.findOne({ filter: { id: ticketId } });
   if (!row) throw message.notFound();
+  // Merged into another, it goes on there: whoever writes is sent to that ticket, and this one is not reopened.
+  if (row.mergedIntoId)
+    throw message.refusal(
+      'This ticket was merged into another: write on that one.',
+    );
   const now = new Date();
   // Writing again is how a customer says the problem is not solved; past the period the ticket stays finished.
   const until = reopenUntil(row.completedAt, reopenDays);

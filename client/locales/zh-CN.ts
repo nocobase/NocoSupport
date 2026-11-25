@@ -2310,7 +2310,7 @@ const zhCN: AppResource = {
     },
     merge: '合并工单',
     mergeHint:
-      '把这张工单的消息、附件、标签、参与人和抄送移到同一联系人的另一张工单。这张工单会关闭，并留下指向那张工单的链接。',
+      '把这张工单合并到同一联系人的另一张工单。这张工单会关闭，原有内容留在这里；之后客户在这张工单上的回复会转到那张工单。',
     merged: '工单已合并',
     target: '目标工单',
     chooseTarget: '搜索工单标题或编号',
@@ -3556,6 +3556,7 @@ const zhCN: AppResource = {
       olderFailed: '更早的记录加载失败。',
       description: '描述',
       customerMessage: '客户消息',
+      repliedOn: '回复自 #{{number}}',
       recordedBy: '由 {{name}} 代为录入',
       form: { name: '姓名', email: '邮箱', company: '公司' },
       reply: '回复',
@@ -4156,6 +4157,8 @@ const zhCN: AppResource = {
       reopensOnReplyNote:
         '这张工单已结束。如果问题还在，{{remaining}}内直接回复就会重新打开。',
       closedNote: '这张工单已结束，不能再回复。如有问题，请新建工单。',
+      mergedNote: '这张工单已合并到 #{{number}}，后续沟通请在那张工单中进行。',
+      openMerged: '查看 #{{number}}',
       autoClosedNote:
         '因长时间未收到你的回复，工单已自动关闭，不能再回复。如仍需帮助，请新建工单。',
       newTicket: '新建工单',

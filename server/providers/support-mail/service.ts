@@ -820,7 +820,13 @@ export class SupportMailService {
     contact: Row,
     // Of the tickets a conflicting thread names, the one a person chose.
     chosen?: string,
-  ): Promise<{ ticket?: Row; reason?: string; candidates?: Row[] }> {
+  ): Promise<{
+    ticket?: Row;
+    reason?: string;
+    candidates?: Row[];
+    /** The merged ticket the mail answered, when it was taken to the ticket that one went into. */
+    repliedOn?: Row;
+  }> {
     // Each ticket named, and how: the mail answers one of its messages (In-Reply-To), has one in the thread's earlier
     // mail (References), or carries its number in the subject.
     const candidates = new Map<string, Set<Via>>();
@@ -874,10 +880,13 @@ export class SupportMailService {
     // Merged tickets count as the ticket they went into, named however any of theirs was.
     const resolved = new Map<string, Row>();
     const named = new Map<string, Set<Via>>();
+    // Which merged ticket each was named through, for its message to say where it was written.
+    const through = new Map<string, string>();
     for (const [id, via] of candidates) {
       const ticket = await this.canonical(connection, id);
       if (!ticket) continue;
       const key = str(ticket.id);
+      if (key !== id && !through.has(key)) through.set(key, id);
       resolved.set(key, ticket);
       named.set(key, new Set([...(named.get(key) ?? []), ...via]));
     }
@@ -904,8 +913,14 @@ export class SupportMailService {
         filter: { ticketId: str(ticket.id), mailboxId: str(mailbox.id) },
       });
     // Refused, the ticket is still named: a person may add the sender to it (`claim`'s `thread: 'join'`).
+    const mergedId = through.get(str(ticket.id));
+    const repliedOn = mergedId
+      ? await connection
+          .repository('tickets')
+          .findOne({ filter: { id: mergedId } })
+      : undefined;
     return belongs && hasMailbox
-      ? { ticket }
+      ? { ticket, ...(repliedOn ? { repliedOn } : {}) }
       : { ticket, reason: 'MAIL_THREAD_FORBIDDEN' };
   }
   /** The tickets a mail's thread names when they disagree (`MAIL_THREAD_CONFLICT`), for a person to choose from. */
@@ -1104,6 +1119,11 @@ export class SupportMailService {
           contact,
           target.ticket,
           files,
+          null,
+          undefined,
+          null,
+          false,
+          target.repliedOn,
         );
       });
     } catch (error) {
@@ -1264,6 +1284,8 @@ export class SupportMailService {
     // A person chose to add it to its finished ticket: reopened even past the reopening period, which limits only the
     // customer's own reply, as a person may reopen any ticket.
     reopenAnyway = false,
+    // The merged ticket it answered, which the message says it was written on.
+    repliedOn?: Row,
   ) {
     const company = await connection
       .repository('companies')
@@ -1350,6 +1372,18 @@ export class SupportMailService {
       actorId: str(contact.userId) || null,
       content: body.text,
       customerVisible: true,
+      // Written on a ticket merged into this one: said beside the message, by that ticket's number.
+      ...(repliedOn
+        ? {
+            changes: [
+              {
+                field: 'repliedOnNumber',
+                from: null,
+                to: Number(repliedOn.number),
+              },
+            ],
+          }
+        : {}),
     });
     const refusedFiles = [
       ...incoming.refused,
@@ -1584,7 +1618,7 @@ export class SupportMailService {
       throw mailError('MAIL_CONTACT_INVALID', 'INVALID_ARGUMENT');
     // As it replies: into the ticket its thread names. Or, as the person chose, into that ticket with its sender made one
     // of the ticket's contacts by mail (`join`), or into a new ticket whatever it replies to (`new`).
-    const target: { ticket?: Row; reason?: string } =
+    const target: { ticket?: Row; reason?: string; repliedOn?: Row } =
       input.thread === 'new'
         ? {}
         : await this.target(
@@ -1627,6 +1661,7 @@ export class SupportMailService {
       input.title,
       input.ownerId ?? null,
       input.thread === 'join',
+      target.repliedOn,
     );
     const converted = await connection
       .repository('supportMailMessages')
@@ -2183,45 +2218,40 @@ export class SupportMailService {
         ))
       )
         throw mailError('RECORD_CHANGED');
-    // Move the complete conversation, preserving each entry's identity and therefore its attachment ownership.
-    for (const table of [
-      'ticketEntries',
-      'supportMailMessages',
-      'supportMailDeliveries',
-    ])
-      await connection.repository(table).updateMany({
-        filter: { ticketId: sourceId },
-        values: { ticketId: targetId },
-      });
-    for (const [table, field] of [
-      ['supportMailFollowers', 'contactId'],
-      ['supportMailThreads', 'mailboxId'],
-      ['ticketParticipants', 'userId'],
-      ['ticketTags', 'tagId'],
-    ] as const) {
-      const rows = await connection
-        .repository(table)
-        .findMany({ filter: { ticketId: sourceId } });
-      for (const row of rows) {
-        if (
-          await connection.repository(table).exists({
-            filter: { ticketId: targetId, [field]: str(row[field]) },
-          })
-        )
-          await connection
-            .repository(table)
-            .deleteOne({ filter: { id: str(row.id) } });
-        else
-          await connection.repository(table).updateOne({
-            filter: { id: str(row.id) },
-            values: { ticketId: targetId },
-          });
+    // The conversation stays where it was written: the source keeps its messages, notes, files, tags and participants,
+    // and is read there (Zendesk, Freshdesk and Plain keep the merged ticket's history the same way). What later mail
+    // needs to reach the target is copied to it: the mail thread of each mailbox the source wrote through, so the
+    // target can answer by mail too, and the people copied on it, so their replies are taken there
+    // (`target`, which follows a merged ticket to the one it went into).
+    for (const thread of await connection
+      .repository('supportMailThreads')
+      .findMany({ filter: { ticketId: sourceId } }))
+      if (
+        !(await connection.repository('supportMailThreads').exists({
+          filter: { ticketId: targetId, mailboxId: str(thread.mailboxId) },
+        }))
+      ) {
+        const { id: _id, ticketId: _ticket, ...values } = thread;
+        await connection.repository('supportMailThreads').createOne({
+          values: { ...values, id: randomUUID(), ticketId: targetId },
+        });
       }
-    }
-    await connection.repository(FILES_COLLECTION).updateMany({
-      filter: { ownerType: 'ticket', ownerId: sourceId },
-      values: { ownerId: targetId },
-    });
+    for (const follower of await connection
+      .repository('supportMailFollowers')
+      .findMany({ filter: { ticketId: sourceId } }))
+      if (
+        follower.contactId !== target.contactId &&
+        !(await connection.repository('supportMailFollowers').exists({
+          filter: { ticketId: targetId, contactId: str(follower.contactId) },
+        }))
+      )
+        await connection.repository('supportMailFollowers').createOne({
+          values: {
+            id: randomUUID(),
+            ticketId: targetId,
+            contactId: str(follower.contactId),
+          },
+        });
     const closed = await connection
       .repository('ticketSubstatuses')
       .findOne({ filter: { key: 'closed', status: 'done' } });

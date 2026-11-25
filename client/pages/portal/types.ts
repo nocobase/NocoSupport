@@ -36,6 +36,8 @@ export interface PortalTicket {
   readonly lastActivityAt: string;
   readonly canReply: boolean;
   readonly canResolve: boolean;
+  /** The ticket this one was merged into, where the conversation goes on; absent from an older server. */
+  readonly mergedInto?: { readonly id: string; readonly number: number } | null;
   /** A reply now reopens it: resolved, and within the reopen period. */
   readonly reopensOnReply?: boolean;
   /** How many days after finishing a reply still reopens it. */

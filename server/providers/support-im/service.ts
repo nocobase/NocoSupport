@@ -1031,6 +1031,28 @@ export abstract class ImChannelService {
               }),
           });
           entryId = recorded.entryId;
+          // Said in the thread of a ticket merged into this one: the message says so, by that ticket's number, as
+          // mail written on a merged ticket does.
+          if (str(thread.ticketId) !== ticketId) {
+            const merged = await connection.query
+              .selectFrom('tickets')
+              .select('number')
+              .where('id', '=', str(thread.ticketId))
+              .executeTakeFirst();
+            if (merged)
+              await connection.repository('ticketEntries').updateOne({
+                filter: { id: entryId },
+                values: {
+                  changes: [
+                    {
+                      field: 'repliedOnNumber',
+                      from: null,
+                      to: Number(merged.number),
+                    },
+                  ],
+                },
+              });
+          }
         }
         const kept = await this.storeFiles(connection, app, files, {
           type: 'ticketEntry',

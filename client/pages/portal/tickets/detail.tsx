@@ -470,7 +470,12 @@ function PortalTicketContent({
               // A note, not an alert: it informs and does not interrupt a screen reader (A8).
               <div className='flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
                 <p>
-                  {ticket.reopensUntil ? (
+                  {ticket.mergedInto ? (
+                    // Merged into another of theirs: the conversation goes on there, which is where to write.
+                    t('portal.ticket.mergedNote', {
+                      number: ticket.mergedInto.number,
+                    })
+                  ) : ticket.reopensUntil ? (
                     <ReopensOnReplyNote until={ticket.reopensUntil} />
                   ) : ticket.closedReason === 'noReply' ? (
                     t('portal.ticket.autoClosedNote')
@@ -478,8 +483,28 @@ function PortalTicketContent({
                     t('portal.ticket.closedNote')
                   )}
                 </p>
-                {/* A reply brings this one back: a new ticket is for when it no longer can. */}
-                {ticket.reopensOnReply ? null : (
+                {/* A reply brings this one back: a new ticket is for when it no longer can. A merged one points to
+                    the ticket it went into instead. */}
+                {ticket.mergedInto ? (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    nativeButton={false}
+                    render={
+                      <Link
+                        to={{
+                          pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
+                          search: location.search,
+                        }}
+                        relative='path'
+                      />
+                    }
+                  >
+                    {t('portal.ticket.openMerged', {
+                      number: ticket.mergedInto.number,
+                    })}
+                  </Button>
+                ) : ticket.reopensOnReply ? null : (
                   <Button
                     variant='outline'
                     size='sm'

@@ -519,6 +519,51 @@ test('turning the portal off refuses every customer until it is on again, and ke
   );
 });
 
+test('a ticket merged into another says where it went and takes no message, which goes on in that one', async ({
+  testApp,
+}) => {
+  const { admin, lead, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const submit = async (title: string) =>
+    (
+      await send(customer, 'POST', '/portal/tickets', {
+        title,
+        description: '每天早上的提醒邮件发了两封。',
+      })
+    ).body.data as { id: string; number: number };
+  const first = await submit('提醒邮件重复');
+  const again = await submit('提醒邮件又重复了');
+  expect(
+    (
+      await send(admin, 'POST', `/tickets/${again.id}/merge`, {
+        targetId: first.id,
+      })
+    ).status,
+  ).toBe(200);
+  const merged = (await send(customer, 'GET', `/portal/tickets/${again.id}`))
+    .body.data;
+  expect(merged).toMatchObject({
+    mergedInto: { id: first.id, number: first.number },
+    canReply: false,
+    reopensOnReply: false,
+  });
+  // Writing there is refused, and does not reopen it; the ticket it went into still takes messages.
+  expect(
+    (
+      await send(customer, 'POST', `/portal/tickets/${again.id}/messages`, {
+        content: '还在重复。',
+      })
+    ).status,
+  ).toBeGreaterThanOrEqual(400);
+  expect(
+    (
+      await send(customer, 'POST', `/portal/tickets/${first.id}/messages`, {
+        content: '还在重复。',
+      })
+    ).status,
+  ).toBeLessThan(300);
+});
+
 test('a deleted contact’s account stays a customer account, disabled', async ({
   testApp,
 }) => {
@@ -686,10 +731,12 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
       'fromMe',
       'id',
       'lastActivityAt',
+      'mergedInto',
       'number',
       'title',
     ].sort(),
   );
+  expect(ticket.mergedInto).toBeNull();
   // A ticket staff entered by hand stays internal.
   const manual = (
     await send(lead, 'POST', '/tickets', {

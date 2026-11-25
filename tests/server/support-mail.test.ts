@@ -13,6 +13,7 @@ import {
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
+import { conversationOf } from '../../server/providers/support-agents/summary.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   key,
@@ -2342,13 +2343,13 @@ test('a finished ticket, resolved or closed, reopens on a reply within its perio
   ).toMatchObject({ state: 'processed', outcome: 'added', ticketId });
 });
 
-test('merging moves messages and routes later mail to the target, while preserving a closed source', async ({
+test('merging keeps the source’s conversation and routes later mail on it to the target, marked as replied there', async ({
   testApp,
 }) => {
   const w = await world(testApp);
-  const original = w.message();
+  w.message();
   await w.poll();
-  w.message({ subject: 'Same problem, new mail' });
+  const again = w.message({ subject: 'Same problem, new mail' });
   await w.poll();
   const links = await w.rows('supportMailMessages', {
     mailboxId: w.mailbox.id,
@@ -2459,20 +2460,38 @@ test('merging moves messages and routes later mail to the target, while preservi
     (await send(w.admin, 'GET', `/tickets/${sourceId}/mail`)).body.data
       .mergedIntoNumber,
   ).toBe(await numberOf(targetId));
+  // Each keeps what was written on it; the target gets the source's mail thread to answer by mail.
+  const messages = async (ticketId: string) =>
+    w.rows('ticketEntries', { ticketId, type: 'customerMessage' });
+  expect(await messages(sourceId)).toHaveLength(1);
+  expect(await messages(targetId)).toHaveLength(1);
   expect(
-    await w.rows('ticketEntries', {
-      ticketId: targetId,
-      type: 'customerMessage',
-    }),
-  ).toHaveLength(2);
-  w.message({ inReplyTo: original.message.internetMessageId });
+    await w.rows('supportMailThreads', { ticketId: targetId }),
+  ).toHaveLength(1);
+  // A reply to the source's mail goes on in the target, saying where it was written.
+  w.message({ inReplyTo: again.message.internetMessageId });
   await w.poll();
-  expect(
-    await w.rows('ticketEntries', {
-      ticketId: targetId,
-      type: 'customerMessage',
-    }),
-  ).toHaveLength(3);
+  expect(await messages(sourceId)).toHaveLength(1);
+  const later = await messages(targetId);
+  expect(later).toHaveLength(2);
+  expect(later.find((entry) => entry.changes)?.changes).toEqual([
+    {
+      field: 'repliedOnNumber',
+      from: null,
+      to: await numberOf(sourceId),
+    },
+  ]);
+  // The agents reading the target read what the customer wrote on the source too, its opening words among them.
+  const read = await conversationOf(
+    testApp.application.container.resolve(databaseManagerToken).connection(),
+    targetId,
+  );
+  expect(read.filter((entry) => entry.type === 'customerMessage')).toHaveLength(
+    3,
+  );
+  // The source's own words reach them as well, not only what came in after the merge.
+  const [sourceMessage] = await messages(sourceId);
+  expect(read.some((entry) => entry.id === sourceMessage!.id)).toBe(true);
   expect(
     (await send(w.admin, 'POST', `/tickets/${targetId}/merge`, { targetId }))
       .status,
