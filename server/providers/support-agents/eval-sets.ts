@@ -13,6 +13,7 @@ import {
   insightEval,
   loadCaseEvaluation,
   replyReviewEval,
+  messageTranslationEval,
   runCaseEvaluation,
   type CaseEvalDefinition,
 } from './eval-cases.js';
@@ -124,6 +125,7 @@ export const groupingSet = caseSet(groupingEval);
 export const groupBriefSet = caseSet(groupBriefEval);
 export const insightSet = caseSet(insightEval);
 export const replyReviewSet = caseSet(replyReviewEval);
+export const messageTranslationSet = caseSet(messageTranslationEval);
 
 /** In the order the page lists them and a batch started from it runs them. */
 export const EVAL_SETS: readonly EvalSetEntry[] = [
@@ -133,6 +135,7 @@ export const EVAL_SETS: readonly EvalSetEntry[] = [
   investigationSet,
   ticketBriefSet,
   replyDraftSet,
+  messageTranslationSet,
   assistantSet,
   followUpSet,
   customerReplySet,

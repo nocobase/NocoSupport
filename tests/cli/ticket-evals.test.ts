@@ -33,6 +33,7 @@ import EvalGroupBrief from '../../cli/commands/eval-group-brief.js';
 import EvalGrouping from '../../cli/commands/eval-grouping.js';
 import EvalInsight from '../../cli/commands/eval-insight.js';
 import EvalReplyReview from '../../cli/commands/eval-reply-review.js';
+import EvalMessageTranslation from '../../cli/commands/eval-message-translation.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
 import createEvalJobs from '../../database/main/migrations/202611190200_create_support_eval_jobs.js';
 
@@ -653,6 +654,27 @@ const caseDefinitions: EvalDefinition[] = [
     },
     good: '',
     bad: '',
+  },
+  {
+    name: 'message-translation',
+    command: EvalMessageTranslation,
+    file: 'message-translation.json',
+    item: {
+      message: 'Bonjour, l’export échoue.',
+      expect: { language: 'fr', text: { mustSay: [['export']] } },
+    },
+    good: JSON.stringify({
+      language: 'fr',
+      requested: null,
+      title: null,
+      text: 'Hello, the export fails.',
+    }),
+    bad: JSON.stringify({
+      language: 'en',
+      requested: null,
+      title: null,
+      text: null,
+    }),
   },
 ];
 

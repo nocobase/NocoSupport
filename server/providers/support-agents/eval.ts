@@ -2,6 +2,7 @@
 // passes only if every one of its attempts does: an agent that is right two times in three is not yet reliable.
 
 import type { GroupingConfidence } from '../../support/ai-values.js';
+import { sameLanguage } from '../../support/languages.js';
 import type { Priority, TicketImpact } from '../../support/values.js';
 import type { TriageResult } from './triage.js';
 import { jsonOf } from './triage.js';
@@ -380,6 +381,75 @@ export function judgeText(text: string, expect: TextExpectation): string[] {
   if (expect.maxCharacters !== undefined && text.length > expect.maxCharacters)
     problems.push(`longer than ${expect.maxCharacters} characters`);
   return problems;
+}
+
+/** A translation's text or title: the facts it must carry over, and what it must keep exactly as the customer wrote it. */
+export type TranslatedTextExpectation = TextExpectation & {
+  /** Written exactly as in the original, case and marks included: code, logs, names and Markdown marks. */
+  readonly keeps?: readonly string[];
+};
+
+/**
+ * What a translation of one customer message should find and give. `language` is the language of the customer's own
+ * words, null when they wrote none; `requested` a language they asked to be answered in, null by default. `text` is
+ * null where no translation is due, the message being in the team's language or holding no words of the customer's.
+ */
+export interface TranslationExpectation {
+  readonly language: string | null;
+  readonly requested?: string | null;
+  readonly title?: TranslatedTextExpectation;
+  readonly text: TranslatedTextExpectation | null;
+}
+
+const languageProblem = (
+  name: string,
+  found: string | null,
+  wanted: string | null,
+): string[] =>
+  (found === null) !== (wanted === null) ||
+  (found !== null && wanted !== null && !sameLanguage(found, wanted))
+    ? [`${name}: ${found ?? 'none'}, expected ${wanted ?? 'none'}`]
+    : [];
+
+function judgeTranslated(
+  name: string,
+  text: string | null,
+  expect: TranslatedTextExpectation,
+): string[] {
+  if (!text) return [`${name}: not translated`];
+  const { keeps, ...rest } = expect;
+  return [
+    ...judgeText(text, rest),
+    ...(keeps ?? [])
+      .filter((kept) => !text.includes(kept))
+      .map((kept) => `did not keep ${kept}`),
+  ].map((problem) =>
+    problem.startsWith(`${name}:`) ? problem : `${name}: ${problem}`,
+  );
+}
+
+/** What is wrong with a translation of a customer's message; empty when it is right. */
+export function judgeTranslation(
+  result: {
+    readonly language: string | null;
+    readonly requested: string | null;
+    readonly title: string | null;
+    readonly text: string | null;
+  },
+  expect: TranslationExpectation,
+): string[] {
+  return [
+    ...languageProblem('language', result.language, expect.language),
+    ...languageProblem('requested', result.requested, expect.requested ?? null),
+    ...(expect.text === null
+      ? result.text
+        ? ['text: translated what needed no translation']
+        : []
+      : judgeTranslated('text', result.text, expect.text)),
+    ...(expect.title
+      ? judgeTranslated('title', result.title, expect.title)
+      : []),
+  ];
 }
 
 /**

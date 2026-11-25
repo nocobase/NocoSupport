@@ -181,6 +181,7 @@ test('the sets, their cases and what is under way are read with Agent settings r
     'ticket-investigation',
     'ticket-brief',
     'reply-draft',
+    'message-translation',
     'ticket-assistant',
     'follow-up',
     'customer-reply',

@@ -1,5 +1,5 @@
-// The five evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
-// weekly insight and reply review), run alike from their command and from the Evaluations page. Each asks the model
+// The six evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
+// weekly insight, reply review and message translation), run alike from their command and from the Evaluations page. Each asks the model
 // with the system its run is given (`agentRequestSystem`), in the evaluations' languages (`EVAL_LANGUAGES`, English)
 // unless a case names another. They score any failed call, whatever its cause, as a failed attempt; what they share
 // with the others is the report and its record.
@@ -21,12 +21,14 @@ import {
   judgeGrouping,
   judgeReview,
   judgeSimilar,
+  judgeTranslation,
   reportOf,
   type CustomerReplyExpectation,
   type GroupDescriptionExpectation,
   type GroupingExpectation,
   type ReviewExpectation,
   type SimilarExpectation,
+  type TranslationExpectation,
 } from './eval.js';
 import { addAttempt, startCase } from './eval-record.js';
 import { evalHash, type EvalRunContext } from './eval-runner.js';
@@ -41,6 +43,8 @@ import { EVAL_LANGUAGES } from './eval-context.js';
 import { agentRequestSystem } from './request-system.js';
 import { readSkill, type ShippedSkill, type Skill } from './skills.js';
 import { MOST_OUTPUT_TOKENS_OVER_MANY } from './triage.js';
+import { MOST_OUTPUT_TOKENS } from './output-limits.js';
+import { OPENING, parseTranslation, translationRequest } from './translate.js';
 
 type Gateway = Agents['models']['gateway'];
 export interface CaseAttempt {
@@ -367,5 +371,41 @@ export const replyReviewEval = defineCaseEval<{
       maxOutputTokens: 4000,
     });
     return judgeReview(parseReview(text), item.expect);
+  },
+});
+
+export const messageTranslationEval = defineCaseEval<{
+  cases: {
+    id: string;
+    /** The team's working language where the case tests another than the evaluations'. */
+    team?: string;
+    /** A ticket's opening has its title; a later message has none. */
+    title?: string;
+    message: string;
+    expect: TranslationExpectation;
+  }[];
+}>({
+  file: 'message-translation.json',
+  skill: 'message-translation',
+  async attempt(item, { gateway, model, skill }) {
+    const team = item.team ?? EVAL_LANGUAGES.workingLanguage;
+    // The same subject the run reads: the opening's title and description, or one message.
+    const subject = {
+      ticketId: item.id,
+      sourceKey: item.title === undefined ? item.id : OPENING,
+      title: item.title ?? null,
+      text: item.message,
+    };
+    const { text } = await gateway.generate({
+      ...asRun(
+        translationRequest(skill.text, subject, team),
+        'translate',
+        team,
+      ),
+      model,
+      source: 'nocosupport.eval',
+      maxOutputTokens: MOST_OUTPUT_TOKENS,
+    });
+    return judgeTranslation(parseTranslation(text, subject, team), item.expect);
   },
 });

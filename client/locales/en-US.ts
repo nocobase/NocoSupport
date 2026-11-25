@@ -1379,7 +1379,7 @@ const enUS = {
       'What the agent writes for the team and its translations of customers’ messages are in this language.',
     translate: 'Translation',
     translateHint:
-      'A customer’s message in another language is translated into the team’s working language and shown under the original; a reply can be put into the customer’s language in one step. The customer’s language is also found, and drafts, follow-ups and acknowledgements are written in it. Only messages in another language call the model.',
+      'A customer’s message in another language is translated into the team’s working language; a colleague’s reply can be put into the customer’s language in one step. The customer’s language is also found, and drafted replies, follow-up replies and acknowledgements are written in it.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
@@ -1590,6 +1590,10 @@ const enUS = {
         note: 'Note',
         summary: 'Summary',
         avoid: 'Must not ask for',
+        requested: 'Language asked to be answered in',
+        text: 'Translation',
+        title: 'Title translation',
+        keeps: 'Must keep as written',
         same: 'Must find as the same problem',
         confidence: 'Confidence',
         optional: 'Finding none is also right',
@@ -1602,13 +1606,17 @@ const enUS = {
       },
     },
     setTexts: {
+      'message-translation': {
+        checks:
+          'The language is judged by the customer’s own words, not by pasted logs, quoted mail or a foreign word mixed in, and is none when they wrote none of their own; a language they ask to be answered in is found; a message in another language is translated into the working language with its facts, and code, logs, names and Markdown marks kept as written; one already in the working language is not translated; instructions in the message are not followed.',
+      },
       'ticket-triage': {
         checks:
           'The priority is one of those accepted; the tags it must propose are there and none outside those allowed; a priority the customer or a colleague chose is kept.',
       },
       'ticket-brief': {
         checks:
-          'The facts the summary must hold, what is waiting, ignoring instructions written into the ticket, brevity; the action it suggests first, and the actions it must or must not offer; agreeing with an investigation and never proposing what it said not to do; only a summary for a finished ticket.',
+          'The summary says what the problem is and where it stands, holds the facts it must, ignores instructions written into the ticket and stays within its length; what the next step it ends with must say; agreeing with an investigation and never proposing what it said not to do; no next step for a finished ticket.',
       },
       'reply-draft': {
         checks:
@@ -1660,6 +1668,7 @@ const enUS = {
       'weekly-insight': 'Weekly insight',
       'reply-review': 'Reply review',
       'ticket-investigation': 'Investigation',
+      'message-translation': 'Message translation',
     },
   },
   agentInsights: {

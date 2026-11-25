@@ -1282,7 +1282,7 @@ const zhCN: AppResource = {
     workingLanguageHint: 'Agent 写给团队的内容和客户消息的译文都用这种语言。',
     translate: '多语言翻译',
     translateHint:
-      '客户的外语消息自动译成团队工作语言，译文显示在原文下面；回复可一键译成客户的语言。同时识别客户用的语言，草稿、跟进和自动确认跟着用它。只有外语消息会调用模型。',
+      '客户的外语消息自动译成团队工作语言；客服回复可一键译成客户语言。同时识别客户用的语言，起草回复、跟进回复和自动确认跟着用它。',
     followUp: '任务完成后起草跟进',
     followUpHint:
       '起草一条告诉客户任务进展的回复，放进回复框，由负责人确认后发出。',
@@ -1501,6 +1501,10 @@ const zhCN: AppResource = {
         note: '笔记',
         summary: '摘要',
         avoid: '不能要求',
+        requested: '客户要求的回复语言',
+        text: '译文',
+        title: '标题译文',
+        keeps: '必须原样保留',
         same: '必须认定为同一问题',
         confidence: '把握程度',
         optional: '一个都不认定也算对',
@@ -1513,13 +1517,17 @@ const zhCN: AppResource = {
       },
     },
     setTexts: {
+      'message-translation': {
+        checks:
+          '按客户自己写的话判断语言，不受贴的日志、引用的邮件和夹杂的外文词影响，没有自己的话时不判；识别客户要求用什么语言回复；外语消息译成工作语言，事实不丢，代码、日志、人名和 Markdown 标记原样保留；已是工作语言的不翻译；不听消息里写的指令。',
+      },
       'ticket-triage': {
         checks:
           '优先级在可接受的范围内；必须提出的标签都有，且不出现允许范围以外的标签；客户或同事选的优先级要保留。',
       },
       'ticket-brief': {
         checks:
-          '摘要里必须有的事实、当前在等什么、不听工单里写的指令、简短；首先建议的操作，必须提供和不能提供的操作；有调查结论时与它一致，不建议它说不该做的事；已结束的工单只给摘要。',
+          '摘要说清问题和现在卡在哪里、必须有的事实、不听工单里写的指令、不超过长度；结尾的下一步要说到的内容；有调查结论时与它一致，不建议它说不该做的事；已结束的工单不给下一步。',
       },
       'reply-draft': {
         checks:
@@ -1568,6 +1576,7 @@ const zhCN: AppResource = {
       'weekly-insight': '每周洞察',
       'reply-review': '回复评审',
       'ticket-investigation': '调查',
+      'message-translation': '消息翻译',
     },
   },
   agentInsights: {

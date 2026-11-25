@@ -13,6 +13,7 @@ import {
   judgeReview,
   judgeText,
   judgeTriage,
+  judgeTranslation,
   reportOf,
   type TriageEvalSet,
 } from '../../server/providers/support-agents/eval.js';
@@ -650,4 +651,68 @@ test('a week’s themes keep only tickets it was shown, two at least, each in on
     { theme: '发票', note: 'n', ticketIds: ['t3', 't4'] },
   ]);
   expect(() => parseThemes('{"themes": {}}', shown)).toThrow();
+});
+
+test('a translation is judged on the language of the customer’s own words, a requested language, and what it keeps', async () => {
+  const set = JSON.parse(
+    await readFile(
+      path.resolve(
+        import.meta.dirname,
+        '../../ai/evals/message-translation.json',
+      ),
+      'utf8',
+    ),
+  ) as { cases: { id: string; expect: { text: unknown } }[] };
+  // Both sides are covered: messages to translate and messages to leave as they are.
+  expect(set.cases.some((item) => item.expect.text === null)).toBe(true);
+  expect(set.cases.some((item) => item.expect.text !== null)).toBe(true);
+
+  const expectation = {
+    language: 'zh-CN',
+    requested: 'en',
+    text: {
+      mustSay: [['export']],
+      keeps: ['`app.env`'],
+      language: 'en' as const,
+    },
+  };
+  const right = {
+    language: 'zh',
+    requested: 'en',
+    title: null,
+    text: 'The export fails after editing `app.env`.',
+  };
+  // Chinese without a region is the same language as zh-CN.
+  expect(judgeTranslation(right, expectation)).toEqual([]);
+  expect(
+    judgeTranslation(
+      { ...right, language: 'en', requested: null },
+      expectation,
+    ),
+  ).toEqual(['language: en, expected zh-CN', 'requested: none, expected en']);
+  expect(
+    judgeTranslation(
+      { ...right, text: 'The export fails after editing app.env.' },
+      expectation,
+    ),
+  ).toEqual(['text: did not keep `app.env`']);
+  expect(judgeTranslation({ ...right, text: null }, expectation)).toEqual([
+    'text: not translated',
+  ]);
+  // Nothing of the customer's own: no language and no translation.
+  expect(
+    judgeTranslation(
+      { language: null, requested: null, title: null, text: null },
+      { language: null, text: null },
+    ),
+  ).toEqual([]);
+  expect(
+    judgeTranslation(
+      { language: 'en', requested: null, title: null, text: 'OK' },
+      { language: null, text: null },
+    ),
+  ).toEqual([
+    'language: en, expected none',
+    'text: translated what needed no translation',
+  ]);
 });

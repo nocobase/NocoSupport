@@ -654,7 +654,7 @@ it('cancels every evaluation under way at once, the queued before the one runnin
   ]);
 });
 
-it('shows a set’s cases: a summary of each input, what is expected, and its latest results', async () => {
+it('shows a set’s cases: each by its id, which opens its whole input, what is expected, and its latest results', async () => {
   const user = userEvent.setup();
   const api = vi.fn((call: ApiCall) =>
     call.path === 'supportEvalSets/ticket-triage'
@@ -700,7 +700,12 @@ it('shows a set’s cases: a summary of each input, what is expected, and its la
   );
   render(api, '/agent-evals/sets/ticket-triage');
   const first = await screen.findByRole('listitem', { name: 'export-fails' });
-  expect(within(first).getByText('Export fails for every user')).toBeTruthy();
+  // A case reads as its id alone; the id opens its whole input.
+  expect(within(first).queryByText(/Export fails for every user/u)).toBeNull();
+  await user.click(
+    within(first).getByRole('button', { name: copy.setPage.showInput }),
+  );
+  expect(within(first).getByText(/Export fails for every user/u)).toBeTruthy();
   expect(
     within(first).getByText(copy.setPage.expectKeys.priority),
   ).toBeTruthy();
