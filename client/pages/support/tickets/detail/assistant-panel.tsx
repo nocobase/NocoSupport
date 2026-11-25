@@ -188,7 +188,6 @@ export function TicketAssistantPanel({
   revision,
   onSettled,
   onEnabledChange,
-  onSummary,
 }: {
   readonly ticket: TicketDetail;
   /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
@@ -197,8 +196,6 @@ export function TicketAssistantPanel({
   readonly revision: number;
   /** Whether the agents are on, so the composer offers the assistant beside Reply and Note. */
   readonly onEnabledChange?: (enabled: boolean) => void;
-  /** The summary's text as it stands, or null: a narrow screen shows it above the timeline too. */
-  readonly onSummary?: (text: string | null) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -218,11 +215,6 @@ export function TicketAssistantPanel({
   useEffect(() => {
     onEnabledChange?.(enabled);
   }, [enabled, onEnabledChange]);
-
-  const summaryText = insights?.summary.text || null;
-  useEffect(() => {
-    onSummary?.(summaryText);
-  }, [summaryText, onSummary]);
 
   const settled = data !== undefined || error !== undefined;
   useEffect(() => {

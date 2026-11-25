@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useSyncExternalStore } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { cn } from 'cn';
 
@@ -43,12 +43,6 @@ export interface PageHeaderProps {
    */
   readonly overline?: ReactNode;
   /**
-   * A row of its own at the top on a phone, after the back button, such as moving to the list's next record and the
-   * record's quick actions (application addition): with it, a phone shows neither the back button nor `titleActions`
-   * on the `overline`'s line, so the caller puts the actions a phone needs into this row. Wider screens ignore it.
-   */
-  readonly toolbar?: ReactNode;
-  /**
    * A smaller title on the same line height, for a page whose title is a record's long text; the description starts
    * under `media` rather than under the title (application addition).
    */
@@ -72,13 +66,9 @@ export function PageHeader({
   overline,
   title,
   titleActions,
-  toolbar,
   titleBadge,
   wideDescription = false,
 }: PageHeaderProps): ReactElement {
-  // The toolbar is a phone's alone; there it holds the title actions, so they are drawn once, in one place or the other.
-  const phone = usePhone();
-  const bar = phone && toolbar ? toolbar : null;
   const h1 = (
     <h1
       className={cn(
@@ -113,23 +103,12 @@ export function PageHeader({
           {eyebrow}
         </div>
       ) : null}
-      {bar ? (
-        // On a phone only: the back button and the caller's row, over the record's number and its title.
-        <div className='mb-1 flex h-9 min-w-0 items-center gap-1 md:hidden'>
-          {back ? (
-            <div data-page-back='' className='-ml-2 flex shrink-0 items-center'>
-              {back}
-            </div>
-          ) : null}
-          {bar}
-        </div>
-      ) : null}
       {overline ? (
         <>
           <div className='flex h-8 min-w-0 items-center gap-2'>
             {/* On a phone the back button leads this line, before the record's number, so the title below takes the
-                whole width; wider, it stands to the left of the title and this line. A toolbar holds it instead. */}
-            {back && !bar ? (
+                whole width; wider, it stands to the left of the title and this line. */}
+            {back ? (
               <div
                 data-page-back=''
                 className='-mr-1 -ml-2 flex shrink-0 items-center md:hidden'
@@ -140,7 +119,7 @@ export function PageHeader({
             <div className='flex min-w-0 items-center gap-2 text-sm text-muted-foreground'>
               {overline}
             </div>
-            {titleActions && !bar ? (
+            {titleActions ? (
               <div className='ml-auto flex shrink-0 items-center gap-1'>
                 {titleActions}
               </div>
@@ -197,7 +176,7 @@ export function PageHeader({
             data-page-back=''
             className={cn(
               '-ml-2 flex h-8 shrink-0 items-center',
-              (overline || bar) && 'max-md:hidden',
+              overline && 'max-md:hidden',
             )}
           >
             {back}
@@ -219,23 +198,5 @@ export function PageHeader({
         </div>
       ) : null}
     </header>
-  );
-}
-
-/** Below `md`, the width `useIsMobile` and the sidebar use; false where the browser cannot say, as in tests. */
-const PHONE_QUERY = '(max-width: 767px)';
-
-function usePhone(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== 'function') return () => undefined;
-      const query = window.matchMedia(PHONE_QUERY);
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    },
-    () =>
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia(PHONE_QUERY).matches,
-    () => false,
   );
 }

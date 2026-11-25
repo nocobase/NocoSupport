@@ -188,8 +188,8 @@ export function AppLayout({
                     <BrandWatermark className='-z-10' />
                     {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
                         moved by the page's scrolling nor stretched by its height. */}
-                    {/* Application change (`.agents/rules/shell.md`): a thin scrollbar on the page's own ground
-                        (`app-scroll`). */}
+                    {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
+                        `use-stuck`; its bar is the global one, shown while scrolling. */}
                     <div
                       className={cn(
                         'app-scroll h-full overflow-y-auto',

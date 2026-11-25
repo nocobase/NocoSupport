@@ -8,10 +8,7 @@ import { enUS, zhCN } from 'date-fns/locale';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { DatePicker } from '#components/date-picker';
-import {
-  PropertySelect,
-  type PropertyOption,
-} from '#components/property-fields';
+import type { PropertyOption } from '#components/property-fields';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
@@ -38,8 +35,8 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 
-import { RowError } from '../../inline-fields.js';
 import { RequiredMark } from '../../required-mark.js';
+import { cn } from 'cn';
 import { useTicketFormat } from '../format.js';
 import { SubstatusIcon } from '../substatus-icon.js';
 import { TICKET_LIFECYCLE } from '../options.js';
@@ -246,98 +243,10 @@ function useTicketStatusChange({
 }
 
 /**
- * The status row of the ticket's particulars: its sub-status, edited in place among one list of every sub-status, each
- * with its icon. Those the lifecycle cannot reach now are disabled and say why. Picking one under another status moves
- * the ticket there, and a sub-status that waits until a time asks for that time first.
- */
-export function TicketStatusField({
-  ticket,
-  options,
-  optionsError,
-  onRetryOptions,
-  editable,
-  client,
-  onChanged,
-}: {
-  readonly ticket: TicketDetail;
-  readonly options: TicketOptions | undefined;
-  readonly optionsError: boolean;
-  readonly onRetryOptions: () => void;
-  readonly editable: boolean;
-  /** The tickets lifecycle's client; transitions go with the version the page shows (lifecycle.md §5). */
-  readonly client: LifecycleClient;
-  /** The transition went through, or the ticket moved on under it: read it again. */
-  readonly onChanged: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const format = useTicketFormat();
-  const { selectOptions, busy, choose, dialog } = useTicketStatusChange({
-    ticket,
-    options,
-    client,
-    onChanged,
-    focusId: 'ticket-status',
-  });
-  const current = ticket.substatus;
-
-  return (
-    <div className='flex flex-col gap-2'>
-      <PropertySelect
-        id='ticket-status'
-        openOnClick
-        aria-label={t('tickets.fields.status')}
-        options={selectOptions}
-        value={current?.id ?? null}
-        disabled={!editable || busy || !options}
-        renderValue={() => (
-          <span className='flex min-w-0 flex-wrap items-center gap-1.5'>
-            <span className='flex min-w-0 items-center gap-1.5'>
-              <SubstatusIcon
-                status={ticket.status}
-                substatusKey={current?.key}
-              />
-              <span className='truncate'>
-                {current
-                  ? format.substatusName(current)
-                  : t(`tickets.status.${ticket.status}`)}
-              </span>
-            </span>
-            {ticket.pausedUntil ? (
-              <span className='text-xs text-muted-foreground'>
-                {t('tickets.pausedUntilShort', {
-                  time: format.dateTime(ticket.pausedUntil),
-                })}
-              </span>
-            ) : null}
-          </span>
-        )}
-        onChange={choose}
-      />
-      {optionsError ? (
-        <div className='flex flex-wrap items-center gap-2'>
-          <RowError message={t('tickets.options.failed')} />
-          <Button variant='outline' size='sm' onClick={onRetryOptions}>
-            {t('status.retry')}
-          </Button>
-        </div>
-      ) : null}
-      {ticket.status === 'done' &&
-      !ticket.mergedIntoId &&
-      ticket.reopenUntil ? (
-        <p className='text-xs text-muted-foreground'>
-          {t('tickets.lifecycle.reopenUntil', {
-            time: format.dateTime(ticket.reopenUntil),
-          })}
-        </p>
-      ) : null}
-      {dialog}
-    </div>
-  );
-}
-
-/**
- * The ticket's status as a small button at the top of its page on a phone, where the particulars stand far below the
- * conversation: its icon and name, and the same list of sub-statuses as the status row, with the same rules.
+ * The ticket's status, beside its title on every width (on a phone in the toolbar above it): its icon and name, and
+ * when a postponed ticket comes back. Its list holds every sub-status with its icon; those the lifecycle cannot reach
+ * now are disabled and say why, picking one under another status moves the ticket there, and a sub-status that waits
+ * until a time asks for that time first. A finished ticket says under the pointer until when it can be reopened.
  */
 export function TicketStatusButton({
   ticket,
@@ -345,12 +254,15 @@ export function TicketStatusButton({
   editable,
   client,
   onChanged,
+  iconOnly = false,
 }: {
   readonly ticket: TicketDetail;
   readonly options: TicketOptions | undefined;
   readonly editable: boolean;
   readonly client: LifecycleClient;
   readonly onChanged: () => void;
+  /** Its icon alone, for a phone's crowded toolbar; the name is its accessible name and shows under the pointer. */
+  readonly iconOnly?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -365,6 +277,17 @@ export function TicketStatusButton({
   const name = current
     ? format.substatusName(current)
     : t(`tickets.status.${ticket.status}`);
+  const until = ticket.pausedUntil
+    ? t('tickets.pausedUntilShort', {
+        time: format.dateTime(ticket.pausedUntil),
+      })
+    : null;
+  const reopenUntil =
+    ticket.status === 'done' && !ticket.mergedIntoId && ticket.reopenUntil
+      ? t('tickets.lifecycle.reopenUntil', {
+          time: format.dateTime(ticket.reopenUntil),
+        })
+      : undefined;
   return (
     <>
       <Select
@@ -377,19 +300,34 @@ export function TicketStatusButton({
       >
         <SelectTrigger
           id='ticket-status-button'
-          aria-label={`${t('tickets.fields.status')}: ${name}`}
+          aria-label={`${t('tickets.fields.status')}: ${[name, until].filter(Boolean).join(' ')}`}
+          title={
+            iconOnly
+              ? [name, until, reopenUntil].filter(Boolean).join(' · ')
+              : reopenUntil
+          }
           // A soft pill rather than a form's field: no border and no chevron (the trigger's own `svg` child), as the
-          // status it names is what it is about.
-          className='max-w-36 min-w-0 rounded-full border-transparent bg-muted px-3 font-medium hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden'
+          // status it names is what it is about. As tall as the icon buttons beside it, in the line's own weight.
+          className={cn(
+            'max-w-60 min-w-0 gap-1 rounded-full border-transparent bg-muted px-2.5 data-[size=default]:h-7 [&_svg]:size-3.5 hover:bg-hover disabled:opacity-100 dark:bg-muted dark:hover:bg-hover [&>svg]:hidden',
+            // Its icon alone: a round button as large as the others beside it.
+            iconOnly &&
+              'w-7 justify-center px-0 *:data-[slot=select-value]:flex-none',
+          )}
         >
-          <SelectValue className='min-w-0'>
+          <SelectValue className={iconOnly ? 'flex-none' : 'min-w-0'}>
             {() => (
               <span className='flex min-w-0 items-center gap-1.5'>
                 <SubstatusIcon
                   status={ticket.status}
                   substatusKey={current?.key}
                 />
-                <span className='truncate'>{name}</span>
+                {iconOnly ? null : <span className='truncate'>{name}</span>}
+                {until && !iconOnly ? (
+                  <span className='truncate font-normal text-muted-foreground'>
+                    {until}
+                  </span>
+                ) : null}
               </span>
             )}
           </SelectValue>

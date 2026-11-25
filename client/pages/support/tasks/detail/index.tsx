@@ -60,6 +60,8 @@ import { Separator } from '#components/ui/separator';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
+import { useMediaQuery } from '#hooks/use-media-query';
+import { useTitleAway } from '#hooks/use-title-away';
 import { cn } from 'cn';
 
 import { EntryFiles } from '../../attachments/entry-files.js';
@@ -81,6 +83,7 @@ import {
   COLUMNS,
   COLUMNS_IN_DRAWER,
   COMPOSER_FOOT,
+  COMPOSER_FOOT_PINNED,
   CONVERSATION,
   CONVERSATION_HEAD,
   MIDDLE,
@@ -97,6 +100,7 @@ import {
 } from '../types.js';
 import { TaskPropertiesCard, TaskTicketsCard } from './cards.js';
 import { TaskComposer } from './composer.js';
+import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import {
   TaskDescription,
   TaskTitlePencil,
@@ -236,6 +240,17 @@ function TaskPageContent({
   }, [gone]);
 
   const endRef = useRef<HTMLDivElement>(null);
+  // On its own page below lg, as a ticket's: the history or the side column, one at a time, by the Details button; on a
+  // phone a bar held at the top, with the title's first line once it has scrolled away. A drawer over a ticket keeps the
+  // two under each other.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [pane, setPane] = useState<'history' | 'details'>('history');
+  const headRef = useRef<HTMLDivElement>(null);
+  const titleAway = useTitleAway(
+    headRef,
+    phone && !nested && task !== undefined,
+  );
   const onPosted = useCallback(
     (entries: readonly TaskEntry[], saved: TaskDetail) => {
       replaceData({ data: saved });
@@ -623,15 +638,45 @@ function TaskPageContent({
   ) : (
     pageTitle
   );
+  const paged = !nested && task !== undefined;
+  const details = paged && pane === 'details';
+  const history = paged && pane === 'history';
+  const actions = (
+    <>
+      {pageActions}
+      {paged && !wide ? (
+        <DetailsToggle
+          shown={pane === 'details'}
+          onToggle={() =>
+            setPane((shown) => (shown === 'details' ? 'history' : 'details'))
+          }
+        />
+      ) : null}
+    </>
+  );
+  const phoneBar =
+    paged && phone && task ? (
+      <RecordPhoneBar
+        back={<BackButton />}
+        lead={
+          <span className='shrink-0 tabular-nums'>
+            {t('tasks.numberLabel', { number: task.number })}
+          </span>
+        }
+        actions={actions}
+        title={task.title}
+        titleAway={titleAway}
+      />
+    ) : null;
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
-      // closes instead.
-      back={nested ? undefined : <BackButton />}
+      // closes instead, and on a phone the bar at the top holds it, with the actions.
+      back={nested || phoneBar ? undefined : <BackButton />}
       compact
       media={headerMark}
       title={headerTitle}
-      titleActions={pageActions}
+      titleActions={phoneBar ? undefined : actions}
     />
   );
 
@@ -859,21 +904,38 @@ function TaskPageContent({
     <div className={className}>
       {task ? (
         <>
+          {phoneBar}
           <div className={MIDDLE}>
             <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
-              <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+              <div
+                ref={headRef}
+                className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}
+              >
                 {header}
               </div>
-              {descriptionSection}
-              {/* A rule between the parts, as on an approval's page. */}
-              <Separator />
-              <TaskTimeline timeline={timeline} />
-              <div className={cn(COMPOSER_FOOT, MIDDLE_EDGES)}>{composer}</div>
-              {/* After the foot: scrolling here shows the newest entry above it. */}
-              <div ref={endRef} className='lg:-mt-4' />
+              {/* The history and its comment box, which Details replaces below lg. */}
+              <div className={cn('contents', details && 'max-lg:hidden')}>
+                {descriptionSection}
+                {/* A rule between the parts, as on an approval's page. */}
+                <Separator />
+                <TaskTimeline timeline={timeline} />
+                <div
+                  className={cn(
+                    COMPOSER_FOOT,
+                    !nested && COMPOSER_FOOT_PINNED,
+                    MIDDLE_EDGES,
+                  )}
+                >
+                  {composer}
+                </div>
+                {/* After the foot: scrolling here shows the newest entry above it. */}
+                <div ref={endRef} className='lg:-mt-4' />
+              </div>
             </div>
           </div>
-          <aside className={ASIDE}>{sideCards(false)}</aside>
+          <aside className={cn(ASIDE, history && 'max-lg:hidden')}>
+            {sideCards(false)}
+          </aside>
         </>
       ) : notFound || request.error ? (
         // The padding is what the fixed page's columns take back from the page.

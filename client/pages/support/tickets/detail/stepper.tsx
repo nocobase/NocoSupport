@@ -15,8 +15,11 @@ import type { TicketsOutletContext } from '../types.js';
  */
 export function TicketStepper({
   ticketId,
+  position = true,
 }: {
   readonly ticketId: string;
+  /** Whether "3 / 26" shows; without it, only assistive technology is told the ticket's place. */
+  readonly position?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const location = useLocation();
@@ -74,12 +77,14 @@ export function TicketStepper({
       {next
         ? step(next.id, nextLabel, <ChevronRightIcon />)
         : disabled(nextLabel, <ChevronRightIcon />)}
-      <span
-        aria-hidden
-        className='ml-1 truncate text-sm text-muted-foreground tabular-nums'
-      >
-        {t('tickets.queue.position', { index: index + 1, total })}
-      </span>
+      {position ? (
+        <span
+          aria-hidden
+          className='ml-1 truncate text-sm text-muted-foreground tabular-nums'
+        >
+          {t('tickets.queue.position', { index: index + 1, total })}
+        </span>
+      ) : null}
       <span className='sr-only'>
         {t('tickets.queue.positionLabel', { index: index + 1, total })}
       </span>

@@ -35,9 +35,18 @@ export const COMPOSER_FOOT = cn(
   'lg:before:bg-linear-to-t lg:before:from-background/90 lg:before:via-background/70 lg:before:to-transparent lg:before:backdrop-blur-sm',
   'lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
 );
+// Below lg on a ticket's page: the composer's foot held at the bottom of the screen while the page scrolls, over the
+// same glass as at lg, reaching the screen's edges and clear of a phone's home indicator. A ticket's, a task's and an
+// approval's own pages; the portal's, and a drawer, keep theirs at the history's end.
+export const COMPOSER_FOOT_PINNED = cn(
+  'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6',
+  'max-lg:before:pointer-events-none max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-top-8 max-lg:before:bottom-0 max-lg:before:-z-10',
+  'max-lg:before:bg-linear-to-t max-lg:before:from-background/90 max-lg:before:via-background/70 max-lg:before:to-transparent max-lg:before:backdrop-blur-sm',
+  'max-lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
+);
 // `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
 export const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto';
 // The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
 // at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
 // The glass is even over the whole head, however many lines it holds (a two-line title, its translation under it), and
@@ -57,4 +66,4 @@ export const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
 // The side column of a ticket, a task or an approval: its cards close together, as every side column's are (styles.css),
 // and as little padding at its ends.
 export const ASIDE =
-  'flex min-w-0 flex-col gap-4 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[scrollbar-width:thin]';
+  'flex min-w-0 flex-col gap-4 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)]';

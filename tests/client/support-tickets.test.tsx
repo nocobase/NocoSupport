@@ -1740,7 +1740,10 @@ describe('ticket page', () => {
     await render('/tickets/all/t-1');
 
     await userEvent.click(
-      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('combobox', {
+        // The status beside the title names the status it is at: "Status: New".
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      }),
     );
     const option = (name: string) => screen.findByRole('option', { name });
     expect(await option(enUS.tickets.substatus.new)).toBeInTheDocument();
@@ -1785,8 +1788,8 @@ describe('ticket page', () => {
       current: 'page',
     });
     expect(open).toHaveTextContent(summary.title);
-    // The number first in the row, in its short form, the company after it and the title below.
-    expect(open).toHaveTextContent(`#1024Acme`);
+    // The number first in the row, in its short form, the company after a dot and the title below.
+    expect(open).toHaveTextContent(`#1024·Acme`);
     expect(open).toHaveTextContent(summary.title);
     expect(open).toHaveTextContent(summary.tags[0]!.name);
     // Every row says who owns it, or that nobody does.
@@ -3200,7 +3203,10 @@ describe('ticket page', () => {
     await render('/tickets/all/t-1');
 
     await userEvent.click(
-      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('combobox', {
+        // The status beside the title names the status it is at: "Status: New".
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      }),
     );
     expect(
       await screen.findByRole('option', {
@@ -3547,7 +3553,10 @@ describe('ticket page', () => {
     });
     await render('/tickets/all/t-1');
     await userEvent.click(
-      await screen.findByRole('button', { name: enUS.tickets.fields.status }),
+      await screen.findByRole('combobox', {
+        // The status beside the title names the status it is at: "Status: New".
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      }),
     );
     await userEvent.click(
       await screen.findByRole('option', {
@@ -3635,28 +3644,50 @@ describe('ticket page', () => {
     }
   });
 
-  it('shows the timeline or the side column, one at a time, below lg', async () => {
+  it('puts the number and the actions in a bar across the page from lg up, once', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await render('/tickets/all/t-1');
+      const heading = await screen.findByRole('heading', { level: 1 });
+      const status = await screen.findAllByRole('combobox', {
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      });
+      expect(status).toHaveLength(1);
+      // The bar is no part of the header: the number and the status stand outside it.
+      const header = heading.closest('header')!;
+      expect(header).not.toContainElement(status[0]!);
+      expect(within(header).queryByText('#1024')).not.toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('shows the timeline or the side column, one at a time, below lg, by the Details button', async () => {
     await render('/tickets/all/t-1');
-    const panes = await screen.findByRole('tablist', {
-      name: enUS.tickets.detail.panes.label,
-    });
-    const timeline = within(panes).getByRole('tab', {
-      name: enUS.tickets.detail.panes.timeline,
-    });
-    const details = within(panes).getByRole('tab', {
+    const details = await screen.findByRole('button', {
       name: enUS.tickets.detail.panes.details,
     });
-    expect(timeline).toHaveAttribute('aria-selected', 'true');
+    expect(details).toHaveAttribute('aria-pressed', 'false');
     const aside = document.querySelector('aside');
     expect(aside).toHaveClass('max-lg:hidden');
 
     await userEvent.click(details);
-    expect(details).toHaveAttribute('aria-selected', 'true');
+    expect(details).toHaveAttribute('aria-pressed', 'true');
     expect(aside).not.toHaveClass('max-lg:hidden');
     expect(
       screen.getByRole('region', { name: enUS.tickets.composer.label })
         .parentElement,
     ).toHaveClass('max-lg:hidden');
+
+    // Pressed again, the timeline is back.
+    await userEvent.click(details);
+    expect(aside).toHaveClass('max-lg:hidden');
   });
 
   it('keeps its two actions, opening the box of the one chosen and switching it, words kept', async () => {
@@ -4019,10 +4050,10 @@ describe('ticket page', () => {
       });
       await render('/tickets/all/t-1');
       await screen.findByText('Looks like the certificate');
+      // A toggle beside the ticket's menu where there is room (a check in that menu on a phone).
       const toggle = screen.getByRole('button', {
         name: enUS.tickets.timeline.customerOnly,
       });
-
       await userEvent.click(toggle);
       expect(toggle).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('We are on it')).toBeInTheDocument();
@@ -4033,7 +4064,10 @@ describe('ticket page', () => {
         ).queryByText(/Agent One changed/u),
       ).toBeNull();
 
-      await userEvent.click(toggle);
+      // The timeline says it shows the customer's words alone, with the way back to everything.
+      await userEvent.click(
+        screen.getByRole('button', { name: enUS.tickets.timeline.showAll }),
+      );
       expect(
         screen.getByText('Looks like the certificate'),
       ).toBeInTheDocument();

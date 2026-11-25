@@ -16,7 +16,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   LinkIcon,
   MergeIcon,
-  MessagesSquareIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SparklesIcon,
@@ -48,19 +49,21 @@ import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
+import { useMediaQuery } from '#hooks/use-media-query';
+import { useTitleAway } from '#hooks/use-title-away';
 
 import {
   TICKET_APPROVALS_TITLE_ID,
@@ -70,7 +73,6 @@ import { DeleteDialog } from '../../delete-dialog.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
-import { CompanyLogo } from '../../companies/company-logo.js';
 import { TicketChannel } from '../channel.js';
 import { useTicketFormat } from '../format.js';
 import {
@@ -96,6 +98,7 @@ import {
   ASIDE,
   COLUMNS,
   COMPOSER_FOOT,
+  COMPOSER_FOOT_PINNED,
   CONVERSATION,
   CONVERSATION_HEAD,
   MIDDLE,
@@ -109,7 +112,7 @@ import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusButton } from './status-field.js';
 import { TicketStepper } from './stepper.js';
-import { TicketSummaryLine } from './summary-line.js';
+import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
@@ -148,10 +151,22 @@ export default function TicketPage({
   return (
     <RouteChildPage>
       <PageContainer>
-        <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
+        {/* Two rows from lg up: the ticket's bar across the top (`bar` in TicketPageContent), and its columns under it;
+            the list's tickets beside both. Without the bar, as while the ticket loads, the first row is empty. */}
+        <div
+          className={cn(
+            queue ? QUEUE_COLUMNS : COLUMNS,
+            'lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-0',
+          )}
+        >
           {/* Outside the key: another ticket opens beside the same list, which keeps its place and the focus. */}
           {queue ? (
-            <div className={QUEUE}>
+            <div
+              className={cn(
+                QUEUE,
+                'xl:col-start-1 xl:row-span-2 xl:row-start-1',
+              )}
+            >
               <TicketQueue
                 tickets={queue}
                 currentId={ticketId}
@@ -196,17 +211,28 @@ function TicketPageContent({
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [customerOnly, setCustomerOnly] = useState(false);
-  // Below lg the timeline and the side column are two tabs rather than one column under the other; the summary shows
-  // above the timeline there (`TicketSummaryLine`).
+  // Below lg the timeline or the side column, one at a time, the Details button at the top switching between them,
+  // rather than one column under the other.
   const [pane, setPane] = useState<'timeline' | 'details'>('timeline');
-  const [summary, setSummary] = useState<string | null>(null);
+  // From lg up, where the side column stands beside the conversation: the bar across both (`bar`).
+  const wide = useMediaQuery('(min-width: 1024px)');
+  // Below md, where the toolbar heads the page: the ticket's marks move up into it, and the status shows as its icon.
+  const phone = useMediaQuery('(max-width: 767px)');
+  // On a phone, whether the title has scrolled up under the toolbar, which then shows its first line.
+  const headRef = useRef<HTMLDivElement>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
   const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
-  // A task or an approval brought into view from the timeline is in the side column: its tab opens.
-  useEffect(() => {
-    if (focusTaskId || focusApprovalId) setPane('details');
-  }, [focusTaskId, focusApprovalId]);
+  // A task or an approval brought into view (a dialog over the ticket created or linked it) is in the side column: its
+  // tab opens.
+  const focusTask = useCallback((id: string | null) => {
+    setFocusTaskId(id);
+    if (id) setPane('details');
+  }, []);
+  const focusApproval = useCallback((id: string | null) => {
+    setFocusApprovalId(id);
+    if (id) setPane('details');
+  }, []);
 
   const request = useListData<{ data: TicketDetail }>(
     `tickets/${encodeURIComponent(ticketId)}`,
@@ -355,6 +381,7 @@ function TicketPageContent({
     if (gone) notFoundRef.current?.focus();
   }, [gone]);
 
+  const titleAway = useTitleAway(headRef, phone && ticket !== undefined);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const onPosted = useCallback(
@@ -391,8 +418,8 @@ function TicketPageContent({
               substatus: ticket.substatus,
               owner: ticket.owner,
             },
-            focusTask: setFocusTaskId,
-            focusApproval: setFocusApprovalId,
+            focusTask,
+            focusApproval,
             focusAfterApprovalDelete: focusApprovalsTitle,
           }
         : undefined,
@@ -451,27 +478,52 @@ function TicketPageContent({
   // The ticket's own actions: beside its title, or on a phone in the toolbar above it.
   const ticketActions = ticket ? (
     <>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-pressed={customerOnly}
-              aria-label={t('tickets.timeline.customerOnly')}
-              className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
-              onClick={() => setCustomerOnly((on) => !on)}
-            />
+      {/* The ticket's status, first: changed here on every width, as the side column has no status row. */}
+      <TicketStatusButton
+        ticket={ticket}
+        options={ticketOptions.options}
+        editable={ticket.can.handle && !merged}
+        client={lifecycle.client}
+        onChanged={refreshAll}
+        iconOnly={phone}
+      />
+      {/* A way of reading the timeline: a toggle of its own where there is room, a check in the menu on a phone. Its
+          mark folds the timeline, as speech bubbles read as the way into a conversation. While on, the timeline says so
+          above it, with the way back. */}
+      {phone ? null : (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-pressed={customerOnly}
+                aria-label={t('tickets.timeline.customerOnly')}
+                className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
+                onClick={() => setCustomerOnly((on) => !on)}
+              />
+            }
+          >
+            {/* Folding the timeline to the customer's words, and open again: what pressing it does next. */}
+            {customerOnly ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
+          </TooltipTrigger>
+          <TooltipContent>
+            {customerOnly
+              ? t('tickets.timeline.showAll')
+              : t('tickets.timeline.customerOnly')}
+          </TooltipContent>
+        </Tooltip>
+      )}
+      {/* Below lg, where the side column does not stand beside the conversation: what it holds, in the conversation's
+          place, and back again. */}
+      {wide ? null : (
+        <DetailsToggle
+          shown={pane === 'details'}
+          onToggle={() =>
+            setPane((shown) => (shown === 'details' ? 'timeline' : 'details'))
           }
-        >
-          <MessagesSquareIcon />
-        </TooltipTrigger>
-        <TooltipContent>
-          {customerOnly
-            ? t('tickets.timeline.showAll')
-            : t('tickets.timeline.customerOnly')}
-        </TooltipContent>
-      </Tooltip>
+        />
+      )}
       {/* What it holds, and it is not there when it would hold nothing. */}
       {/* Always there: anyone who can see the ticket can pass on its link. */}
       {ticket ? (
@@ -488,6 +540,17 @@ function TicketPageContent({
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-auto min-w-40'>
+            {phone ? (
+              <DropdownMenuGroup>
+                <DropdownMenuCheckboxItem
+                  checked={customerOnly}
+                  onCheckedChange={(checked) => setCustomerOnly(checked)}
+                >
+                  <ChevronsDownUpIcon />
+                  {t('tickets.timeline.customerOnly')}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+            ) : null}
             <DropdownMenuGroup>
               <DropdownMenuItem
                 onClick={() => {
@@ -555,15 +618,92 @@ function TicketPageContent({
     </>
   ) : undefined;
 
+  // The ticket's number, its channel, its company and its SLA: above its title, or from lg up in the bar across the page.
+  const marks = ticket ? (
+    <>
+      {/* The number first, the channel's mark close after it, so the two read as one: which ticket, and where it came in. */}
+      <span className='flex shrink-0 items-center gap-1.5'>
+        <span className='tabular-nums'>{format.number(ticket.number)}</span>
+        {IM_SOURCES.has(ticket.source) ? (
+          <TicketImChannel ticketId={ticket.id} source={ticket.source} />
+        ) : (
+          <TicketChannel
+            source={ticket.source}
+            large
+            // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
+            place={mailRecipients?.data.mailbox?.address}
+          />
+        )}
+      </span>
+      {/* The company after a dot, as a list row has it: the short name, the full one on hover. Only the name gives way
+          to a narrow column, so the SLA after it always shows whole. */}
+      {ticket.company ? (
+        <span
+          className='flex min-w-0 items-center gap-1.5'
+          title={ticket.company.name}
+        >
+          <span aria-hidden className='text-muted-foreground/60'>
+            ·
+          </span>
+          <span className='min-w-0 truncate'>
+            {ticket.company.shortName || ticket.company.name}
+          </span>
+        </span>
+      ) : null}
+      {ticket.sla.status !== 'none' ? (
+        <span className='inline-flex shrink-0'>
+          <TicketSlaBadge sla={ticket.sla} done={ticket.status === 'done'} />
+        </span>
+      ) : null}
+    </>
+  ) : undefined;
+  // Back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the list's tickets stand
+  // beside it (from xl up, see QUEUE): the list is already in view.
+  const backButton = (
+    <span className={queue ? 'xl:hidden' : undefined}>
+      <BackButton />
+    </span>
+  );
+  // From lg up a bar runs across the conversation and the side column, as tall as the list's bar beside it: the way back,
+  // the ticket's marks on the left and its actions on the right, so the conversation's column keeps its width for the
+  // title. The title then scrolls with the conversation rather than staying above it.
+  const bar =
+    wide && ticket ? (
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2 border-b bg-background py-1.5 lg:col-span-2 lg:row-start-1 lg:-mr-8 lg:-ml-8 lg:pr-4 lg:pl-8',
+          queue && 'xl:-ml-6 xl:pl-6',
+        )}
+      >
+        {backButton}
+        <div className='flex h-8 min-w-0 items-center gap-2 text-sm text-muted-foreground'>
+          {marks}
+        </div>
+        <div className='ml-auto flex shrink-0 items-center gap-1'>
+          {ticketActions}
+        </div>
+      </div>
+    ) : null;
+
+  // On a phone, the top of the page, held there as it scrolls (`RecordPhoneBar`). The ticket's place in the list is left
+  // to assistive technology there: the marks take its room.
+  const phoneBar =
+    phone && ticket ? (
+      <RecordPhoneBar
+        back={backButton}
+        steps={<TicketStepper ticketId={ticket.id} position={false} />}
+        lead={marks}
+        actions={ticketActions}
+        title={ticket.title}
+        titleAway={titleAway}
+      />
+    ) : null;
+
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
       // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
-      back={
-        <span className={queue ? 'xl:hidden' : undefined}>
-          <BackButton />
-        </span>
-      }
+      back={wide || (phone && ticket) ? undefined : backButton}
       compact
       description={
         ticket && translatedTitle ? (
@@ -589,51 +729,9 @@ function TicketPageContent({
         ) : undefined
       }
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
-      // SLA alone beside them, as the ticket's status and priority are at the top of its side column.
-      overline={
-        ticket ? (
-          <>
-            <span className='shrink-0 tabular-nums'>
-              {format.number(ticket.number)}
-            </span>
-            {IM_SOURCES.has(ticket.source) ? (
-              <TicketImChannel ticketId={ticket.id} source={ticket.source} />
-            ) : (
-              <TicketChannel
-                source={ticket.source}
-                large
-                // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
-                place={mailRecipients?.data.mailbox?.address}
-              />
-            )}
-            {/* The company after the channel, as a list row has it: the short name, the full one on hover. Only the
-                name gives way to a narrow column, so the SLA after it always shows whole. */}
-            {ticket.company ? (
-              <span
-                className='ml-1 flex min-w-0 items-center gap-1.5'
-                title={ticket.company.name}
-              >
-                <CompanyLogo
-                  company={ticket.company}
-                  size='sm'
-                  className='size-5 [&_svg]:size-3'
-                />
-                <span className='truncate'>
-                  {ticket.company.shortName || ticket.company.name}
-                </span>
-              </span>
-            ) : null}
-            {ticket.sla.status !== 'none' ? (
-              <span className='inline-flex shrink-0'>
-                <TicketSlaBadge
-                  sla={ticket.sla}
-                  done={ticket.status === 'done'}
-                />
-              </span>
-            ) : null}
-          </>
-        ) : undefined
-      }
+      // SLA alone beside them, as the ticket's status and priority are at the top of its side column. From lg up they
+      // stand in the bar across the page instead.
+      overline={wide || phone ? undefined : marks}
       title={
         ticket ? (
           // Edited in place, as a task's title is: a double-click, or the pencil after it.
@@ -666,26 +764,9 @@ function TicketPageContent({
           </span>
         )
       }
-      // Beside the title, as on a company's page: showing the customer's words alone, and the ticket's own menu. On a
-      // phone they stand in the toolbar instead, after the way through the list and the status.
-      titleActions={ticketActions}
-      toolbar={
-        ticket ? (
-          <>
-            <TicketStepper ticketId={ticket.id} />
-            <span className='ml-auto flex shrink-0 items-center gap-1'>
-              <TicketStatusButton
-                ticket={ticket}
-                options={ticketOptions.options}
-                editable={ticket.can.handle && !merged}
-                client={lifecycle.client}
-                onChanged={refreshAll}
-              />
-              {ticketActions}
-            </span>
-          </>
-        ) : undefined
-      }
+      // Beside the title, as on a company's page: the status, showing the customer's words alone, and the ticket's own
+      // menu. On a phone they stand in the toolbar instead, after the way through the list.
+      titleActions={wide || phone ? undefined : ticketActions}
     />
   );
 
@@ -720,7 +801,7 @@ function TicketPageContent({
     // A failed read has the header alone above the error; a ticket that is gone has nothing to head. The padding is what
     // the fixed page's columns take back from the page.
     body = (
-      <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
+      <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:row-start-2 lg:min-h-0 lg:py-8'>
         {notFound ? null : header}
         {failure}
       </div>
@@ -728,7 +809,7 @@ function TicketPageContent({
   } else if (!ticket) {
     body = (
       <>
-        <div className={MIDDLE}>
+        <div className={cn(MIDDLE, 'lg:row-start-2')}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
             <div
@@ -742,7 +823,7 @@ function TicketPageContent({
             </div>
           </div>
         </div>
-        <div className={ASIDE}>
+        <div className={cn(ASIDE, 'lg:row-start-2')}>
           <DetailSkeleton />
         </div>
       </>
@@ -751,33 +832,40 @@ function TicketPageContent({
     body = (
       // As a company's page: the header heads the left column, so the side column starts at the top of the page.
       <MailRecipientsContext value={mailRecipients}>
-        <div className={MIDDLE}>
+        {bar}
+        {/* Beside the conversation and the side column rather than in either, so it is held at the top whichever is
+            shown. */}
+        {phoneBar}
+        <div className={cn(MIDDLE, 'lg:row-start-2')}>
           <div className={cn(CONVERSATION, edges)}>
-            <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
-            {/* Below lg: the timeline, or what the side column holds, one at a time. */}
-            <Tabs
-              value={pane}
-              onValueChange={(next) =>
-                setPane(next === 'details' ? 'details' : 'timeline')
-              }
-              className='lg:hidden'
+            {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
+            <div
+              ref={headRef}
+              className={cn(
+                CONVERSATION_HEAD,
+                edges,
+                bar && 'lg:static lg:before:hidden',
+              )}
             >
-              <TabsList
-                variant='line'
-                aria-label={t('tickets.detail.panes.label')}
-              >
-                <TabsTrigger value='timeline'>
-                  {t('tickets.detail.panes.timeline')}
-                </TabsTrigger>
-                <TabsTrigger value='details'>
-                  {t('tickets.detail.panes.details')}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+              {header}
+            </div>
             <div
               className={cn('contents', pane === 'details' && 'max-lg:hidden')}
             >
-              {summary ? <TicketSummaryLine text={summary} /> : null}
+              {customerOnly ? (
+                <p className='flex items-center gap-1 text-xs text-muted-foreground'>
+                  {t('tickets.timeline.customerOnly')}
+                  <span aria-hidden>·</span>
+                  <Button
+                    variant='link'
+                    size='xs'
+                    className='h-auto px-0'
+                    onClick={() => setCustomerOnly(false)}
+                  >
+                    {t('tickets.timeline.showAll')}
+                  </Button>
+                </p>
+              ) : null}
               <TicketMailContext value={ticketMail}>
                 <TicketMailNotice />
                 <Timeline
@@ -790,6 +878,7 @@ function TicketPageContent({
             <div
               className={cn(
                 COMPOSER_FOOT,
+                COMPOSER_FOOT_PINNED,
                 edges,
                 pane === 'details' && 'max-lg:hidden',
               )}
@@ -880,7 +969,13 @@ function TicketPageContent({
           />
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
-        <aside className={cn(ASIDE, pane === 'timeline' && 'max-lg:hidden')}>
+        <aside
+          className={cn(
+            ASIDE,
+            'lg:row-start-2',
+            pane === 'timeline' && 'max-lg:hidden',
+          )}
+        >
           {/* The agents' card reads its own data after the ticket, and would push what is below it down when it
               arrives: the column shows as a skeleton until it has answered, then whole. Its cards are mounted
               meanwhile, so that read is under way. */}
@@ -891,14 +986,12 @@ function TicketPageContent({
               revision={request.revision}
               onSettled={showAside}
               onEnabledChange={setAssistantOn}
-              onSummary={setSummary}
             />
             <PropertiesCard
               ticket={ticket}
               onSaved={onSaved}
               onNotFound={onNotFound}
               onChanged={refreshAll}
-              client={lifecycle.client}
               options={ticketOptions.options}
               optionsError={Boolean(ticketOptions.error)}
               onRetryOptions={ticketOptions.reload}

@@ -31,6 +31,7 @@ import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
 import { type TicketColumn, useTicketColumns } from '../../tickets/columns.js';
+import { TicketRowContent } from '../../tickets/detail/queue.js';
 import { RefreshButton } from '../../tickets/refresh-button.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type {
@@ -195,6 +196,21 @@ export default function CompanyTicketsTab(): ReactElement {
         pageSizeOptions={[PAGE_SIZE]}
         showSelectedCount={false}
         loading={loading}
+        // On a phone each ticket is a card read as the tickets list's rows are, rather than a table squeezed to two
+        // columns; it opens the ticket as the table's number and title do.
+        renderCard={(row) => (
+          <Link
+            to={{
+              pathname: encodeURIComponent(row.original.id),
+              search: location.search,
+            }}
+            className='flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover'
+          >
+            <TicketRowContent ticket={row.original} />
+          </Link>
+        )}
+        // The phone's Sort menu, which has no column headers to read.
+        getColumnLabel={(column) => t(`tickets.fields.${column.id}`)}
       />
     );
   }

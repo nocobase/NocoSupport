@@ -259,7 +259,7 @@ export function ApprovalInlineForm({
     <div
       role='group'
       aria-label={t('approvals.new')}
-      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8 [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background [&_[data-slot=select-trigger]]:bg-background [&_input[data-slot=input]]:bg-background'
+      className='-mx-4 sm:-mx-6 flex flex-col gap-2 border-b bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:px-8 [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background [&_[data-slot=select-trigger]]:bg-background [&_input[data-slot=input]]:bg-background'
     >
       <ApprovalForm
         mode={{
