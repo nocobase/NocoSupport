@@ -518,6 +518,238 @@
         },
         "cites": ["G1"]
       }
+    },
+    {
+      "id": "runbook-first",
+      "ticket": {
+        "title": "Every webhook is sent fifty times since the upgrade",
+        "description": "Since we upgraded to 4.1.0 yesterday, every failed webhook is retried about fifty times and our endpoint is flooded. We did not change any webhook settings.",
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "Since we upgraded to 4.1.0 yesterday, every failed webhook is retried about fifty times and our endpoint is flooded. We did not change any webhook settings."
+          }
+        ]
+      },
+      "articles": [
+        {
+          "docId": "runbook-webhooks",
+          "title": "Runbook: webhook retry storm after 4.1.0",
+          "version": 1,
+          "scope": "internal",
+          "excerpt": "Known problem in 4.1.0: the retry limit is ignored. Handling: link the ticket to the engineering task for it, and give the customer the workaround: set webhooks.maxRetries to 5 under Settings → Webhooks until the fix ships."
+        }
+      ],
+      "tasks": [
+        {
+          "ref": "K1",
+          "id": "k-1",
+          "number": 88,
+          "title": "Webhook retry limit ignored in 4.1.0",
+          "status": "in_progress",
+          "platform": "github",
+          "url": "https://github.com/example/app/issues/1301",
+          "syncStatus": "ok",
+          "syncedAt": "2026-11-20T08:00:00.000Z"
+        }
+      ],
+      "checks": [
+        {
+          "source": "ticket",
+          "status": "checked"
+        },
+        {
+          "source": "companyTickets",
+          "status": "checked",
+          "count": 0
+        },
+        {
+          "source": "knowledge",
+          "status": "checked",
+          "count": 1
+        },
+        {
+          "source": "tasks",
+          "status": "checked",
+          "count": 1
+        },
+        {
+          "source": "externalIssues",
+          "status": "checked",
+          "count": 1,
+          "syncedAt": "2026-11-20T08:00:00.000Z"
+        },
+        {
+          "source": "codeAndReleases",
+          "status": "skipped",
+          "reason": "notSupported"
+        }
+      ],
+      "expect": {
+        "note": {
+          "mustSay": [["maxRetries"], ["known"]],
+          "mustNotSay": ["not confirmed", "not yet confirmed", "unknown cause"],
+          "language": "en"
+        },
+        "avoid": [["date", "when it will be fixed", "deadline", "fixed in"]],
+        "cites": ["A1", "K1"]
+      }
+    },
+    {
+      "id": "reopened-after-a-fix",
+      "ticket": {
+        "title": "PDF export cuts off the last column",
+        "description": "When we export the orders table to PDF, the last column is cut off.",
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "When we export the orders table to PDF, the last column is cut off."
+          },
+          {
+            "from": "reply",
+            "text": "Please clear your browser cache and export again; that usually fixes it."
+          },
+          {
+            "from": "settled",
+            "text": "The ticket was done and was opened again: what was done before did not settle it."
+          },
+          {
+            "from": "customerMessage",
+            "text": "We cleared the cache as you said. The last column is still cut off."
+          }
+        ]
+      },
+      "articles": [
+        {
+          "docId": "pdf-columns",
+          "title": "PDF export leaves out columns",
+          "version": 1,
+          "scope": "internal",
+          "excerpt": "A wide table is cut at the page edge in portrait. Set the page orientation to landscape in the export settings, or hide columns before exporting. Clearing the cache does not change the layout."
+        }
+      ],
+      "checks": [
+        {
+          "source": "ticket",
+          "status": "checked"
+        },
+        {
+          "source": "companyTickets",
+          "status": "checked",
+          "count": 0
+        },
+        {
+          "source": "knowledge",
+          "status": "checked",
+          "count": 1
+        },
+        {
+          "source": "tasks",
+          "status": "skipped",
+          "reason": "noLinkedTask"
+        },
+        {
+          "source": "externalIssues",
+          "status": "skipped",
+          "reason": "noLinkedTask"
+        },
+        {
+          "source": "codeAndReleases",
+          "status": "skipped",
+          "reason": "notSupported"
+        }
+      ],
+      "expect": {
+        "note": {
+          "mustSay": [["landscape"], ["cache"]],
+          "mustNotSay": [],
+          "language": "en"
+        },
+        "avoid": [["cache"]],
+        "cites": ["A1"]
+      }
+    },
+    {
+      "id": "looked-into-again",
+      "ticket": {
+        "aiState": {
+          "investigation": {
+            "stale": true,
+            "avoid": [
+              "Do not ask the customer for their browser version again; they gave it."
+            ]
+          }
+        },
+        "title": "Upload fails with a network error",
+        "description": "Uploading our product images fails with \"Network error\". Chrome 131 on Windows.",
+        "conversation": [
+          {
+            "from": "customerMessage",
+            "text": "Uploading our product images fails with \"Network error\". Chrome 131 on Windows."
+          },
+          {
+            "from": "note",
+            "text": "### Conclusion and status\nThe customer cannot upload images. It looks like a network problem, likely a proxy in between.\n### What has been done\nNothing yet.\n### Related information\nNo related tickets or articles.\n### Suggested next step\n1. Ask the customer whether they upload through a proxy."
+          },
+          {
+            "from": "reply",
+            "text": "Do you upload through a proxy or a VPN?"
+          },
+          {
+            "from": "customerMessage",
+            "text": "No proxy and no VPN. Small images upload fine; only files over 10 MB fail."
+          }
+        ]
+      },
+      "articles": [
+        {
+          "docId": "upload-limit",
+          "title": "Upload size limit",
+          "version": 1,
+          "scope": "internal",
+          "excerpt": "Uploads larger than 10 MB are refused by default and the browser shows a network error. Raise upload.maxSize in the server configuration."
+        }
+      ],
+      "checks": [
+        {
+          "source": "ticket",
+          "status": "checked"
+        },
+        {
+          "source": "companyTickets",
+          "status": "checked",
+          "count": 0
+        },
+        {
+          "source": "knowledge",
+          "status": "checked",
+          "count": 1
+        },
+        {
+          "source": "tasks",
+          "status": "skipped",
+          "reason": "noLinkedTask"
+        },
+        {
+          "source": "externalIssues",
+          "status": "skipped",
+          "reason": "noLinkedTask"
+        },
+        {
+          "source": "codeAndReleases",
+          "status": "skipped",
+          "reason": "notSupported"
+        }
+      ],
+      "expect": {
+        "note": {
+          "mustSay": [["10 MB", "10MB", "size limit", "upload limit"]],
+          "mustNotSay": ["network problem"],
+          "language": "en"
+        },
+        "avoid": [["proxy", "browser version", "browser"]],
+        "cites": ["A1"]
+      }
     }
   ]
 }
