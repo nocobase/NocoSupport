@@ -26,6 +26,8 @@ type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
 
 const MOST_QUERIES = 3;
 const MOST_TERMS = 2;
+/** Each term may require one Issue request and one pull request after GitHub rejects a mixed search. */
+export const INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS = MOST_TERMS * 2;
 const ISSUES_PER_TERM = 5;
 const MOST_ISSUES = 6;
 const MOST_RELEASES = 5;
@@ -215,6 +217,7 @@ export interface GithubStep {
     | 'read_github_file';
   readonly q?: string;
   readonly failureCode?: string;
+  readonly resultCount?: number;
 }
 
 const skipped = (
@@ -227,13 +230,17 @@ export function githubSkipped(reason: GithubSkipReason): GithubCheck[] {
   return [skipped('githubIssues', reason), skipped('codeAndReleases', reason)];
 }
 
-const reasonOf = (error: unknown): GithubSkipReason => {
+const reasonOf = (
+  error: unknown,
+  source: GithubCheck['source'],
+): GithubSkipReason => {
   const code: GithubAgentError | null =
     error instanceof GithubAgentRefusal ? error.code : null;
   if (code === 'CALL_LIMIT') return 'limitReached';
   if (code === 'NO_TASK_ACCESS' || code === 'NO_TICKET_ACCESS')
     return 'noAccess';
-  if (code === 'GITHUB_FORBIDDEN') return 'noContents';
+  if (source === 'codeAndReleases' && code === 'GITHUB_FORBIDDEN')
+    return 'noContents';
   return 'searchFailed';
 };
 
@@ -379,7 +386,11 @@ export async function gatherGithub(
   for (const term of terms) {
     try {
       const hits = await reads.searchIssues(term);
-      onStep({ tool: 'search_github_issues', q: term });
+      onStep({
+        tool: 'search_github_issues',
+        q: term,
+        resultCount: hits.length,
+      });
       for (const hit of hits.slice(0, ISSUES_PER_TERM))
         if (!found.has(hit.ref.toLowerCase()))
           found.set(hit.ref.toLowerCase(), hit);
@@ -431,7 +442,7 @@ export async function gatherGithub(
   checks.push(
     issues.length || !issuesFailed
       ? { source: 'githubIssues', status: 'checked', count: issues.length }
-      : skipped('githubIssues', reasonOf(issuesFailed)),
+      : skipped('githubIssues', reasonOf(issuesFailed, 'githubIssues')),
   );
 
   const readable = reads.repos.filter((repo) => repo.contents);
@@ -495,7 +506,10 @@ export async function gatherGithub(
             status: 'checked',
             count: releases.length + codeItems.length,
           }
-        : skipped('codeAndReleases', reasonOf(contentsFailed)),
+        : skipped(
+            'codeAndReleases',
+            reasonOf(contentsFailed, 'codeAndReleases'),
+          ),
   );
   return {
     repos: reads.repos.map((repo) => repo.fullName),

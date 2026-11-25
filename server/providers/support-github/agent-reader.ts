@@ -9,10 +9,14 @@ import type { DatabaseManager } from '@nocobase/db';
 
 import { taskPolicy } from '../../routes/support/task-access.js';
 import { reachesTicket } from '../../routes/support/ticket-access.js';
+import type { ExternalLogger } from '../support-external/service.js';
 import {
   GITHUB_FORBIDDEN,
+  GITHUB_INVALID_QUERY,
   GITHUB_NOT_FOUND,
   GITHUB_RATE_LIMITED,
+  GITHUB_UNAUTHORIZED,
+  GITHUB_UNREACHABLE,
   GithubApiError,
   type GithubCodeHit,
   type GithubComparison,
@@ -29,7 +33,7 @@ type Row = Record<string, unknown>;
 
 /** The most repositories the agents may be given. */
 export const MOST_AGENT_REPOS = 10;
-/** The most requests one investigation asks of GitHub; answers kept from before cost none. */
+/** The most calls one investigation makes. Issue search counts once, and cached answers cost nothing. */
 export const INVESTIGATION_GITHUB_CALLS = 10;
 /** The most requests one assistant answer asks of GitHub. */
 export const ASSISTANT_GITHUB_CALLS = 20;
@@ -48,9 +52,12 @@ export const GITHUB_AGENT_ERRORS = [
   'NO_TASK_ACCESS',
   'REPO_NOT_ALLOWED',
   'CALL_LIMIT',
-  'GITHUB_RATE_LIMITED',
-  'GITHUB_FORBIDDEN',
-  'GITHUB_NOT_FOUND',
+  GITHUB_RATE_LIMITED,
+  GITHUB_FORBIDDEN,
+  GITHUB_UNAUTHORIZED,
+  GITHUB_NOT_FOUND,
+  GITHUB_INVALID_QUERY,
+  GITHUB_UNREACHABLE,
   'GITHUB_UNAVAILABLE',
   'INVALID_REF',
 ] as const;
@@ -94,14 +101,27 @@ export function agentReposOf(app: Row | undefined): AgentRepo[] {
 /** How many requests a run has left. Spending past the limit refuses the request before it is sent. */
 export class CallBudget {
   private spent = 0;
+  private fallbackSpent = 0;
 
-  constructor(readonly most: number) {}
+  constructor(
+    readonly most: number,
+    private readonly mostIssueSearchFallbackRequests = 0,
+  ) {}
 
   get used(): number {
     return this.spent;
   }
 
-  spend(): void {
+  spend(kind?: 'issueSearchFallback'): void {
+    if (
+      kind === 'issueSearchFallback' &&
+      this.mostIssueSearchFallbackRequests
+    ) {
+      if (this.fallbackSpent >= this.mostIssueSearchFallbackRequests)
+        throw new GithubAgentRefusal('CALL_LIMIT');
+      this.fallbackSpent += 1;
+      return;
+    }
     if (this.spent >= this.most) throw new GithubAgentRefusal('CALL_LIMIT');
     this.spent += 1;
   }
@@ -133,12 +153,15 @@ export interface ChangesSince {
 const errorOf = (error: unknown): GithubAgentRefusal => {
   if (error instanceof GithubAgentRefusal) return error;
   if (error instanceof GithubApiError) {
-    if (error.code === GITHUB_NOT_FOUND)
-      return new GithubAgentRefusal('GITHUB_NOT_FOUND');
-    if (error.code === GITHUB_RATE_LIMITED)
-      return new GithubAgentRefusal('GITHUB_RATE_LIMITED');
-    if (error.code === GITHUB_FORBIDDEN)
-      return new GithubAgentRefusal('GITHUB_FORBIDDEN');
+    switch (error.code) {
+      case GITHUB_NOT_FOUND:
+      case GITHUB_RATE_LIMITED:
+      case GITHUB_FORBIDDEN:
+      case GITHUB_UNAUTHORIZED:
+      case GITHUB_INVALID_QUERY:
+      case GITHUB_UNREACHABLE:
+        return new GithubAgentRefusal(error.code);
+    }
   }
   return new GithubAgentRefusal('GITHUB_UNAVAILABLE');
 };
@@ -161,6 +184,7 @@ export class GithubAgentReader {
   constructor(
     private readonly github: SupportGithubService,
     private readonly database: DatabaseManager,
+    private readonly logger: ExternalLogger,
     private readonly clock: () => number = () => Date.now(),
   ) {}
 
@@ -219,14 +243,18 @@ export class GithubAgentReader {
       throw new GithubAgentRefusal('NO_TASK_ACCESS');
     return new GithubAgentSession(
       this,
-      this.github.agentGateway(app, () => budget.spend()),
+      this.github.agentGateway(app, (kind) => budget.spend(kind)),
       `${String(app.updatedAt)}`,
       repos,
     );
   }
 
   /** A kept answer, or `ask`'s, kept for next time. A failure is not kept. */
-  async cached<T>(key: string, ask: () => Promise<T>): Promise<T> {
+  async cached<T>(
+    operation: string,
+    key: string,
+    ask: () => Promise<T>,
+  ): Promise<T> {
     const now = this.clock();
     const kept = this.cache.get(key);
     if (kept && now - kept.at < GITHUB_CACHE_MS) return kept.value as T;
@@ -235,6 +263,16 @@ export class GithubAgentReader {
     try {
       value = await ask();
     } catch (error) {
+      if (error instanceof GithubApiError)
+        this.logger.warn(
+          {
+            operation,
+            code: error.code,
+            status: error.status || null,
+            detail: error.detail,
+          },
+          'GitHub agent read failed.',
+        );
       throw errorOf(error);
     }
     this.cache.set(key, { at: now, value });
@@ -272,8 +310,15 @@ export class GithubAgentSession {
     });
   }
 
-  private cached<T>(parts: readonly unknown[], ask: () => Promise<T>) {
-    return this.reader.cached(JSON.stringify([this.version, ...parts]), ask);
+  private cached<T>(
+    parts: readonly [string, ...unknown[]],
+    ask: () => Promise<T>,
+  ) {
+    return this.reader.cached(
+      parts[0],
+      JSON.stringify([this.version, ...parts]),
+      ask,
+    );
   }
 
   /** Whether `repo` is one of `repos`, as GitHub may spell it in another case; no repository is in none. */

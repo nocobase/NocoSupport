@@ -16,30 +16,62 @@ export const GITHUB_UNAUTHORIZED = 'GITHUB_UNAUTHORIZED';
 export const GITHUB_FORBIDDEN = 'GITHUB_FORBIDDEN';
 export const GITHUB_UNREACHABLE = 'GITHUB_UNREACHABLE';
 export const GITHUB_REFUSED = 'GITHUB_REFUSED';
-/** GitHub's rate limit is spent for now: a 429, or a 403 that says none is left. */
+export const GITHUB_INVALID_QUERY = 'GITHUB_INVALID_QUERY';
 export const GITHUB_RATE_LIMITED = 'GITHUB_RATE_LIMITED';
 
-/** GitHub's own words on a refusal, from its JSON body; nothing when it has none. */
-async function refusalMessage(response: Response): Promise<string | undefined> {
+/** Read only GitHub's diagnostic fields. Validation errors can add their reason in `errors[].message`. */
+async function refusalMessages(response: Response): Promise<string[]> {
   try {
-    const body = (await response.json()) as { message?: unknown };
-    return typeof body.message === 'string' && body.message.trim()
-      ? body.message.trim().slice(0, 500)
-      : undefined;
+    const body = (await response.json()) as Payload | null;
+    return [
+      text(body?.message),
+      ...rowsOf(body?.errors).map((row) => text(row.message)),
+    ]
+      .map((message) => message.trim())
+      .filter(Boolean);
   } catch {
-    return undefined;
+    return [];
   }
+}
+
+function safeRefusal(messages: readonly string[], token: string, path: string) {
+  const query = new URL(path, DEFAULT_API_URL).searchParams.get('q') ?? '';
+  const words = query.split(' repo:')[0];
+  let detail = messages.join(' ');
+  for (const value of [token, query, words]) {
+    if (!value) continue;
+    for (const form of new Set([
+      value,
+      encodeURIComponent(value),
+      new URLSearchParams({ q: value }).toString().slice(2),
+    ]))
+      detail = detail.replaceAll(form, '[redacted]');
+  }
+  return (
+    detail
+      .replace(/\b(?:Bearer\s+|github_pat_|gh[pousr]_)[\w.-]+/giu, '[redacted]')
+      .replace(/https?:\/\/\S+/giu, '[redacted URL]')
+      .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/gu, '[redacted email]')
+      .replace(/\p{Cc}+/gu, ' ')
+      .slice(0, 500) || undefined
+  );
 }
 
 export class GithubApiError extends ExternalApiError {
   constructor(
     code: string,
     status: number,
-    /** What GitHub said of a refusal (`GITHUB_FORBIDDEN`), such as an organization's rule on personal tokens. */
+    /** A bounded, redacted upstream diagnostic, suitable for server logs. */
     readonly detail?: string,
   ) {
     super(code, status, `GitHub answered ${code} (${status}).`);
     this.name = 'GithubApiError';
+  }
+}
+
+class IssueSearchTypeRequired extends GithubApiError {
+  constructor(detail?: string) {
+    super(GITHUB_INVALID_QUERY, 422, detail);
   }
 }
 
@@ -303,7 +335,7 @@ export interface GithubGatewayOptions {
    * Called before each request GitHub is sent; it may throw to stop it. The agents' reader counts what a run asks with
    * it (`agent-reader.ts`).
    */
-  readonly beforeRequest?: () => void;
+  readonly beforeRequest?: (kind?: 'issueSearchFallback') => void;
 }
 
 export class GithubGateway {
@@ -318,15 +350,20 @@ export class GithubGateway {
   }
 
   /** One request is about to be asked of GitHub. */
-  protected spend(): void {
-    this.options.beforeRequest?.();
+  protected spend(kind?: 'issueSearchFallback'): void {
+    this.options.beforeRequest?.(kind);
   }
 
   private async request(
     path: string,
-    init: { method?: string; json?: unknown; accept?: string } = {},
+    init: {
+      method?: string;
+      json?: unknown;
+      accept?: string;
+      issueSearchFallback?: boolean;
+    } = {},
   ): Promise<Payload> {
-    this.spend();
+    this.spend(init.issueSearchFallback ? 'issueSearchFallback' : undefined);
     let response: Response;
     try {
       response = await fetch(`${this.apiUrl}${path}`, {
@@ -343,28 +380,83 @@ export class GithubGateway {
         ...(init.json === undefined ? {} : { body: JSON.stringify(init.json) }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-    } catch {
-      throw new GithubApiError(GITHUB_UNREACHABLE, 0);
+    } catch (error) {
+      throw new GithubApiError(
+        GITHUB_UNREACHABLE,
+        0,
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'GitHub request timed out.'
+          : 'No HTTP response from GitHub.',
+      );
     }
-    if (response.ok) return (await response.json()) as Payload;
     const { status } = response;
-    if (status === 401) throw new GithubApiError(GITHUB_UNAUTHORIZED, status);
+    if (response.ok) {
+      let body: Payload;
+      try {
+        body = (await response.json()) as Payload;
+      } catch (error) {
+        throw new GithubApiError(
+          GITHUB_UNREACHABLE,
+          status,
+          error instanceof SyntaxError
+            ? 'GitHub returned invalid JSON.'
+            : 'GitHub response could not be read.',
+        );
+      }
+      if (path.startsWith('/search/') && !Array.isArray(body?.items))
+        throw new GithubApiError(
+          GITHUB_UNREACHABLE,
+          status,
+          'GitHub search response did not contain a result list.',
+        );
+      return body;
+    }
+    const messages = await refusalMessages(response);
+    const detail = safeRefusal(messages, this.token, path);
+    if (status === 401)
+      throw new GithubApiError(GITHUB_UNAUTHORIZED, status, detail);
     // A repository the token cannot see answers 404 too: GitHub does not say which it is.
     if (status === 404 || status === 410)
-      throw new GithubApiError(GITHUB_NOT_FOUND, status);
+      throw new GithubApiError(GITHUB_NOT_FOUND, status, detail);
     if (
       status === 429 ||
-      (status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
+      (status === 403 &&
+        (response.headers.get('x-ratelimit-remaining') === '0' ||
+          response.headers.has('retry-after') ||
+          messages.some((message) =>
+            /\b(?:secondary rate limit|rate limit exceeded)\b/iu.test(message),
+          )))
     )
-      throw new GithubApiError(GITHUB_RATE_LIMITED, status);
+      throw new GithubApiError(GITHUB_RATE_LIMITED, status, detail);
     if (status === 403)
-      throw new GithubApiError(
-        GITHUB_FORBIDDEN,
-        status,
-        await refusalMessage(response),
+      throw new GithubApiError(GITHUB_FORBIDDEN, status, detail);
+    if (status === 422 && path.startsWith('/search/')) {
+      // GitHub also returns 422 for a search scope that does not exist or is inaccessible.
+      const inaccessible = messages.some((message) =>
+        /cannot be searched.*(?:do not have permission|do not exist)/iu.test(
+          message,
+        ),
       );
-    if (status >= 500) throw new GithubApiError(GITHUB_UNREACHABLE, status);
-    throw new GithubApiError(GITHUB_REFUSED, status);
+      if (
+        !inaccessible &&
+        path.startsWith('/search/issues?') &&
+        !init.issueSearchFallback &&
+        messages.some((message) =>
+          /^Query must include 'is:issue' or 'is:pull-request'\.?$/iu.test(
+            message,
+          ),
+        )
+      )
+        throw new IssueSearchTypeRequired(detail);
+      throw new GithubApiError(
+        inaccessible ? GITHUB_NOT_FOUND : GITHUB_INVALID_QUERY,
+        status,
+        detail,
+      );
+    }
+    if (status >= 500)
+      throw new GithubApiError(GITHUB_UNREACHABLE, status, detail);
+    throw new GithubApiError(GITHUB_REFUSED, status, detail);
   }
 
   /** The account the token is. */
@@ -456,10 +548,28 @@ export class GithubGateway {
     repos: readonly string[],
     limit = MOST_SEARCH_HITS,
   ): Promise<readonly GithubIssueHit[]> {
-    const body = await this.request(
-      `/search/issues?q=${encodeURIComponent(scopedQuery(q, repos))}&per_page=${limit}`,
-    );
-    return rowsOf(body.items).map((item) => ({
+    const query = scopedQuery(q, repos);
+    const search = async (scoped: string, issueSearchFallback = false) =>
+      rowsOf(
+        (
+          await this.request(
+            `/search/issues?q=${encodeURIComponent(scoped)}&per_page=${limit}`,
+            { issueSearchFallback },
+          )
+        ).items,
+      );
+    let items: Payload[];
+    try {
+      items = await search(query);
+    } catch (error) {
+      if (!(error instanceof IssueSearchTypeRequired)) throw error;
+      const issues = await search(`${query} is:issue`, true);
+      const pulls = await search(`${query} is:pull-request`, true);
+      items = [...issues, ...pulls]
+        .sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0))
+        .slice(0, limit);
+    }
+    return items.map((item) => ({
       ref: refOfUrl(text(item.repository_url), Number(item.number)),
       number: Number(item.number),
       title: text(item.title).slice(0, 255),

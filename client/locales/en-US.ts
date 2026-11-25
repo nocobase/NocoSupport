@@ -1178,6 +1178,20 @@ const enUS = {
       failed: 'Failed',
       cancelled: 'Stopped',
     },
+    failures: {
+      GITHUB_RATE_LIMITED: 'GitHub rate limit reached. Try again later.',
+      GITHUB_FORBIDDEN:
+        'The connection does not have permission for this GitHub request.',
+      GITHUB_UNAUTHORIZED: 'GitHub rejected the connection credentials.',
+      GITHUB_NOT_FOUND:
+        'The GitHub resource is missing or the connection cannot access it.',
+      GITHUB_INVALID_QUERY: 'GitHub rejected the search query.',
+      GITHUB_UNREACHABLE:
+        'GitHub could not be reached or returned an unusable response.',
+      GITHUB_UNAVAILABLE: 'The GitHub request failed.',
+    },
+    searchResults_one: '{{count}} result returned',
+    searchResults_other: '{{count}} results returned',
     tools: {
       read_ticket: 'Read the ticket',
       read_timeline: 'Read the timeline',

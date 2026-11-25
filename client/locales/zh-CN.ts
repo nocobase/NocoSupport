@@ -1111,6 +1111,17 @@ const zhCN: AppResource = {
       failed: '失败',
       cancelled: '已停止',
     },
+    failures: {
+      GITHUB_RATE_LIMITED: '已达到 GitHub 请求频率限制，请稍后再试。',
+      GITHUB_FORBIDDEN: '当前连接没有权限执行此 GitHub 请求。',
+      GITHUB_UNAUTHORIZED: 'GitHub 拒绝了当前连接的凭据。',
+      GITHUB_NOT_FOUND: 'GitHub 上的资源不存在，或当前连接无权访问。',
+      GITHUB_INVALID_QUERY: 'GitHub 拒绝了此搜索查询。',
+      GITHUB_UNREACHABLE: '无法连接 GitHub，或 GitHub 返回了无法处理的响应。',
+      GITHUB_UNAVAILABLE: 'GitHub 请求失败。',
+    },
+    searchResults_one: '返回 {{count}} 条结果',
+    searchResults_other: '返回 {{count}} 条结果',
     tools: {
       read_ticket: '读取工单',
       read_timeline: '读取时间线',

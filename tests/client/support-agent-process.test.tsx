@@ -5,6 +5,7 @@ import { Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import zhCN from '../../client/locales/zh-CN.js';
 import AgentProcessDrawer from '../../client/pages/support/tickets/detail/agent-process.js';
 import { AgentSource } from '../../client/pages/support/tickets/detail/agent-source.js';
 import { ASSISTANT_TOOLS } from '../../client/pages/support/tickets/detail/assistant-tools.js';
@@ -111,6 +112,7 @@ function renderTicket(
   api: ReturnType<typeof drawerApi>,
   route: string,
   link?: Parameters<typeof AgentSource>[0],
+  locale?: 'en-US' | 'zh-CN',
 ) {
   return renderSupport(
     <Routes>
@@ -130,7 +132,7 @@ function renderTicket(
         />
       </Route>
     </Routes>,
-    { api, grants: {}, route },
+    { api, grants: {}, route, locale },
   );
 }
 
@@ -205,6 +207,53 @@ it('opens how an output came about from its source, in one click, with every ste
     api.mock.calls.filter(([call]) => call.path.includes('agentRuns')),
   ).toHaveLength(1);
 });
+
+it.each([
+  ['en-US', enUS.agentProcess, '0 results returned'],
+  ['zh-CN', zhCN.agentProcess, '返回 0 条结果'],
+] as const)(
+  'shows specific GitHub search failures and a completed empty search in %s',
+  async (locale, labels, zero) => {
+    const codes = [
+      'GITHUB_RATE_LIMITED',
+      'GITHUB_FORBIDDEN',
+      'GITHUB_INVALID_QUERY',
+      'GITHUB_UNREACHABLE',
+    ] as const;
+    const api = drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        instruction: { skill: 'ticket-investigation' },
+        steps: [
+          ...codes.map((failureCode, index) => ({
+            seq: index + 1,
+            tool: 'search_github_issues',
+            status: 'failed',
+            failureCode,
+            refs: [],
+            hidden: 0,
+          })),
+          {
+            seq: 5,
+            tool: 'search_github_issues',
+            status: 'completed',
+            resultCount: 0,
+            refs: [],
+            hidden: 0,
+          },
+        ],
+      },
+    }));
+    await renderTicket(api, '/tickets/t-1/agent-runs/run-1', undefined, locale);
+    const drawer = within(await screen.findByRole('dialog'));
+    for (const code of codes) {
+      expect(await drawer.findByText(labels.failures[code])).toBeTruthy();
+      expect(drawer.queryByText(code)).toBeNull();
+    }
+    const empty = drawer.getByText(zero).closest('li')!;
+    expect(within(empty).getByText(labels.status.completed)).toBeTruthy();
+  },
+);
 
 it('names every step of an assistant answer in words, the draft tool included', async () => {
   // Each tool the answer's own list names is named here too: the drawer once showed `support_draft_task` as it is.

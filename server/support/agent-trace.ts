@@ -18,6 +18,7 @@ export interface TraceStep {
   tool: string;
   status: string;
   failureCode?: string;
+  resultCount?: number;
   input?: { q?: string };
   refs: TraceRef[];
 }
@@ -212,6 +213,9 @@ export async function projectTrace(
     tool: step.tool,
     status: step.status,
     ...(step.failureCode ? { failureCode: step.failureCode } : {}),
+    ...(step.resultCount === undefined
+      ? {}
+      : { resultCount: step.resultCount }),
     ...(!hideInputs && step.input ? { input: step.input } : {}),
     refs: step.refs.flatMap((ref) => {
       const found = visible.get(`${ref.type}:${ref.id}`);

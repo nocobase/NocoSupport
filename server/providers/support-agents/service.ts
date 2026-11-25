@@ -103,6 +103,7 @@ import {
   investigationQueryRequest,
   parseInvestigationQueries,
   type GithubMaterial,
+  INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
 } from './investigation-github.js';
 import {
   CallBudget,
@@ -1364,7 +1365,10 @@ export class SupportAgentService {
             const session = await reader.open(
               authz,
               ticketId,
-              new CallBudget(INVESTIGATION_GITHUB_CALLS),
+              new CallBudget(
+                INVESTIGATION_GITHUB_CALLS,
+                INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
+              ),
             );
             githubMaterial = await gatherGithub(
               session,
@@ -1378,6 +1382,8 @@ export class SupportAgentService {
                   [],
                   step.q ? { q: step.q } : undefined,
                 );
+                if (step.resultCount !== undefined)
+                  read.resultCount = step.resultCount;
                 if (step.failureCode) {
                   read.status = 'failed';
                   read.failureCode = step.failureCode;

@@ -36,6 +36,7 @@ export interface ProcessStep {
   readonly tool: string;
   readonly status: string;
   readonly failureCode?: string;
+  readonly resultCount?: number;
   readonly input?: { readonly q?: string };
   readonly refs: readonly ProcessRef[];
   /** References the viewer may not see, counted only. */
@@ -105,6 +106,15 @@ const QUEUED_TOOLS = [
   'search_github_code',
   'read_github_file',
 ] as const;
+const GITHUB_FAILURES = new Set([
+  'GITHUB_RATE_LIMITED',
+  'GITHUB_FORBIDDEN',
+  'GITHUB_UNAUTHORIZED',
+  'GITHUB_NOT_FOUND',
+  'GITHUB_INVALID_QUERY',
+  'GITHUB_UNREACHABLE',
+  'GITHUB_UNAVAILABLE',
+]);
 
 const TONES: Record<string, 'neutral' | 'info' | 'success' | 'danger'> = {
   queued: 'neutral',
@@ -387,6 +397,8 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
     ref.type === 'entry' && !ref.title && !ref.excerpt && !ref.content;
   const shown = step.refs.filter((ref) => !wordless(ref));
   const activities = step.refs.length - shown.length;
+  const translatedFailure =
+    step.failureCode && GITHUB_FAILURES.has(step.failureCode);
   return (
     <li className='flex flex-col gap-1.5 rounded-md border p-2.5'>
       <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
@@ -397,13 +409,22 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
         <StatusBadge tone={TONES[step.status] ?? 'neutral'} size='sm'>
           {statusName(step.status, t)}
         </StatusBadge>
-        {step.failureCode ? (
+        {translatedFailure ? (
+          <span className='text-xs text-destructive'>
+            {t(`agentProcess.failures.${step.failureCode}`)}
+          </span>
+        ) : step.failureCode ? (
           <code className='text-xs text-destructive'>{step.failureCode}</code>
         ) : null}
       </div>
       {step.input?.q ? (
         <p className='text-xs text-muted-foreground'>
           {t('agentProcess.searched', { q: step.input.q })}
+        </p>
+      ) : null}
+      {step.resultCount !== undefined ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('agentProcess.searchResults', { count: step.resultCount })}
         </p>
       ) : null}
       {shown.length ? (

@@ -14,6 +14,7 @@ import type { ExternalIssue } from '../support-external/types.js';
 import {
   GITHUB_NOT_FOUND,
   GithubGateway,
+  type GithubGatewayOptions,
   type GithubRef,
   githubLabelOf,
   isGithubRepo,
@@ -99,7 +100,10 @@ export class SupportGithubService extends ExternalTaskService<GithubRef> {
   }
 
   /** A gateway on the connection's token that calls `beforeRequest` before each request, as the agents' reader counts. */
-  agentGateway(app: Row, beforeRequest: () => void): GithubGateway {
+  agentGateway(
+    app: Row,
+    beforeRequest: NonNullable<GithubGatewayOptions['beforeRequest']>,
+  ): GithubGateway {
     const token = this.open(str(app.token));
     if (token === DEMO_GITHUB_TOKEN)
       return new DemoGithubGateway(() => this.nextDemoNumber(this.root()), {
@@ -112,7 +116,7 @@ export class SupportGithubService extends ExternalTaskService<GithubRef> {
 
   /** What the agents read on GitHub, one per process so that its answers are shared (`agent-reader.ts`). */
   agentReader(): GithubAgentReader {
-    this.reader ??= new GithubAgentReader(this, this.database);
+    this.reader ??= new GithubAgentReader(this, this.database, this.logger);
     return this.reader;
   }
 
