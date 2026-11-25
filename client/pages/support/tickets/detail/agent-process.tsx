@@ -79,6 +79,7 @@ const SKILLS = [
   'ticket-summary',
   'reply-draft',
   'customer-reply',
+  // Retired into `reply-draft`: runs of then still say it.
   'follow-up',
   'ticket-grouping',
   'reply-review',

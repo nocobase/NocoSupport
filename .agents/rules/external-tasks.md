@@ -60,6 +60,6 @@ The same connection serves the agents, read-only (`.agents/rules/agent-runs.md`,
 
 ## Agent evidence on linked tickets
 
-A linked task completing still uses its existing lifecycle and follow-up queue. The follow-up run now records `taskCompleted` as its trigger, with its existing authorizer, and the ticket's AI summary/next step becomes stale on the task activity. Execution drawers read evidence on the ticket; they introduce no external API call, external write, task completion callback or retry behavior.
+A linked task completing still uses its existing lifecycle and follow-up queue. The draft it has prepared for the customer (a `draft` run) records `taskCompleted` as its trigger, with its existing authorizer, and the ticket's AI summary/next step becomes stale on the task activity. Execution drawers read evidence on the ticket; they introduce no external API call, external write, task completion callback or retry behavior.
 
 A ticket's investigation reads linked tasks, through its authorizer's task view policy, as their last synchronization left them (`externalPlatform`, `externalUrl`, `syncStatus`, `syncedAt`). It calls no platform: an issue whose last read failed is a source not checked (`syncFailed`), and a task that follows no issue is `noLinkedIssue`.

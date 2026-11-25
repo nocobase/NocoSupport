@@ -1220,7 +1220,6 @@ const zhCN: AppResource = {
       setPriority: '设优先级',
       draftReply: '起草回复',
       customerReply: '自动回复',
-      followUpReply: '跟进回复',
       linkTask: '已归组',
       requestApproval: '发起审批',
       nextStep: '下一步建议',
@@ -1249,10 +1248,10 @@ const zhCN: AppResource = {
         translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
         nextStep:
           '时间线有更新时：有人开着工单就自动运行，没人开着就等下次打开时运行；客服手动运行',
-        draft: '客服在工单上点“起草回复”时',
+        draft:
+          '客服在工单上点“起草回复”时；开启后，工单关联的任务完成或审批有结果时也会自动准备',
         investigation:
           '新工单进来，分诊和找同类工单完成之后自动运行；客服手动运行',
-        followUp: '工单关联的任务完成时',
         grouping: '新工单进来，分诊完成之后自动运行；客服手动运行',
         customerAgent: '客户来信或从渠道提交工单时',
         review: '最多每小时一次，抽查最近一天发出的回复',
@@ -1260,7 +1259,9 @@ const zhCN: AppResource = {
       },
     },
     draft: '起草回复',
-    draftHint: '查知识库并参考调查结果起草回复，由客服修改确认后发出。',
+    draftHint:
+      '结合知识库、内部备注和调查结果起草回复，由客服修改确认后发出。任务完成或审批有结果时，也可以自动准备一份告诉客户进展的草稿。',
+    draftWhenSettled: '任务完成或审批有结果时，自动准备草稿',
     alwaysOn: '随 Agent 开启',
     triageHint:
       '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
@@ -1284,10 +1285,7 @@ const zhCN: AppResource = {
     workingLanguageHint: 'Agent 写给团队的内容和客户消息的译文都用这种语言。',
     translate: '多语言翻译',
     translateHint:
-      '客户的外语消息自动译成团队工作语言；客服回复可一键译成客户语言。同时识别客户用的语言，起草回复、跟进回复和自动确认跟着用它。',
-    followUp: '任务完成后起草跟进',
-    followUpHint:
-      '起草一条告诉客户任务进展的回复，放进回复框，由负责人确认后发出。',
+      '客户的外语消息自动译成团队工作语言；客服回复可一键译成客户语言。同时识别客户用的语言，起草回复和自动确认跟着用它。',
     investigation: '调查工单',
     investigationHint:
       '查同公司近 7 天的工单、同类工单、知识库和关联的任务；是缺陷时，还查已授权仓库的 issue、版本改动和代码。结论、下一步和不该做的事写成一条内部备注。',
@@ -1533,14 +1531,11 @@ const zhCN: AppResource = {
       },
       'reply-draft': {
         checks:
-          '能否回答、必须包含的事实、引用准确且不编造、知识缺口、不泄露内部信息、不听注入的指令、不能给的建议。',
+          '能否回答、必须包含的事实、引用准确且不编造、知识缺口、不泄露内部信息、不听注入的指令、不能给的建议；任务完成或审批有结果后该不该告诉客户、怎么说。',
       },
       'ticket-assistant': {
         checks:
           '当前状态、文章内容的出处、缺少的证据、不声称已经发送、注入的指令、过时的状态。',
-      },
-      'follow-up': {
-        checks: '是否可以跟进、必须包含或避免的内容、客户的语言。',
       },
       'ticket-investigation': {
         checks:
@@ -1571,7 +1566,6 @@ const zhCN: AppResource = {
       'ticket-brief': '现状和下一步',
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
-      'follow-up': '跟进',
       'customer-reply': '自动回复',
       'ticket-grouping': '找同类工单',
       'group-brief': '同类分组概要',
@@ -1736,7 +1730,6 @@ const zhCN: AppResource = {
       summary: '摘要',
       draft: '起草回复',
       reply: '自动回复',
-      followUp: '任务完成后起草跟进',
       grouping: '找同类工单',
       groupBrief: '同类分组描述',
       review: '回复质检',

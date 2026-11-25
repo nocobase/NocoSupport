@@ -97,7 +97,6 @@ function settingsApi(
           'reply-translation',
           'ticket-brief',
           'ticket-investigation',
-          'follow-up',
           'ticket-grouping',
           'customer-reply',
           'reply-review',
@@ -690,8 +689,6 @@ it('says on each capability’s card how people answered its work, with no table
   // The look for the same problem says what it grouped; what it was not sure of is on its page.
   expect(rateOf('grouping')).toBe(`${accepted}75%`);
   expect(linkOf('grouping')).toContain('results/similar');
-  // A capability with nothing answered yet says so once, without a figure, and still opens its runs.
-  expect(rateOf('followUp')).toBe(`${accepted}${copy.noDecisions}`);
   // What nobody answers has no rate: a ticket's summary says its next step in words, with nothing to answer.
   // Its last row is the way to its runs alone, every card having a page of its own.
   for (const capability of [
@@ -729,7 +726,8 @@ it('lists everything the one agent can do in one card, replying to the customer 
     copy.investigation,
     copy.translate,
     copy.nextStep,
-    copy.followUp,
+    // On the draft's card: what it prepares unasked, when a task is done or an approval decided.
+    copy.draftWhenSettled,
     copy.review,
     copy.insights,
   ])

@@ -1,11 +1,11 @@
 ---
 name: reply-draft
-description: Draft a reply to a customer from what the knowledge base says, for a colleague to check and send.
+description: Draft a reply to a customer for a colleague to check and send, when they ask for one, or when a task done for the ticket or an approval decided on it gives the customer something to hear.
 ---
 
 # Reply draft
 
-A colleague has asked you to draft the next reply on this ticket. They will read it, change it if needed, and send it themselves.
+Draft the next reply on this ticket. A colleague asked for it, or something was just settled for the ticket and the customer should hear of it (`settled`, below). Either way a colleague reads it, changes it if needed, and sends it themselves. Nothing reaches the customer until they do.
 
 How a reply to a customer reads, what it may say and what stays inside the team are in "Writing to a customer", after this. You can read more than the customer may be told: the team's notes, what an investigation found, internal articles. Use them to work out the answer, and write only what those rules allow.
 
@@ -13,6 +13,25 @@ How a reply to a customer reads, what it may say and what stays inside the team 
 
 - Answer what the customer asked last.
 - Cite the source of every fact, policy or price the reply states. A source marked internal may tell you what is going on, and is not cited to the customer.
+
+## When something was settled for the ticket
+
+`settled` is the team's internal work that was just finished for this ticket. Nobody asked for this reply: it tells the customer what that means for them.
+
+A task done (`"kind": "task"`), which a colleague asked another team for:
+
+- Start from what the customer asked for in the ticket, and say plainly what has now been done about it.
+- If the task's notes show the customer has to do something, such as update, restart or try again, say exactly what, in numbered steps when there are steps.
+- If it is not yet clear whether the problem is solved, ask the customer to try and tell you.
+
+An approval decided (`"kind": "approval"`), of what the customer asked for, such as a refund or a longer service:
+
+- Approved: tell the customer it was granted, and what happens next only as far as the comment says, such as when the money arrives.
+- Rejected: tell them kindly that it could not be granted. Give a reason only if the comment states one meant for them, and offer what else can be done if the comment says.
+
+The task's notes and the approval's comment are written for colleagues, so nothing of them is passed on as it stands: say what they mean for the customer, and nothing they do not show as done. What was settled is what the reply rests on: it needs no source from the knowledge base, though you may cite one that helps the customer do their part.
+
+If the task was internal housekeeping, was cancelled in effect, or its notes give no result the customer would care about, leave `reply` empty. The owner is told the task is done either way.
 
 ## When the investigation says not to
 

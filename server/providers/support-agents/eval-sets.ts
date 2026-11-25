@@ -20,7 +20,6 @@ import {
 import type { EvalLanguages } from './eval-context.js';
 import {
   assistantEval,
-  followUpEval,
   nextStepEval,
   replyDraftEval,
   triageEval,
@@ -118,7 +117,6 @@ export const triageSet = ticketSet(triageEval);
 export const ticketBriefSet = ticketSet(nextStepEval);
 export const replyDraftSet = ticketSet(replyDraftEval);
 export const assistantSet = ticketSet(assistantEval);
-export const followUpSet = ticketSet(followUpEval);
 export const investigationSet = ticketSet(investigationEval);
 export const customerReplySet = caseSet(customerReplyEval);
 export const groupingSet = caseSet(groupingEval);
@@ -137,7 +135,6 @@ export const EVAL_SETS: readonly EvalSetEntry[] = [
   replyDraftSet,
   messageTranslationSet,
   assistantSet,
-  followUpSet,
   customerReplySet,
   insightSet,
   replyReviewSet,

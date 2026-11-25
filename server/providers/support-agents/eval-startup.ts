@@ -8,7 +8,6 @@ import { openEvalDiagnostics } from './eval-diagnostics.js';
 import { readSetting } from '../../support/settings.js';
 import {
   assistantEval,
-  followUpEval,
   nextStepEval,
   replyDraftEval,
   triageEval,
@@ -44,7 +43,6 @@ export const startupEvaluations = [
   entry('brief', nextStepEval),
   entry('reply-draft', replyDraftEval),
   entry('assistant', assistantEval),
-  entry('follow-up', followUpEval),
   entry('investigation', investigationEval),
 ];
 

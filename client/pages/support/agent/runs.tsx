@@ -27,7 +27,6 @@ export interface AgentRun {
     | 'summary'
     | 'draft'
     | 'reply'
-    | 'followUp'
     | 'grouping'
     | 'groupBrief'
     | 'review'

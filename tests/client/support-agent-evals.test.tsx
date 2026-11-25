@@ -36,7 +36,7 @@ const setInfo = (evalSet: string, cases: number) => ({
   skillHash: 'd'.repeat(64),
   skillVersion: 'shipped',
 });
-const catalog = [setInfo('ticket-triage', 10), setInfo('follow-up', 4)];
+const catalog = [setInfo('ticket-triage', 10), setInfo('customer-reply', 4)];
 
 const summary = (overrides: Record<string, unknown>) => ({
   id: 'run-2',
@@ -62,11 +62,11 @@ const summary = (overrides: Record<string, unknown>) => ({
 
 const history = [
   {
-    evalSet: 'follow-up',
+    evalSet: 'customer-reply',
     runs: [
       summary({
         id: 'run-3',
-        evalSet: 'follow-up',
+        evalSet: 'customer-reply',
         status: 'unverified',
         failureCode: 'EVAL_MODEL_UNAVAILABLE',
         passAll: null,
@@ -374,7 +374,7 @@ it('lets whoever may evaluate choose sets, a model and attempts, see the calls i
     within(dialog).getByRole('checkbox', { name: /^ticket-triage/u }),
   );
   await user.click(
-    within(dialog).getByRole('checkbox', { name: /^follow-up/u }),
+    within(dialog).getByRole('checkbox', { name: /^customer-reply/u }),
   );
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
@@ -405,7 +405,7 @@ it('lets whoever may evaluate choose sets, a model and attempts, see the calls i
   const post = api.mock.calls.find(([call]) => call.method === 'POST')![0];
   expect(post.path).toBe('supportEvalJobs');
   expect(post.json).toEqual({
-    sets: ['ticket-triage', 'follow-up'],
+    sets: ['ticket-triage', 'customer-reply'],
     model: 'fake/fake-chat',
     runs: 3,
   });
@@ -624,7 +624,7 @@ it('cancels every evaluation under way at once, the queued before the one runnin
   const api = vi.fn((call: ApiCall) =>
     call.path === 'supportEvalJobs'
       ? {
-          data: [job('ticket-triage', 'running'), job('follow-up', 'queued')],
+          data: [job('ticket-triage', 'running'), job('customer-reply', 'queued')],
         }
       : call.method === 'POST'
         ? { data: { cancelled: true } }
@@ -649,7 +649,7 @@ it('cancels every evaluation under way at once, the queued before the one runnin
       .filter(([call]) => call.method === 'POST')
       .map(([call]) => call.path),
   ).toEqual([
-    'supportEvalJobs/follow-up/cancel',
+    'supportEvalJobs/customer-reply/cancel',
     'supportEvalJobs/ticket-triage/cancel',
   ]);
 });
@@ -781,7 +781,7 @@ it('lists each set’s latest evaluation and history, and opens one with its cas
   expect(within(rows[1]!).getByText(copy.statuses.passed)).toBeTruthy();
   expect(within(rows[1]!).getByText('other/model')).toBeTruthy();
   const followUp = screen.getByRole('region', {
-    name: copy.sets['follow-up'],
+    name: copy.sets['customer-reply'],
   });
   expect(within(followUp).getByText(copy.statuses.unverified)).toBeTruthy();
   expect(
@@ -832,7 +832,7 @@ it('marks the attempts an unverified evaluation never ran, and the first evaluat
       data: {
         ...summary({
           id: 'run-3',
-          evalSet: 'follow-up',
+          evalSet: 'customer-reply',
           status: 'unverified',
           failureCode: 'EVAL_MODEL_UNAVAILABLE',
           passAll: null,

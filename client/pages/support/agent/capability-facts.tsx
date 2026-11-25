@@ -6,7 +6,6 @@ import {
   LayersIcon,
   ListChecksIcon,
   type LucideIcon,
-  MessageSquareReplyIcon,
   MessagesSquareIcon,
   PenLineIcon,
   ScanSearchIcon,
@@ -36,7 +35,6 @@ const CAPABILITY_ACTIONS: Partial<
   triage: ['addTag', 'setPriority'],
   grouping: ['linkTask'],
   draft: ['draftReply'],
-  followUp: ['followUpReply'],
   customerAgent: ['customerReply', 'requestApproval'],
 };
 
@@ -51,7 +49,6 @@ const CAPABILITY_ICONS: Record<Capability, LucideIcon> = {
   translate: LanguagesIcon,
   nextStep: ListChecksIcon,
   draft: PenLineIcon,
-  followUp: MessageSquareReplyIcon,
   customerAgent: MessagesSquareIcon,
   review: ClipboardCheckIcon,
   insights: TrendingUpIcon,

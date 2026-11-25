@@ -13,7 +13,7 @@ const FOR_THE_TEAM = new Set([
 ]);
 
 /** What the queued agent writes to the customer, once their language is known. */
-export const FOR_THE_CUSTOMER = new Set(['draft', 'reply', 'followUp']);
+export const FOR_THE_CUSTOMER = new Set(['draft', 'reply']);
 
 const inCustomerLanguage = (customer: string): string =>
   `The customer's language is ${languageName(customer)} (\`${customer}\`). Write what is addressed to the customer in ${languageName(customer)}, whatever language the ticket, the instructions above or the examples are in.`;
@@ -31,14 +31,9 @@ export function agentRequestSystem(
 ): string | undefined {
   const contextual =
     system &&
-    [
-      'triage',
-      'summary',
-      'nextStep',
-      'draft',
-      'followUp',
-      'investigation',
-    ].includes(capability)
+    ['triage', 'summary', 'nextStep', 'draft', 'investigation'].includes(
+      capability,
+    )
       ? system + backgroundContext(background)
       : system;
   return contextual && FOR_THE_TEAM.has(capability)

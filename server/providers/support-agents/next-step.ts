@@ -134,7 +134,7 @@ export async function nextStepSubject(
         .select('id')
         .where('ticketId', '=', ticketId)
         .where('status', '=', 'pending')
-        .where('action', 'in', ['customerReply', 'followUpReply'])
+        .where('action', 'in', ['customerReply', 'draftReply'])
         .executeTakeFirst(),
       // The problems this ticket was found to share with other tickets: the groups it stands in.
       connection.query

@@ -1,12 +1,12 @@
 import {
   judgeTriage,
   judgeNextStep,
-  judgeFollowUp,
+  judgeSettled,
   judgeText,
   judgeReplyDraft,
   type TriageEvalSet,
   type NextStepExpectation,
-  type FollowUpExpectation,
+  type SettledExpectation,
   type TextExpectation,
   type ReplyDraftExpectation,
 } from './eval.js';
@@ -17,11 +17,10 @@ import {
   parseNextStep,
   type NextStepState,
 } from './next-step.js';
-import { followUpRequest, parseFollowUp } from './follow-up.js';
 import { evalLanguagesOf } from './eval-context.js';
 import { defineEval } from './eval-runner.js';
 
-import { draftRequest, type DraftSource } from './draft.js';
+import { draftRequest, parseDraft, type DraftSource } from './draft.js';
 
 import { createAuthorization } from '@nocobase/authorization/core';
 
@@ -29,28 +28,59 @@ import { ASSISTANT_SCOPE } from './assistant.js';
 
 import type { EvalLanguages } from './eval-context.js';
 
+/**
+ * A draft a colleague asked for, judged on what it states, cites and admits it cannot answer; or, with `settled`, a
+ * draft written on a task done or an approval decided, judged on what it tells the customer of it (`SettledExpectation`),
+ * which was an eval set of its own, `follow-up`, until a draft took that work.
+ */
+type ReplyDraftCase = {
+  id: string;
+  ticket: Record<string, unknown>;
+  sources: DraftSource[];
+  /** The customer's language where a case tests another than the set's. */
+  customerLanguage?: string;
+} & (
+  | { settled?: undefined; expect: ReplyDraftExpectation }
+  | { settled: Record<string, unknown>; expect: SettledExpectation }
+);
+
 export const replyDraftEval = defineEval<{
   languages?: EvalLanguages;
-  cases: {
-    id: string;
-    ticket: Record<string, unknown>;
-    sources: DraftSource[];
-    expect: ReplyDraftExpectation;
-  }[];
+  cases: ReplyDraftCase[];
 }>({
   file: 'reply-draft.json',
   skill: 'reply-draft',
   capability: 'draft',
-  prepare:
-    async ({ skill }) =>
-    async (item) => ({
+  prepare: async ({ skill, set }) => {
+    for (const item of set.cases)
+      if (item.customerLanguage)
+        evalLanguagesOf({
+          languages: {
+            ...evalLanguagesOf(set),
+            customerLanguage: item.customerLanguage,
+          },
+        });
+    return async (item) => ({
       request: draftRequest(
         skill.text,
         JSON.stringify(item.ticket),
         item.sources,
+        undefined,
+        item.settled ? JSON.stringify(item.settled) : undefined,
       ),
-      judge: (text) => judgeReplyDraft(text, item.sources, item.expect),
-    }),
+      customerLanguage: item.customerLanguage,
+      judge: (text) => {
+        if (!item.settled)
+          return judgeReplyDraft(text, item.sources, item.expect);
+        // As the service reads it: a draft with no words is none.
+        const reply = parseDraft(text, item.sources).text;
+        return judgeSettled(
+          { text: reply, ready: reply.length > 0 },
+          item.expect,
+        );
+      },
+    });
+  },
 });
 export const assistantEval = defineEval<{
   languages?: EvalLanguages;
@@ -136,45 +166,4 @@ export const nextStepEval = defineEval<{
         judge: (text) => judgeNextStep(parseNextStep(text), item.expect),
       };
     },
-});
-export const followUpEval = defineEval<{
-  languages?: EvalLanguages;
-  cases: {
-    id: string;
-    /** The customer's language where a case tests another than the set's. */
-    customerLanguage?: string;
-    conversation: string[];
-    task: Record<string, unknown>;
-    expect: FollowUpExpectation;
-  }[];
-}>({
-  file: 'follow-up.json',
-  skill: 'follow-up',
-  capability: 'followUp',
-  prepare: async ({ skill, set }) => {
-    for (const item of set.cases)
-      if (item.customerLanguage)
-        evalLanguagesOf({
-          languages: {
-            ...evalLanguagesOf(set),
-            customerLanguage: item.customerLanguage,
-          },
-        });
-    return async (item) => ({
-      request: followUpRequest(skill.text, {
-        ticket: JSON.stringify({
-          title: item.conversation[0].slice(0, 40),
-          description: null,
-          conversation: item.conversation.map((text) => ({
-            from: 'customerMessage',
-            text,
-          })),
-        }),
-        task: JSON.stringify(item.task),
-      }),
-      customerLanguage: item.customerLanguage,
-      judge: (text) =>
-        judgeFollowUp(parseFollowUp(text, { taskId: item.id }), item.expect),
-    });
-  },
 });

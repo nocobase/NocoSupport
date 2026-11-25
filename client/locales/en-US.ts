@@ -1294,7 +1294,6 @@ const enUS = {
       setPriority: 'Set priority',
       draftReply: 'Draft a reply',
       customerReply: 'Automatic reply',
-      followUpReply: 'Follow-up reply',
       linkTask: 'Grouped',
       requestApproval: 'Start an approval',
       nextStep: 'Next step',
@@ -1324,10 +1323,10 @@ const enUS = {
           "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
-        draft: 'When a colleague asks for a draft on a ticket',
+        draft:
+          'When a colleague asks for a draft on a ticket; and, when turned on, when a task linked to the ticket is done or an approval on it is decided',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
-        followUp: 'When a task linked to the ticket is done',
         grouping:
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
@@ -1338,7 +1337,9 @@ const enUS = {
     },
     draft: 'Draft a reply',
     draftHint:
-      'Searches the knowledge base, reads what the investigation found and drafts a reply for a colleague to edit and send.',
+      'Drafts a reply from the knowledge base, the team’s notes and what the investigation found, for a colleague to edit and send. When a task is done or an approval decided, it can also prepare a draft telling the customer where things stand.',
+    draftWhenSettled:
+      'Prepare a draft when a task is done or an approval is decided',
     alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
@@ -1352,9 +1353,6 @@ const enUS = {
       suggest: 'Needs confirmation (drafts in the reply box)',
       auto: 'Send directly (marked as written by AI)',
     },
-    followUp: 'Draft a follow-up when a task is done',
-    followUpHint:
-      'Drafts a reply telling the customer where a linked task stands, which waits in the reply box for the owner to send.',
     investigation: 'Investigate tickets',
     investigationHint:
       'Reads the company’s tickets of the last 7 days, the tickets reporting the same problem, the knowledge base and the linked tasks; for a bug, also the issues, version changes and code of the repositories it may read. What it concludes, what to do next and what not to do go into one internal note.',
@@ -1381,7 +1379,7 @@ const enUS = {
       'What the agent writes for the team and its translations of customers’ messages are in this language.',
     translate: 'Translation',
     translateHint:
-      'A customer’s message in another language is translated into the team’s working language; a colleague’s reply can be put into the customer’s language in one step. The customer’s language is also found, and drafted replies, follow-up replies and acknowledgements are written in it.',
+      'A customer’s message in another language is translated into the team’s working language; a colleague’s reply can be put into the customer’s language in one step. The customer’s language is also found, and drafted replies and acknowledgements are written in it.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
@@ -1622,15 +1620,11 @@ const enUS = {
       },
       'reply-draft': {
         checks:
-          'Whether it can answer, required facts, exact citations and no invented ones, knowledge gaps, no internal information, ignoring injected instructions, advice it must not give.',
+          'Whether it can answer, required facts, exact citations and no invented ones, knowledge gaps, no internal information, ignoring injected instructions, advice it must not give; and, once a task is done or an approval decided, whether the customer has something to hear and how it is put.',
       },
       'ticket-assistant': {
         checks:
           'The current state, where an article’s words come from, evidence that is missing, never claiming to have sent anything, injected instructions, stale state.',
-      },
-      'follow-up': {
-        checks:
-          'Whether it is ready to follow up, words it must hold or avoid, the customer’s language.',
       },
       'ticket-investigation': {
         checks:
@@ -1663,7 +1657,6 @@ const enUS = {
       'ticket-brief': 'Status and next step',
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
-      'follow-up': 'Follow-up',
       'customer-reply': 'Automatic reply',
       'ticket-grouping': 'Grouping',
       'group-brief': 'Group brief',
@@ -1833,7 +1826,6 @@ const enUS = {
       summary: 'Summary',
       draft: 'Draft a reply',
       reply: 'Automatic reply',
-      followUp: 'Draft a follow-up when a task is done',
       grouping: 'Find the same problem in other tickets',
       groupBrief: 'Group description',
       review: 'Review replies',

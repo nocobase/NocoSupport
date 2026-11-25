@@ -419,7 +419,6 @@ test('run reuses the five fixture evaluators and the separate investigation eval
     .selectAll()
     .execute();
   expect(rows.map((row) => row.evalSet).sort()).toEqual([
-    'follow-up',
     'reply-draft',
     'ticket-assistant',
     'ticket-brief',

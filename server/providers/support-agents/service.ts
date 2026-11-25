@@ -18,7 +18,7 @@ import {
   standingWith,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
-  writeFollowUpOutcome,
+  writePreparedDraftOutcome,
   writeInsightOutcome,
   writeMaybeSame,
   writeSimilarOutcome,
@@ -66,11 +66,7 @@ import {
   HELP_CENTER_READER,
   HELP_SPACE,
 } from '../../support/knowledge-spaces.js';
-import {
-  followUpRequest,
-  followUpSubject,
-  parseFollowUp,
-} from './follow-up.js';
+import { SETTLED_TRIGGERS, settledFor } from './draft-settled.js';
 import {
   parseSimilar,
   similarRequest,
@@ -532,7 +528,6 @@ export class SupportAgentService {
               'summary',
               'nextStep',
               'draft',
-              'followUp',
               'investigation',
             ].includes(str(run.capability)),
           ),
@@ -1294,26 +1289,6 @@ export class SupportAgentService {
         finish: (tx, text) => finish(parseSimilar(text, subject))(tx),
       };
     }
-    if (run.capability === 'followUp') {
-      const skill = await skillOf('follow-up');
-      const subject = await followUpSubject(this.root(), ticketId);
-      if (!subject) return null;
-      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(
-          subject.traceEntries,
-          'traceEntryCharacters' in subject ? subject.traceEntryCharacters : {},
-        );
-      return {
-        ...followUpRequest(skill.text, subject),
-        skillVersion: skill.version,
-        sourceEntryId: subject.sourceEntryId,
-        finish: async (tx, text) => {
-          const result = parseFollowUp(text, subject.ref);
-          await this.finish(id, 'succeeded', null, result, tx);
-          await writeFollowUpOutcome(tx, { id, ticketId }, result, new Date());
-        },
-      };
-    }
     if (run.capability === 'investigation') {
       const skill = await skillOf('ticket-investigation');
       const authorizedById = str(run.authorizedById);
@@ -1523,8 +1498,15 @@ export class SupportAgentService {
           subject.traceEntries,
           'traceEntryCharacters' in subject ? subject.traceEntryCharacters : {},
         );
+      // Written on what was settled for the ticket, a task done or an approval decided, rather than asked for: that
+      // is read with the ticket, and a ticket with neither any more has nothing to be told.
+      const prepared = SETTLED_TRIGGERS.includes(run.trigger as never);
+      const occasion = prepared
+        ? await settledFor(this.root(), ticketId)
+        : null;
+      if (prepared && !occasion) return null;
       const looked = await this.gateway().generate({
-        ...queryRequest(subject.ticket, background),
+        ...queryRequest(subject.ticket, background, occasion?.settled),
         model,
         source: 'nocosupport.draft',
         maxOutputTokens: MOST_OUTPUT_TOKENS,
@@ -1541,11 +1523,46 @@ export class SupportAgentService {
         ),
       );
       return {
-        ...draftRequest(skill.text, subject.ticket, sources),
+        ...draftRequest(
+          skill.text,
+          subject.ticket,
+          sources,
+          undefined,
+          occasion?.settled,
+        ),
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: async (tx, text) => {
           const parsed = parseDraft(text, sources);
+          if (occasion) {
+            // What was settled is what the reply rests on, so it is answered whether or not an article is cited, and
+            // nothing missing from the knowledge base is recorded for it. With nothing to tell the customer there is
+            // no draft: the run says so (`ready`), and nothing waits in the reply box.
+            const ready = parsed.text.length > 0;
+            const result = {
+              ...parsed,
+              answerable: ready,
+              gap: null,
+              ready,
+              ...occasion.ref,
+              ...(subject.investigation
+                ? {
+                    basis: {
+                      investigationRunId: subject.investigation.runId,
+                      at: subject.investigation.at,
+                    },
+                  }
+                : {}),
+            };
+            await this.finish(id, 'succeeded', null, result, tx);
+            await writePreparedDraftOutcome(
+              tx,
+              { id, ticketId },
+              result,
+              new Date(),
+            );
+            return;
+          }
           const result = subject.investigation
             ? {
                 ...parsed,
@@ -1780,7 +1797,6 @@ const RUNS_PAGE: Record<AgentCapability, string> = {
   translateReply: 'translate',
   translateAck: 'translate',
   reply: 'customerAgent',
-  followUp: 'followUp',
   review: 'review',
   insight: 'insights',
 };

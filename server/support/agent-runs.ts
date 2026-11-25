@@ -20,7 +20,6 @@ export const AGENT_CAPABILITIES = [
   'summary',
   'draft',
   'reply',
-  'followUp',
   'grouping',
   // A group's description written again after its tickets changed (`queueGroupBrief`).
   'groupBrief',
@@ -53,7 +52,6 @@ export const AGENT_ACTIONS = [
   'maybeSame',
   'draftReply',
   'customerReply',
-  'followUpReply',
   'requestApproval',
   'nextStep',
 ] as const;
@@ -68,7 +66,6 @@ export const APPROVAL_REQUESTS = [
 export const REPLY_ACTIONS = [
   'draftReply',
   'customerReply',
-  'followUpReply',
 ] as const satisfies readonly AgentAction[];
 export type AgentAction = (typeof AGENT_ACTIONS)[number];
 
@@ -619,7 +616,7 @@ export async function settleDraftOnReply(
     .select('result')
     .where('id', '=', runId)
     .where('ticketId', '=', ticketId)
-    .where('capability', 'in', ['draft', 'reply', 'followUp'])
+    .where('capability', 'in', ['draft', 'reply'])
     .executeTakeFirst();
   if (!run) return null;
   const draft = parseJson<{ text?: unknown }>(run.result);
@@ -812,11 +809,45 @@ export function markedAsAgents(text: string): string {
   return `${text.trim()}\n\n${note}`;
 }
 
+/** The triggers of a draft nobody asked for: a task done for the ticket, or an approval on it decided. */
+export const PREPARED_DRAFT_TRIGGERS = [
+  'taskCompleted',
+  'approvalDecided',
+] as const;
+
 /**
- * A task is done: each open ticket it was done for gets a follow-up to draft, if the agents are on and following up is.
- * Once per ticket while one waits. Contained, so the task's completion never fails on it.
+ * Queues the draft that tells a ticket's customer what was just settled for it, while the agents are on and preparing
+ * such drafts is (`followUp` in the setting, which names the switch from when this was a capability of its own). An open
+ * ticket only, and once while one waits. It is a `draft` run, told apart by its trigger.
  */
-/** An approval on a ticket was decided: the ticket gets a follow-up to draft, as when a task is done for it. */
+async function queuePreparedDraft(
+  savepoint: DatabaseConnection,
+  ticketId: string,
+  trigger: (typeof PREPARED_DRAFT_TRIGGERS)[number],
+  setting: Awaited<ReturnType<typeof readSetting<'agent'>>>,
+  now: Date,
+): Promise<void> {
+  const waiting = await savepoint.query
+    .selectFrom('supportAgentRuns')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .where('capability', '=', 'draft' satisfies AgentCapability)
+    .where('trigger', 'in', [...PREPARED_DRAFT_TRIGGERS])
+    .where('status', '=', 'queued' satisfies AgentRunStatus)
+    .limit(1)
+    .execute();
+  if (waiting.length) return;
+  await insertRun(savepoint, {
+    capability: 'draft',
+    trigger,
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: setting.updatedById,
+    now,
+  });
+}
+
+/** An approval on a ticket was decided: a draft of what it means for the customer is prepared, as when a task is done. */
 export async function queueFollowUp(
   connection: DatabaseConnection,
   ticketId: string,
@@ -833,26 +864,20 @@ export async function queueFollowUp(
       .where('mergedIntoId', 'is', null)
       .executeTakeFirst();
     if (!ticket) return;
-    const waiting = await savepoint.query
-      .selectFrom('supportAgentRuns')
-      .select('id')
-      .where('ticketId', '=', ticketId)
-      .where('capability', '=', 'followUp' satisfies AgentCapability)
-      .where('status', '=', 'queued' satisfies AgentRunStatus)
-      .limit(1)
-      .execute();
-    if (waiting.length) return;
-    await insertRun(savepoint, {
-      capability: 'followUp',
-      trigger: 'approvalDecided',
+    await queuePreparedDraft(
+      savepoint,
       ticketId,
-      settingVersion: setting.version,
-      authorizedById: setting.updatedById,
+      'approvalDecided',
+      setting,
       now,
-    });
+    );
   });
 }
 
+/**
+ * A task is done: each open ticket it was done for gets a draft of what that means for its customer. Contained, so the
+ * task's completion never fails on it.
+ */
 export async function queueFollowUps(
   connection: DatabaseConnection,
   taskId: string,
@@ -869,51 +894,63 @@ export async function queueFollowUps(
       .where('tickets.status', '!=', 'done')
       .where('tickets.mergedIntoId', 'is', null)
       .execute();
-    for (const ticket of tickets) {
-      const ticketId = str(ticket.id);
-      const waiting = await savepoint.query
-        .selectFrom('supportAgentRuns')
-        .select('id')
-        .where('ticketId', '=', ticketId)
-        .where('capability', '=', 'followUp' satisfies AgentCapability)
-        .where('status', '=', 'queued' satisfies AgentRunStatus)
-        .limit(1)
-        .execute();
-      if (waiting.length) continue;
-      await insertRun(savepoint, {
-        capability: 'followUp',
-        trigger: 'taskCompleted',
-        ticketId,
-        settingVersion: setting.version,
-        authorizedById: setting.updatedById,
+    for (const ticket of tickets)
+      await queuePreparedDraft(
+        savepoint,
+        str(ticket.id),
+        'taskCompleted',
+        setting,
         now,
-      });
-    }
+      );
   });
 }
 
-/** A follow-up with something to say waits in the reply box, in place of one drafted for an earlier task. */
-export async function writeFollowUpOutcome(
+/**
+ * A prepared draft with something to say waits in the reply box, in place of one prepared on something settled earlier
+ * that nobody used. One with nothing to say leaves nothing there.
+ */
+export async function writePreparedDraftOutcome(
   connection: DatabaseConnection,
   run: { readonly id: string; readonly ticketId: string },
-  result: { readonly text: string; readonly ready: boolean },
+  result: { readonly ready: boolean },
   now: Date,
 ): Promise<void> {
   if (!result.ready) return;
-  await connection.query
-    .updateTable('supportAgentSuggestions')
-    .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
-    .where('ticketId', '=', run.ticketId)
-    .where('action', '=', 'followUpReply' satisfies AgentAction)
-    .where('status', '=', 'pending' satisfies SuggestionStatus)
+  // Those prepared before, on something settled earlier, and still waiting: read with their runs, then set aside.
+  const earlier = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .innerJoin(
+      'supportAgentRuns',
+      'supportAgentRuns.id',
+      'supportAgentSuggestions.runId',
+    )
+    .select('supportAgentSuggestions.id as id')
+    .where('supportAgentSuggestions.ticketId', '=', run.ticketId)
+    .where('action', '=', 'draftReply' satisfies AgentAction)
+    .where(
+      'supportAgentSuggestions.status',
+      '=',
+      'pending' satisfies SuggestionStatus,
+    )
+    .where('supportAgentRuns.trigger', 'in', [...PREPARED_DRAFT_TRIGGERS])
     .execute();
+  if (earlier.length)
+    await connection.query
+      .updateTable('supportAgentSuggestions')
+      .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
+      .where(
+        'id',
+        'in',
+        earlier.map((row) => str(row.id)),
+      )
+      .execute();
   await connection.query
     .insertInto('supportAgentSuggestions')
     .values({
       id: sortableId(),
       runId: run.id,
       ticketId: run.ticketId,
-      action: 'followUpReply' satisfies AgentAction,
+      action: 'draftReply' satisfies AgentAction,
       value: run.id,
       reason: '',
       status: 'pending' satisfies SuggestionStatus,

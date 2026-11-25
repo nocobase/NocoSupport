@@ -17,12 +17,10 @@ import EvalAssistant from '../../cli/commands/eval-assistant.js';
 import EvalReplyDraft from '../../cli/commands/eval-reply-draft.js';
 import EvalTriage from '../../cli/commands/eval-triage.js';
 import EvalBrief from '../../cli/commands/eval-brief.js';
-import EvalFollowUp from '../../cli/commands/eval-follow-up.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
 import { agentRequestSystem } from '../../server/providers/support-agents/request-system.js';
 import { draftRequest } from '../../server/providers/support-agents/draft.js';
 import { triagePrompt } from '../../server/providers/support-agents/triage.js';
-import { followUpRequest } from '../../server/providers/support-agents/follow-up.js';
 import {
   nextStepPrompt,
   nextStepRequest,
@@ -469,19 +467,6 @@ const legacyDefinitions: EvalDefinition[] = [
     }),
     bad: '',
   },
-  {
-    name: 'follow-up',
-    command: EvalFollowUp,
-    file: 'follow-up.json',
-    item: {
-      customerLanguage: 'en',
-      conversation: ['CSV export fails.'],
-      task: { title: 'Fix CSV export', notes: ['Released 3.4.8.'] },
-      expect: { ready: true, mustSayAny: ['3.4.8'], language: 'en' },
-    },
-    good: JSON.stringify({ reply: 'Upgrade to 3.4.8.', ready: true }),
-    bad: '',
-  },
 ];
 
 for (const definition of legacyDefinitions) {
@@ -512,30 +497,15 @@ for (const definition of legacyDefinitions) {
     let request;
     if (definition.name === 'triage')
       request = triagePrompt(skill.text, [], definition.item as never);
-    else if (definition.name === 'brief')
+    else
       request = nextStepRequest(
         skill.text,
         nextStepPrompt(definition.item.state as never),
       );
-    else
-      request = followUpRequest(skill.text, {
-        ticket: JSON.stringify({
-          title: 'CSV export fails.',
-          description: null,
-          conversation: [
-            { from: 'customerMessage', text: 'CSV export fails.' },
-          ],
-        }),
-        task: JSON.stringify(definition.item.task),
-      });
     expect(requests[0]?.system).toBe(
       agentRequestSystem(
         request.system,
-        definition.name === 'brief'
-          ? 'nextStep'
-          : definition.name === 'follow-up'
-            ? 'followUp'
-            : 'triage',
+        definition.name === 'brief' ? 'nextStep' : 'triage',
         'en',
         'en',
       ),

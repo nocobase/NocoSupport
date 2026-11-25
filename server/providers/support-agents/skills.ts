@@ -28,7 +28,6 @@ export const SHIPPED_SKILLS = [
   'ticket-triage',
   'reply-draft',
   'customer-reply',
-  'follow-up',
   'ticket-grouping',
   'group-brief',
   'reply-review',
@@ -45,9 +44,10 @@ export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 /**
  * Skills NocoSupport shipped once and no longer does, by the slug they were put into the library under. Nothing follows
  * one any more, so `provisionSkills` takes it out of the library, where it would read as a method still in use.
- * `ticket-summary`: a ticket's summary is written with its next step, by `ticket-brief`.
+ * `ticket-summary`: a ticket's summary is written with its next step, by `ticket-brief`. `follow-up`: what a done task
+ * or a decided approval means for the customer is written by `reply-draft`, as one more thing a draft is written on.
  */
-export const RETIRED_SKILLS = ['ticket-summary'] as const;
+export const RETIRED_SKILLS = ['ticket-summary', 'follow-up'] as const;
 
 /**
  * Skills that changed their name, old to new. `provisionSkills` renames the one in the library where it is, so it keeps
@@ -119,14 +119,13 @@ export async function shippedSkill(
 export const CUSTOMER_VOICE = 'customer-voice' satisfies ShippedSkill;
 
 /**
- * The skills whose answer is addressed to a customer: a draft for a colleague, the agent's own reply, and what a done
- * task means for them. Each says what is its own, when to hand over or what to do with an investigation, and is read
- * with `customer-voice` after it, so what a customer is told follows one set of rules whatever the skill could read.
+ * The skills whose answer is addressed to a customer: a draft for a colleague, and the agent's own reply. Each says
+ * what is its own, when to hand over or what to do with an investigation, and is read with `customer-voice` after it,
+ * so what a customer is told follows one set of rules whatever the skill could read.
  */
 export const CUSTOMER_FACING_SKILLS: ReadonlySet<string> = new Set([
   'reply-draft',
   'customer-reply',
-  'follow-up',
 ] satisfies ShippedSkill[]);
 
 /**

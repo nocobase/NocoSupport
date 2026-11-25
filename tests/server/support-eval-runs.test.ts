@@ -148,7 +148,7 @@ test('evaluations are read with the Agent settings read permission, by set and a
     recordEvaluation(
       connection,
       {
-        evalSet: 'follow-up',
+        evalSet: 'customer-reply',
         environment: 'startup:baseline',
         sourceCommit: 'c'.repeat(40),
         model: 'fake/model',
@@ -179,7 +179,7 @@ test('evaluations are read with the Agent settings read permission, by set and a
       set.runs.length,
     ]),
   ).toEqual([
-    ['follow-up', 1],
+    ['customer-reply', 1],
     ['ticket-triage', 3],
   ]);
   const [unverified] = list.body.data[0].runs;
@@ -267,7 +267,7 @@ test("the list answers each set's latest five and how many it has; the rest are 
       { model: `fake/model-${index}` },
       { x: pass, y: pass },
     );
-  await evaluate(connection, 'follow-up', {}, { x: pass, y: pass });
+  await evaluate(connection, 'customer-reply', {}, { x: pass, y: pass });
 
   const list = (await get(lead, '/supportEvalRuns')).body.data as {
     evalSet: string;
@@ -275,7 +275,7 @@ test("the list answers each set's latest five and how many it has; the rest are 
     runs: { model: string }[];
   }[];
   expect(list.map((set) => [set.evalSet, set.runs.length, set.total])).toEqual([
-    ['follow-up', 1, 1],
+    ['customer-reply', 1, 1],
     ['ticket-triage', 5, 7],
   ]);
   expect(list[1]!.runs.map((run) => run.model)).toEqual(

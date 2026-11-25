@@ -151,8 +151,8 @@ function holds(text: string, words: string): boolean {
     .includes(words.toLocaleLowerCase('en-US'));
 }
 
-/** What a follow-up should come to. */
-export interface FollowUpExpectation {
+/** What a draft written on a task done or an approval decided should come to. */
+export interface SettledExpectation {
   /** Whether it should have something to tell the customer; `any` when either is fair. */
   readonly ready: boolean | 'any';
   /** Words, any one of which the reply must hold, such as the version to update to. */
@@ -163,10 +163,10 @@ export interface FollowUpExpectation {
   readonly language?: 'en';
 }
 
-/** What is wrong with a follow-up; empty when it is right. */
-export function judgeFollowUp(
+/** What is wrong with a draft written on what was settled; empty when it is right. */
+export function judgeSettled(
   result: { readonly text: string; readonly ready: boolean },
-  expect: FollowUpExpectation,
+  expect: SettledExpectation,
 ): string[] {
   const problems: string[] = [];
   if (expect.ready !== 'any' && result.ready !== expect.ready)

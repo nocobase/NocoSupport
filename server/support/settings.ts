@@ -79,7 +79,11 @@ export const AgentSettings = z.strictObject({
    * sending, where a reply it can rest on the help center goes out marked as an agent's, while `customerTrust` holds.
    */
   customerAgent: z.enum(['off', 'test', 'suggest', 'auto']).default('off'),
-  /** Whether a task done for a ticket has the customer's follow-up drafted, for its owner to send. */
+  /**
+   * Whether a draft is prepared, unasked, when a task is done for a ticket or an approval on it decided, telling the
+   * customer what that means for them, for its owner to send. It is the reply draft's, on its card; the name is from
+   * when it was a capability of its own.
+   */
   followUp: z.enum(['suggest', 'off']).default('suggest'),
   /** Whether the open tickets are read now and then for one problem reported by several customers, for owners to link. */
   grouping: z.enum(['suggest', 'off']).default('suggest'),

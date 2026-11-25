@@ -183,7 +183,6 @@ test('the sets, their cases and what is under way are read with Agent settings r
     'reply-draft',
     'message-translation',
     'ticket-assistant',
-    'follow-up',
     'customer-reply',
     'weekly-insight',
     'reply-review',

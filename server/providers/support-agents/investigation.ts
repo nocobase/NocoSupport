@@ -134,8 +134,7 @@ const GITHUB_RULES = `Rules for what came from GitHub ("github"):
 - Refer to an issue, a release or a code result only by its "ref" in square brackets, such as [G1], [R1] or [C1].
 - "github.version.read" says which version was read: a tag when the customer's version matched one, else the default branch. Say which in the note.
 - Each code result's "read" says where its words come from. At a tag, its "excerpt" is the file at the customer's version; "missingAtVersion" means the file is not in that version. On the default branch, its "fragments" may differ from what the customer runs: say so when you rely on them.
-- What you conclude from code alone is a guess: nobody ran or reproduced it. Write it only as the last list item of the Related information section, starting with a bold label that says, in the language of the note, that it is code inference ("**Code inference**" in English, the same words translated otherwise, with no word such as unverified added: inference already says it is a guess), never in "avoid", and never as something to tell the customer. Say "the code shows" only of code files you were given; what rests on release notes, changelogs or articles says so ("the release notes say", "the article says"). Put each ref right after the claim it supports. A next step that rests on code inference alone says so; never name a field, table or function only the code mentions as if it were known to hold.
-- An issue or a release of another major version than the customer's is background, not a fix for them: never suggest upgrading to it, and say it concerns another version.`;
+- What you conclude from code alone is a guess: nobody ran or reproduced it. Write it only as the last list item of the Related information section, starting with a bold label that says, in the language of the note, that it is code inference ("**Code inference**" in English, the same words translated otherwise, with no word such as unverified added: inference already says it is a guess), never in "avoid", and never as something to tell the customer. Say "the code shows" only of code files you were given; what rests on release notes, changelogs or articles says so ("the release notes say", "the article says"). Put each ref right after the claim it supports. A next step that rests on code inference alone says so; never name a field, table or function only the code mentions as if it were known to hold.`;
 
 /** Added only when the ticket stands in a group, so an investigation without one is asked as before. */
 const SAME_PROBLEM_RULES = `Rules for "sameProblem":
@@ -644,25 +643,6 @@ export function investigationItems(
   ];
 }
 
-/**
- * The ticket without what an earlier investigation said not to do: a new look judges that again from what it reads,
- * where a point given back to it was carried over every time, also one nothing on the ticket supported. Its note,
- * the latest on the timeline, still says what it concluded.
- */
-function withoutEarlierAvoid(ticket: unknown): unknown {
-  const state = (ticket as { aiState?: { investigation?: unknown } }).aiState;
-  if (!state?.investigation || typeof state.investigation !== 'object')
-    return ticket;
-  const { avoid: _avoid, ...investigation } = state.investigation as Record<
-    string,
-    unknown
-  >;
-  return {
-    ...(ticket as Record<string, unknown>),
-    aiState: { ...state, investigation },
-  };
-}
-
 export function investigationRequest(
   skill: string,
   ticket: string,
@@ -678,7 +658,7 @@ export function investigationRequest(
       ...(material.github ? [GITHUB_RULES] : []),
     ].join('\n\n'),
     prompt: JSON.stringify({
-      ticket: withoutEarlierAvoid(JSON.parse(ticket)),
+      ticket: JSON.parse(ticket) as unknown,
       companyTickets: material.companyTickets.map(
         ({ id: _id, ...ticket }) => ticket,
       ),

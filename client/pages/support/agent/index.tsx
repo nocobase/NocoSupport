@@ -598,8 +598,10 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
             />
-            {/* Asked for on a ticket, with no setting of its own: it works whenever the agent is on, so it has no
-              switch, and stands here so that the list is everything the agent does. */}
+            {/* Asked for on a ticket, it works whenever the agent is on, so the card has no switch of its own and stands
+              here so that the list is everything the agent does. What it prepares unasked, when a task is done for a
+              ticket or an approval on it decided, has one, under what the card says of it (the `followUp` setting,
+              which was a card of its own while that was a capability of its own). */}
             <CapabilityCard
               capability='draft'
               heading={
@@ -612,7 +614,28 @@ function Form({
                   {t('agentSettings.alwaysOn')}
                 </span>
               }
-              facts={facts('draft', t('agentSettings.draftHint'))}
+              facts={
+                <>
+                  {facts('draft', t('agentSettings.draftHint'))}
+                  <div className='flex items-center justify-between gap-4 border-t px-4 py-3'>
+                    <FieldLabel
+                      htmlFor='agent-follow-up'
+                      className='font-normal text-pretty'
+                    >
+                      {t('agentSettings.draftWhenSettled')}
+                    </FieldLabel>
+                    <Switch
+                      id='agent-follow-up'
+                      className='shrink-0'
+                      checked={followUp === 'suggest'}
+                      disabled={!editable}
+                      onCheckedChange={(checked) =>
+                        setFollowUp(checked ? 'suggest' : 'off')
+                      }
+                    />
+                  </div>
+                </>
+              }
             />
             {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after what
               colleagues read and send on a ticket: the summary and the draft. One setting, `translate`, covers the
@@ -732,16 +755,7 @@ function Form({
                 </div>
               </div>
             </div>
-            {/* After a reply, what follows a ticket's tasks; then the two that run on a clock and report to the team. */}
-            <SwitchField
-              id='agent-follow-up'
-              label={t('agentSettings.followUp')}
-              capability='followUp'
-              facts={facts('followUp', t('agentSettings.followUpHint'))}
-              checked={followUp === 'suggest'}
-              disabled={!editable}
-              onChange={(checked) => setFollowUp(checked ? 'suggest' : 'off')}
-            />
+            {/* The two that run on a clock and report to the team. */}
             <SwitchField
               id='agent-review'
               label={t('agentSettings.review')}

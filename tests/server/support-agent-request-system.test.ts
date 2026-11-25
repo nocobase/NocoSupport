@@ -27,7 +27,7 @@ test('team capabilities preserve the existing wording, suffix position and prece
 });
 
 test('customer capabilities preserve the existing wording and do not invent an unknown language', () => {
-  for (const capability of ['draft', 'reply', 'followUp']) {
+  for (const capability of ['draft', 'reply']) {
     expect(
       agentRequestSystem('skill\n\nrules', capability, 'zh-CN', 'en'),
     ).toBe(`skill\n\nrules\n\n${customerEnglish}`);
@@ -46,13 +46,7 @@ test('missing or empty systems and unrelated capabilities retain the service beh
 });
 
 test('shared assembly includes company background for staff skills while retaining customer-agent boundaries', () => {
-  for (const capability of [
-    'triage',
-    'summary',
-    'nextStep',
-    'draft',
-    'followUp',
-  ]) {
+  for (const capability of ['triage', 'summary', 'nextStep', 'draft']) {
     expect(
       agentRequestSystem('rules', capability, 'en', null, 'Company policy'),
     ).toContain('Company policy');

@@ -2258,22 +2258,26 @@ async function taskDone(session: Session, ticketId: string, title: string) {
   return task;
 }
 
-test('a task done for a ticket has the customer’s follow-up drafted for its owner, who decides it by sending', async ({
+test('a task done for a ticket has a draft prepared of what it means for the customer, which the owner decides by sending', async ({
   app,
   testApp,
 }) => {
   const { lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
-  // Only following up is at work.
+  // Only preparing a draft on what was settled is at work.
   await customerAgent(app, lead, await modelOf(lead), 'off');
   const ticketId = await newTicket();
   const service = app.container.resolve(supportAgentsToken);
 
+  // A draft's two calls: what to look up, then the reply. What was settled is what it rests on, so it cites nothing.
   model.script = [
+    { text: JSON.stringify({ queries: [] }) },
     {
       text: JSON.stringify({
         reply: '问题已修复，请升级到 2.3.1 后再试。',
-        ready: true,
+        answerable: false,
+        citations: [],
+        gap: null,
       }),
     },
   ];
@@ -2299,13 +2303,22 @@ test('a task done for a ticket has the customer’s follow-up drafted for its ow
   expect(draft).toMatchObject({
     kind: 'followUp',
     taskTitle: task.title,
-    draft: { text: '问题已修复，请升级到 2.3.1 后再试。' },
+    // Answered by what was settled, with no article to cite and nothing missing from the knowledge base.
+    draft: {
+      text: '问题已修复，请升级到 2.3.1 后再试。',
+      answerable: true,
+      gap: null,
+    },
   });
   expect(await repliesOf(agent, ticketId)).toEqual([]);
+  // It is a draft's run, told apart by what started it, and counted with the drafts people ask for.
+  expect(
+    (await runsOf(app, ticketId)).find((row) => row.id === followUp.runId),
+  ).toMatchObject({ capability: 'draft', trigger: 'taskCompleted' });
 
   const accepted = async () =>
     (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
-      (row: Body) => row.action === 'followUpReply',
+      (row: Body) => row.action === 'draftReply',
     ).accepted;
   const before = await accepted();
   await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
@@ -2317,7 +2330,17 @@ test('a task done for a ticket has the customer’s follow-up drafted for its ow
   expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
 
   // Nothing for the customer to hear: nothing waits.
-  model.script = [{ text: JSON.stringify({ reply: '', ready: false }) }];
+  model.script = [
+    { text: JSON.stringify({ queries: [] }) },
+    {
+      text: JSON.stringify({
+        reply: '',
+        answerable: false,
+        citations: [],
+        gap: null,
+      }),
+    },
+  ];
   await taskDone(agent, ticketId, `整理日志${worlds}`);
   await service.drain(later(2));
   expect((await insightsOf(agent, ticketId)).followUp).toBe(null);
@@ -2330,7 +2353,7 @@ test('a task done for a ticket has the customer’s follow-up drafted for its ow
   });
   await taskDone(agent, ticketId, `复盘${worlds}`);
   const queued = (await runsOf(app, ticketId)).filter(
-    (row) => row.capability === 'followUp' && row.status === 'queued',
+    (row) => row.capability === 'draft' && row.status === 'queued',
   );
   expect(queued).toEqual([]);
 });
@@ -3881,12 +3904,15 @@ test('a request only an approval grants is prepared for the owner to start, and 
     ).status,
   ).toBe(200);
 
-  // The decision is the follow-up's to tell the customer, for the owner to send.
+  // The decision is a draft's to tell the customer, for the owner to send.
   model.script = [
+    { text: JSON.stringify({ queries: [] }) },
     {
       text: JSON.stringify({
         reply: '您的退款已批准，3 到 5 个工作日原路退回。',
-        ready: true,
+        answerable: false,
+        citations: [],
+        gap: null,
       }),
     },
   ];

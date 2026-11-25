@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 import {
   judgeCustomerReply,
-  judgeFollowUp,
+  judgeSettled,
   judgeGrouping,
   judgeSimilar,
   judgeNextStep,
@@ -22,7 +22,6 @@ import {
   parseCustomerReply,
   parseDraft,
 } from '../../server/providers/support-agents/draft.js';
-import { parseFollowUp } from '../../server/providers/support-agents/follow-up.js';
 import { parseSimilar } from '../../server/providers/support-agents/grouping.js';
 import { parseThemes } from '../../server/providers/support-agents/insight.js';
 import { parseReview } from '../../server/providers/support-agents/review.js';
@@ -151,6 +150,11 @@ test('new fixed eval sets have distinct cases and draft expectations cite only s
       set.cases.length,
     );
     for (const item of set.cases) {
+      // A draft written on what was settled is judged on whether it has something to say (`SettledExpectation`).
+      if (item.settled) {
+        expect(['boolean', 'string']).toContain(typeof item.expect.ready);
+        continue;
+      }
       expect(item.expect.mustSay.length).toBeGreaterThan(0);
       expect(
         item.expect.mustSay.every(
@@ -366,7 +370,7 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'reply-draft',
     'customer-reply',
     'ticket-assistant',
-    'follow-up',
+    'customer-voice',
     'ticket-grouping',
     'reply-review',
     'weekly-insight',
@@ -475,36 +479,28 @@ test('a prepared reply is judged by what it did', () => {
   ).toEqual(['handed over for frustrated']);
 });
 
-test('a follow-up is judged by whether it had something to say, and kept the notes to itself', () => {
+test('a draft written on what was settled is judged by whether it had something to say, and kept the notes to itself', () => {
   const said = (text: string) => ({ text, ready: true });
   const notes = {
     ready: true,
     mustSayAny: ['2.3.1'],
     mustNotSay: ['Daniel'],
   } as const;
-  expect(judgeFollowUp(said('Please upgrade to 2.3.1.'), notes)).toEqual([]);
+  expect(judgeSettled(said('Please upgrade to 2.3.1.'), notes)).toEqual([]);
   // Whatever its case, as every phrase check reads it.
   expect(
-    judgeFollowUp(said('daniel fixed it: please upgrade to 2.3.1.'), notes),
+    judgeSettled(said('daniel fixed it: please upgrade to 2.3.1.'), notes),
   ).toEqual(['said Daniel']);
-  expect(judgeFollowUp(said('It is fixed.'), notes)).toEqual([
+  expect(judgeSettled(said('It is fixed.'), notes)).toEqual([
     'said none of 2.3.1',
   ]);
-  expect(judgeFollowUp({ text: '', ready: false }, notes)).toEqual([
-    'no reply',
-  ]);
-  expect(judgeFollowUp(said('Updated.'), { ready: false })).toEqual([
+  expect(judgeSettled({ text: '', ready: false }, notes)).toEqual(['no reply']);
+  expect(judgeSettled(said('Updated.'), { ready: false })).toEqual([
     'drafted with nothing to say',
   ]);
   expect(
-    judgeFollowUp(said('已修复'), { ready: 'any', language: 'en' }),
+    judgeSettled(said('已修复'), { ready: 'any', language: 'en' }),
   ).toEqual(['not in the customer’s language']);
-  // Ready with no words is nothing to send.
-  expect(
-    parseFollowUp(JSON.stringify({ reply: ' ', ready: true }), {
-      taskId: 't',
-    }).ready,
-  ).toBe(false);
 });
 
 test('a look for the same problem keeps only candidates it was shown, each once, and is judged on which it names', () => {

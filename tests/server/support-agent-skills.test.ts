@@ -211,7 +211,7 @@ test('a skill that writes to a customer is read with the rules for writing to on
   const voice = await readSkill('customer-voice', { library, connection });
   expect(voice.text).toContain('What stays inside the team');
   // Each keeps its own version, and ends with the shared rules.
-  for (const slug of ['reply-draft', 'customer-reply', 'follow-up']) {
+  for (const slug of ['reply-draft', 'customer-reply']) {
     const own = (await library.get((await rowOf(app, slug))!.skillId)).version;
     const read = await readSkill(slug, { library, connection });
     expect(read.version).toBe(`v${own}`);
@@ -231,7 +231,7 @@ test('a skill that writes to a customer is read with the rules for writing to on
     files: [],
     expectedRevision: current.version,
   });
-  for (const slug of ['reply-draft', 'customer-reply', 'follow-up'])
+  for (const slug of ['reply-draft', 'customer-reply'])
     expect(
       (await readSkill(slug, { library, connection })).text.endsWith(
         'Always sign as the support team.',

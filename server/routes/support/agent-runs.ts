@@ -55,6 +55,7 @@ import {
   SUGGESTION_STATUSES,
   type SuggestionStatus,
   writeSimilarOutcome,
+  PREPARED_DRAFT_TRIGGERS,
 } from '../../support/agent-runs.js';
 import {
   AGENT_SETTINGS,
@@ -2416,7 +2417,8 @@ export function agentRunRoutes(
                   } | null),
             }
           : null;
-      // The latest follow-up still waiting: drafting a newer one sets the older aside.
+      // The latest draft prepared on something settled, a task done or an approval decided, and still waiting: a newer
+      // one sets the older aside. A draft a person asked for is theirs, in their own reply box, and is not this.
       const followUp = values.enabled
         ? await root()
             .query.selectFrom('supportAgentSuggestions')
@@ -2433,7 +2435,10 @@ export function agentRunRoutes(
               'user.name as authorizedByName',
             ])
             .where('supportAgentSuggestions.ticketId', '=', ticketId)
-            .where('action', '=', 'followUpReply')
+            .where('action', '=', 'draftReply')
+            .where('supportAgentRuns.trigger', 'in', [
+              ...PREPARED_DRAFT_TRIGGERS,
+            ])
             .where('supportAgentSuggestions.status', '=', 'pending')
             .orderBy('supportAgentSuggestions.id', 'desc')
             .executeTakeFirst()
@@ -3011,12 +3016,12 @@ export function agentRunRoutes(
       .select('user.name as authorizedByName')
       .where('supportAgentRuns.id', '=', runId)
       .where('ticketId', '=', ticketId)
-      .where('capability', 'in', ['draft', 'reply', 'followUp'])
+      .where('capability', 'in', ['draft', 'reply'])
       .executeTakeFirst();
     if (!run) throw ticketNotFound(ticketId);
     const result = agentRunResult(run.result);
     const task =
-      run.capability === 'followUp' && typeof result?.taskId === 'string'
+      run.capability === 'draft' && typeof result?.taskId === 'string'
         ? await root()
             .query.selectFrom('tasks')
             .select('title')
@@ -3024,7 +3029,7 @@ export function agentRunRoutes(
             .executeTakeFirst()
         : undefined;
     const approval =
-      run.capability === 'followUp' && typeof result?.approvalId === 'string'
+      run.capability === 'draft' && typeof result?.approvalId === 'string'
         ? await root()
             .query.selectFrom('approvals')
             .select(['number', 'status'])
@@ -3045,7 +3050,14 @@ export function agentRunRoutes(
       authorizedBy: run.authorizedById
         ? { id: str(run.authorizedById), name: str(run.authorizedByName) }
         : null,
-      kind: run.capability as 'draft' | 'reply' | 'followUp',
+      // A draft written on what was settled, rather than asked for, is a follow-up: the reply box names the task or
+      // the approval it reports on.
+      kind:
+        run.capability === 'reply'
+          ? ('reply' as const)
+          : task || approval
+            ? ('followUp' as const)
+            : ('draft' as const),
       taskTitle: task ? str(task.title) : null,
       approval: approval
         ? {

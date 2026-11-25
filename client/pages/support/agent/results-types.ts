@@ -5,7 +5,6 @@ export interface ActionStats {
     | 'setPriority'
     | 'draftReply'
     | 'customerReply'
-    | 'followUpReply'
     | 'linkTask'
     | 'maybeSame'
     | 'requestApproval'
@@ -50,7 +49,6 @@ export const RESULT_PAGE_OF = {
   draft: 'draft',
   translate: 'translate',
   customerAgent: 'customerAgent',
-  followUp: 'followUp',
   review: 'review',
   insights: 'insights',
 } as const;
@@ -73,7 +71,6 @@ export const RESULT_RUNS: Readonly<
   draft: ['draft'],
   translate: ['translate', 'translateReply', 'translateAck'],
   customerAgent: ['reply'],
-  followUp: ['followUp'],
   review: ['review'],
   insights: ['insight'],
 };
@@ -91,7 +88,6 @@ export const RUN_SKILL: Readonly<Record<string, string>> = {
   translateReply: 'reply-translation',
   translateAck: 'message-translation',
   reply: 'customer-reply',
-  followUp: 'follow-up',
   review: 'reply-review',
   insight: 'weekly-insight',
 };
@@ -107,7 +103,6 @@ export const RESULT_ACTIONS: Readonly<
   draft: ['draftReply'],
   translate: [],
   customerAgent: ['customerReply', 'requestApproval'],
-  followUp: ['followUpReply'],
   review: [],
   insights: [],
 };
