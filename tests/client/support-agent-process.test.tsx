@@ -850,6 +850,28 @@ it('says of an automatic reply that its searches reach only what customers may r
   expect(within(dialog).getByText(copy.customerSearchScope)).toBeTruthy();
 });
 
+it('says of an automatic reply run while the help center was closed that it searched only external documents', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        capability: 'reply',
+        instruction: {
+          settingVersion: 1,
+          backgroundIncluded: false,
+          helpCenterOpen: false,
+        },
+        steps: [],
+        conclusion: null,
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  await screen.findByRole('dialog');
+  expect(screen.getByText(copy.customerSearchScopeClosed)).toBeTruthy();
+  expect(screen.queryByText(copy.customerSearchScope)).toBeNull();
+});
+
 it('says nothing of where a triage searched, which may read internal articles', async () => {
   renderTicket(
     drawerApi(() => ({

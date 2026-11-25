@@ -28,6 +28,8 @@ export interface AgentTrace {
     skillVersion?: string;
     settingVersion: number;
     backgroundIncluded: boolean;
+    /** An automatic reply's: whether the help center was open, so its articles were searched. */
+    helpCenterOpen?: boolean;
     readFrom?: string | null;
     readUpTo?: string | null;
     entryCount?: number;

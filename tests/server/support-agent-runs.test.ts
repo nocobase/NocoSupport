@@ -1822,14 +1822,28 @@ const setAsideOtherRuns = (app: any) =>
     .where('status', 'in', ['queued', 'running'])
     .execute();
 
-/** The agents on with only the customer agent working, as `mode` says. */
+/**
+ * The agents on with only the customer agent working, as `mode` says, and the help center open, whose articles it
+ * answers from only while it is (`helpCenter: false` to keep it closed).
+ */
 async function customerAgent(
   app: any,
   lead: Session,
   model: Body,
   mode: string,
+  { helpCenter = true }: { readonly helpCenter?: boolean } = {},
 ) {
   await setAsideOtherRuns(app);
+  const center = await send(lead, 'GET', '/supportSettings/helpCenter');
+  if (center.body.data.values.enabled !== helpCenter)
+    expect(
+      (
+        await send(lead, 'PUT', '/supportSettings/helpCenter', {
+          version: center.body.data.version,
+          values: { enabled: helpCenter },
+        })
+      ).status,
+    ).toBe(200);
   const current = await send(lead, 'GET', '/supportSettings/agent');
   const saved = await send(lead, 'PUT', '/supportSettings/agent', {
     version: current.body.data.version,
@@ -1942,6 +1956,49 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   const after = await send(lead, 'GET', '/supportAgentStats');
   expect(accepted(after.body)).toBe(accepted(before.body) + 1);
   expect((await insightsOf(agent, ticketId)).customerReply.waiting).toBe(false);
+});
+
+test('with the help center closed, a reply does not search its articles, which are not yet confirmed for customers', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await customerAgent(app, lead, await modelOf(lead), 'suggest', {
+    helpCenter: false,
+  });
+  const ticketId = await newTicket();
+  await article(lead, 'help', `重置密码${worlds}`, '点击忘记密码。');
+  await customerWrites(app, ticketId, '我忘记密码了，怎么重置？');
+  model.script = [
+    { text: JSON.stringify({ queries: ['重置'] }) },
+    {
+      text: JSON.stringify({
+        reply: '',
+        answerable: false,
+        citations: [],
+        gap: '怎么重置密码',
+        handoff: { reason: 'noKnowledge', note: '' },
+      }),
+    },
+  ];
+  await app.container.resolve(supportAgentsToken).drain(later(1));
+  const [prepared] = (await runsOf(app, ticketId)).filter(
+    (row) => row.capability === 'reply',
+  );
+  expect(prepared?.status).toBe('succeeded');
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).not.toContain(
+    '点击忘记密码',
+  );
+  // Its process says so, for whoever wonders why it did not find the article.
+  const process = await send(
+    agent,
+    'GET',
+    `/tickets/${ticketId}/agentRuns/${prepared!.id}`,
+  );
+  expect(process.body.data.instruction).toMatchObject({
+    helpCenterOpen: false,
+  });
 });
 
 test("the customer agent reads what the customer and the team wrote to each other, never the team's notes", async ({

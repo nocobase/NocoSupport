@@ -1031,14 +1031,20 @@ export class SupportAgentService {
         maxOutputTokens: MOST_OUTPUT_TOKENS,
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
-      // What a customer is told rests only on what any customer may read.
+      // What a customer is told rests only on what any customer may read: the help center's articles while it is
+      // open, as anyone reads them there, and public websites' pages. Closed, its articles are not yet confirmed for
+      // customers ("make sure customers may see everything" is what opening it asks), so a reply does not tell them.
       const queries = parseQueries(looked.text);
+      const helpCenterOpen = Boolean(
+        (await readSetting(this.root(), 'helpCenter')).values.enabled,
+      );
+      trace.instruction.helpCenterOpen = helpCenterOpen;
       const sources = await this.linked(
         await findSources(
           this.knowledge(),
           HELP_CENTER_READER,
           queries,
-          [HELP_SPACE, EXTERNAL_SPACE],
+          helpCenterOpen ? [HELP_SPACE, EXTERNAL_SPACE] : [EXTERNAL_SPACE],
           observeSearch,
         ),
       );

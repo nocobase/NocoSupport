@@ -1137,6 +1137,8 @@ const enUS = {
     steps: 'What it looked up',
     customerSearchScope:
       'Searches only help center articles and external documents, never internal ones.',
+    customerSearchScopeClosed:
+      'The help center was closed, so it searched only external documents, neither help center nor internal articles.',
     noSteps: 'It looked nothing up.',
     noStepsYet: 'No steps saved yet.',
     searched: 'Searched for “{{q}}”',

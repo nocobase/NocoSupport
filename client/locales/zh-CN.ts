@@ -1081,6 +1081,8 @@ const zhCN: AppResource = {
       '和另外 {{count}} 张工单做了比对，其中 {{hidden}} 张你无权查看',
     steps: '查了什么',
     customerSearchScope: '只搜索帮助中心文章和外部文档，不包含内部文章。',
+    customerSearchScopeClosed:
+      '帮助中心未开放，只搜索外部文档，不包含帮助中心和内部文章。',
     noSteps: '没有查询任何内容。',
     noStepsYet: '还没有保存的步骤。',
     searched: '搜索“{{q}}”',

@@ -69,6 +69,8 @@ interface Instruction {
   readonly skill?: string;
   readonly skillVersion?: string;
   readonly backgroundIncluded?: boolean;
+  /** An automatic reply's: whether the help center was open, so its articles were searched. */
+  readonly helpCenterOpen?: boolean;
   readonly entryCount?: number;
   /** A grouping's: how many open tickets it read, and how many of them the viewer may see. */
   readonly readTickets?: number;
@@ -285,7 +287,10 @@ export function ProcessBody({
               Public space and external documents as the help center reads them, never the Internal space. */}
           {process.capability === 'reply' ? (
             <p className='text-xs text-muted-foreground'>
-              {t('agentProcess.customerSearchScope')}
+              {/* A closed help center's articles are not searched either; a run from before this was recorded searched them. */}
+              {process.instruction?.helpCenterOpen === false
+                ? t('agentProcess.customerSearchScopeClosed')
+                : t('agentProcess.customerSearchScope')}
             </p>
           ) : null}
           {process.steps.length ? (
