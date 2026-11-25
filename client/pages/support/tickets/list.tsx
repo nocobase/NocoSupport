@@ -841,7 +841,8 @@ export function TicketList({
     );
   } else {
     content = (
-      <div className='overflow-hidden rounded-lg border'>
+      // On a card's ground, as a table of records is, so the page's brand shading does not show through the rows.
+      <div className='overflow-hidden rounded-lg border bg-card'>
         <TicketQueue
           tickets={queue ?? []}
           tools={outletContext.queueTools}
