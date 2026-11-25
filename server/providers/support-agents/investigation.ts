@@ -106,6 +106,7 @@ const RULES = `Rules that always hold:
 - Refs belong in "note" and "citations" only. "avoid" holds plain sentences shown without links: write no ref in them.
 - A ref becomes a link that shows the item's number and title: never write its title again beside it.
 - Say which sources were not checked, using "checks", and why. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks". Sources not checked for the same reason go in one line together, with the reason said once.
+- Values such as a status, a priority or a platform are keys: write them in plain words in the note's language, never the key itself.
 - Write for colleagues. This note is never sent to the customer.
 
 Answer with one JSON object and nothing else: {"avoid": string[], "note": string, "citations": string[]}`;
@@ -116,7 +117,7 @@ const GITHUB_RULES = `Rules for what came from GitHub ("github"):
 - Refer to an issue, a release or a code result only by its "ref" in square brackets, such as [G1], [R1] or [C1].
 - "github.version.read" says which version was read: a tag when the customer's version matched one, else the default branch. Say which in the note.
 - Each code result's "read" says where its words come from. At a tag, its "excerpt" is the file at the customer's version; "missingAtVersion" means the file is not in that version. On the default branch, its "fragments" may differ from what the customer runs: say so when you rely on them.
-- What you conclude from code alone is unverified: nobody ran or reproduced it. Write it only under a bold line in the Related information section that says, in the language of the note, that it is code inference and unverified ("**Code inference (unverified)**" in English, the same words translated otherwise), never in "avoid", and never as something to tell the customer. Say "the code shows" only of code files you were given; what rests on release notes, changelogs or articles says so ("the release notes say", "the article says"). Put each ref right after the claim it supports.`;
+- What you conclude from code alone is unverified: nobody ran or reproduced it. Write it only under a bold line in the Related information section that says, in the language of the note, that it is code inference and unverified ("**Code inference (unverified)**" in English, the same words translated otherwise), never in "avoid", and never as something to tell the customer. Say "the code shows" only of code files you were given; what rests on release notes, changelogs or articles says so ("the release notes say", "the article says"). Put each ref right after the claim it supports. A next step that rests on code inference alone says it is unverified; never name a field, table or function only the code mentions as if it were known to hold.`;
 
 /** Added only when the ticket stands in a group, so an investigation without one is asked as before. */
 const SAME_PROBLEM_RULES = `Rules for "sameProblem":
