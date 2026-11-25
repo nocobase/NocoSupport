@@ -1096,6 +1096,8 @@ test('an investigation is given the tickets reporting the same problem and their
     testApp,
   );
   await turn({ investigation: 'on' });
+  // The company's own, also among its tickets of the last days: given once, among those reporting the problem.
+  const sibling = await entered(`本公司也导不出 ${worlds}`);
   const elsewhere = await entered(`别家也导不出 ${worlds}`, other);
   const hidden = await entered(`看不到的同类 ${worlds}`, other, lead.user.id);
   const ticketId = await fromCustomer(
@@ -1147,7 +1149,7 @@ test('an investigation is given the tickets reporting the same problem and their
       {
         theme: '导出报 E701',
         reason: '都在导出 CSV 时报 E701',
-        ticketIds: [elsewhere, hidden],
+        ticketIds: [elsewhere, hidden, sibling],
         confidence: 'certain',
       },
       new Date(),
@@ -1182,7 +1184,7 @@ test('an investigation is given the tickets reporting the same problem and their
   expect(result.sources).toContainEqual({
     source: 'sameProblem',
     status: 'checked',
-    count: 2,
+    count: 3,
   });
   expect(result.citations.map((item: Body) => item.ref)).toEqual(['S1', 'P1']);
   expect(result).not.toHaveProperty('summary');
@@ -1192,8 +1194,20 @@ test('an investigation is given the tickets reporting the same problem and their
   expect(asked.sameProblem).toHaveLength(1);
   expect(asked.sameProblem[0]).toMatchObject({
     theme: '导出报 E701',
-    others: 2,
+    others: 3,
   });
+  // The company's own is given once, with its title, under its S ref, and not again among the company's tickets.
+  expect(
+    asked.companyTickets.some((one: Body) =>
+      String(one.title).includes('本公司也导不出'),
+    ),
+  ).toBe(false);
+  expect(asked.sameProblem[0].tickets).toContainEqual(
+    expect.objectContaining({
+      sameCompany: true,
+      title: `本公司也导不出 ${worlds}`,
+    }),
+  );
   expect(asked.sameProblem[0].tasks).toEqual([
     expect.objectContaining({ ref: 'P1', title: `修复 E701 ${worlds}` }),
   ]);
@@ -1248,9 +1262,10 @@ test('an investigation is given the tickets reporting the same problem and their
     authorization,
     new Date(),
   );
-  expect(narrow.sameProblem?.[0]).toMatchObject({ others: 2, tasks: [] });
+  expect(narrow.sameProblem?.[0]).toMatchObject({ others: 3, tasks: [] });
   expect(narrow.sameProblem?.[0]?.tickets.map((one) => one.id)).toEqual([
     elsewhere,
+    sibling,
   ]);
 });
 
