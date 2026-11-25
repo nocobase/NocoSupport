@@ -202,6 +202,70 @@ describe.each([
   });
 });
 
+it('resets a password from the row menu, checking it first and saying so once the server has', async () => {
+  const calls = vi.fn(({ path }: { path: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    if (path === 'users/alice/resetPassword') return { data: null };
+    return { data: [{ ...userRow, disabledAt: null }], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  const copy = enUS.settings.resetPassword;
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'Actions for Alice',
+      expanded: false,
+    }),
+  );
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: copy.action, exact: true }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: copy.save });
+  // Too short, then two that differ: nothing is sent.
+  await userEvent.type(within(dialog).getByLabelText(copy.new), 'short');
+  await userEvent.click(save);
+  expect(within(dialog).getByText(copy.tooShort)).toBeInTheDocument();
+  await userEvent.clear(within(dialog).getByLabelText(copy.new));
+  await userEvent.type(within(dialog).getByLabelText(copy.new), 'a-new-pass-1');
+  await userEvent.type(
+    within(dialog).getByLabelText(copy.confirm),
+    'other-pass-1',
+  );
+  await userEvent.click(save);
+  expect(within(dialog).getByText(copy.mismatch)).toBeInTheDocument();
+  expect(calls).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: 'users/alice/resetPassword' }),
+  );
+  await userEvent.clear(within(dialog).getByLabelText(copy.confirm));
+  await userEvent.type(
+    within(dialog).getByLabelText(copy.confirm),
+    'a-new-pass-1',
+  );
+  await userEvent.click(save);
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'users/alice/resetPassword',
+        json: { password: 'a-new-pass-1' },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: copy.saved.replace('{{name}}', 'Alice') },
+    ]),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 it.each(['disable', 'enable', 'revokeSessions'] as const)(
   'reports a completed %s action only after the server succeeds',
   async (action) => {

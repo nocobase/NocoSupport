@@ -231,6 +231,8 @@ describe('app client routes', () => {
       { name: 'home', authorizedAs: null },
       // Inbox: every signed-in colleague's own (inbox design §3).
       { name: 'inbox', authorizedAs: null },
+      // Changing one's own password, from the account menu: the person's own, like the inbox.
+      { name: 'accountPassword', authorizedAs: null },
       // The customer portal: no page grants (customers hold none); the server authorizes by the contact link.
       ...skipped([
         'portal',

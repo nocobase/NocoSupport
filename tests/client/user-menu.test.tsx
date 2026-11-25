@@ -63,3 +63,18 @@ it('uses CJK name endings in the avatar while retaining the full account name an
   );
   expect(trigger).not.toHaveTextContent('周');
 });
+
+it("opens changing one's own password from the account menu", async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Open account menu' }));
+  expect(
+    within(screen.getByRole('menu')).getByRole('menuitem', {
+      name: 'Change password',
+    }),
+  ).toHaveAttribute('href', expect.stringMatching(/\/account\/password$/));
+});
