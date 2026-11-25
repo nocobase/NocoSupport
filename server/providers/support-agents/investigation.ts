@@ -107,6 +107,7 @@ const RULES = `Rules that always hold:
 - A ref becomes a link that shows the item's number and title: never write its title again beside it.
 - Say which sources were not checked, using "checks", and why. Name each in plain words, as a colleague would, such as "the linked tasks" or "their issues on GitHub, Linear or Jira", never by its key in "checks". Sources not checked for the same reason go in one line together, with the reason said once.
 - Values such as a status, a priority or a platform are keys: write them in plain words in the note's language, never the key itself.
+- Keep the note to about 500 Chinese characters or 300 English words, and "avoid" to at most three mistakes the team or a reply could plausibly make here: never a topic nobody raised, never a next step restated in the negative.
 - Write for colleagues. This note is never sent to the customer.
 
 Answer with one JSON object and nothing else: {"avoid": string[], "note": string, "citations": string[]}`;
