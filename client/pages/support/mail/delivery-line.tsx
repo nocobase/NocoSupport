@@ -209,11 +209,12 @@ export function TicketMailNotice(): ReactElement | null {
     <>
       {mail.mergedIntoId ? (
         // Close under the ticket's title, which it speaks of, rather than a timeline's gap below it; with the mark the
-        // menu's Merge ticket has.
-        <p className='-mt-2 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm'>
+        // menu's Merge ticket has. In the warning's colours, as it stops a reply here: grey read as one more quiet line,
+        // and blue as the customer's messages under it.
+        <p className='-mt-2 flex items-start gap-2 rounded-md bg-(--status-warning-background) px-3 py-2 text-sm'>
           <MergeIcon
             aria-hidden='true'
-            className='mt-[0.2em] size-4 shrink-0 text-muted-foreground'
+            className='mt-[0.2em] size-4 shrink-0 text-(--status-warning)'
           />
           <span>
             {/* The ticket it went into by number, the number being the way there; an older server says no number. */}
