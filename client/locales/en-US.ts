@@ -1135,6 +1135,8 @@ const enUS = {
     readTicketsHidden_other:
       'Compared it with {{count}} other tickets, {{hidden}} of which you may not see',
     steps: 'What it looked up',
+    customerSearchScope:
+      'Searches only public articles and external documents, never internal ones.',
     noSteps: 'It looked nothing up.',
     noStepsYet: 'No steps saved yet.',
     searched: 'Searched for “{{q}}”',

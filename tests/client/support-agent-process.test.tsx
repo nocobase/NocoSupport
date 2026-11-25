@@ -808,6 +808,50 @@ it('concludes a triage with what it set, tags and priority as badges, its reason
   expect(within(dialog).queryByText(/Ticket #100/u)).toBeNull();
 });
 
+it('says of an automatic reply that its searches reach only what customers may read, and of no other run', async () => {
+  const replied = {
+    ...queuedRun,
+    capability: 'reply',
+    instruction: null,
+    steps: [
+      {
+        seq: 1,
+        tool: 'search_knowledge',
+        status: 'completed',
+        input: { q: 'support ends' },
+        refs: [],
+        hidden: 0,
+      },
+    ],
+    conclusion: null,
+  };
+  renderTicket(
+    drawerApi(() => ({ data: replied })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.titleOf.replace('{{skill}}', enUS.agentRuns.capabilities.reply),
+  });
+  expect(within(dialog).getByText(copy.customerSearchScope)).toBeTruthy();
+});
+
+it('says nothing of where a triage searched, which may read internal articles', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        capability: 'triage',
+        instruction: null,
+        steps: [],
+        conclusion: null,
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  await screen.findByRole('dialog');
+  expect(screen.queryByText(copy.customerSearchScope)).toBeNull();
+});
+
 it('tells in an investigation’s process what it read and what it never looked at and why, not repeating its note', async () => {
   const api = drawerApi((call) =>
     call.path === 'tickets/t-1/agentRuns/run-inv'

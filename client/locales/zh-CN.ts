@@ -1080,6 +1080,7 @@ const zhCN: AppResource = {
     readTicketsHidden_other:
       '和另外 {{count}} 张工单做了比对，其中 {{hidden}} 张你无权查看',
     steps: '查了什么',
+    customerSearchScope: '只搜索公开文章和外部文档，不包含内部文章。',
     noSteps: '没有查询任何内容。',
     noStepsYet: '还没有保存的步骤。',
     searched: '搜索“{{q}}”',

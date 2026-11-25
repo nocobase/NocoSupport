@@ -280,6 +280,13 @@ export function ProcessBody({
       ) : null}
       {process.legacy ? null : (
         <Section title={t('agentProcess.steps')}>
+          {/* What a customer is told rests only on what any customer may read: the automatic reply searches the
+              Public space and external documents as the help center reads them, never the Internal space. */}
+          {process.capability === 'reply' ? (
+            <p className='text-xs text-muted-foreground'>
+              {t('agentProcess.customerSearchScope')}
+            </p>
+          ) : null}
           {process.steps.length ? (
             <ol className='flex flex-col gap-3'>
               {process.steps.map((step) => (
