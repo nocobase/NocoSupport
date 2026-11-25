@@ -335,6 +335,42 @@ export default function FormRequestsPage(): ReactElement {
               onClearFilters={() => clearSearch()}
               // The page's own list, ruled as the mail list and a channel's groups are.
               variant='ruled'
+              // On a phone each request is a card: who wrote and when over what they asked, and in the processed view
+              // the ticket made of it, rather than a table wider than the screen.
+              renderCard={(row) => {
+                const item = row.original;
+                return (
+                  <Link
+                    to={{ pathname: item.id, search: location.search }}
+                    className='flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover'
+                  >
+                    <span className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
+                      <span className='min-w-0 truncate'>
+                        {item.company
+                          ? `${item.name} · ${item.company}`
+                          : item.name}
+                      </span>
+                      <span className='ml-auto shrink-0'>
+                        {when(item.createdAt)}
+                      </span>
+                    </span>
+                    <span className='truncate font-medium'>{item.title}</span>
+                    {item.preview ? (
+                      <span className='truncate text-xs text-muted-foreground'>
+                        {item.preview}
+                      </span>
+                    ) : null}
+                    {view === 'converted' && item.ticket ? (
+                      <span className='truncate text-xs'>
+                        <span className='text-muted-foreground tabular-nums'>
+                          #{item.ticket.number}
+                        </span>{' '}
+                        {item.ticket.title}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              }}
             />
           )}
         </div>

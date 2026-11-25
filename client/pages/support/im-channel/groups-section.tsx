@@ -5,7 +5,7 @@ import { MoreHorizontalIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { DataTable } from '#components/data-table';
+import { ColumnsCard, DataTable } from '#components/data-table';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import {
@@ -354,6 +354,14 @@ export function ImGroupsSection({
           onClearFilters={onClearFilters}
           // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.
           onRowClick={editable ? (row) => openBinding(row.original) : undefined}
+          // On a phone each group is a card of its columns, rather than a table wider than the screen.
+          renderCard={(row, card) => (
+            <ColumnsCard
+              row={row}
+              card={card}
+              onOpen={editable ? () => openBinding(row.original) : undefined}
+            />
+          )}
         />
       )}
       <AlertDialog
