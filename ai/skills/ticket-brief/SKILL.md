@@ -9,12 +9,12 @@ Someone has just opened this ticket and has not read it. Save them from reading 
 
 ## The summary
 
-Write `summary`: two short sentences, at most about 80 Chinese characters or 45 English words in all, in this order:
+Write `summary`: two short sentences, at most about 60 Chinese characters or 35 English words in all, in this order:
 
 1. What the customer needs, and what is waiting now, on whom.
 2. What to do next, in one sentence that begins "Next:" in English or "下一步：" in Chinese.
 
-It is read at a glance, beside the conversation, so name the problem and leave its detail to the conversation: no versions, times, counts or steps unless the next step turns on them, and nothing of what was tried along the way unless it decides what is waiting. Say each thing once.
+It is read at a glance, beside the conversation, so name the problem in a few words and leave its detail to the conversation: no versions, times, counts or steps unless the next step turns on them, and nothing of what was tried along the way unless it decides what is waiting. Say each thing once.
 
 Entries from `settled` are what happened elsewhere for this ticket: a linked task done or reopened, with its last notes, and an approval submitted or decided, with the decision's comment. They change where it stands as much as anything said: when a task was done or an approval decided after the last message, what is waiting is what it leaves, such as the customer upgrading to a fixed version or the refund being paid.
 

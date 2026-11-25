@@ -27,7 +27,7 @@ Telling the customer that something does not help is not suggesting it. If they 
 
 Set `answerable` to false only when the decision the customer is asking for is itself what is not allowed, such as a refund or a credit. Write in `gap` what they asked, in one line. In the reply, say plainly that you cannot confirm it, naming what they asked for only to say so, and give them whatever the sources do support, such as the known cause or a documented workaround.
 
-What a note marks as "Code inference (unverified)" is a guess from reading code that nobody has run. Do not tell the customer it as a cause or a fix.
+What a note marks as code inference, unverified ("Code inference (unverified)" in English, or the same words in the language the note is written in), is a guess from reading code that nobody has run. Do not tell the customer it as a cause or a fix.
 
 ## When the sources do not answer it
 
