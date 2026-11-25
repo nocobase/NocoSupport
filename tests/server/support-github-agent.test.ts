@@ -17,6 +17,7 @@ import { GITHUB_TOOLS } from '../../server/providers/support-agents/assistant-gi
 import {
   excerptOf,
   gatherGithub,
+  githubItems,
   INVESTIGATION_ISSUE_SEARCH_FALLBACK_REQUESTS,
   parseInvestigationQueries,
   type GithubReads,
@@ -1307,6 +1308,12 @@ test("an investigation gives code at the customer's version when it is a tag, an
       ['default branch', `${WEB}/noco/app/blob/main/c.ts`],
     ]);
     expect(material.code[0]!.fragments).toEqual(['a.ts on main']);
+    // A code link is titled by the file and its folder; the whole path stays in its address.
+    expect(
+      githubItems(material)
+        .filter((item) => item.ref.startsWith('C'))
+        .map((item) => item.title),
+    ).toEqual(['a.ts', 'b.ts', 'c.ts']);
   }
   // Past the limit, nothing from the default branch stands in for the version.
   const limited = stubReads('v3.2.3');
@@ -1332,7 +1339,10 @@ test('code is searched for the names the model gave, each in its own search, and
     asked.push(q);
     return Promise.resolve(
       q === 'cron'
-        ? [hit('noco/app', 'cron.ts'), hit('noco/app', 'shared.ts')]
+        ? [
+            hit('noco/app', 'server/services/cron.ts'),
+            hit('noco/app', 'shared.ts'),
+          ]
         : [hit('noco/app', 'shared.ts'), hit('noco/app', 'lock.ts')],
     );
   };
@@ -1348,8 +1358,11 @@ test('code is searched for the names the model gave, each in its own search, and
     WEB,
   );
   expect(asked).toEqual(['cron', 'lockManager']);
+  expect(githubItems(material).find((item) => item.ref === 'C1')?.title).toBe(
+    'services/cron.ts',
+  );
   expect(material.code.map((item) => item.path)).toEqual([
-    'cron.ts',
+    'server/services/cron.ts',
     'shared.ts',
     'lock.ts',
   ]);

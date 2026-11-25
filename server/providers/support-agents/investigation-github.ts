@@ -581,7 +581,8 @@ export function githubItems(material: GithubMaterial | null | undefined): {
     })),
     ...material.code.map((hit) => ({
       ref: hit.ref,
-      title: `${hit.repo}/${hit.path}${hit.read === 'default branch' ? '' : `@${hit.read}`}`,
+      // The file and its folder, which tell apart two files of one name; the whole path stays in the link.
+      title: `${hit.path.split('/').slice(-2).join('/')}${hit.read === 'default branch' ? '' : `@${hit.read}`}`,
       url: hit.url || null,
     })),
   ];
