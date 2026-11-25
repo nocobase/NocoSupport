@@ -30,7 +30,7 @@ import { ASSISTANT_SCOPE } from './assistant.js';
 import type { EvalLanguages } from './eval-context.js';
 
 export const replyDraftEval = defineEval<{
-  languages: EvalLanguages;
+  languages?: EvalLanguages;
   cases: {
     id: string;
     ticket: Record<string, unknown>;
@@ -53,7 +53,7 @@ export const replyDraftEval = defineEval<{
     }),
 });
 export const assistantEval = defineEval<{
-  languages: EvalLanguages;
+  languages?: EvalLanguages;
   cases: {
     id: string;
     instruction: string;
@@ -121,7 +121,7 @@ export const triageEval = defineEval<TriageEvalSet>({
     }),
 });
 export const nextStepEval = defineEval<{
-  languages: EvalLanguages;
+  languages?: EvalLanguages;
   cases: { id: string; state: NextStepState; expect: NextStepExpectation }[];
 }>({
   file: 'ticket-brief.json',
@@ -138,10 +138,11 @@ export const nextStepEval = defineEval<{
     },
 });
 export const followUpEval = defineEval<{
-  languages: EvalLanguages;
+  languages?: EvalLanguages;
   cases: {
     id: string;
-    customerLanguage: string;
+    /** The customer's language where a case tests another than the set's. */
+    customerLanguage?: string;
     conversation: string[];
     task: Record<string, unknown>;
     expect: FollowUpExpectation;
@@ -152,12 +153,13 @@ export const followUpEval = defineEval<{
   capability: 'followUp',
   prepare: async ({ skill, set }) => {
     for (const item of set.cases)
-      evalLanguagesOf({
-        languages: {
-          ...set.languages,
-          customerLanguage: item.customerLanguage,
-        },
-      });
+      if (item.customerLanguage)
+        evalLanguagesOf({
+          languages: {
+            ...evalLanguagesOf(set),
+            customerLanguage: item.customerLanguage,
+          },
+        });
     return async (item) => ({
       request: followUpRequest(skill.text, {
         ticket: JSON.stringify({

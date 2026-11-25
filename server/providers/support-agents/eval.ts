@@ -32,7 +32,7 @@ export interface TriageCase {
 }
 
 export interface TriageEvalSet {
-  readonly languages: {
+  readonly languages?: {
     workingLanguage: string;
     customerLanguage: string | null;
   };

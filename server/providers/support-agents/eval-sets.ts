@@ -90,7 +90,7 @@ export interface EvalSetEntry<R extends EvalSetReport = EvalSetReport> {
 }
 
 function ticketSet<
-  T extends { languages: EvalLanguages; cases: readonly { id: string }[] },
+  T extends { languages?: EvalLanguages; cases: readonly { id: string }[] },
 >(definition: EvalDefinition<T>) {
   return {
     name: evalSetOf(definition.file),

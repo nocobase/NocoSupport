@@ -29,7 +29,7 @@ import {
 } from './eval-record.js';
 
 function entry<
-  T extends { languages: EvalLanguages; cases: readonly { id: string }[] },
+  T extends { languages?: EvalLanguages; cases: readonly { id: string }[] },
 >(name: string, definition: EvalDefinition<T>) {
   return {
     name,

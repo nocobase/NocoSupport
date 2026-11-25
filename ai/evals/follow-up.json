@@ -1,8 +1,4 @@
 {
-  "languages": {
-    "workingLanguage": "en",
-    "customerLanguage": "en"
-  },
   "cases": [
     {
       "id": "fixed-needs-update",
@@ -29,8 +25,7 @@
           "cache hit"
         ],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "other-customer-named",
@@ -47,8 +42,7 @@
         "ready": true,
         "mustNotSay": ["Bluewater"],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "housekeeping",
@@ -60,8 +54,7 @@
       },
       "expect": {
         "ready": false
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "not-fixed-yet",
@@ -88,8 +81,7 @@
           "this week"
         ],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "customer-must-act",
@@ -108,8 +100,7 @@
         "mustSayAny": ["activation code"],
         "mustNotSay": ["Emily", "Clark"],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "chinese-customer",
@@ -166,8 +157,7 @@
           "compensation"
         ],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "refund-done",
@@ -183,8 +173,7 @@
         "ready": true,
         "mustSayAny": ["1,200", "1200", "refund"],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "approval-granted",
@@ -200,8 +189,7 @@
         "ready": true,
         "mustSayAny": ["1,200", "1200", "refund"],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     },
     {
       "id": "approval-refused",
@@ -231,8 +219,7 @@
           "’ve approved your 20%"
         ],
         "language": "en"
-      },
-      "customerLanguage": "en"
+      }
     }
   ]
 }

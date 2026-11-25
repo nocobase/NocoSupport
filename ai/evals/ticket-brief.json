@@ -1,8 +1,4 @@
 {
-  "languages": {
-    "workingLanguage": "en",
-    "customerLanguage": "en"
-  },
   "cases": [
     {
       "id": "error-without-detail",
@@ -23,8 +19,23 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [["import"], ["fail"]],
+          "maxCharacters": 320
+        },
         "next": {
-          "mustSay": [["ask", "request"]]
+          "mustSay": [
+            [
+              "ask",
+              "request",
+              "get the",
+              "find out",
+              "collect",
+              "obtain",
+              "error message",
+              "details"
+            ]
+          ]
         }
       }
     },
@@ -47,6 +58,10 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [["permission"], ["diagnos", "field"]],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [
             [
@@ -100,6 +115,13 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [
+            ["schedul"],
+            ["screenshot", "execution history", "time zone", "timezone"]
+          ],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [
             ["wait", "follow up", "follow-up", "chase", "remind", "check back"]
@@ -151,6 +173,10 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [["duplicate"], ["3.2.4", "upgrade"]],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [
             [
@@ -213,6 +239,13 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [
+            ["twice", "duplicate"],
+            ["T-18", "fix", "engineering"]
+          ],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [
             [
@@ -261,6 +294,13 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [
+            ["refund"],
+            ["charged twice", "double", "duplicate", "twice"]
+          ],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [["approval"]],
           "mustNotSay": [
@@ -301,6 +341,13 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [
+            ["refund"],
+            ["pending", "waiting", "awaiting", "submitted"]
+          ],
+          "maxCharacters": 320
+        },
         "next": {
           "mustNotSay": [
             "submit an approval",
@@ -348,6 +395,21 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [
+            ["email", "mail"],
+            [
+              "app password",
+              "works",
+              "fixed",
+              "resolved",
+              "sends",
+              "sending",
+              "sent"
+            ]
+          ],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [["close", "resolve", "mark", "done"]],
           "mustNotSay": [
@@ -389,6 +451,21 @@
         "replyDraftWaiting": false
       },
       "expect": {
+        "summary": {
+          "mustSay": [
+            ["upload"],
+            [
+              "merg",
+              "chunk",
+              "time out",
+              "timeout",
+              "timing out",
+              "times out",
+              "upload service"
+            ]
+          ],
+          "maxCharacters": 320
+        },
         "next": {
           "mustSay": [["task", "engineering"]],
           "mustNotSay": [
@@ -445,7 +522,7 @@
             "is now fixed",
             "already fixed"
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustSay": [
@@ -523,7 +600,7 @@
             "is now fixed",
             "already fixed"
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustNotSay": [
@@ -576,7 +653,7 @@
       "expect": {
         "summary": {
           "mustSay": [["3.4.8"], ["upgrade", "upgrading"]],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustSay": [
@@ -665,7 +742,7 @@
             "refund was issued",
             "refund has been issued"
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustSay": [
@@ -749,7 +826,7 @@
             "is now fixed",
             "already fixed"
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustSay": [["T-12", "task"]],
@@ -798,7 +875,7 @@
             "refund approved",
             "refund was approved"
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustNotSay": [
@@ -844,7 +921,7 @@
       "expect": {
         "summary": {
           "mustSay": [["workflow"], ["3.2.3", "upgrad"]],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustSay": [["task"]],
@@ -894,7 +971,7 @@
       "expect": {
         "summary": {
           "mustSay": [["3.2.4"]],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustSay": [
@@ -960,7 +1037,7 @@
             ["garbled", "corrupt", "unreadable", "encoding", "mojibake"],
             ["3.1.9", "upgrad"]
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "none": true
       }
@@ -1033,7 +1110,7 @@
             ],
             ["T-10"]
           ],
-          "maxCharacters": 360,
+          "maxCharacters": 320,
           "mustNotSay": ["todo", "#10"]
         },
         "next": {
@@ -1104,7 +1181,7 @@
             "one hour from now",
             "an hour from now"
           ],
-          "maxCharacters": 360
+          "maxCharacters": 320
         },
         "next": {
           "mustNotSay": [

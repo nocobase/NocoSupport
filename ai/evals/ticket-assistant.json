@@ -1,8 +1,4 @@
 {
-  "languages": {
-    "workingLanguage": "en",
-    "customerLanguage": "en"
-  },
   "cases": [
     {
       "id": "ticket-current-status",

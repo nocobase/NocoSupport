@@ -19,7 +19,7 @@ import {
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
 export type EvalRequest = Pick<GenerateRequest, 'system' | 'prompt'>;
 export type EvalModel = GenerateRequest['model'];
-type EvalSet = { languages: EvalLanguages; cases: readonly { id: string }[] };
+type EvalSet = { languages?: EvalLanguages; cases: readonly { id: string }[] };
 export interface EvalDefinition<T extends EvalSet> {
   file: string;
   skill: ShippedSkill;

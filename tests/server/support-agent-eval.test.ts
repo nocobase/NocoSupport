@@ -170,7 +170,7 @@ test('new fixed eval sets have distinct cases and draft expectations cite only s
   }
 });
 
-test('a next step is judged on where it says the ticket stands as well as on what it proposes', async () => {
+test('a summary is judged on where it says the ticket stands, its length and the next step it ends with', async () => {
   const set = JSON.parse(
     await readFile(
       path.resolve(import.meta.dirname, '../../ai/evals/ticket-brief.json'),
@@ -180,20 +180,28 @@ test('a next step is judged on where it says the ticket stands as well as on wha
     cases: {
       id: string;
       state: { done?: boolean; investigation?: unknown };
-      expect: { none?: boolean; summary?: { mustSay?: string[][] } };
+      expect: {
+        none?: boolean;
+        summary?: { mustSay?: string[][]; maxCharacters?: number };
+      };
     }[];
   };
   expect(new Set(set.cases.map((item) => item.id)).size).toBe(set.cases.length);
-  // The summary had an eval set of its own: its cases are judged here now, with one for a finished ticket, which gets
-  // only a summary, and some where an investigation has concluded.
-  const summarized = set.cases.filter((item) => item.expect.summary);
-  expect(summarized.length).toBeGreaterThanOrEqual(8);
-  for (const item of summarized)
-    expect(
-      item.expect.summary!.mustSay?.every(
-        (group) => group.length && group.every(Boolean),
-      ),
-    ).toBe(true);
+  // Every case judges where the summary says the ticket stands, and how long it is, besides its next step: a finished
+  // ticket gets only a summary, and some cases have an investigation that concluded.
+  for (const item of set.cases) {
+    expect([item.id, item.expect.summary?.maxCharacters]).toEqual([
+      item.id,
+      expect.any(Number),
+    ]);
+    expect([
+      item.id,
+      item.expect.summary?.mustSay?.length &&
+        item.expect.summary.mustSay.every(
+          (group) => group.length && group.every(Boolean),
+        ),
+    ]).toEqual([item.id, true]);
+  }
   expect(set.cases.some((item) => item.state.done && item.expect.none)).toBe(
     true,
   );
@@ -201,26 +209,45 @@ test('a next step is judged on where it says the ticket stands as well as on wha
     set.cases.filter((item) => item.state.investigation).length,
   ).toBeGreaterThanOrEqual(2);
 
-  // A summary that leaves a required fact out fails the case, whatever it proposes.
-  expect(
-    judgeNextStep(
-      {
-        summary: 'Export fails; waiting for the customer to send the version.',
-        actions: [{ kind: 'wait' }],
-      },
-      { first: ['wait'], summary: { mustSay: [['E701']] } },
-    ),
-  ).toEqual(['summary: missing fact: E701']);
+  // A summary that leaves a required fact out fails the case, whatever its next step.
   expect(
     judgeNextStep(
       {
         summary:
-          'Export fails with E701; waiting for the customer to send the version.',
-        actions: [],
+          'Export fails; waiting for the customer to send the version. Next: wait for it.',
       },
-      { first: ['wait'], summary: { mustSay: [['E701']] } },
+      { summary: { mustSay: [['E701']] }, next: { mustSay: [['wait']] } },
     ),
-  ).toEqual(['began with nothing']);
+  ).toEqual(['summary: missing fact: E701']);
+  // One that runs past its length fails too.
+  expect(
+    judgeNextStep(
+      { summary: `Export fails with E701. ${'More. '.repeat(60)}Next: wait.` },
+      { summary: { mustSay: [['E701']], maxCharacters: 320 } },
+    ),
+  ).toEqual(['summary: longer than 320 characters']);
+  // An open ticket's summary ends with its next step, judged from "Next:" on; a finished ticket's has none.
+  expect(
+    judgeNextStep(
+      { summary: 'Export fails with E701; the customer is waiting.' },
+      { summary: { mustSay: [['E701']] } },
+    ),
+  ).toEqual(['no next step']);
+  expect(
+    judgeNextStep(
+      {
+        summary:
+          'Export fails with E701; the customer is waiting. Next: reply with the fix.',
+      },
+      { next: { mustSay: [['ask', 'request']] } },
+    ),
+  ).toEqual(['next: missing fact: ask | request']);
+  expect(
+    judgeNextStep(
+      { summary: 'The export works again. Next: close it.' },
+      { none: true },
+    ),
+  ).toEqual(['gave a next step']);
   // Claims that would mislead are forbidden as the summary's own set forbade them.
   const forbidden = [
     ...new Set(

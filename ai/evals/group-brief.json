@@ -2,7 +2,6 @@
   "cases": [
     {
       "id": "export-headers-garbled",
-      "language": "en",
       "theme": "Garbled column names in exports",
       "tickets": [
         {
@@ -63,7 +62,6 @@
     },
     {
       "id": "scheduled-task-twice",
-      "language": "en",
       "theme": "Scheduled tasks fire twice after the Core upgrade",
       "tickets": [
         {
@@ -123,7 +121,6 @@
     },
     {
       "id": "description-still-fits",
-      "language": "en",
       "theme": "Scheduled tasks fire twice after the Core upgrade",
       "tickets": [
         {
@@ -158,7 +155,6 @@
     },
     {
       "id": "description-outgrown",
-      "language": "en",
       "theme": "Scheduled tasks fire twice after the Core upgrade",
       "tickets": [
         {
@@ -220,7 +216,6 @@
     },
     {
       "id": "name-outgrown",
-      "language": "en",
       "theme": "Daily report email sent twice",
       "tickets": [
         {
@@ -284,7 +279,6 @@
     },
     {
       "id": "only-what-all-share",
-      "language": "en",
       "theme": "Sent back to the login page after SSO",
       "tickets": [
         {
@@ -337,7 +331,6 @@
     },
     {
       "id": "no-cause-from-a-guess",
-      "language": "en",
       "theme": "Notification emails fail to send after the upgrade",
       "tickets": [
         {
@@ -393,7 +386,6 @@
     },
     {
       "id": "in-the-team-language",
-      "language": "en",
       "theme": "Webhook signature rejected after rotating the secret",
       "tickets": [
         {
@@ -428,7 +420,6 @@
     },
     {
       "id": "nothing-in-common",
-      "language": "en",
       "theme": "Billing questions",
       "tickets": [
         {

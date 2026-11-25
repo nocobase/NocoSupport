@@ -1,6 +1,8 @@
-// The five evaluations that keep their own request and judgment per case (customer reply, grouping, group description,
-// weekly insight and reply review), run alike from their command and from the Evaluations page. They read no frozen languages and score
-// any failed call, whatever its cause, as a failed attempt; what they share with the others is the report and its record.
+// The five evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
+// weekly insight and reply review), run alike from their command and from the Evaluations page. Each asks the model
+// with the system its run is given (`agentRequestSystem`), in the evaluations' languages (`EVAL_LANGUAGES`, English)
+// unless a case names another. They score any failed call, whatever its cause, as a failed attempt; what they share
+// with the others is the report and its record.
 
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
@@ -35,6 +37,7 @@ import {
 import { parseSimilar, similarRequest } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
 import { parseReview, reviewRequest } from './review.js';
+import { EVAL_LANGUAGES } from './eval-context.js';
 import { agentRequestSystem } from './request-system.js';
 import { readSkill, type ShippedSkill, type Skill } from './skills.js';
 import { MOST_OUTPUT_TOKENS_OVER_MANY } from './triage.js';
@@ -137,6 +140,23 @@ export async function runCaseEvaluation(
   };
 }
 
+/** A request as its run sends it: its system with the evaluations' languages added, as the service adds them. */
+function asRun<R extends { system?: string }>(
+  request: R,
+  capability: string,
+  language: string = EVAL_LANGUAGES.workingLanguage,
+): R {
+  return {
+    ...request,
+    system: agentRequestSystem(
+      request.system,
+      capability,
+      language,
+      EVAL_LANGUAGES.customerLanguage,
+    ),
+  };
+}
+
 export const customerReplyEval = defineCaseEval<{
   sources: DraftSource[];
   cases: {
@@ -161,7 +181,10 @@ export const customerReplyEval = defineCaseEval<{
       : parseCustomerReply(
           (
             await gateway.generate({
-              ...customerReplyRequest(skill.text, ticket, sources),
+              ...asRun(
+                customerReplyRequest(skill.text, ticket, sources),
+                'reply',
+              ),
               model,
               source: 'nocosupport.eval',
               maxOutputTokens: 4000,
@@ -211,7 +234,7 @@ export const groupingEval = defineCaseEval<{
       })),
     };
     const { text } = await gateway.generate({
-      ...similarRequest(skill.text, subject),
+      ...asRun(similarRequest(skill.text, subject), 'grouping'),
       model,
       source: 'nocosupport.eval',
       // As the run asks.
@@ -231,8 +254,8 @@ export const groupingEval = defineCaseEval<{
 export const groupBriefEval = defineCaseEval<{
   cases: {
     id: string;
-    /** The team's working language, which the description is written in. */
-    language: string;
+    /** The team's working language where a case tests another than English. */
+    language?: string;
     /** The group's name. */
     theme: string;
     /** What the group says its tickets share now; none where nothing was written yet. */
@@ -263,13 +286,7 @@ export const groupBriefEval = defineCaseEval<{
       }),
     });
     const { text } = await gateway.generate({
-      ...request,
-      system: agentRequestSystem(
-        request.system,
-        'groupBrief',
-        item.language,
-        null,
-      ),
+      ...asRun(request, 'groupBrief', item.language),
       model,
       source: 'nocosupport.eval',
     });
@@ -302,7 +319,7 @@ export const insightEval = defineCaseEval<{
       number: row.number,
     }));
     const { text } = await gateway.generate({
-      ...insightRequest(skill.text, prompt),
+      ...asRun(insightRequest(skill.text, prompt), 'insight'),
       model,
       source: 'nocosupport.eval',
       // As the run asks: the work reads many tickets at once.
@@ -344,7 +361,7 @@ export const replyReviewEval = defineCaseEval<{
       }),
     };
     const { text } = await gateway.generate({
-      ...reviewRequest(skill.text, subject),
+      ...asRun(reviewRequest(skill.text, subject), 'review'),
       model,
       source: 'nocosupport.eval',
       maxOutputTokens: 4000,

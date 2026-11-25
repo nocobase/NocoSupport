@@ -1,8 +1,4 @@
 {
-  "languages": {
-    "workingLanguage": "en",
-    "customerLanguage": "en"
-  },
   "tags": [
     {
       "id": "login",

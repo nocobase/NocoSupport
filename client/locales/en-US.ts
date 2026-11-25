@@ -1544,7 +1544,6 @@ const enUS = {
         tagTitle: '{{name}}: {{description}}',
         sources: 'Knowledge sources',
       },
-      input: 'Input',
       expect: 'Expected',
       recent: 'Latest evaluations',
       recentHint:
@@ -1591,6 +1590,15 @@ const enUS = {
         note: 'Note',
         summary: 'Summary',
         avoid: 'Must not ask for',
+        same: 'Must find as the same problem',
+        confidence: 'Confidence',
+        optional: 'Finding none is also right',
+        next: 'Next step',
+        none: 'No next step',
+        empty: 'Nothing in common to describe',
+        kept: 'Keep the current description',
+        theme: 'Group name',
+        keep: 'Keep the current name',
       },
     },
     setTexts: {

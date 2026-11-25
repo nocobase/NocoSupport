@@ -27,19 +27,6 @@ import { EvalSetFacts } from './set-facts.js';
 import { SharedInput } from './shared-input.js';
 import { TAG_GROUND, type EvalCaseState, type EvalSetDetail } from './types.js';
 
-/** Where a case's short summary is read from, the first that holds text. */
-const SUMMARY_PATHS = [
-  ['title'],
-  ['ticket', 'title'],
-  ['instruction'],
-  ['conversation', 0],
-  ['state', 'ticket', 'title'],
-  ['theme'],
-  ['tickets', 0, 'title'],
-] as const;
-
-const SUMMARY_LENGTH = 160;
-
 /** Where the Evaluations page is, which an evaluation's own page stands under. */
 const EVALS_PAGE = '/agent-evals';
 
@@ -201,14 +188,26 @@ function EvalSetCases({
   );
 }
 
-/** The case list's columns: its number, its input, what is expected of it and its latest results. */
+/**
+ * The case list's columns: its number, its input, what is expected of it and its latest results. The header and each
+ * case are grids of their own, so the results' column has one width for all of them: sized by its content, the
+ * header's words and a case's marks gave the columns before it different widths, and what is expected of a case did
+ * not start under its heading.
+ */
 const CASE_COLUMNS =
-  'grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-x-6';
+  'grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,2fr)_9rem] md:gap-x-4';
 
-/** A case stands close by its number: the wider gap is between a case, what is expected of it and its results. */
-const CASE_BY_NUMBER = 'md:-ml-3';
+/**
+ * A case stands close by its number: the wider gap is between a case, what is expected of it and its results. What is
+ * expected takes twice a case's width, as it holds lists of words where a case holds its id.
+ */
+const CASE_BY_NUMBER = 'md:-ml-1';
 
-/** One case on a line: its id over a summary of its input, named as that, what is expected of it, its latest results, and its whole input on demand. */
+/**
+ * One case on a line: its id, what is expected of it and its latest results, and its whole input on demand. The id
+ * alone opens the input: a summary of it read from whichever field each set has came out as a title in one set, a
+ * message in another and JSON in a third, so the list read unevenly and said less than the id.
+ */
 function CaseRow({
   detail,
   item,
@@ -225,21 +224,16 @@ function CaseRow({
         <div className={cn(CASE_COLUMNS, 'items-start py-3')}>
           <span className='text-muted-foreground tabular-nums'>{number}</span>
           <div className={cn(CASE_BY_NUMBER, 'flex min-w-0 flex-col gap-0.5')}>
-            <span className='font-medium break-words'>{item.id}</span>
-            {/* The whole line opens the whole input, its name and its summary alike, so the case needs no line
-                more for it. */}
             <CollapsibleTrigger
               aria-label={t('agentEvals.setPage.showInput')}
               title={t('agentEvals.setPage.showInput')}
-              className='group flex items-baseline gap-2 text-left'
+              className='group text-left'
             >
-              <span className='inline-flex shrink-0 items-center gap-0.5 self-start text-muted-foreground group-hover:text-foreground'>
-                <ChevronRightIcon className='size-3.5 transition-transform group-data-[panel-open]:rotate-90' />
-                {t('agentEvals.setPage.input')}
+              {/* The mark runs on in the line after the id, so an id on two lines has it after its last word. */}
+              <span className='font-medium break-words group-hover:text-primary'>
+                {item.id}
               </span>
-              <span className='min-w-0 break-words group-hover:text-primary'>
-                {summaryOf(item.input)}
-              </span>
+              <ChevronRightIcon className='ml-1 inline size-3.5 align-[-0.125em] text-muted-foreground transition-transform group-hover:text-foreground group-data-[panel-open]:rotate-90' />
             </CollapsibleTrigger>
           </div>
           <div className='col-start-2 min-w-0 md:col-start-auto'>
@@ -379,13 +373,10 @@ function ExpectValue({ value }: { readonly value: unknown }): ReactNode {
     typeof item === 'string' || typeof item === 'number';
   if (typeof value === 'boolean')
     return t(value ? 'agentEvals.setPage.yes' : 'agentEvals.setPage.no');
-  // An expectation of its own parts, such as a next step's summary: its parts as the case's are read, set in.
+  // An expectation of its own parts, such as a next step's summary: its parts as the case's are read, under its name.
+  // No rule beside them: their own names already set them apart, and a rule beside a single part read as a stray line.
   if (value && typeof value === 'object' && !Array.isArray(value))
-    return (
-      <div className='border-l pl-3'>
-        <Expectation expect={value as Record<string, unknown>} />
-      </div>
-    );
+    return <Expectation expect={value as Record<string, unknown>} />;
   if (plain(value)) return <Word>{value}</Word>;
   if (Array.isArray(value)) {
     if (!value.length) return '—';
@@ -460,26 +451,4 @@ function Json({
       </CollapsibleContent>
     </Collapsible>
   );
-}
-
-/** A line of the case's input: its title, its question or its first message, cut short. */
-function summaryOf(input: Readonly<Record<string, unknown>>): string {
-  for (const path of SUMMARY_PATHS) {
-    let value: unknown = input;
-    for (const step of path)
-      value =
-        value && typeof value === 'object'
-          ? (value as Record<string | number, unknown>)[step]
-          : undefined;
-    if (typeof value === 'string' && value.trim()) return cut(value.trim());
-    if (value && typeof value === 'object' && 'text' in value)
-      return cut(String(value.text));
-  }
-  return cut(JSON.stringify(input));
-}
-
-function cut(text: string): string {
-  return text.length > SUMMARY_LENGTH
-    ? `${text.slice(0, SUMMARY_LENGTH - 1)}…`
-    : text;
 }

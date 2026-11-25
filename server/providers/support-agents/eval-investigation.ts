@@ -127,7 +127,7 @@ export function judgeInvestigation(
 
 /** A new skill's own set: fixed material, the product's request and parser, no retrieval. */
 export const investigationEval = defineEval<{
-  languages: EvalLanguages;
+  languages?: EvalLanguages;
   cases: InvestigationCase[];
 }>({
   file: 'ticket-investigation.json',
