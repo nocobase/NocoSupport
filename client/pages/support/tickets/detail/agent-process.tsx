@@ -557,8 +557,17 @@ function RefView({
   );
 }
 
+// The first line with words of its own: a note's heading such as "### Conclusion and status" is the same on every
+// note and names none of them, so it is passed over, and the marks Markdown puts before a line are left off.
 const firstLine = (text: string): string => {
-  const line = text.trim().split('\n')[0] ?? '';
+  const lines = text.trim().split('\n');
+  const line = (
+    lines.find((one) => one.trim() && !/^\s*#{1,6}\s/u.test(one)) ??
+    lines[0] ??
+    ''
+  )
+    .replace(/^\s*(?:#{1,6}\s+|[-*]\s+|\d+\.\s+)?/u, '')
+    .trim();
   return line.length > 80 ? `${line.slice(0, 80)}…` : line;
 };
 

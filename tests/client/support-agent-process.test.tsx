@@ -62,7 +62,7 @@ const queuedRun = {
         {
           type: 'entry',
           id: 'e-1',
-          content: 'It fails at 10 MB',
+          content: '### Findings\nIt fails at 10 MB',
           readCharacters: 17,
           contentTruncated: true,
         },
@@ -173,6 +173,8 @@ it('opens how an output came about from its source, in one click, with every ste
     ),
   ).toBeTruthy();
   expect(within(drawer).queryByText('Untitled')).toBeNull();
+  // An entry is named by its first line with words, not by a note's heading.
+  expect(within(drawer).getByText('It fails at 10 MB')).toBeTruthy();
   // Every step in order, a failed one with its code, and what the viewer may not see counted only.
   const steps = within(
     within(drawer).getByRole('region', { name: copy.steps }),
