@@ -440,7 +440,7 @@
       "expect": {
         "note": {
           "mustSay": [
-            ["Code inference (unverified)"],
+            ["Code inference"],
             ["E702"],
             ["cells.ts", "[C1]", "packages/export"]
           ],

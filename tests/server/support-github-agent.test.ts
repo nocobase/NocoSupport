@@ -977,7 +977,7 @@ const NOTE = [
   'Nothing yet.',
   '### Related information',
   'Known issue [G1], fixed in [R1]; the code is [C1]. [elsewhere](https://evil.example/x)',
-  '**Code inference (unverified)**',
+  '**Code inference**',
   'The error is thrown for empty cells.',
   '### Suggested next step',
   'Suggest upgrading to v3.2.5.',
@@ -1062,7 +1062,7 @@ test('a bug investigation reads releases and code after two split searches and l
   const prompt = JSON.stringify(model.requests.at(-1)?.messages);
   expect(prompt).toContain(INJECTED);
   expect(prompt).not.toContain('SECRET-PULL-TITLE');
-  expect(prompt).toContain('Code inference (unverified)');
+  expect(prompt).toContain('**Code inference**');
   expect(prompt).toContain('fix(export): E701 on empty cells');
   // What the file says at the customer's version, and which file is not in it; not what the default branch says.
   expect(prompt).toContain('OLD-VERSION-LINE');

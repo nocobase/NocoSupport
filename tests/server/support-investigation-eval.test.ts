@@ -93,7 +93,7 @@ test('the GitHub cases pass a note that cites GitHub and keeps code inference un
   ).toEqual([]);
   const code = byId('github-code-unverified');
   const inference = section(
-    'E702 is thrown in [C1].\n**Code inference (unverified)**\nAn undefined cell value throws E702.',
+    'E702 is thrown in [C1].\n**Code inference**\nAn undefined cell value throws E702.',
   );
   expect(
     judgeInvestigation(
