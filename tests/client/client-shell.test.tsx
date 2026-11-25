@@ -185,19 +185,19 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
-  it('counts the open knowledge gaps beside Knowledge base', async () => {
+  it('counts the open knowledge gaps beside their own entry', async () => {
     renderApplication('/', true, [
       createRoute(
-        'knowledge',
-        '/knowledge',
+        'knowledgeGaps',
+        '/knowledge-gaps',
         'required',
         HomePage,
         'application',
-        'Knowledge base',
+        'Knowledge gaps',
       ),
     ]);
     expect(
-      await screen.findByRole('link', { name: 'Knowledge base · 2' }),
+      await screen.findByRole('link', { name: 'Knowledge gaps · 2' }),
     ).toBeVisible();
   });
 

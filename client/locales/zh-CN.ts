@@ -666,9 +666,12 @@ const zhCN: AppResource = {
   codeBlock: { wrap: '自动换行', noWrap: '取消换行' },
   supportAgents: { assistantSource: '工单助手' },
   knowledge: {
-    tabs: { articles: '文章' },
-    space: '空间',
     spaces: { help: '帮助中心', internal: '内部' },
+    spaceDescriptions: {
+      help: '给客户看的文章。帮助中心开放时，任何人不用账号都能查看和搜索，自动回复也会用它们回答客户。',
+      internal:
+        '只给团队看的文章，比如内部流程和排查步骤。客服起草回复时可以参考，但不会出现在帮助中心，自动回复也不会用。',
+    },
   },
   knowledgeGaps: {
     description:
@@ -682,10 +685,10 @@ const zhCN: AppResource = {
   },
   helpCenter: {
     title: '帮助中心',
-    description:
-      '把知识库里帮助中心的文章开放出来，任何人不用账号都能查看和搜索。',
+    description: '对外开放帮助中心的文章，任何人不用账号都能查看和搜索。',
     enabled: '开放帮助中心',
-    enabledHint: '开放前请确认帮助中心里的内容都可以让客户看到。',
+    enabledHint:
+      '开放后，自动回复也会用这些文章回答客户。开放前请确认内容都可以让客户看到。',
     address: '访问地址',
     open: '已开放',
     closedShort: '未开放',
@@ -701,7 +704,7 @@ const zhCN: AppResource = {
   knowledgeSources: {
     title: '外部文档',
     description:
-      '让 Agent 也能根据其他网站（比如产品文档）回答。页面会提前读取，和知识库分开存放：Agent 搜索时会用到，回复里引用原网页；它们不会出现在知识库和帮助中心里。',
+      '其他网站的公开页面，比如产品文档。页面会提前读取下来，Agent 回答时可以用到，并在回复里引用原网页；这些页面不会出现在帮助中心。',
     add: '添加来源',
     edit: '编辑来源',
     remove: '移除',
@@ -3806,6 +3809,7 @@ const zhCN: AppResource = {
       heading: {
         reply: '回复 {{name}}',
       },
+      draftWaiting: '自动回复已准备好草稿',
       modes: {
         reply: '回复',
         note: '备注',

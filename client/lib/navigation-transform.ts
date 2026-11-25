@@ -28,8 +28,8 @@ export function organizeNavigation(
   items: RouteNavigationItem[],
 ): RouteNavigationItem[] {
   // Application change: All tickets' views and the channels' intake are business navigation, outside System settings;
-  // companies and contacts are one entry, Customers; the knowledge base, its gaps and its external documents one entry,
-  // Knowledge base; Models is reached from Agent settings; Connections is one module over many pages, opening its
+  // companies and contacts are one entry, Customers; the knowledge base and its external documents one entry,
+  // Knowledge base, its gaps one of their own below it; Models is reached from Agent settings; Connections is one module over many pages, opening its
   // overview (`overviewGroupNavigation`).
   return agentModelsNavigation(
     knowledgeNavigation(
@@ -529,9 +529,9 @@ export function agentModelsNavigation(
 }
 
 /**
- * The knowledge base, its gaps and its external documents as one sidebar entry, Knowledge base, whose pages switch
- * between the three by tabs (`KnowledgeHeader`): the knowledge base's entry, lit on the other two and their drawers. The
- * three share one page grant, so the other two are never shown without it.
+ * The knowledge base and its external documents as one sidebar entry, Knowledge base, whose pages switch by tabs
+ * (`KnowledgeHeader`): the knowledge base's entry, lit on the external documents and their drawers. They share one page
+ * grant, so those are never shown without it. The gaps keep an entry of their own, below it, with their count.
  */
 export function knowledgeNavigation(
   items: readonly RouteNavigationItem[],
@@ -543,7 +543,7 @@ export function knowledgeNavigation(
       children: knowledgeNavigation(item.children),
     }));
   const others = items.filter((item) =>
-    ['knowledgeGaps', 'knowledgeSources'].includes(item.route.name),
+    ['knowledgeSources'].includes(item.route.name),
   );
   const merged: RouteNavigationItem = {
     ...knowledge,

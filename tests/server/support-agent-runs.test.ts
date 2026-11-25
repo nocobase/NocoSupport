@@ -1464,7 +1464,7 @@ test('colleagues read both spaces and supervisors write them; customers and stra
   ).toBe(404);
 });
 
-test('the help center says nothing until it is opened, and then only what is public', async ({
+test('the help center is open by default with only what is public, and says nothing once closed', async ({
   testApp,
   request,
 }) => {
@@ -1482,14 +1482,6 @@ test('the help center says nothing until it is opened, and then only what is pub
     '后台操作。',
   );
 
-  expect((await request('/publicHelp')).status).toBe(404);
-  const current = await send(lead, 'GET', '/supportSettings/helpCenter');
-  const saved = await send(lead, 'PUT', '/supportSettings/helpCenter', {
-    version: current.body.data.version,
-    values: { enabled: true },
-  });
-  expect(saved.status).toBe(200);
-
   const listed = (await (await request('/publicHelp')).json()) as Body;
   const ids = listed.data.map((row: Body) => row.id);
   expect(ids).toContain(open.id);
@@ -1501,6 +1493,15 @@ test('the help center says nothing until it is opened, and then only what is pub
   const read = (await (await request(`/publicHelp/${open.id}`)).json()) as Body;
   expect(read.data.content).toBe('点击忘记密码。');
   expect((await request(`/publicHelp/${closed.id}`)).status).toBe(404);
+
+  const current = await send(lead, 'GET', '/supportSettings/helpCenter');
+  const saved = await send(lead, 'PUT', '/supportSettings/helpCenter', {
+    version: current.body.data.version,
+    values: { enabled: false },
+  });
+  expect(saved.status).toBe(200);
+  expect((await request('/publicHelp')).status).toBe(404);
+  expect((await request(`/publicHelp/${open.id}`)).status).toBe(404);
 });
 
 test('a draft rests on what the person may read, names what it cites, and sends nothing', async ({

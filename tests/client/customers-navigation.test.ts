@@ -117,14 +117,19 @@ describe('the knowledge base in the sidebar', () => {
     }),
   ];
 
-  it('is one entry with its gaps and external documents, lit on all three and their drawers', () => {
+  it('is one entry with its external documents, lit on both and their drawers, and the gaps an entry of their own below it', () => {
     const group = knowledgeNavigation(buildRouteNavigation(tree, new Set()))[0];
     expect(group?.children.map((item) => item.route.name)).toEqual([
       'knowledge',
+      'knowledgeGaps',
     ]);
+    expect(
+      selectedNavigationId(tree, '/knowledge-gaps', new Set(), '', (items) =>
+        knowledgeNavigation(items),
+      ),
+    ).toBe(routeKey(gaps));
     for (const pathname of [
       '/knowledge',
-      '/knowledge-gaps',
       '/knowledge-sources',
       '/knowledge-sources/new',
     ])

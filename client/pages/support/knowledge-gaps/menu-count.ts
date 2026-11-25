@@ -12,8 +12,7 @@ const KNOWLEDGE_GAP_COUNT_KEY = ['support', 'knowledgeGaps', 'count'] as const;
 const REFRESH_MS = 60_000;
 
 /**
- * The sidebar's count beside Knowledge base: the questions it could not answer that are still open, the Gaps tab's own
- * count. Only to who may read the knowledge base; nothing while the grants load, and a count that failed shows nothing.
+ * The sidebar's count beside Knowledge gaps: the questions the knowledge base could not answer that are still open. Only to who may read the knowledge base; nothing while the grants load, and a count that failed shows nothing.
  */
 export function useKnowledgeGapsBadge(): Readonly<Record<string, number>> {
   const api = useApiClient();
@@ -47,5 +46,5 @@ export function useKnowledgeGapsBadge(): Readonly<Record<string, number>> {
     void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_GAP_COUNT_KEY });
   }, [pathname, queryClient]);
   const total = access.can && !query.error ? (query.data?.meta?.total ?? 0) : 0;
-  return useMemo(() => ({ knowledge: total }), [total]);
+  return useMemo(() => ({ knowledgeGaps: total }), [total]);
 }

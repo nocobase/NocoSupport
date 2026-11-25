@@ -1,43 +1,27 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookOpenText, CircleHelp, Globe } from 'lucide-react';
-import { type ReactElement, type ReactNode, useEffect } from 'react';
-
-import { useListData } from '#hooks/use-list-data';
+import { Globe, LifeBuoy, LockKeyhole } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { SectionHeader } from './section-header.js';
 
-type KnowledgePage = 'articles' | 'gaps' | 'sources';
+type KnowledgeTab = 'help' | 'sources' | 'internal';
 
 /**
- * The open gaps last read. The three pages are separate routes, so switching tabs mounts this heading again: it shows
- * this while it reads again, so the count does not vanish and the tabs keep their width.
- */
-let lastGapCount: number | undefined;
-
-/**
- * The heading of the knowledge base's three pages, one sidebar entry (`knowledgeNavigation`): the articles, the external
- * documents, and last the gaps waiting to be filled, with how many there are, as tabs (`SectionHeader`). The three share
- * one page grant, so whoever sees one sees all three.
+ * The heading of the knowledge base's pages, one sidebar entry (`knowledgeNavigation`), as tabs (`SectionHeader`): the
+ * help center's articles, the external documents, then the internal articles, by where an article is kept and so who
+ * may read it. The two spaces of articles are one page (`/knowledge`, `?space=internal`); the external documents a page
+ * of their own. They share one page grant, so whoever sees one sees all three. The gaps are an entry of their own.
  */
 export function KnowledgeHeader({
   current,
   actions,
   description,
 }: {
-  readonly current: KnowledgePage;
+  readonly current: KnowledgeTab;
   readonly actions?: ReactNode;
   readonly description?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
-  // A gap marked resolved announces itself: the count reads again.
-  const gaps = useListData<{ meta: { total: number } }>(
-    'supportKnowledgeGaps?page=1&pageSize=1',
-    { scopes: ['knowledgeGaps'] },
-  );
-  const read = gaps.data?.meta.total;
-  useEffect(() => {
-    if (read !== undefined) lastGapCount = read;
-  }, [read]);
   return (
     <SectionHeader
       title={t('navigation.knowledge')}
@@ -46,11 +30,11 @@ export function KnowledgeHeader({
       description={description}
       tabs={[
         {
-          key: 'articles',
+          key: 'help',
           to: '/knowledge',
-          icon: BookOpenText,
+          icon: LifeBuoy,
           iconClassName: 'text-primary',
-          label: t('knowledge.tabs.articles'),
+          label: t('knowledge.spaces.help'),
         },
         {
           key: 'sources',
@@ -60,12 +44,11 @@ export function KnowledgeHeader({
           label: t('navigation.knowledgeSources'),
         },
         {
-          key: 'gaps',
-          to: '/knowledge-gaps',
-          icon: CircleHelp,
-          iconClassName: 'text-(--status-warning)',
-          label: t('navigation.knowledgeGaps'),
-          count: read ?? lastGapCount,
+          key: 'internal',
+          to: '/knowledge?space=internal',
+          icon: LockKeyhole,
+          iconClassName: 'text-muted-foreground',
+          label: t('knowledge.spaces.internal'),
         },
       ]}
     />

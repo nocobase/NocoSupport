@@ -252,7 +252,7 @@ export const SETTINGS = {
   },
   helpCenter: {
     schema: HelpCenterSettings,
-    defaults: { enabled: false } satisfies HelpCenterSettings,
+    defaults: { enabled: true } satisfies HelpCenterSettings,
   },
   webForm: {
     schema: WebFormSettings,

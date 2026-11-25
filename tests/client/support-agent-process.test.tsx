@@ -215,7 +215,7 @@ it('opens how an output came about from its source, in one click, with every ste
   expect(
     within(drawer)
       .getAllByRole('link', { name: 'Upload size guide' })
-      .some((link) => link.getAttribute('href')?.includes('doc=doc-1')),
+      .some((link) => link.getAttribute('href')?.includes('/help/doc-1')),
   ).toBe(true);
   const details = within(drawer).getByText(copy.details).closest('details')!;
   expect(details.textContent).toContain('Needs the server logs.');

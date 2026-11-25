@@ -8,10 +8,10 @@ import { Link } from 'react-router';
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { Button } from '#components/ui/button';
+import { PageHeader } from '#components/page-header';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 
-import { KnowledgeHeader } from '../knowledge-header.js';
 import { LoadError } from '../load-error.js';
 import { settingsPage } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -30,8 +30,8 @@ interface KnowledgeGap {
 }
 
 /**
- * Route `/knowledge-gaps`: what a draft could not answer from the knowledge base, for a person to write down; the
- * Knowledge gaps tab of the knowledge base (`KnowledgeHeader`).
+ * Route `/knowledge-gaps`: what a draft could not answer from the knowledge base, for a person to write down; an entry
+ * of its own under Knowledge base, with the count of open gaps beside it (`useKnowledgeGapsBadge`).
  */
 export default function KnowledgeGapsPage(): ReactElement {
   const { t } = useTranslation();
@@ -108,8 +108,8 @@ export default function KnowledgeGapsPage(): ReactElement {
   ];
   return (
     <PageContainer className={settingsPage}>
-      <KnowledgeHeader
-        current='gaps'
+      <PageHeader
+        title={t('navigation.knowledgeGaps')}
         description={t('knowledgeGaps.description')}
       />
       {request.error ? (

@@ -11,8 +11,9 @@ export interface Citation {
 }
 
 /**
- * The articles a reply rests on, after its label: an external document opens the page it was read from, an article of
- * the knowledge base opens there, in its own space; both in another tab, so the ticket stays. The draft card and a
+ * The articles a reply rests on, after its label: an external document opens the page it was read from, a help center
+ * article its page in the help center, as the customer reads it, and an internal article the knowledge base; all in
+ * another tab, so the ticket stays. The draft card and a
  * run's process show the same row.
  */
 export function Citations({
@@ -41,7 +42,11 @@ export function Citations({
               </a>
             ) : citation.scope === 'help' || citation.scope === 'internal' ? (
               <Link
-                to={`/knowledge?space=${citation.scope}&doc=${encodeURIComponent(citation.docId)}`}
+                to={
+                  citation.scope === 'help'
+                    ? `/help/${encodeURIComponent(citation.docId)}`
+                    : `/knowledge?space=internal&doc=${encodeURIComponent(citation.docId)}`
+                }
                 target='_blank'
                 className={link}
               >

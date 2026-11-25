@@ -703,9 +703,12 @@ const enUS = {
   codeBlock: { wrap: 'Wrap lines', noWrap: 'Don’t wrap lines' },
   supportAgents: { assistantSource: 'Ticket assistant' },
   knowledge: {
-    tabs: { articles: 'Articles' },
-    space: 'Space',
     spaces: { help: 'Help center', internal: 'Internal' },
+    spaceDescriptions: {
+      help: 'Articles for customers. While the help center is open, anyone can read and search them with no account, and the automatic reply answers customers from them.',
+      internal:
+        'Articles for the team alone, such as internal procedures and troubleshooting steps. Drafts for a colleague may draw on them, but they never appear in the help center and the automatic reply does not use them.',
+    },
   },
   knowledgeGaps: {
     description:
@@ -720,10 +723,10 @@ const enUS = {
   helpCenter: {
     title: 'Help center',
     description:
-      'Opens the help center’s articles in the knowledge base, so that anyone can read and search them with no account.',
+      'Opens the help center’s articles to anyone, to read and search with no account.',
     enabled: 'Open the help center',
     enabledHint:
-      'Before opening it, make sure customers may see everything in the help center.',
+      'Once it is open, the automatic reply answers customers from these articles too. Before opening it, make sure customers may see all of them.',
     address: 'Address',
     open: 'Open',
     closedShort: 'Closed',
@@ -739,7 +742,7 @@ const enUS = {
   knowledgeSources: {
     title: 'External documents',
     description:
-      'Let the agent answer from other websites, such as your product documentation. Their pages are read in advance and kept apart from the knowledge base: the agent searches them and cites the page itself, and they never show in the knowledge base or the help center.',
+      'Public pages of other websites, such as your product documentation. They are read in advance so the agent can answer from them, citing the original page; they do not appear in the help center.',
     add: 'Add source',
     edit: 'Edit source',
     remove: 'Remove',
@@ -4031,6 +4034,7 @@ const enUS = {
       heading: {
         reply: 'Reply to {{name}}',
       },
+      draftWaiting: 'The automatic reply has a draft ready',
       modes: {
         reply: 'Reply',
         note: 'Internal note',
