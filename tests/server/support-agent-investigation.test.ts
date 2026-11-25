@@ -849,6 +849,9 @@ test('links standing side by side are separated in the language of the note', ()
     { ref: 'S1', title: '#72', url: '/tickets/everything/s1' },
     { ref: 'S2', title: '#61', url: '/tickets/everything/s2' },
   ];
+  expect(renderInvestigationNote('另有 [S1] [S2] 报告同一问题', items)).toBe(
+    '另有 [#72](/tickets/everything/s1)、[#61](/tickets/everything/s2) 报告同一问题',
+  );
   expect(renderInvestigationNote('另有 [S1][S2] 报告同一问题', items)).toBe(
     '另有 [#72](/tickets/everything/s1)、[#61](/tickets/everything/s2) 报告同一问题',
   );

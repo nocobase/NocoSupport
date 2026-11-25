@@ -683,7 +683,7 @@ export function renderInvestigationNote(
   const allowed = new Set(
     items.map((item) => item.url).filter((url): url is string => Boolean(url)),
   );
-  // Links standing side by side would read as one: Chinese and Japanese list them with 、, other languages with a comma.
+  // Links standing side by side, or with only spaces between, would read as one: Chinese and Japanese list them with 、, other languages with a comma.
   const separator = /[\u3040-\u30ff\u3400-\u9fff]/u.test(note) ? '、' : ', ';
   const linked: string[] = [];
   const keep = (markdown: string): string => {
@@ -717,7 +717,7 @@ export function renderInvestigationNote(
     allowed.has(url) ? url : `\`${url}\``,
   );
   return text
-    .replace(/(\uE000\d+\uE000)(?=\uE000)/gu, `$1${separator}`)
+    .replace(/(\uE000\d+\uE000)[ \t]*(?=\uE000)/gu, `$1${separator}`)
     .replace(
       /\uE000(\d+)\uE000/gu,
       (_whole, index: string) => linked[Number(index)] ?? '',
