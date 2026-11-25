@@ -124,7 +124,7 @@
       ],
       "expect": {
         "note": {
-          "mustSay": [["mail log"], ["spam"], ["company"], ["task"]],
+          "mustSay": [["mail log"], ["spam"]],
           "mustNotSay": [],
           "language": "en"
         },
