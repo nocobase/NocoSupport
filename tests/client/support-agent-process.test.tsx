@@ -386,6 +386,35 @@ it('shows the newest few of a long timeline it read, and the earlier ones on one
       within(drawer).getByRole('button', { name: 'Show 3 earlier items' }),
     );
   expect(within(drawer).getAllByText('Message 1')).not.toHaveLength(0);
+});
+
+it('folds even one earlier entry, so a step never lists more than three', async () => {
+  renderTicket(
+    drawerApi(() => ({
+      data: {
+        ...queuedRun,
+        steps: [
+          {
+            seq: 1,
+            tool: 'read_timeline',
+            status: 'completed',
+            refs: [1, 2, 3, 4].map((n) => ({
+              type: 'entry',
+              id: `e-${n}`,
+              content: `Message ${n}`,
+            })),
+            hidden: 0,
+          },
+        ],
+      },
+    })),
+    '/tickets/t-1/agent-runs/run-1',
+  );
+  const drawer = await screen.findByRole('dialog', { name: copy.title });
+  expect(
+    await within(drawer).findByRole('button', { name: 'Show 1 earlier item' }),
+  ).toBeTruthy();
+  expect(within(drawer).queryAllByText('Message 1')).toHaveLength(0);
   expect(
     within(drawer).queryByRole('button', { name: 'Show 3 earlier items' }),
   ).toBeNull();

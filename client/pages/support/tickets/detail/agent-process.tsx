@@ -402,7 +402,7 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
   const activities = step.refs.length - listed.length;
   // A long timeline would fill the drawer: the newest few are shown, the rest one click away.
   const [all, setAll] = useState(false);
-  const folded = !all && listed.length > MOST_REFS_SHOWN + 1;
+  const folded = !all && listed.length > MOST_REFS_SHOWN;
   const shown = folded ? listed.slice(-MOST_REFS_SHOWN) : listed;
   const translatedFailure =
     step.failureCode && GITHUB_FAILURES.has(step.failureCode);
