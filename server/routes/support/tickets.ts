@@ -50,7 +50,12 @@ import {
   type Priority,
 } from '../../support/values.js';
 import { ticketApprovalCount } from './approval-access.js';
-import { attachFiles, filesOf } from '../../support/files.js';
+import {
+  attachFiles,
+  deleteFiles,
+  FILES_COLLECTION,
+  filesOf,
+} from '../../support/files.js';
 import { deleteTicket } from '../../support/ticket-delete.js';
 import {
   availableTransitions,
@@ -1620,7 +1625,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           if (
             entry.type !== 'note' ||
             entry.actorType !== 'person' ||
-            str(entry.actorId) !== me
+            str(entry.actorId) !== me ||
+            entry.deletedAt
           )
             throw denied(
               'NOTE_EDIT_DENIED',
@@ -1642,6 +1648,128 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           return { entryId };
         },
       });
+      const row = await database
+        .repository('ticketEntries')
+        .findOne({ filter: { id: entryId } });
+      const { entries } = await entryViews(database.connection(), [row!]);
+      return c.json({ data: entries[0] });
+    },
+  );
+
+  routes.delete(
+    '/tickets/:ticketId/entries/:entryId',
+    authenticate,
+    authorization,
+    requireAction({ resource: TICKETS_RESOURCE, action: 'handle' }, [
+      'tickets',
+    ]),
+    // Permission on the ticket the URL names, ahead of the declaration and the validators.
+    async (c, next) => {
+      const ticketId = c.req.param('ticketId') ?? '';
+      const authz = c.get('authz');
+      const viewPolicy = await ticketPolicy(authz, 'view');
+      const visible = viewPolicy
+        ? await database
+            .repository('tickets')
+            .withPolicy(viewPolicy)
+            .exists({ filter: { id: ticketId } })
+        : false;
+      if (!visible) throw ticketNotFound(ticketId);
+      if (!(await reachesTicket(database, authz, 'handle', ticketId)))
+        throw handleDenied();
+      return next();
+    },
+    describeRoute({
+      tags,
+      summary: 'Delete an internal note',
+      operationId: 'deleteTicketNote',
+      description:
+        'Requires `support.tickets` `handle` on this ticket, and the note being one this person wrote or an agent’s. Its words, its files and its translations are gone for good; its place on the timeline stays, saying who deleted it and when (`deletedAt`, `deletedBy`). It cannot be undone, does not move the ticket or its SLA, and tells nobody. Another person’s note, and anything else on the timeline, cannot be deleted.',
+      responses: {
+        '200': dataResponse(EntrySchema, 'The note as it now stands.'),
+        ...apiErrorResponses,
+        '403': apiErrorResponse(
+          403,
+          'It is not a note this person wrote or an agent’s (`NOTE_DELETE_DENIED`), or the ticket cannot be handled (`TICKET_HANDLE_DENIED`).',
+        ),
+        '404': apiErrorResponse(
+          404,
+          'The ticket or the entry does not exist (`TICKET_NOT_FOUND`, `ENTRY_NOT_FOUND`).',
+        ),
+        '409': apiErrorResponse(
+          409,
+          'The operation key was used with something else (`IDEMPOTENCY_CONFLICT`).',
+        ),
+      },
+    }),
+    apiValidator('param', EntryParams),
+    apiValidator('header', IdempotencyHeader),
+    async (c) => {
+      const { ticketId, entryId } = c.req.valid('param');
+      const me = userIdOf(c);
+      // Its files, read in the deletion: their objects go once it is done, which a transaction cannot take back.
+      let gone: Row[] = [];
+      await executeIdempotentMutation({
+        connection: database.connection(),
+        key: c.req.valid('header')['idempotency-key'],
+        principal: principalOf(deps.appName, me),
+        operation: `tickets/${ticketId}/entries/${entryId}/delete`,
+        input: {},
+        authorize: () => undefined,
+        authorizeReplay: async () => undefined,
+        execute: async (transaction) => {
+          const entries = transaction.repository('ticketEntries');
+          const entry = await entries.findOne({
+            filter: (f) =>
+              f.and([
+                f.string('id').eq(entryId),
+                f.string('ticketId').eq(ticketId),
+              ]),
+          });
+          if (!entry)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'ENTRY_NOT_FOUND',
+              domain: SUPPORT_DOMAIN,
+              message: `Entry "${entryId}" does not exist on this ticket.`,
+            });
+          // Deleted already: there is nothing more to take.
+          if (entry.deletedAt) return { entryId };
+          const own = entry.actorType === 'person' && str(entry.actorId) === me;
+          if (entry.type !== 'note' || !(own || entry.actorType === 'agent'))
+            throw denied(
+              'NOTE_DELETE_DENIED',
+              'Only an internal note of your own, or an agent’s, can be deleted.',
+            );
+          gone = await transaction.query
+            .selectFrom(FILES_COLLECTION)
+            .selectAll()
+            .where('ownerType', '=', 'ticketEntry')
+            .where('ownerId', '=', entryId)
+            .execute();
+          if (gone.length)
+            await transaction.query
+              .deleteFrom(FILES_COLLECTION)
+              .where(
+                'id',
+                'in',
+                gone.map((file) => str(file.id)),
+              )
+              .execute();
+          await transaction.query
+            .deleteFrom('supportTranslations')
+            .where('ticketId', '=', ticketId)
+            .where('sourceKey', '=', entryId)
+            .execute();
+          await entries.updateMany({
+            filter: { id: entryId },
+            values: { content: null, deletedAt: new Date(), deletedById: me },
+          });
+          return { entryId };
+        },
+      });
+      // Their rows went with the note; their objects go now (deleting the rows again finds none).
+      await deleteFiles(database.connection(), gone);
       const row = await database
         .repository('ticketEntries')
         .findOne({ filter: { id: entryId } });

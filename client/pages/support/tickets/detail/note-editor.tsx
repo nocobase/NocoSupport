@@ -44,7 +44,10 @@ export function NoteEditor({
   const path = `tickets/${encodeURIComponent(ticketId)}/entries`;
   // Opened to be written in.
   const editorRef = useRef<DescriptionEditorHandle>(null);
-  useEffect(() => editorRef.current?.focus(), []);
+  // A block, not an expression: what focusing answers is not a cleanup, and React calling it on closing broke the page.
+  useEffect(() => {
+    editorRef.current?.focus();
+  }, []);
 
   async function save(again?: { content: string }): Promise<void> {
     if (saving) return;

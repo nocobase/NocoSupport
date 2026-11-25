@@ -10,12 +10,14 @@ import {
   findUndeclaredApiRoutes,
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import renameMigration from '../../database/main/migrations/202611050003_rename_ticket_pending_to_open.js';
 import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { ticketsResource } from '../../server/support/resources.js';
+import { appendEntry } from '../../server/support/tickets.js';
 
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -1410,6 +1412,98 @@ test('an internal note can be corrected by its author, and nothing else in the t
   expect(
     listed.find((entry: Body) => entry.id === reply.id).editedAt,
   ).toBeNull();
+});
+
+test('an internal note can be deleted by its author, and an agent’s by whoever handles the ticket, leaving its place on the timeline', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, lead, company, contact } = await world(testApp);
+  const id = (
+    await send(agent, 'POST', '/tickets', {
+      title: 'Export fails',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data.id as string;
+  const write = async (who: typeof agent, type: 'note' | 'reply') =>
+    (
+      await send(who, 'POST', `/tickets/${id}/entries`, {
+        type,
+        content: `${type} by ${who.user.id}`,
+      })
+    ).body.data.entries.find((entry: Body) => entry.type === type) as Body;
+  const mine = await write(agent, 'note');
+  const theirs = await write(lead, 'note');
+  const reply = await write(agent, 'reply');
+  const database = app.container.resolve(databaseManagerToken);
+  const byAgent = await database.transaction((tx) =>
+    appendEntry(tx, {
+      ticketId: id,
+      at: new Date(),
+      type: 'note',
+      actorType: 'agent',
+      actorId: null,
+      content: '### Findings\nThe certificate expired.',
+    }),
+  );
+  const before = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  const remove = (who: typeof agent, entryId: string) =>
+    send(who, 'DELETE', `/tickets/${id}/entries/${entryId}`);
+
+  // Another person's note, a reply, and a missing entry cannot be deleted.
+  const other = await remove(agent, String(theirs.id));
+  expect(other.status).toBe(403);
+  expect(other.body.error.reason).toBe('NOTE_DELETE_DENIED');
+  expect((await remove(agent, String(reply.id))).body.error.reason).toBe(
+    'NOTE_DELETE_DENIED',
+  );
+  expect((await remove(agent, randomUUID())).body.error.reason).toBe(
+    'ENTRY_NOT_FOUND',
+  );
+
+  // Its author deletes it: its words are gone, and it says who deleted it and when.
+  const deleted = await remove(agent, String(mine.id));
+  expect(deleted.status).toBe(200);
+  expect(deleted.body.data).toMatchObject({
+    id: mine.id,
+    content: null,
+    deletedAt: expect.any(String),
+    deletedBy: { id: agent.user.id },
+  });
+  // Once deleted it is not edited, and deleting it again changes nothing.
+  expect(
+    (
+      await send(
+        agent,
+        'PATCH',
+        `/tickets/${id}/entries/${mine.id as string}`,
+        { content: 'back' },
+      )
+    ).body.error.reason,
+  ).toBe('NOTE_EDIT_DENIED');
+  expect((await remove(agent, String(mine.id))).status).toBe(200);
+
+  // An agent's note, by a colleague who did not write anything of it.
+  const agents = await remove(lead, byAgent.id);
+  expect(agents.body.data).toMatchObject({
+    content: null,
+    deletedBy: { id: lead.user.id },
+  });
+
+  // Both keep their place on the timeline; the ticket and its timers do not move.
+  const listed = (await send(agent, 'GET', `/tickets/${id}/entries`)).body.data;
+  for (const gone of [mine.id, byAgent.id])
+    expect(listed.find((entry: Body) => entry.id === gone).deletedAt).toEqual(
+      expect.any(String),
+    );
+  expect(listed.find((entry: Body) => entry.id === theirs.id).content).toBe(
+    theirs.content,
+  );
+  const after = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
+  expect(after.updatedAt).toBe(before.updatedAt);
+  expect(after.sla).toEqual(before.sla);
 });
 
 test('on a ticket the customer cannot see, a note is the response', async ({

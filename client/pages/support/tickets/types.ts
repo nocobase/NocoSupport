@@ -264,6 +264,9 @@ export interface Entry {
   readonly customerVisible: boolean;
   /** When its author last corrected it; only an internal note can change. */
   readonly editedAt?: string | null;
+  /** When an internal note was deleted, and by whom: its words and files are gone, its place stays. */
+  readonly deletedAt?: string | null;
+  readonly deletedBy?: { readonly id: string; readonly name: string } | null;
   /** Whether an agent run is behind it: the agent's own change or note, or a reply a person sent from its draft. */
   readonly viaAgent?: boolean;
   /** What that run was doing (`triage`, `investigation`, …), which names the agent's own entries. */

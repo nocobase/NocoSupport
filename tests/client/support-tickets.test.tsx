@@ -4117,6 +4117,104 @@ describe('ticket page', () => {
       expect(
         screen.queryByRole('menuitem', { name: enUS.tickets.noteEdit.action }),
       ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('menuitem', {
+          name: enUS.tickets.noteDelete.action,
+        }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('deletes its author’s note once confirmed, leaving a line that says who deleted it', async () => {
+      entriesAnswer = () => ({ ...entries, data: [note(agent.id)] });
+      const deleted = vi.fn();
+      const original = api.getMockImplementation()!;
+      api.mockImplementation((call: ApiCall) => {
+        if (
+          call.method === 'DELETE' &&
+          call.path === 'tickets/t-1/entries/e-note'
+        ) {
+          deleted(call);
+          return { data: { ...note(agent.id), content: null } };
+        }
+        return original(call);
+      });
+      try {
+        await render('/tickets/all/t-1');
+        await openMenu();
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: enUS.tickets.noteDelete.action,
+          }),
+        );
+        const dialog = await screen.findByRole('alertdialog', {
+          name: enUS.tickets.noteDelete.title,
+        });
+        // Nothing goes before it is confirmed.
+        expect(deleted).not.toHaveBeenCalled();
+        await userEvent.click(
+          within(dialog).getByRole('button', {
+            name: enUS.support.actions.delete,
+          }),
+        );
+        await waitFor(() => expect(deleted).toHaveBeenCalledOnce());
+        expect(
+          await screen.findByText(
+            enUS.tickets.noteDelete.line.replace('{{name}}', agent.name),
+            { exact: false },
+          ),
+        ).toBeVisible();
+        expect(
+          screen.queryByText('Looks like the certificate'),
+        ).not.toBeInTheDocument();
+      } finally {
+        api.mockImplementation(original);
+      }
+    });
+
+    it('offers an agent’s note for deletion to whoever handles the ticket, not editing', async () => {
+      entriesAnswer = () => ({
+        ...entries,
+        data: [
+          {
+            ...note('x'),
+            actorType: 'agent',
+            actorId: null,
+            actor: null,
+            agentCapability: 'investigation',
+          },
+        ],
+      });
+      await render('/tickets/all/t-1');
+      await openMenu();
+      expect(
+        await screen.findByRole('menuitem', {
+          name: enUS.tickets.noteDelete.action,
+        }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('menuitem', { name: enUS.tickets.noteEdit.action }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows a deleted note as the line saying who deleted it', async () => {
+      entriesAnswer = () => ({
+        ...entries,
+        data: [
+          {
+            ...note('someone-else'),
+            content: null,
+            deletedAt: '2026-10-29T10:00:00.000Z',
+            deletedBy: { id: 'u-2', name: 'Lee' },
+          },
+        ],
+      });
+      await render('/tickets/all/t-1');
+      expect(
+        await screen.findByText(
+          enUS.tickets.noteDelete.line.replace('{{name}}', 'Lee'),
+          { exact: false },
+        ),
+      ).toBeVisible();
     });
 
     it('goes to the message a link names', async () => {

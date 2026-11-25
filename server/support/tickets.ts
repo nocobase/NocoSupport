@@ -1366,6 +1366,9 @@ export interface EntryView {
   customerVisible: boolean;
   /** When its author last corrected it; only a note can change. */
   editedAt: string | null;
+  /** When an internal note was deleted, and by whom: its words and files are gone, its place on the timeline stays. */
+  deletedAt: string | null;
+  deletedBy: Named | null;
   /** Whether an agent run is behind it: the agent's own change or note, or a reply a person sent from its draft. */
   viaAgent: boolean;
   /** What that run was doing, which names the agent's own entries. */
@@ -1517,6 +1520,7 @@ export async function entryViews(
     );
     if (row.actorType === 'person') ids.users.push(row.actorId);
     ids.users.push(row.runAuthorizedById);
+    ids.users.push(row.deletedById);
     if (row.actorType === 'customer') customerIds.push(row.actorId);
     for (const change of changes ?? []) {
       const values = [change.from, change.to].flatMap((value): unknown[] =>
@@ -1562,6 +1566,10 @@ export async function entryViews(
       changes,
       customerVisible: Boolean(row.customerVisible),
       editedAt: iso(row.editedAt),
+      deletedAt: iso(row.deletedAt),
+      deletedBy: row.deletedById
+        ? (users.get(str(row.deletedById)) ?? null)
+        : null,
       viaAgent: Boolean(row.agentRunId),
       agentRunId: text(row.agentRunId),
       agentExecutionId: text(row.agentExecutionId),

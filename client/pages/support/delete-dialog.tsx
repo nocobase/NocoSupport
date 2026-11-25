@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type RefObject, useRef, useState } from 'react';
 
@@ -21,6 +21,8 @@ export interface DeleteTarget {
   readonly name: string;
   /** The DELETE path, such as `companies/12`. */
   readonly path: string;
+  /** Sends an operation key, for a delete the server records as one operation, such as a note's. */
+  readonly operationKey?: boolean;
 }
 
 export interface DeleteDialogProps {
@@ -71,12 +73,22 @@ export function DeleteDialog({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   const deletedRef = useRef(false);
+  // The operation key of a delete that asks for one, kept across a retry of the same delete.
+  const submission = useSubmission({ scope: `delete:${target?.path ?? ''}` });
 
   async function confirm(current: DeleteTarget): Promise<void> {
     setPending(true);
     setFailure(undefined);
     try {
-      await api.request({ path: current.path, method: 'DELETE' });
+      if (current.operationKey)
+        await submission.run({ path: current.path }, (key) =>
+          api.request({
+            path: current.path,
+            method: 'DELETE',
+            headers: { 'Idempotency-Key': key },
+          }),
+        );
+      else await api.request({ path: current.path, method: 'DELETE' });
       toaster.show({ type: 'success', title: success(current.name) });
     } catch (error: unknown) {
       const status = statusOf(error);

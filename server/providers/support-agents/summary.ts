@@ -44,6 +44,8 @@ export async function conversationOf(
     .selectFrom('ticketEntries')
     .select(['id', 'type', 'content', 'action', 'changes'])
     .where('ticketId', '=', ticketId)
+    // A deleted note says nothing any more.
+    .where('deletedAt', 'is', null)
     .where((where) =>
       all
         ? where('ticketId', '=', ticketId)

@@ -599,6 +599,13 @@ export const Entry = z
       description:
         'When its author last corrected it; only an internal note can change.',
     }),
+    deletedAt: Instant.nullable().meta({
+      description:
+        'When an internal note was deleted: its words and files are gone for good, and it stands on the timeline to say so.',
+    }),
+    deletedBy: Named.nullable().meta({
+      description: 'Who deleted it; null for an entry not deleted.',
+    }),
     files: SupportFile.array().meta({
       description:
         'Sent with the entry. Editing a note changes its text, never its files.',

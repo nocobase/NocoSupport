@@ -3577,6 +3577,14 @@ const enUS = {
       gone: 'This note no longer exists',
       failed: 'The note was not saved. Please try again',
     },
+    noteDelete: {
+      action: 'Delete',
+      title: 'Delete this note?',
+      description:
+        'Its text and files are deleted for good and cannot be brought back. The timeline keeps a line saying who deleted it and when.',
+      done: 'Note deleted',
+      line: '{{name}} deleted a note',
+    },
     priorityLine: 'Priority: {{priority}}',
     source: {
       api: 'API',

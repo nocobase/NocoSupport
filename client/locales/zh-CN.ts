@@ -3343,6 +3343,14 @@ const zhCN: AppResource = {
       gone: '这条备注已经不存在了',
       failed: '没有保存成功，请重试',
     },
+    noteDelete: {
+      action: '删除',
+      title: '删除这条备注？',
+      description:
+        '备注的内容和附件会被永久删除，无法撤销。时间线上会留一行记录，说明谁在什么时候删除了它。',
+      done: '备注已删除',
+      line: '{{name}} 删除了该条备注',
+    },
     priorityLine: '优先级：{{priority}}',
     source: {
       api: 'API',

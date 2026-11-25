@@ -9,6 +9,7 @@ import {
   NotebookPenIcon,
   PencilIcon,
   ReplyIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import {
   Fragment,
@@ -42,6 +43,7 @@ import {
   hasInlineFiles,
 } from '../../attachments/inline-files.js';
 import { InitialAvatar } from '../../initial-avatar.js';
+import { DeleteDialog } from '../../delete-dialog.js';
 import { RelativeTime } from '../../relative-time.js';
 import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
@@ -259,7 +261,10 @@ export function Timeline({
     <li
       key={entry.id}
       data-entry-id={entry.id}
-      data-activity={entry.type === 'activity' ? '' : undefined}
+      // A deleted note is told as one line with a dot, as what happened is: it joins the line of those around it.
+      data-activity={
+        entry.type === 'activity' || entry.deletedAt ? '' : undefined
+      }
       tabIndex={-1}
       className={cn(
         'flex flex-col rounded-lg outline-none transition-shadow duration-500',
@@ -739,55 +744,132 @@ function NoteEntry({
   const { t } = useTranslation();
   const { session } = useAuthentication();
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const mine =
     canHandle &&
     entry.actorType === 'person' &&
     entry.actorId === session?.user.id;
+  // Whoever may handle the ticket deletes an agent's note; a person's only its author.
+  const deletable = mine || (canHandle && entry.actorType === 'agent');
+  if (entry.deletedAt)
+    return <DeletedNote entry={entry} name={name} format={format} />;
   // An agent's note, or one the ticket assistant wrote on someone's question: the note's mark with a sparkle where a
   // person's has its pen, told apart at a glance in the same colour.
   const byAgent =
     entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
   return (
-    <MessageCard
-      icon={byAgent ? <AgentNoteIcon /> : <NotebookPenIcon />}
-      label={t('tickets.timeline.note')}
-      meta={[t('tickets.timeline.note')]}
-      at={entry.at}
-      format={format}
-      speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
-      files={entry.files}
-      editedAt={entry.editedAt}
-      agentMark={entry.agentExecutionId ? 'assistant' : undefined}
-      agentSource={
-        processTarget(entry) ? (
-          <AgentSource source={entry} target={processTarget(entry)} />
-        ) : undefined
-      }
-      // An investigation's note opens its process from its time, as triage's line does: which sources it read, and
-      // why it left the others.
-      processRunId={
-        entry.agentCapability === 'investigation' && entry.agentRunId
-          ? entry.agentRunId
-          : undefined
-      }
-      entryId={entry.id}
-      onEdit={mine ? () => setEditing(true) : undefined}
-      body={
-        editing ? (
-          <NoteEditor
-            ticketId={ticketId}
-            entry={entry}
-            onCancel={() => setEditing(false)}
-            onSaved={(saved) => {
-              onEdited(saved);
-              setEditing(false);
-            }}
-          />
-        ) : undefined
-      }
-    >
-      {entry.content ?? ''}
-    </MessageCard>
+    <>
+      <MessageCard
+        icon={byAgent ? <AgentNoteIcon /> : <NotebookPenIcon />}
+        label={t('tickets.timeline.note')}
+        meta={[t('tickets.timeline.note')]}
+        at={entry.at}
+        format={format}
+        speaker={{ side: 'note', id: entry.actorId ?? entry.id, name }}
+        files={entry.files}
+        editedAt={entry.editedAt}
+        agentMark={entry.agentExecutionId ? 'assistant' : undefined}
+        agentSource={
+          processTarget(entry) ? (
+            <AgentSource source={entry} target={processTarget(entry)} />
+          ) : undefined
+        }
+        // An investigation's note opens its process from its time, as triage's line does: which sources it read, and
+        // why it left the others.
+        processRunId={
+          entry.agentCapability === 'investigation' && entry.agentRunId
+            ? entry.agentRunId
+            : undefined
+        }
+        entryId={entry.id}
+        onEdit={mine ? () => setEditing(true) : undefined}
+        onDelete={deletable ? () => setDeleting(true) : undefined}
+        body={
+          editing ? (
+            <NoteEditor
+              ticketId={ticketId}
+              entry={entry}
+              onCancel={() => setEditing(false)}
+              onSaved={(saved) => {
+                onEdited(saved);
+                setEditing(false);
+              }}
+            />
+          ) : undefined
+        }
+      >
+        {entry.content ?? ''}
+      </MessageCard>
+      <DeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        target={{
+          name: t('tickets.timeline.note'),
+          path: `tickets/${encodeURIComponent(ticketId)}/entries/${encodeURIComponent(entry.id)}`,
+          operationKey: true,
+        }}
+        title={() => t('tickets.noteDelete.title')}
+        description={t('tickets.noteDelete.description')}
+        success={() => t('tickets.noteDelete.done')}
+        onDeleted={() => {
+          setDeleting(false);
+          // In its place, as the server now has it, until the timeline is read again.
+          onEdited({
+            ...entry,
+            content: null,
+            files: [],
+            deletedAt: new Date().toISOString(),
+            deletedBy: session
+              ? { id: session.user.id, name: session.user.name }
+              : null,
+          });
+        }}
+        // The timeline reads again when the ticket changes; nothing more to do for an answer that did not come.
+        onUncertain={() => undefined}
+      />
+    </>
+  );
+}
+
+/**
+ * Where a deleted note stood: one line between the messages, as a change to the ticket is, saying who deleted it and
+ * when. What it said is gone.
+ */
+function DeletedNote({
+  entry,
+  name,
+  format,
+}: {
+  readonly entry: Entry;
+  readonly name: string;
+  readonly format: TicketFormat;
+}): ReactElement {
+  const { t } = useTranslation();
+  const at = entry.deletedAt ?? entry.at;
+  return (
+    <div className='flex items-start gap-2 text-xs text-muted-foreground'>
+      <span className='relative w-8 shrink-0 self-stretch' aria-hidden='true'>
+        <span
+          data-activity-rail=''
+          className='absolute top-[0.5lh] bottom-[calc(100%-0.5lh)] inset-x-0 mx-auto w-px bg-muted-foreground/30'
+        />
+        <span className='relative flex h-[1lh] items-center justify-center'>
+          <span className='rounded-full bg-background p-1'>
+            <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
+          </span>
+        </span>
+      </span>
+      <p className='min-w-0 flex-1 px-3 break-words'>
+        {t('tickets.noteDelete.line', {
+          name: entry.deletedBy?.name ?? name,
+        })}{' '}
+        <RelativeTime
+          at={at}
+          full={format.fullDateTime(at)}
+          className='whitespace-nowrap'
+        />
+      </p>
+    </div>
   );
 }
 
@@ -836,10 +918,12 @@ export function OlderEntriesButton({
 function MessageMenu({
   entryId,
   onEdit,
+  onDelete,
   onCopy,
 }: {
   readonly entryId?: string;
   readonly onEdit?: () => void;
+  readonly onDelete?: () => void;
   /** Copies its words, formatted; none when it is only files. */
   readonly onCopy?: () => Promise<boolean>;
 }): ReactElement {
@@ -901,6 +985,12 @@ function MessageMenu({
               {t('tickets.noteEdit.action')}
             </DropdownMenuItem>
           ) : null}
+          {onDelete ? (
+            <DropdownMenuItem variant='destructive' onClick={onDelete}>
+              <Trash2Icon />
+              {t('tickets.noteDelete.action')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -933,6 +1023,7 @@ export function MessageCard({
   processRunId,
   entryId,
   onEdit,
+  onDelete,
   body,
   status,
   byline,
@@ -967,6 +1058,8 @@ export function MessageCard({
   readonly entryId?: string;
   /** Offered in its menu to whoever may change it. */
   readonly onEdit?: () => void;
+  /** Offered in its menu to whoever may delete it: a note of their own, or an agent's. */
+  readonly onDelete?: () => void;
   /** Shown in place of its text, as while it is being edited. */
   readonly body?: ReactNode;
   /** After its time: as how a reply's mail went. */
@@ -1054,6 +1147,7 @@ export function MessageCard({
             <MessageMenu
               entryId={entryId}
               onEdit={onEdit}
+              onDelete={onDelete}
               onCopy={
                 children.trim()
                   ? () =>
