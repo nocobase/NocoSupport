@@ -14,8 +14,11 @@ import { APPROVAL_REQUESTS } from './agent-runs.js';
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const resultOf = (v: unknown) => parseJson<Record<string, unknown>>(v) ?? null;
 
-/** What writes a ticket's summary: the next step's run, which says where the ticket stands in the same answer. */
-const SUMMARY_SOURCES = ['nextStep', 'summary', 'investigation'];
+/**
+ * What writes a ticket's summary: the next step's run, which says where the ticket stands in the same answer. An
+ * investigation writes none: its conclusion is its note's first section, which the next step reads.
+ */
+const SUMMARY_SOURCES = ['nextStep', 'summary'];
 
 /** The summary a run wrote: a next step's, or, from before they were one answer, a summary run's own. */
 const summaryTextOf = (run: Record<string, unknown>): string => {
@@ -44,7 +47,7 @@ export async function summaryOf(
   },
 ) {
   const ticketId = str(ticket.id);
-  const both =
+  const runs =
     context?.runs?.filter((run) =>
       SUMMARY_SOURCES.includes(str(run.capability)),
     ) ??
@@ -83,7 +86,6 @@ export async function summaryOf(
       )
       .orderBy('supportAgentRuns.id', 'desc')
       .execute());
-  const runs = both.filter((run) => run.capability !== 'investigation');
   const entries =
     context?.entries ?? (await conversationOf(connection, ticketId));
   // Said or settled after what a run read: the run's own entry is the newest of the whole timeline, so what counts is
@@ -93,34 +95,9 @@ export async function summaryOf(
   const ready = runs.find(
     (run) => run.status === 'succeeded' && summaryTextOf(run),
   );
-  // An investigation newer than the summary stands in its place until the next step is written again.
-  const investigated = both.find(
-    (run) => run.capability === 'investigation' && run.status === 'succeeded',
-  );
   const pending = runs.some(
     (run) => run.status === 'queued' || run.status === 'running',
   );
-  if (investigated && (!ready || str(investigated.id) > str(ready.id))) {
-    const result = resultOf(investigated.result);
-    const shown = {
-      runId: str(investigated.id),
-      trigger: str(investigated.trigger) || null,
-      authorizedById: str(investigated.authorizedById) || null,
-      authorizedBy: investigated.authorizedById
-        ? {
-            id: str(investigated.authorizedById),
-            name: str(investigated.authorizedByName),
-          }
-        : null,
-      readUpTo: str(result?.noteEntryId) || null,
-      stale: investigationStale(result, entries),
-      text: str(result?.summary) || null,
-      at: toDate(investigated.finishedAt)?.toISOString() ?? null,
-    };
-    if (!on) return { state: 'off' as const, ...shown };
-    if (pending) return { state: 'pending' as const, ...shown };
-    return { state: 'ready' as const, ...shown };
-  }
   const stale = Boolean(
     ready && (saidSince(ready) || str(ready.skillVersion) !== skillVersion),
   );
@@ -214,7 +191,6 @@ export async function investigationOf(
       ? { id: str(ready.authorizedById), name: str(ready.authorizedByName) }
       : null,
     at: toDate(ready?.finishedAt)?.toISOString() ?? null,
-    summary: str(result?.summary) || null,
     avoid: Array.isArray(result?.avoid)
       ? (result.avoid as unknown[]).map(str).filter(Boolean)
       : [],
@@ -464,7 +440,7 @@ export async function ticketAiStateOf(
   ]);
   return {
     summary,
-    // What a model needs of it: its conclusion and what not to do, with its time and freshness.
+    // What a model needs of it: what not to do, with its time and freshness.
     investigation:
       investigation.state === 'ready' ||
       (investigation.state === 'pending' && investigation.runId)
@@ -472,7 +448,6 @@ export async function ticketAiStateOf(
             runId: investigation.runId,
             at: investigation.at,
             stale: investigation.stale,
-            summary: investigation.summary,
             avoid: investigation.avoid,
           }
         : null,

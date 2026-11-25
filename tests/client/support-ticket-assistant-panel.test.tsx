@@ -107,15 +107,15 @@ it('with nothing said yet, offers no links to elsewhere, the conversation being 
   expect(panel.textContent).not.toContain(copy.skillHint);
 });
 
-it('shows the investigation as where the ticket stands, under the summary’s heading, with what to avoid', async () => {
+it('shows the summary as where the ticket stands, and leaves what the investigation found to its note', async () => {
   const at = new Date(Date.now() - 5 * 60_000).toISOString();
   const api = apiFor({
     summary: {
       state: 'ready',
-      text: 'CSV export fails with E701, a known defect.',
+      text: 'CSV export fails with E701, a known defect. Next: offer XLSX.',
       at,
-      runId: 'inv-1',
-      trigger: 'ticketCreated',
+      runId: 'ns-1',
+      trigger: 'manual',
       stale: false,
     },
     investigation: {
@@ -123,7 +123,6 @@ it('shows the investigation as where the ticket stands, under the summary’s he
       runId: 'inv-1',
       trigger: 'ticketCreated',
       at,
-      summary: 'CSV export fails with E701, a known defect.',
       avoid: ['Do not promise a fix date.'],
       sources: [
         { source: 'ticket', status: 'checked' },
@@ -141,9 +140,11 @@ it('shows the investigation as where the ticket stands, under the summary’s he
   });
   render(api);
   expect(
-    await screen.findByText('CSV export fails with E701, a known defect.'),
+    await screen.findByText(
+      'CSV export fails with E701, a known defect. Next: offer XLSX.',
+    ),
   ).toBeTruthy();
-  // Headed as the summary, whichever run wrote it; the time beside the heading opens that run.
+  // Headed as the summary; the time beside the heading opens the run that wrote it.
   expect(screen.getByRole('heading', { name: copy.summary })).toBeTruthy();
   expect(
     screen
@@ -151,8 +152,9 @@ it('shows the investigation as where the ticket stands, under the summary’s he
         name: new RegExp(`^${enUS.agentSource.view}: `, 'u'),
       })
       .getAttribute('href'),
-  ).toContain('agent-runs/inv-1');
-  expect(screen.getByText('Do not promise a fix date.')).toBeTruthy();
+  ).toContain('agent-runs/ns-1');
+  // What not to do is the investigation note's last section, on the timeline, not repeated here.
+  expect(screen.queryByText('Do not promise a fix date.')).toBeNull();
   // There is no summary to ask for by itself any more: the next step writes it.
   expect(
     api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),
@@ -166,7 +168,6 @@ it('offers an investigation on the asker’s word while it can be asked for: the
     state: 'none',
     runId: null,
     at: null,
-    summary: null,
     avoid: [],
     sources: [],
     stale: false,
@@ -204,7 +205,6 @@ it('offers an investigation on the asker’s word while it can be asked for: the
         ...investigation,
         state: 'ready',
         runId: 'inv-1',
-        summary: 'Known defect.',
         on: true,
       },
     }),
@@ -259,7 +259,6 @@ it('says an investigation is under way, or that it did not finish, with its proc
         state: 'pending',
         runId: null,
         at: null,
-        summary: null,
         avoid: [],
         sources: [],
         stale: false,
@@ -277,7 +276,6 @@ it('says an investigation is under way, or that it did not finish, with its proc
         state: 'failed',
         runId: null,
         at: null,
-        summary: null,
         avoid: [],
         sources: [],
         stale: false,

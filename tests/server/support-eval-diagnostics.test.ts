@@ -169,7 +169,6 @@ test.each([
   ['{"note":"ok","summary":"ok","avoid":[7]}', 'schema', ['avoid', 0]],
   ['{"note":"ok","summary":"ok","citations":7}', 'schema', ['citations']],
   ['{"note":" ","summary":"ok"}', 'required-text', ['note']],
-  ['{"note":"ok","summary":"  "}', 'required-text', ['summary']],
 ])(
   'investigation diagnosis distinguishes parser stages: %s',
   (text, stage, path) => {

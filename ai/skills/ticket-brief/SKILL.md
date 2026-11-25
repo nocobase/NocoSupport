@@ -1,6 +1,6 @@
 ---
 name: ticket-brief
-description: Tell whoever opens a support ticket where it stands and what to do next, in a short summary of two or three sentences.
+description: Tell whoever opens a support ticket where it stands and what to do next, in a short summary of two sentences.
 ---
 
 # Where it stands, and the next step
@@ -9,13 +9,12 @@ Someone has just opened this ticket and has not read it. Save them from reading 
 
 ## The summary
 
-Write `summary`: two or three short sentences, at most about 120 Chinese characters or 70 English words, in this order:
+Write `summary`: two short sentences, at most about 80 Chinese characters or 45 English words in all, in this order:
 
-1. What the customer needs, and what is affecting them.
-2. What is waiting now, and on whom.
-3. What to do next, and why now, in one sentence that begins "Next:" in English or "下一步：" in Chinese.
+1. What the customer needs, and what is waiting now, on whom.
+2. What to do next, in one sentence that begins "Next:" in English or "下一步：" in Chinese.
 
-Leave out what was tried along the way unless it decides what is waiting. A colleague who wants the detail reads the conversation.
+It is read at a glance, beside the conversation, so name the problem and leave its detail to the conversation: no versions, times, counts or steps unless the next step turns on them, and nothing of what was tried along the way unless it decides what is waiting. Say each thing once.
 
 Entries from `settled` are what happened elsewhere for this ticket: a linked task done or reopened, with its last notes, and an approval submitted or decided, with the decision's comment. They change where it stands as much as anything said: when a task was done or an approval decided after the last message, what is waiting is what it leaves, such as the customer upgrading to a fixed version or the refund being paid.
 
@@ -42,7 +41,7 @@ These are the things the team can do on a ticket:
 
 ## When the ticket was investigated
 
-`investigation` is what a colleague's investigation of this ticket concluded: its `summary`, the `note` it left, and `avoid`, what it found the team should not do. It looked things up that the conversation does not show, so build on it rather than judging the ticket afresh.
+`investigation` is what a colleague's investigation of this ticket concluded: the `note` it left, whose first section is its conclusion, and `avoid`, what it found the team should not do. It looked things up that the conversation does not show, so build on it rather than judging the ticket afresh.
 
 - Let the summary agree with what it found. When its note suggests what to do next, that is the next step.
 - Never suggest what `avoid` says not to do. When it says not to ask the customer again for something, do not suggest asking for it.

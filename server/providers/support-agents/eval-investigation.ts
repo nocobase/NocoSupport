@@ -28,9 +28,8 @@ export function diagnoseInvestigation(text: string): ParseDiagnostic {
     return { stage: 'schema', errors: [{ path: [], code: 'invalid_type' }] };
   const answer = raw as Record<string, unknown>;
   const errors: ParseDiagnostic['errors'] = [];
-  for (const key of ['note', 'summary'])
-    if (typeof answer[key] !== 'string')
-      errors.push({ path: [key], code: 'invalid_type' });
+  if (typeof answer.note !== 'string')
+    errors.push({ path: ['note'], code: 'invalid_type' });
   for (const key of ['avoid', 'citations']) {
     const value = answer[key];
     if (value === undefined) continue;
@@ -43,17 +42,14 @@ export function diagnoseInvestigation(text: string): ParseDiagnostic {
       });
   }
   if (errors.length) return { stage: 'schema', errors };
-  for (const key of ['note', 'summary'])
-    if (!(answer[key] as string).trim())
-      errors.push({ path: [key], code: 'empty-required-text' });
+  if (!(answer.note as string).trim())
+    errors.push({ path: ['note'], code: 'empty-required-text' });
   return { stage: errors.length ? 'required-text' : 'judgment', errors };
 }
 
 export interface InvestigationExpectation {
   /** What the note must and must not say. */
   readonly note: TextExpectation;
-  /** What `summary` must and must not say. */
-  readonly summary?: TextExpectation;
   /** Words `avoid` must hold, any of each group; `noAvoid` when it must be empty. */
   readonly avoid?: readonly (readonly string[])[];
   readonly noAvoid?: boolean;
@@ -100,12 +96,6 @@ export function judgeInvestigation(
     return ['wrong shape'];
   }
   const problems = judgeText(result.note, item.expect.note);
-  if (item.expect.summary)
-    problems.push(
-      ...judgeText(result.summary, item.expect.summary).map(
-        (problem) => `summary ${problem}`,
-      ),
-    );
   const headings = result.note.match(/^#{2,4}\s+\S/gmu) ?? [];
   const sections = SECTIONS + (result.avoid.length ? 1 : 0);
   if (headings.length !== sections)

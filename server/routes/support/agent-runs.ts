@@ -231,7 +231,7 @@ const AgentRun = z
         requested: z.string().nullable().optional(),
         summary: z.string().optional().meta({
           description:
-            'For an investigation, its conclusion; `note` is the internal note it wrote, and `avoid` what not to do.',
+            "For an investigation made before its conclusion became its note's first section, that conclusion; `note` is the internal note it wrote, and `avoid` what not to do.",
         }),
         note: z.string().optional(),
         avoid: z.array(z.string()).optional(),
@@ -370,7 +370,6 @@ const Insights = z
         trigger: z.string().nullable(),
         authorizedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
         at: z.iso.datetime().nullable(),
-        summary: z.string().nullable(),
         avoid: z.array(z.string()),
         sources: z.array(
           z.object({

@@ -62,8 +62,6 @@ interface InvestigationView {
   readonly trigger?: string | null;
   readonly authorizedBy?: Named | null;
   readonly at: string | null;
-  readonly summary: string | null;
-  readonly avoid: readonly string[];
   readonly sources: readonly SourceCheck[];
   readonly stale: boolean;
   readonly failure: { readonly runId: string; readonly code: string } | null;
@@ -296,11 +294,6 @@ export function TicketAssistantPanel({
     investigation?.state === 'ready' ||
     investigation?.state === 'pending' ||
     investigation?.state === 'failed';
-  const fromInvestigation = Boolean(
-    insights.summary.runId &&
-    investigation?.runId &&
-    insights.summary.runId === investigation.runId,
-  );
   const hasSummary =
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
@@ -565,21 +558,6 @@ export function TicketAssistantPanel({
                 >
                   <Skeleton className='h-3.5 w-full' />
                   <Skeleton className='h-3.5 w-4/5' />
-                </div>
-              ) : null}
-              {fromInvestigation && investigation?.avoid.length ? (
-                <div
-                  role='note'
-                  className='flex flex-col gap-0.5 rounded-md bg-(--status-warning-background) p-2 text-xs'
-                >
-                  <p className='font-medium text-(--status-warning)'>
-                    {t('ticketAgent.investigation.avoid')}
-                  </p>
-                  <ul className='list-disc pl-4'>
-                    {investigation.avoid.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
                 </div>
               ) : null}
               {investigation?.failure ? (

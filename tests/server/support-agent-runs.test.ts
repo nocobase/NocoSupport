@@ -967,10 +967,10 @@ test('the next step reads what an investigation concluded, with what it said not
       finishedAt: now,
     })
     .execute();
-  // Its summary stands on the ticket until the next step is written.
+  // An old investigation's own summary, from before it wrote none, never stands on the ticket: the next step writes it.
   expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
-    state: 'ready',
-    text: '升级后工作流不触发，尚未回复。',
+    state: 'needed',
+    text: null,
   });
   model.requests.length = 0;
   model.answer = briefAnswer('升级后工作流不触发，待研发排查。', [
@@ -991,7 +991,6 @@ test('the next step reads what an investigation concluded, with what it said not
     ),
   );
   expect(sent.investigation).toEqual({
-    summary: '升级后工作流不触发，尚未回复。',
     avoid: ['不要再向客户索要版本号。'],
     note: '### 建议下一步\n1. 新建任务请研发排查。',
     outdated: false,
@@ -999,7 +998,7 @@ test('the next step reads what an investigation concluded, with what it said not
   expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
     'Never suggest what \\"investigation.avoid\\" says not to do',
   );
-  // The summary written with the next step is newer, and is the one shown.
+  // The summary written with the next step is the one shown.
   expect((await insightsOf(agent, ticketId)).summary).toMatchObject({
     state: 'ready',
     text: '升级后工作流不触发，待研发排查。',

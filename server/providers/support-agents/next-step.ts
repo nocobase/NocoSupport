@@ -46,7 +46,7 @@ const RULES = `Rules that always hold:
 Answer with one JSON object and nothing else: {"summary": string}`;
 
 export interface NextStepResult {
-  /** Where the ticket stands and what to do next, in two or three sentences. */
+  /** Where the ticket stands and what to do next, in two sentences. */
   readonly summary: string;
 }
 
@@ -275,7 +275,6 @@ export async function nextStepSubject(
       ...(found
         ? {
             investigation: {
-              summary: typeof found.summary === 'string' ? found.summary : null,
               avoid: Array.isArray(found.avoid)
                 ? found.avoid.filter(
                     (line): line is string => typeof line === 'string',
@@ -337,7 +336,6 @@ export interface NextStepState {
   }[];
   /** What an investigation of the ticket concluded, when one finished. */
   readonly investigation?: {
-    readonly summary: string | null;
     /** What it found the team should not do. */
     readonly avoid: readonly string[];
     readonly note: string | null;

@@ -232,7 +232,6 @@ const article = async (
 
 const investigationAnswer = (note: string, extra: Body = {}) => ({
   text: JSON.stringify({
-    summary: '客户导出 CSV 报 E701，已知缺陷，等研发修复。',
     avoid: ['不要承诺修复日期。'],
     note,
     citations: ['T1', 'A1', 'K1', 'X9'],
@@ -334,7 +333,7 @@ test('the queued investigation is part of the ticket write: it goes with a ticke
   expect(await investigationsOf(app, created)).toEqual([]);
 });
 
-test('an investigation reads as whoever turned it on, writes one internal note with only known links, and stands in for the summary', async ({
+test('an investigation reads as whoever turned it on, writes one internal note with only known links, and leaves the summary to the next step', async ({
   app,
   testApp,
 }) => {
@@ -436,25 +435,21 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     (await runsOf(app, ticketId)).filter((one) => one.id !== run!.id),
   ).toEqual([]);
 
-  // Anyone who sees the ticket sees it, and it is the ticket's summary until the next step writes one.
+  // Anyone who sees the ticket sees it. It writes no summary: the next step writes that, reading its note.
   const insights = await insightsOf(agent, ticketId);
   expect(insights.investigation).toMatchObject({
     state: 'ready',
     runId: run!.id,
     trigger: 'ticketCreated',
     authorizedBy: { id: lead.user.id },
-    summary: '客户导出 CSV 报 E701，已知缺陷，等研发修复。',
     avoid: ['不要承诺修复日期。'],
     noteEntryId: notes[0]!.id,
     stale: false,
     failure: null,
   });
-  expect(insights.summary).toMatchObject({
-    state: 'ready',
-    runId: run!.id,
-    text: '客户导出 CSV 报 E701，已知缺陷，等研发修复。',
-    stale: false,
-  });
+  expect(insights.investigation).not.toHaveProperty('summary');
+  expect(insights.summary).toMatchObject({ runId: null, text: null });
+  expect(insights.summary.state).not.toBe('ready');
 
   // The customer wrote again: it is out of date, and still shows.
   await appendEntry(db(app), {
@@ -469,7 +464,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   await setAsideOtherRuns(app);
   const after = await insightsOf(agent, ticketId);
   expect(after.investigation).toMatchObject({ state: 'ready', stale: true });
-  expect(after.summary).toMatchObject({ state: 'ready', stale: true });
+  expect(after.summary).toMatchObject({ text: null });
   // Opening the ticket asks for its next step, which reads what was found and writes the summary that then stands.
   expect(after.nextStep).toMatchObject({ state: 'needed' });
   expect(
@@ -1173,9 +1168,8 @@ test('an investigation is given the tickets reporting the same problem and their
         '确认 [P1] 是否覆盖本工单。',
       ].join('\n'),
       {
-        // A ref in the summary, against the rules: it is shown as plain words, so the ref is taken out.
-        summary:
-          '导出报 E701，另有 2 张工单报同样的问题 [S1][S2]，见 [P1, S1]。',
+        // A ref in what to avoid, against the rules: it is shown as plain words, so the ref is taken out.
+        avoid: ['不要替客户关联 [P1]，见 [S1, S2]。'],
         citations: ['S1', 'P1'],
       },
     ),
@@ -1191,7 +1185,8 @@ test('an investigation is given the tickets reporting the same problem and their
     count: 2,
   });
   expect(result.citations.map((item: Body) => item.ref)).toEqual(['S1', 'P1']);
-  expect(result.summary).toBe('导出报 E701，另有 2 张工单报同样的问题，见。');
+  expect(result).not.toHaveProperty('summary');
+  expect(result.avoid).toEqual(['不要替客户关联，见。']);
   // The other tickets are named by number alone: what their customers wrote is theirs.
   const asked = JSON.parse(model.requests.at(-1)!.messages.at(-1)!.content);
   expect(asked.sameProblem).toHaveLength(1);

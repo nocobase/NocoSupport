@@ -846,7 +846,6 @@ const enUS = {
       waiting: 'Queued, starting shortly…',
       failed: 'The investigation did not finish.',
       startFailed: 'It could not be started. Try again shortly.',
-      avoid: 'Avoid',
       notChecked: 'not checked',
       sources: {
         ticket: 'This ticket',
@@ -1616,7 +1615,7 @@ const enUS = {
       },
       'ticket-investigation': {
         checks:
-          'The note’s four sections, required and forbidden words, its summary and what to avoid, the references it cites (an invented one fails), English.',
+          'The note’s sections, required and forbidden words, what to avoid, the references it cites (an invented one fails), English.',
       },
       'customer-reply': {
         checks:

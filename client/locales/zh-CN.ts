@@ -802,7 +802,6 @@ const zhCN: AppResource = {
       waiting: '排队中，马上开始调查…',
       failed: '调查没有完成。',
       startFailed: '没有发起成功，请稍后重试。',
-      avoid: '注意不要',
       notChecked: '没查',
       sources: {
         ticket: '本工单',
@@ -1525,7 +1524,7 @@ const zhCN: AppResource = {
       },
       'ticket-investigation': {
         checks:
-          '笔记的四个部分、必须和不能出现的内容、摘要和要避免的事、引用的来源（编造的引用算失败）、英文。',
+          '笔记的各个部分、必须和不能出现的内容、要避免的事、引用的来源（编造的引用算失败）、英文。',
       },
       'customer-reply': {
         checks:
