@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowDownUpIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
+import { ArrowDownUpIcon, ChevronDownIcon, SquarePlusIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -210,7 +210,7 @@ export function QueueBar({
             </DropdownMenuContent>
           </DropdownMenu>
           {/* Beside filtering and sorting, on a phone's list as beside an open ticket: creating one is not what
-              the page is mostly for, so it is a plus here rather than a button by the title. */}
+              the page is mostly for, so it is an icon here rather than a button by the title; a plus in a square, which weighs as much as the funnel beside it where a bare plus looked further off. */}
           {tools.newTicket ? (
             <Button
               variant='ghost'
@@ -221,7 +221,7 @@ export function QueueBar({
               title={t('tickets.create.action')}
               render={<Link to={tools.newTicket} />}
             >
-              <PlusIcon />
+              <SquarePlusIcon />
             </Button>
           ) : null}
         </span>
