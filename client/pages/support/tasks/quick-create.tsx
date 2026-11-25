@@ -96,7 +96,7 @@ export function QuickCreateTask({
   if (!open)
     return (
       // New task, and right after it adding one from an integration, the two ways to start one.
-      <div className='-mx-6 flex h-12 shrink-0 items-center gap-1 border-b border-b-border px-6 md:-mx-8 md:px-8'>
+      <div className='-mx-4 sm:-mx-6 flex h-12 shrink-0 items-center gap-1 border-b border-b-border px-4 sm:px-6 md:-mx-8 md:px-8'>
         <Button
           variant='ghost'
           // Drawn as From an integration is; pulled left by its padding so the plus stays on the rows' left edge.
@@ -381,7 +381,7 @@ function QuickCreateForm({
       aria-label={
         following ? copy.followTitle : opening ? copy.openTitle : t('tasks.new')
       }
-      className='-mx-6 flex flex-col gap-2 border-b bg-tint px-6 py-3 md:-mx-8 md:px-8'
+      className='-mx-4 sm:-mx-6 flex flex-col gap-2 border-b bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:px-8'
     >
       <div className='flex min-h-7 items-center gap-3'>
         {following || opening ? (

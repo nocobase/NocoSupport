@@ -519,7 +519,7 @@ function ApprovalList({
             on a narrow screen. Its rule crosses the whole content area, undoing the page's padding. */}
         <div
           className={cn(
-            '-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-6 pb-3 md:-mx-8 md:px-8',
+            '-mx-4 sm:-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 sm:px-6 pb-3 md:-mx-8 md:px-8',
             // With filters applied their row follows straight on, the one rule under it closing the header.
             !filtersApplied && 'border-b',
           )}
@@ -601,7 +601,7 @@ function ApprovalList({
         </div>
         {/* The filters applied, at the top of the list from its left: a row of their own, ruled as the rows are. */}
         {filtersApplied ? (
-          <div className='-mx-6 flex flex-wrap items-center gap-1.5 border-b px-6 pb-2 md:-mx-8 md:px-8'>
+          <div className='-mx-4 sm:-mx-6 flex flex-wrap items-center gap-1.5 border-b px-4 sm:px-6 pb-2 md:-mx-8 md:px-8'>
             <AppliedFilters
               dimensions={filterDimensions}
               keyword={filterKeyword}
@@ -617,7 +617,7 @@ function ApprovalList({
               onClose={() => setCreating(false)}
             />
           ) : (
-            <div className='-mx-6 flex h-12 shrink-0 items-center border-b px-6 md:-mx-8 md:px-8'>
+            <div className='-mx-4 sm:-mx-6 flex h-12 shrink-0 items-center border-b px-4 sm:px-6 md:-mx-8 md:px-8'>
               <Button
                 variant='ghost'
                 // Pulled left by its padding so the plus stays on the rows' left edge.

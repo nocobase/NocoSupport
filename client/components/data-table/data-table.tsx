@@ -543,7 +543,7 @@ export function DataTable<TData, TValue = unknown>({
           className={
             variant === 'ruled'
               ? // Drawn up toward what is above it, as the ruled lists' title row is (`RowTitles`).
-                'relative -mx-6 md:-mx-8 md:-mt-4'
+                'relative -mx-4 sm:-mx-6 md:-mx-8 md:-mt-4'
               : 'relative overflow-hidden rounded-lg border'
           }
         >

@@ -1,6 +1,7 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   type ReactElement,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -60,13 +61,11 @@ export function TicketQueue({
   readonly onOwnerChanged?: (ticketId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const assign = useCan({
     resource: { type: 'composite', id: 'support.tickets' },
     action: 'assign',
   });
   const location = useLocation();
-  const format = useTicketFormat();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
   const shownTools = tools ?? parent?.queueTools;
   const shownMore = more ?? parent?.queueMore;
@@ -109,9 +108,6 @@ export function TicketQueue({
       <ul className='flex flex-col'>
         {tickets.map((ticket) => {
           const current = ticket.id === currentId;
-          const company = ticket.company
-            ? ticket.company.shortName || ticket.company.name
-            : null;
           return (
             <li key={ticket.id} className='group/row relative'>
               <Link
@@ -130,89 +126,16 @@ export function TicketQueue({
                     'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)] group-hover/row:bg-primary/10',
                 )}
               >
-                <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
-                  <span className='shrink-0 tabular-nums'>
-                    {t('tickets.number', { number: ticket.number })}
-                  </span>
-                  {/* As the ticket's bar has them: the channel's mark close after the number, the company after a dot. */}
-                  <span className='ml-0.5 inline-flex shrink-0'>
-                    <TicketChannel
-                      source={ticket.source}
-                      inLink
-                      place={ticket.channelPlace}
-                    />
-                  </span>
-                  {ticket.company ? (
-                    <>
-                      <span
-                        aria-hidden
-                        className='mx-0.5 text-muted-foreground/60'
-                      >
-                        ·
-                      </span>
-                      <span className='truncate'>{company}</span>
-                    </>
-                  ) : null}
-                  <RelativeTime
-                    at={ticket.updatedAt}
-                    full={new Date(ticket.updatedAt).toLocaleString(locale)}
-                    className='ml-auto shrink-0 pl-2 whitespace-nowrap'
-                  />
-                </span>
-                <span
-                  className={cn(
-                    'min-w-0 truncate',
-                    current ? 'font-semibold' : 'font-medium',
-                  )}
-                >
-                  {ticket.title}
-                </span>
-                {ticket.tags.length > 0 ? (
-                  <QueueTags tags={ticket.tags} />
-                ) : null}
-                <span className='flex min-h-5.5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
-                  <PriorityIcon
-                    priority={ticket.priority}
-                    className='size-3.5'
-                  />
-                  <span className='truncate'>
-                    {ticket.substatus
-                      ? format.substatusName(ticket.substatus)
-                      : t(`tickets.status.${ticket.status}`)}
-                  </span>
-                  {ticket.awaitingReply ? (
-                    <StatusBadge tone='info' size='sm' className='shrink-0'>
-                      {t('tickets.marks.awaitingReply')}
-                    </StatusBadge>
-                  ) : null}
-                  {ticket.hasOpenWork ? (
-                    <StatusBadge
-                      size='sm'
-                      // Its own colour beside Awaiting reply's blue and the SLA's amber and red: waiting on the team.
-                      className='shrink-0 bg-tag-teal/15 text-tag-teal'
-                      title={t('tickets.marks.openWorkHint')}
-                    >
-                      {t('tickets.marks.openWork')}
-                    </StatusBadge>
-                  ) : null}
-                  <span className='ml-auto flex shrink-0 items-center gap-1.5'>
-                    {ticket.status !== 'done' ? (
-                      <QueueSlaTag sla={ticket.sla} />
-                    ) : ticket.sla.status !== 'none' ? (
-                      <SlaResultTag
-                        status={ticket.sla.status}
-                        named
-                        size='sm'
-                      />
-                    ) : null}
-                    {onOwnerChanged && assign.can ? (
+                <TicketRowContent
+                  ticket={ticket}
+                  current={current}
+                  owner={
+                    onOwnerChanged && assign.can ? (
                       // Its room: the picker lies over it, outside the link, which cannot hold a button.
                       <span className='size-5' />
-                    ) : (
-                      <QueueOwner owner={ticket.owner} />
-                    )}
-                  </span>
-                </span>
+                    ) : undefined
+                  }
+                />
               </Link>
               {onOwnerChanged && assign.can ? (
                 // Up from the row's foot by its padding and the link's bottom border, then centred as what it lies over: the
@@ -313,4 +236,97 @@ function QueueSlaTag({
   const sla = useLiveSummarySla(read);
   if (sla.status !== 'warning' && sla.status !== 'breached') return null;
   return <SummarySlaTag read={read} sla={sla} size='sm' />;
+}
+
+/**
+ * What a row of tickets says, inside its link: the number, the channel and the company over the title, the tags, and
+ * the status, its marks, the SLA and the owner at its foot. The list beside a ticket and a company's or a contact's
+ * Tickets tab on a phone draw their rows with it. `owner` stands in for the owner's mark, as the room of a picker laid
+ * over the row.
+ */
+export function TicketRowContent({
+  ticket,
+  current = false,
+  owner,
+}: {
+  readonly ticket: TicketSummary;
+  readonly current?: boolean;
+  readonly owner?: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const format = useTicketFormat();
+  const company = ticket.company
+    ? ticket.company.shortName || ticket.company.name
+    : null;
+  return (
+    <>
+      <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+        <span className='shrink-0 tabular-nums'>
+          {t('tickets.number', { number: ticket.number })}
+        </span>
+        {/* As the ticket's bar has them: the channel's mark close after the number, the company after a dot. */}
+        <span className='ml-0.5 inline-flex shrink-0'>
+          <TicketChannel
+            source={ticket.source}
+            inLink
+            place={ticket.channelPlace}
+          />
+        </span>
+        {ticket.company ? (
+          <>
+            <span aria-hidden className='mx-0.5 text-muted-foreground/60'>
+              ·
+            </span>
+            <span className='truncate'>{company}</span>
+          </>
+        ) : null}
+        <RelativeTime
+          at={ticket.updatedAt}
+          full={new Date(ticket.updatedAt).toLocaleString(locale)}
+          className='ml-auto shrink-0 pl-2 whitespace-nowrap'
+        />
+      </span>
+      <span
+        className={cn(
+          'min-w-0 truncate',
+          current ? 'font-semibold' : 'font-medium',
+        )}
+      >
+        {ticket.title}
+      </span>
+      {ticket.tags.length > 0 ? <QueueTags tags={ticket.tags} /> : null}
+      <span className='flex min-h-5.5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+        <PriorityIcon priority={ticket.priority} className='size-3.5' />
+        <span className='truncate'>
+          {ticket.substatus
+            ? format.substatusName(ticket.substatus)
+            : t(`tickets.status.${ticket.status}`)}
+        </span>
+        {ticket.awaitingReply ? (
+          <StatusBadge tone='info' size='sm' className='shrink-0'>
+            {t('tickets.marks.awaitingReply')}
+          </StatusBadge>
+        ) : null}
+        {ticket.hasOpenWork ? (
+          <StatusBadge
+            size='sm'
+            // Its own colour beside Awaiting reply's blue and the SLA's amber and red: waiting on the team.
+            className='shrink-0 bg-tag-teal/15 text-tag-teal'
+            title={t('tickets.marks.openWorkHint')}
+          >
+            {t('tickets.marks.openWork')}
+          </StatusBadge>
+        ) : null}
+        <span className='ml-auto flex shrink-0 items-center gap-1.5'>
+          {ticket.status !== 'done' ? (
+            <QueueSlaTag sla={ticket.sla} />
+          ) : ticket.sla.status !== 'none' ? (
+            <SlaResultTag status={ticket.sla.status} named size='sm' />
+          ) : null}
+          {owner ?? <QueueOwner owner={ticket.owner} />}
+        </span>
+      </span>
+    </>
+  );
 }

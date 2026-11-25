@@ -21,7 +21,7 @@ export function QuickCreateRow({
     // it drop their own top rule (`RowTitles`).
     <div
       data-slot='quick-create'
-      className='-mx-6 flex h-12 shrink-0 items-center border-y px-6 md:-mx-8 md:-mt-4 md:px-8'
+      className='-mx-4 sm:-mx-6 flex h-12 shrink-0 items-center border-y px-4 sm:px-6 md:-mx-8 md:-mt-4 md:px-8'
     >
       <Button
         variant='ghost'
@@ -67,7 +67,7 @@ export function QuickCreateFrame({
       role='group'
       aria-label={label}
       data-slot='quick-create'
-      className='-mx-6 flex flex-col gap-2 border-y bg-tint px-6 py-3 md:-mx-8 md:-mt-4 md:px-8'
+      className='-mx-4 sm:-mx-6 flex flex-col gap-2 border-y bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:-mt-4 md:px-8'
     >
       <div className='flex min-h-7 items-center gap-3'>
         {mark}

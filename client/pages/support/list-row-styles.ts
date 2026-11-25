@@ -10,7 +10,7 @@ import { cn } from 'cn';
  * Isolated, so the parts it lifts above its stretched link stay under the list's pinned title row.
  */
 export const RULED_ROW =
-  'relative isolate -mx-6 flex flex-col gap-3 border-b px-6 py-3 text-sm md:-mx-8 md:px-8 transition-colors hover:bg-tint md:flex-row md:items-center md:gap-5';
+  'relative isolate -mx-4 sm:-mx-6 flex flex-col gap-3 border-b px-4 sm:px-6 py-3 text-sm md:-mx-8 md:px-8 transition-colors hover:bg-tint md:flex-row md:items-center md:gap-5';
 
 /** The stack the rows sit in. */
 export const ROW_STACK = 'flex flex-col';
@@ -40,7 +40,7 @@ export function relativeTime(
 /** A row's frame while the list first loads (guideline S1). */
 export function rowSkeletonClass(className?: string): string {
   return cn(
-    '-mx-6 flex flex-col gap-3 border-b px-6 py-3 md:-mx-8 md:flex-row md:items-center md:gap-5 md:px-8',
+    '-mx-4 sm:-mx-6 flex flex-col gap-3 border-b px-4 sm:px-6 py-3 md:-mx-8 md:flex-row md:items-center md:gap-5 md:px-8',
     className,
   );
 }
