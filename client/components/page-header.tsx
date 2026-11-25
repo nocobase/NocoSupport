@@ -117,7 +117,9 @@ export function PageHeader({
       ) : null}
       {bar ? (
         // On a phone only: the back button and the caller's row, over the record's number and its title.
-        <div className='mb-1 flex h-9 min-w-0 items-center gap-1 md:hidden'>
+        // A rule under it from edge to edge (the page container's padding taken back): it is the page's controls,
+        // apart from the record below, as the bar across a wide screen is.
+        <div className='-mx-4 mb-2 flex h-10 min-w-0 items-center gap-1 border-b px-4 sm:-mx-6 sm:px-6 md:hidden'>
           {back ? (
             <div data-page-back='' className='-ml-2 flex shrink-0 items-center'>
               {back}
