@@ -14,6 +14,7 @@ import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import { LEASE_RENEW_MS } from '../../server/providers/support-agents/service.js';
 import {
   investigationMaterial,
+  investigationRequest,
   renderInvestigationNote,
 } from '../../server/providers/support-agents/investigation.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -861,6 +862,23 @@ test('what an investigation reads of other tickets and tasks follows the readerâ
     later(8 * 24 * 60),
   );
   expect(old.companyTickets).toEqual([]);
+});
+
+test('a look again is not given what the one before said not to do, and judges it afresh', () => {
+  const request = investigationRequest(
+    'skill',
+    JSON.stringify({
+      aiState: {
+        investigation: { stale: true, avoid: ['EARLIER-AVOID-POINT'] },
+      },
+      title: 'x',
+    }),
+    { companyTickets: [], tasks: [], checks: [], github: null },
+    [],
+    [],
+  );
+  expect(request.prompt).not.toContain('EARLIER-AVOID-POINT');
+  expect(request.prompt).toContain('"stale":true');
 });
 
 test('a note links only what it was given', () => {
