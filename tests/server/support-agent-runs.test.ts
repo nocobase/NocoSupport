@@ -225,6 +225,52 @@ test('reading runs and turning the agents on need the settings item', async ({
   expect(refused.body.error.reason).toBe('AGENT_MODEL_REQUIRED');
 });
 
+test('an investigation is listed by its conclusion, the first section of its note, not the whole note', async ({
+  app,
+  testApp,
+}) => {
+  const { lead } = await world(testApp);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const now = new Date();
+  const run = (result: Body) => ({
+    id: `0${randomUUID().slice(0, 34)}`,
+    ticketId: null,
+    capability: 'investigation',
+    status: 'succeeded',
+    result: JSON.stringify(result),
+    settingVersion: 1,
+    trigger: 'ticketCreated',
+    attempts: 1,
+    nextAttemptAt: now,
+    createdAt: now,
+    finishedAt: now,
+  });
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values([
+      run({
+        avoid: [],
+        note: '### Summary\nScheduled tasks run twice since **3.2.4**, as [#58 Reminders sent twice](/tickets/everything/58) says.\nNo fix yet.\n\n### Related\n- #61',
+      }),
+      // One from before its conclusion was its note's first section.
+      run({ summary: 'Export times out.', avoid: [], note: '### Note' }),
+    ])
+    .execute();
+  const listed = await send(
+    lead,
+    'GET',
+    '/supportAgentRuns?capability=investigation&pageSize=100',
+  );
+  expect(listed.status).toBe(200);
+  expect(
+    listed.body.data.map((one: Body) => one.result.summary).sort(),
+  ).toEqual([
+    'Export times out.',
+    'Scheduled tasks run twice since 3.2.4, as #58 Reminders sent twice says. No fix yet.',
+  ]);
+  expect(JSON.stringify(listed.body.data)).not.toContain('#61');
+});
+
 test('with the agents off a new ticket owes them nothing', async ({
   app,
   testApp,
@@ -2804,6 +2850,22 @@ test('a new ticket is compared with the other recent tickets after its triage, a
   ).toMatchObject({ result: { groups: [], doubted: 1 } });
   expect(
     (await send(lead, 'GET', '/supportAgentRuns?capability=nothing')).status,
+  ).toBe(400);
+  // A card's page asks for every kind of run it is made of at once: the looks with the triage that came before them
+  // here, and nothing else; a kind it does not know is refused whatever it is listed with.
+  const runsOfTwo = await send(
+    lead,
+    'GET',
+    '/supportAgentRuns?capability=grouping,triage&pageSize=100',
+  );
+  expect(runsOfTwo.status).toBe(200);
+  expect(
+    new Set(runsOfTwo.body.data.map((run: Body) => run.capability)),
+  ).toEqual(new Set(['grouping', 'triage']));
+  expect(runsOfTwo.body.meta.total).toBe(runsOfTwo.body.data.length);
+  expect(
+    (await send(lead, 'GET', '/supportAgentRuns?capability=grouping,nothing'))
+      .status,
   ).toBe(400);
 
   const groupList = await send(lead, 'GET', '/supportAgentGroups');

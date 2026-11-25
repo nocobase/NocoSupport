@@ -7,7 +7,7 @@ import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
 import InsightsPage from '../../client/pages/support/agent/insights.js';
 import ReplyReviewsPage from '../../client/pages/support/agent/reviews.js';
-import AgentRunsPage from '../../client/pages/support/agent/runs.js';
+import { AgentRunsTable } from '../../client/pages/support/agent/runs.js';
 import {
   apiError,
   renderSupport,
@@ -293,8 +293,7 @@ it('says under each thing the agent does which skill it follows, by the library�
   );
   // A skill the library has no place for is named as it was shipped, without a link.
   const insights = within(factsOf('insights'));
-  expect(insights.getByText('weekly-insight')).toBeTruthy();
-  expect(insights.queryByRole('link')).toBeNull();
+  expect(insights.getByText('weekly-insight').closest('a')).toBeNull();
 });
 
 it('turns triage on or off with one switch, saying that it sets tags and priority itself', async () => {
@@ -462,7 +461,7 @@ it('tells who has no model yet to add a service, and who may only read cannot ch
   expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
 });
 
-it('lists what the agent did, what came of it and why it failed', async () => {
+it('lists what a capability’s agent did, what came of it and why it failed', async () => {
   const api = vi.fn(() => ({
     data: [
       {
@@ -481,6 +480,8 @@ it('lists what the agent did, what came of it and why it failed', async () => {
           priority: 'high',
           reason: 'The customer cannot sign in.',
         },
+        // What a person took back of it, which the server always answers.
+        changed: [],
         createdAt: '2026-11-07T08:00:00.000Z',
         finishedAt: '2026-11-07T08:00:02.000Z',
       },
@@ -496,16 +497,19 @@ it('lists what the agent did, what came of it and why it failed', async () => {
         attempts: 1,
         failureCode: 'auth',
         result: null,
+        changed: [],
         createdAt: '2026-11-07T08:00:00.000Z',
         finishedAt: '2026-11-07T08:00:02.000Z',
       },
     ],
     meta: { total: 2 },
   }));
-  renderSupport(<AgentRunsPage />, { api, grants: reader });
+  renderSupport(<AgentRunsTable capabilities={['triage']} />, {
+    api,
+    grants: reader,
+  });
 
   expect(await screen.findByText(/Cannot sign in/)).toBeTruthy();
-  expect(screen.getByText('The customer cannot sign in.')).toBeTruthy();
   expect(screen.getByText('Outage')).toBeTruthy();
   // Who started a run stands over when, in one column: the person who asked for it, or that it ran by itself,
   // not the name of whoever's settings it ran on.
@@ -525,64 +529,163 @@ it('lists what the agent did, what came of it and why it failed', async () => {
   expect(screen.getByText(runs.statuses.failed)).toBeTruthy();
   expect(screen.getByText(runs.failure.auth)).toBeTruthy();
   expect(screen.getByText(runs.ticketGone)).toBeTruthy();
+  // One capability's runs, as its page on Agent settings asks for them.
+  expect(
+    (
+      api.mock.calls as unknown as [
+        { path: string; query?: Record<string, unknown> },
+      ][]
+    ).some(
+      ([call]) =>
+        call.path === 'supportAgentRuns' && call.query?.capability === 'triage',
+    ),
+  ).toBe(true);
+});
+
+it('names each run by its skill and version, also where a capability’s page holds more than one kind of run', async () => {
+  const run = (id: string, capability: string, skillVersion: string) => ({
+    id,
+    capability,
+    status: 'succeeded',
+    ticket: null,
+    authorizedBy: null,
+    trigger: 'ticketCreated',
+    model: 'deepseek-chat',
+    skillVersion,
+    attempts: 1,
+    failureCode: null,
+    result: null,
+    changed: [],
+    createdAt: '2026-11-07T08:00:00.000Z',
+    finishedAt: '2026-11-07T08:00:02.000Z',
+  });
+  const api = vi.fn(() => ({
+    data: [
+      run('r-1', 'grouping', 'v12'),
+      // Followed as shipped, with no version in the library.
+      run('r-2', 'groupBrief', 'a1b2c3d4e5f6'),
+    ],
+    meta: { total: 2 },
+  }));
+  renderSupport(<AgentRunsTable capabilities={['grouping', 'groupBrief']} />, {
+    api,
+    grants: reader,
+  });
+  expect(await screen.findByText('ticket-grouping')).toBeTruthy();
+  expect(
+    screen.getByRole('columnheader', { name: runs.skillVersionColumn }),
+  ).toBeTruthy();
+  expect(screen.getByText('v12')).toBeTruthy();
+  expect(screen.getByText('group-brief')).toBeTruthy();
+  expect(screen.getByText(runs.shipped)).toBeTruthy();
+});
+
+it('says what each translation run did: the customer’s language and whether it was translated, the language an acknowledgement goes in, and the language a reply was put into', async () => {
+  const run = (
+    id: string,
+    capability: string,
+    result: Record<string, unknown>,
+  ) => ({
+    id,
+    capability,
+    status: 'succeeded',
+    ticket: null,
+    authorizedBy: null,
+    trigger: 'ticketCreated',
+    model: 'deepseek-chat',
+    skillVersion: 'v5',
+    attempts: 1,
+    failureCode: null,
+    result,
+    changed: [],
+    createdAt: '2026-11-07T08:00:00.000Z',
+    finishedAt: '2026-11-07T08:00:02.000Z',
+  });
+  const api = vi.fn(() => ({
+    data: [
+      run('r-1', 'translate', { language: 'en', requested: null }),
+      run('r-2', 'translate', {
+        language: 'ja',
+        requested: null,
+        text: 'The export fails.',
+      }),
+      run('r-3', 'translateAck', { language: 'ja', requested: null }),
+      run('r-4', 'translateReply', { text: '修正しました。', target: 'ja' }),
+    ],
+    meta: { total: 4 },
+  }));
+  renderSupport(
+    <AgentRunsTable
+      capabilities={['translate', 'translateReply', 'translateAck']}
+    />,
+    { api, grants: reader },
+  );
+  const translation = runs.translation;
+  expect(
+    await screen.findByText(
+      `${translation.language.replace('{{language}}', 'English')} · ${translation.notNeeded}`,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      `${translation.language.replace('{{language}}', 'Japanese')} · ${translation.translated}The export fails.`,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(translation.ack.replace('{{language}}', 'Japanese')),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      `${translation.replyInto.replace('{{language}}', 'Japanese')}修正しました。`,
+    ),
+  ).toBeTruthy();
 });
 
 it('says on each capability’s card how people answered its work, with no table of the figures after the cards', async () => {
   renderSupport(<AgentSettingsPage />, { api: settingsApi(), grants: lead });
-  const figuresOf = (capability: string) => {
-    const row = document.querySelector(
-      `[data-capability-acceptance="${capability}"]`,
-    );
-    if (!(row instanceof HTMLElement)) throw new Error(capability);
-    return within(row);
-  };
+  // The last row of a card: its rate where people answer its work, then the way to its runs.
+  const runsRow = (capability: string) =>
+    document.querySelector(`[data-capability-runs="${capability}"]`)!;
+  const rateOf = (capability: string) =>
+    document.querySelector(`[data-capability-acceptance="${capability}"]`)
+      ?.textContent;
+  const linkOf = (capability: string) =>
+    within(runsRow(capability) as HTMLElement)
+      .getByRole('link', { name: copy.facts.runs })
+      .getAttribute('href');
+  const accepted = copy.facts.labels.acceptance;
   // Nobody accepts what triage sets itself: three of the four tags still stand, which is what tells how it did.
   // Its tags and priorities are one rate; each one's own figure is on the page the line ends with.
-  await waitFor(() =>
-    expect(
-      document.querySelector('[data-capability-acceptance="triage"]')
-        ?.textContent,
-    ).toBe(`75%${copy.facts.details}`),
+  await waitFor(() => expect(rateOf('triage')).toBe(`${accepted}75%`));
+  expect(runsRow('triage').textContent).toBe(
+    `${accepted}75%${copy.facts.runs}`,
   );
-  const triage = figuresOf('triage');
-  expect(
-    triage.getByRole('link', { name: copy.facts.details }).getAttribute('href'),
-  ).toContain('results/triage');
+  expect(linkOf('triage')).toContain('results/triage');
   // A draft is counted by what people decided of it; pending and overtaken ones are left out. It is the one
-  // capability with no switch, working whenever the agent is on, and its figure has no page of its own.
-  const draft = figuresOf('draft');
-  expect(
-    document.querySelector('[data-capability-acceptance="draft"]')!.textContent,
-  ).toBe('50%');
-  expect(draft.queryByRole('link')).toBeNull();
+  // capability with no switch, working whenever the agent is on; its page has its figure and its runs.
+  expect(rateOf('draft')).toBe(`${accepted}50%`);
+  expect(linkOf('draft')).toContain('results/draft');
   expect(screen.getByRole('heading', { name: copy.draft })).toBeTruthy();
   expect(screen.queryByRole('switch', { name: copy.draft })).toBeNull();
   expect(screen.getByText(copy.alwaysOn)).toBeTruthy();
-  // The look for the same problem says what it grouped, and after it how many it was not sure of.
-  const look = figuresOf('grouping');
-  expect(
-    document.querySelector('[data-capability-acceptance="grouping"]')!
-      .textContent,
-  ).toBe(`75%6 more unsure${copy.facts.details}`);
-  expect(
-    look.getByRole('link', { name: copy.facts.details }).getAttribute('href'),
-  ).toContain('results/similar');
-  // A capability with nothing answered yet says so once, without a figure.
-  expect(
-    document.querySelector('[data-capability-acceptance="followUp"]')!
-      .textContent,
-  ).toBe(copy.noDecisions);
-  // What nobody answers has no such row: a ticket's summary says its next step in words, with nothing to answer.
+  // The look for the same problem says what it grouped; what it was not sure of is on its page.
+  expect(rateOf('grouping')).toBe(`${accepted}75%`);
+  expect(linkOf('grouping')).toContain('results/similar');
+  // A capability with nothing answered yet says so once, without a figure, and still opens its runs.
+  expect(rateOf('followUp')).toBe(`${accepted}${copy.noDecisions}`);
+  // What nobody answers has no rate: a ticket's summary says its next step in words, with nothing to answer.
+  // Its last row is the way to its runs alone, every card having a page of its own.
   for (const capability of [
     'investigation',
     'translate',
     'review',
     'insights',
     'nextStep',
-  ])
-    expect(
-      document.querySelector(`[data-capability-acceptance="${capability}"]`),
-    ).toBeNull();
+  ]) {
+    expect(rateOf(capability)).toBeUndefined();
+    expect(runsRow(capability).textContent).toBe(copy.facts.runs);
+    expect(linkOf(capability)).toContain(`results/${capability}`);
+  }
   // The figures are on the cards alone: only the two parts that save have a title.
   expect(
     screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent),

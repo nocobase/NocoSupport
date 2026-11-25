@@ -1306,13 +1306,13 @@ const enUS = {
         description: 'Does',
         skill: 'Skill',
         evalSet: 'Eval set',
+        runs: 'Runs',
         mode: 'How',
         when: 'When',
         acceptance: 'Acceptance',
       },
       noEvalSet: 'None yet',
-      unsure: '{{total}} more unsure',
-      details: 'Performance',
+      runs: 'Runs',
       modes: {
         // Both are a run of the one agent: neither is named as the agent's, only by what the run does.
         call: 'Calls the model directly',
@@ -1721,12 +1721,16 @@ const enUS = {
     },
   },
   agentResults: {
-    title: 'Agent results',
+    title: 'Runs',
+    // A capability's page, by the card's name for it.
+    pageTitle: '{{name}} runs',
     unknown: 'There is no such page of results.',
     // The name of the page's one list, a capability's runs.
     runs: 'Runs',
     // What came of a run, as the values of the list's Result filter: changed by a person or not.
     changes: 'Changed by a person',
+    // Which skill a run followed, on a page whose runs follow more than one.
+    skill: 'Skill',
     results: {
       changed: 'Changed',
       unchanged: 'Unchanged',
@@ -1748,27 +1752,21 @@ const enUS = {
       filtered: 'No runs match.',
     },
     capabilities: {
-      // A page of more than the rate (what was taken back, the runs): named for how the capability did.
+      // What the pages of triage and the look say of themselves: what is taken back of their work, and why it matters.
       similar: {
-        title: 'Same-problem grouping performance',
         description:
           'Everything the look for the same problem did: the groups it made, the tickets taken out, what it was not sure of and how people answered. What was taken out or answered is what to adjust the rules and add eval cases from.',
       },
       triage: {
-        title: 'Ticket triage performance',
         description:
           'Which of the tags and priorities triage set a person changed, and every run of triage. What was changed is what to adjust the rules and add eval cases from.',
       },
     },
   },
   agentRuns: {
-    title: 'Runs',
-    description:
-      'Everything the agent did: who authorized it, what came of it, and why it failed.',
-    empty: 'No runs yet. Once the agent is on, new tickets appear here.',
+    empty: 'No runs yet.',
     refresh: 'Refresh',
     ticket: 'Ticket',
-    capability: 'Capability',
     status: 'Status',
     result: 'Result',
     // Who started a run over when it started, in one column: a person's name, or that it ran by itself.
@@ -1803,6 +1801,15 @@ const enUS = {
       language: 'Written in {{language}}',
       noWords: 'No words of the customer’s own',
       requested: 'Asked to be answered in {{language}}',
+      // Whether the customer's words were translated, the translation after the first.
+      translated: 'Translated: ',
+      notNeeded: 'No translation needed',
+      // A colleague's reply, put into the customer's language.
+      replyInto: 'Put into {{language}}: ',
+      // The language a new ticket's acknowledgement goes in.
+      ack: 'Acknowledgement in {{language}}',
+      ackTeam:
+        'No words of the customer’s own: acknowledgement in the working language',
     },
     sent: 'sent directly',
     held: {
@@ -1815,6 +1822,8 @@ const enUS = {
     // The column's name on one capability's own page, where every run is that capability's.
     skillVersionColumn: 'Skill version',
     skillShipped: 'Skill as shipped',
+    // A version under a skill's name: the one shipped with the application.
+    shipped: 'As shipped',
     capabilities: {
       // A capability with a card in Agent settings is named as its card is; the rest are parts of one.
       triage: 'Ticket triage',
@@ -2717,7 +2726,6 @@ const enUS = {
     agent: 'Agent',
     agentTeam: 'Agent management',
     agentSettings: 'Agent settings',
-    agentRuns: 'Runs',
     replyReviews: 'Reply review',
     agentInsights: 'Weekly insights',
     agentEvals: 'Evaluations',

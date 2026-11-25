@@ -37,26 +37,86 @@ export function acceptanceOf(row: ActionStats): {
   return { total, held: total - row.rejected };
 }
 
-/** The capabilities with a page of their own, where their figures are listed one by one (`/agent-settings/results/…`). */
-export const RESULT_CAPABILITIES = ['similar', 'triage'] as const;
+/**
+ * The page of Agent settings each capability's card opens (`/agent-settings/results/…`): every card has one, listing
+ * the capability's runs, and where people answer its work its figures over them. The look for the same problem keeps
+ * the name its page had before every card had one.
+ */
+export const RESULT_PAGE_OF = {
+  triage: 'triage',
+  grouping: 'similar',
+  investigation: 'investigation',
+  nextStep: 'nextStep',
+  draft: 'draft',
+  translate: 'translate',
+  customerAgent: 'customerAgent',
+  followUp: 'followUp',
+  review: 'review',
+  insights: 'insights',
+} as const;
+
+export const RESULT_CAPABILITIES = Object.values(RESULT_PAGE_OF);
 export type ResultCapability = (typeof RESULT_CAPABILITIES)[number];
 
-/** The page an action's figure is taken apart on, for those that have one. */
-export const RESULT_PAGES: Readonly<
-  Partial<Record<ActionStats['action'], ResultCapability>>
+/**
+ * The runs each page lists, by what the server calls them: a card can be more than one kind of run, as a group's
+ * description written again is the look for the same problem's, and translating a reply or an acknowledgement the
+ * translation's. A summary is what the ticket's summary was before it said the next step too.
+ */
+export const RESULT_RUNS: Readonly<
+  Record<ResultCapability, readonly string[]>
 > = {
-  addTag: 'triage',
-  setPriority: 'triage',
-  linkTask: 'similar',
+  triage: ['triage'],
+  similar: ['grouping', 'groupBrief'],
+  investigation: ['investigation'],
+  nextStep: ['nextStep', 'summary'],
+  draft: ['draft'],
+  translate: ['translate', 'translateReply', 'translateAck'],
+  customerAgent: ['reply'],
+  followUp: ['followUp'],
+  review: ['review'],
+  insights: ['insight'],
 };
 
-/** The actions each of those pages is about, in the order the capability's card lists them. */
+/** The skill each kind of run follows, by its shipped name: what a page of more than one kind names a run by. */
+export const RUN_SKILL: Readonly<Record<string, string>> = {
+  triage: 'ticket-triage',
+  grouping: 'ticket-grouping',
+  groupBrief: 'group-brief',
+  investigation: 'ticket-investigation',
+  nextStep: 'ticket-brief',
+  summary: 'ticket-summary',
+  draft: 'reply-draft',
+  translate: 'message-translation',
+  translateReply: 'reply-translation',
+  translateAck: 'message-translation',
+  reply: 'customer-reply',
+  followUp: 'follow-up',
+  review: 'reply-review',
+  insight: 'weekly-insight',
+};
+
+/** The figures each page heads its runs with, in the order the capability's card counts them: none where people answer nothing of it. */
 export const RESULT_ACTIONS: Readonly<
   Record<ResultCapability, readonly ActionStats['action'][]>
 > = {
   triage: ['addTag', 'setPriority'],
   similar: ['linkTask'],
+  investigation: [],
+  nextStep: [],
+  draft: ['draftReply'],
+  translate: [],
+  customerAgent: ['customerReply', 'requestApproval'],
+  followUp: ['followUpReply'],
+  review: [],
+  insights: [],
 };
+
+/** The pages whose runs a person can take something back of (what triage set, a ticket a look grouped): they narrow by it. */
+export const CHANGEABLE: ReadonlySet<ResultCapability> = new Set([
+  'triage',
+  'similar',
+]);
 
 /** How far a run got, in the order it moves through them: what a capability's runs are narrowed by. */
 export const RUN_STATUSES = [

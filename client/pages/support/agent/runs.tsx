@@ -1,21 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
 import { PriorityBadge, TagBadge } from '../badges.js';
 import { LoadError } from '../load-error.js';
-import type { RunStatus } from './results-types.js';
-import { settingsPage } from '../settings-layout.js';
+import { RUN_SKILL, type RunStatus } from './results-types.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import type { TagRef } from '../tickets/types.js';
@@ -38,6 +33,9 @@ export interface AgentRun {
     | 'review'
     | 'insight'
     | 'nextStep'
+    | 'translate'
+    | 'translateReply'
+    | 'translateAck'
     | 'investigation';
   readonly status: Status;
   readonly ticket: {
@@ -62,6 +60,8 @@ export interface AgentRun {
     readonly text?: string;
     /** For an investigation: its conclusion. */
     readonly summary?: string;
+    /** A colleague's reply translated: the language it was put into. */
+    readonly target?: string;
     readonly mode?: 'test' | 'suggest' | 'auto';
     readonly sent?: boolean;
     readonly held?: 'trust' | 'personReplied' | 'notGrounded';
@@ -159,22 +159,43 @@ function Outcome({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const languageName = useLanguageName();
-  if (run.result && 'language' in run.result)
+  // A translation says what it did: the language an acknowledgement goes in, or the customer's language and whether
+  // their words were translated, with the translation's start; two runs on one ticket read alike otherwise.
+  if (run.result && 'language' in run.result) {
+    const { language, requested, text } = run.result;
+    if (run.capability === 'translateAck')
+      return (
+        <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+          {language
+            ? t('agentRuns.translation.ack', {
+                language: languageName(language),
+              })
+            : t('agentRuns.translation.ackTeam')}
+        </p>
+      );
     return (
-      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
-        {run.result.language
+      <p
+        title={text ?? undefined}
+        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      >
+        {language
           ? t('agentRuns.translation.language', {
-              language: languageName(run.result.language),
+              language: languageName(language),
             })
           : t('agentRuns.translation.noWords')}
-        {run.result.requested
+        {requested
           ? ` · ${t('agentRuns.translation.requested', {
-              language: languageName(run.result.requested),
+              language: languageName(requested),
             })}`
           : ''}
-        {run.result.text ? ` · ${run.result.text}` : ''}
+        {text
+          ? ` · ${t('agentRuns.translation.translated')}${text}`
+          : language
+            ? ` · ${t('agentRuns.translation.notNeeded')}`
+            : ''}
       </p>
     );
+  }
   if (run.result?.themes)
     return (
       <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
@@ -357,9 +378,29 @@ function Outcome({
         {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
       </p>
     );
-  if (run.capability === 'investigation' && run.result?.summary)
+  // A colleague's reply translated, before it is sent: into what language, and the translation's start. One from
+  // before the language was kept says only that it was translated.
+  if (run.capability === 'translateReply' && run.result?.text)
     return (
-      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+      <p
+        title={run.result.text}
+        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      >
+        {run.result.target
+          ? t('agentRuns.translation.replyInto', {
+              language: languageName(run.result.target),
+            })
+          : t('agentRuns.translation.translated')}
+        {run.result.text}
+      </p>
+    );
+  // An investigation's conclusion or a ticket's summary, at most two lines: the note it heads is the run's process.
+  if (run.result?.summary)
+    return (
+      <p
+        title={run.result.summary}
+        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      >
         {run.result.summary}
       </p>
     );
@@ -479,12 +520,12 @@ function TakenBack({
 }
 
 /**
- * What the agents did, newest first: all of it on the runs page, or one capability's on that capability's own page,
+ * What one capability's agents did, newest first, on that capability's own page: the runs it is made of (`capabilities`),
  * which may narrow it to the runs of one status (`status`) and to those a person took something back of, or took
  * nothing back of (`changed`). The page around it asks again by giving it another `key`.
  */
 export function AgentRunsTable({
-  capability,
+  capabilities,
   status,
   changed,
   grouped = false,
@@ -492,7 +533,7 @@ export function AgentRunsTable({
   nothing = false,
   empty,
 }: {
-  readonly capability?: AgentRun['capability'];
+  readonly capabilities: readonly string[];
   readonly status?: RunStatus;
   /** Only the runs something was taken back of (`true`) or nothing was (`false`); every run when left out. */
   readonly changed?: boolean;
@@ -510,7 +551,7 @@ export function AgentRunsTable({
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
     `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}${
-      capability ? `&capability=${capability}` : ''
+      capabilities.length ? `&capability=${capabilities.join(',')}` : ''
     }${status ? `&status=${status}` : ''}${changed === undefined ? '' : `&changed=${String(changed)}`}${grouped ? '&grouped=true' : ''}${doubted ? '&doubted=true' : ''}${nothing ? '&nothing=true' : ''}`,
   );
   // Every column but the ticket's keeps to its content (`w-px`), so the room a wide table has over goes to the
@@ -566,34 +607,27 @@ export function AgentRunsTable({
     {
       id: 'capability',
       meta: narrow,
-      // On one capability's own page every run is that capability's, so the column is what differs between them:
-      // the version of its skill a run worked by.
-      header: capability
-        ? t('agentRuns.skillVersionColumn')
-        : t('agentRuns.capability'),
+      // The skill a run worked by, named as the library names it, over its version: on every page alike, those with
+      // more than one kind of run (the look's and the group descriptions it writes again) and those with one.
+      header: t('agentRuns.skillVersionColumn'),
       cell: ({ row }) => {
         const version = row.original.skillVersion;
         // A library version, or the method as shipped.
         const followed = version
           ? /^v\d+$/u.test(version)
-            ? capability
-              ? version
-              : t('agentRuns.skillVersion', { version: version.slice(1) })
-            : t('agentRuns.skillShipped')
+            ? version
+            : t('agentRuns.shipped')
           : null;
-        if (capability)
-          return followed ? (
-            <span className='tabular-nums'>{followed}</span>
-          ) : (
-            <span className='text-muted-foreground'>—</span>
-          );
         return (
           <div className='flex flex-col'>
-            <span>
-              {t(`agentRuns.capabilities.${row.original.capability}`)}
+            {/* The skill by the name it is shipped and kept under in the library, not a translated one. */}
+            <span className='font-mono text-xs'>
+              {RUN_SKILL[row.original.capability] ?? row.original.capability}
             </span>
             {followed ? (
-              <span className='text-xs text-muted-foreground'>{followed}</span>
+              <span className='text-xs text-muted-foreground tabular-nums'>
+                {followed}
+              </span>
             ) : null}
           </div>
         );
@@ -613,9 +647,7 @@ export function AgentRunsTable({
       id: 'result',
       meta: narrow,
       header: t('agentRuns.result'),
-      cell: ({ row }) => (
-        <Outcome run={row.original} brief={Boolean(capability)} />
-      ),
+      cell: ({ row }) => <Outcome run={row.original} brief />,
     },
     {
       // Who started it over when: one column. A run somebody asked for names them; one that ran by itself says so,
@@ -635,7 +667,7 @@ export function AgentRunsTable({
           </span>
           {/* On a capability's own page, when it started opens how it went, in a drawer over the page: the
               ticket's own drawer, so a run on no ticket has none. */}
-          {capability && row.original.ticket ? (
+          {row.original.ticket ? (
             <Link
               // The dotted line the ticket's Agent card draws under the time that opens a run's process (`AgentSourceTime`).
               className='text-xs text-muted-foreground tabular-nums underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary'
@@ -672,29 +704,5 @@ export function AgentRunsTable({
       // No run is selected for anything: the pager says nothing of a selection.
       showSelectedCount={false}
     />
-  );
-}
-
-/** Route `/agent-runs`: everything the agents did, newest first. */
-export default function AgentRunsPage(): ReactElement {
-  const { t } = useTranslation();
-  const [reloadKey, setReloadKey] = useState(0);
-  return (
-    <PageContainer className={settingsPage}>
-      <PageHeader
-        title={t('agentRuns.title')}
-        description={t('agentRuns.description')}
-        actions={
-          <Button
-            variant='outline'
-            onClick={() => setReloadKey((key) => key + 1)}
-          >
-            <RefreshCwIcon data-icon='inline-start' />
-            {t('agentRuns.refresh')}
-          </Button>
-        }
-      />
-      <AgentRunsTable key={reloadKey} />
-    </PageContainer>
   );
 }

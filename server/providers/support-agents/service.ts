@@ -664,7 +664,11 @@ export class SupportAgentService {
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
       const translated = parseReplyTranslation(text);
-      await this.finish(id, 'succeeded', null, { text: translated });
+      // With the language it was put into, for its run to say so.
+      await this.finish(id, 'succeeded', null, {
+        text: translated,
+        target: input.target,
+      });
       return { runId: id, text: translated };
     } catch (error) {
       const code = failureCodeOf(error);
@@ -1723,13 +1727,37 @@ export class SupportAgentService {
             ticket: { id: ticketId, number: Number(ticket.number), title },
             failure: installation ? 'installation' : 'ticket',
           },
-          targetPath: installation ? '/agent-runs' : myTicketPath(ticketId),
+          // An installation's fault is the capability's to look into: its runs, on its own page of Agent settings.
+          targetPath: installation
+            ? `/agent-settings/results/${RUNS_PAGE[str(run.capability) as AgentCapability] ?? 'triage'}`
+            : myTicketPath(ticketId),
           params: { label, title },
         },
       ]),
     );
   }
 }
+
+/**
+ * The page of Agent settings a run's capability lists its runs on, by the card that capability is part of: a group's
+ * description is the look for the same problem's, translating a reply or an acknowledgement the translation's.
+ */
+const RUNS_PAGE: Record<AgentCapability, string> = {
+  triage: 'triage',
+  grouping: 'similar',
+  groupBrief: 'similar',
+  investigation: 'investigation',
+  nextStep: 'nextStep',
+  summary: 'nextStep',
+  draft: 'draft',
+  translate: 'translate',
+  translateReply: 'translate',
+  translateAck: 'translate',
+  reply: 'customerAgent',
+  followUp: 'followUp',
+  review: 'review',
+  insight: 'insights',
+};
 
 /** A run's stored result, as written by `finish`. */
 export function agentRunResult(value: unknown): Row | null {

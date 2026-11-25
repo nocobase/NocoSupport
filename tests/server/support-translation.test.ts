@@ -608,6 +608,11 @@ test('a reply is translated into the customer’s language for its writer to che
     status: 'succeeded',
     authorizedById: agent.user.id,
   });
+  // It keeps the language it put the reply into, which its run in the list says.
+  expect(JSON.parse(String(run!.result))).toEqual({
+    text: '修正しました。',
+    target: 'ja',
+  });
 
   // Sent with what was written, which the team sees and the timeline keeps.
   const sent = await send(agent, 'POST', `/tickets/${ticketId}/entries`, {

@@ -137,6 +137,24 @@ const Citation = z.object({
  * What a run sets by itself, so that what a person takes back of it is a suggestion `rejected`: the tags and the
  * priority of triage, and a ticket's place in the group a look for the same problem put it in.
  */
+/**
+ * What a note's first section says, without its heading and as plain words: an investigation's conclusion, read in a
+ * list's cell, where a link's Markdown would show as it is written. A link keeps its words; the run's process has it.
+ */
+function firstSection(note: string): string {
+  const lines = note.trim().split('\n');
+  const start = lines[0]?.startsWith('#') ? 1 : 0;
+  const end = lines.findIndex(
+    (line, at) => at >= start && line.startsWith('#'),
+  );
+  return lines
+    .slice(start, end < 0 ? undefined : end)
+    .join(' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/\*\*|`/gu, '')
+    .trim();
+}
+
 const SET_BY_ITSELF = [
   'addTag',
   'setPriority',
@@ -229,6 +247,10 @@ const AgentRun = z
             'For a translation, the language the customer wrote their own words in (null for none), and `requested`, one they asked to be answered in; `text` is the translation, absent when none was needed.',
         }),
         requested: z.string().nullable().optional(),
+        target: z.string().optional().meta({
+          description:
+            "For a colleague's reply translated, the language it was put into; `text` is the translation.",
+        }),
         summary: z.string().optional().meta({
           description:
             "For an investigation made before its conclusion became its note's first section, that conclusion; `note` is the internal note it wrote, and `avoid` what not to do.",
@@ -981,7 +1003,7 @@ export function agentRunRoutes(
       tags,
       summary: 'List what the agents did',
       operationId: 'listSupportAgentRuns',
-      description: `Newest first, of every capability or of one, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong, and \`changed=false\` only the others; \`grouped\`, \`doubted\` and \`nothing\` narrow the looks for the same problem by what they found. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
+      description: `Newest first, of every capability or of those named, each with what a person took back of what it set by itself (\`changed\`); \`changed=true\` answers only the runs with something taken back, which is where triage was wrong, and \`changed=false\` only the others; \`grouped\`, \`doubted\` and \`nothing\` narrow the looks for the same problem by what they found. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
       responses: {
         '200': listResponse(AgentRun),
         ...apiErrorResponses,
@@ -993,9 +1015,15 @@ export function agentRunRoutes(
         page: Page,
         pageSize: PageSize,
         status: z.enum(AGENT_RUN_STATUSES).optional(),
-        capability: z.enum(AGENT_CAPABILITIES).optional().meta({
-          description: 'Only the runs of one capability, for its own page.',
-        }),
+        capability: z
+          .string()
+          .transform((value) => value.split(','))
+          .pipe(z.array(z.enum(AGENT_CAPABILITIES)).min(1))
+          .optional()
+          .meta({
+            description:
+              'Only the runs of these capabilities, separated by commas: what one card of Agent settings does, on its own page, such as `translate,translateReply,translateAck`.',
+          }),
         changed: z.enum(['true', 'false']).optional().meta({
           description:
             '`true`: only the runs a person took something back of, a tag or a priority triage set or a ticket a look put in a group. `false`: only the runs nothing was taken back of.',
@@ -1081,13 +1109,14 @@ export function agentRunRoutes(
         ];
         // None is in every set: there is nothing to list. Nothing to leave out: the rest is every run.
         if (within && !within.length) return { total: 0, rows: [] };
-        if (within || without.length) {
+        // Several capabilities are a list to match, which the query builder says as `in`.
+        if (within || without.length || capability) {
           const base = () => {
             let query = root().query.selectFrom('supportAgentRuns');
             if (within) query = query.where('id', 'in', within);
             if (without.length) query = query.where('id', 'not in', without);
             if (status) query = query.where('status', '=', status);
-            if (capability) query = query.where('capability', '=', capability);
+            if (capability) query = query.where('capability', 'in', capability);
             return query;
           };
           const counted = await base()
@@ -1106,15 +1135,7 @@ export function agentRunRoutes(
         }
         const repository = root().repository('supportAgentRuns');
         // Left out rather than empty, which a repository refuses.
-        const where =
-          status || capability
-            ? {
-                filter: {
-                  ...(status ? { status } : {}),
-                  ...(capability ? { capability } : {}),
-                },
-              }
-            : {};
+        const where = status ? { filter: { status } } : {};
         return {
           total: await repository.count(where),
           rows: await repository.findMany({
@@ -1336,9 +1357,19 @@ export function agentRunRoutes(
               typeof result.requested === 'string' ? result.requested : null,
             ...(typeof result.text === 'string' ? { text: result.text } : {}),
           };
+        // An investigation, or a ticket's summary: the conclusion, one or two sentences, not the note it heads. An
+        // investigation keeps it as its note's first section, or, made before, as a `summary` of its own.
+        if (typeof result.summary === 'string' && !('text' in result))
+          return { summary: result.summary };
+        if (typeof result.note === 'string')
+          return { summary: firstSection(result.note) };
         if (typeof result.text === 'string')
           return {
             text: result.text,
+            // A colleague's reply translated: the language it was put into.
+            ...(typeof result.target === 'string'
+              ? { target: result.target }
+              : {}),
             ...(typeof result.answerable === 'boolean'
               ? {
                   answerable: result.answerable,

@@ -13,7 +13,6 @@ import {
   DatabaseZap,
   FileClock,
   Globe,
-  History,
   KeyRound,
   FileText,
   Mail,
@@ -1086,6 +1085,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: inSettingsColumn(usageRoute.componentLoader),
       },
       {
+        // Every agent run in one list, until each capability's card opened its own runs on Agent settings
+        // (`agentResults`); its address goes there, so a link to it, as an older failure notice holds, still works.
         name: 'agentRuns',
         path: '/agent-runs',
         auth: 'required',
@@ -1093,8 +1094,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           resource: { type: 'settings', id: 'support.agent' },
           action: 'read',
         },
-        navigation: { title: 'navigation.agentRuns', icon: History },
-        componentLoader: () => import('./pages/support/agent/runs.js'),
+        componentLoader: () => import('./pages/support/agent/runs-legacy.js'),
       },
       {
         // How the replies customers were sent were reviewed. Read like the runs: the team's view of how agents and

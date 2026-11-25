@@ -13,13 +13,13 @@ import {
   TagsIcon,
   TrendingUpIcon,
 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { CAPABILITY_FACTS, type Capability } from './capabilities.js';
 import {
   type ActionStats,
-  RESULT_PAGES,
+  RESULT_PAGE_OF,
   acceptanceOf,
 } from './results-types.js';
 
@@ -126,7 +126,8 @@ export function CapabilityFacts({
   const { t } = useTranslation();
   const { skills, mode } = CAPABILITY_FACTS[capability];
   const actions = CAPABILITY_ACTIONS[capability];
-  const page = actions ? RESULT_PAGES[actions[0]] : undefined;
+  // Every card's own page: its runs, under its figures where it has them.
+  const page = RESULT_PAGE_OF[capability];
   // One rate for the capability: how much held, of everything its actions count together (triage's tags and
   // priorities as one, a reply to the customer and the approvals it asked for as one). Each action's own figure,
   // in full, is on the result page.
@@ -142,13 +143,6 @@ export function CapabilityFacts({
     },
     { total: 0, held: 0 },
   );
-  // What the look for the same problem was not sure of, which its figure leaves out.
-  const doubts = actions?.includes('linkTask')
-    ? stats?.find((one) => one.action === 'maybeSame')
-    : undefined;
-  const unsure = doubts
-    ? doubts.accepted + doubts.rejected + doubts.pending
-    : 0;
   return (
     <dl
       data-capability-facts={capability}
@@ -222,49 +216,54 @@ export function CapabilityFacts({
       <dd>{t(`agentSettings.facts.modes.${mode}`)}</dd>
       <dt>{t('agentSettings.facts.labels.when')}</dt>
       <dd>{t(`agentSettings.facts.when.${capability}`)}</dd>
-      {actions ? (
-        // The list's last row: how it has done, and right after it the way to the figures' page.
-        <>
-          <dt>{t('agentSettings.facts.labels.acceptance')}</dt>
-          <dd
+      {/* The list's last row, on every card: how people answered its work where they answer it, then the way to
+          its runs, on its own page with the figures in full. */}
+      <dt>{t('agentSettings.facts.labels.runs')}</dt>
+      <dd
+        data-capability-runs={capability}
+        className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'
+      >
+        {actions && (total || stats?.length) ? (
+          <span
             data-capability-acceptance={capability}
-            className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'
+            className='flex items-baseline gap-x-1.5'
           >
-            {total || unsure ? (
-              <>
-                <span className='flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1'>
-                  {total ? (
-                    // The rate alone: of how many, and what became of each, is on the figures' page.
-                    <span>{Math.round((held / total) * 100)}%</span>
-                  ) : null}
-                  {unsure ? (
-                    <span className='text-muted-foreground'>
-                      {t('agentSettings.facts.unsure', { total: unsure })}
-                    </span>
-                  ) : null}
-                </span>
-                {page ? (
-                  // The figures in full and one by one: what was set or found, and how people answered it.
-                  <Link
-                    to={`results/${page}`}
-                    className={`${NAMED_LINK} shrink-0`}
-                  >
-                    {t('agentSettings.facts.details')}
-                    <ArrowUpRightIcon
-                      className='size-3 text-muted-foreground'
-                      aria-hidden='true'
-                    />
-                  </Link>
-                ) : null}
-              </>
-            ) : stats?.length ? (
+            <span className='text-muted-foreground'>
+              {t('agentSettings.facts.labels.acceptance')}
+            </span>
+            {total ? (
+              // The rate alone: of how many, what became of each, and what a look was not sure of are on its page.
+              <span>{Math.round((held / total) * 100)}%</span>
+            ) : (
               <span className='text-muted-foreground'>
                 {t('agentSettings.noDecisions')}
               </span>
-            ) : null}
-          </dd>
-        </>
-      ) : null}
+            )}
+          </span>
+        ) : null}
+        <PageLink to={`results/${page}`}>
+          {t('agentSettings.facts.runs')}
+        </PageLink>
+      </dd>
     </dl>
+  );
+}
+
+/** The way from a card to its capability's page, named, with the mark of a page that opens. */
+function PageLink({
+  to,
+  children,
+}: {
+  readonly to: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Link to={to} className={`${NAMED_LINK} shrink-0`}>
+      {children}
+      <ArrowUpRightIcon
+        className='size-3 text-muted-foreground'
+        aria-hidden='true'
+      />
+    </Link>
   );
 }

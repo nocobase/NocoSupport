@@ -1232,13 +1232,13 @@ const zhCN: AppResource = {
         description: '描述',
         skill: '技能',
         evalSet: '评测集',
+        runs: '运行',
         mode: '方式',
         when: '时机',
         acceptance: '接受率',
       },
       noEvalSet: '暂无',
-      unsure: '另有 {{total}} 条不确定',
-      details: '表现明细',
+      runs: '运行记录',
       modes: {
         // Both are a run of the one agent: neither is named as the agent's, only by what the run does.
         call: '直接调用模型',
@@ -1625,12 +1625,16 @@ const zhCN: AppResource = {
     },
   },
   agentResults: {
-    title: 'Agent 效果明细',
+    title: '运行记录',
+    // A capability's page, by the card's name for it.
+    pageTitle: '{{name}}运行记录',
     unknown: '没有这一项的明细。',
     // The name of the page's one list, a capability's runs.
     runs: '运行记录',
     // What came of a run, as the values of the list's Result filter: changed by a person or not.
     changes: '人工改动',
+    // Which skill a run followed, on a page whose runs follow more than one.
+    skill: '技能',
     results: {
       changed: '有改动',
       unchanged: '无改动',
@@ -1652,26 +1656,21 @@ const zhCN: AppResource = {
       filtered: '没有符合条件的运行记录。',
     },
     capabilities: {
-      // A page of more than the rate (what was taken back, the runs): named for how the capability did.
+      // What the pages of triage and the look say of themselves: what is taken back of their work, and why it matters.
       similar: {
-        title: '找同类工单表现',
         description:
           '找同类工单做过的每一件事：归了哪些组、哪些工单被移出、哪些不确定以及客服怎么判断的。被移出的和被判断过的，是调整规则和补评测用例的依据。',
       },
       triage: {
-        title: '工单分诊表现',
         description:
           '分诊设置的标签和优先级里，哪些被人改掉了，以及分诊的每次运行。被改掉的是调整规则和补评测用例的依据。',
       },
     },
   },
   agentRuns: {
-    title: '运行记录',
-    description: 'Agent 做过的每件事：谁授权的、结果如何、为什么失败。',
-    empty: '还没有运行记录。开启 Agent 后，新工单会出现在这里。',
+    empty: '还没有运行记录。',
     refresh: '刷新',
     ticket: '工单',
-    capability: '能力',
     status: '状态',
     result: '结果',
     // Who started a run over when it started, in one column: a person's name, or that it ran by itself.
@@ -1706,6 +1705,14 @@ const zhCN: AppResource = {
       language: '客户用{{language}}',
       noWords: '没有客户自己的话',
       requested: '要求用{{language}}回复',
+      // Whether the customer's words were translated, the translation after the first.
+      translated: '已翻译：',
+      notNeeded: '无需翻译',
+      // A colleague's reply, put into the customer's language.
+      replyInto: '已译成{{language}}：',
+      // The language a new ticket's acknowledgement goes in.
+      ack: '确认邮件用{{language}}',
+      ackTeam: '没有客户自己的话，确认邮件用工作语言',
     },
     sent: '已直接发送',
     held: {
@@ -1718,6 +1725,8 @@ const zhCN: AppResource = {
     // The column's name on one capability's own page, where every run is that capability's.
     skillVersionColumn: '技能版本',
     skillShipped: '技能（随系统发布）',
+    // A version under a skill's name: the one shipped with the application.
+    shipped: '随系统发布',
     capabilities: {
       // A capability with a card in Agent settings is named as its card is; the rest are parts of one.
       triage: '工单分诊',
@@ -2529,7 +2538,6 @@ const zhCN: AppResource = {
     agent: 'Agent',
     agentTeam: 'Agent 管理',
     agentSettings: 'Agent 设置',
-    agentRuns: '运行记录',
     replyReviews: '回复质检',
     agentInsights: '每周洞察',
     agentEvals: '评测',

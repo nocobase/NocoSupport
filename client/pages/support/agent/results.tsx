@@ -25,16 +25,25 @@ import { settingsPage } from '../settings-layout.js';
 import { AcceptanceCard, DoubtsCard, OverallCard } from './acceptance.js';
 import {
   type ActionStats,
+  CHANGEABLE,
   RESULT_ACTIONS,
   RESULT_CAPABILITIES,
+  RESULT_PAGE_OF,
+  RESULT_RUNS,
+  RUN_SKILL,
   type ResultCapability,
   RUN_STATUSES,
   type RunStatus,
 } from './results-types.js';
 import { AgentRunsTable } from './runs.js';
 
-/** The capability whose runs each page lists. */
-const RUNS = { similar: 'grouping', triage: 'triage' } as const;
+/** The card each page is opened from, whose name and description it takes where it has no words of its own. */
+const CARD_OF = Object.fromEntries(
+  Object.entries(RESULT_PAGE_OF).map(([card, page]) => [page, card]),
+) as Record<ResultCapability, keyof typeof RESULT_PAGE_OF>;
+
+/** The pages with a description of their own, which says what is taken back of their capability's work. */
+const OWN_WORDS: ReadonlySet<ResultCapability> = new Set(['similar', 'triage']);
 
 /** What came of a run that a capability's runs are narrowed by, the address's `result`: changed by a person or not. */
 const RESULTS = ['changed', 'unchanged'] as const;
@@ -56,6 +65,24 @@ const resultOf = (search: URLSearchParams): RunResult | undefined =>
   RESULTS.find((one) => one === search.get('result'));
 
 /** What a look found that the address narrows its runs to, if it names one. */
+/**
+ * The skills a page's runs follow, where they follow more than one (the look's and the group descriptions it writes
+ * again, the translation's of a message and of a reply): what its runs can be narrowed by, the address's `skill`.
+ */
+const skillsOf = (capability: ResultCapability): string[] => {
+  const skills = [
+    ...new Set(RESULT_RUNS[capability].map((kind) => RUN_SKILL[kind] ?? kind)),
+  ];
+  return skills.length > 1 ? skills : [];
+};
+
+/** The skill the address narrows a page's runs to, if it names one of the page's. */
+const skillOf = (
+  capability: ResultCapability,
+  search: URLSearchParams,
+): string | undefined =>
+  skillsOf(capability).find((one) => one === search.get('skill'));
+
 const groupingOf = (search: URLSearchParams): RunGrouping | undefined =>
   GROUPINGS.find((one) => one === search.get('group'));
 
@@ -92,6 +119,21 @@ function useRunFilters(capability: ResultCapability): {
         value: statusOf(search) ?? null,
         onChange: (value) => set('status', value),
       },
+      // First after the status where a page has more than one: which skill a run followed, by the library's name.
+      ...(skillsOf(capability).length
+        ? [
+            {
+              key: 'skill',
+              label: t('agentResults.skill'),
+              options: skillsOf(capability).map((one) => ({
+                value: one,
+                label: one,
+              })),
+              value: skillOf(capability, search) ?? null,
+              onChange: (value: string | null) => set('skill', value),
+            },
+          ]
+        : []),
       ...(capability === 'similar'
         ? [
             {
@@ -106,18 +148,22 @@ function useRunFilters(capability: ResultCapability): {
             },
           ]
         : []),
-      // Last, as what came of a run is the last thing said of it.
-      {
-        key: 'result',
-        // Not named Result: the table's column of that name says what a run did, and this is what a person did to it.
-        label: t('agentResults.changes'),
-        options: RESULTS.map((one) => ({
-          value: one,
-          label: t(`agentResults.results.${one}`),
-        })),
-        value: resultOf(search) ?? null,
-        onChange: (value) => set('result', value),
-      },
+      // Last, as what came of a run is the last thing said of it; only where a person can take something back.
+      ...(CHANGEABLE.has(capability)
+        ? [
+            {
+              key: 'result',
+              // Not named Result: the table's column of that name says what a run did, and this is what a person did to it.
+              label: t('agentResults.changes'),
+              options: RESULTS.map((one) => ({
+                value: one,
+                label: t(`agentResults.results.${one}`),
+              })),
+              value: resultOf(search) ?? null,
+              onChange: (value: string | null) => set('result', value),
+            },
+          ]
+        : []),
     ],
     clear: () =>
       setSearch(
@@ -126,6 +172,7 @@ function useRunFilters(capability: ResultCapability): {
           then.delete('status');
           then.delete('result');
           then.delete('group');
+          then.delete('skill');
           return then;
         },
         { replace: true },
@@ -170,13 +217,17 @@ function CapabilityRuns({
   const { t } = useTranslation();
   const [search] = useSearchParams();
   const status = statusOf(search);
-  const result = resultOf(search);
+  const result = CHANGEABLE.has(capability) ? resultOf(search) : undefined;
   const grouping = capability === 'similar' ? groupingOf(search) : undefined;
+  const skill = skillOf(capability, search);
   return (
     <AgentRunsTable
       // Another list, from its first page.
-      key={`${status ?? ''}:${result ?? ''}:${grouping ?? ''}`}
-      capability={RUNS[capability]}
+      key={`${status ?? ''}:${result ?? ''}:${grouping ?? ''}:${skill ?? ''}`}
+      // The kinds of run that follow the chosen skill, or all of the page's.
+      capabilities={RESULT_RUNS[capability].filter(
+        (kind) => !skill || (RUN_SKILL[kind] ?? kind) === skill,
+      )}
       status={status}
       changed={
         result === 'changed' ? true : result === 'unchanged' ? false : undefined
@@ -185,7 +236,7 @@ function CapabilityRuns({
       doubted={grouping === 'doubted'}
       nothing={grouping === 'nothing'}
       empty={
-        status || result || grouping
+        status || result || grouping || skill
           ? t('agentResults.empty.filtered')
           : undefined
       }
@@ -194,9 +245,10 @@ function CapabilityRuns({
 }
 
 /**
- * Route `/agent-settings/results/:capability`: one capability's figures taken apart, opened from the acceptance row
- * of its card. It covers Agent settings, whose form keeps what was typed. At its head the figures as cards; under
- * them one list, the capability's runs, each with what a person made of what it did. It is where someone reads how the
+ * Route `/agent-settings/results/:capability`: one capability's runs, opened from its card, every card having one; it
+ * took the place of a page of every run in the sidebar, which mixed them all. It covers Agent settings, whose form
+ * keeps what was typed. Where people answer the capability's work, its figures head the page as cards; under them one
+ * list, the capability's runs, each with what a person made of what it did. It is where someone reads how the
  * agent did and picks what to make an eval case of; it changes nothing. Read with the Agent settings' `read`, as its
  * endpoints check.
  */
@@ -209,8 +261,11 @@ export default function AgentResultsPage(): ReactElement {
     ? (params.capability as ResultCapability)
     : null;
   const settings = useResolvedPath('../..', { relative: 'path' }).pathname;
+  // Named as the way to it on the card is: the capability's runs, with its figures where it has them.
   const title = capability
-    ? t(`agentResults.capabilities.${capability}.title`)
+    ? t('agentResults.pageTitle', {
+        name: t(`agentSettings.${CARD_OF[capability]}`),
+      })
     : t('agentResults.title');
   usePageBreadcrumb([
     { label: t('navigation.agentSettings'), to: settings },
@@ -256,13 +311,18 @@ export default function AgentResultsPage(): ReactElement {
       <PageContainer className={settingsPage}>
         <PageHeader
           title={title}
-          description={t(`agentResults.capabilities.${capability}.description`)}
+          description={
+            OWN_WORDS.has(capability)
+              ? t(`agentResults.capabilities.${capability}.description`)
+              : t(`agentSettings.${CARD_OF[capability]}Hint`)
+          }
           wideDescription
           // Back to where it was opened from, Agent settings as a rule: the page is reached from a card there.
           back={<BackButton />}
         />
         <div className='flex flex-col gap-6'>
-          {stats.error ? (
+          {/* A capability nobody answers has no figures: its page is its runs. */}
+          {!RESULT_ACTIONS[capability].length ? null : stats.error ? (
             <LoadError error={stats.error} onRetry={stats.reload} />
           ) : (
             // A card to a figure, side by side, and before them where the capability has more than one a card of

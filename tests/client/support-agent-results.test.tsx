@@ -201,7 +201,7 @@ it('takes the look for the same problem apart in one list: its figure, and its r
   render(api, '/agent-settings/results/similar');
   expect(
     await screen.findByRole('heading', {
-      name: copy.capabilities.similar.title,
+      name: copy.pageTitle.replace('{{name}}', enUS.agentSettings.grouping),
     }),
   ).toBeTruthy();
   // The figure this page is about, as a card: its rate large over the counts it is made of.
@@ -234,7 +234,10 @@ it('takes the look for the same problem apart in one list: its figure, and its r
   expect(screen.getByRole('heading', { name: copy.runs })).toBeTruthy();
   expect(screen.queryByRole('navigation', { name: /./u })).toBeNull();
   expect(await screen.findByText('Report spins')).toBeTruthy();
-  expect(asked(api, 'supportAgentRuns', { capability: 'grouping' })).toBe(true);
+  // Its runs are the look's and the group descriptions it has written again.
+  expect(
+    asked(api, 'supportAgentRuns', { capability: 'grouping,groupBrief' }),
+  ).toBe(true);
   expect(
     api.mock.calls.every(([call]) =>
       ['supportAgentStats', 'supportAgentRuns'].includes(call.path),
@@ -293,7 +296,7 @@ it('takes the look for the same problem apart in one list: its figure, and its r
     await waitFor(() =>
       expect(
         asked(narrowed, 'supportAgentRuns', {
-          capability: 'grouping',
+          capability: 'grouping,groupBrief',
           [param]: 'true',
         }),
       ).toBe(true),
@@ -314,13 +317,33 @@ it('takes the look for the same problem apart in one list: its figure, and its r
   expect(asked(other, 'supportAgentRuns', { grouped: 'true' })).toBe(false);
 });
 
+it('narrows a page whose runs follow more than one skill to one of them, and offers no such filter where they follow one', async () => {
+  const api = resultsApi();
+  render(api, '/agent-settings/results/similar?skill=group-brief');
+  // The group descriptions alone, which follow that skill; the chip names it as the library does.
+  await waitFor(() =>
+    expect(asked(api, 'supportAgentRuns', { capability: 'groupBrief' })).toBe(
+      true,
+    ),
+  );
+  expect(screen.getAllByText('group-brief').length).toBeGreaterThan(0);
+  // Triage's runs follow one skill: the address's `skill` narrows nothing.
+  const other = resultsApi();
+  render(other, '/agent-settings/results/triage?skill=group-brief');
+  await waitFor(() =>
+    expect(asked(other, 'supportAgentRuns', { capability: 'triage' })).toBe(
+      true,
+    ),
+  );
+});
+
 it('takes triage apart in one list: how much of what it set stayed, and its runs, each with what a person changed of it, narrowed to those by a switch kept in the address', async () => {
   const api = resultsApi();
   render(api, '/agent-settings/results/triage');
   const user = userEvent.setup();
   expect(
     await screen.findByRole('heading', {
-      name: copy.capabilities.triage.title,
+      name: copy.pageTitle.replace('{{name}}', enUS.agentSettings.triage),
     }),
   ).toBeTruthy();
   // Its figures are cards side by side: the two counted together, then what it kept of the tags it added, and of
@@ -379,16 +402,13 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
     screen.getByRole('button', { name: enUS.listToolbar.filters }),
   ).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
-  // Every run here is triage's, so the column that names a run's capability elsewhere says what differs between
-  // them: the version of the skill each worked by.
+  // The skill each worked by, named as the library names it, over its version, as on every capability's page.
   expect(
     screen.getByRole('columnheader', {
       name: enUS.agentRuns.skillVersionColumn,
     }),
   ).toBeTruthy();
-  expect(
-    screen.queryByRole('columnheader', { name: enUS.agentRuns.capability }),
-  ).toBeNull();
+  expect(screen.getAllByText('ticket-triage').length).toBe(2);
   expect(screen.getAllByText('v9').length).toBe(2);
   expect(screen.queryByText(enUS.agentRuns.capabilities.triage)).toBeNull();
   // The list is named where another page has its tabs.
