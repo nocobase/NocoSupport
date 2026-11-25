@@ -867,10 +867,17 @@ function TicketPageContent({
               ) : null}
             </div>
             {/* After the foot, at the very end of the scrolling: scrolling here shows the newest entry above it. */}
-            <div ref={conversationEndRef} className='lg:-mt-4' />
+            {/* Under Details there is nothing to scroll to: it would only add the column's gap under the tabs. */}
+            <div
+              ref={conversationEndRef}
+              className={cn('lg:-mt-4', pane === 'details' && 'max-lg:hidden')}
+            />
           </div>
           {/* On a narrow screen the page scrolls as one: scrolling this into view shows the newest entry and the composer. */}
-          <div ref={endRef} />
+          <div
+            ref={endRef}
+            className={pane === 'details' ? 'max-lg:hidden' : undefined}
+          />
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
         <aside className={cn(ASIDE, pane === 'timeline' && 'max-lg:hidden')}>
