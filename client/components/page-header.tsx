@@ -159,8 +159,13 @@ export function PageHeader({
     <header className='flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-4'>
       {back ? (
         // The button is as tall as the title's first line, so the two share a centre line.
+        // On a phone, in a page of the staff shell (its `main` is marked `data-header-back`), the way back is the arrow
+        // in the header after the logo (`.agents/rules/shell.md`), so the title keeps the whole width. The portal's
+        // pages and a drawer, laid over the page outside `main`, keep theirs: nothing above them leads back.
         <div className='flex min-w-48 flex-1 items-start gap-2 sm:min-w-0'>
-          <div className='-ml-2 flex h-8 shrink-0 items-center'>{back}</div>
+          <div className='-ml-2 flex h-8 shrink-0 items-center max-md:in-data-[header-back]:hidden'>
+            {back}
+          </div>
           {heading}
         </div>
       ) : (

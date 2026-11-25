@@ -112,7 +112,12 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 </div>
                 <HeaderActions />
               </LayoutHeader>
-              <main className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'>
+              {/* Application change: `data-header-back` tells a page header inside that, on a phone, the header's arrow
+                  is its way back (`client/components/page-header.tsx`). */}
+              <main
+                data-header-back=''
+                className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'
+              >
                 <BrandWatermark className='-z-10' />
                 {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
