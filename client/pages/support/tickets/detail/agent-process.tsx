@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon } from 'lucide-react';
+import { CircleMinusIcon, RefreshCwIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useParams } from 'react-router';
 
@@ -209,6 +209,7 @@ export function ProcessBody({
   );
   const unfinished =
     process.status === 'queued' || process.status === 'running';
+  const investigation = process.capability === 'investigation';
   const triageReason =
     triageSetOf(process.conclusion) &&
     typeof (process.conclusion as { reason?: unknown }).reason === 'string'
@@ -281,11 +282,19 @@ export function ProcessBody({
                 : t('agentProcess.noSteps')}
             </p>
           )}
+          {/* What an investigation never looked at, and why: no step says it, as none was taken. */}
+          {investigation ? (
+            <SkippedSources conclusion={process.conclusion} />
+          ) : null}
         </Section>
       )}
-      <Section title={t('agentProcess.conclusion')}>
-        <ConclusionView process={process} />
-      </Section>
+      {/* An investigation concludes with the note it wrote, which stands on the timeline its process is opened
+          from: not repeated here. */}
+      {investigation ? null : (
+        <Section title={t('agentProcess.conclusion')}>
+          <ConclusionView process={process} />
+        </Section>
+      )}
       {/* A triage concludes with what it set; why it did is a part of its own. */}
       {triageReason ? (
         <Section title={t('ticketAgent.triage.reason')}>
@@ -318,14 +327,15 @@ function InstructionView({
 }): ReactElement {
   const { t } = useTranslation();
   const lines: string[] = [];
+  // The skill by its own name, as the skill library and Agent settings name it, so it is found there as read here.
   if (instruction.skill)
     lines.push(
       instruction.skillVersion
         ? t('agentProcess.skillVersion', {
-            skill: skillName(instruction.skill, t),
+            skill: instruction.skill,
             version: instruction.skillVersion,
           })
-        : skillName(instruction.skill, t),
+        : t('agentProcess.skillOnly', { skill: instruction.skill }),
     );
   if (instruction.backgroundIncluded !== undefined)
     lines.push(
@@ -426,6 +436,51 @@ function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
   );
 }
 
+/**
+ * The sources an investigation did not look at and why, which its steps cannot say since none was taken for them. One
+ * it tried and failed at is its step's to say, so it is not repeated here.
+ */
+function SkippedSources({
+  conclusion,
+}: {
+  readonly conclusion: unknown;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const sources =
+    conclusion &&
+    typeof conclusion === 'object' &&
+    Array.isArray((conclusion as { sources?: unknown }).sources)
+      ? ((conclusion as { sources: unknown[] }).sources as Record<
+          string,
+          unknown
+        >[])
+      : [];
+  const skipped = sources.filter(
+    (one) => one.status === 'skipped' && one.reason !== 'searchFailed',
+  );
+  if (!skipped.length) return null;
+  return (
+    <ul className='mt-3 flex flex-col gap-1 text-xs text-muted-foreground'>
+      {skipped.map((one) => (
+        <li key={String(one.source)} className='flex items-start gap-1.5'>
+          <CircleMinusIcon className='mt-0.5 size-3.5 shrink-0' aria-hidden />
+          <span>
+            <span className='font-medium text-foreground'>
+              {t(`ticketAgent.investigation.sources.${String(one.source)}`, {
+                defaultValue: String(one.source),
+              })}
+            </span>
+            {' · '}
+            {t(`ticketAgent.investigation.reasons.${String(one.reason)}`, {
+              defaultValue: t('ticketAgent.investigation.notChecked'),
+            })}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function RefView({
   reference,
 }: {
@@ -443,11 +498,13 @@ function RefView({
   const name = (
     <>
       <span className='text-muted-foreground'>
-        {/* A ticket is named by its number alone, as it is everywhere else; a task's number says its kind, so the two
-            are told apart where a step read both. */}
+        {/* Each named by its number as it is everywhere else: a ticket `#7`, a task `T-10`, which tells the two apart
+            where a step read both. */}
         {reference.type === 'ticket' && reference.number !== undefined
           ? `#${reference.number}`
-          : `${kind}${reference.number !== undefined ? ` #${reference.number}` : ''}`}
+          : reference.type === 'task' && reference.number !== undefined
+            ? t('tasks.numberLabel', { number: reference.number })
+            : `${kind}${reference.number !== undefined ? ` #${reference.number}` : ''}`}
       </span>{' '}
       {reference.title ?? (body ? firstLine(body) : t('agentProcess.untitled'))}
     </>

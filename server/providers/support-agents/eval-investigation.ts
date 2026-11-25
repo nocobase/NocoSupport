@@ -83,6 +83,7 @@ const materialOf = (item: InvestigationCase) => ({
   github: item.github ? { ...item.github, checks: [] } : null,
 });
 
+/** The four sections a note always has, and a fifth of what not to do when it says there is something. */
 const SECTIONS = 4;
 
 /** Judges the product's own parse of the answer, and the raw refs too: an invented ref must fail even though it is dropped. */
@@ -106,8 +107,9 @@ export function judgeInvestigation(
       ),
     );
   const headings = result.note.match(/^#{2,4}\s+\S/gmu) ?? [];
-  if (headings.length !== SECTIONS)
-    problems.push(`${headings.length} sections (expected ${SECTIONS})`);
+  const sections = SECTIONS + (result.avoid.length ? 1 : 0);
+  if (headings.length !== sections)
+    problems.push(`${headings.length} sections (expected ${sections})`);
   const avoid = result.avoid.join('\n').toLocaleLowerCase('en-US');
   for (const alternatives of item.expect.avoid ?? [])
     if (

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { reportOf } from './eval.js';
 import { readSkill, type Skill, type ShippedSkill } from './skills.js';
 import { agentRequestSystem } from './request-system.js';
+import { mostOutputTokens } from './output-limits.js';
 import { addAttempt, startCase, type EvalProgress } from './eval-record.js';
 import type { EvalDiagnostic, ParseDiagnostic } from './eval-diagnostics.js';
 import {
@@ -157,7 +158,8 @@ export async function runEvaluation<T extends EvalSet>(
         : request.system,
       model: context.model,
       source: 'nocosupport.eval',
-      maxOutputTokens: 4000,
+      // As much room as the product gives the capability, or an answer it gives in full is cut off here.
+      maxOutputTokens: mostOutputTokens(definition.capability),
     };
     const outcome = startCase(record, item.id, context.runs);
     for (let attempt = 0; attempt < context.runs; attempt += 1) {

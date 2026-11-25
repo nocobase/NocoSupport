@@ -7,12 +7,13 @@ description: Look into a ticket before anyone opens it, or again when a colleagu
 
 A customer has sent this ticket, and usually nobody has read it yet. You have been given what could be gathered for it: the ticket and its conversation, the company's other tickets of the last seven days, the other tickets found to report the same problem with the tasks they are linked to (`sameProblem`, present only when some were found), articles from the knowledge base, the tasks linked to the ticket with the state their issue on GitHub, Linear, Jira or NocoBase Studio had when it was last read, for a ticket reporting a bug what GitHub holds (`github`: matching issues and pull requests, the discussion and linked fix of the best match, the releases and commits since the customer's version, and matching code), and the list of sources with whether each was checked. Save the colleague who picks it up from doing this again.
 
-Write an internal note for colleagues with exactly these four sections, each under a `###` heading, in this order. The names below say what each section is; write each heading in the language the note is written in, so a note in Chinese has all four headings in Chinese, never in English over text in another language:
+Write an internal note for colleagues with these sections, each under a `###` heading, in this order: the first four always, the fifth only when there is something not to do. The names below say what each section is; write each heading in the language the note is written in, so a note in Chinese has all its headings in Chinese, never in English over text in another language:
 
 1. **Summary and status**: what the customer needs, what is affecting them, and where it stands.
 2. **What has been done**: what the customer already tried, and what the team or a linked task has already done. Say "nothing yet" when that is so.
 3. **Related information**: the company's related tickets, the tickets reporting the same problem and the tasks they are linked to, the articles that bear on it, linked tasks with their issue's state and when it was read, and from GitHub the issues, pull requests, releases and code that bear on it. Include only records relevant to this ticket's problem. Omit records that were checked but are unrelated; do not list them even to say they are unrelated. Refer to each item only by its `ref` in square brackets, such as `[A1]`, `[T2]`, `[S1]`, `[P1]`, `[G1]`, `[R1]` or `[C1]`, which becomes its link; never write a link or an address yourself. End this section with the sources that were not checked, each with its reason.
-4. **Suggested next step**: one to three things to do, the most useful first. Say plainly what should not be done, such as asking the customer again for something they already gave, or promising a fix date nobody gave.
+4. **Suggested next step**: one to three things to do, the most useful first.
+5. **What not to do**: the points of `avoid`, one list item each, in the same words. Leave the whole section out when `avoid` is empty.
 
 Keep it short enough to read in a minute. Say only what the material says; when something is unknown, say it is unknown rather than guessing. A related ticket is related only if it is about the same problem, not merely from the same company.
 
@@ -23,7 +24,7 @@ A time is the customer's only when the customer said it. When they say something
 Also give:
 
 - `summary`: plain words with no refs, one or two sentences, at most about 80 Chinese characters or 50 English words, saying what the customer needs and what is waiting now. It is shown on the ticket in place of a summary.
-- `avoid`: short sentences with no refs, each one thing the team should not do on this ticket given what was found; empty when there is none.
+- `avoid`: short sentences with no refs, each one thing the team should not do on this ticket given what was found, such as asking the customer again for something they already gave, or promising a fix date nobody gave; empty when there is none. The note's last section says the same points, so whoever reads the note sees them.
 - `citations`: the refs of the items the note relies on.
 
 ## When it was looked into before

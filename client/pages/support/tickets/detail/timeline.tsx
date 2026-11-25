@@ -64,7 +64,7 @@ import {
 import { TriageActivity, TriageRecord } from './agent-triage.js';
 import { fieldChangeParts } from './field-change.js';
 import { mergeFieldChanges } from './activity-merge.js';
-import { AgentSource } from './agent-source.js';
+import { AgentSource, ProcessTime } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
@@ -682,13 +682,42 @@ function EntryItem({
 
 /**
  * The process an entry came from, when an agent had a part in it: the ticket assistant's answer that wrote it, or the
- * queued run whose suggestion or draft a person used. A note from before answers were linked has only its conversation.
+ * queued run whose suggestion or draft a person used. A note from before answers were linked has only its conversation;
+ * an investigation's note opens its process from its time (`MessageCard`'s `processRunId`).
  */
 function processTarget(entry: Entry): AgentProcessTarget | null {
   if (entry.agentExecutionId) return { executionId: entry.agentExecutionId };
   if (entry.agentRunId && entry.type !== 'note')
     return { runId: entry.agentRunId };
   return null;
+}
+
+/**
+ * The note's mark with a sparkle in place of its pen (lucide's notebook-pen without the pen), for a note an agent wrote;
+ * drawn as lucide draws, so it takes the size and colour the timeline gives a note's icon.
+ */
+function AgentNoteIcon(): ReactElement {
+  return (
+    <svg
+      xmlns='http://www.w3.org/2000/svg'
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth={2}
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      aria-hidden='true'
+    >
+      <path d='M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4' />
+      <path d='M2 6h4' />
+      <path d='M2 10h4' />
+      <path d='M2 14h4' />
+      <path d='M2 18h4' />
+      <path d='M16.5 1.5 18.2 5.8 22.5 7.5 18.2 9.2 16.5 13.5 14.8 9.2 10.5 7.5 14.8 5.8Z' />
+      <path d='M22 1v2.5' />
+      <path d='M20.75 2.25h2.5' />
+    </svg>
+  );
 }
 
 /** An internal note, which its author can correct in place: the one thing in the timeline that can change. */
@@ -714,9 +743,13 @@ function NoteEntry({
     canHandle &&
     entry.actorType === 'person' &&
     entry.actorId === session?.user.id;
+  // An agent's note, or one the ticket assistant wrote on someone's question: the note's mark with a sparkle where a
+  // person's has its pen, told apart at a glance in the same colour.
+  const byAgent =
+    entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
   return (
     <MessageCard
-      icon={<NotebookPenIcon />}
+      icon={byAgent ? <AgentNoteIcon /> : <NotebookPenIcon />}
       label={t('tickets.timeline.note')}
       meta={[t('tickets.timeline.note')]}
       at={entry.at}
@@ -729,6 +762,13 @@ function NoteEntry({
         processTarget(entry) ? (
           <AgentSource source={entry} target={processTarget(entry)} />
         ) : undefined
+      }
+      // An investigation's note opens its process from its time, as triage's line does: which sources it read, and
+      // why it left the others.
+      processRunId={
+        entry.agentCapability === 'investigation' && entry.agentRunId
+          ? entry.agentRunId
+          : undefined
       }
       entryId={entry.id}
       onEdit={mine ? () => setEditing(true) : undefined}
@@ -890,6 +930,7 @@ export function MessageCard({
   editedAt,
   agentMark,
   agentSource,
+  processRunId,
   entryId,
   onEdit,
   body,
@@ -920,6 +961,8 @@ export function MessageCard({
   readonly agentMark?: 'drafted' | 'sent' | 'assistant';
   /** After the mark: what started the agent, and its process a click away. */
   readonly agentSource?: ReactNode;
+  /** The run that wrote it, whose process its time then opens. */
+  readonly processRunId?: string;
   /** In the conversation: what its link points at; without one, the ticket. */
   readonly entryId?: string;
   /** Offered in its menu to whoever may change it. */
@@ -968,15 +1011,24 @@ export function MessageCard({
             {item}
           </span>
         ))}
-        <RelativeTime
-          at={at}
-          full={format.fullDateTime(at)}
-          className={cn(
-            'text-xs text-muted-foreground',
-            // After the name in the conversation; a card has the column to set it apart in.
-            !speaker && 'ml-auto',
-          )}
-        />
+        {processRunId ? (
+          <ProcessTime
+            at={at}
+            full={format.fullDateTime(at)}
+            runId={processRunId}
+            className={cn(!speaker && 'ml-auto')}
+          />
+        ) : (
+          <RelativeTime
+            at={at}
+            full={format.fullDateTime(at)}
+            className={cn(
+              'text-xs text-muted-foreground',
+              // After the name in the conversation; a card has the column to set it apart in.
+              !speaker && 'ml-auto',
+            )}
+          />
+        )}
         {channel}
         {status}
         {agentMark ? (

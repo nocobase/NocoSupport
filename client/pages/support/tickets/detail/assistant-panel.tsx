@@ -1,11 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  CircleCheckIcon,
-  CircleMinusIcon,
-  RefreshCwIcon,
-  TextSearchIcon,
-} from 'lucide-react';
+import { RefreshCwIcon, TextSearchIcon } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
@@ -51,6 +46,7 @@ import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import type { NextStepView } from './next-steps.js';
 
 /** A source an investigation accounts for, checked or not, and why not. */
+/** One source an investigation read, or left and why (`agentInsights.investigation.sources`). */
 interface SourceCheck {
   readonly source: string;
   readonly status: 'checked' | 'skipped';
@@ -167,74 +163,6 @@ function PanelSection({
       </h3>
       {children}
     </div>
-  );
-}
-
-/** Which sources an investigation checked, and why it did not check the others. */
-function InvestigationSources({
-  sources,
-}: {
-  readonly sources: readonly SourceCheck[];
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const format = useTicketFormat();
-  if (!sources.length) return null;
-  const checked = sources.filter((one) => one.status === 'checked').length;
-  return (
-    <details className='text-xs'>
-      <summary className='w-fit cursor-pointer text-muted-foreground select-none hover:text-primary'>
-        {t('ticketAgent.investigation.sourcesSummary', {
-          checked,
-          skipped: sources.length - checked,
-        })}
-      </summary>
-      <ul className='mt-1.5 flex flex-col gap-1'>
-        {sources.map((one) => (
-          <li key={one.source} className='flex items-start gap-1.5'>
-            {one.status === 'checked' ? (
-              <CircleCheckIcon
-                className='mt-0.5 size-3.5 shrink-0 text-(--status-success)'
-                aria-hidden
-              />
-            ) : (
-              <CircleMinusIcon
-                className='mt-0.5 size-3.5 shrink-0 text-muted-foreground'
-                aria-hidden
-              />
-            )}
-            <span>
-              <span className='font-medium'>
-                {t(`ticketAgent.investigation.sources.${one.source}`, {
-                  defaultValue: one.source,
-                })}
-              </span>
-              <span className='text-muted-foreground'>
-                {' · '}
-                {one.status === 'checked'
-                  ? one.count === undefined
-                    ? t('ticketAgent.investigation.checked')
-                    : t('ticketAgent.investigation.found', {
-                        count: one.count,
-                      })
-                  : t(`ticketAgent.investigation.reasons.${one.reason}`, {
-                      defaultValue: t('ticketAgent.investigation.notChecked'),
-                    })}
-                {one.syncedAt ? (
-                  <>
-                    {' · '}
-                    {t('ticketAgent.investigation.syncedAt')}{' '}
-                    <RelativeTime
-                      at={one.syncedAt}
-                      full={format.fullDateTime(one.syncedAt)}
-                    />
-                  </>
-                ) : null}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }
 
@@ -653,9 +581,6 @@ export function TicketAssistantPanel({
                     ))}
                   </ul>
                 </div>
-              ) : null}
-              {investigation?.state === 'ready' ? (
-                <InvestigationSources sources={investigation.sources} />
               ) : null}
               {investigation?.failure ? (
                 <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>

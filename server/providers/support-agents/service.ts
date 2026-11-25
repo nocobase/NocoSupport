@@ -139,6 +139,11 @@ import {
 } from './group-brief.js';
 import { agentRequestSystem, FOR_THE_CUSTOMER } from './request-system.js';
 import {
+  MOST_OUTPUT_TOKENS,
+  MOST_OUTPUT_TOKENS_INVESTIGATION,
+  OVER_MANY_TICKETS,
+} from './output-limits.js';
+import {
   InvalidModelOutput,
   MOST_OUTPUT_TOKENS_OVER_MANY,
   NoModelAnswer,
@@ -163,20 +168,6 @@ const ACKNOWLEDGEMENT_TIMEOUT_MS = 15_000;
 /** Long enough for one attempt with the SDK's own retries; a run still held after this lost its process. */
 const LEASE_MS = 5 * 60_000;
 const RETRY_AFTER_MS = [60_000, 5 * 60_000] as const;
-/** Roomy, because a reasoning model spends these on thinking before it says anything. */
-const MOST_OUTPUT_TOKENS = 4000;
-/**
- * An investigation weighs everything gathered for it before writing a note of four parts. With 4000 a reasoning model
- * was found to spend them all on thinking and answer nothing on its first attempt, time after time, so every ticket
- * waited a minute for the retry. Three times as much leaves it room, and still fits the time one call is given.
- */
-const MOST_OUTPUT_TOKENS_INVESTIGATION = 12_000;
-/**
- * Work that reads many tickets at once: a reasoning model thinks for longer over them, so it is allowed more output
- * (`MOST_OUTPUT_TOKENS_OVER_MANY`) and more time, which it was found to need: over 90 seconds for 16000 tokens. Within
- * the lease.
- */
-const OVER_MANY_TICKETS = new Set(['grouping', 'insight']);
 /** A reply could not be translated, with the failure's code. */
 export class ReplyTranslationFailed extends Error {
   constructor(readonly code: string) {

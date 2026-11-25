@@ -153,16 +153,6 @@ it('shows the investigation as where the ticket stands, under the summary’s he
       .getAttribute('href'),
   ).toContain('agent-runs/inv-1');
   expect(screen.getByText('Do not promise a fix date.')).toBeTruthy();
-  expect(
-    screen.getByText(
-      copy.investigation.sourcesSummary
-        .replace('{{checked}}', '2')
-        .replace('{{skipped}}', '2'),
-    ),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(copy.investigation.reasons.noLinkedTask, { exact: false }),
-  ).toBeTruthy();
   // There is no summary to ask for by itself any more: the next step writes it.
   expect(
     api.mock.calls.some(([call]) => call.path.endsWith('/agentSummary')),

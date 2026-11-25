@@ -161,7 +161,7 @@ it('opens how an output came about from its source, in one click, with every ste
   expect(within(drawer).getByText(source.ticketCreated)).toBeTruthy();
   // What it was given.
   expect(
-    within(drawer).getByText('Reply draft skill, version v3'),
+    within(drawer).getByText('Skill reply-draft, version v3'),
   ).toBeTruthy();
   expect(within(drawer).getByText(copy.backgroundIncluded)).toBeTruthy();
   expect(within(drawer).getByText('Read 3 timeline entries')).toBeTruthy();
@@ -689,4 +689,83 @@ it('concludes a triage with what it set, tags and priority as badges, its reason
   // The ticket it read, named by its number alone, as a ticket is everywhere else.
   expect(within(dialog).getByText('#100')).toBeTruthy();
   expect(within(dialog).queryByText(/Ticket #100/u)).toBeNull();
+});
+
+it('tells in an investigation’s process what it read and what it never looked at and why, not repeating its note', async () => {
+  const api = drawerApi((call) =>
+    call.path === 'tickets/t-1/agentRuns/run-inv'
+      ? {
+          data: {
+            ...queuedRun,
+            id: 'run-inv',
+            capability: 'investigation',
+            instruction: {
+              ...queuedRun.instruction,
+              skill: 'ticket-investigation',
+            },
+            steps: [
+              {
+                seq: 1,
+                tool: 'read_same_problem',
+                status: 'completed',
+                refs: [
+                  {
+                    type: 'ticket',
+                    id: 't-7',
+                    number: 7,
+                    title: 'Exports fail',
+                  },
+                  {
+                    type: 'task',
+                    id: 'k-10',
+                    number: 10,
+                    title: 'Fix exports',
+                  },
+                ],
+                hidden: 0,
+              },
+            ],
+            conclusion: {
+              summary: 'Exports fail after the upgrade.',
+              avoid: [],
+              note: '### Summary\nExports fail after the upgrade.',
+              citations: [],
+              sources: [
+                { source: 'ticket', status: 'checked' },
+                { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+                {
+                  source: 'githubIssues',
+                  status: 'skipped',
+                  reason: 'searchFailed',
+                },
+              ],
+              noteEntryId: 'e-9',
+            },
+          },
+        }
+      : { data: {} },
+  );
+  renderTicket(api, '/tickets/t-1/agent-runs/run-inv');
+  const drawer = await screen.findByRole('dialog');
+  // What it never looked at, and why, under its steps; one it tried and failed at is its step's to say.
+  expect(
+    await within(drawer).findByText(
+      enUS.ticketAgent.investigation.reasons.noLinkedTask,
+      { exact: false },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(drawer).queryByText(
+      enUS.ticketAgent.investigation.reasons.searchFailed,
+      { exact: false },
+    ),
+  ).toBeNull();
+  // A task is named as the pages name it, apart from a ticket.
+  expect(within(drawer).getByText('T-10')).toBeTruthy();
+  expect(within(drawer).getByText('#7')).toBeTruthy();
+  // Not repeated as raw data under the details, and its note, which stands on the timeline, is not repeated here.
+  expect(within(drawer).queryByText(/"noLinkedTask"/u)).toBeNull();
+  expect(within(drawer).queryByRole('heading', { name: 'Summary' })).toBeNull();
+  expect(within(drawer).queryByText(copy.details)).toBeNull();
+  expect(within(drawer).queryByText(copy.conclusion)).toBeNull();
 });
