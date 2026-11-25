@@ -13,6 +13,7 @@ import { useChannelGroupBadges } from '../support/channel-groups/channels.js';
 import { useFormRequestsBadge } from '../support/form-requests/pending-count.js';
 import { usePendingMailBadge } from '../support/mail/pending-count.js';
 import { useTaskMenuBadge } from '../support/tasks/menu-count.js';
+import { useKnowledgeGapsBadge } from '../support/knowledge-gaps/menu-count.js';
 import { useTicketMenuBadges } from '../support/tickets/menu-counts.js';
 
 /** The realtime topic the server tells an approver on when an approval enters or leaves their queue. */
@@ -37,6 +38,8 @@ export function InboxNavigationBadges(): ReactElement {
   const formRequests = useFormRequestsBadge();
   // And Approvals' count of the decisions waiting on the viewer.
   const approvals = useApprovalMenuBadge();
+  // And Knowledge base's count of the questions it could not answer and nobody has settled.
+  const knowledgeGaps = useKnowledgeGapsBadge();
   const badges = useMemo(
     () => ({
       ...pendingMail,
@@ -45,8 +48,17 @@ export function InboxNavigationBadges(): ReactElement {
       ...channelGroups,
       ...formRequests,
       ...approvals,
+      ...knowledgeGaps,
     }),
-    [pendingMail, tickets, tasks, channelGroups, formRequests, approvals],
+    [
+      pendingMail,
+      tickets,
+      tasks,
+      channelGroups,
+      formRequests,
+      approvals,
+      knowledgeGaps,
+    ],
   );
   const { pathname } = useLocation();
   const onInbox = pathname === '/inbox' || pathname.startsWith('/inbox/');

@@ -185,6 +185,22 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
+  it('counts the open knowledge gaps beside Knowledge base', async () => {
+    renderApplication('/', true, [
+      createRoute(
+        'knowledge',
+        '/knowledge',
+        'required',
+        HomePage,
+        'application',
+        'Knowledge base',
+      ),
+    ]);
+    expect(
+      await screen.findByRole('link', { name: 'Knowledge base · 2' }),
+    ).toBeVisible();
+  });
+
   it('renders no Settings entry in the header, and no Inbox button without the application’s provider', async () => {
     renderApplication('/', true);
     await screen.findByRole('heading', { name: 'App client is ready' });
@@ -411,13 +427,16 @@ function renderApplication(
                       : // Web form requests waiting, beside its entry: none.
                         path === 'formRequests'
                         ? { data: [], meta: { total: 0 } }
-                        : {
-                            data: {
-                              fallback: false,
-                              locale: 'en-US',
-                              requestedLocale: 'en-US',
+                        : // What the knowledge base could not answer and nobody has settled, beside its entry.
+                          path === 'supportKnowledgeGaps'
+                          ? { data: [], meta: { total: 2 } }
+                          : {
+                              data: {
+                                fallback: false,
+                                locale: 'en-US',
+                                requestedLocale: 'en-US',
+                              },
                             },
-                          },
           ),
       ),
   };
