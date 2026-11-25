@@ -1280,19 +1280,18 @@ const enUS = {
     doubtsCounts:
       '{{total}} in all, {{same}} the same problem, {{apart}} not, {{pending}} to confirm',
     trust: {
-      met: 'The figures are there: replies may be sent directly.',
-      notYet: 'The figures are not there yet, so it cannot send directly.',
-      fellBack:
-        'The figures have fallen below the bar, so replies are drafted for a person until they recover.',
-      figures:
-        'Of the latest {{decided}} replies decided, {{unchanged}} went out as drafted ({{percent}}%).',
-      none: 'No reply has been decided yet.',
-      needs:
-        'Sending directly needs at least {{sample}}, with at least {{percent}}% sent as drafted. A reply marked wrong, or followed by the customer asking for a person, counts as a miss.',
+      title: 'Sending directly',
+      met: 'Met',
+      notYet: 'Not met yet',
+      fellBack: 'Fell below, back on trial',
+      decided: 'Replies decided',
+      decidedValue: '{{decided}} / {{sample}}',
+      unchanged: 'Sent as drafted',
+      unchangedValue: '{{percent}}% / {{target}}%',
       sample: 'Replies to look at',
       percent: 'Sent as drafted, at least (%)',
       barHint:
-        'While it sends, the figures are checked before every reply, and it drafts instead when they fall short. New values count once saved.',
+        'While sending directly, it checks before every reply and goes back to trial when short.',
       invalid:
         'Enter {{min}} to {{max}} replies and a whole percentage from 70 to 100.',
       notMet: 'The figures are not there yet, so it cannot send directly.',
@@ -1355,11 +1354,15 @@ const enUS = {
     customerAgent: 'Automatic reply',
     customerFacing: 'Customer-facing',
     customerAgentHint:
-      'Prepares the reply to a customer, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that help center articles or external documents support, on tickets no colleague has answered yet.',
+      'Replies to the customer directly, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that the help center or external documents support, on tickets no colleague has answered yet.',
     customerLevels: {
       off: 'Off',
-      suggest: 'On trial (drafts only)',
-      auto: 'Send directly (marked as written by AI)',
+      suggest: 'On trial',
+      auto: 'Send directly',
+    },
+    customerLevelHints: {
+      suggest: 'Drafts only, sent once a colleague confirms',
+      auto: 'Replies to the customer, marked as written by AI',
     },
     investigation: 'Investigate tickets',
     investigationHint:

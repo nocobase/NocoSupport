@@ -1209,18 +1209,17 @@ const zhCN: AppResource = {
     doubtsCounts:
       '共 {{total}} 条，是同类 {{same}} 条，不是同类 {{apart}} 条，待确认 {{pending}} 条',
     trust: {
-      met: '数据已达标，可以直接发送给客户。',
-      notYet: '数据还没达标，暂时不能直接发送。',
-      fellBack: '数据已回落到标准以下，暂时改为起草，等人确认。',
-      figures:
-        '最近 {{decided}} 条有结论的回复中，{{unchanged}} 条原样发出（{{percent}}%）。',
-      none: '还没有有结论的回复。',
-      needs:
-        '直接发送需要至少 {{sample}} 条，原样发出不低于 {{percent}}%。被标记为不对、或发出后客户要求转人工的回复，都算没通过。',
+      title: '直接发送',
+      met: '已达标',
+      notYet: '未达标',
+      fellBack: '已回落，暂改为试运行',
+      decided: '有结论的回复',
+      decidedValue: '{{decided}} / {{sample}} 条',
+      unchanged: '原样发出',
+      unchangedValue: '{{percent}}% / {{target}}%',
       sample: '至少看多少条',
       percent: '原样发出不低于（%）',
-      barHint:
-        '直接发送期间，每次回复前都会重新核对；数据回落时自动改为起草。保存后才按新标准计算。',
+      barHint: '直接发送时，每次回复前都会核对，不达标自动改为试运行。',
       invalid: '条数请填 {{min}} 到 {{max}}，比例请填 70 到 100 的整数。',
       notMet: '数据还没达标，不能开启直接发送。',
     },
@@ -1278,11 +1277,15 @@ const zhCN: AppResource = {
     customerAgent: '自动回复',
     customerFacing: '面向客户',
     customerAgentHint:
-      '准备回复客户的内容，或说明为什么该由客服接手。试运行时，内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有帮助中心文章或外部文档依据、且还没有客服回复过的工单。',
+      '直接回复客户，或说明为什么该由客服接手。试运行时，回复内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有帮助中心或外部文档依据、且还没有客服回复过的工单。',
     customerLevels: {
       off: '关闭',
-      suggest: '试运行（只生成草稿）',
-      auto: '直接发送（注明由 AI 回复）',
+      suggest: '试运行',
+      auto: '直接发送',
+    },
+    customerLevelHints: {
+      suggest: '只生成草稿，由客服确认后发出',
+      auto: '直接回复客户，并注明由 AI 回复',
     },
     background: '业务背景',
     backgroundHint:

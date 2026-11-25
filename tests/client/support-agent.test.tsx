@@ -745,11 +745,13 @@ it('offers sending directly only once the figures meet the bar, and says how far
   const user = userEvent.setup();
 
   expect(await screen.findByText(copy.trust.notYet)).toBeTruthy();
-  expect(screen.getByText(/20 went out as drafted \(67%\)/)).toBeTruthy();
+  expect(screen.getByText('67% / 90%')).toBeTruthy();
   await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   expect(
     (
-      await screen.findByRole('option', { name: copy.customerLevels.auto })
+      await screen.findByRole('option', {
+        name: new RegExp(`^${copy.customerLevels.auto}`),
+      })
     ).getAttribute('aria-disabled'),
   ).toBe('true');
   cleanup();
@@ -759,7 +761,9 @@ it('offers sending directly only once the figures meet the bar, and says how far
   expect(await screen.findByText(copy.trust.met)).toBeTruthy();
   await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   await user.click(
-    await screen.findByRole('option', { name: copy.customerLevels.auto }),
+    await screen.findByRole('option', {
+      name: new RegExp(`^${copy.customerLevels.auto}`),
+    }),
   );
   await user.click(
     card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
@@ -785,7 +789,9 @@ it('asks for the bar to send directly only once replying to the customer works',
   expect(screen.queryByLabelText(copy.trust.sample)).toBeNull();
   await user.click(screen.getByRole('combobox', { name: copy.customerAgent }));
   await user.click(
-    await screen.findByRole('option', { name: copy.customerLevels.suggest }),
+    await screen.findByRole('option', {
+      name: new RegExp(`^${copy.customerLevels.suggest}`),
+    }),
   );
   expect(screen.getByLabelText(copy.trust.sample)).toBeTruthy();
   expect(screen.getByLabelText(copy.trust.percent)).toBeTruthy();
@@ -813,7 +819,9 @@ it('says when sending was turned on but the figures have since fallen, and when 
     await screen.findByRole('combobox', { name: copy.customerAgent }),
   );
   await user.click(
-    await screen.findByRole('option', { name: copy.customerLevels.auto }),
+    await screen.findByRole('option', {
+      name: new RegExp(`^${copy.customerLevels.auto}`),
+    }),
   );
   await user.click(
     card(copy.sections.capabilities).getByRole('button', { name: copy.save }),

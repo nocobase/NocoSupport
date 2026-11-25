@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { Settings2Icon } from 'lucide-react';
+import { cn } from 'cn';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -614,7 +615,7 @@ function Form({
               facts={
                 <>
                   {facts('draft', t('agentSettings.draftHint'))}
-                  <div className='flex items-center justify-between gap-4 border-t px-4 py-3'>
+                  <div className='mt-auto flex items-center justify-between gap-4 border-t bg-muted/40 px-4 py-3'>
                     <FieldLabel
                       htmlFor='agent-follow-up'
                       className='font-normal text-pretty'
@@ -671,10 +672,20 @@ function Form({
                 >
                   {/* As wide as the level chosen, whose brackets say what it does: a fixed width cut them off. The
                       row wraps, so a long one goes under the name on a narrow card. */}
+                  {/* A pill in the tone of the level it is at: grey off, amber on trial, green sending directly, with a
+                      dot of that tone before the name, so where it stands reads from across the page. */}
                   <SelectTrigger
                     id='agent-customer'
-                    className='w-auto max-w-full shrink-0'
+                    size='sm'
+                    className={cn(
+                      'w-auto max-w-full shrink-0 rounded-full border-transparent pl-3 font-medium [&_svg]:text-current [&_svg]:opacity-70',
+                      LEVEL_TONE[customerAgent],
+                    )}
                   >
+                    <span
+                      aria-hidden
+                      className='size-1.5 rounded-full bg-current'
+                    />
                     <SelectValue />
                   </SelectTrigger>
                   {/* As wide as its longest level, which says in brackets what the level does: at the trigger's width
@@ -691,7 +702,17 @@ function Form({
                           value={level}
                           disabled={level === 'auto' && !mayAuto}
                         >
-                          {t(`agentSettings.customerLevels.${level}`)}
+                          {/* The name alone in the trigger, from `items`; here with what it does under it. */}
+                          <span className='flex flex-col gap-0.5 py-0.5'>
+                            <span>
+                              {t(`agentSettings.customerLevels.${level}`)}
+                            </span>
+                            {level === 'off' ? null : (
+                              <span className='text-xs text-muted-foreground'>
+                                {t(`agentSettings.customerLevelHints.${level}`)}
+                              </span>
+                            )}
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -869,6 +890,14 @@ function CardForm({
 /** The things the agents do, each a card of its own, two to a row from small screens up. */
 const capabilityCards = 'grid gap-4 sm:grid-cols-2';
 
+/** The tone of each level of replying to the customer, on its select. */
+const LEVEL_TONE: Record<(typeof CUSTOMER_LEVELS)[number], string> = {
+  off: 'bg-muted text-muted-foreground hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted/80',
+  suggest:
+    'bg-(--status-warning-background) text-(--status-warning) hover:bg-(--status-warning-background)/80 dark:bg-(--status-warning-background)',
+  auto: 'bg-(--status-success-background) text-(--status-success) hover:bg-(--status-success-background)/80 dark:bg-(--status-success-background)',
+};
+
 /**
  * One thing the agent does, on or off, as a card in two parts: a heading that is its name with the switch at the end
  * of the line, and under a rule everything said of it as one list of named rows (what it does, its skills, its eval
@@ -943,8 +972,9 @@ function CapabilityCard({
         </div>
         {control}
       </div>
-      {/* The list has its own room around it. */}
-      <div className='grid border-t'>{facts}</div>
+      {/* The list has its own room around it. A card stretched to its neighbour's height keeps the room it does not
+          need at the bottom, or under its list when it has a footer, which then sits at the card's foot. */}
+      <div className='flex flex-col border-t'>{facts}</div>
     </div>
   );
 }
@@ -962,30 +992,81 @@ function TrustFigures({
   const percent = trust.decided
     ? Math.round((trust.unchanged / trust.decided) * 100)
     : 0;
+  const status = trust.met ? 'met' : savedAuto ? 'fellBack' : 'notYet';
   return (
-    <div className='flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm'>
-      <p className='font-medium'>
-        {trust.met
-          ? t('agentSettings.trust.met')
-          : savedAuto
-            ? t('agentSettings.trust.fellBack')
-            : t('agentSettings.trust.notYet')}
-      </p>
-      <p className='text-muted-foreground tabular-nums'>
-        {trust.decided
-          ? t('agentSettings.trust.figures', {
-              decided: trust.decided,
-              unchanged: trust.unchanged,
-              percent,
-            })
-          : t('agentSettings.trust.none')}
-      </p>
-      <p className='text-muted-foreground'>
-        {t('agentSettings.trust.needs', {
-          sample: trust.sample,
-          percent: trust.unchangedPercent,
-        })}
-      </p>
+    <div className='flex flex-col gap-2.5 rounded-lg bg-muted/50 px-3 py-2.5 text-sm'>
+      <div className='flex items-center justify-between gap-3'>
+        <span className='font-medium'>{t('agentSettings.trust.title')}</span>
+        {/* Its standing in the tint it means: met in the primary one, fallen back in the destructive one. */}
+        <Badge
+          variant='outline'
+          className={cn(
+            'border-transparent',
+            status === 'met'
+              ? 'bg-primary/8 text-primary'
+              : status === 'fellBack'
+                ? 'bg-destructive/10 text-destructive'
+                : 'bg-background text-muted-foreground',
+          )}
+        >
+          {t(`agentSettings.trust.${status}`)}
+        </Badge>
+      </div>
+      <div className='grid grid-cols-2 gap-4'>
+        <TrustMeter
+          label={t('agentSettings.trust.decided')}
+          value={t('agentSettings.trust.decidedValue', {
+            decided: trust.decided,
+            sample: trust.sample,
+          })}
+          filled={trust.decided / trust.sample}
+        />
+        {/* The share sent unchanged, against a mark where the bar is. */}
+        <TrustMeter
+          label={t('agentSettings.trust.unchanged')}
+          value={t('agentSettings.trust.unchangedValue', {
+            percent,
+            target: trust.unchangedPercent,
+          })}
+          filled={percent / 100}
+          mark={trust.unchangedPercent / 100}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** One figure against its bar: its name and value over a thin track. */
+function TrustMeter({
+  label,
+  value,
+  filled,
+  mark,
+}: {
+  readonly label: string;
+  readonly value: string;
+  /** How much of the track it fills, 0 to 1. */
+  readonly filled: number;
+  /** Where the bar stands on the track, when it is not its end. */
+  readonly mark?: number;
+}): ReactElement {
+  const width = `${Math.min(Math.max(filled, 0), 1) * 100}%`;
+  return (
+    <div className='flex min-w-0 flex-col gap-1.5'>
+      <div className='flex items-baseline justify-between gap-2'>
+        <span className='text-muted-foreground'>{label}</span>
+        <span className='font-medium tabular-nums'>{value}</span>
+      </div>
+      <div className='relative h-1.5 rounded-full bg-border'>
+        <div className='h-full rounded-full bg-primary' style={{ width }} />
+        {mark === undefined ? null : (
+          <div
+            aria-hidden
+            className='absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/60'
+            style={{ left: `${mark * 100}%` }}
+          />
+        )}
+      </div>
     </div>
   );
 }
