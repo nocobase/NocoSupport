@@ -106,6 +106,8 @@ import {
 } from './layout.js';
 import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
+import { TicketStatusButton } from './status-field.js';
+import { TicketStepper } from './stepper.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
@@ -436,6 +438,113 @@ function TicketPageContent({
     mergeGrant.can &&
     ticketMail !== null &&
     !ticketMail.mergedIntoId;
+  // The ticket's own actions: beside its title, or on a phone in the toolbar above it.
+  const ticketActions = ticket ? (
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-pressed={customerOnly}
+              aria-label={t('tickets.timeline.customerOnly')}
+              className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
+              onClick={() => setCustomerOnly((on) => !on)}
+            />
+          }
+        >
+          <MessagesSquareIcon />
+        </TooltipTrigger>
+        <TooltipContent>
+          {customerOnly
+            ? t('tickets.timeline.showAll')
+            : t('tickets.timeline.customerOnly')}
+        </TooltipContent>
+      </Tooltip>
+      {/* What it holds, and it is not there when it would hold nothing. */}
+      {/* Always there: anyone who can see the ticket can pass on its link. */}
+      {ticket ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-label={t('support.actions.moreActions')}
+              />
+            }
+          >
+            <MoreHorizontalIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='w-auto min-w-40'>
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() => {
+                  void copyText(
+                    new URL(ticketHref, window.location.origin).href,
+                  ).then((copied) =>
+                    toaster.show(
+                      copied
+                        ? {
+                            type: 'success',
+                            title: t('tickets.linkCopied'),
+                          }
+                        : {
+                            type: 'error',
+                            title: t('support.copyFailed'),
+                          },
+                    ),
+                  );
+                }}
+              >
+                <LinkIcon />
+                {t('tickets.copyLink')}
+              </DropdownMenuItem>
+              {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
+                    changed in place, by a double-click or the pencil after it. */}
+              {canEdit ? (
+                <DropdownMenuItem
+                  onClick={() =>
+                    void navigate({
+                      pathname: 'edit',
+                      search: location.search,
+                    })
+                  }
+                >
+                  <PencilIcon />
+                  {t('support.actions.edit')}
+                </DropdownMenuItem>
+              ) : null}
+              {canMerge ? (
+                <DropdownMenuItem
+                  onClick={() =>
+                    void navigate({
+                      pathname: 'merge',
+                      search: location.search,
+                    })
+                  }
+                >
+                  <MergeIcon />
+                  {t('mail.merge')}
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <DropdownMenuItem
+                  variant='destructive'
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2Icon />
+                  {t('support.actions.delete')}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </>
+  ) : undefined;
+
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
@@ -547,111 +656,23 @@ function TicketPageContent({
           </span>
         )
       }
-      // Beside the title, as on a company's page: refreshing the ticket, and its own menu.
-      titleActions={
+      // Beside the title, as on a company's page: showing the customer's words alone, and the ticket's own menu. On a
+      // phone they stand in the toolbar instead, after the way through the list and the status.
+      titleActions={ticketActions}
+      toolbar={
         ticket ? (
           <>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-pressed={customerOnly}
-                    aria-label={t('tickets.timeline.customerOnly')}
-                    className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
-                    onClick={() => setCustomerOnly((on) => !on)}
-                  />
-                }
-              >
-                <MessagesSquareIcon />
-              </TooltipTrigger>
-              <TooltipContent>
-                {customerOnly
-                  ? t('tickets.timeline.showAll')
-                  : t('tickets.timeline.customerOnly')}
-              </TooltipContent>
-            </Tooltip>
-            {/* What it holds, and it is not there when it would hold nothing. */}
-            {/* Always there: anyone who can see the ticket can pass on its link. */}
-            {ticket ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      aria-label={t('support.actions.moreActions')}
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        void copyText(
-                          new URL(ticketHref, window.location.origin).href,
-                        ).then((copied) =>
-                          toaster.show(
-                            copied
-                              ? {
-                                  type: 'success',
-                                  title: t('tickets.linkCopied'),
-                                }
-                              : {
-                                  type: 'error',
-                                  title: t('support.copyFailed'),
-                                },
-                          ),
-                        );
-                      }}
-                    >
-                      <LinkIcon />
-                      {t('tickets.copyLink')}
-                    </DropdownMenuItem>
-                    {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
-                        changed in place, by a double-click or the pencil after it. */}
-                    {canEdit ? (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          void navigate({
-                            pathname: 'edit',
-                            search: location.search,
-                          })
-                        }
-                      >
-                        <PencilIcon />
-                        {t('support.actions.edit')}
-                      </DropdownMenuItem>
-                    ) : null}
-                    {canMerge ? (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          void navigate({
-                            pathname: 'merge',
-                            search: location.search,
-                          })
-                        }
-                      >
-                        <MergeIcon />
-                        {t('mail.merge')}
-                      </DropdownMenuItem>
-                    ) : null}
-                    {canDelete ? (
-                      <DropdownMenuItem
-                        variant='destructive'
-                        onClick={() => setDeleteOpen(true)}
-                      >
-                        <Trash2Icon />
-                        {t('support.actions.delete')}
-                      </DropdownMenuItem>
-                    ) : null}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+            <TicketStepper ticketId={ticket.id} />
+            <span className='ml-auto flex shrink-0 items-center gap-1'>
+              <TicketStatusButton
+                ticket={ticket}
+                options={ticketOptions.options}
+                editable={ticket.can.handle && !merged}
+                client={lifecycle.client}
+                onChanged={refreshAll}
+              />
+              {ticketActions}
+            </span>
           </>
         ) : undefined
       }

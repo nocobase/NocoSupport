@@ -28,6 +28,13 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 
@@ -84,29 +91,29 @@ function useBlockerText(): (blockers: readonly Blocker[]) => string {
 }
 
 /**
- * The status row of the ticket's particulars: its sub-status, edited in place among one list of every sub-status, each
- * with its icon. Those the lifecycle cannot reach now are disabled and say why. Picking one under another status moves
- * the ticket there, and a sub-status that waits until a time asks for that time first.
+ * Moving a ticket to another sub-status, shared by the status row and the phone's status button: every sub-status as
+ * an option with its icon, those the lifecycle cannot reach now disabled with why; `choose` fires the transition, or
+ * first asks for the time a sub-status waits until, in `dialog`, which the caller renders.
  */
-export function TicketStatusField({
+function useTicketStatusChange({
   ticket,
   options,
-  optionsError,
-  onRetryOptions,
-  editable,
   client,
   onChanged,
+  focusId,
 }: {
   readonly ticket: TicketDetail;
   readonly options: TicketOptions | undefined;
-  readonly optionsError: boolean;
-  readonly onRetryOptions: () => void;
-  readonly editable: boolean;
-  /** The tickets lifecycle's client; transitions go with the version the page shows (lifecycle.md §5). */
   readonly client: LifecycleClient;
-  /** The transition went through, or the ticket moved on under it: read it again. */
   readonly onChanged: () => void;
-}): ReactElement {
+  /** The control focus returns to once the ticket has moved. */
+  readonly focusId: string;
+}): {
+  readonly selectOptions: PropertyOption[];
+  readonly busy: boolean;
+  readonly choose: (value: string | null) => void;
+  readonly dialog: ReactElement | null;
+} {
   const { t } = useTranslation();
   const toaster = useToaster();
   const format = useTicketFormat();
@@ -152,9 +159,7 @@ export function TicketStatusField({
       });
       onChanged();
       // The pressed button goes away with the old status: focus lands on the status value (guideline A6).
-      requestAnimationFrame(() =>
-        document.getElementById('ticket-status')?.focus(),
-      );
+      requestAnimationFrame(() => document.getElementById(focusId)?.focus());
       return { ok: true };
     } catch (error: unknown) {
       let message: string;
@@ -204,6 +209,77 @@ export function TicketStatusField({
       icon: <SubstatusIcon status={ticket.status} substatusKey={current.key} />,
     });
 
+  const choose = (value: string | null): void => {
+    const item = substatuses.find((entry) => entry.id === value);
+    if (!item) return;
+    const transition = transitionTo(
+      ticket.available,
+      ticket.status,
+      item.status,
+    );
+    if (!transition?.allowed) return;
+    if (item.needsPausedUntil) setScheduling({ transition, substatus: item });
+    else void fire(transition, { substatusId: item.id }, item);
+  };
+
+  const dialog = scheduling ? (
+    <PauseUntilDialog
+      onCancel={() => setScheduling(null)}
+      onConfirm={async (until, reason) => {
+        const result = await fire(
+          scheduling.transition,
+          {
+            substatusId: scheduling.substatus.id,
+            pausedUntil: until,
+            ...(reason ? { pausedReason: reason } : {}),
+          },
+          scheduling.substatus,
+          true,
+        );
+        if ('ok' in result) setScheduling(null);
+        return result;
+      }}
+    />
+  ) : null;
+
+  return { selectOptions, busy, choose, dialog };
+}
+
+/**
+ * The status row of the ticket's particulars: its sub-status, edited in place among one list of every sub-status, each
+ * with its icon. Those the lifecycle cannot reach now are disabled and say why. Picking one under another status moves
+ * the ticket there, and a sub-status that waits until a time asks for that time first.
+ */
+export function TicketStatusField({
+  ticket,
+  options,
+  optionsError,
+  onRetryOptions,
+  editable,
+  client,
+  onChanged,
+}: {
+  readonly ticket: TicketDetail;
+  readonly options: TicketOptions | undefined;
+  readonly optionsError: boolean;
+  readonly onRetryOptions: () => void;
+  readonly editable: boolean;
+  /** The tickets lifecycle's client; transitions go with the version the page shows (lifecycle.md §5). */
+  readonly client: LifecycleClient;
+  /** The transition went through, or the ticket moved on under it: read it again. */
+  readonly onChanged: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const { selectOptions, busy, choose, dialog } = useTicketStatusChange({
+    ticket,
+    options,
+    client,
+    onChanged,
+    focusId: 'ticket-status',
+  });
+  const current = ticket.substatus;
+
   return (
     <div className='flex flex-col gap-2'>
       <PropertySelect
@@ -235,19 +311,7 @@ export function TicketStatusField({
             ) : null}
           </span>
         )}
-        onChange={(value) => {
-          const item = substatuses.find((entry) => entry.id === value);
-          if (!item) return;
-          const transition = transitionTo(
-            ticket.available,
-            ticket.status,
-            item.status,
-          );
-          if (!transition?.allowed) return;
-          if (item.needsPausedUntil)
-            setScheduling({ transition, substatus: item });
-          else void fire(transition, { substatusId: item.id }, item);
-        }}
+        onChange={choose}
       />
       {optionsError ? (
         <div className='flex flex-wrap items-center gap-2'>
@@ -266,26 +330,97 @@ export function TicketStatusField({
           })}
         </p>
       ) : null}
-      {scheduling ? (
-        <PauseUntilDialog
-          onCancel={() => setScheduling(null)}
-          onConfirm={async (until, reason) => {
-            const result = await fire(
-              scheduling.transition,
-              {
-                substatusId: scheduling.substatus.id,
-                pausedUntil: until,
-                ...(reason ? { pausedReason: reason } : {}),
-              },
-              scheduling.substatus,
-              true,
-            );
-            if ('ok' in result) setScheduling(null);
-            return result;
-          }}
-        />
-      ) : null}
+      {dialog}
     </div>
+  );
+}
+
+/**
+ * The ticket's status as a small button at the top of its page on a phone, where the particulars stand far below the
+ * conversation: its icon and name, and the same list of sub-statuses as the status row, with the same rules.
+ */
+export function TicketStatusButton({
+  ticket,
+  options,
+  editable,
+  client,
+  onChanged,
+}: {
+  readonly ticket: TicketDetail;
+  readonly options: TicketOptions | undefined;
+  readonly editable: boolean;
+  readonly client: LifecycleClient;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const { selectOptions, busy, choose, dialog } = useTicketStatusChange({
+    ticket,
+    options,
+    client,
+    onChanged,
+    focusId: 'ticket-status-button',
+  });
+  const current = ticket.substatus;
+  const name = current
+    ? format.substatusName(current)
+    : t(`tickets.status.${ticket.status}`);
+  return (
+    <>
+      <Select
+        items={selectOptions}
+        value={current?.id ?? null}
+        disabled={!editable || busy || !options}
+        onValueChange={(next: string | null) => {
+          if (next !== null && next !== current?.id) choose(next);
+        }}
+      >
+        <SelectTrigger
+          id='ticket-status-button'
+          size='sm'
+          aria-label={`${t('tickets.fields.status')}: ${name}`}
+          className='h-8 max-w-36 min-w-0 rounded-full px-2.5 disabled:opacity-100'
+        >
+          <SelectValue className='min-w-0'>
+            {() => (
+              <span className='flex min-w-0 items-center gap-1.5'>
+                <SubstatusIcon
+                  status={ticket.status}
+                  substatusKey={current?.key}
+                />
+                <span className='truncate'>{name}</span>
+              </span>
+            )}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent
+          align='end'
+          alignItemWithTrigger={false}
+          className='w-auto max-w-[min(24rem,var(--available-width))]'
+        >
+          {selectOptions.map((item) => (
+            <SelectItem
+              key={item.value}
+              value={item.value}
+              disabled={item.disabled === true && item.value !== current?.id}
+            >
+              <span className='flex min-w-0 items-center gap-2'>
+                <span className='flex shrink-0 text-muted-foreground [&_svg]:size-3.5'>
+                  {item.icon}
+                </span>
+                <span className='truncate'>{item.label}</span>
+                {item.note ? (
+                  <span className='shrink-0 text-xs text-muted-foreground'>
+                    {item.note}
+                  </span>
+                ) : null}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {dialog}
+    </>
   );
 }
 

@@ -3823,6 +3823,11 @@ const enUS = {
       more: 'Load more',
       moreFailed: 'More tickets could not be loaded.',
       changeOwner: 'Owner: {{name}}. Change owner',
+      previous: 'Previous ticket',
+      next: 'Next ticket',
+      stepper: 'Tickets in this list',
+      position: '{{index}} / {{total}}',
+      positionLabel: 'Ticket {{index}} of {{total}} in this list',
     },
     options: {
       failed: 'Options could not be loaded.',

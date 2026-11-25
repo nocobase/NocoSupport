@@ -3581,6 +3581,11 @@ const zhCN: AppResource = {
       more: '加载更多',
       moreFailed: '更多工单没有加载出来。',
       changeOwner: '负责人：{{name}}。修改负责人',
+      previous: '上一张工单',
+      next: '下一张工单',
+      stepper: '列表中的工单',
+      position: '{{index}} / {{total}}',
+      positionLabel: '列表中第 {{index}} 张，共 {{total}} 张',
     },
     options: {
       failed: '选项加载失败。',
