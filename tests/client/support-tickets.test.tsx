@@ -3644,6 +3644,30 @@ describe('ticket page', () => {
     }
   });
 
+  it('puts the number and the actions in a bar across the page from lg up, once', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await render('/tickets/all/t-1');
+      const heading = await screen.findByRole('heading', { level: 1 });
+      const status = await screen.findAllByRole('combobox', {
+        name: new RegExp(`^${enUS.tickets.fields.status}: `, 'u'),
+      });
+      expect(status).toHaveLength(1);
+      // The bar is no part of the header: the number and the status stand outside it.
+      const header = heading.closest('header')!;
+      expect(header).not.toContainElement(status[0]!);
+      expect(within(header).queryByText('#1024')).not.toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('shows the timeline or the side column, one at a time, below lg', async () => {
     await render('/tickets/all/t-1');
     const panes = await screen.findByRole('tablist', {

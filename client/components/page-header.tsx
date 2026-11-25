@@ -1,5 +1,6 @@
-import { type ReactElement, type ReactNode, useSyncExternalStore } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
+import { useMediaQuery } from '#hooks/use-media-query';
 import { cn } from 'cn';
 
 export interface PageHeaderProps {
@@ -77,7 +78,8 @@ export function PageHeader({
   wideDescription = false,
 }: PageHeaderProps): ReactElement {
   // The toolbar is a phone's alone; there it holds the title actions, so they are drawn once, in one place or the other.
-  const phone = usePhone();
+  // Below `md`, the width `useIsMobile` and the sidebar use.
+  const phone = useMediaQuery('(max-width: 767px)');
   const bar = phone && toolbar ? toolbar : null;
   const h1 = (
     <h1
@@ -219,23 +221,5 @@ export function PageHeader({
         </div>
       ) : null}
     </header>
-  );
-}
-
-/** Below `md`, the width `useIsMobile` and the sidebar use; false where the browser cannot say, as in tests. */
-const PHONE_QUERY = '(max-width: 767px)';
-
-function usePhone(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== 'function') return () => undefined;
-      const query = window.matchMedia(PHONE_QUERY);
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    },
-    () =>
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia(PHONE_QUERY).matches,
-    () => false,
   );
 }

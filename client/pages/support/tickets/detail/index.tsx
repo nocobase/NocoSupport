@@ -61,6 +61,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
+import { useMediaQuery } from '#hooks/use-media-query';
 
 import {
   TICKET_APPROVALS_TITLE_ID,
@@ -148,10 +149,22 @@ export default function TicketPage({
   return (
     <RouteChildPage>
       <PageContainer>
-        <div className={queue ? QUEUE_COLUMNS : COLUMNS}>
+        {/* Two rows from lg up: the ticket's bar across the top (`bar` in TicketPageContent), and its columns under it;
+            the list's tickets beside both. Without the bar, as while the ticket loads, the first row is empty. */}
+        <div
+          className={cn(
+            queue ? QUEUE_COLUMNS : COLUMNS,
+            'lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-0',
+          )}
+        >
           {/* Outside the key: another ticket opens beside the same list, which keeps its place and the focus. */}
           {queue ? (
-            <div className={QUEUE}>
+            <div
+              className={cn(
+                QUEUE,
+                'xl:col-start-1 xl:row-span-2 xl:row-start-1',
+              )}
+            >
               <TicketQueue
                 tickets={queue}
                 currentId={ticketId}
@@ -199,6 +212,8 @@ function TicketPageContent({
   // Below lg the timeline and the side column are two tabs rather than one column under the other; the summary shows
   // above the timeline there (`TicketSummaryLine`).
   const [pane, setPane] = useState<'timeline' | 'details'>('timeline');
+  // From lg up, where the side column stands beside the conversation: the bar across both (`bar`).
+  const wide = useMediaQuery('(min-width: 1024px)');
   const [summary, setSummary] = useState<string | null>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
@@ -569,15 +584,79 @@ function TicketPageContent({
     </>
   ) : undefined;
 
+  // The ticket's number, its channel, its company and its SLA: above its title, or from lg up in the bar across the page.
+  const marks = ticket ? (
+    <>
+      <span className='shrink-0 tabular-nums'>
+        {format.number(ticket.number)}
+      </span>
+      {IM_SOURCES.has(ticket.source) ? (
+        <TicketImChannel ticketId={ticket.id} source={ticket.source} />
+      ) : (
+        <TicketChannel
+          source={ticket.source}
+          large
+          // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
+          place={mailRecipients?.data.mailbox?.address}
+        />
+      )}
+      {/* The company after the channel, as a list row has it: the short name, the full one on hover. Only the
+            name gives way to a narrow column, so the SLA after it always shows whole. */}
+      {ticket.company ? (
+        <span
+          className='ml-1 flex min-w-0 items-center gap-1.5'
+          title={ticket.company.name}
+        >
+          <CompanyLogo
+            company={ticket.company}
+            size='sm'
+            className='size-5 [&_svg]:size-3'
+          />
+          <span className='truncate'>
+            {ticket.company.shortName || ticket.company.name}
+          </span>
+        </span>
+      ) : null}
+      {ticket.sla.status !== 'none' ? (
+        <span className='inline-flex shrink-0'>
+          <TicketSlaBadge sla={ticket.sla} done={ticket.status === 'done'} />
+        </span>
+      ) : null}
+    </>
+  ) : undefined;
+  // Back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the list's tickets stand
+  // beside it (from xl up, see QUEUE): the list is already in view.
+  const backButton = (
+    <span className={queue ? 'xl:hidden' : undefined}>
+      <BackButton />
+    </span>
+  );
+  // From lg up a bar runs across the conversation and the side column, as tall as the list's bar beside it: the way back,
+  // the ticket's marks on the left and its actions on the right, so the conversation's column keeps its width for the
+  // title. The title then scrolls with the conversation rather than staying above it.
+  const bar =
+    wide && ticket ? (
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2 border-b bg-background py-1.5 lg:col-span-2 lg:row-start-1 lg:-mr-8 lg:-ml-8 lg:pr-4 lg:pl-8',
+          queue && 'xl:-ml-6 xl:pl-6',
+        )}
+      >
+        {backButton}
+        <div className='flex h-8 min-w-0 items-center gap-2 text-sm text-muted-foreground'>
+          {marks}
+        </div>
+        <div className='ml-auto flex shrink-0 items-center gap-1'>
+          {ticketActions}
+        </div>
+      </div>
+    ) : null;
+
   const header = (
     <PageHeader
       // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
       // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
-      back={
-        <span className={queue ? 'xl:hidden' : undefined}>
-          <BackButton />
-        </span>
-      }
+      back={wide ? undefined : backButton}
       compact
       description={
         ticket && translatedTitle ? (
@@ -603,51 +682,9 @@ function TicketPageContent({
         ) : undefined
       }
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
-      // SLA alone beside them, as the ticket's status and priority are at the top of its side column.
-      overline={
-        ticket ? (
-          <>
-            <span className='shrink-0 tabular-nums'>
-              {format.number(ticket.number)}
-            </span>
-            {IM_SOURCES.has(ticket.source) ? (
-              <TicketImChannel ticketId={ticket.id} source={ticket.source} />
-            ) : (
-              <TicketChannel
-                source={ticket.source}
-                large
-                // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
-                place={mailRecipients?.data.mailbox?.address}
-              />
-            )}
-            {/* The company after the channel, as a list row has it: the short name, the full one on hover. Only the
-                name gives way to a narrow column, so the SLA after it always shows whole. */}
-            {ticket.company ? (
-              <span
-                className='ml-1 flex min-w-0 items-center gap-1.5'
-                title={ticket.company.name}
-              >
-                <CompanyLogo
-                  company={ticket.company}
-                  size='sm'
-                  className='size-5 [&_svg]:size-3'
-                />
-                <span className='truncate'>
-                  {ticket.company.shortName || ticket.company.name}
-                </span>
-              </span>
-            ) : null}
-            {ticket.sla.status !== 'none' ? (
-              <span className='inline-flex shrink-0'>
-                <TicketSlaBadge
-                  sla={ticket.sla}
-                  done={ticket.status === 'done'}
-                />
-              </span>
-            ) : null}
-          </>
-        ) : undefined
-      }
+      // SLA alone beside them, as the ticket's status and priority are at the top of its side column. From lg up they
+      // stand in the bar across the page instead.
+      overline={wide ? undefined : marks}
       title={
         ticket ? (
           // Edited in place, as a task's title is: a double-click, or the pencil after it.
@@ -682,7 +719,7 @@ function TicketPageContent({
       }
       // Beside the title, as on a company's page: the status, showing the customer's words alone, and the ticket's own
       // menu. On a phone they stand in the toolbar instead, after the way through the list.
-      titleActions={ticketActions}
+      titleActions={wide ? undefined : ticketActions}
       toolbar={
         ticket ? (
           <>
@@ -727,7 +764,7 @@ function TicketPageContent({
     // A failed read has the header alone above the error; a ticket that is gone has nothing to head. The padding is what
     // the fixed page's columns take back from the page.
     body = (
-      <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
+      <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:row-start-2 lg:min-h-0 lg:py-8'>
         {notFound ? null : header}
         {failure}
       </div>
@@ -735,7 +772,7 @@ function TicketPageContent({
   } else if (!ticket) {
     body = (
       <>
-        <div className={MIDDLE}>
+        <div className={cn(MIDDLE, 'lg:row-start-2')}>
           <div className={cn(CONVERSATION, edges)}>
             <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
             <div
@@ -749,7 +786,7 @@ function TicketPageContent({
             </div>
           </div>
         </div>
-        <div className={ASIDE}>
+        <div className={cn(ASIDE, 'lg:row-start-2')}>
           <DetailSkeleton />
         </div>
       </>
@@ -758,9 +795,19 @@ function TicketPageContent({
     body = (
       // As a company's page: the header heads the left column, so the side column starts at the top of the page.
       <MailRecipientsContext value={mailRecipients}>
-        <div className={MIDDLE}>
+        {bar}
+        <div className={cn(MIDDLE, 'lg:row-start-2')}>
           <div className={cn(CONVERSATION, edges)}>
-            <div className={cn(CONVERSATION_HEAD, edges)}>{header}</div>
+            {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
+            <div
+              className={cn(
+                CONVERSATION_HEAD,
+                edges,
+                bar && 'lg:static lg:before:hidden',
+              )}
+            >
+              {header}
+            </div>
             {/* Below lg: the timeline, or what the side column holds, one at a time. */}
             <Tabs
               value={pane}
@@ -887,7 +934,13 @@ function TicketPageContent({
           />
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
-        <aside className={cn(ASIDE, pane === 'timeline' && 'max-lg:hidden')}>
+        <aside
+          className={cn(
+            ASIDE,
+            'lg:row-start-2',
+            pane === 'timeline' && 'max-lg:hidden',
+          )}
+        >
           {/* The agents' card reads its own data after the ticket, and would push what is below it down when it
               arrives: the column shows as a skeleton until it has answered, then whole. Its cards are mounted
               meanwhile, so that read is under way. */}
