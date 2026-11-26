@@ -31,6 +31,7 @@ import {
   type SuggestionStatus,
 } from '../../support/agent-runs.js';
 import { myTicketPath } from '../../support/inbox-senders.js';
+import { wordsLanguage } from '../../support/im-auto-replies.js';
 import {
   noticeSafely,
   recordNotices,
@@ -840,8 +841,9 @@ export class SupportAgentService {
 
   /**
    * The language a new ticket's customer reads, to send its acknowledgement in the text kept for it: the one the ticket
-   * knows; else, while translating is on, the one found in what they wrote, by a run on the word of whoever turned the
-   * agents on, carried out at once and briefly, since the mail waits for it. Null, never a failure, when it cannot be
+   * knows; else the one its words are plainly in, told with no model; else, while translating is on, the one found in
+   * what they wrote, by a run on the word of whoever turned the agents on, carried out at once and briefly, since the
+   * mail waits for it. Null, never a failure, when it cannot be
    * had in time: the acknowledgement then goes in the team's language. Nothing is translated.
    */
   async acknowledgementLanguage(ticketId: string): Promise<string | null> {
@@ -853,6 +855,11 @@ export class SupportAgentService {
     if (!ticket) return null;
     const known = str(ticket.customerLanguage) || null;
     if (known) return known;
+    // Told here first, with no model: by its script, or by enough Latin-script words.
+    const local = wordsLanguage(
+      `${str(ticket.title)}\n${str(ticket.description)}`,
+    );
+    if (local) return local;
     const setting = await readSetting(this.root(), 'agent');
     const { values } = setting;
     if (!values.enabled || values.translate === 'off' || !values.model)

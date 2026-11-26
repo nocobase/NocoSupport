@@ -1428,7 +1428,7 @@ const enUS = {
       'What the agent writes for the team and its translations of customers’ messages are in this language.',
     translate: 'Translation',
     translateHint:
-      'A colleague clicks Translate under a customer’s message in another language to have it in the team’s working language; nothing is translated otherwise. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies and acknowledgements are written in.',
+      'A colleague clicks Translate under a customer’s message in another language to have it in the team’s working language; nothing is translated otherwise. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',

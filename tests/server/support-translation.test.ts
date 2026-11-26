@@ -658,7 +658,7 @@ test('with translating off a reply is not translated', async ({ testApp }) => {
   expect(refused.body.error.reason).toBe('AGENT_OFF');
 });
 
-test('a new ticket’s acknowledgement goes in the language its customer reads, found once when the ticket does not know it; nothing is translated', async ({
+test('a new ticket’s acknowledgement goes in the language its customer reads, told locally first and asked of the model only when it cannot be; nothing is translated', async ({
   app,
   testApp,
 }) => {
@@ -680,12 +680,23 @@ test('a new ticket’s acknowledgement goes in the language its customer reads, 
       .orderBy('id')
       .execute();
 
-  // Its language not known yet: found in what the customer wrote, and only that is asked.
+  // Words plainly in one language say it with no model and no run.
   model.requests.length = 0;
+  expect(await service.acknowledgementLanguage(ticketId)).toBe('en-US');
+  expect(
+    await service.acknowledgementLanguage(
+      await newTicket('ログイン', 'ログインできません。'),
+    ),
+  ).toBe('ja-JP');
+  expect(model.requests).toEqual([]);
+  expect(await runs(ticketId)).toEqual([]);
+
+  // Too few words to tell: found in what the customer wrote, and only that is asked.
+  const short = await newTicket('Login', 'Help!');
   model.answer = { text: JSON.stringify({ language: 'en' }) };
-  expect(await service.acknowledgementLanguage(ticketId)).toBe('en');
+  expect(await service.acknowledgementLanguage(short)).toBe('en');
   const asked = JSON.stringify(model.requests[0]?.messages);
-  expect(asked).toContain('the sign-in page keeps spinning');
+  expect(asked).toContain('Help!');
   expect(asked).not.toContain('acknowledgement');
 
   // Once the ticket knows it, that language, without asking.
@@ -697,7 +708,7 @@ test('a new ticket’s acknowledgement goes in the language its customer reads, 
   expect(model.requests).toEqual([]);
 
   // A model that answers nothing gives none, the run saying why.
-  const other = await newTicket('Export', 'The export fails.');
+  const other = await newTicket('Export', 'Fails.');
   model.answer = { text: 'no json' };
   expect(await service.acknowledgementLanguage(other)).toBeNull();
   expect(await runs(other)).toEqual([
