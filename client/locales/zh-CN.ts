@@ -768,10 +768,9 @@ const zhCN: AppResource = {
     removeDescription: 'Agent 会立即停止使用它的页面。',
     limits:
       '只读取公开页面，每个来源最多 500 页。需要登录、或要运行脚本才显示正文的页面读不到。',
-    titleHint: '用来区分不同的来源。',
     urlHint: {
       sitemap:
-        '填网站首页即可，比如 https://docs.nocobase.com/ ，会从它的 robots.txt 找到站点地图，再读出全部页面；也可以直接填站点地图（sitemap.xml）的地址。',
+        '填文档网站首页，比如 https://docs.nocobase.com，会从它的 robots.txt 找到站点地图，再读出全部页面；也可以直接填站点地图（sitemap.xml）的地址。',
       page: '要同步的那一个页面的完整地址，比如 https://docs.nocobase.com/zh-CN/guides/ 。',
     },
     excludePathsHint:
@@ -779,7 +778,7 @@ const zhCN: AppResource = {
     frequencyHint:
       '每小时的第 41 分钟检查一次：每天＝距上次同步满 24 小时后的第一次检查时同步，每周＝满 7 天后，所以具体时间跟着上次同步走。仅手动＝只在点“立即同步”时同步。',
     pathPrefixHint:
-      '只同步网站里这些目录下的页面，填域名后面的路径，多个用逗号隔开。比如填 /zh-CN/guides ，只同步 https://docs.nocobase.com/zh-CN/guides/ 及其下的页面，不包括 /zh-CN/guides-old/ 这类名字相近的目录。留空则同步全部页面。',
+      '只同步网站里这些目录下的页面，填域名后面的路径，多个用逗号隔开。比如填 /zh-CN/guides ，只同步 https://docs.nocobase.com/zh-CN/guides 及其下的页面（https://docs.nocobase.com/zh-CN/guides/xxx）。留空则同步全部页面。',
     never: '尚未同步',
     syncing: '同步中…',
     syncingProgress: '同步中 {{done}} / {{total}}',

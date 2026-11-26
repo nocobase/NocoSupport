@@ -254,9 +254,6 @@ function SourceForm({
               maxLength={255}
               onChange={(event) => set({ title: event.target.value })}
             />
-            <FieldDescription>
-              {t('knowledgeSources.titleHint')}
-            </FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor='source-kind'>
@@ -300,7 +297,7 @@ function SourceForm({
               maxLength={2048}
               placeholder={
                 draft.kind === 'sitemap'
-                  ? 'https://docs.example.com/'
+                  ? 'https://docs.example.com'
                   : 'https://docs.example.com/guide/install'
               }
               onChange={(event) => set({ url: event.target.value })}

@@ -809,10 +809,9 @@ const enUS = {
     removeDescription: 'The agent stops using its pages at once.',
     limits:
       'Public pages only, at most 500 per source. Pages that need a sign-in or only show their text after running scripts cannot be read.',
-    titleHint: 'To tell sources apart.',
     urlHint: {
       sitemap:
-        'The site’s home page is enough, such as https://docs.nocobase.com/ : its sitemap is found through its robots.txt, and every page is read from it. You can also give the sitemap’s own address (sitemap.xml).',
+        'The documentation site’s home page, such as https://docs.nocobase.com: its sitemap is found through its robots.txt, and every page is read from it. You can also give the sitemap’s own address (sitemap.xml).',
       page: 'The full address of the one page to keep, such as https://docs.nocobase.com/zh-CN/guides/ .',
     },
     excludePathsHint:
@@ -820,7 +819,7 @@ const enUS = {
     frequencyHint:
       'Checked every hour at minute 41: Daily syncs at the first check 24 hours after the last sync, Weekly 7 days after, so the time follows the last sync. Manual only syncs when someone clicks Sync now.',
     pathPrefixHint:
-      'Keep only the pages in these folders of the site: the path after the domain, several separated by commas. With /zh-CN/guides, https://docs.nocobase.com/zh-CN/guides/ and the pages below it are kept, not a folder with a similar name such as /zh-CN/guides-old/. Leave it empty for every page.',
+      'Keep only the pages in these folders of the site: the path after the domain, several separated by commas. With /zh-CN/guides, only https://docs.nocobase.com/zh-CN/guides and the pages below it (https://docs.nocobase.com/zh-CN/guides/xxx) are kept. Leave it empty for every page.',
     never: 'Not synced yet',
     syncing: 'Syncing…',
     syncingProgress: 'Syncing {{done}} / {{total}}',

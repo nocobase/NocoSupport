@@ -84,6 +84,10 @@ interface SourcePage {
   readonly error: string | null;
 }
 
+// A row's actions: on hover only their colour changes, with no background, as the header's Add source.
+const QUIET_ACTION =
+  'hover:bg-transparent hover:text-primary dark:hover:bg-transparent';
+
 /** Synced reads as done, some pages missing as a warning, nothing read as wrong; a running sync is `info`. */
 const OUTCOME_TONE = {
   succeeded: 'success',
@@ -274,7 +278,8 @@ export default function KnowledgeSourcesPage(): ReactElement {
             href={row.original.url}
             target='_blank'
             rel='noreferrer'
-            className='text-muted-foreground max-w-80 truncate text-xs hover:text-primary'
+            // Its own words' width: the rest of the line opens the row, as everywhere else on it.
+            className='text-muted-foreground max-w-80 self-start truncate text-xs hover:text-primary'
           >
             {row.original.url}
           </a>
@@ -340,6 +345,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
           <Button
             variant='ghost'
             size='sm'
+            className={QUIET_ACTION}
             onClick={() => setFailures(row.original)}
           >
             <FileTextIcon data-icon='inline-start' />
@@ -350,6 +356,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
               <Button
                 variant='ghost'
                 size='sm'
+                className={QUIET_ACTION}
                 onClick={() => void stop(row.original)}
               >
                 <CircleStopIcon data-icon='inline-start' />
@@ -359,6 +366,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
               <Button
                 variant='ghost'
                 size='sm'
+                className={QUIET_ACTION}
                 onClick={() => void syncNow(row.original)}
               >
                 <RefreshCwIcon data-icon='inline-start' />
@@ -412,8 +420,13 @@ export default function KnowledgeSourcesPage(): ReactElement {
         description={t('knowledgeSources.description')}
         actions={
           can.can ? (
-            // Quiet, as the header's other tools are: the plus and its name in the text's colour, no fill.
-            <Button variant='ghost' onClick={() => void navigate('new')}>
+            // Quiet, as the header's other tools are: the plus and its name in the text's colour, no fill, under the
+            // pointer too, where only its colour changes.
+            <Button
+              variant='ghost'
+              className='hover:bg-transparent hover:text-primary dark:hover:bg-transparent'
+              onClick={() => void navigate('new')}
+            >
               <PlusIcon data-icon='inline-start' />
               {t('knowledgeSources.add')}
             </Button>
