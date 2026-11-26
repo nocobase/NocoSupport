@@ -3740,6 +3740,7 @@ const zhCN: AppResource = {
     translation: {
       label: '译文',
       from: '译自{{language}}',
+      fromInto: '由{{language}}译成{{target}}',
       titleLabel: '译文：{{title}}',
       titleFrom: '译自{{language}}：{{title}}',
       pending: '正在翻译…',
@@ -3747,6 +3748,7 @@ const zhCN: AppResource = {
       hide: '收起译文',
       show: '显示译文',
       translateInto: '翻译成{{language}}',
+      otherLanguage: '翻译成其他语言',
       retry: '重新翻译',
       translateFailed: '没能翻译，请稍后再试',
     },

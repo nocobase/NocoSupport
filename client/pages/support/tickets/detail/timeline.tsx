@@ -309,7 +309,11 @@ export function Timeline({
             ? translationOffer(entry.content)
             : undefined
         }
-        onTranslate={canTranslate ? () => void translate(entry.id) : undefined}
+        onTranslate={
+          canTranslate
+            ? (language) => void translate(entry.id, language)
+            : undefined
+        }
         onEntryEdited={timeline.replaceEntry}
       />
     </li>
@@ -367,7 +371,9 @@ export function Timeline({
                     files={ticket.descriptionFiles}
                     offer={translationOffer(ticket.description)}
                     onTranslate={
-                      canTranslate ? () => void translate(OPENING) : undefined
+                      canTranslate
+                        ? (language) => void translate(OPENING, language)
+                        : undefined
                     }
                   />
                 </>
@@ -437,8 +443,8 @@ function EntryItem({
   readonly translation?: Translation;
   /** The team's language, to offer translating the customer's message into, while it is in another language. */
   readonly offerTranslation?: string;
-  /** Translates the customer's message, for the first time or again, for who may. */
-  readonly onTranslate?: () => void;
+  /** Translates the customer's message, for the first time or again, into the team's language or one chosen, for who may. */
+  readonly onTranslate?: (language?: string) => void;
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();

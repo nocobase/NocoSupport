@@ -3961,6 +3961,7 @@ const enUS = {
     translation: {
       label: 'Translation',
       from: 'Translated from {{language}}',
+      fromInto: 'Translated from {{language}} into {{target}}',
       titleLabel: 'Translation: {{title}}',
       titleFrom: 'Translated from {{language}}: {{title}}',
       pending: 'Translating…',
@@ -3968,6 +3969,7 @@ const enUS = {
       hide: 'Hide translation',
       show: 'Show translation',
       translateInto: 'Translate into {{language}}',
+      otherLanguage: 'Translate into another language',
       retry: 'Translate again',
       translateFailed: 'Could not translate it. Try again later.',
     },

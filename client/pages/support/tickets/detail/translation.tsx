@@ -1,15 +1,28 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { LanguagesIcon, RotateCwIcon, SparklesIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  LanguagesIcon,
+  RotateCwIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import type { AttachedFile } from '../../attachments/types.js';
-import { useLanguageName } from '../../languages.js';
+import { TEAM_LANGUAGES, useLanguageName } from '../../languages.js';
 import type { Translation } from './translation-data.js';
 
 /**
@@ -28,28 +41,33 @@ export function TranslationBlock({
   readonly files?: readonly AttachedFile[];
   /** The language to offer translating it into while it has not been, the team's; given only when it looks written in another. */
   readonly offer?: string;
-  /** Translates it, for the first time or again; without it, for who may not, it is not offered. */
-  readonly onTranslate?: () => void;
+  /** Translates it, for the first time or again, into `language` or the team's; without it, for who may not, it is not offered. */
+  readonly onTranslate?: (language?: string) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   const [open, setOpen] = useState(true);
   if (!translation)
     return offer && onTranslate ? (
-      <Button
-        type='button'
-        variant='link'
-        size='sm'
-        className='h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
-        onClick={onTranslate}
-      >
-        {/* No data-icon: the size's padding for a leading icon would push it in from the text above. */}
-        <LanguagesIcon aria-hidden='true' className='size-3.5' />
-        {t('tickets.translation.translateInto', {
-          language: languageName(offer),
-        })}
-      </Button>
+      <div className='flex w-fit items-center gap-0.5 text-xs text-muted-foreground'>
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className='h-auto gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+          onClick={() => onTranslate()}
+        >
+          {/* No data-icon: the size's padding for a leading icon would push it in from the text above. */}
+          <LanguagesIcon aria-hidden='true' className='size-3.5' />
+          {t('tickets.translation.translateInto', {
+            language: languageName(offer),
+          })}
+        </Button>
+        <OtherLanguages except={offer} onChoose={onTranslate} />
+      </div>
     ) : null;
+  // What it was translated into, and so what translating it again keeps to.
+  const target = translation.targetLanguage ?? offer;
   const pending = translation.state === 'pending';
   // A quiet link, as folding it away is.
   const quiet =
@@ -75,7 +93,7 @@ export function TranslationBlock({
             variant='outline'
             size='xs'
             className='h-6 gap-1 text-xs'
-            onClick={onTranslate}
+            onClick={() => onTranslate(target)}
           >
             <RotateCwIcon data-icon='inline-start' className='size-3' />
             {t('tickets.translation.retry')}
@@ -85,10 +103,17 @@ export function TranslationBlock({
     );
   // The title's translation is under the ticket's title, not here: the message shows only what was written.
   if (!translation.text) return null;
+  // Into another language than the team's, it says which, as the team's is the one assumed.
+  const into = target && offer && target !== offer ? target : null;
   const from = translation.language
-    ? t('tickets.translation.from', {
-        language: languageName(translation.language),
-      })
+    ? into
+      ? t('tickets.translation.fromInto', {
+          language: languageName(translation.language),
+          target: languageName(into),
+        })
+      : t('tickets.translation.from', {
+          language: languageName(translation.language),
+        })
     : t('tickets.translation.label');
   return (
     // Set off from the original by a dashed rule and some air, the original's own text above it untouched.
@@ -116,10 +141,13 @@ export function TranslationBlock({
               variant='link'
               size='sm'
               className={quiet}
-              onClick={onTranslate}
+              onClick={() => onTranslate(target)}
             >
               {t('tickets.translation.retry')}
             </Button>
+            {target ? (
+              <OtherLanguages except={target} onChoose={onTranslate} />
+            ) : null}
           </>
         ) : null}
         <Button
@@ -142,6 +170,55 @@ export function TranslationBlock({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The other languages a piece can be translated into, in a menu behind a quiet chevron beside the way to translate it:
+ * the twelve a team can work in, all but the one it is or would be in.
+ */
+function OtherLanguages({
+  except,
+  onChoose,
+}: {
+  readonly except: string;
+  readonly onChoose: (language: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            aria-label={t('tickets.translation.otherLanguage')}
+            className='size-4 text-muted-foreground hover:text-foreground'
+          />
+        }
+      >
+        <ChevronDownIcon className='size-3.5' />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='start' className='w-auto min-w-36'>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {t('tickets.translation.otherLanguage')}
+          </DropdownMenuLabel>
+          {TEAM_LANGUAGES.filter((language) => language !== except).map(
+            (language) => (
+              <DropdownMenuItem
+                key={language}
+                onClick={() => onChoose(language)}
+              >
+                {languageName(language)}
+              </DropdownMenuItem>
+            ),
+          )}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

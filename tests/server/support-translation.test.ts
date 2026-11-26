@@ -332,6 +332,7 @@ test('nothing is translated until a colleague asks; what a customer writes in an
   expect(ready.body.data).toEqual([
     {
       sourceKey: 'ticket',
+      targetLanguage: 'zh-CN',
       runId: expect.any(String),
       trigger: 'person',
       authorizedBy: { id: agent.user.id, name: agent.user.name },
@@ -472,7 +473,7 @@ test('a message repeating the description, as a mail’s ticket has, takes its t
   ]);
 });
 
-test('a colleague has a message translated again, its earlier translation standing meanwhile', async ({
+test('a colleague has a message translated again, its earlier translation standing meanwhile, and into another language when they choose one', async ({
   app,
   testApp,
   request,
@@ -528,6 +529,36 @@ test('a colleague has a message translated again, its earlier translation standi
       (await list()).map((item) => [item.sourceKey, item.state, item.text]),
     )
     .toEqual([[entryId, 'ready', '页面一直在加载。']]);
+
+  // Into another language than the team's, when the colleague chooses one: the model is told it, and the page then
+  // shows that translation, saying which language it is in.
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: null,
+    text: 'La página sigue cargando.',
+  });
+  expect((await send(agent, 'POST', `${path}?language=es-ES`)).status).toBe(
+    200,
+  );
+  await settled(agent, ticketId);
+  await expect.poll(() => model.requests.length).toBe(3);
+  expect(
+    JSON.stringify(model.requests[2]?.messages ?? model.requests[2]),
+  ).toContain('es-ES');
+  await expect
+    .poll(async () =>
+      (await list()).map((item) => [
+        item.sourceKey,
+        item.state,
+        item.targetLanguage,
+        item.text,
+      ]),
+    )
+    .toEqual([[entryId, 'ready', 'es-ES', 'La página sigue cargando.']]);
+  expect(
+    (await send(agent, 'POST', `${path}?language=not%20a%20tag`)).status,
+  ).toBe(400);
 
   await turn({ translate: 'off' });
   const off = await send(agent, 'POST', path);

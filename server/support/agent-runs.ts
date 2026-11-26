@@ -96,6 +96,8 @@ async function insertRun(
     readonly settingVersion: number;
     readonly authorizedById: string | null;
     readonly sourceEntryId?: string | null;
+    /** For a translation, the language asked for; null for the team's. */
+    readonly targetLanguage?: string | null;
     readonly trigger: AgentTrigger;
     readonly now: Date;
     /** When it may first be taken up, for a run that should follow another queued at the same moment. */
@@ -125,6 +127,7 @@ async function insertRun(
       settingVersion: values.settingVersion,
       authorizedById: values.authorizedById,
       sourceEntryId: values.sourceEntryId ?? null,
+      targetLanguage: values.targetLanguage ?? null,
       attempts: 0,
       nextAttemptAt: values.notBefore ?? values.now,
       createdAt: values.now,
@@ -347,7 +350,8 @@ export async function queueInvestigationAgain(
  * Queues the translation of what a customer wrote, a ticket's opening (`entryId` null) or one of their messages, at a
  * colleague's asking: nothing is translated by itself, since most of what comes in needs none and each costs a model
  * call. Whether it needs translating is the run's to find, as the language is. Asking again (one that failed or reads
- * poorly) queues it as the first did, unless one is already on its way. False when translating is off.
+ * poorly) queues it as the first did, unless one is already on its way; into the team's working language unless the
+ * colleague chose another. False when translating is off.
  */
 export async function queueTranslation(
   connection: DatabaseConnection,
@@ -355,6 +359,8 @@ export async function queueTranslation(
   entryId: string | null,
   now: Date,
   personId: string,
+  /** The language to translate into, when a colleague chose one other than the team's. */
+  targetLanguage: string | null = null,
 ): Promise<boolean> {
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.translate === 'off')
@@ -376,6 +382,10 @@ export async function queueTranslation(
     settingVersion: setting.version,
     authorizedById: personId,
     sourceEntryId: entryId,
+    targetLanguage:
+      targetLanguage && targetLanguage !== setting.values.workingLanguage
+        ? targetLanguage
+        : null,
     now,
   });
   return true;

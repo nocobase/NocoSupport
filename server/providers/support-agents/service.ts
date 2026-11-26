@@ -1028,6 +1028,8 @@ export class SupportAgentService {
     )
       return null;
     if (run.capability === 'translate') {
+      // Into the language the colleague chose, else the team's.
+      const target = str(run.targetLanguage) || team;
       const entryId = str(run.sourceEntryId) || null;
       const skill = await skillOf('message-translation');
       const subject = await translationSubject(this.root(), ticketId, entryId);
@@ -1045,7 +1047,7 @@ export class SupportAgentService {
         result: ReturnType<typeof parseTranslation>,
       ) => {
         await this.finish(id, 'succeeded', null, result, tx);
-        await writeTranslation(tx, { id }, subject, team, result, new Date());
+        await writeTranslation(tx, { id }, subject, target, result, new Date());
       };
       // The description again, as a mail's ticket has it: its translation stands. Not when this message was translated
       // before: a colleague asked for it again, and gets a translation of its own.
@@ -1054,11 +1056,11 @@ export class SupportAgentService {
         .select('id')
         .where('ticketId', '=', ticketId)
         .where('sourceKey', '=', subject.sourceKey)
-        .where('targetLanguage', '=', team)
+        .where('targetLanguage', '=', target)
         .executeTakeFirst();
       const repeated = before
         ? null
-        : await repeatedTranslation(this.root(), subject, team);
+        : await repeatedTranslation(this.root(), subject, target);
       if (repeated)
         return {
           prompt: '',
@@ -1081,10 +1083,11 @@ export class SupportAgentService {
             }),
         };
       return {
-        ...translationRequest(skill.text, subject, team),
+        ...translationRequest(skill.text, subject, target),
         skillVersion: skill.version,
         sourceEntryId: entryId,
-        finish: (tx, text) => finish(tx, parseTranslation(text, subject, team)),
+        finish: (tx, text) =>
+          finish(tx, parseTranslation(text, subject, target)),
       };
     }
     if (run.capability === 'nextStep') {

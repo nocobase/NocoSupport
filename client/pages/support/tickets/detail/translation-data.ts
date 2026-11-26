@@ -12,6 +12,8 @@ const POLL_MS = 4000;
 export interface Translation {
   readonly sourceKey: string;
   readonly state: 'pending' | 'ready' | 'failed';
+  /** The language it is translated into: the team's unless the colleague who asked chose another. */
+  readonly targetLanguage?: string;
   /** The language the customer wrote their own words in; null for none. */
   readonly language: string | null;
   readonly title: string | null;
@@ -47,8 +49,8 @@ export function useTicketTranslationState(
   readonly items: ReadonlyMap<string, Translation>;
   /** Null until the first read. */
   readonly meta: TranslationMeta | null;
-  /** Translates the piece; an earlier translation shows meanwhile. */
-  readonly translate: (sourceKey: string) => Promise<void>;
+  /** Translates the piece, into `language` when one is chosen, else the team's; an earlier translation shows meanwhile. */
+  readonly translate: (sourceKey: string, language?: string) => Promise<void>;
 } {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -94,7 +96,7 @@ export function useTicketTranslationState(
   }, [pending, state.items]);
 
   const translate = useCallback(
-    async (sourceKey: string) => {
+    async (sourceKey: string, language?: string) => {
       // On its way at once, the earlier translation kept: the poll above then reads it until it is done.
       setState((current) => {
         const items = new Map(current.items);
@@ -113,6 +115,7 @@ export function useTicketTranslationState(
         await api.request({
           path: `tickets/${encodeURIComponent(ticketId)}/translations/${encodeURIComponent(sourceKey)}`,
           method: 'POST',
+          ...(language ? { query: { language } } : {}),
         });
       } catch (error: unknown) {
         toaster.show({

@@ -1255,14 +1255,15 @@ describe('ticket page', () => {
         customerLanguageSource: 'detected',
       },
     });
-    const translate = vi.fn(() => {
-      asked = true;
+    const translate = vi.fn((language?: unknown) => {
+      // Asked in another language, the page reads nothing on its way, so the offer comes back.
+      asked = language === undefined;
       return { data: { sourceKey: 'e-9', state: 'pending' } };
     });
     const answer = api.getMockImplementation();
     api.mockImplementation((call: ApiCall) =>
       call.method === 'POST' && call.path === 'tickets/t-1/translations/e-9'
-        ? translate()
+        ? translate(call.query?.language)
         : answer?.(call),
     );
     const said = (id: string, content: string) => ({
@@ -1294,15 +1295,30 @@ describe('ticket page', () => {
       .getByText('The page still does not open after the update.')
       .closest('article')!;
     // It says what it would be translated into: the team's language.
-    const offered = await within(english).findByRole('button', {
+    await within(english).findByRole('button', {
       name: /^Translate into .*Chinese/,
     });
     // Written in the team's language: nothing to ask for.
     expect(
       within(chinese).queryByRole('button', { name: /^Translate into/ }),
     ).toBeNull();
-    await userEvent.click(offered);
-    expect(translate).toHaveBeenCalledTimes(1);
+    // Another language than the team's, chosen from the menu beside it.
+    await userEvent.click(
+      within(english).getByRole('button', {
+        name: enUS.tickets.translation.otherLanguage,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Spanish/ }),
+    );
+    expect(translate).toHaveBeenLastCalledWith('es-ES');
+    await userEvent.click(
+      await within(english).findByRole('button', {
+        name: /^Translate into .*Chinese/,
+      }),
+    );
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(translate).toHaveBeenLastCalledWith(undefined);
     expect(
       await within(english).findByText(enUS.tickets.translation.pending),
     ).toBeInTheDocument();

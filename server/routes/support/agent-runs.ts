@@ -2599,7 +2599,7 @@ export function agentRunRoutes(
       summary: 'What the customer wrote on a ticket, translated',
       operationId: 'listTicketTranslations',
       description:
-        'What a colleague had translated of the ticket’s opening (`sourceKey` `ticket`) and of its customer messages, in the team’s working language, with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
+        'What a colleague had translated of the ticket’s opening (`sourceKey` `ticket`) and of its customer messages, each in the language last asked for (the team’s working language unless they chose another), with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
       responses: {
         '200': listResponse(
           z.object({
@@ -2610,6 +2610,10 @@ export function agentRunRoutes(
               .object({ id: z.string(), name: z.string() })
               .nullable(),
             state: z.enum(['pending', 'ready', 'failed']),
+            targetLanguage: z.string().meta({
+              description:
+                'The language it is translated into: the team’s working language unless the colleague who asked chose another.',
+            }),
             language: z.string().nullable(),
             title: z.string().nullable(),
             text: z.string().nullable(),
@@ -2643,11 +2647,12 @@ export function agentRunRoutes(
       const { values } = await readSetting(root(), 'agent');
       const team = values.workingLanguage;
       const [rows, runs] = await Promise.all([
+        // Every language a piece was translated into; the latest of each is the one shown.
         root()
           .query.selectFrom('supportTranslations')
           .selectAll()
           .where('ticketId', '=', ticketId)
-          .where('targetLanguage', '=', team)
+          .orderBy('id')
           .execute(),
         root()
           .query.selectFrom('supportAgentRuns')
@@ -2655,6 +2660,7 @@ export function agentRunRoutes(
           .select([
             'supportAgentRuns.id as id',
             'sourceEntryId',
+            'targetLanguage',
             'status',
             'trigger',
             'authorizedById',
@@ -2665,29 +2671,37 @@ export function agentRunRoutes(
           .orderBy('supportAgentRuns.id')
           .execute(),
       ]);
-      // The latest run of each piece says whether one is on its way or the last one failed.
-      const latest = new Map<string, string>();
+      // The latest run of each piece says whether one is on its way or the last one failed, and into which language.
+      const latest = new Map<string, { status: string; target: string }>();
       for (const run of runs)
-        latest.set(str(run.sourceEntryId) || 'ticket', str(run.status));
+        latest.set(str(run.sourceEntryId) || 'ticket', {
+          status: str(run.status),
+          target: str(run.targetLanguage) || team,
+        });
       const items = new Map<
         string,
         {
           sourceKey: string;
           state: 'pending' | 'ready' | 'failed';
+          targetLanguage: string;
           language: string | null;
           title: string | null;
           text: string | null;
         }
       >();
-      for (const row of rows)
+      const shown = new Map<string, (typeof rows)[number]>();
+      for (const row of rows) {
+        shown.set(str(row.sourceKey), row);
         items.set(str(row.sourceKey), {
           sourceKey: str(row.sourceKey),
           state: 'ready',
+          targetLanguage: str(row.targetLanguage),
           language: str(row.language) || null,
           title: str(row.title) || null,
           text: str(row.text) || null,
         });
-      for (const [sourceKey, status] of latest) {
+      }
+      for (const [sourceKey, { status, target }] of latest) {
         const state =
           status === 'queued' || status === 'running'
             ? 'pending'
@@ -2698,6 +2712,7 @@ export function agentRunRoutes(
           items.set(sourceKey, {
             ...(items.get(sourceKey) ?? {
               sourceKey,
+              targetLanguage: target,
               language: null,
               title: null,
               text: null,
@@ -2738,7 +2753,7 @@ export function agentRunRoutes(
       }
       return c.json({
         data: [...items.values()].map((item) => {
-          const saved = rows.find((row) => row.sourceKey === item.sourceKey);
+          const saved = shown.get(item.sourceKey);
           const run = saved?.runId
             ? runs.find((run) => run.id === saved.runId)
             : [...runs]
@@ -3345,7 +3360,7 @@ export function agentRunRoutes(
       summary: 'Translate what the customer wrote',
       operationId: 'translateTicketMessage',
       description:
-        'Queues the translation of the ticket’s opening (`sourceKey` `ticket`) or of one customer message (its entry id) into the team’s working language: nothing is translated until a colleague asks. Asking again, as when it failed or reads poorly, translates it once more, the earlier translation standing while it is on its way. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
+        'Queues the translation of the ticket’s opening (`sourceKey` `ticket`) or of one customer message (its entry id) into `language`, the team’s working language when it is left out: nothing is translated until a colleague asks. Asking again, as when it failed or reads poorly, translates it once more, the earlier translation standing while it is on its way. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
       responses: {
         '200': dataResponse(
           z.object({
@@ -3370,8 +3385,23 @@ export function agentRunRoutes(
         sourceKey: z.union([z.literal('ticket'), Id]),
       }),
     ),
+    // In the query, so asking with no body at all, as for the team's language, stays as it was.
+    apiValidator(
+      'query',
+      z.object({
+        language: z
+          .string()
+          .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u)
+          .optional()
+          .meta({
+            description:
+              'A BCP 47 tag to translate into; the team’s working language when left out.',
+          }),
+      }),
+    ),
     async (c) => {
       const { ticketId, sourceKey } = c.req.valid('param');
+      const { language } = c.req.valid('query');
       await viewable(c, ticketId);
       if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
         throw handleDenied();
@@ -3392,7 +3422,14 @@ export function agentRunRoutes(
           });
       }
       const queued = await database.transaction((tx) =>
-        queueTranslation(tx, ticketId, entryId, new Date(), userIdOf(c)),
+        queueTranslation(
+          tx,
+          ticketId,
+          entryId,
+          new Date(),
+          userIdOf(c),
+          language ?? null,
+        ),
       );
       if (!queued)
         throw new ApiError({
