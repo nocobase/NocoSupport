@@ -1459,6 +1459,58 @@ describe('ticket page', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
+  it('offers translating a reply a colleague wrote themselves, but not one translated before sending, whose original shows', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const reply = (id: string, content: string, original?: object) => ({
+      id,
+      ticketId: 't-1',
+      at: '2026-10-29T09:40:00.000Z',
+      type: 'reply',
+      actorType: 'person',
+      actorId: 'u-2',
+      actor: { id: 'u-2', name: 'Wang Siqi' },
+      content,
+      action: null,
+      changes: null,
+      customerVisible: true,
+      ...(original ? { original } : {}),
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        reply('e-own', 'Are both sites served over HTTPS?'),
+        reply('e-sent', 'Please send the logs.', {
+          content: '请把日志发过来。',
+          language: 'zh-CN',
+        }),
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const own = (
+      await screen.findByText('Are both sites served over HTTPS?')
+    ).closest('article')!;
+    expect(
+      await within(own).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+    const sent = screen.getByText('Please send the logs.').closest('article')!;
+    expect(
+      within(sent).queryByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('offers translating a message beside its More button, into the viewer’s interface language where it is in another', async () => {
     const asked = vi.fn((_path: string, _language?: string) => ({
       data: { state: 'pending' },

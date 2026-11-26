@@ -465,12 +465,13 @@ function EntryItem({
 }): ReactElement {
   const { t } = useTranslation();
   const ticketMail = useTicketMail();
-  // A reply an agent sent, or a person sent as an agent drafted it: in the customer's language, for a colleague to read
-  // in theirs.
-  const agentWrote =
-    entry.type === 'reply' && (entry.actorType === 'agent' || entry.viaAgent);
+  // A reply in the customer's language, for a colleague to read in theirs: one an agent sent, or a person sent as an
+  // agent drafted it or wrote it themselves. One translated before sending shows what the colleague wrote instead.
+  const translatableReply =
+    entry.type === 'reply' &&
+    (entry.actorType === 'agent' || entry.viaAgent || !entry.original);
   const agentWords = useAgentWordsTranslation(
-    agentWrote ? (entry.content ?? '') : '',
+    translatableReply ? (entry.content ?? '') : '',
   );
   // How this reply's mail went, when it went by mail.
   const delivery = ticketMail?.byEntry.get(entry.id);
