@@ -55,9 +55,10 @@ export const PINNED_PAGE = 'max-lg:flex max-lg:min-h-full max-lg:flex-col';
 export const PINNED_COLUMNS =
   'max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:items-stretch';
 export const PINNED_GROW = 'max-lg:flex-1';
-// `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
+// `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation. Its scrollbar's
+// room is kept whether or not it overflows, as the side column's is (`ASIDE`).
 export const CONVERSATION =
-  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto';
+  'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto lg:[scrollbar-gutter:stable]';
 // The title stays at the column's head while the conversation scrolls under it, through the same glass as the composer
 // at its foot. The conversation's top padding is here, not on the column: a sticky element stops short of its scroller's.
 // The glass is even over the whole head, however many lines it holds (a two-line title, its translation under it), and
@@ -75,6 +76,8 @@ export const CONVERSATION_HEAD = cn(
 export const MIDDLE_EDGES = 'lg:-mr-6 lg:-ml-8 lg:pr-6 lg:pl-8';
 export const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
 // The side column of a ticket, a task or an approval: its cards close together, as every side column's are (styles.css),
-// and as little padding at its ends.
+// and as little padding at its ends. Like the conversation it keeps its scrollbar's room always: the bar is drawn only
+// while scrolling, but its room taken only once the column overflows narrowed everything in it when something
+// unfolded (a translation, a long note).
 export const ASIDE =
-  'flex min-w-0 flex-col gap-4 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)]';
+  'flex min-w-0 flex-col gap-4 lg:-mr-8 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable] lg:border-l lg:bg-card lg:px-4 lg:py-4 lg:[--side-gutter:calc(var(--spacing)*4)]';
