@@ -28,9 +28,60 @@ const Article = z.object({
   id: z.string(),
   title: z.string(),
   summary: z.string(),
-  folder: z.string().nullable(),
+  folder: z.string().nullable().meta({ description: 'The folder it is in.' }),
+  kind: z.enum(['article', 'file']).meta({
+    description:
+      'An article, or an uploaded file shown by the text read out of it.',
+  }),
+  filename: z
+    .string()
+    .nullable()
+    .meta({ description: 'An uploaded file’s name; null for an article.' }),
   updatedAt: z.string(),
 });
+const ListedArticle = Article.extend({
+  folderPath: z.array(z.string()).meta({
+    description:
+      'The folders it is in, from the top; empty for an article in none.',
+  }),
+  excerpt: z.string().optional().meta({
+    description:
+      'With `q`: a line of its text around the searched words, as plain text.',
+  }),
+});
+
+const EXCERPT = 140;
+
+/**
+ * A line of a matched section around the first of the searched words, as plain text: the Markdown's marks dropped and
+ * its lines run together and addresses left out, cut at about `EXCERPT` characters, `…` where it was cut.
+ */
+export function excerptOf(text: string, query: string): string {
+  const plain = text
+    .replace(/```[\s\S]*?```/gu, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/gu, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gmu, '')
+    .replace(/[*`~]/gu, '')
+    .replace(/\|/gu, ' ')
+    // An address left bare, and the end of a link the section began in the middle of.
+    .replace(/https?:\/\/\S+/gu, ' ')
+    .replace(/^\s*[^\s(]*\)/u, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  if (plain.length <= EXCERPT) return plain;
+  const lower = plain.toLowerCase();
+  const hits = query
+    .toLowerCase()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((term) => lower.indexOf(term))
+    .filter((at) => at >= 0);
+  const first = hits.length ? Math.min(...hits) : 0;
+  const start = Math.max(0, Math.min(first - 12, plain.length - EXCERPT));
+  const end = Math.min(plain.length, start + EXCERPT);
+  return `${start > 0 ? '…' : ''}${plain.slice(start, end).trim()}${end < plain.length ? '…' : ''}`;
+}
 
 const closed = () =>
   new ApiError({
@@ -39,6 +90,17 @@ const closed = () =>
     domain: SUPPORT_DOMAIN,
     message: 'The help center is not open.',
   });
+
+/**
+ * What the help center shows: articles, and uploaded files once their text is read out of them, which is what the
+ * knowledge search, and so the automatic reply, answers from; a file is shown by that text, never handed out itself.
+ */
+const shown = (doc: {
+  readonly kind: string;
+  readonly file: { readonly parseStatus: string | null } | null;
+}): boolean =>
+  doc.kind === 'article' ||
+  (doc.kind === 'file' && doc.file?.parseStatus === 'ready');
 
 const notFound = () =>
   new ApiError({
@@ -67,7 +129,7 @@ export function helpCenterRoutes(
       description:
         'Public. With `q`, the articles matching it, best first. Answers `HELP_CENTER_CLOSED` while it is not open.',
       responses: {
-        '200': dataResponse(z.array(Article)),
+        '200': dataResponse(z.array(ListedArticle)),
         ...apiErrorResponses,
       },
     }),
@@ -81,13 +143,40 @@ export function helpCenterRoutes(
       const docs = knowledge().docs;
       const tree = await docs.tree(HELP_CENTER_READER, HELP_SPACE);
       const all = tree.spaces.flatMap((space) => space.docs);
-      const titles = new Map(all.map((doc) => [doc.id, doc.title]));
-      const articles = all.filter((doc) => doc.kind === 'article');
+      const byParent = new Map<string | null, (typeof all)[number][]>();
+      for (const doc of all)
+        byParent.set(doc.parentId, [
+          ...(byParent.get(doc.parentId) ?? []),
+          doc,
+        ]);
+      // In the order the knowledge base's tree has them, folders and articles side by side by their place
+      // (`sortOrder`), each article naming the folders it is in from the top (`folderPath`).
+      const folders = new Map<string, readonly string[]>();
+      const ordered: (typeof all)[number][] = [];
+      const walk = (parentId: string | null, path: readonly string[]): void => {
+        const children = [...(byParent.get(parentId) ?? [])].sort(
+          (a, b) => a.sortOrder - b.sortOrder,
+        );
+        for (const doc of children)
+          if (shown(doc)) ordered.push(doc);
+          else if (doc.kind === 'folder') {
+            const named = [...path, doc.title];
+            folders.set(doc.id, named);
+            walk(doc.id, named);
+          }
+      };
+      walk(null, []);
+      const articles = ordered;
       const view = (doc: (typeof articles)[number]) => ({
         id: doc.id,
         title: doc.title,
         summary: doc.summary,
-        folder: doc.parentId ? (titles.get(doc.parentId) ?? null) : null,
+        folder: doc.parentId
+          ? (folders.get(doc.parentId)?.at(-1) ?? null)
+          : null,
+        folderPath: doc.parentId ? (folders.get(doc.parentId) ?? []) : [],
+        kind: doc.kind === 'file' ? ('file' as const) : ('article' as const),
+        filename: doc.kind === 'file' ? (doc.file?.filename ?? null) : null,
         updatedAt: doc.updatedAt,
       });
       if (!q) return c.json({ data: articles.map(view) });
@@ -95,11 +184,16 @@ export function helpCenterRoutes(
         limit: MOST_RESULTS,
       });
       const byId = new Map(articles.map((doc) => [doc.id, doc]));
-      const found = [...new Set(hits.map((hit) => hit.docId))].flatMap((id) => {
+      // Each article once, at its best hit, with that hit's section as its excerpt.
+      const best = new Map<string, string>();
+      for (const hit of hits)
+        if (byId.has(hit.docId) && !best.has(hit.docId))
+          best.set(hit.docId, hit.excerpt);
+      const found = [...best].flatMap(([id, excerpt]) => {
         const doc = byId.get(id);
-        return doc ? [doc] : [];
+        return doc ? [{ ...view(doc), excerpt: excerptOf(excerpt, q) }] : [];
       });
-      return c.json({ data: found.map(view) });
+      return c.json({ data: found });
     },
   );
 
@@ -109,7 +203,8 @@ export function helpCenterRoutes(
       tags,
       summary: 'Read a help center article',
       operationId: 'getPublicHelpArticle',
-      description: 'Public. Only articles of the help space exist here.',
+      description:
+        'Public. Only articles of the help space, and its files whose text was read, exist here; a file’s `content` is that text.',
       responses: {
         '200': dataResponse(Article.extend({ content: z.string() })),
         ...apiErrorResponses,
@@ -126,7 +221,13 @@ export function helpCenterRoutes(
       const doc = await knowledge()
         .docs.get(HELP_CENTER_READER, articleId)
         .catch(() => null);
-      if (doc?.kind !== 'article' || doc.scope !== HELP_SPACE.scope)
+      // An archived one is out of the knowledge base's tree and search, and so out of the help center too.
+      if (
+        !doc ||
+        !shown(doc) ||
+        doc.archivedAt ||
+        doc.scope !== HELP_SPACE.scope
+      )
         throw notFound();
       return c.json({
         data: {
@@ -134,6 +235,8 @@ export function helpCenterRoutes(
           title: doc.title,
           summary: doc.summary,
           folder: doc.breadcrumbs.at(-1)?.title ?? null,
+          kind: doc.kind === 'file' ? ('file' as const) : ('article' as const),
+          filename: doc.kind === 'file' ? (doc.file?.filename ?? null) : null,
           updatedAt: doc.updatedAt,
           content: doc.content,
         },

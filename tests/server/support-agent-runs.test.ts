@@ -1462,6 +1462,102 @@ test('colleagues read both spaces and supervisors write them; customers and stra
   ).toBe(404);
 });
 
+test('the help center lists its articles as the knowledge base orders them, each naming the folders it is in', async ({
+  testApp,
+  request,
+}) => {
+  const { lead } = await world(testApp);
+  const create = async (body: Body) =>
+    (
+      await send(lead, 'POST', '/knowledge/docs', {
+        scope: 'help',
+        scopeId: '',
+        ...body,
+      })
+    ).body.data as Body;
+  const first = await create({ title: `顶层文章${worlds}`, content: 'x' });
+  const folder = await create({ kind: 'folder', title: `目录${worlds}` });
+  const inner = await create({
+    kind: 'folder',
+    title: '子目录',
+    parentId: folder.id,
+  });
+  const deep = await create({
+    title: `子目录文章${worlds}`,
+    content: 'x',
+    parentId: inner.id,
+  });
+  const own = await create({
+    title: `目录文章${worlds}`,
+    content: 'x',
+    parentId: folder.id,
+  });
+
+  const listed = ((await (await request('/publicHelp')).json()) as Body)
+    .data as Body[];
+  const mine = listed.filter((row) =>
+    [first.id, deep.id, own.id].includes(row.id),
+  );
+  // The tree's own order: the article at the top, then the folder, whose folder came before its article.
+  expect(mine.map((row) => row.id)).toEqual([first.id, deep.id, own.id]);
+  expect(mine.map((row) => row.folderPath)).toEqual([
+    [],
+    [`目录${worlds}`, '子目录'],
+    [`目录${worlds}`],
+  ]);
+  expect(mine[1].folder).toBe('子目录');
+});
+
+test('the help center shows an uploaded file by the text read out of it, once read', async ({
+  testApp,
+  request,
+}) => {
+  const { lead } = await world(testApp);
+  const form = new FormData();
+  form.append('scope', 'help');
+  form.append('scopeId', '');
+  form.append(
+    'file',
+    new File([`# 上传的说明${worlds}\n\n每天凌晨备份。`], `faq${worlds}.md`, {
+      type: 'text/markdown',
+    }),
+  );
+  const uploaded = await lead.fetch('/knowledge/docs/upload', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    body: form,
+  });
+  expect(uploaded.status).toBe(200);
+  const file = ((await uploaded.json()) as Body).data as Body;
+  // Its text is read after the upload answers.
+  for (let tries = 0; tries < 50; tries += 1) {
+    const doc = await send(lead, 'GET', `/knowledge/docs/${file.id}`);
+    if (doc.body.data.file?.parseStatus !== 'parsing') break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  const listed = ((await (await request('/publicHelp')).json()) as Body)
+    .data as Body[];
+  const row = listed.find((item) => item.id === file.id);
+  expect(row).toMatchObject({ kind: 'file', filename: `faq${worlds}.md` });
+  const read = (await (await request(`/publicHelp/${file.id}`)).json()) as Body;
+  expect(read.data.kind).toBe('file');
+  expect(read.data.content).toContain('每天凌晨备份。');
+
+  // Archived, it is out of the help center, opened by its address too.
+  const archived = await send(
+    lead,
+    'POST',
+    `/knowledge/docs/${file.id}/archive`,
+    {},
+  );
+  expect(archived.status).toBe(200);
+  expect((await request(`/publicHelp/${file.id}`)).status).toBe(404);
+});
+
 test('the help center is open by default with only what is public, and says nothing once closed', async ({
   testApp,
   request,

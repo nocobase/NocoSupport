@@ -781,11 +781,17 @@ const enUS = {
     back: 'Back',
     notFound: 'This article could not be found.',
     heading: 'How can we help?',
-    subheading:
-      'Search the help articles, or browse the common questions below.',
+    subheading: 'Search the help articles, or browse the contents below.',
     found_one: '{{count}} article found',
     found_other: '{{count}} articles found',
-    allArticles: 'All articles',
+    navLabel: 'Contents',
+    backToResults: 'Back to results',
+    clearSearch: 'Clear search',
+    openNav: 'Open contents',
+    previous: 'Previous',
+    next: 'Next',
+    subheadingWide:
+      'Search the help articles, or browse the contents on the left.',
   },
   knowledgeSources: {
     title: 'External documents',
