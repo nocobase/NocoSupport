@@ -6,8 +6,8 @@ import systemEnUS from './system/en-US.js';
 
 const enUS = {
   languageNames: {
-    simplifiedChinese: 'Simplified Chinese',
-    traditionalChinese: 'Traditional Chinese',
+    simplifiedChinese: 'Chinese (Simplified)',
+    traditionalChinese: 'Chinese (Traditional)',
   },
   landing: {
     noRole: {
