@@ -171,7 +171,8 @@ export function useTicketTranslationState(
     const items = new Map<string, Translation>();
     const translated = new Map<string, string[]>();
     for (const item of state.all.values()) {
-      if (item.state === 'ready')
+      // Marked as translated only with a translation to read: one found to need none is not.
+      if (item.state === 'ready' && item.text)
         translated.set(item.sourceKey, [
           ...(translated.get(item.sourceKey) ?? []),
           item.targetLanguage,
