@@ -1878,9 +1878,6 @@ async function createDemoTicket(
   return id;
 }
 
-/** The version of the triage skill the story's triage followed when it was recorded from a real run. */
-const TRIAGE_SKILL_VERSION = 'v5';
-
 /**
  * A triage that ran on a demo ticket, as a finished run that set the ticket's tags and priority itself: through the
  * same write a real run's result goes through (`applyTriage`), so the timeline holds the agent's changes with the
@@ -1913,7 +1910,7 @@ async function recordTriage(
   const trace: AgentTrace = {
     instruction: {
       skill: 'ticket-triage',
-      skillVersion: TRIAGE_SKILL_VERSION,
+      skillVersion: triage.skillVersion,
       settingVersion: setting.version,
       backgroundIncluded: Boolean(setting.values.background),
     },
@@ -1936,7 +1933,7 @@ async function recordTriage(
       authorizedById: setting.updatedById,
       modelService: triage.model.slice(0, slash),
       model: triage.model.slice(slash + 1),
-      skillVersion: TRIAGE_SKILL_VERSION,
+      skillVersion: triage.skillVersion,
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',

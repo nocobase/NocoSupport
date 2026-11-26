@@ -1715,6 +1715,7 @@ const content: DemoContent = {
           reason:
             '客户说“我们用工作流调用监管平台接口上报本周的 UDI 数据”，执行记录返回 SIGN_VERIFY_FAILED 且自动重试三次仍失败，今早刚在监管平台换过证书，属于工作流对接外部接口的故障；这项“不能延期”的定期监管报送已中断且无明显替代办法，故定为高。',
           model: 'deepseek/deepseek-flash',
+          skillVersion: 'v5',
         },
       ],
       // What a real run of the shipped investigation skill wrote on a ticket of these same words as it came in
@@ -3388,9 +3389,10 @@ const content: DemoContent = {
       title: '每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封',
       description:
         '我们用定时任务每天 9 点给逾期客户发提醒邮件。前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件，有客户来问是不是重复催款了。',
-      priority: 'high',
+      // As the customer submitted it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'portal',
-      tags: ['workflow'],
+      tags: [],
       owner: null,
       createdBy: 'supervisor',
       createdHoursAgo: 56,
@@ -3420,6 +3422,19 @@ const content: DemoContent = {
           at: 30,
           kind: 'customer',
           text: '今天又发了两遍，我们财务已经开始质疑系统了，什么时候能彻底修好？',
+        },
+      ],
+      // What a real run of the shipped triage skill found on this ticket when it came in (deepseek-flash,
+      // 2026-11-26, skill v6), set on it by the agent itself.
+      triages: [
+        {
+          at: 0.005,
+          priority: 'high',
+          tags: ['workflow', 'deploy'],
+          reason:
+            '客户称“前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件”，定时提醒任务在升级后重复发送，影响所有逾期客户且暂无绕行办法，故定为高。',
+          model: 'deepseek/deepseek-flash',
+          skillVersion: 'v6',
         },
       ],
     },

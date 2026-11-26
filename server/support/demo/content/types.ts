@@ -232,6 +232,8 @@ export interface DemoTriage {
   readonly reason: string;
   /** The model it ran on, as service/model. */
   readonly model: string;
+  /** The version of the triage skill the run followed, as its run records it. */
+  readonly skillVersion: string;
 }
 
 /**

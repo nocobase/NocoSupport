@@ -1066,6 +1066,22 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(
     triagedEntries.map((entry: Body) => entry.action ?? entry.type).sort(),
   ).toEqual(['note', 'priorityChanged', 'tagsChanged']);
+  // So was the scheduled reminder sent twice: its triage set the priority and tags the ticket shows.
+  const reminderTwice = zhCN.tickets.find(
+    (one) => one.key === 'scheduleTwiceJinhe',
+  )!;
+  const [twiceTriage] = reminderTwice.triages!;
+  const twiceTicket = (
+    await send(
+      demoLead,
+      'GET',
+      `/tickets/${listed.body.data.find((t: Body) => t.title === reminderTwice.title).id}`,
+    )
+  ).body.data;
+  expect(twiceTicket.priority).toBe(twiceTriage.priority);
+  expect(twiceTicket.tags.map((tag: Body) => tag.name).sort()).toEqual(
+    twiceTriage.tags.map(tagName).sort(),
+  );
   // Its process is kept as a real run's is, so the drawer shows how it got there and not only what it concluded:
   // the skill it followed, the ticket it read, and the timeline, which held nothing of the customer's yet.
   const triageProcess = (
@@ -1078,7 +1094,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(triageProcess).toMatchObject({
     capability: 'triage',
     legacy: false,
-    instruction: { skill: 'ticket-triage', skillVersion: 'v5' },
+    instruction: { skill: 'ticket-triage', skillVersion: triage.skillVersion },
     steps: [
       {
         tool: 'read_ticket',
