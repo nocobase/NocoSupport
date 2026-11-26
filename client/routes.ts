@@ -4,7 +4,6 @@ import {
   Bot,
   Building2,
   CircleHelp,
-  ClipboardCheck,
   ClipboardList,
   Contact,
   Cpu,
@@ -1138,8 +1137,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/support/agent/runs-legacy.js'),
       },
       {
-        // How the replies customers were sent were reviewed. Read like the runs: the team's view of how agents and
-        // colleagues answer, which also decides how far the customer agent may go.
+        // The reviews of the replies the automatic reply sent had a sidebar page of their own until they were listed
+        // on its card's page (`agentResults`, `results/customerAgent`), above its runs; its address goes there.
         name: 'replyReviews',
         path: '/agent-reviews',
         auth: 'required',
@@ -1147,7 +1146,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           resource: { type: 'settings', id: 'support.agent' },
           action: 'read',
         },
-        navigation: { title: 'navigation.replyReviews', icon: ClipboardCheck },
         componentLoader: () => import('./pages/support/agent/reviews.js'),
       },
     ],

@@ -1,28 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
-import { settingsPage } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
@@ -59,26 +46,34 @@ interface ReviewList {
   };
 }
 
-type Author = 'all' | 'person' | 'agent';
-const AUTHORS: readonly Author[] = ['all', 'person', 'agent'];
-
 /** At or under this a review counts as poor, as the server counts it. */
 const POOR = 2;
 
 const toneOf = (score: number): 'success' | 'warning' | 'danger' =>
   score <= POOR ? 'danger' : score === 3 ? 'warning' : 'success';
 
-/** Route `/agent-reviews`: how the replies customers were sent were reviewed, for the team only. */
-export default function ReplyReviewsPage(): ReactElement {
+/**
+ * Route `/agent-reviews`: the page the reviews had in the sidebar, until they were listed on the automatic reply's
+ * page on Agent settings, above its runs. It goes there, so an old link keeps working.
+ */
+export default function LegacyReplyReviewsRedirect(): ReactElement {
+  return <Navigate replace to='/agent-settings/results/customerAgent' />;
+}
+
+/**
+ * What the review after sending found of the replies the automatic reply sent customers, for the team only: each
+ * reply's score and what was wrong with it, narrowable to the poor ones, with the average of the last 30 days. Only
+ * its replies are reviewed now, so the list asks for them alone: a colleague's reply reviewed before that is not shown.
+ */
+export function ReplyReviews(): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
-  const [author, setAuthor] = useState<Author>('all');
   const [poor, setPoor] = useState(false);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const query = new URLSearchParams({
     page: String(pagination.pageIndex + 1),
     pageSize: String(pagination.pageSize),
-    ...(author === 'all' ? {} : { author }),
+    author: 'agent',
     ...(poor ? { poor: 'true' } : {}),
   });
   const request = useListData<ReviewList>(`supportReplyReviews?${query}`);
@@ -104,14 +99,6 @@ export default function ReplyReviewsPage(): ReactElement {
           </Link>
         );
       },
-    },
-    {
-      id: 'author',
-      header: t('replyReviews.author'),
-      cell: ({ row }) =>
-        row.original.author.type === 'agent'
-          ? t('replyReviews.agent')
-          : (row.original.author.name ?? t('replyReviews.someone')),
     },
     {
       id: 'reply',
@@ -159,43 +146,8 @@ export default function ReplyReviewsPage(): ReactElement {
     },
   ];
   return (
-    <PageContainer className={settingsPage}>
-      <PageHeader
-        title={t('replyReviews.title')}
-        description={t('replyReviews.description')}
-        actions={
-          <Button variant='outline' onClick={request.reload}>
-            <RefreshCwIcon data-icon='inline-start' />
-            {t('agentRuns.refresh')}
-          </Button>
-        }
-      />
+    <div className='flex flex-col gap-4'>
       <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
-        <Select
-          value={author}
-          items={Object.fromEntries(
-            AUTHORS.map((value) => [value, t(`replyReviews.authors.${value}`)]),
-          )}
-          onValueChange={(value) => {
-            const next = AUTHORS.find((item) => item === value);
-            if (!next) return;
-            setAuthor(next);
-            setPagination((current) => ({ ...current, pageIndex: 0 }));
-          }}
-        >
-          <SelectTrigger className='w-40' aria-label={t('replyReviews.author')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {AUTHORS.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`replyReviews.authors.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
         <div className='flex items-center gap-2'>
           <Checkbox
             id='reviews-poor'
@@ -209,10 +161,7 @@ export default function ReplyReviewsPage(): ReactElement {
         </div>
         {average ? (
           <p className='text-sm text-muted-foreground tabular-nums'>
-            {t('replyReviews.averages', {
-              person: average.person ?? '—',
-              agent: average.agent ?? '—',
-            })}
+            {t('replyReviews.average', { score: average.agent ?? '—' })}
           </p>
         ) : null}
       </div>
@@ -234,6 +183,6 @@ export default function ReplyReviewsPage(): ReactElement {
           showSelectedCount={false}
         />
       )}
-    </PageContainer>
+    </div>
   );
 }

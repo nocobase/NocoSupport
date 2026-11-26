@@ -1841,9 +1841,6 @@ const enUS = {
     description:
       'The replies the automatic reply sent customers directly, each checked afterwards for answering what was asked, being right, promising nothing unbacked and its tone; a poor score counts against sending directly. Only the team sees this.',
     ticket: 'Ticket',
-    author: 'Written by',
-    agent: 'Agent',
-    someone: 'Deleted user',
     reply: 'Reply',
     score: 'Score',
     scoreValue: '{{score}} / 5',
@@ -1851,14 +1848,9 @@ const enUS = {
     noIssues: 'Nothing found',
     createdAt: 'Reviewed',
     poorOnly: 'Poor only (2 or under)',
-    averages: 'Last 30 days: colleagues {{person}}, the agent {{agent}}',
+    average: 'Last 30 days: average {{score}}',
     empty:
-      'Nothing has been reviewed yet. Turn on Review replies in the Agent settings, and replies are checked every hour.',
-    authors: {
-      all: 'All replies',
-      person: 'Colleagues’ replies',
-      agent: 'The agent’s replies',
-    },
+      'Nothing has been reviewed yet. Each reply the automatic reply sends directly is reviewed after it is sent.',
     kinds: {
       unanswered: 'Unanswered',
       wrong: 'Wrong',
@@ -1871,6 +1863,8 @@ const enUS = {
     // A capability's page, by the card's name for it.
     pageTitle: '{{name}} runs',
     unknown: 'There is no such page of results.',
+    // What the review after sending found, listed above the automatic reply's runs on its page.
+    reviews: 'Reviews',
     // The name of the page's one list, a capability's runs.
     runs: 'Runs',
     // What came of a run, as the values of the list's Result filter: changed by a person or not.
@@ -2858,7 +2852,6 @@ const enUS = {
     agent: 'Agent',
     agentTeam: 'Agent management',
     agentSettings: 'Agent settings',
-    replyReviews: 'Reply review',
     insights: 'Insights',
     agentEvals: 'Evaluations',
     skills: 'Skills',

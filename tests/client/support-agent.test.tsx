@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
 import { InsightsThemes } from '../../client/pages/support/insights/themes.js';
-import ReplyReviewsPage from '../../client/pages/support/agent/reviews.js';
+import { ReplyReviews } from '../../client/pages/support/agent/reviews.js';
 import { AgentRunsTable } from '../../client/pages/support/agent/runs.js';
 import {
   apiError,
@@ -825,7 +825,7 @@ it('says when sending was turned on but the figures have since fallen, and when 
   expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
 });
 
-it('lists reviews with their issues and the averages, and narrows to poor ones by agents', async () => {
+it('lists the automatic reply’s reviews with their issues and its average, and narrows to poor ones', async () => {
   const reviews = enUS.replyReviews;
   const api = vi.fn((_call: ApiCall) => ({
     data: [
@@ -844,25 +844,20 @@ it('lists reviews with their issues and the averages, and narrows to poor ones b
       total: 1,
       page: 1,
       pageSize: 20,
-      average: { person: 4.2, agent: null },
+      average: { person: null, agent: 2.5 },
     },
   }));
-  renderSupport(<ReplyReviewsPage />, { api, grants: reader });
+  renderSupport(<ReplyReviews />, { api, grants: reader });
   const user = userEvent.setup();
 
   expect(await screen.findByText(/Refund/)).toBeTruthy();
   expect(screen.getByText('Nothing backs “for sure”.')).toBeTruthy();
   expect(screen.getByText(reviews.kinds.promise)).toBeTruthy();
   expect(
-    screen.getByText(
-      reviews.averages.replace('{{person}}', '4.2').replace('{{agent}}', '—'),
-    ),
+    screen.getByText(reviews.average.replace('{{score}}', '2.5')),
   ).toBeTruthy();
   await user.click(screen.getByRole('checkbox', { name: reviews.poorOnly }));
-  await user.click(screen.getByRole('combobox', { name: reviews.author }));
-  await user.click(
-    await screen.findByRole('option', { name: reviews.authors.agent }),
-  );
+  // Only its replies are asked for: a colleague's is reviewed no longer.
   await waitFor(() =>
     expect(
       api.mock.calls.some(

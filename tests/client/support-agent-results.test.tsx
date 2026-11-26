@@ -165,6 +165,21 @@ function resultsApi() {
       );
       return { data: shown, meta: { total: shown.length } };
     }
+    if (path === 'supportReplyReviews')
+      return {
+        data: [
+          {
+            id: 'v-1',
+            ticket: { id: 't-5', number: 5, title: 'Refund' },
+            author: { type: 'agent', name: null },
+            excerpt: 'It will arrive tomorrow for sure.',
+            score: 2,
+            issues: [{ kind: 'promise', note: 'Nothing backs it.' }],
+            createdAt: '2026-11-23T08:00:00.000Z',
+          },
+        ],
+        meta: { total: 1, average: { person: 4.2, agent: 2 } },
+      };
     throw new Error(`Unexpected call: ${call.path}`);
   });
 }
@@ -514,6 +529,17 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
         name: enUS.listToolbar.removeFilter.replace('{{name}}', name),
       }),
     ).toBeTruthy();
+});
+
+it('lists what the review after sending found above the automatic reply’s runs, on the page its card opens', async () => {
+  const api = resultsApi();
+  render(api, '/agent-settings/results/customerAgent');
+  expect(await screen.findByText('Nothing backs it.')).toBeTruthy();
+  const headings = screen
+    .getAllByRole('heading', { level: 2 })
+    .map((one) => one.textContent);
+  expect(headings).toEqual([copy.reviews, copy.runs]);
+  expect(asked(api, 'supportReplyReviews', { author: 'agent' })).toBe(true);
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {

@@ -1749,9 +1749,6 @@ const zhCN: AppResource = {
     description:
       '自动回复直接发给客户的每条回复，事后检查有没有答非所问、说错、没依据的承诺，语气是否得当；得分低会计入能否继续直接发送。只给团队看。',
     ticket: '工单',
-    author: '回复人',
-    agent: 'Agent',
-    someone: '已删除的用户',
     reply: '回复',
     score: '评分',
     scoreValue: '{{score}} 分',
@@ -1759,10 +1756,8 @@ const zhCN: AppResource = {
     noIssues: '没有发现问题',
     createdAt: '质检时间',
     poorOnly: '只看低分（2 分及以下）',
-    averages: '近 30 天平均：同事 {{person}} 分，Agent {{agent}} 分',
-    empty:
-      '还没有质检记录。在 Agent 设置里开启“回复质检”后，每小时会抽查一次。',
-    authors: { all: '全部回复', person: '同事的回复', agent: 'Agent 的回复' },
+    average: '近 30 天平均 {{score}} 分',
+    empty: '还没有质检记录。自动回复直接发出的回复，会在发出后质检。',
     kinds: {
       unanswered: '没回答',
       wrong: '说错了',
@@ -1775,6 +1770,8 @@ const zhCN: AppResource = {
     // A capability's page, by the card's name for it.
     pageTitle: '{{name}}运行记录',
     unknown: '没有这一项的明细。',
+    // What the review after sending found, listed above the automatic reply's runs on its page.
+    reviews: '质检结果',
     // The name of the page's one list, a capability's runs.
     runs: '运行记录',
     // What came of a run, as the values of the list's Result filter: changed by a person or not.
@@ -2689,7 +2686,6 @@ const zhCN: AppResource = {
     agent: 'Agent',
     agentTeam: 'Agent 管理',
     agentSettings: 'Agent 设置',
-    replyReviews: '回复质检',
     insights: '洞察',
     agentEvals: '评测',
     skills: '技能',
