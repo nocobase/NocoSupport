@@ -210,20 +210,20 @@ it('opens the settings navigation from the Settings entry and leads back', async
       within(navigation).getByRole('link', { name: 'Projects' }),
     ).toHaveAttribute('aria-current', 'page'),
   );
-  // The Settings entry stands apart from the application's menu, pinned below it outside the scrolling content.
-  const entries = within(
-    screen.getByRole('complementary', { name: 'Application navigation' }),
-  ).getAllByRole('link');
-  const entry = entries.find((link) => link.textContent === 'System settings');
+  // Application change: the Settings entry is in the application's menu, after its sections, scrolling with it,
+  // rather than pinned apart at the bottom of the sidebar.
+  const entry = within(navigation).getByRole('link', {
+    name: 'System settings',
+  });
   expect(entry).toHaveAttribute('href', '/settings');
-  expect(entry?.closest('[data-slot="sidebar-content"]')).toBeNull();
-  expect(entry?.closest('[data-sidebar="sidebar"]')).not.toBeNull();
-  expect(within(navigation).queryByText('System settings')).toBeNull();
+  expect(entry.closest('[data-slot="sidebar-content"]')).not.toBeNull();
+  const links = within(navigation).getAllByRole('link');
+  expect(links.at(-1)).toBe(entry);
   expect(
     screen.queryByRole('navigation', { name: 'Resources' }),
   ).not.toBeInTheDocument();
 
-  fireEvent.click(entry!);
+  fireEvent.click(entry);
   const menu = await screen.findByRole('navigation', {
     name: 'Settings navigation',
   });

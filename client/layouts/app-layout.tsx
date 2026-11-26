@@ -53,7 +53,6 @@ import {
 import { AppLayoutBannerContext } from './app-layout-banner.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
 import { AppNavigationItemsContext } from './app-navigation-items.js';
-import { SETTINGS_HOME } from '#lib/navigation-transform';
 import {
   isPersonalSettingsPath,
   isSettingsPath,
@@ -102,12 +101,9 @@ export function AppLayout({
           : buildSettingsNavigation(routes, denied),
     [inSettings, inPersonalSettings, loading, routes, denied],
   );
-  const settingsEntry = items.filter(
-    (item) => item.route.name === SETTINGS_HOME,
-  );
-  const menuItems = inSettings
-    ? settingsItems
-    : items.filter((item) => item.route.name !== SETTINGS_HOME);
+  // Application change (`.agents/rules/shell.md`): the System settings entry stays in the menu, after the business
+  // sections, rather than apart at the bottom of the sidebar as the template shows it.
+  const menuItems = inSettings ? settingsItems : items;
   const selectedKey = selectedNavigationId(
     routes,
     pathname,
@@ -137,21 +133,7 @@ export function AppLayout({
               <AppSidebar
                 action={<SearchBrandButton />}
                 label={navigationLabel}
-                footer={
-                  <>
-                    {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
-                    {!inSettings && settingsEntry.length ? (
-                      <div className='shrink-0 border-t border-sidebar-border'>
-                        <NavigationMenu
-                          items={settingsEntry}
-                          label={t('settings.title')}
-                          selectedKey={undefined}
-                        />
-                      </div>
-                    ) : null}
-                    <AppSidebarFooter />
-                  </>
-                }
+                footer={<AppSidebarFooter />}
               >
                 {inSettings ? <SettingsBack /> : null}
                 {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
