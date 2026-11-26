@@ -7,4 +7,8 @@ import { createContext } from 'react';
 export const AgentWordsTranslationContext = createContext<{
   readonly ticketId: string;
   readonly enabled: boolean;
+  /** The languages each of their words is kept translated into, by the words' SHA-256 (hex), for the menu to mark. */
+  readonly kept?: ReadonlyMap<string, readonly string[]>;
+  /** Reads those again, after a translation is kept. */
+  readonly refresh?: () => void;
 } | null>(null);

@@ -3742,6 +3742,7 @@ const zhCN: AppResource = {
     sentText: '发出的内容',
     translation: {
       label: '译文',
+      into: '译成{{target}}',
       fromInto: '由{{language}}译成{{target}}',
       titleLabel: '译文：{{title}}',
       titleFromInto: '由{{language}}译成{{target}}：{{title}}',

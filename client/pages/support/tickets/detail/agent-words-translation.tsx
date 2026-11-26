@@ -12,12 +12,14 @@ export function AgentWordsTranslation({
 }: {
   readonly text: string;
 }): ReactElement | null {
-  const { offer, translation, translate } = useAgentWordsTranslation(text);
+  const { offer, translation, translate, translated } =
+    useAgentWordsTranslation(text);
   if (!offer && !translation) return null;
   return (
     <TranslationBlock
       translation={translation}
       offer={offer}
+      translated={translated}
       onTranslate={translate}
     />
   );

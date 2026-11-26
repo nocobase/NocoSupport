@@ -3962,6 +3962,7 @@ const enUS = {
     translation: {
       label: 'Translation',
       fromInto: 'Translated from {{language}} into {{target}}',
+      into: 'Translated into {{target}}',
       titleLabel: 'Translation: {{title}}',
       titleFromInto: 'Translated from {{language}} into {{target}}: {{title}}',
       pending: 'Translating…',

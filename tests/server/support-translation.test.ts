@@ -772,6 +772,17 @@ test('what the agents wrote is translated for a colleague to read, kept for the 
   expect((await send(agent, 'POST', path, body)).body.data.text).toBe(
     '请先清除浏览器缓存。',
   );
+  // Which words are kept in which language, by their hash, for the page to mark.
+  const { createHash } = await import('node:crypto');
+  const kept = await send(agent, 'GET', path);
+  expect(kept.status).toBe(200);
+  expect(kept.body.data).toEqual([
+    {
+      textHash: createHash('sha256').update(body.text).digest('hex'),
+      targetLanguage: 'zh-CN',
+    },
+  ]);
+  expect((await send(nobody, 'GET', path)).status).toBe(403);
   // Gone with its ticket.
   const db = app.container.resolve(databaseManagerToken).connection();
   expect(

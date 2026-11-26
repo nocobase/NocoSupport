@@ -3317,6 +3317,44 @@ export function agentRunRoutes(
     },
   );
 
+  routes.get(
+    '/tickets/:ticketId/textTranslations',
+    authenticate,
+    authorization,
+    viewTickets,
+    describeRoute({
+      tags,
+      summary: 'Which of what the agents wrote is kept translated',
+      operationId: 'listTicketTextTranslations',
+      description:
+        'The languages what the agents wrote on the ticket is kept translated into, by the SHA-256 of the words (hex), so the page can mark them in the translate menu; the translations themselves are read with `POST …/textTranslations`, which reads a kept one with no model call. Requires `support.tickets` `view` on this ticket.',
+      responses: {
+        '200': listResponse(
+          z.object({ textHash: z.string(), targetLanguage: z.string() }),
+        ),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', TicketParams),
+    async (c) => {
+      const { ticketId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      const rows = await root()
+        .query.selectFrom('supportTextTranslations')
+        .select(['textHash', 'targetLanguage'])
+        .where('ticketId', '=', ticketId)
+        .orderBy('id')
+        .execute();
+      return c.json({
+        data: rows.map((row) => ({
+          textHash: str(row.textHash),
+          targetLanguage: str(row.targetLanguage),
+        })),
+      });
+    },
+  );
+
   routes.post(
     '/tickets/:ticketId/textTranslations',
     authenticate,

@@ -119,13 +119,16 @@ export function TranslationBlock({
   // Found to need none: nothing under it, the one who asked having been told in passing (`translation-data.ts`).
   if (!translation.text) return null;
   // Both languages, always: a colleague may read it in any of them.
+  // Both languages where the source is known; what the agents wrote is translated without finding its language first.
   const from =
     translation.language && target
       ? t('tickets.translation.fromInto', {
           language: languageName(translation.language),
           target: languageName(target),
         })
-      : t('tickets.translation.label');
+      : target
+        ? t('tickets.translation.into', { target: languageName(target) })
+        : t('tickets.translation.label');
   return (
     // Set off from the original by a dashed rule and some air, the original's own text above it untouched.
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>

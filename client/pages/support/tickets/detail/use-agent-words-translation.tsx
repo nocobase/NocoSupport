@@ -1,5 +1,7 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { useApiClient } from '@nocobase/app-client';
-import { type ReactNode, use, useState } from 'react';
+import { type ReactNode, use, useMemo, useState } from 'react';
 
 import { useViewerLanguage } from '../../languages.js';
 import { AgentWordsTranslationContext } from './agent-words-context.js';
@@ -21,6 +23,8 @@ export function useAgentWordsTranslation(text: string): {
   readonly offer: string | undefined;
   readonly translation: Translation | undefined;
   readonly translate: (language?: string, again?: boolean) => void;
+  /** The languages it is kept translated into, for the menu to mark. */
+  readonly translated: readonly string[];
 } {
   const context = use(AgentWordsTranslationContext);
   const api = useApiClient();
@@ -31,6 +35,19 @@ export function useAgentWordsTranslation(text: string): {
   const enabled = Boolean(context?.enabled && text.trim());
   const translation = enabled && shown?.of === text ? shown : undefined;
   const offer = enabled && !writtenIn(text, viewer) ? viewer : undefined;
+  // Kept for everyone, as the server keys them, and what this page translated since.
+  const hash = useMemo(
+    () => (enabled ? bytesToHex(sha256(utf8ToBytes(text))) : ''),
+    [enabled, text],
+  );
+  const translated = [
+    ...new Set([
+      ...(context?.kept?.get(hash) ?? []),
+      ...(translation?.state === 'ready' && translation.text
+        ? [translation.targetLanguage]
+        : []),
+    ]),
+  ];
   // Asked for the first time, nothing to show yet: said beside the More button, where it was asked for.
   const firstPending = translation?.state === 'pending' && !translation.text;
   const translate = (language?: string, again = false): void => {
@@ -52,7 +69,8 @@ export function useAgentWordsTranslation(text: string): {
         json: { text, language: target, ...(again ? { again } : {}) },
       })
       .then(
-        ({ data }) =>
+        ({ data }) => {
+          context.refresh?.();
           setShown({
             of: text,
             sourceKey: 'text',
@@ -61,7 +79,8 @@ export function useAgentWordsTranslation(text: string): {
             language: null,
             title: null,
             text: data.text,
-          }),
+          });
+        },
         () =>
           setShown((current) =>
             current ? { ...current, state: 'failed' } : current,
@@ -70,7 +89,11 @@ export function useAgentWordsTranslation(text: string): {
   };
   return {
     control: enabled ? (
-      <TranslateControl pending={firstPending} onTranslate={translate} />
+      <TranslateControl
+        pending={firstPending}
+        translated={translated}
+        onTranslate={translate}
+      />
     ) : null,
     block:
       translation && !firstPending ? (
@@ -83,5 +106,6 @@ export function useAgentWordsTranslation(text: string): {
     offer,
     translation,
     translate,
+    translated,
   };
 }

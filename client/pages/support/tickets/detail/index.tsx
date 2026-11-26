@@ -267,6 +267,24 @@ function TicketPageContent({
   const titlePiece = titleTranslations.items.get(TITLE);
   const opening = titleTranslations.items.get(OPENING);
   const titleSource = titlePiece?.text ? titlePiece : opening;
+  // What the agents wrote can be translated to read where translating is on and the viewer handles the ticket; which of
+  // it is kept translated into which language, for the menu to mark.
+  const agentWordsEnabled =
+    titleTranslations.meta?.enabled === true && ticket?.can.handle === true;
+  const keptText = useListData<{
+    data: { textHash: string; targetLanguage: string }[];
+  }>(`tickets/${encodeURIComponent(ticketId)}/textTranslations`, {
+    active: agentWordsEnabled,
+  });
+  const keptTextTranslations = useMemo(() => {
+    const kept = new Map<string, string[]>();
+    for (const row of keptText.data?.data ?? [])
+      kept.set(row.textHash, [
+        ...(kept.get(row.textHash) ?? []),
+        row.targetLanguage,
+      ]);
+    return kept;
+  }, [keptText.data]);
   const translatedTitle = titlePiece?.text ?? opening?.title;
   const titleFrom = titleSource?.language ?? null;
   const titleInto = titleSource?.targetLanguage ?? null;
@@ -1110,9 +1128,9 @@ function TicketPageContent({
       <AgentWordsTranslationContext
         value={{
           ticketId,
-          enabled:
-            titleTranslations.meta?.enabled === true &&
-            ticket?.can.handle === true,
+          enabled: agentWordsEnabled,
+          kept: keptTextTranslations,
+          refresh: keptText.reload,
         }}
       >
         {body}
