@@ -1,10 +1,10 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { reasonOf } from '../../errors.js';
-import { useViewerLanguage } from '../../languages.js';
+import { useLanguageName, useViewerLanguage } from '../../languages.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
@@ -107,6 +107,28 @@ export function useTicketTranslationState(
     readonly meta: TranslationMeta | null;
     readonly reads: number;
   }>(() => ({ all: new Map(), meta: null, reads: 0 }));
+  // What this viewer asked to have translated, until it is done: one that needed no translation says so to them once,
+  // in passing, rather than under the message for everyone from then on.
+  const askedRef = useRef(new Set<string>());
+  const languageName = useLanguageName();
+  const saidNoneNeeded = useCallback(
+    (item: Translation) => {
+      toaster.show({
+        type: 'info',
+        title: item.language
+          ? t('tickets.translation.noneNeeded', {
+              language: languageName(item.language),
+            })
+          : t('tickets.translation.noneNeededAny'),
+      });
+    },
+    [toaster, t, languageName],
+  );
+  // The latest, for the read below, which is not done again for it: the language's name is made anew each render.
+  const saidRef = useRef(saidNoneNeeded);
+  useEffect(() => {
+    saidRef.current = saidNoneNeeded;
+  }, [saidNoneNeeded]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,6 +140,12 @@ export function useTicketTranslationState(
       .then(
         (body) => {
           if (controller.signal.aborted) return;
+          for (const item of body.data) {
+            const key = keyOf(item.sourceKey, item.targetLanguage);
+            if (item.state !== 'ready' || !askedRef.current.has(key)) continue;
+            askedRef.current.delete(key);
+            if (!item.text) saidRef.current(item);
+          }
           setState((current) => ({
             ...current,
             all: new Map(
@@ -174,8 +202,12 @@ export function useTicketTranslationState(
         writeLanguage(userId, choice);
       }
       const kept = state.all.get(keyOf(sourceKey, target));
-      // Already in that language, for everyone: shown as it is, with no model call.
-      if (!again && kept && kept.state !== 'failed') return;
+      // Already in that language, for everyone: shown as it is, with no model call; or found to need none, said so.
+      if (!again && kept && kept.state !== 'failed') {
+        if (kept.state === 'ready' && !kept.text) saidNoneNeeded(kept);
+        return;
+      }
+      askedRef.current.add(keyOf(sourceKey, target));
       // On its way at once, the earlier translation kept: the poll above then reads it until it is done.
       setState((current) => {
         const all = new Map(current.all);
@@ -221,6 +253,7 @@ export function useTicketTranslationState(
       userId,
       state.all,
       state.meta,
+      saidNoneNeeded,
     ],
   );
 

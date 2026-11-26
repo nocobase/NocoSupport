@@ -1292,18 +1292,23 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('says when a message asked to be translated needed none, and says nothing of one translated by itself before', async () => {
+  it('tells the colleague in passing when a message they asked to have translated needed none, and leaves nothing under it', async () => {
+    let asked = false;
     translationsAnswer = () => ({
       data: [
-        {
-          sourceKey: 'e-asked',
-          targetLanguage: 'zh-CN',
-          state: 'ready',
-          trigger: 'person',
-          language: 'zh-CN',
-          title: null,
-          text: null,
-        },
+        ...(asked
+          ? [
+              {
+                sourceKey: 'e-asked',
+                targetLanguage: 'zh-CN',
+                state: 'ready',
+                trigger: 'person',
+                language: 'zh-CN',
+                title: null,
+                text: null,
+              },
+            ]
+          : []),
         {
           sourceKey: 'e-before',
           targetLanguage: 'zh-CN',
@@ -1320,6 +1325,17 @@ describe('ticket page', () => {
         customerLanguage: 'zh-CN',
         customerLanguageSource: 'detected',
       },
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) => {
+      if (
+        call.method === 'POST' &&
+        call.path === 'tickets/t-1/translations/e-asked'
+      ) {
+        asked = true;
+        return { data: { sourceKey: 'e-asked', state: 'pending' } };
+      }
+      return answer?.(call);
     });
     const said = (id: string, content: string) => ({
       id,
@@ -1343,16 +1359,26 @@ describe('ticket page', () => {
       ],
     });
     await render('/tickets/all/t-1');
-    const asked = (await screen.findByText('导出还是失败。')).closest(
+    const message = (await screen.findByText('导出还是失败。')).closest(
       'article',
     )!;
+    // Nothing said of the one translated by itself before.
+    expect(screen.queryByText(/nothing to translate/)).toBeNull();
+    await userEvent.click(
+      await within(message).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+    );
     expect(
-      await within(asked).findByText(
+      await screen.findByText(
         /Already in Chinese \(Simplified\): nothing to translate/,
       ),
     ).toBeInTheDocument();
-    const before = screen.getByText('谢谢，已经好了。').closest('article')!;
-    expect(within(before).queryByText(/nothing to translate/)).toBeNull();
+    expect(within(message).queryByText(/nothing to translate/)).toBeNull();
+    localStorage.clear();
   });
 
   it('translates what an agent sent the customer for a colleague to read, keeping it for everyone', async () => {
