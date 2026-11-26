@@ -1391,7 +1391,7 @@ describe('ticket page', () => {
     // Spanish is marked as ready to read; choosing it shows it as kept, asking nothing.
     const spanish = await screen.findByRole('menuitem', { name: /Spanish/ });
     expect(
-      within(spanish).getByLabelText(enUS.tickets.translation.translated),
+      within(spanish).getByText(enUS.tickets.translation.translated),
     ).toBeInTheDocument();
     await userEvent.click(spanish);
     expect(await within(message).findByText('Sigue roto.')).toBeInTheDocument();

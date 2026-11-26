@@ -1,6 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  CheckIcon,
   ChevronDownIcon,
   LanguagesIcon,
   RotateCwIcon,
@@ -74,7 +73,7 @@ export function TranslationBlock({
           })}
         </Button>
         <OtherLanguages
-          except={offer}
+          current={offer}
           translated={translated}
           onChoose={onTranslate}
         />
@@ -162,7 +161,7 @@ export function TranslationBlock({
             </Button>
             {target ? (
               <OtherLanguages
-                except={target}
+                current={target}
                 translated={translated}
                 onChoose={onTranslate}
               />
@@ -193,15 +192,16 @@ export function TranslationBlock({
 }
 
 /**
- * The other languages a piece can be translated into, in a menu behind a quiet chevron beside the way to translate it:
- * the twelve a team can work in, all but the one it is or would be in.
+ * The languages a piece can be translated into, in a menu behind a quiet chevron beside the way to translate it: the
+ * twelve a team can work in, the one it is or would be in among them, set in heavier type.
  */
 function OtherLanguages({
-  except,
+  current,
   translated,
   onChoose,
 }: {
-  readonly except: string;
+  /** The language it is shown in, or offered in. */
+  readonly current: string;
   /** Marked as ready to read, with no model call. */
   readonly translated: readonly string[];
   readonly onChoose: (language: string) => void;
@@ -226,24 +226,23 @@ function OtherLanguages({
       <DropdownMenuContent align='start' className='w-auto min-w-36'>
         <DropdownMenuGroup>
           <DropdownMenuLabel>
-            {t('tickets.translation.otherLanguage')}
+            {t('tickets.translation.menuLabel')}
           </DropdownMenuLabel>
-          {TEAM_LANGUAGES.filter((language) => language !== except).map(
-            (language) => (
-              <DropdownMenuItem
-                key={language}
-                onClick={() => onChoose(language)}
-              >
-                {languageName(language)}
-                {translated.includes(language) ? (
-                  <CheckIcon
-                    aria-label={t('tickets.translation.translated')}
-                    className='ml-auto size-3.5 text-muted-foreground'
-                  />
-                ) : null}
-              </DropdownMenuItem>
-            ),
-          )}
+          {TEAM_LANGUAGES.map((language) => (
+            <DropdownMenuItem
+              key={language}
+              className={language === current ? 'font-medium' : undefined}
+              onClick={() => onChoose(language)}
+            >
+              {languageName(language)}
+              {translated.includes(language) ? (
+                // Said in words: a check mark reads as the language chosen.
+                <span className='ml-auto pl-4 text-xs text-muted-foreground'>
+                  {t('tickets.translation.translated')}
+                </span>
+              ) : null}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
