@@ -1508,6 +1508,10 @@ describe('ticket page', () => {
     expect(
       within(sent).queryByText('请把日志发过来。'),
     ).not.toBeInTheDocument();
+    // Nor is the bar to show it: it comes with choosing its language.
+    expect(
+      within(sent).queryByText(enUS.tickets.original.show),
+    ).not.toBeInTheDocument();
     await userEvent.click(
       within(sent).getByRole('button', {
         name: enUS.tickets.translation.translate,
@@ -1523,6 +1527,13 @@ describe('ticket page', () => {
     expect(
       await within(sent).findByText('请把日志发过来。'),
     ).toBeInTheDocument();
+    // Hiding it takes the whole bar away again.
+    await userEvent.click(
+      within(sent).getByRole('button', { name: enUS.tickets.original.hide }),
+    );
+    expect(
+      within(sent).queryByText('请把日志发过来。'),
+    ).not.toBeInTheDocument();
   });
 
   it('offers translating a message beside its More button, into the viewer’s interface language where it is in another', async () => {

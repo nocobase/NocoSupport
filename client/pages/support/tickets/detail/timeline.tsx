@@ -738,7 +738,7 @@ function EntryItem({
         }
         footer={
           delivery ||
-          entry.original ||
+          (entry.original && originalOpen) ||
           refusedFiles?.length ||
           agentWords.block ? (
             <>
@@ -747,11 +747,12 @@ function EntryItem({
                 <RefusedFilesNotice files={refusedFiles} />
               ) : null}
               {agentWords.block}
-              {entry.original ? (
+              {/* Not there at all until its language is chosen in the menu; hiding it takes it away again. */}
+              {entry.original && originalOpen ? (
                 <OriginalBlock
                   original={entry.original}
                   files={entry.files}
-                  open={originalOpen}
+                  open
                   onOpenChange={setOriginalOpen}
                 />
               ) : null}
