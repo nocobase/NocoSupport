@@ -157,7 +157,7 @@ export function InlineTitlePencil({
         aria-hidden='true'
         tabIndex={-1}
         title={label}
-        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground [header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 [header:hover_&]:opacity-100 [&_svg]:size-3.5'
         onClick={onEdit}
       >
         <PencilIcon />
@@ -173,7 +173,7 @@ export function InlineTitlePencil({
         aria-hidden='true'
         tabIndex={-1}
         title={label}
-        className='absolute top-1/2 left-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground [header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        className='absolute top-1/2 left-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 [header:hover_&]:opacity-100 [&_svg]:size-3.5'
         onClick={onEdit}
       >
         <PencilIcon />

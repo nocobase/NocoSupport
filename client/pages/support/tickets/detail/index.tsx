@@ -794,31 +794,38 @@ function TicketPageContent({
                     title: translatedTitle,
                     interpolation: { escapeValue: false },
                   })}
-            </span>
-            {/* Translate it again, as a message's translation has it beside where it came from. */}
-            {ticket.can.handle === true && titlePiece?.text && titleInto ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-xs'
-                      aria-label={t('tickets.translation.retry')}
-                      className='-my-0.5 shrink-0 text-muted-foreground'
-                      onClick={() =>
-                        void titleTranslations.translate(TITLE, titleInto, true)
+              {/* Translate it again, after its last word and kept with it (a word joiner), as small as the line. */}
+              {ticket.can.handle === true && titlePiece?.text && titleInto ? (
+                <>
+                  {'\u2060'}
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon-xs'
+                          aria-label={t('tickets.translation.retry')}
+                          className='-my-1 ml-1 inline-flex size-5 align-middle text-muted-foreground [&_svg]:size-3'
+                          onClick={() =>
+                            void titleTranslations.translate(
+                              TITLE,
+                              titleInto,
+                              true,
+                            )
+                          }
+                        />
                       }
-                    />
-                  }
-                >
-                  <RefreshCwIcon />
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t('tickets.translation.retry')}
-                </TooltipContent>
-              </Tooltip>
-            ) : null}
+                    >
+                      <RefreshCwIcon />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t('tickets.translation.retry')}
+                    </TooltipContent>
+                  </Tooltip>
+                </>
+              ) : null}
+            </span>
           </span>
         ) : undefined
       }
