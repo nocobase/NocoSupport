@@ -1434,6 +1434,12 @@ describe('ticket page', () => {
     expect(
       await within(reply).findByText('请清除浏览器缓存后重试。'),
     ).toBeInTheDocument();
+    // From the language the words are in, told with no model.
+    expect(
+      within(reply).getByText(
+        /Translated from English into Chinese \(Simplified\)/,
+      ),
+    ).toBeInTheDocument();
     expect(asked).toHaveBeenCalledWith({
       text: 'Please clear the browser cache and try again.',
       language: 'zh-CN',

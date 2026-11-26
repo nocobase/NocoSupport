@@ -4,7 +4,11 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactNode, use, useMemo, useState } from 'react';
 
-import { useLanguageName, useViewerLanguage } from '../../languages.js';
+import {
+  TEAM_LANGUAGES,
+  useLanguageName,
+  useViewerLanguage,
+} from '../../languages.js';
 import { AgentWordsTranslationContext } from './agent-words-context.js';
 import { writtenIn } from './reply-language-data.js';
 import { TranslateControl, TranslationBlock } from './translation.js';
@@ -47,6 +51,15 @@ export function useAgentWordsTranslation(text: string): {
   const enabled = Boolean(context?.enabled && text.trim());
   const translation = enabled && shown?.of === text ? shown : undefined;
   const offer = enabled && !writtenIn(text, viewer) ? viewer : undefined;
+  // The language the words are in, told with no model, for the translation to say what it is from; none when it
+  // cannot be told.
+  const source = useMemo(
+    () =>
+      enabled
+        ? (TEAM_LANGUAGES.find((language) => writtenIn(text, language)) ?? null)
+        : null,
+    [enabled, text],
+  );
   // Kept for everyone, as the server keys them, and what this page translated since.
   const hash = useMemo(
     () => (enabled ? bytesToHex(sha256(utf8ToBytes(text))) : ''),
@@ -76,7 +89,7 @@ export function useAgentWordsTranslation(text: string): {
       sourceKey: 'text',
       state: 'pending',
       targetLanguage: target,
-      language: null,
+      language: source,
       title: null,
       text: translation?.text ?? null,
     });
@@ -100,7 +113,7 @@ export function useAgentWordsTranslation(text: string): {
             sourceKey: 'text',
             state: 'ready',
             targetLanguage: target,
-            language: null,
+            language: source,
             title: null,
             text: data.text,
           });
