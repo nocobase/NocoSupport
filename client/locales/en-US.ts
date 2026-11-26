@@ -1113,7 +1113,8 @@ const enUS = {
     },
     maybeSameRefused:
       'These tickets stand in two groups, and a person took another ticket of one out of the other, so the groups were not made one.',
-    draftUse: 'Put in the editor',
+    draftUse: 'Edit',
+    draftSend: 'Send as is',
     draftFailed: 'The draft could not be written. You can try again.',
     draftStale: 'The customer has written since, so this draft is out of date.',
     draftNoSource:

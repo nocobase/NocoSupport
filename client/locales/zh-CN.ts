@@ -1063,7 +1063,8 @@ const zhCN: AppResource = {
     },
     maybeSameRefused:
       '这两张工单各自所在的组里，有别的工单曾被人工从另一组移出，两组没有并在一起。',
-    draftUse: '放入编辑器',
+    draftUse: '编辑',
+    draftSend: '直接发送',
     draftFailed: '草稿没有生成出来，可以再试一次。',
     draftStale: '客户又发了新消息，这份草稿已经过时。',
     draftNoSource: '知识库里没有依据，请核对后再发送。',

@@ -438,14 +438,22 @@ export function Composer({
     replyAction: ReplyAction,
     again?: EntryInput,
     confirmed = false,
+    // An agent's draft sent as it is, from its card: its words alone, whatever the box holds, which stays.
+    direct?: {
+      readonly content: string;
+      readonly runId: string;
+      readonly onSent: () => void;
+    },
   ): Promise<void> {
     const andThen = replyAction !== 'reply';
     if (sending || replyLanguage.translating) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
-    if (!again && (pending.blocking || empty)) return;
+    if (!again && !direct && (pending.blocking || empty)) return;
     // To a customer who reads another language, untranslated: asked first, as it may have been forgotten.
+    // A draft is written in the customer's language already.
     if (
       !again &&
+      !direct &&
       !confirmed &&
       mode === 'reply' &&
       replyLanguage.differs &&
@@ -455,12 +463,12 @@ export function Composer({
       setUntranslated(replyAction);
       return;
     }
-    const content = text.trim();
+    const content = direct?.content.trim() ?? text.trim();
     // Files may go without words.
     const invalid =
-      again || (!content && pending.ids.length > 0)
+      again || (!direct && !content && pending.ids.length > 0)
         ? undefined
-        : contentError(text);
+        : contentError(direct?.content ?? text);
     if (invalid) {
       setChecking(true);
       setFieldError(invalid);
@@ -471,16 +479,18 @@ export function Composer({
     setFailure(undefined);
     setSending(true);
     // Every file listed under the text.
-    const sentFiles = pending.ids;
+    const sentFiles = direct ? [] : pending.ids;
+    const sentMode = direct ? 'reply' : mode;
+    const sentDraft = direct?.runId ?? draftRunId;
     const json: EntryInput = again ?? {
-      type: mode,
+      type: sentMode,
       content,
       ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
-      ...(mode === 'reply' && draftRunId
-        ? { agentDraftRunId: draftRunId }
+      ...(sentMode === 'reply' && sentDraft
+        ? { agentDraftRunId: sentDraft }
         : {}),
-      ...(mode === 'reply' && replyThroughId ? { replyThroughId } : {}),
-      ...(mode === 'reply' && original
+      ...(sentMode === 'reply' && replyThroughId ? { replyThroughId } : {}),
+      ...(!direct && mode === 'reply' && original
         ? {
             original: {
               content: original.content,
@@ -512,19 +522,24 @@ export function Composer({
       );
       if (!result) return;
       setChecking(false);
-      setDraftRunId(undefined);
-      setOriginal(null);
-      // The next reply starts from the customer's language again.
-      replyLanguage.reset();
+      // What the box holds is its own, untouched by a draft sent from its card.
+      const boxSent = !direct && (!again || text.trim() === json.content);
+      if (!direct) {
+        setDraftRunId(undefined);
+        setOriginal(null);
+        // The next reply starts from the customer's language again.
+        replyLanguage.reset();
+        // The files went with it.
+        pending.clear();
+        writeDraftExtras(userId, ticket.id, { files: [] });
+      }
       // Sent again after an unknown result: text edited meanwhile stays for its own send.
-      if (!again || text.trim() === json.content) {
+      if (boxSent) {
         setText('');
         writeDraft(userId, ticket.id, '');
       }
-      // The files went with it.
-      pending.clear();
-      writeDraftExtras(userId, ticket.id, { files: [] });
       onPosted(result.data.entries, result.data.ticket);
+      direct?.onSent();
       if (replyAction === 'done' || replyAction === 'close')
         toaster.show({
           type: 'success',
@@ -542,7 +557,7 @@ export function Composer({
           }),
         });
       // Back to the three actions, unless words written meanwhile keep the box open.
-      if (!again || text.trim() === json.content) setOpened(false);
+      if (boxSent || (direct && !text.trim())) setOpened(false);
       focusOnOpenRef.current = false;
       requestAnimationFrame(() => {
         if (!focusBox()) restingRef.current?.focus();
@@ -862,6 +877,14 @@ export function Composer({
                 // Beside what is already written, never over it.
                 changeText(text.trim() ? `${text}\n\n${words}` : words);
               }}
+              onSend={(words, runId, onSent) =>
+                send('reply', undefined, false, {
+                  content: words,
+                  runId,
+                  onSent,
+                })
+              }
+              teamLanguage={replyLanguage.team}
             />
           ) : null}
           <Field data-invalid={shownError ? true : undefined}>

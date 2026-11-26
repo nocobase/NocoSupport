@@ -34,10 +34,13 @@ test('customer capabilities preserve the existing wording and do not invent an u
   expect(agentRequestSystem('skill\n\nrules', 'reply', 'en', 'en')).toBe(
     `skill\n\nrules\n\n${customerEnglish}\n\n${teamEnglish}`,
   );
-  for (const capability of ['draft', 'reply'])
-    expect(agentRequestSystem('skill\n\nrules', capability, 'en', null)).toBe(
-      'skill\n\nrules',
-    );
+  expect(agentRequestSystem('skill\n\nrules', 'draft', 'en', null)).toBe(
+    'skill\n\nrules',
+  );
+  // Its note to the team is in the team's language even while the customer's is not known.
+  expect(agentRequestSystem('skill\n\nrules', 'reply', 'en', null)).toBe(
+    `skill\n\nrules\n\n${teamEnglish}`,
+  );
 });
 
 test('missing or empty systems and unrelated capabilities retain the service behavior', () => {
@@ -59,7 +62,7 @@ test('shared assembly includes company background for staff skills while retaini
   }
   expect(
     agentRequestSystem('rules', 'reply', 'en', null, 'Company policy'),
-  ).toBe('rules');
+  ).toBe(`rules\n\n${teamEnglish}`);
 });
 
 test('customer auto-reply retains the exact pre-batch system while staff drafting uses AI state rules', () => {

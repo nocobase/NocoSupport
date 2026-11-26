@@ -378,3 +378,104 @@ it('opens with what the page read beforehand in place, before its own reads answ
     await screen.findByText('Clear the cache and try again.'),
   ).toBeTruthy();
 });
+
+it('sends a draft as it is, and is gone once sent', async () => {
+  const api = apiFor(run());
+  const onSend = vi.fn((_text: string, _runId: string, onSent: () => void) => {
+    onSent();
+    return Promise.resolve();
+  });
+  renderSupport(
+    <AgentDraft
+      ticketId='t-1'
+      onUse={vi.fn()}
+      onSend={onSend}
+      teamLanguage='en-US'
+      askNow
+    />,
+    { api, grants: {} },
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: copy.draftSend }));
+  expect(onSend).toHaveBeenCalledWith(
+    'Clear the cache and try again.',
+    'run-1',
+    expect.any(Function),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: copy.draftSend })).toBeNull(),
+  );
+});
+
+it('translates a draft in another language for the colleague, and only for them', async () => {
+  const base = apiFor(
+    run({
+      draft: {
+        text: 'Hola, borre la caché del navegador y vuelva a intentarlo, por favor.',
+        answerable: true,
+        gap: null,
+        citations: [],
+      },
+    }),
+  );
+  const api = vi.fn((call: ApiCall) =>
+    call.path.endsWith('/replyTranslation')
+      ? {
+          data: {
+            runId: 'tr-1',
+            text: 'Clear the browser cache and try again.',
+          },
+        }
+      : base(call),
+  );
+  const onSend = vi.fn(() => Promise.resolve());
+  renderSupport(
+    <AgentDraft
+      ticketId='t-1'
+      onUse={vi.fn()}
+      onSend={onSend}
+      teamLanguage='en'
+      askNow
+    />,
+    { api, grants: {} },
+  );
+  const user = userEvent.setup();
+  const offer = await screen.findByRole('button', {
+    name: enUS.tickets.translation.translateInto.replace(
+      '{{language}}',
+      'English',
+    ),
+  });
+  await user.click(offer);
+  expect(
+    await screen.findByText('Clear the browser cache and try again.'),
+  ).toBeTruthy();
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'tickets/t-1/replyTranslation',
+      json: {
+        text: 'Hola, borre la caché del navegador y vuelva a intentarlo, por favor.',
+        language: 'en',
+      },
+    }),
+  );
+  // What goes to the customer stays the draft's own words.
+  await user.click(screen.getByRole('button', { name: copy.draftSend }));
+  expect(onSend).toHaveBeenCalledWith(
+    'Hola, borre la caché del navegador y vuelva a intentarlo, por favor.',
+    'run-1',
+    expect.any(Function),
+  );
+});
+
+it('offers no translation of a draft already in the team’s language', async () => {
+  const api = apiFor(run());
+  renderSupport(
+    <AgentDraft ticketId='t-1' onUse={vi.fn()} teamLanguage='en' askNow />,
+    { api, grants: {} },
+  );
+  expect(
+    await screen.findByText('Clear the cache and try again.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Translate into/u)).toBeNull();
+});

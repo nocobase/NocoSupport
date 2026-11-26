@@ -11,6 +11,9 @@ import { useListData } from '#hooks/use-list-data';
 import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
+import { writtenIn } from './reply-language-data.js';
+import { TranslationBlock } from './translation.js';
+import type { Translation } from './translation-data.js';
 import { type Citation, Citations } from './citations.js';
 import {
   basisOutOfDate,
@@ -81,12 +84,15 @@ export type PreparedDraft = { readonly data: DraftRun };
 
 /**
  * Shows what an agent drafted for the reply, with what it rests on, or the customer agent's handover. A draft is asked
- * for from the reply box's own button (`askNow`), apart from these cards. Nothing is sent from here: using a draft puts
- * it in the editor beside what is already written, and the colleague sends it themselves.
+ * for from the reply box's own button (`askNow`), apart from these cards. A draft is edited in the reply box, beside what
+ * is already written there, or sent as it is on the colleague's word (`onSend`), through the box's own sending. A draft
+ * not in the team's language can be translated for the colleague to read; what is sent stays the draft's words.
  */
 export function AgentDraft({
   ticketId,
   onUse,
+  onSend,
+  teamLanguage,
   askNow = false,
   onAsked,
   onWorkingChange,
@@ -99,6 +105,14 @@ export function AgentDraft({
   readonly preparedRun?: PreparedDraft;
   /** The draft's words, and the run they came from, to send with the reply. */
   readonly onUse: (text: string, runId: string) => void;
+  /** Sends the draft's words as they are, recorded as this run's. */
+  readonly onSend?: (
+    text: string,
+    runId: string,
+    onSent: () => void,
+  ) => Promise<void>;
+  /** The team's language: a draft in another can be translated into it, or any language, for the colleague to read. */
+  readonly teamLanguage?: string;
   /** Something else on the page asked for a draft: it is asked for as soon as it can be, as by its own button. */
   readonly askNow?: boolean;
   /** That ask has been taken up. */
@@ -130,6 +144,11 @@ export function AgentDraft({
   const runId = asked ?? waiting ?? (handoff ? prepared?.runId : undefined);
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [sendingDraft, setSendingDraft] = useState(false);
+  // The draft read in another language, for the colleague only, by the run it translates.
+  const [translation, setTranslation] = useState<
+    (Translation & { readonly runId: string }) | undefined
+  >();
   // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
   const investigationShown = useInvestigationFreshness(ticketId);
   const run = useListData<{ data: DraftRun }>(
@@ -182,6 +201,42 @@ export function AgentDraft({
   }, [askNow, enabled, onAsked, ask]);
 
   if (!enabled) return null;
+
+  const translateDraft = async (
+    id: string,
+    text: string,
+    language: string,
+  ): Promise<void> => {
+    setTranslation({
+      runId: id,
+      sourceKey: id,
+      state: 'pending',
+      targetLanguage: language,
+      language: null,
+      title: null,
+      text: translation?.runId === id ? translation.text : null,
+    });
+    try {
+      const { data } = await api.request<{ data: { text: string } }>({
+        path: `${path}/replyTranslation`,
+        method: 'POST',
+        json: { text, language },
+      });
+      setTranslation({
+        runId: id,
+        sourceKey: id,
+        state: 'ready',
+        targetLanguage: language,
+        language: null,
+        title: null,
+        text: data.text,
+      });
+    } catch {
+      setTranslation((shown) =>
+        shown ? { ...shown, state: 'failed' } : shown,
+      );
+    }
+  };
 
   const reject = async (id: string): Promise<void> => {
     setDismissed(true);
@@ -317,8 +372,27 @@ export function AgentDraft({
         </p>
       ) : null}
       {draft.text ? (
-        <div className='max-h-48 overflow-y-auto text-sm'>
-          <Markdown>{draft.text}</Markdown>
+        <div className='flex flex-col gap-1'>
+          <div className='max-h-48 overflow-y-auto text-sm'>
+            <Markdown>{draft.text}</Markdown>
+          </div>
+          {teamLanguage ? (
+            <TranslationBlock
+              translation={
+                translation?.runId === current.id ? translation : undefined
+              }
+              offer={
+                writtenIn(draft.text, teamLanguage) ? undefined : teamLanguage
+              }
+              onTranslate={(language) =>
+                void translateDraft(
+                  current.id,
+                  draft.text,
+                  language ?? teamLanguage,
+                )
+              }
+            />
+          ) : null}
         </div>
       ) : null}
       {draft.basis ? (
@@ -337,8 +411,23 @@ export function AgentDraft({
       ) : null}
       <Citations citations={draft.citations} />
       <div className='flex items-center gap-2'>
+        {draft.text && !current.stale && onSend ? (
+          <Button
+            size='sm'
+            disabled={sendingDraft}
+            onClick={() => {
+              setSendingDraft(true);
+              void onSend(draft.text, current.id, () =>
+                setDismissed(true),
+              ).finally(() => setSendingDraft(false));
+            }}
+          >
+            {t('ticketAgent.draftSend')}
+          </Button>
+        ) : null}
         {draft.text && !current.stale ? (
           <Button
+            variant='outline'
             size='sm'
             onClick={() => {
               onUse(draft.text, current.id);
@@ -348,7 +437,7 @@ export function AgentDraft({
             {t('ticketAgent.draftUse')}
           </Button>
         ) : null}
-        {/* A quiet action beside Use: on hover only its words take the primary colour, with no background. */}
+        {/* A quiet action beside Edit: on hover only its words take the primary colour, with no background. */}
         <Button
           variant='ghost'
           size='sm'
