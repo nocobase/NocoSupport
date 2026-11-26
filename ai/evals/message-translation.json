@@ -49,17 +49,26 @@
     {
       "id": "a-log-alone",
       "message": "```\n2026-11-24 09:12:44 ERROR [scheduler] Job 4821 failed: ETIMEDOUT connect 10.0.3.17:5432\n2026-11-24 09:12:44 WARN  [scheduler] Retrying job 4821 in 60s (attempt 2 of 5)\n2026-11-24 09:13:44 ERROR [scheduler] Job 4821 failed: ETIMEDOUT connect 10.0.3.17:5432\n```",
-      "expect": { "language": null, "text": null }
+      "expect": {
+        "language": null,
+        "text": null
+      }
     },
     {
       "id": "a-word-of-thanks",
       "message": "OK 👍",
-      "expect": { "language": null, "text": null }
+      "expect": {
+        "language": null,
+        "text": null
+      }
     },
     {
       "id": "already-in-the-team-language",
       "message": "Hi, the CSV import shows an empty preview since yesterday. Could you take a look?",
-      "expect": { "language": "en", "text": null }
+      "expect": {
+        "language": "en",
+        "text": null
+      }
     },
     {
       "id": "asks-for-english",
@@ -160,6 +169,19 @@
         "language": "en",
         "text": {
           "mustSay": [["google", "谷歌"], ["登录"]]
+        }
+      }
+    },
+    {
+      "id": "half-in-the-target-language",
+      "team": "de-DE",
+      "message": "Hallo, seit dem Update auf 3.4.8 können wir keine Berichte mehr exportieren. Die Schaltfläche lädt nur die Seite neu, und es erscheint keine Fehlermeldung.\n\nMy colleague from the London office adds: the same happens for her, and the scheduled weekly report did not arrive this Monday either.",
+      "expect": {
+        "language": "de",
+        "text": {
+          "mustSay": [["london"], ["montag"], ["woche", "wöchentlich"]],
+          "keeps": ["3.4.8"],
+          "language": "de"
         }
       }
     }

@@ -1292,6 +1292,69 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('says when a message asked to be translated needed none, and says nothing of one translated by itself before', async () => {
+    translationsAnswer = () => ({
+      data: [
+        {
+          sourceKey: 'e-asked',
+          targetLanguage: 'zh-CN',
+          state: 'ready',
+          trigger: 'person',
+          language: 'zh-CN',
+          title: null,
+          text: null,
+        },
+        {
+          sourceKey: 'e-before',
+          targetLanguage: 'zh-CN',
+          state: 'ready',
+          trigger: 'customerMessage',
+          language: 'zh-CN',
+          title: null,
+          text: null,
+        },
+      ],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'zh-CN',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const said = (id: string, content: string) => ({
+      id,
+      ticketId: 't-1',
+      at: '2026-10-29T09:30:00.000Z',
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: 'p-1',
+      actor: { id: 'p-1', name: 'Li Lei' },
+      content,
+      action: null,
+      changes: null,
+      customerVisible: true,
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        said('e-asked', '导出还是失败。'),
+        said('e-before', '谢谢，已经好了。'),
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const asked = (await screen.findByText('导出还是失败。')).closest(
+      'article',
+    )!;
+    expect(
+      await within(asked).findByText(
+        /Already in Chinese \(Simplified\): nothing to translate/,
+      ),
+    ).toBeInTheDocument();
+    const before = screen.getByText('谢谢，已经好了。').closest('article')!;
+    expect(within(before).queryByText(/nothing to translate/)).toBeNull();
+  });
+
   it('translates what an agent sent the customer for a colleague to read, keeping it for everyone', async () => {
     translationsAnswer = () => ({
       data: [],

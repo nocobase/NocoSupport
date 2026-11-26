@@ -255,6 +255,27 @@ describe('a model’s translation', () => {
       ),
     ).toEqual({ language: 'zh', requested: null, title: null, text: null });
   });
+  it('is kept for a message mostly in the language asked for but half in another', () => {
+    expect(
+      parseTranslation(
+        JSON.stringify({
+          language: 'de',
+          requested: null,
+          text: 'Seit dem Update geht nichts. Meine Kollegin sagt: dasselbe bei ihr.',
+        }),
+        {
+          ...subject,
+          text: 'Seit dem Update geht nichts. My colleague says: the same for her.',
+        },
+        'de-DE',
+      ),
+    ).toEqual({
+      language: 'de',
+      requested: null,
+      title: null,
+      text: 'Seit dem Update geht nichts. Meine Kollegin sagt: dasselbe bei ihr.',
+    });
+  });
   it('is asked for again when it is missing', () => {
     expect(() =>
       parseTranslation(

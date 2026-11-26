@@ -116,7 +116,18 @@ export function TranslationBlock({
       </p>
     );
   // The title's translation is under the ticket's title, not here: the message shows only what was written.
-  if (!translation.text) return null;
+  if (!translation.text)
+    // Asked for and found to need none: said, rather than nothing showing for the click. Translations made by
+    // themselves before, of what was already in the team's language, say nothing.
+    return translation.state === 'ready' && translation.trigger === 'person' ? (
+      <p className='text-xs text-muted-foreground'>
+        {translation.language
+          ? t('tickets.translation.noneNeeded', {
+              language: languageName(translation.language),
+            })
+          : t('tickets.translation.noneNeededAny')}
+      </p>
+    ) : null;
   // Both languages, always: a colleague may read it in any of them.
   const from =
     translation.language && target

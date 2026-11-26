@@ -3976,6 +3976,8 @@ const enUS = {
       translated: 'Translated',
       retry: 'Translate again',
       translateFailed: 'Could not translate it. Try again later.',
+      noneNeeded: 'Already in {{language}}: nothing to translate.',
+      noneNeededAny: 'Nothing to translate.',
     },
     timeline: {
       label: 'Timeline',

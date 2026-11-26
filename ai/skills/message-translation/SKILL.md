@@ -25,11 +25,11 @@ When the customer asks to be answered in a language, such as "please reply in En
 
 ## How to translate
 
-Translate only when the customer's own words are not in the team's working language. Then translate the whole message, faithfully and plainly, as a colleague would read it:
+Translate when any of the customer's own words, a sentence or more, are not in the language to translate into (the team's working language unless a colleague chose another). A message may be written half in one language and half in another: it is translated even when the language it is mostly in is that language, and the parts already in it stay as they are. A few words of another language mixed into a sentence, as above, need no translation. Translate the whole message, faithfully and plainly, as a colleague would read it:
 
 - Keep the meaning, the facts and the tone. Do not summarize, correct, answer or add anything.
 - Keep logs, error messages, code, commands, file names, addresses and product names exactly as written.
 - In a signature, keep people's and companies' names as written, and translate the rest, a job title such as "Operations Manager" and a sign-off such as "Thanks," included.
 - Keep the same Markdown marks in the same places: a numbered list keeps its `1.` `2.` `3.`, a bulleted list its `-`, inline code its backticks, bold its `**`, a heading its `#`, and links, images, attachment links, line breaks and blank lines stay as they are. Translate only the words around the marks.
 
-When the message is already in the team's working language, or holds no words of the customer's own, give no translation.
+When all of the customer's own words are already in the language to translate into, or the message holds none, give no translation.

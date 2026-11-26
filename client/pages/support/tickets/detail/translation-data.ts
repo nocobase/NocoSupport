@@ -20,6 +20,8 @@ export interface Translation {
   readonly state: 'pending' | 'ready' | 'failed';
   /** The language it is translated into: the team's unless the colleague who asked chose another. */
   readonly targetLanguage: string;
+  /** What asked for it: `person` when a colleague did, else what came in before translating waited to be asked. */
+  readonly trigger?: string | null;
   /** The language the customer wrote their own words in; null for none. */
   readonly language: string | null;
   readonly title: string | null;

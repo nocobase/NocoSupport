@@ -3757,6 +3757,8 @@ const zhCN: AppResource = {
       translated: '已翻译',
       retry: '重新翻译',
       translateFailed: '没能翻译，请稍后再试',
+      noneNeeded: '已经是{{language}}，无需翻译',
+      noneNeededAny: '无需翻译',
     },
     timeline: {
       label: '时间线',

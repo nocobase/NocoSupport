@@ -155,7 +155,7 @@ const rules = (team: string): string => `Rules that always hold:
 
 Answer with one JSON object and nothing else:
 {"language": string | null, "requested": string | null, "title": string | null, "text": string | null}
-\`language\` is the language of the customer's own words, null when there are none. \`requested\` is a language the customer asked to be answered in, else null. \`title\` and \`text\` translate the title and the message into ${languageName(team)}; both are null when no translation is needed, and \`title\` is null when there is no title.`;
+\`language\` is the language most of the customer's own words are in, null when there are none. \`requested\` is a language the customer asked to be answered in, else null. \`title\` and \`text\` translate the title and the message into ${languageName(team)}, parts already in it kept as they are, even when \`language\` is ${languageName(team)} itself because a sentence or more is in another; both are null when all of the customer's own words are already in ${languageName(team)}, and \`title\` is null when there is no title.`;
 
 /** The request: the skill, the rules with the language to translate into (the team's unless a colleague chose another), and what the customer wrote. */
 export function translationRequest(
@@ -203,10 +203,15 @@ export function parseTranslation(
   if (!parsed.success) throw new InvalidModelOutput('Not a translation.');
   const language = languageTag(parsed.data.language);
   const requested = languageTag(parsed.data.requested);
+  // Mostly in another language: a translation is owed. Mostly in this one, a message half in another still has one,
+  // which is taken when it says something the original does not; a copy of the original is none.
   const needed = Boolean(language && !sameLanguage(language, team));
-  const translated = needed ? str(parsed.data.text).trim() : '';
+  const given = language ? str(parsed.data.text).trim() : '';
+  const translated = given && given !== subject.text.trim() ? given : '';
+  const givenTitle =
+    language && subject.title !== null ? str(parsed.data.title).trim() : '';
   const title =
-    needed && subject.title !== null ? str(parsed.data.title).trim() : '';
+    givenTitle && givenTitle !== subject.title?.trim() ? givenTitle : '';
   // Something to translate and nothing given: asking again may do better.
   if (needed && !translated && subject.text.trim())
     throw new InvalidModelOutput('A translation is missing.');
