@@ -1336,8 +1336,11 @@ describe('ticket page', () => {
     ).closest('article')!;
     await userEvent.click(
       await within(reply).findByRole('button', {
-        name: /^Translate into .*Chinese/,
+        name: enUS.tickets.translation.translate,
       }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
     );
     expect(
       await within(reply).findByText('请清除浏览器缓存后重试。'),
@@ -1393,11 +1396,15 @@ describe('ticket page', () => {
     let message = (await screen.findByText('页面还是打不开。')).closest(
       'article',
     )!;
-    expect(
+    // Read in English, the Chinese message offers English first among the languages, in heavier type.
+    await userEvent.click(
       await within(message).findByRole('button', {
-        name: 'Translate into English',
+        name: enUS.tickets.translation.translate,
       }),
-    ).toBeInTheDocument();
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: 'English' }),
+    ).toHaveClass('font-medium');
     unmount();
     // Read in Chinese, no language is offered by itself: Translate, beside its More button, opens the languages.
     viewer.language = 'zh-CN';
@@ -1481,20 +1488,20 @@ describe('ticket page', () => {
     const english = screen
       .getByText('The page still does not open after the update.')
       .closest('article')!;
-    // It says what it would be translated into: the team's language.
-    await within(english).findByRole('button', {
-      name: /^Translate into .*Chinese/,
-    });
-    // Written in the viewer's own language: nothing offered under it, Translate waits in its More menu.
+    // Each message offers Translate beside its More button, opening the languages to choose from.
     expect(
-      within(chinese).queryByRole('button', { name: /^Translate into/ }),
-    ).toBeNull();
-
-    // The icon translates it into the viewer's language at once.
-    await userEvent.click(
-      within(english).getByRole('button', {
-        name: /^Translate into .*Chinese/,
+      await within(chinese).findByRole('button', {
+        name: enUS.tickets.translation.translate,
       }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      await within(english).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    expect(translate).not.toHaveBeenCalled();
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
     );
     expect(translate).toHaveBeenCalledTimes(1);
     expect(translate).toHaveBeenLastCalledWith(undefined);

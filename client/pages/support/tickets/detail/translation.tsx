@@ -253,9 +253,8 @@ function OtherLanguages({
 
 /**
  * The way to have a message translated, beside its More button while it has no translation in view: the translate icon
- * with a chevron, as quiet as the More button. Where the message is in another language than the viewer's (`offer`) the
- * icon translates it into theirs at once, its name saying so, and the chevron opens the other languages; else both open
- * the languages.
+ * with a chevron, as quiet as the More button, opening the languages to choose from; the viewer's own stands out where
+ * the message is in another (`offer`).
  */
 export function TranslateControl({
   offer,
@@ -266,34 +265,13 @@ export function TranslateControl({
   readonly translated?: readonly string[];
   readonly onTranslate: (language?: string) => void;
 }): ReactElement {
-  const { t } = useTranslation();
-  const languageName = useLanguageName();
-  if (!offer)
-    return (
-      <OtherLanguages iconOnly translated={translated} onChoose={onTranslate} />
-    );
-  const name = t('tickets.translation.translateInto', {
-    language: languageName(offer),
-  });
   return (
-    <span className='flex items-center'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon-sm'
-        aria-label={name}
-        title={name}
-        className='text-muted-foreground'
-        onClick={() => onTranslate()}
-      >
-        <LanguagesIcon />
-      </Button>
-      <OtherLanguages
-        current={offer}
-        translated={translated}
-        onChoose={onTranslate}
-      />
-    </span>
+    <OtherLanguages
+      iconOnly
+      current={offer}
+      translated={translated}
+      onChoose={onTranslate}
+    />
   );
 }
 
