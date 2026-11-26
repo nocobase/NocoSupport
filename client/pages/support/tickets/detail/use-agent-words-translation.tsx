@@ -96,21 +96,23 @@ export function useAgentWordsTranslation(
       original.show();
       return;
     }
-    original?.hide();
     // Plainly in that language already, told with no model: nothing to translate, said in passing.
     if (!again && writtenIn(text, target)) {
       noneNeeded(target);
       return;
     }
-    setShown({
-      of: text,
-      sourceKey: 'text',
-      state: 'pending',
-      targetLanguage: target,
-      language: source,
-      title: null,
-      text: translation?.text ?? null,
-    });
+    // What shows stays until the translation is in, so the message does not fold and unfold meanwhile: one kept for
+    // everyone comes back at once, with nothing said about it being on its way; the original folds away only then.
+    if (again || !translated.includes(target))
+      setShown({
+        of: text,
+        sourceKey: 'text',
+        state: 'pending',
+        targetLanguage: target,
+        language: source,
+        title: null,
+        text: translation?.text ?? null,
+      });
     void api
       .request<{ data: { text: string; unchanged?: boolean } }>({
         path: `tickets/${encodeURIComponent(context.ticketId)}/textTranslations`,
@@ -126,6 +128,7 @@ export function useAgentWordsTranslation(
             return;
           }
           context.refresh?.();
+          original?.hide();
           setShown({
             of: text,
             sourceKey: 'text',

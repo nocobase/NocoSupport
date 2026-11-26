@@ -1571,6 +1571,48 @@ describe('ticket page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers translating a colleague’s internal note, as an agent’s', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en',
+        customerLanguageSource: 'detected',
+      },
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-note',
+          ticketId: 't-1',
+          at: '2026-10-29T09:40:00.000Z',
+          type: 'note',
+          actorType: 'person',
+          actorId: 'u-2',
+          actor: { id: 'u-2', name: 'Wang Siqi' },
+          content: 'Looks like the proxy drops the cookie.',
+          action: null,
+          changes: null,
+          customerVisible: false,
+          editedAt: null,
+          files: [],
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const note = (
+      await screen.findByText('Looks like the proxy drops the cookie.')
+    ).closest('article')!;
+    expect(
+      await within(note).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('offers translating a message beside its More button, into the viewer’s interface language where it is in another', async () => {
     const asked = vi.fn((_path: string, _language?: string) => ({
       data: { state: 'pending' },

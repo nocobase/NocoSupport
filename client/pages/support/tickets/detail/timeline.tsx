@@ -849,9 +849,9 @@ function NoteEntry({
   // person's has its pen, told apart at a glance in the same colour.
   const byAgent =
     entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
-  // What an agent wrote for the team, in the agents' working language, for a colleague to read in theirs.
+  // A note, an agent's or a colleague's, for a colleague to read in their own language.
   const agentWords = useAgentWordsTranslation(
-    byAgent && !entry.deletedAt ? (entry.content ?? '') : '',
+    entry.deletedAt ? '' : (entry.content ?? ''),
   );
   if (entry.deletedAt)
     return <DeletedNote entry={entry} name={name} format={format} />;
