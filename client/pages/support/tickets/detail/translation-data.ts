@@ -68,8 +68,8 @@ function writeLanguage(userId: string | undefined, language: string): void {
  * The ticket's translations, and asking for one (`POST …/translations/:sourceKey`): nothing is translated until a
  * colleague asks, for the first time or again. Each piece is kept in every language anyone asked for, for everyone;
  * each viewer reads the one in their language (their interface's until they choose another, which their browser
- * remembers). Choosing a language a piece is already in shows it with no model call; only Translate again asks the
- * model once more.
+ * remembers). Nothing is shown translated when the page opens, until the viewer asks for that piece; choosing a language
+ * a piece is already in then shows it with no model call; only Translate again asks the model once more.
  */
 export function useTicketTranslationState(
   ticketId: string,
@@ -110,6 +110,9 @@ export function useTicketTranslationState(
   // What this viewer asked to have translated, until it is done: one that needed no translation says so to them once,
   // in passing, rather than under the message for everyone from then on.
   const askedRef = useRef(new Set<string>());
+  // The pieces this viewer asked to read translated since the page opened: kept translations are not shown until
+  // asked, so the page opens as the customer wrote it each time.
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const languageName = useLanguageName();
   const saidNoneNeeded = useCallback(
     (item: Translation) => {
@@ -177,11 +180,12 @@ export function useTicketTranslationState(
           ...(translated.get(item.sourceKey) ?? []),
           item.targetLanguage,
         ]);
-      // In the viewer's language only: another is a choice away in the menu, marked as translated.
-      if (item.targetLanguage === language) items.set(item.sourceKey, item);
+      // In the viewer's language only, once they asked: another is a choice away in the menu, marked as translated.
+      if (item.targetLanguage === language && shown.has(item.sourceKey))
+        items.set(item.sourceKey, item);
     }
     return { items, translated };
-  }, [state.all, language]);
+  }, [state.all, language, shown]);
 
   const pending = [...state.all.values()].some(
     (item) => item.state === 'pending',
@@ -198,6 +202,9 @@ export function useTicketTranslationState(
   const translate = useCallback(
     async (sourceKey: string, choice?: string, again = false) => {
       const target = choice ?? language;
+      setShown((current) =>
+        current.has(sourceKey) ? current : new Set([...current, sourceKey]),
+      );
       if (choice && choice !== chosen) {
         setChosen(choice);
         writeLanguage(userId, choice);

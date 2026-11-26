@@ -1619,7 +1619,7 @@ describe('ticket page', () => {
     localStorage.clear();
   });
 
-  it('shows a customer message in a language it was already translated into with no model call, and translates it again on asking, keeping the earlier translation in view meanwhile', async () => {
+  it('opens a customer message untranslated, shows it in a language it was already translated into with no model call, and translates it again on asking, keeping the earlier translation in view meanwhile', async () => {
     let state: 'ready' | 'pending' = 'ready';
     translationsAnswer = () => ({
       data: [
@@ -1681,8 +1681,11 @@ describe('ticket page', () => {
     const message = (await screen.findByText('Still broken.')).closest(
       'article',
     )!;
-    // The team's language first.
-    await within(message).findByText('还是坏的。');
+    // Kept translations are not shown when the page opens: it reads as the customer wrote it until asked.
+    await within(message).findByRole('button', {
+      name: enUS.tickets.translation.translate,
+    });
+    expect(within(message).queryByText('还是坏的。')).not.toBeInTheDocument();
     // The languages stay beside its More button once it is translated.
     await userEvent.click(
       within(message).getByRole('button', {
