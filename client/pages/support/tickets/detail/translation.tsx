@@ -20,14 +20,14 @@ import type { Translation } from './translation-data.js';
 export function TranslationBlock({
   translation,
   files,
-  offer = false,
+  offer,
   onTranslate,
 }: {
   readonly translation: Translation | undefined;
   /** The message's files, which links in the translation may show. */
   readonly files?: readonly AttachedFile[];
-  /** Whether to offer translating it while it has not been: it looks written in another language than the team's. */
-  readonly offer?: boolean;
+  /** The language to offer translating it into while it has not been, the team's; given only when it looks written in another. */
+  readonly offer?: string;
   /** Translates it, for the first time or again; without it, for who may not, it is not offered. */
   readonly onTranslate?: () => void;
 }): ReactElement | null {
@@ -43,8 +43,11 @@ export function TranslationBlock({
         className='h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
         onClick={onTranslate}
       >
-        <LanguagesIcon data-icon='inline-start' className='size-3.5' />
-        {t('tickets.translation.translate')}
+        {/* No data-icon: the size's padding for a leading icon would push it in from the text above. */}
+        <LanguagesIcon aria-hidden='true' className='size-3.5' />
+        {t('tickets.translation.translateInto', {
+          language: languageName(offer),
+        })}
       </Button>
     ) : null;
   const pending = translation.state === 'pending';

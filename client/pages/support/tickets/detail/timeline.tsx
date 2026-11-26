@@ -129,11 +129,16 @@ export function Timeline({
   const canTranslate = ticket.can.handle === true;
   // Nothing is translated until asked: the way to ask is offered under what looks written in another language than
   // the team's, told in the browser with no model, while translating is on.
-  const offersTranslation = (words: string | null | undefined): boolean =>
+  // What it is offered in is the language it would be translated into, the team's.
+  const translationOffer = (
+    words: string | null | undefined,
+  ): string | undefined =>
     canTranslate &&
     translationMeta?.enabled === true &&
     Boolean(words?.trim()) &&
-    !writtenIn(words ?? '', translationMeta.teamLanguage);
+    !writtenIn(words ?? '', translationMeta.teamLanguage)
+      ? translationMeta.teamLanguage
+      : undefined;
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -300,7 +305,9 @@ export function Timeline({
         im={im}
         translation={translations.get(entry.id)}
         offerTranslation={
-          entry.type === 'customerMessage' && offersTranslation(entry.content)
+          entry.type === 'customerMessage'
+            ? translationOffer(entry.content)
+            : undefined
         }
         onTranslate={canTranslate ? () => void translate(entry.id) : undefined}
         onEntryEdited={timeline.replaceEntry}
@@ -358,7 +365,7 @@ export function Timeline({
                   <TranslationBlock
                     translation={translations.get(OPENING)}
                     files={ticket.descriptionFiles}
-                    offer={offersTranslation(ticket.description)}
+                    offer={translationOffer(ticket.description)}
                     onTranslate={
                       canTranslate ? () => void translate(OPENING) : undefined
                     }
@@ -415,7 +422,7 @@ function EntryItem({
   format,
   im,
   translation,
-  offerTranslation = false,
+  offerTranslation,
   onTranslate,
   onEntryEdited,
 }: {
@@ -428,8 +435,8 @@ function EntryItem({
   readonly im: ImThreadFacts;
   /** A customer's message in another language than the team's, translated. */
   readonly translation?: Translation;
-  /** Whether to offer translating the customer's message, which is in another language than the team's. */
-  readonly offerTranslation?: boolean;
+  /** The team's language, to offer translating the customer's message into, while it is in another language. */
+  readonly offerTranslation?: string;
   /** Translates the customer's message, for the first time or again, for who may. */
   readonly onTranslate?: () => void;
   readonly onEntryEdited: (entry: Entry) => void;

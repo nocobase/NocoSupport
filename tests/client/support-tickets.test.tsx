@@ -1293,14 +1293,13 @@ describe('ticket page', () => {
     const english = screen
       .getByText('The page still does not open after the update.')
       .closest('article')!;
+    // It says what it would be translated into: the team's language.
     const offered = await within(english).findByRole('button', {
-      name: enUS.tickets.translation.translate,
+      name: /^Translate into .*Chinese/,
     });
     // Written in the team's language: nothing to ask for.
     expect(
-      within(chinese).queryByRole('button', {
-        name: enUS.tickets.translation.translate,
-      }),
+      within(chinese).queryByRole('button', { name: /^Translate into/ }),
     ).toBeNull();
     await userEvent.click(offered);
     expect(translate).toHaveBeenCalledTimes(1);

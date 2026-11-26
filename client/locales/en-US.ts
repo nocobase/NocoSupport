@@ -3967,7 +3967,7 @@ const enUS = {
       failed: 'This message could not be translated',
       hide: 'Hide translation',
       show: 'Show translation',
-      translate: 'Translate',
+      translateInto: 'Translate into {{language}}',
       retry: 'Translate again',
       translateFailed: 'Could not translate it. Try again later.',
     },
