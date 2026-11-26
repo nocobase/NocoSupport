@@ -125,12 +125,12 @@ import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
 import { useTimeline } from './timeline-data.js';
 import { AgentWordsTranslationContext } from './agent-words-context.js';
-import { writtenIn } from './reply-language-data.js';
 import {
   OPENING,
   TITLE,
   useTicketTranslationState,
 } from './translation-data.js';
+import { TranslateControl } from './translation.js';
 import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
 
@@ -766,7 +766,7 @@ function TicketPageContent({
           // Chinese runs on after a full-width one, English leaves a space.
           <span className='mt-1 flex min-w-0 items-start gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
             <LanguagesIcon aria-hidden className='mt-1 size-3 shrink-0' />
-            <span className='min-w-0 break-words'>
+            <span className='min-w-0 flex-1 break-words'>
               {titleFrom && titleInto
                 ? t('tickets.translation.titleFromInto', {
                     language: languageName(titleFrom),
@@ -779,6 +779,15 @@ function TicketPageContent({
                     interpolation: { escapeValue: false },
                   })}
             </span>
+            {/* Another language for it, as a message's beside its More button. */}
+            {ticket.can.handle === true ? (
+              <TranslateControl
+                translated={titleTranslations.translated.get(TITLE)}
+                onTranslate={(language) =>
+                  void titleTranslations.translate(TITLE, language)
+                }
+              />
+            ) : null}
           </span>
         ) : ticket && titlePiece?.state === 'pending' ? (
           <span
@@ -791,21 +800,18 @@ function TicketPageContent({
         ) : ticket &&
           ticket.can.handle === true &&
           titleTranslations.meta?.enabled === true &&
-          ticket.title.trim() &&
-          !writtenIn(ticket.title, titleTranslations.language) ? (
-          // Nothing is translated until asked, the title no more than a message: the way to ask, under it.
-          <Button
-            type='button'
-            variant='link'
-            size='sm'
-            className='mt-1 h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
-            onClick={() => void titleTranslations.translate(TITLE)}
-          >
-            <LanguagesIcon aria-hidden className='size-3' />
-            {t('tickets.translation.translateTitle', {
-              language: languageName(titleTranslations.language),
-            })}
-          </Button>
+          ticket.title.trim() ? (
+          // Nothing is translated until asked, the title no more than a message: the way to ask, under it, opening the
+          // languages to choose from as a message's does.
+          <span className='mt-1 flex'>
+            <TranslateControl
+              label={t('tickets.translation.translate')}
+              translated={titleTranslations.translated.get(TITLE)}
+              onTranslate={(language) =>
+                void titleTranslations.translate(TITLE, language)
+              }
+            />
+          </span>
         ) : undefined
       }
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the

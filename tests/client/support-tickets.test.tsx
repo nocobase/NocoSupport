@@ -1279,10 +1279,17 @@ describe('ticket page', () => {
         : answer?.(call),
     );
     await render('/tickets/all/t-1');
+    // Under the title, the languages to choose from, as a message's: the one with words, not a message's icon.
+    const translateTitle = (
+      await screen.findAllByRole('button', {
+        name: enUS.tickets.translation.translate,
+      })
+    ).find((button) =>
+      button.textContent?.includes(enUS.tickets.translation.translate),
+    )!;
+    await userEvent.click(translateTitle);
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: /^Translate the title into .*Chinese/,
-      }),
+      await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
     );
     expect(translate).toHaveBeenCalledTimes(1);
     expect(

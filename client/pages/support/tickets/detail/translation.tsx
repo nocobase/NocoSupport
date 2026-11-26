@@ -202,7 +202,10 @@ function OtherLanguages({
   original,
   onChoose,
   iconOnly = false,
+  label,
 }: {
+  /** Words between the translate icon and the chevron, as a quiet link: under a ticket's title, where no More button stands beside it. */
+  readonly label?: string;
   /** The language it was written in before it was translated and sent: marked as the original, shown with no model call. */
   readonly original?: string;
   /** The translate icon before the chevron as its trigger, beside a message's More button, where no language is offered by itself. */
@@ -217,7 +220,14 @@ function OtherLanguages({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          iconOnly ? (
+          label ? (
+            <Button
+              type='button'
+              variant='link'
+              size='sm'
+              className='h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+            />
+          ) : iconOnly ? (
             <Button
               type='button'
               variant='ghost'
@@ -236,8 +246,15 @@ function OtherLanguages({
           )
         }
       >
-        {iconOnly ? <LanguagesIcon /> : null}
-        <ChevronDownIcon className='size-3.5' />
+        {label ? (
+          <>
+            <LanguagesIcon aria-hidden='true' className='size-3' />
+            {label}
+          </>
+        ) : iconOnly ? (
+          <LanguagesIcon />
+        ) : null}
+        <ChevronDownIcon className={label ? 'size-3' : 'size-3.5'} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-auto min-w-36'>
         <DropdownMenuGroup>
@@ -271,8 +288,11 @@ export function TranslateControl({
   translated = [],
   original,
   pending = false,
+  label,
   onTranslate,
 }: {
+  /** Said beside the icon, where it stands by itself (under a ticket's title). */
+  readonly label?: string;
   readonly translated?: readonly string[];
   /** The language a reply was written in before it was translated and sent, marked as the original. */
   readonly original?: string;
@@ -294,6 +314,7 @@ export function TranslateControl({
   return (
     <OtherLanguages
       iconOnly
+      label={label}
       translated={translated}
       original={original}
       onChoose={onTranslate}

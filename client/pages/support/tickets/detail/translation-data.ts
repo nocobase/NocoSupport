@@ -1,5 +1,4 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -46,30 +45,11 @@ export interface TranslationMeta {
   readonly teamLanguage: string;
 }
 
-/** Where a viewer's chosen language is kept: in their own browser, as it changes only what they see. */
-const languageKey = (userId: string | undefined) =>
-  `${userId}:support:translation-language`;
-function readLanguage(userId: string | undefined): string | null {
-  try {
-    return localStorage.getItem(languageKey(userId)) || null;
-  } catch {
-    return null;
-  }
-}
-function writeLanguage(userId: string | undefined, language: string): void {
-  try {
-    localStorage.setItem(languageKey(userId), language);
-  } catch {
-    // The choice just lasts for this page.
-  }
-}
-
 /**
  * The ticket's translations, and asking for one (`POST …/translations/:sourceKey`): nothing is translated until a
  * colleague asks, for the first time or again. Each piece is kept in every language anyone asked for, for everyone;
- * each viewer reads the one in their language (their interface's until they choose another, which their browser
- * remembers). Nothing is shown translated when the page opens, until the viewer asks for that piece; choosing a language
- * a piece is already in then shows it with no model call; only Translate again asks the model once more.
+ * each viewer reads each piece in the language they chose for it on this page, nothing shown translated when it opens.
+ * Choosing a language a piece is already in shows it with no model call; only Translate again asks the model once more.
  */
 export function useTicketTranslationState(
   ticketId: string,
@@ -81,11 +61,12 @@ export function useTicketTranslationState(
   readonly translated: ReadonlyMap<string, readonly string[]>;
   /** Null until the first read. */
   readonly meta: TranslationMeta | null;
-  /** The language this viewer reads translations in: the one they chose, else their interface's. */
+  /** This viewer's interface language, offered first. */
   readonly language: string;
   /**
-   * Shows the piece in `language` (else this viewer's), and chooses it for what they read from now on: as kept when it
-   * already is, else translated. `again` asks the model once more even so; the earlier translation shows meanwhile.
+   * Shows the piece in `language` (else the one it shows in, else the viewer's): as kept when it already is, else
+   * translated. `again` asks the model once more even so; the earlier translation shows meanwhile. Each piece keeps its
+   * own language: another piece's choice changes nothing here.
    */
   readonly translate: (
     sourceKey: string,
@@ -96,11 +77,6 @@ export function useTicketTranslationState(
   const { t } = useTranslation();
   const toaster = useToaster();
   const api = useApiClient();
-  const { session } = useAuthentication();
-  const userId = session?.user.id;
-  const [chosen, setChosen] = useState<string | null>(() =>
-    readLanguage(userId),
-  );
   const [state, setState] = useState<{
     /** Keyed by piece and language. */
     readonly all: ReadonlyMap<string, Translation>;
@@ -110,9 +86,11 @@ export function useTicketTranslationState(
   // What this viewer asked to have translated, until it is done: one that needed no translation says so to them once,
   // in passing, rather than under the message for everyone from then on.
   const askedRef = useRef(new Set<string>());
-  // The pieces this viewer asked to read translated since the page opened: kept translations are not shown until
-  // asked, so the page opens as the customer wrote it each time.
-  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
+  // The pieces this viewer asked to read translated since the page opened, each in the language they chose for it:
+  // kept translations are not shown until asked, so the page opens as the customer wrote it each time.
+  const [shown, setShown] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
   const languageName = useLanguageName();
   const saidNoneNeeded = useCallback(
     (item: Translation) => {
@@ -166,10 +144,8 @@ export function useTicketTranslationState(
     return () => controller.abort();
   }, [api, ticketId, revision, state.reads]);
 
-  // Their interface's language until they choose another, not the agents' working language: each colleague may read
-  // in their own.
-  const viewer = useViewerLanguage();
-  const language = chosen ?? viewer;
+  // Their interface's language, not the agents' working language: each colleague may read in their own.
+  const language = useViewerLanguage();
   const { items, translated } = useMemo(() => {
     const items = new Map<string, Translation>();
     const translated = new Map<string, string[]>();
@@ -180,12 +156,12 @@ export function useTicketTranslationState(
           ...(translated.get(item.sourceKey) ?? []),
           item.targetLanguage,
         ]);
-      // In the viewer's language only, once they asked: another is a choice away in the menu, marked as translated.
-      if (item.targetLanguage === language && shown.has(item.sourceKey))
+      // In the language the viewer chose for it, once they asked: another is a choice away in the menu.
+      if (shown.get(item.sourceKey) === item.targetLanguage)
         items.set(item.sourceKey, item);
     }
     return { items, translated };
-  }, [state.all, language, shown]);
+  }, [state.all, shown]);
 
   const pending = [...state.all.values()].some(
     (item) => item.state === 'pending',
@@ -201,14 +177,12 @@ export function useTicketTranslationState(
 
   const translate = useCallback(
     async (sourceKey: string, choice?: string, again = false) => {
-      const target = choice ?? language;
+      const target = choice ?? shown.get(sourceKey) ?? language;
       setShown((current) =>
-        current.has(sourceKey) ? current : new Set([...current, sourceKey]),
+        current.get(sourceKey) === target
+          ? current
+          : new Map([...current, [sourceKey, target]]),
       );
-      if (choice && choice !== chosen) {
-        setChosen(choice);
-        writeLanguage(userId, choice);
-      }
       const kept = state.all.get(keyOf(sourceKey, target));
       // Already in that language, for everyone: shown as it is, with no model call; or found to need none, said so.
       if (!again && kept && kept.state !== 'failed') {
@@ -257,8 +231,7 @@ export function useTicketTranslationState(
       toaster,
       t,
       language,
-      chosen,
-      userId,
+      shown,
       state.all,
       state.meta,
       saidNoneNeeded,
