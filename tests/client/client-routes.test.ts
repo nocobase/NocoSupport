@@ -182,6 +182,15 @@ describe('app client routes', () => {
           ...contactTabs(`${channel}GroupsContact`),
         ].map((name) => ({ name, authorizedAs: null })),
       ]),
+      // The Knowledge section, below Service: the knowledge base, its gaps (one opening in a drawer that grants
+      // nothing of its own) and the external documents.
+      { name: 'knowledge', authorizedAs: 'knowledge' },
+      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
+      { name: 'knowledgeGap', authorizedAs: null },
+      { name: 'knowledgeSources', authorizedAs: 'knowledge' },
+      // A source is added and edited in a drawer, by those who may edit the knowledge base.
+      { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
+      { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
       // Agent settings, first with the agents.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       // One capability's results taken apart, over the settings and read as they are.
@@ -194,12 +203,6 @@ describe('app client routes', () => {
         name: 'agentSettingsEvalSetSkill',
         authorizedAs: 'settings:agents.skills',
       },
-      { name: 'knowledge', authorizedAs: 'knowledge' },
-      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
-      { name: 'knowledgeSources', authorizedAs: 'knowledge' },
-      // A source is added and edited in a drawer, by those who may edit the knowledge base.
-      { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
-      { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
       // The Agents plugin's skill library, model services and usage, placed in this group. Since Agents 2.0.0-beta.20
       // the skill library and usage check its settings items rather than page grants of their own.
       { name: 'skills', authorizedAs: 'settings:agents.skills' },

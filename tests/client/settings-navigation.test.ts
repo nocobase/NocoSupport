@@ -332,7 +332,7 @@ it('lists the application settings in categories, Business first, with database 
   ]);
   expect(
     buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
-  ).toEqual(['support', 'agentTeam', 'settingsHome']);
+  ).toEqual(['support', 'knowledgeSection', 'agentTeam', 'settingsHome']);
 });
 
 it('keeps the application settings URLs and grants in their categories', () => {

@@ -2857,6 +2857,7 @@ const enUS = {
     insights: 'Insights',
     agentEvals: 'Evaluations',
     skills: 'Skills',
+    knowledgeSection: 'Knowledge',
     knowledge: 'Knowledge',
     knowledgeGaps: 'Knowledge gaps',
     knowledgeSources: 'External documents',

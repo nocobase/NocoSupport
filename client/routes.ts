@@ -864,58 +864,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // The agents' section of the sidebar. It starts with what they did, and gains skills and knowledge as they arrive.
-    name: 'agentTeam',
-    navigation: { title: 'navigation.agentTeam' },
+    // The knowledge the team answers from, a sidebar section of its own below Service: the knowledge base, the gaps the
+    // agents found in it, and the external documents it reads. Moved out of the agents' section at the user's request.
+    name: 'knowledgeSection',
+    navigation: { title: 'navigation.knowledgeSection' },
     children: [
-      {
-        // Whether the agents are on, with which model and how far they may go (.agents/rules/agent-runs.md).
-        // Administration, but placed first with the agents at the user's request, beside what they do and what it
-        // cost, with Models reached from it; it was Settings → AI → Agent, whose address redirects here (`supportAgentLegacy`).
-        name: 'supportAgent',
-        path: '/agent-settings',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.agentSettings', icon: Bot },
-        componentLoader: () => import('./pages/support/agent/index.js'),
-        children: [
-          {
-            // One capability's figures taken apart, covering the settings: what it found or set, what people took
-            // back or answered, and its runs. Opened from the acceptance row of its capability's card; read as the settings are,
-            // which its endpoints check.
-            name: 'agentResults',
-            path: 'results/:capability',
-            authz: 'skip',
-            breadcrumb: { title: 'agentResults.title' },
-            componentLoader: () => import('./pages/support/agent/results.js'),
-            children: [
-              {
-                // How one of the listed runs went, in a drawer over the page, opened from when it started: the
-                // ticket's own process drawer, which reads the run by its ticket.
-                name: 'agentResultsRun',
-                path: 'tickets/:ticketId/runs/:runId',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/tickets/detail/agent-process.js'),
-              },
-            ],
-          },
-          skillDrawer('agentSettingsSkill'),
-          {
-            // The eval set that checks a capability's skill, in a drawer over the settings, opened from the
-            // capability's card: the set's cases as its page on Evaluations shows them, with the skill opening over it.
-            name: 'agentSettingsEvalSet',
-            path: 'evals/:evalSet',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/set-drawer.js'),
-            children: [skillDrawer('agentSettingsEvalSetSkill')],
-          },
-        ],
-      },
       {
         // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
         name: 'knowledge',
@@ -988,6 +941,61 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             breadcrumb: { title: 'knowledgeSources.edit' },
             componentLoader: () =>
               import('./pages/support/knowledge-sources/editor.js'),
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // The agents' section of the sidebar: their settings, skills, evaluations, models and usage.
+    name: 'agentTeam',
+    navigation: { title: 'navigation.agentTeam' },
+    children: [
+      {
+        // Whether the agents are on, with which model and how far they may go (.agents/rules/agent-runs.md).
+        // Administration, but placed first with the agents at the user's request, beside what they do and what it
+        // cost, with Models reached from it; it was Settings → AI → Agent, whose address redirects here (`supportAgentLegacy`).
+        name: 'supportAgent',
+        path: '/agent-settings',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentSettings', icon: Bot },
+        componentLoader: () => import('./pages/support/agent/index.js'),
+        children: [
+          {
+            // One capability's figures taken apart, covering the settings: what it found or set, what people took
+            // back or answered, and its runs. Opened from the acceptance row of its capability's card; read as the settings are,
+            // which its endpoints check.
+            name: 'agentResults',
+            path: 'results/:capability',
+            authz: 'skip',
+            breadcrumb: { title: 'agentResults.title' },
+            componentLoader: () => import('./pages/support/agent/results.js'),
+            children: [
+              {
+                // How one of the listed runs went, in a drawer over the page, opened from when it started: the
+                // ticket's own process drawer, which reads the run by its ticket.
+                name: 'agentResultsRun',
+                path: 'tickets/:ticketId/runs/:runId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/tickets/detail/agent-process.js'),
+              },
+            ],
+          },
+          skillDrawer('agentSettingsSkill'),
+          {
+            // The eval set that checks a capability's skill, in a drawer over the settings, opened from the
+            // capability's card: the set's cases as its page on Evaluations shows them, with the skill opening over it.
+            name: 'agentSettingsEvalSet',
+            path: 'evals/:evalSet',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/set-drawer.js'),
+            children: [skillDrawer('agentSettingsEvalSetSkill')],
           },
         ],
       },

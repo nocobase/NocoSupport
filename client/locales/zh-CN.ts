@@ -2693,6 +2693,7 @@ const zhCN: AppResource = {
     insights: '洞察',
     agentEvals: '评测',
     skills: '技能',
+    knowledgeSection: '知识',
     knowledge: '知识库',
     knowledgeGaps: '知识缺口',
     knowledgeSources: '外部文档',
