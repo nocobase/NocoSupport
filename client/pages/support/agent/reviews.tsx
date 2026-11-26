@@ -159,9 +159,10 @@ export function ReplyReviews(): ReactElement {
           />
           <Label htmlFor='reviews-poor'>{t('replyReviews.poorOnly')}</Label>
         </div>
-        {average ? (
+        {/* No average until something was reviewed: a dash for a score says nothing. */}
+        {average?.agent != null ? (
           <p className='text-sm text-muted-foreground tabular-nums'>
-            {t('replyReviews.average', { score: average.agent ?? '—' })}
+            {t('replyReviews.average', { score: average.agent })}
           </p>
         ) : null}
       </div>
