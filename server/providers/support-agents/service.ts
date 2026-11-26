@@ -738,6 +738,8 @@ export class SupportAgentService {
     readonly runId: string | null;
     readonly text: string;
     readonly kept: boolean;
+    /** The model gave the words back as they were: they are already in that language, and nothing is kept. */
+    readonly unchanged?: boolean;
   }> {
     const textHash = createHash('sha256').update(input.text).digest('hex');
     const kept = input.again
@@ -756,6 +758,9 @@ export class SupportAgentService {
         kept: true,
       };
     const translated = await this.translateReply(input);
+    const same = (words: string) => words.replace(/\s+/gu, ' ').trim();
+    if (same(translated.text) === same(input.text))
+      return { ...translated, kept: false, unchanged: true };
     await this.root().transaction(async (tx) => {
       await tx.query
         .deleteFrom('supportTextTranslations')

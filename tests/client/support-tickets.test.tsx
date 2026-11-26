@@ -1438,6 +1438,19 @@ describe('ticket page', () => {
       text: 'Please clear the browser cache and try again.',
       language: 'zh-CN',
     });
+    // Into the language it is plainly in already: said in passing, the model not asked.
+    await userEvent.click(
+      within(reply).getByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'English' }),
+    );
+    expect(
+      await screen.findByText('Already in English: nothing to translate.'),
+    ).toBeInTheDocument();
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it('offers translating a message beside its More button, into the viewer’s interface language where it is in another', async () => {

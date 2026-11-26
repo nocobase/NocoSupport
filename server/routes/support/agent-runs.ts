@@ -3372,6 +3372,10 @@ export function agentRunRoutes(
             runId: z.string().nullable(),
             text: z.string(),
             kept: z.boolean(),
+            unchanged: z.boolean().optional().meta({
+              description:
+                'The words came back as they were: they are already in `language`, and nothing is kept.',
+            }),
           }),
         ),
         ...apiErrorResponses,

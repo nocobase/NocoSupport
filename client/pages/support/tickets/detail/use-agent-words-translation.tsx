@@ -1,9 +1,10 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import { useApiClient } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactNode, use, useMemo, useState } from 'react';
 
-import { useViewerLanguage } from '../../languages.js';
+import { useLanguageName, useViewerLanguage } from '../../languages.js';
 import { AgentWordsTranslationContext } from './agent-words-context.js';
 import { writtenIn } from './reply-language-data.js';
 import { TranslateControl, TranslationBlock } from './translation.js';
@@ -29,6 +30,17 @@ export function useAgentWordsTranslation(text: string): {
   const context = use(AgentWordsTranslationContext);
   const api = useApiClient();
   const viewer = useViewerLanguage();
+  const toaster = useToaster();
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  const noneNeeded = (language: string): void => {
+    toaster.show({
+      type: 'info',
+      title: t('tickets.translation.noneNeeded', {
+        language: languageName(language),
+      }),
+    });
+  };
   const [shown, setShown] = useState<
     (Translation & { readonly of: string }) | undefined
   >();
@@ -40,6 +52,7 @@ export function useAgentWordsTranslation(text: string): {
     () => (enabled ? bytesToHex(sha256(utf8ToBytes(text))) : ''),
     [enabled, text],
   );
+  // Not a language the words are plainly in already, whatever was kept for it before.
   const translated = [
     ...new Set([
       ...(context?.kept?.get(hash) ?? []),
@@ -47,12 +60,17 @@ export function useAgentWordsTranslation(text: string): {
         ? [translation.targetLanguage]
         : []),
     ]),
-  ];
+  ].filter((language) => !writtenIn(text, language));
   // Asked for the first time, nothing to show yet: said beside the More button, where it was asked for.
   const firstPending = translation?.state === 'pending' && !translation.text;
   const translate = (language?: string, again = false): void => {
     if (!context) return;
     const target = language ?? translation?.targetLanguage ?? viewer;
+    // Plainly in that language already, told with no model: nothing to translate, said in passing.
+    if (!again && writtenIn(text, target)) {
+      noneNeeded(target);
+      return;
+    }
     setShown({
       of: text,
       sourceKey: 'text',
@@ -63,13 +81,19 @@ export function useAgentWordsTranslation(text: string): {
       text: translation?.text ?? null,
     });
     void api
-      .request<{ data: { text: string } }>({
+      .request<{ data: { text: string; unchanged?: boolean } }>({
         path: `tickets/${encodeURIComponent(context.ticketId)}/textTranslations`,
         method: 'POST',
         json: { text, language: target, ...(again ? { again } : {}) },
       })
       .then(
         ({ data }) => {
+          // The model found it in that language already: nothing shown under it, the asker told in passing.
+          if (data.unchanged) {
+            setShown(undefined);
+            noneNeeded(target);
+            return;
+          }
           context.refresh?.();
           setShown({
             of: text,

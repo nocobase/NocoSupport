@@ -772,6 +772,10 @@ test('what the agents wrote is translated for a colleague to read, kept for the 
   expect((await send(agent, 'POST', path, body)).body.data.text).toBe(
     '请先清除浏览器缓存。',
   );
+  // Given back as it was: already in that language, so nothing is kept for it.
+  model.answer = { text: JSON.stringify({ text: body.text }) };
+  const same = await send(agent, 'POST', path, { ...body, language: 'en' });
+  expect(same.body.data).toMatchObject({ unchanged: true, kept: false });
   // Which words are kept in which language, by their hash, for the page to mark.
   const { createHash } = await import('node:crypto');
   const kept = await send(agent, 'GET', path);
