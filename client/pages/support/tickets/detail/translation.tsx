@@ -1,5 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDownIcon, LanguagesIcon, RotateCwIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  LanguagesIcon,
+  RefreshCwIcon,
+  RotateCwIcon,
+} from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { LongText } from '#components/long-text';
@@ -13,6 +18,11 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { cn } from 'cn';
 
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
@@ -133,17 +143,24 @@ export function TranslationBlock({
         {onTranslate && !pending ? (
           // Beside where it came from, as something done to the translation; folding it away stays at the far end.
           <>
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-xs'
-              aria-label={t('tickets.translation.retry')}
-              title={t('tickets.translation.retry')}
-              className='size-4 text-muted-foreground hover:text-foreground'
-              onClick={() => onTranslate(target, true)}
-            >
-              <RotateCwIcon className='size-3' />
-            </Button>
+            {/* As the similar tickets' look again beside its time: the same icon, size and tooltip. */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={t('tickets.translation.retry')}
+                    className='text-muted-foreground'
+                    onClick={() => onTranslate(target, true)}
+                  />
+                }
+              >
+                <RefreshCwIcon />
+              </TooltipTrigger>
+              <TooltipContent>{t('tickets.translation.retry')}</TooltipContent>
+            </Tooltip>
             {target && !languagesAbove ? (
               <OtherLanguages translated={translated} onChoose={onTranslate} />
             ) : null}
@@ -199,7 +216,6 @@ function OtherLanguages({
               variant='ghost'
               size='sm'
               aria-label={t('tickets.translation.translate')}
-              title={t('tickets.translation.translate')}
               className='h-7 gap-0.5 px-1.5 text-muted-foreground'
             />
           ) : (
