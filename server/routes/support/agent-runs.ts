@@ -534,21 +534,6 @@ const Insights = z
         description:
           'What the customer agent prepared for the latest customer message; null while it is off or trying.',
       }),
-    request: z
-      .object({
-        ...Source.shape,
-        suggestionId: z.string(),
-        item: z.enum(APPROVAL_REQUESTS).meta({
-          description: 'The key of the approval item it calls for.',
-        }),
-        amount: z.number().nullable(),
-        summary: z.string(),
-      })
-      .nullable()
-      .meta({
-        description:
-          'A request the customer made that only an approval grants, prepared for the owner to start one.',
-      }),
     groups: z
       .array(
         z.object({
@@ -2483,32 +2468,6 @@ export function agentRunRoutes(
         .execute();
       const looked = looks.find((run) => run.status === 'succeeded');
       const lookedFound = agentRunResult(looked?.result)?.tickets;
-      const asked = await root()
-        .query.selectFrom('supportAgentSuggestions')
-        .select(['id', 'runId', 'value', 'reason'])
-        .where('ticketId', '=', ticketId)
-        .where('action', '=', 'requestApproval')
-        .where('status', '=', 'pending')
-        .orderBy('id', 'desc')
-        .executeTakeFirst();
-      const askedRun = asked
-        ? await root()
-            .query.selectFrom('supportAgentRuns')
-            .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
-            .select([
-              'supportAgentRuns.id as id',
-              'result',
-              'trigger',
-              'authorizedById',
-              'user.name as authorizedByName',
-            ])
-            .where('supportAgentRuns.id', '=', str(asked.runId))
-            .executeTakeFirst()
-        : undefined;
-      const askedAmount = (
-        agentRunResult(askedRun?.result)?.request as
-          { amount?: unknown } | undefined
-      )?.amount;
       const source = (runId: string) => {
         const known = [summary, nextStep, ...groups].find(
           (one) => one.runId === runId,
@@ -2519,7 +2478,7 @@ export function agentRunRoutes(
             trigger: known.trigger,
             authorizedBy: known.authorizedBy,
           };
-        const run = [reply, askedRun, followUp].find(
+        const run = [reply, followUp].find(
           (one) => one && (one.id === runId || one.runId === runId),
         );
         return {
@@ -2574,16 +2533,6 @@ export function agentRunRoutes(
             runId: looked ? str(looked.id) : null,
             found: typeof lookedFound === 'number' ? lookedFound : null,
           },
-          request:
-            asked && ticket.status !== 'done'
-              ? {
-                  ...source(str(asked.runId)),
-                  suggestionId: str(asked.id),
-                  item: asked.value as (typeof APPROVAL_REQUESTS)[number],
-                  amount: typeof askedAmount === 'number' ? askedAmount : null,
-                  summary: str(asked.reason),
-                }
-              : null,
         },
       });
     },
@@ -4137,56 +4086,6 @@ export function agentRunRoutes(
       // Whoever asked is looking at the page: taken up without waiting for the schedule.
       if (queued) service().kick();
       return c.json({ data: { queued } });
-    },
-  );
-
-  routes.post(
-    '/tickets/:ticketId/agentRequests/:suggestionId/accept',
-    authenticate,
-    authorization,
-    handleTickets,
-    describeRoute({
-      tags,
-      summary: 'Record that a request was taken up as an approval',
-      operationId: 'acceptTicketAgentRequest',
-      description:
-        'Requires `support.tickets` `handle` on this ticket. Call it once the approval the request called for is created, with that approval: it must be on this ticket and the caller’s own. The approval itself goes through its own rules; this only records that the agent’s request was taken up.',
-      responses: {
-        '200': dataResponse(z.object({ accepted: z.boolean() })),
-        ...apiErrorResponses,
-        '404': NotFound,
-      },
-    }),
-    apiValidator('param', z.object({ ticketId: Id, suggestionId: Id })),
-    apiValidator('json', z.object({ approvalId: Id })),
-    async (c) => {
-      const { ticketId, suggestionId } = c.req.valid('param');
-      const { approvalId } = c.req.valid('json');
-      await viewable(c, ticketId);
-      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
-        throw handleDenied();
-      const me = userIdOf(c);
-      const approval = await root()
-        .query.selectFrom('approvals')
-        .select('id')
-        .where('id', '=', approvalId)
-        .where('ticketId', '=', ticketId)
-        .where('createdById', '=', me)
-        .executeTakeFirst();
-      if (!approval) throw ticketNotFound(ticketId);
-      const { updatedCount } = await root()
-        .query.updateTable('supportAgentSuggestions')
-        .set({
-          status: 'accepted' satisfies SuggestionStatus,
-          decidedById: me,
-          decidedAt: new Date(),
-        })
-        .where('id', '=', suggestionId)
-        .where('ticketId', '=', ticketId)
-        .where('action', '=', 'requestApproval')
-        .where('status', '=', 'pending')
-        .execute();
-      return c.json({ data: { accepted: updatedCount === 1 } });
     },
   );
 

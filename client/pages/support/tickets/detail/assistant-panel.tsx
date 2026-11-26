@@ -12,7 +12,6 @@ import {
 } from 'react';
 
 import { cn } from 'cn';
-import { Link, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -115,16 +114,6 @@ interface Insights {
     readonly runId?: string | null;
     readonly found: number | null;
   };
-  /** A request the customer made that only an approval grants, prepared for the owner to start one. */
-  readonly request: {
-    readonly runId?: string;
-    readonly trigger?: string | null;
-    readonly authorizedBy?: Named | null;
-    readonly suggestionId: string;
-    readonly item: string;
-    readonly amount: number | null;
-    readonly summary: string;
-  } | null;
 }
 /** Long enough not to press on the server, short enough that what someone is waiting for appears as it is written. */
 const POLL_MS = 3000;
@@ -201,7 +190,6 @@ export function TicketAssistantPanel({
   const format = useTicketFormat();
   const api = useApiClient();
   const toaster = useToaster();
-  const location = useLocation();
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
   const { data, error, reload } = useListData<{ data: Insights }>(
     `${path}/agentInsights`,
@@ -210,7 +198,6 @@ export function TicketAssistantPanel({
   const insights = data?.data;
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
-  const [dismissing, setDismissing] = useState(false);
   const enabled = insights?.enabled ?? false;
   useEffect(() => {
     onEnabledChange?.(enabled);
@@ -289,7 +276,6 @@ export function TicketAssistantPanel({
   const maybeSame = insights.maybeSame?.tickets.length
     ? insights.maybeSame
     : null;
-  const asked = insights.request ?? null;
   const sentReply = insights.customerReply?.sent
     ? insights.customerReply
     : null;
@@ -306,7 +292,7 @@ export function TicketAssistantPanel({
     summaryState === 'failed';
   // A grouping asks nothing of anyone: it says who else reports the problem, and sits apart from what waits on people.
   // A handover shows above the reply box instead (`AgentDraft`), where it is acted on.
-  const waitsOnPeople = Boolean(sentReply) || Boolean(asked);
+  const waitsOnPeople = Boolean(sentReply);
   const saysWhereItStands =
     hasSummary || investigated || insights.triagePending;
   // The next step is the summary's last sentence: nothing of it shows apart from the summary.
@@ -401,22 +387,6 @@ export function TicketAssistantPanel({
       reload();
     }
   };
-  // Set aside when it is not something to approve after all; the approval itself is started from the button.
-  const dismissRequest = async (suggestionId: string): Promise<void> => {
-    setDismissing(true);
-    try {
-      await api.request({
-        path: `${path}/agentSuggestions/${encodeURIComponent(suggestionId)}/reject`,
-        method: 'POST',
-      });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.rejectFailed') });
-    } finally {
-      setDismissing(false);
-      reload();
-    }
-  };
-
   // A look on its way says whether it has started: a new ticket's waits for its triage, whose tags it reads, rather
   // than seeming under way already.
   const similarPendingKey = !insights.similar?.waiting
@@ -611,59 +581,6 @@ export function TicketAssistantPanel({
                       {t('ticketAgent.flag')}
                     </Button>
                   )}
-                </div>
-              ) : null}
-              {asked ? (
-                <div
-                  role='note'
-                  className='flex flex-col gap-1.5 rounded-md bg-muted p-2 text-xs'
-                >
-                  <p className='font-medium'>
-                    {t('ticketAgent.requestTitle', {
-                      item: t(`approvals.items.${asked.item}`, {
-                        defaultValue: asked.item,
-                      }),
-                    })}
-                  </p>
-                  <p className='text-muted-foreground'>{asked.summary}</p>
-                  <AgentSource
-                    source={asked}
-                    target={asked.runId ? { runId: asked.runId } : null}
-                  />
-                  {ticket.can.handle ? (
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <Button
-                        size='xs'
-                        nativeButton={false}
-                        render={
-                          <Link
-                            to={{
-                              pathname: 'new-approval',
-                              search: location.search,
-                            }}
-                            state={{
-                              agentRequest: {
-                                suggestionId: asked.suggestionId,
-                                itemKey: asked.item,
-                                amount: asked.amount,
-                                description: asked.summary,
-                              },
-                            }}
-                          />
-                        }
-                      >
-                        {t('ticketAgent.requestStart')}
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='xs'
-                        disabled={dismissing}
-                        onClick={() => void dismissRequest(asked.suggestionId)}
-                      >
-                        {t('ticketAgent.requestDismiss')}
-                      </Button>
-                    </div>
-                  ) : null}
                 </div>
               ) : null}
             </PanelSection>

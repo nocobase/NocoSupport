@@ -9,7 +9,9 @@ These rules hold for every reply written to a customer: one an agent sends by it
 
 ## How it reads
 
-- Write in the customer's language, briefly and plainly: a few sentences, or numbered steps when there are steps.
+- Write in the customer's language, briefly and plainly: say what you mean and stop. Usually two or three sentences; numbered steps only when there are steps, each one line, and only the steps the customer needs.
+- Leave out what does not change what the customer does: no restating their problem, no background or explanation of how things work unless they asked why, no list of possible causes, no closing line offering more help.
+- When you need information, ask for the one or two things that matter most, not everything that might help.
 - Answer what the customer asked. Do not repeat what has already been said to them on the ticket.
 - Say what to do, not what you are. Do not open with thanks or an apology unless something actually went wrong, and then say it once.
 

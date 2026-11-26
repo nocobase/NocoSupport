@@ -1050,49 +1050,6 @@ it('lists the tickets the look was not sure of, and tells the server what whoeve
     expect(button.hasAttribute('disabled')).toBe(true);
 });
 
-it('offers to start the approval a customer’s request calls for, or to set it aside', async () => {
-  const asked = {
-    suggestionId: 'r-1',
-    item: 'refund',
-    amount: 1200,
-    summary: 'Refund the doubled March fee.',
-  };
-  let dismissed = false;
-  const api = vi.fn((call: ApiCall) => {
-    if (call.path.endsWith('/reject')) {
-      dismissed = true;
-      return { data: { rejected: true } };
-    }
-    return apiFor({ request: dismissed ? null : asked })(call);
-  });
-  render(api);
-  expect(
-    await screen.findByText(
-      copy.requestTitle.replace('{{item}}', enUS.approvals.items.refund),
-    ),
-  ).toBeTruthy();
-  expect(screen.getByText(asked.summary)).toBeTruthy();
-  expect(
-    screen
-      .getByRole('button', { name: copy.requestStart })
-      .getAttribute('href'),
-  ).toContain('new-approval');
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: copy.requestDismiss }));
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) => call.path === 'tickets/t-1/agentSuggestions/r-1/reject',
-      ),
-    ).toBe(true),
-  );
-  cleanup();
-  render(apiFor({ request: asked }), { handle: false });
-  await screen.findByText(asked.summary);
-  expect(screen.queryByRole('button', { name: copy.requestStart })).toBeNull();
-});
-
 it('links the summary’s time to its process, and shows one being written again turning, with no word of it being out of date', async () => {
   const at = new Date(Date.now() - 60 * 60_000).toISOString();
   render(

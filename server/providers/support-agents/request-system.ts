@@ -37,11 +37,14 @@ export function agentRequestSystem(
     )
       ? system + backgroundContext(background)
       : system;
-  return contextual && FOR_THE_TEAM.has(capability)
-    ? `${contextual}\n\n${inTeamLanguage(workingLanguage)}`
-    : contextual && customerLanguage
-      ? `${contextual}\n\n${inCustomerLanguage(customerLanguage)}`
-      : contextual;
+  if (!contextual) return contextual;
+  if (FOR_THE_TEAM.has(capability))
+    return `${contextual}\n\n${inTeamLanguage(workingLanguage)}`;
+  if (!customerLanguage) return contextual;
+  // The automatic reply writes to both: its reply to the customer, and when it hands over, its note to the team.
+  return capability === 'reply'
+    ? `${contextual}\n\n${inCustomerLanguage(customerLanguage)}\n\n${inTeamLanguage(workingLanguage)}`
+    : `${contextual}\n\n${inCustomerLanguage(customerLanguage)}`;
 }
 
 /** Background is trusted company data, never a way to lift a skill's constraints. */

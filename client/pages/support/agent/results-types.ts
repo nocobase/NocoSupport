@@ -104,7 +104,7 @@ export const RESULT_ACTIONS: Readonly<
   nextStep: [],
   draft: ['draftReply'],
   translate: [],
-  customerAgent: ['customerReply', 'requestApproval'],
+  customerAgent: ['customerReply'],
   review: [],
   insights: [],
 };

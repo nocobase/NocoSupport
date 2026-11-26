@@ -213,8 +213,8 @@ export function AgentDraft({
         aria-label={replyTitle}
         className='flex flex-col gap-2 rounded-md bg-tint p-3'
       >
-        {/* Titled as the reply it prepares is, so the customer agent's card reads the same whatever it did; why it
-            handed over is the line under it. */}
+        {/* Titled as the reply it prepares is, so the customer agent's card reads the same whatever it did. Why it
+            handed over heads its note, the two together and the note quieter. */}
         <div className='flex items-center gap-2'>
           <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
             <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
@@ -230,16 +230,20 @@ export function AgentDraft({
             />
           ) : null}
         </div>
-        <p className='text-sm font-medium text-(--status-warning)'>
-          {t('ticketAgent.handoffLine', {
-            reason: t(`ticketAgent.handoffReasons.${handoff.reason}`, {
-              defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
-            }),
-          })}
-        </p>
-        {handoff.note ? (
-          <p className='text-sm whitespace-pre-wrap'>{handoff.note}</p>
-        ) : null}
+        <div className='flex flex-col gap-1'>
+          <p className='text-sm font-medium text-(--status-warning)'>
+            {t('ticketAgent.handoffLine', {
+              reason: t(`ticketAgent.handoffReasons.${handoff.reason}`, {
+                defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
+              }),
+            })}
+          </p>
+          {handoff.note ? (
+            <p className='text-sm whitespace-pre-wrap text-muted-foreground'>
+              {handoff.note}
+            </p>
+          ) : null}
+        </div>
         {draft?.gap ? (
           <p className='text-xs text-muted-foreground'>
             <Link

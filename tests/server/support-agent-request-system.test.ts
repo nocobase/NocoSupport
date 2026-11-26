@@ -27,14 +27,17 @@ test('team capabilities preserve the existing wording, suffix position and prece
 });
 
 test('customer capabilities preserve the existing wording and do not invent an unknown language', () => {
-  for (const capability of ['draft', 'reply']) {
-    expect(
-      agentRequestSystem('skill\n\nrules', capability, 'zh-CN', 'en'),
-    ).toBe(`skill\n\nrules\n\n${customerEnglish}`);
+  expect(agentRequestSystem('skill\n\nrules', 'draft', 'zh-CN', 'en')).toBe(
+    `skill\n\nrules\n\n${customerEnglish}`,
+  );
+  // The automatic reply also writes a handover's note to the team, in the team's language.
+  expect(agentRequestSystem('skill\n\nrules', 'reply', 'en', 'en')).toBe(
+    `skill\n\nrules\n\n${customerEnglish}\n\n${teamEnglish}`,
+  );
+  for (const capability of ['draft', 'reply'])
     expect(agentRequestSystem('skill\n\nrules', capability, 'en', null)).toBe(
       'skill\n\nrules',
     );
-  }
 });
 
 test('missing or empty systems and unrelated capabilities retain the service behavior', () => {
@@ -65,9 +68,9 @@ test('customer auto-reply retains the exact pre-batch system while staff draftin
     '{"title":"ticket","conversation":[]}',
     [],
   );
-  // SHA-256 of the system produced at a732a29 with this unchanged skill string.
+  // SHA-256 of the system with this unchanged skill string, since the approval request left its answer and a refund became sensitive.
   expect(createHash('sha256').update(customer.system!).digest('hex')).toBe(
-    '2de69018043234424563473fda004f909453dc2b6f32b4899e6a0f0a227d1ddd',
+    'c476bf6a9262e51585d3a1961f0e835def81161fcb351e944f35bfc41765fbad',
   );
   expect(customer.prompt).toBe(
     '{"ticket":{"title":"ticket","conversation":[]},"sources":[]}',

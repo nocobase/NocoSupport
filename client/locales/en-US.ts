@@ -1125,9 +1125,6 @@ const enUS = {
       noKnowledge: 'the knowledge base does not answer it',
       approval: 'it needs an approval',
     },
-    requestTitle: 'The customer asks for: {{item}}',
-    requestStart: 'Start an approval',
-    requestDismiss: 'No approval needed',
     followUpApproval: {
       approved:
         'Approval A-{{number}} was approved: the agent drafted the reply',
@@ -4882,7 +4879,6 @@ const enUS = {
       itemPlaceholder: 'Pick an item',
       approverPlaceholder: 'Search by name…',
       approverInline: 'Pick an approver',
-      amountLine: 'Amount: {{amount}}',
       descriptionPlaceholder: 'Add a description…',
       noOwner: 'The ticket has no owner yet',
       ownerFromTicket: 'Shown once a ticket is chosen',

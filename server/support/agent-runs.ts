@@ -54,6 +54,7 @@ export const AGENT_ACTIONS = [
   'maybeSame',
   'draftReply',
   'customerReply',
+  // Retired: the automatic reply no longer prepares an approval request. Kept so the rows it wrote still read.
   'requestApproval',
   'nextStep',
 ] as const;
@@ -180,9 +181,18 @@ export const HANDOFF_REASONS = [
   'outOfScope',
   'repeated',
   'noKnowledge',
-  // A request only an approval can grant, such as a refund: prepared as one for the owner to start.
+  // Retired: a refund, a discount or a longer service is `sensitive` now. Kept so the handovers written before read.
   'approval',
 ] as const;
+/** The reasons a model may give: every one but the retired `approval`. */
+export const MODEL_HANDOFF_REASONS = [
+  'requestedHuman',
+  'frustrated',
+  'sensitive',
+  'outOfScope',
+  'repeated',
+  'noKnowledge',
+] as const satisfies readonly (typeof HANDOFF_REASONS)[number][];
 
 /**
  * Whether a person has taken the ticket's conversation up: a colleague has replied to the customer on it, or the
@@ -680,10 +690,6 @@ export async function writeCustomerReplyOutcome(
     readonly gap: string | null;
     readonly answerable: boolean;
     readonly handoff: { readonly reason: string; readonly note: string } | null;
-    readonly request?: {
-      readonly item: string;
-      readonly summary: string;
-    } | null;
   },
   now: Date,
 ): Promise<void> {
@@ -710,29 +716,6 @@ export async function writeCustomerReplyOutcome(
       .where('action', '=', 'customerReply' satisfies AgentAction)
       .where('status', '=', 'sent' satisfies SuggestionStatus)
       .execute();
-    // A request an approval grants is prepared as one, in place of what was asked before.
-    if (result.request) {
-      await connection.query
-        .updateTable('supportAgentSuggestions')
-        .set({ status: 'expired' satisfies SuggestionStatus, decidedAt: now })
-        .where('ticketId', '=', run.ticketId)
-        .where('action', '=', 'requestApproval' satisfies AgentAction)
-        .where('status', '=', 'pending' satisfies SuggestionStatus)
-        .execute();
-      await connection.query
-        .insertInto('supportAgentSuggestions')
-        .values({
-          id: sortableId(),
-          runId: run.id,
-          ticketId: run.ticketId,
-          action: 'requestApproval' satisfies AgentAction,
-          value: result.request.item,
-          reason: result.request.summary,
-          status: 'pending' satisfies SuggestionStatus,
-          createdAt: now,
-        })
-        .execute();
-    }
     const ticket = await connection.query
       .selectFrom('tickets')
       .select(['number', 'title', 'ownerId'])

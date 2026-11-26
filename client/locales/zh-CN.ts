@@ -1074,9 +1074,6 @@ const zhCN: AppResource = {
       noKnowledge: '知识库答不上',
       approval: '需要审批',
     },
-    requestTitle: '客户请求：{{item}}',
-    requestStart: '发起审批',
-    requestDismiss: '不需要审批',
     followUpApproval: {
       approved: '审批 A-{{number}} 已通过，Agent 起草了回复',
       rejected: '审批 A-{{number}} 未通过，Agent 起草了回复',
@@ -4616,7 +4613,6 @@ const zhCN: AppResource = {
       itemPlaceholder: '选择审批事项',
       approverPlaceholder: '搜索姓名…',
       approverInline: '选择审批人',
-      amountLine: '金额：{{amount}}',
       descriptionPlaceholder: '添加说明…',
       noOwner: '工单还没有负责人',
       ownerFromTicket: '选择工单后显示',

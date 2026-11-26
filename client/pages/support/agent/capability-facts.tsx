@@ -27,7 +27,7 @@ export type { Capability };
 /**
  * The figures `GET /supportAgentStats` counts for each capability, in the order its card says them: what people made
  * of what it proposed or set. A capability nobody answers (an investigation, a translation, a review, the insights, a
- * ticket's summary, which says the next step in words) has none. An approval is asked for by the reply to the customer, when what the customer wants takes one.
+ * ticket's summary, which says the next step in words) has none.
  */
 const CAPABILITY_ACTIONS: Partial<
   Record<Capability, readonly ActionStats['action'][]>
@@ -35,7 +35,7 @@ const CAPABILITY_ACTIONS: Partial<
   triage: ['addTag', 'setPriority'],
   grouping: ['linkTask'],
   draft: ['draftReply'],
-  customerAgent: ['customerReply', 'requestApproval'],
+  customerAgent: ['customerReply'],
 };
 
 /**

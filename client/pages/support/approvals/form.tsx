@@ -92,12 +92,6 @@ export type ApprovalFormMode =
         readonly title: string;
         readonly owner?: Named | null;
       };
-      /** What an agent made of the customer's request, for the person to check before submitting. */
-      readonly prefill?: {
-        readonly itemKey: string;
-        readonly amount: number | null;
-        readonly description: string;
-      };
       readonly onCreated: (
         approval: ApprovalDetail,
         close: () => Promise<void>,
@@ -431,11 +425,7 @@ function ApprovalForm({
   const items = itemsRequest.data?.data;
 
   const [base, setBase] = useState<ApprovalDetail>();
-  const amountLine = (amount: number) =>
-    t('approvals.form.amountLine', { amount: format.amount(String(amount)) });
-  const [values, setValues] = useState<Values>(() =>
-    initialValues(mode, amountLine),
-  );
+  const [values, setValues] = useState<Values>(() => initialValues(mode));
   const [errors, setErrors] = useState<Errors>({});
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<
@@ -499,13 +489,6 @@ function ApprovalForm({
                 : 'loading',
     );
   }, [denied, editing, notFound, request.error, base, onState]);
-  // An agent's request names its item by key: chosen once the enabled items are known, if it is one of them.
-  const [prefillChecked, setPrefillChecked] = useState(false);
-  if (mode.kind === 'new' && mode.prefill && items && !prefillChecked) {
-    setPrefillChecked(true);
-    const item = items.find((entry) => entry.key === mode.prefill?.itemKey);
-    if (item && !values.itemId) setValues({ ...values, itemId: item.id });
-  }
   const itemsBlocked = !items;
   useEffect(() => {
     onBlocked(itemsBlocked || changed !== undefined);
@@ -515,7 +498,7 @@ function ApprovalForm({
     ? base
       ? valuesOf(base)
       : values
-    : initialValues(mode, amountLine);
+    : initialValues(mode);
   const startFiles = (editing ? (base?.files ?? []) : []).map(
     (file) => file.id,
   );
@@ -1185,22 +1168,13 @@ function ticketChoice(ticket: {
   };
 }
 
-/**
- * The values a new or copied approval starts from. An agent's request may name an amount: there is no amount field, so it
- * leads the description, as `amountLine` words it.
- */
-function initialValues(
-  mode: ApprovalFormMode,
-  amountLine: (amount: number) => string,
-): Values {
+/** The values a new approval starts from. */
+function initialValues(mode: ApprovalFormMode): Values {
   if (mode.kind === 'new')
     return {
       ticket: mode.ticket ? ticketChoice(mode.ticket) : null,
       itemId: null,
-      description:
-        mode.prefill?.amount === null || mode.prefill?.amount === undefined
-          ? (mode.prefill?.description ?? '')
-          : `${amountLine(mode.prefill.amount)}\n\n${mode.prefill.description}`,
+      description: '',
       approver: { person: null, source: null },
     };
   return {

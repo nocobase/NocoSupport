@@ -4139,7 +4139,7 @@ test('each week is summed up for the team, and a company whose tickets jumped ha
   expect(await service.summarize()).toBe(false);
 });
 
-test('a request only an approval grants is prepared for the owner to start, and its decision prepares no draft', async ({
+test('a refund is handed over to the owner as sensitive, with nothing prepared to start an approval, and its decision prepares no draft', async ({
   app,
   testApp,
 }) => {
@@ -4148,6 +4148,7 @@ test('a request only an approval grants is prepared for the owner to start, and 
   await customerAgent(app, lead, await modelOf(lead), 'suggest');
   const ticketId = await newTicket();
   const service = app.container.resolve(supportAgentsToken);
+  const connection = app.container.resolve(databaseManagerToken).connection();
   await customerWrites(app, ticketId, '上个月重复扣了 1200 元，请退款。');
   model.script = [
     { text: JSON.stringify({ queries: ['退款'] }) },
@@ -4157,26 +4158,26 @@ test('a request only an approval grants is prepared for the owner to start, and 
         answerable: false,
         citations: [],
         gap: null,
-        handoff: { reason: 'approval', note: '客户要求退款。' },
-        request: {
-          item: 'refund',
-          amount: 1200,
-          summary: '客户要求退回重复扣的 1200 元。',
-        },
+        handoff: { reason: 'sensitive', note: '确认是否发起退款审批。' },
       }),
     },
   ];
   await service.drain(later(1));
 
   const insights = await insightsOf(agent, ticketId);
-  expect(insights.customerReply.handoff.reason).toBe('approval');
-  expect(insights.request).toMatchObject({
-    item: 'refund',
-    amount: 1200,
-    summary: '客户要求退回重复扣的 1200 元。',
-  });
+  expect(insights.customerReply.handoff.reason).toBe('sensitive');
+  // Nothing is prepared for an approval: whether to start one is the owner's.
+  expect(insights).not.toHaveProperty('request');
+  expect(
+    await connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select('id')
+      .where('ticketId', '=', ticketId)
+      .where('action', '=', 'requestApproval')
+      .execute(),
+  ).toEqual([]);
 
-  // The owner starts it themselves, from what the agent prepared.
+  // The owner starts it themselves.
   const refund = (
     (await send(agent, 'GET', '/approvalItems')).body.data as Body[]
   ).find((item) => item.key === 'refund')!;
@@ -4185,29 +4186,10 @@ test('a request only an approval grants is prepared for the owner to start, and 
       ticketId,
       itemId: refund.id,
       amount: '1200',
-      description: insights.request.summary,
+      description: '客户要求退回重复扣的 1200 元。',
       approverId: lead.user.id,
     })
   ).body.data;
-  // Only an approval of this ticket, and the caller's own, takes it up.
-  expect(
-    (
-      await send(
-        lead,
-        'POST',
-        `/tickets/${ticketId}/agentRequests/${insights.request.suggestionId}/accept`,
-        { approvalId: draft.id },
-      )
-    ).status,
-  ).toBe(404);
-  const taken = await send(
-    agent,
-    'POST',
-    `/tickets/${ticketId}/agentRequests/${insights.request.suggestionId}/accept`,
-    { approvalId: draft.id },
-  );
-  expect(taken.body.data).toEqual({ accepted: true });
-  expect((await insightsOf(agent, ticketId)).request).toBe(null);
 
   const fire = (session: Session, transition: string, input: Body = {}) =>
     send(session, 'POST', `/lifecycles/approvals/${draft.id}/fire`, {
