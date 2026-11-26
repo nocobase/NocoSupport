@@ -1,9 +1,11 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
+  ChevronLeftIcon,
   CornerDownRightIcon,
+  MessageSquareIcon,
   SparklesIcon,
   SquareIcon,
   SquarePenIcon,
@@ -23,21 +25,33 @@ import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../../errors.js';
+import { relativeTime } from '../../list-row-styles.js';
 import { LoadError } from '../../load-error.js';
 import type { NewTaskState } from '../../tasks/add-task-menu.js';
 import { isTaskPlatform, usePlatformCopy } from '../../tasks/platform-copy.js';
 import type { TaskExternalPlatform } from '../../tasks/types.js';
-import { AgentSource } from './agent-source.js';
+import { useTicketFormat } from '../format.js';
+import { AgentSource, ProcessTime } from './agent-source.js';
 import { ASSISTANT_TOOLS } from './assistant-tools.js';
 
 /** `GET tickets/:id/assistant`. */
 interface AssistantView {
   readonly enabled: boolean;
+  /** The conversation read; null for a new one. Absent from an older server. */
+  readonly conversationId?: string | null;
+  /** All of the asker's conversations on the ticket, the one used last first. Absent from an older server. */
+  readonly conversations?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly lastUsedAt: string;
+  }[];
   readonly running: boolean;
   readonly messages: readonly {
     readonly id: string;
     /** An answer's execution: its process opens from here. Absent from an older server. */
     readonly executionId?: string | null;
+    /** When it was said. Absent from an older server. */
+    readonly at?: string | null;
     readonly role: 'user' | 'assistant';
     readonly text: string;
     readonly tools: readonly {
@@ -88,9 +102,10 @@ function typedSkill(
 }
 
 /**
- * The colleague's own conversation with the assistant about this ticket, at the foot of the conversation where a reply
- * or a note is written (`TicketAssistantBox`). It reads
- * and notes things as them, and shows which tools it used. A question may follow up on an output above it, or follow a
+ * The colleague's own conversations with the assistant about this ticket, at the foot of the conversation where a reply
+ * or a note is written (`TicketAssistantBox`): opened, it lists them all, the one used last first, to go back into one
+ * or start another (a new one begins with its first question). It reads and notes things as them, and shows which tools
+ * it used. A question may follow up on an output above it, or follow a
  * method typed as `/name`; either lasts that one question. It cannot reach the customer.
  */
 export function AssistantConversation({
@@ -100,6 +115,7 @@ export function AssistantConversation({
   followUp,
   onFollowUpDone,
   autoFocus = false,
+  onClose,
 }: {
   readonly ticketId: string;
   /** May work on the ticket: with leave to create tasks too, what it drafted opens in New task. */
@@ -112,6 +128,8 @@ export function AssistantConversation({
   readonly onFollowUpDone?: () => void;
   /** Opened to ask: the caret goes to the box. */
   readonly autoFocus?: boolean;
+  /** Closes its box, from the heading's corner. */
+  readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -119,11 +137,32 @@ export function AssistantConversation({
   const [text, setText] = useState('');
   const [skill, setSkill] = useState<AssistantSkill | null>(null);
   const [sending, setSending] = useState(false);
+  const { locale } = useLocale();
+  const format = useTicketFormat();
   const path = `tickets/${encodeURIComponent(ticketId)}/assistant`;
-  const { data, error, reload } = useListData<{ data: AssistantView }>(path, {
-    keepPreviousData: true,
-  });
+  // Which conversation is open: `new` for one not yet begun; the list of them while `listing`.
+  const [chosen, setChosen] = useState<string>('new');
+  const [listing, setListing] = useState(true);
+  const { data, error, reload } = useListData<{ data: AssistantView }>(
+    `${path}?conversation=${encodeURIComponent(listing ? 'new' : chosen)}`,
+    { keepPreviousData: true },
+  );
   const view = data?.data;
+  const conversations = view?.conversations ?? [];
+  const conversationKey = chosen;
+  // Nothing said yet on the ticket: there is nothing to list, so it opens on a new one.
+  const nothingYet = Boolean(view) && !error && conversations.length === 0;
+  const showsList = listing && !nothingYet;
+  const open = (id: string): void => {
+    setChosen(id);
+    setListing(false);
+  };
+  const startNew = (): void => {
+    open('new');
+    setText('');
+    setSkill(null);
+    window.setTimeout(() => boxRef.current?.focus(), 0);
+  };
   const running = view?.running ?? false;
   const logRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -150,9 +189,13 @@ export function AssistantConversation({
 
   // Opened to ask, or chosen to follow up: the caret goes to the box to ask.
   const followUpRunId = followUp?.runId;
+  // A follow-up is asked in a new conversation, unless one is open.
+  useEffect(() => {
+    if (followUpRunId) setListing(false);
+  }, [followUpRunId]);
   useEffect(() => {
     if (followUpRunId || autoFocus) boxRef.current?.focus();
-  }, [followUpRunId, autoFocus]);
+  }, [followUpRunId, autoFocus, showsList]);
 
   useEffect(() => {
     if (!running) return;
@@ -181,23 +224,26 @@ export function AssistantConversation({
 
   const ask = async (asked: string = text): Promise<void> => {
     const typed = typedSkill(asked);
-    const chosen = typed?.skill ?? skill;
+    const method = typed?.skill ?? skill;
     // A method alone asks it to do what the method says.
     const question =
       (typed ? typed.rest : asked.trim()) ||
-      (chosen ? t(`ticketAgent.skills.${chosen}.ask`) : '');
+      (method ? t(`ticketAgent.skills.${method}.ask`) : '');
     if (!question || sending || running) return;
     setSending(true);
     try {
-      await api.request({
+      const { data: asked } = await api.request<{ data: AssistantView }>({
         path: `${path}/messages`,
         method: 'POST',
         json: {
           text: question,
+          conversation: listing ? 'new' : conversationKey,
           ...(followUp ? { runId: followUp.runId } : {}),
-          ...(chosen ? { skill: chosen } : {}),
+          ...(method ? { skill: method } : {}),
         },
       });
+      // A new one is begun by its first question: it is the one open from now on.
+      if (asked?.conversationId) open(asked.conversationId);
       setText('');
       setSkill(null);
       // Asked: nothing is left unsaved in the box, so opening a draft's dialog from the page asks nothing.
@@ -220,7 +266,10 @@ export function AssistantConversation({
   };
   const stop = async (): Promise<void> => {
     await api
-      .request({ path: `${path}/stop`, method: 'POST' })
+      .request({
+        path: `${path}/stop?conversation=${encodeURIComponent(conversationKey)}`,
+        method: 'POST',
+      })
       .catch(() => undefined);
     reload();
   };
@@ -231,245 +280,341 @@ export function AssistantConversation({
 
   return (
     <div className='flex flex-col gap-3 text-sm'>
-      {/* Before anything is asked: a few ways to begin. */}
-      {view && !error && !count && !running && !followUp ? (
-        <ul className='flex flex-col items-start gap-1.5'>
-          {SUGGESTED.map((key) => (
-            <li key={key}>
-              <Button
-                variant='outline'
-                size='sm'
-                className='h-auto py-1 text-left whitespace-normal'
-                disabled={sending}
-                onClick={() => void ask(t(`ticketAgent.suggested.${key}`))}
-              >
-                {t(`ticketAgent.suggested.${key}`)}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {error || count || running ? (
-        <div
-          ref={logRef}
-          role='log'
-          aria-label={t('ticketAgent.assistantTitle')}
-          aria-busy={running}
-          className='flex max-h-[45vh] min-h-0 flex-col gap-3 overflow-y-auto'
-        >
-          {error ? <LoadError error={error} onRetry={reload} /> : null}
-          {view?.messages.map((message, index, messages) => (
-            <div
-              key={message.id}
-              className={cn(
-                'flex flex-col gap-1.5 text-sm',
-                message.role === 'user' &&
-                  'self-end rounded-lg bg-tint px-3 py-2',
-              )}
+      <div className='flex items-center justify-between gap-2'>
+        <div className='flex min-w-0 items-center gap-1'>
+          {/* Back to all of them, from one open, when there are others to go back to. */}
+          {!showsList && conversations.length ? (
+            <Button
+              variant='ghost'
+              size='icon-xs'
+              aria-label={t('ticketAgent.assistantAll')}
+              title={t('ticketAgent.assistantAll')}
+              className='text-muted-foreground'
+              onClick={() => setListing(true)}
             >
-              {/* While it answers, its steps show the progress; once it is done or cut short they are in its
-                  process, so they show here only for an answer without one (an older server's, or one never recorded). */}
-              {message.tools.length &&
-              ((running && index === messages.length - 1) ||
-                !message.executionId) ? (
-                <ul className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
-                  {/* A tool used twice in one answer reads once. */}
-                  {[
-                    ...new Map(
-                      message.tools.map((tool) => [tool.name, tool]),
-                    ).values(),
-                  ].map((tool) => (
-                    <li key={tool.name} className='flex items-center gap-1.5'>
-                      {tool.done ? (
-                        <CheckIcon className='size-3' aria-hidden />
-                      ) : (
-                        <Spinner className='size-3' />
-                      )}
-                      {toolName(tool.name)}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {message.text ? <Markdown>{message.text}</Markdown> : null}
-              {canDraft
-                ? (message.drafts ?? [])
-                    .filter(
-                      (draft) =>
-                        draft.kind === 'task' ||
-                        (draft.platform !== null &&
-                          connected.has(draft.platform)),
-                    )
-                    .map((draft) => (
-                      <DraftCard
-                        key={`${draft.kind}:${draft.platform ?? ''}:${draft.title}`}
-                        draft={draft}
-                      />
-                    ))
-                : null}
-              {message.failed ? (
-                <p role='alert' className='text-xs text-destructive'>
-                  {t('ticketAgent.assistantInterrupted')}
-                </p>
-              ) : null}
-              {/* Every step it took and what each read, in the drawer over the ticket. */}
-              {message.role === 'assistant' && message.executionId ? (
-                <AgentSource
-                  source={{}}
-                  target={{ executionId: message.executionId }}
-                />
-              ) : null}
-            </div>
-          ))}
-          {running ? (
-            <p
-              role='status'
-              className='flex items-center gap-1.5 text-xs text-muted-foreground'
-            >
-              <Spinner className='size-3' />
-              {t('ticketAgent.assistantThinking')}
-            </p>
+              <ChevronLeftIcon />
+            </Button>
           ) : null}
+          <h2 className='flex min-w-0 items-center gap-1.5 text-sm font-medium'>
+            <SparklesIcon className='size-4 shrink-0 text-(--ai)' aria-hidden />
+            {t('ticketAgent.sections.conversation')}
+          </h2>
         </div>
-      ) : null}
-      <form
-        ref={formRef}
-        className='flex flex-col gap-2'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask();
-        }}
-      >
-        {/* What this one question carries besides its words: an output it follows up on, a method chosen. */}
-        {followUp || skill ? (
-          <div className='flex flex-wrap items-center gap-1.5'>
-            {followUp ? (
-              <Badge variant='secondary' className='gap-1'>
-                <CornerDownRightIcon aria-hidden />
-                {t('ticketAgent.followingUp', { name: followUp.label })}
-                <button
-                  type='button'
-                  className='rounded-sm hover:text-primary'
-                  aria-label={t('ticketAgent.followUpClear')}
-                  title={t('ticketAgent.followUpClear')}
-                  onClick={() => onFollowUpDone?.()}
-                >
-                  <XIcon className='size-3' />
-                </button>
-              </Badge>
-            ) : null}
-            {skill ? (
-              <Badge variant='secondary' className='gap-1'>
-                /{skill}
-                <button
-                  type='button'
-                  className='rounded-sm hover:text-primary'
-                  aria-label={t('ticketAgent.skillClear')}
-                  title={t('ticketAgent.skillClear')}
-                  onClick={() => setSkill(null)}
-                >
-                  <XIcon className='size-3' />
-                </button>
-              </Badge>
-            ) : null}
-          </div>
-        ) : null}
-        <Textarea
-          ref={boxRef}
-          aria-label={t('ticketAgent.assistantPlaceholder')}
-          placeholder={t('ticketAgent.assistantPlaceholder')}
-          value={text}
-          maxLength={4000}
-          className='min-h-16'
-          aria-describedby={`${ticketId}-skill-hint`}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'Enter' &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              // Choosing the one method the name leaves, as a menu would.
-              if (offered.length === 1) {
-                setSkill(offered[0]);
-                setText('');
-                return;
-              }
-              void ask();
-            }
-          }}
-        />
-        {offered.length ? (
-          <ul
-            aria-label={t('ticketAgent.skillsTitle')}
-            className='flex flex-col gap-0.5 rounded-md border bg-popover p-1 shadow-sm'
+        <div className='flex items-center gap-1'>
+          {/* From the list, or from one already begun; not while it answers. */}
+          {showsList || (count && !listing) ? (
+            <Button
+              variant='ghost'
+              size='xs'
+              // Quiet beside the title: on hover only its words take the primary colour, with no background.
+              className='text-muted-foreground hover:bg-transparent hover:text-primary dark:hover:bg-transparent'
+              disabled={running || sending}
+              onClick={startNew}
+            >
+              <SquarePenIcon data-icon='inline-start' />
+              {t('ticketAgent.assistantNew')}
+            </Button>
+          ) : null}
+          <Button
+            variant='ghost'
+            size='icon-xs'
+            aria-label={t('actions.close')}
+            title={t('actions.close')}
+            className='text-muted-foreground'
+            onClick={onClose}
           >
-            {offered.map((name) => (
-              <li key={name}>
+            <XIcon />
+          </Button>
+        </div>
+      </div>
+      {showsList ? (
+        // All of them, the one used last first: each by its first question and when it was last asked something.
+        // Named as what it is, so the rows read as the conversations had before, not as suggestions to ask.
+        <section className='flex flex-col gap-1'>
+          <h3 className='text-xs text-muted-foreground'>
+            {t('ticketAgent.assistantHistory', { count: conversations.length })}
+          </h3>
+          <ul
+            aria-label={t('ticketAgent.assistantAll')}
+            className='-mx-2 flex max-h-80 flex-col overflow-y-auto'
+          >
+            {conversations.map((item) => (
+              <li key={item.id}>
                 <button
                   type='button'
-                  className='flex w-full flex-col items-start rounded-sm px-2 py-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
-                  onClick={() => {
-                    setSkill(name);
-                    setText('');
-                    boxRef.current?.focus();
-                  }}
+                  className='flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+                  onClick={() => open(item.id)}
                 >
-                  <span className='font-mono text-xs'>/{name}</span>
-                  <span className='text-xs text-muted-foreground'>
-                    {t(`ticketAgent.skills.${name}.description`)}
+                  <MessageSquareIcon
+                    className='size-4 shrink-0 text-muted-foreground'
+                    aria-hidden
+                  />
+                  <span className='min-w-0 flex-1 truncate'>
+                    {item.title || t('ticketAgent.assistantUntitled')}
                   </span>
+                  <time
+                    dateTime={item.lastUsedAt}
+                    className='shrink-0 text-xs text-muted-foreground'
+                  >
+                    {relativeTime(item.lastUsedAt, locale)}
+                  </time>
                 </button>
               </li>
             ))}
           </ul>
-        ) : null}
-        <div className='flex items-center justify-between gap-2'>
-          <div className='flex min-w-0 items-center gap-2'>
-            {/* Looking into the ticket again is asked here, with the investigation's method, and answered in this
+        </section>
+      ) : (
+        <>
+          {/* Before anything is asked: a few ways to begin. */}
+          {view && !error && !count && !running && !followUp ? (
+            <ul className='flex flex-wrap gap-1.5'>
+              {SUGGESTED.map((key) => (
+                <li key={key} className='min-w-0'>
+                  {/* Small and quiet, in one row: ways to begin, under the box's own tools rather than competing with them. */}
+                  <Button
+                    variant='outline'
+                    size='xs'
+                    className='h-auto max-w-full rounded-full px-2.5 py-1 text-left font-normal whitespace-normal text-muted-foreground hover:text-primary'
+                    disabled={sending}
+                    onClick={() => void ask(t(`ticketAgent.suggested.${key}`))}
+                  >
+                    {t(`ticketAgent.suggested.${key}`)}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {error || count || running ? (
+            <div
+              ref={logRef}
+              role='log'
+              aria-label={t('ticketAgent.assistantTitle')}
+              aria-busy={running}
+              className='flex max-h-[45vh] min-h-0 flex-col gap-3 overflow-y-auto'
+            >
+              {error ? <LoadError error={error} onRetry={reload} /> : null}
+              {view?.messages.map((message, index, messages) => (
+                <div
+                  key={message.id}
+                  className={cn(
+                    'flex flex-col gap-1.5 text-sm',
+                    message.role === 'user' &&
+                      'self-end rounded-lg bg-tint px-3 py-2',
+                  )}
+                >
+                  {/* While it answers, its steps show the progress; once it is done or cut short they are in its
+                  process, so they show here only for an answer without one (an older server's, or one never recorded). */}
+                  {message.tools.length &&
+                  ((running && index === messages.length - 1) ||
+                    !message.executionId) ? (
+                    <ul className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
+                      {/* A tool used twice in one answer reads once. */}
+                      {[
+                        ...new Map(
+                          message.tools.map((tool) => [tool.name, tool]),
+                        ).values(),
+                      ].map((tool) => (
+                        <li
+                          key={tool.name}
+                          className='flex items-center gap-1.5'
+                        >
+                          {tool.done ? (
+                            <CheckIcon className='size-3' aria-hidden />
+                          ) : (
+                            <Spinner className='size-3' />
+                          )}
+                          {toolName(tool.name)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {message.text ? <Markdown>{message.text}</Markdown> : null}
+                  {canDraft
+                    ? (message.drafts ?? [])
+                        .filter(
+                          (draft) =>
+                            draft.kind === 'task' ||
+                            (draft.platform !== null &&
+                              connected.has(draft.platform)),
+                        )
+                        .map((draft) => (
+                          <DraftCard
+                            key={`${draft.kind}:${draft.platform ?? ''}:${draft.title}`}
+                            draft={draft}
+                          />
+                        ))
+                    : null}
+                  {message.failed ? (
+                    <p role='alert' className='text-xs text-destructive'>
+                      {t('ticketAgent.assistantInterrupted')}
+                    </p>
+                  ) : null}
+                  {/* When it answered, the time opening every step it took and what each read in the drawer over the
+                      ticket, as an agent's cards say when they were written. */}
+                  {message.role === 'assistant' && message.executionId ? (
+                    message.at ? (
+                      <ProcessTime
+                        at={message.at}
+                        full={format.fullDateTime(message.at)}
+                        target={{ executionId: message.executionId }}
+                        what={t('ticketAgent.assistantAnsweredAt')}
+                        className='self-start'
+                      />
+                    ) : (
+                      <AgentSource
+                        source={{}}
+                        target={{ executionId: message.executionId }}
+                      />
+                    )
+                  ) : null}
+                </div>
+              ))}
+              {running ? (
+                <p
+                  role='status'
+                  className='flex items-center gap-1.5 text-xs text-muted-foreground'
+                >
+                  <Spinner className='size-3' />
+                  {t('ticketAgent.assistantThinking')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <form
+            ref={formRef}
+            className='flex flex-col gap-2'
+            onSubmit={(event) => {
+              event.preventDefault();
+              void ask();
+            }}
+          >
+            {/* What this one question carries besides its words: an output it follows up on, a method chosen. */}
+            {followUp || skill ? (
+              <div className='flex flex-wrap items-center gap-1.5'>
+                {followUp ? (
+                  <Badge variant='secondary' className='gap-1'>
+                    <CornerDownRightIcon aria-hidden />
+                    {t('ticketAgent.followingUp', { name: followUp.label })}
+                    <button
+                      type='button'
+                      className='rounded-sm hover:text-primary'
+                      aria-label={t('ticketAgent.followUpClear')}
+                      title={t('ticketAgent.followUpClear')}
+                      onClick={() => onFollowUpDone?.()}
+                    >
+                      <XIcon className='size-3' />
+                    </button>
+                  </Badge>
+                ) : null}
+                {skill ? (
+                  <Badge variant='secondary' className='gap-1'>
+                    /{skill}
+                    <button
+                      type='button'
+                      className='rounded-sm hover:text-primary'
+                      aria-label={t('ticketAgent.skillClear')}
+                      title={t('ticketAgent.skillClear')}
+                      onClick={() => setSkill(null)}
+                    >
+                      <XIcon className='size-3' />
+                    </button>
+                  </Badge>
+                ) : null}
+              </div>
+            ) : null}
+            <Textarea
+              ref={boxRef}
+              aria-label={t('ticketAgent.assistantPlaceholder')}
+              // How to choose a method is said where it is typed, rather than as a line of its own under the box.
+              placeholder={t('ticketAgent.assistantPlaceholderHint')}
+              value={text}
+              maxLength={4000}
+              className='min-h-16'
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  // Choosing the one method the name leaves, as a menu would.
+                  if (offered.length === 1) {
+                    setSkill(offered[0]);
+                    setText('');
+                    return;
+                  }
+                  void ask();
+                }
+              }}
+            />
+            {offered.length ? (
+              <ul
+                aria-label={t('ticketAgent.skillsTitle')}
+                className='flex flex-col gap-0.5 rounded-md border bg-popover p-1 shadow-sm'
+              >
+                {offered.map((name) => (
+                  <li key={name}>
+                    <button
+                      type='button'
+                      className='flex w-full flex-col items-start rounded-sm px-2 py-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+                      onClick={() => {
+                        setSkill(name);
+                        setText('');
+                        boxRef.current?.focus();
+                      }}
+                    >
+                      <span className='font-mono text-xs'>/{name}</span>
+                      <span className='text-xs text-muted-foreground'>
+                        {t(`ticketAgent.skills.${name}.description`)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className='flex items-center justify-between gap-2'>
+              <div className='flex min-w-0 items-center gap-2'>
+                {/* Looking into the ticket again is asked here, with the investigation's method, and answered in this
                 conversation rather than rewriting the panel's conclusion and adding to the timeline. A button of its
                 own, as Draft a reply is at the foot of the reply box. */}
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              className='shrink-0 bg-muted hover:bg-muted hover:text-primary dark:hover:bg-muted'
-              disabled={sending || running}
-              onClick={() => void ask('/ticket-investigation')}
-            >
-              <TextSearchIcon data-icon='inline-start' />
-              {t('ticketAgent.investigateTicket')}
-            </Button>
-            <p
-              id={`${ticketId}-skill-hint`}
-              className='truncate text-xs text-muted-foreground'
-            >
-              {t('ticketAgent.skillHint')}
-            </p>
-          </div>
-          <div className='flex shrink-0 gap-2'>
-            {running ? (
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                onClick={() => void stop()}
-              >
-                <SquareIcon data-icon='inline-start' />
-                {t('ticketAgent.assistantStop')}
-              </Button>
-            ) : null}
-            <Button
-              type='submit'
-              size='sm'
-              disabled={(!text.trim() && !skill) || sending || running}
-            >
-              {sending ? <Spinner data-icon='inline-start' /> : null}
-              {t('ticketAgent.assistantSend')}
-            </Button>
-          </div>
-        </div>
-      </form>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  className='shrink-0 bg-muted hover:bg-muted hover:text-primary dark:hover:bg-muted'
+                  disabled={sending || running}
+                  onClick={() => void ask('/ticket-investigation')}
+                >
+                  <TextSearchIcon data-icon='inline-start' />
+                  {t('ticketAgent.investigateTicket')}
+                </Button>
+              </div>
+              <div className='flex shrink-0 gap-2'>
+                {running ? (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => void stop()}
+                  >
+                    <SquareIcon data-icon='inline-start' />
+                    {t('ticketAgent.assistantStop')}
+                  </Button>
+                ) : null}
+                <Button
+                  type='submit'
+                  size='sm'
+                  disabled={(!text.trim() && !skill) || sending || running}
+                >
+                  {sending ? <Spinner data-icon='inline-start' /> : null}
+                  {t('ticketAgent.assistantSend')}
+                </Button>
+              </div>
+            </div>
+          </form>
+        </>
+      )}
     </div>
   );
 }
@@ -546,24 +691,9 @@ export function TicketAssistantBox({
       aria-label={t('ticketAgent.sections.conversation')}
       className='flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-md shadow-foreground/5'
     >
-      <div className='flex items-center justify-between gap-2'>
-        <h2 className='flex items-center gap-1.5 text-sm font-medium'>
-          <SparklesIcon className='size-4 text-(--ai)' aria-hidden />
-          {t('ticketAgent.sections.conversation')}
-        </h2>
-        <Button
-          variant='ghost'
-          size='icon-xs'
-          aria-label={t('actions.close')}
-          title={t('actions.close')}
-          className='text-muted-foreground'
-          onClick={onClose}
-        >
-          <XIcon />
-        </Button>
-      </div>
       <AssistantConversation
         ticketId={ticketId}
+        onClose={onClose}
         canHandle={canHandle}
         onChanged={onChanged}
         followUp={followUp}

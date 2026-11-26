@@ -66,13 +66,16 @@ export function ProcessTime({
   at,
   full,
   runId,
+  target,
   what,
   className,
 }: {
   readonly at: string;
   /** The actual time, as the caller's format writes it. */
   readonly full: string;
-  readonly runId: string;
+  /** The run whose process it opens; or `target`, such as an assistant's answer. */
+  readonly runId?: string;
+  readonly target?: AgentProcessTarget;
   /** What the time is the time of, for the link's name, where the words around it do not say. */
   readonly what?: string;
   readonly className?: string;
@@ -89,7 +92,10 @@ export function ProcessTime({
         'text-xs text-muted-foreground underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary',
         className,
       )}
-      to={{ pathname: agentProcessPath({ runId }), search: location.search }}
+      to={{
+        pathname: agentProcessPath(target ?? { runId: runId ?? '' }),
+        search: location.search,
+      }}
       aria-label={`${t('agentSource.view')}: ${what ? `${what} ` : ''}${full}`}
     >
       {/* The time in words, with no tooltip over it: the drawer it opens says the time in full. */}

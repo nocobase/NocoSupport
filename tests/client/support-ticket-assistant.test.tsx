@@ -1,5 +1,5 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -36,16 +36,22 @@ const open = async (
       onChanged={onChanged}
       followUp={followUp}
       onFollowUpDone={onFollowUpDone}
+      onClose={vi.fn()}
     />,
     { api, grants: {} },
   );
   return userEvent.setup();
 };
 
-const sent = (api: ReturnType<typeof apiFor>) =>
-  api.mock.calls.find(([call]) =>
+/** What was asked, without the conversation it was asked in (`new` with none yet), which its own tests check. */
+const sent = (api: ReturnType<typeof apiFor>) => {
+  const json = api.mock.calls.find(([call]) =>
     call.path.endsWith('/assistant/messages'),
-  )?.[0].json;
+  )?.[0].json as Record<string, unknown> | undefined;
+  if (!json) return json;
+  const { conversation: _conversation, ...rest } = json;
+  return rest;
+};
 
 it('shows what was said and which tools were used, not what they read', async () => {
   await open(
@@ -83,8 +89,116 @@ it('offers ways to begin before anything is asked, asking the one chosen', async
     const sent = api.mock.calls.find(([call]) =>
       call.path.endsWith('/assistant/messages'),
     );
-    expect(sent?.[0].json).toEqual({ text: copy.suggested.history });
+    expect(sent?.[0].json).toMatchObject({ text: copy.suggested.history });
   });
+});
+
+it('investigates the ticket from a button of its own, asked with the investigation method and answered here', async () => {
+  const api = apiFor({});
+  const user = await open(api);
+  await user.click(
+    await screen.findByRole('button', { name: copy.investigateTicket }),
+  );
+  await waitFor(() =>
+    expect(sent(api)).toEqual({
+      text: copy.skills['ticket-investigation'].ask,
+      skill: 'ticket-investigation',
+    }),
+  );
+});
+
+it('lists every conversation on opening, opens one to go on, and starts a new one with its first question', async () => {
+  const conversations = [
+    {
+      id: 'c-2',
+      title: 'Later question',
+      lastUsedAt: '2026-11-25T10:00:00.000Z',
+    },
+    {
+      id: 'c-1',
+      title: 'Earlier question',
+      lastUsedAt: '2026-11-24T10:00:00.000Z',
+    },
+  ];
+  const said = (id: string) => [
+    {
+      id: `${id}-m`,
+      executionId: null,
+      role: 'user',
+      text: `Said in ${id}`,
+      tools: [],
+      failed: false,
+    },
+  ];
+  const api = vi.fn((call: ApiCall) => {
+    if (call.path.endsWith('/assistant/messages'))
+      return {
+        data: {
+          enabled: true,
+          running: false,
+          conversationId: 'c-3',
+          conversations,
+          messages: said('c-3'),
+        },
+      };
+    if (call.path.endsWith('/assistant')) {
+      const id = (call as { query?: { conversation?: string } }).query
+        ?.conversation;
+      return {
+        data: {
+          enabled: true,
+          running: false,
+          conversationId: id === 'new' ? null : id,
+          conversations,
+          messages: id && id !== 'new' ? said(id) : [],
+        },
+      };
+    }
+    return { data: {} };
+  });
+  const user = await open(api as ReturnType<typeof apiFor>);
+  // Opened: all of them, the one used last first, and nothing of any until one is chosen.
+  const list = await screen.findByRole('list', { name: copy.assistantAll });
+  expect(
+    within(list)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual([
+    expect.stringContaining('Later question'),
+    expect.stringContaining('Earlier question'),
+  ]);
+  await user.click(
+    within(list).getByRole('button', { name: /Earlier question/u }),
+  );
+  expect(await screen.findByText('Said in c-1')).toBeTruthy();
+  // Asked in the one open.
+  await user.type(
+    screen.getByRole('textbox', { name: copy.assistantPlaceholder }),
+    'Go on{Enter}',
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls.find(([call]) =>
+        call.path.endsWith('/assistant/messages'),
+      )?.[0].json,
+    ).toMatchObject({ text: 'Go on', conversation: 'c-1' }),
+  );
+  // Back to all of them, and a new one, which its first question starts.
+  await user.click(screen.getByRole('button', { name: copy.assistantAll }));
+  await user.click(
+    await screen.findByRole('button', { name: copy.assistantNew }),
+  );
+  await user.type(
+    screen.getByRole('textbox', { name: copy.assistantPlaceholder }),
+    'Fresh{Enter}',
+  );
+  await waitFor(() =>
+    expect(
+      api.mock.calls
+        .filter(([call]) => call.path.endsWith('/assistant/messages'))
+        .at(-1)?.[0].json,
+    ).toMatchObject({ text: 'Fresh', conversation: 'new' }),
+  );
 });
 
 it('investigates the ticket from a button of its own, asked with the investigation method and answered here', async () => {
@@ -112,7 +226,10 @@ it('sends what is typed, and clears it', async () => {
     const sent = api.mock.calls.find(([call]) =>
       call.path.endsWith('/assistant/messages'),
     );
-    expect(sent?.[0].json).toEqual({ text: 'Summarize it' });
+    expect(sent?.[0].json).toEqual({
+      text: 'Summarize it',
+      conversation: 'new',
+    });
   });
   await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(''));
 });

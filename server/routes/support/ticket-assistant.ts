@@ -21,7 +21,7 @@ import {
   AssistantDraft,
   draftOf,
 } from '../../providers/support-agents/assistant-drafts.js';
-import { parseJson } from '../../support/ticket-rows.js';
+import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { answerText } from '../../support/assistant-answer.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
@@ -34,7 +34,8 @@ import {
 } from './shared.js';
 import { ticketNotFound, viewableTicket } from './ticket-access.js';
 
-// A colleague's conversation with the assistant on a ticket. Each person has their own, which only they can read. What is
+// A colleague's conversations with the assistant on a ticket. Each person has their own, which only they can read, and may
+// have several, switching between them: each is named by its first question, and the one used last opens first. What is
 // said here stays here until the assistant is asked to write a note or a tag, under that person's own permissions.
 
 const tags = ['Agents'];
@@ -44,14 +45,37 @@ const NotFound = apiErrorResponse(
   'The ticket does not exist (`TICKET_NOT_FOUND`).',
 );
 
+const Conversation = z.object({
+  id: z.string(),
+  title: z.string().meta({ description: 'Its first question.' }),
+  lastUsedAt: z
+    .string()
+    .meta({ description: 'When it was last asked something.' }),
+});
+/** `?conversation=`: one of the asker's conversations on the ticket, or `new` for none yet; the one used last without. */
+const ConversationQuery = z.object({
+  conversation: z.string().min(1).max(36).optional(),
+});
+const NEW_CONVERSATION = 'new';
+const TITLE_CHARACTERS = 200;
+
 const View = z
   .object({
     enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
+    conversationId: z.string().nullable().meta({
+      description:
+        'The conversation shown; null for a new one, which its first question starts.',
+    }),
+    conversations: z.array(Conversation).meta({
+      description:
+        "All of the asker's conversations on the ticket, the one used last first.",
+    }),
     running: z.boolean(),
     messages: z.array(
       z.object({
         id: z.string(),
         executionId: z.string().nullable(),
+        at: z.string().nullable().meta({ description: 'When it was said.' }),
         role: z.enum(['user', 'assistant']),
         text: z.string(),
         tools: z.array(z.object({ name: z.string(), done: z.boolean() })),
@@ -80,7 +104,10 @@ interface HistoryMessage {
   readonly id: string;
   readonly role: string;
   readonly parts: readonly HistoryPart[];
-  readonly metadata?: { readonly executionId?: string };
+  readonly metadata?: {
+    readonly executionId?: string;
+    readonly createdAt?: string;
+  };
 }
 
 /**
@@ -124,6 +151,7 @@ function messagesOf(history: readonly HistoryMessage[], running: boolean) {
       {
         id: message.id,
         executionId: message.metadata?.executionId ?? null,
+        at: message.metadata?.createdAt ?? null,
         role: message.role,
         text,
         tools,
@@ -182,31 +210,101 @@ export function ticketAssistantRoutes(
         message: `Agent run ${runId} was not found on this ticket.`,
       });
   };
-  const sessionOf = async (ticketId: string, userId: string) => {
-    const row = await root()
+  const conversationsOf = async (ticketId: string, userId: string) => {
+    const rows = await root()
       .query.selectFrom('supportAssistantSessions')
-      .select('sessionId')
+      .select(['id', 'sessionId', 'title', 'lastUsedAt', 'createdAt'])
       .where('ticketId', '=', ticketId)
       .where('userId', '=', userId)
-      .executeTakeFirst();
-    return row ? str(row.sessionId) : null;
+      .execute();
+    return rows
+      .map((row) => ({
+        id: str(row.id),
+        sessionId: str(row.sessionId),
+        title: str(row.title),
+        lastUsedAt: (
+          toDate(row.lastUsedAt) ??
+          toDate(row.createdAt) ??
+          new Date(0)
+        ).toISOString(),
+      }))
+      .sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
+  };
+  /** The conversation asked for, the one used last without, or none for a new one (`new`, or none yet). */
+  const conversationOf = async (
+    ticketId: string,
+    userId: string,
+    requested?: string,
+  ) => {
+    const all = await conversationsOf(ticketId, userId);
+    if (requested === NEW_CONVERSATION) return { all, current: null };
+    if (!requested) return { all, current: all[0] ?? null };
+    const current = all.find((item) => item.id === requested);
+    if (!current)
+      throw new ApiError({
+        status: 'NOT_FOUND',
+        reason: 'ASSISTANT_CONVERSATION_NOT_FOUND',
+        domain: SUPPORT_DOMAIN,
+        message: `Conversation ${requested} was not found on this ticket.`,
+      });
+    return { all, current };
   };
   const requireTicket = async (c: Context<SupportEnv>, ticketId: string) => {
     if (!(await viewableTicket(database, c.get('authz'), ticketId)))
       throw ticketNotFound(ticketId);
   };
-  const view = async (c: Context<SupportEnv>, ticketId: string) => {
+  const view = async (
+    c: Context<SupportEnv>,
+    ticketId: string,
+    requested?: string,
+  ) => {
     const { values } = await readSetting(root(), 'agent');
-    const sessionId = await sessionOf(ticketId, userIdOf(c));
-    if (!sessionId)
-      return { enabled: values.enabled, running: false, messages: [] };
-    const chat = await online().realtime(actor(c, ticketId), { sessionId });
+    const { all, current } = await conversationOf(
+      ticketId,
+      userIdOf(c),
+      requested,
+    );
+    // A conversation from before they were named has no title: it is named once, by its first question, as a new one is.
+    for (const item of all.filter((entry) => !entry.title)) {
+      const chat = await online().realtime(actor(c, ticketId), {
+        sessionId: item.sessionId,
+      });
+      const first = messagesOf(
+        (await chat.history()) as readonly HistoryMessage[],
+        false,
+      ).find((message) => message.role === 'user' && message.text.trim());
+      if (!first) continue;
+      item.title = first.text.trim().slice(0, TITLE_CHARACTERS);
+      await root()
+        .query.updateTable('supportAssistantSessions')
+        .set({ title: item.title })
+        .where('id', '=', item.id)
+        .execute();
+    }
+    const conversations = all.map(({ id, title, lastUsedAt }) => ({
+      id,
+      title,
+      lastUsedAt,
+    }));
+    if (!current)
+      return {
+        enabled: values.enabled,
+        conversationId: null,
+        conversations,
+        running: false,
+        messages: [],
+      };
+    const chat = await online().realtime(actor(c, ticketId), {
+      sessionId: current.sessionId,
+    });
     const [history, status] = await Promise.all([
       chat.history(),
       chat.status(),
     ]);
     return {
       enabled: values.enabled,
+      conversationId: current.id,
+      conversations,
       running: status === 'running',
       messages: messagesOf(
         history as readonly HistoryMessage[],
@@ -222,21 +320,26 @@ export function ticketAssistantRoutes(
     viewTickets,
     describeRoute({
       tags,
-      summary: 'Read your conversation with the assistant on a ticket',
+      summary: 'Read your conversations with the assistant on a ticket',
       operationId: 'getTicketAssistant',
       description:
-        'Requires `support.tickets` `view` on this ticket. Only your own conversation.',
+        'Requires `support.tickets` `view` on this ticket. Only your own conversations: all of them listed, and the one asked for (`?conversation=`, `new` for none) or the one used last read.',
       responses: {
         '200': dataResponse(View),
         ...apiErrorResponses,
-        '404': NotFound,
+        '404': apiErrorResponse(
+          404,
+          'The ticket (`TICKET_NOT_FOUND`) or the conversation (`ASSISTANT_CONVERSATION_NOT_FOUND`) does not exist.',
+        ),
       },
     }),
     apiValidator('param', Params),
+    apiValidator('query', ConversationQuery),
     async (c) => {
       const { ticketId } = c.req.valid('param');
+      const { conversation } = c.req.valid('query');
       await requireTicket(c, ticketId);
-      return c.json({ data: await view(c, ticketId) });
+      return c.json({ data: await view(c, ticketId, conversation) });
     },
   );
 
@@ -278,11 +381,15 @@ export function ticketAssistantRoutes(
           description:
             'A method to follow for this one question, chosen as `/name`.',
         }),
+        conversation: z.string().min(1).max(36).optional().meta({
+          description:
+            'The conversation to ask in, or `new` to start one; the one used last without.',
+        }),
       }),
     ),
     async (c) => {
       const { ticketId } = c.req.valid('param');
-      const { text, runId, skill } = c.req.valid('json');
+      const { text, runId, skill, conversation } = c.req.valid('json');
       await requireTicket(c, ticketId);
       if (runId) await requireRun(ticketId, runId);
       const { values } = await readSetting(root(), 'agent');
@@ -294,7 +401,8 @@ export function ticketAssistantRoutes(
           message: 'The agents are off.',
         });
       const userId = userIdOf(c);
-      const known = await sessionOf(ticketId, userId);
+      const { current } = await conversationOf(ticketId, userId, conversation);
+      const known = current?.sessionId ?? null;
       const chat = await online().realtime(
         actor(c, ticketId, {
           ...(runId ? { runId } : {}),
@@ -315,21 +423,32 @@ export function ticketAssistantRoutes(
           domain: SUPPORT_DOMAIN,
           message: 'It is still answering.',
         });
-      if (!known)
+      const now = new Date();
+      const conversationId = current?.id ?? randomUUID();
+      if (current)
+        await root()
+          .query.updateTable('supportAssistantSessions')
+          .set({ lastUsedAt: now })
+          .where('id', '=', current.id)
+          .execute();
+      else
         await root()
           .query.insertInto('supportAssistantSessions')
           .values({
-            id: randomUUID(),
+            id: conversationId,
             ticketId,
             userId,
             sessionId: chat.sessionId,
-            createdAt: new Date(),
+            // Named by its first question, as a list of them shows it.
+            title: text.slice(0, TITLE_CHARACTERS),
+            createdAt: now,
+            lastUsedAt: now,
           })
           .execute();
       await chat.send([{ role: 'user', content: text }], {
         overrides: { scope: [ASSISTANT_SCOPE] },
       });
-      return c.json({ data: await view(c, ticketId) });
+      return c.json({ data: await view(c, ticketId, conversationId) });
     },
   );
 
@@ -350,15 +469,23 @@ export function ticketAssistantRoutes(
       },
     }),
     apiValidator('param', Params),
+    apiValidator('query', ConversationQuery),
     async (c) => {
       const { ticketId } = c.req.valid('param');
+      const { conversation } = c.req.valid('query');
       await requireTicket(c, ticketId);
-      const sessionId = await sessionOf(ticketId, userIdOf(c));
-      if (sessionId)
+      const { current } = await conversationOf(
+        ticketId,
+        userIdOf(c),
+        conversation,
+      );
+      if (current)
         await (
-          await online().realtime(actor(c, ticketId), { sessionId })
+          await online().realtime(actor(c, ticketId), {
+            sessionId: current.sessionId,
+          })
         ).abort();
-      return c.json({ data: await view(c, ticketId) });
+      return c.json({ data: await view(c, ticketId, current?.id) });
     },
   );
 

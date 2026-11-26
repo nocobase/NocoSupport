@@ -1757,6 +1757,8 @@ test('a colleague talks to the assistant about a ticket, in a conversation only 
   await setAsideOtherRuns(app);
   expect(await assistantOf(agent, ticketId)).toEqual({
     enabled: true,
+    conversationId: null,
+    conversations: [],
     running: false,
     messages: [],
   });
@@ -1811,6 +1813,123 @@ test('a colleague talks to the assistant about a ticket, in a conversation only 
 
   // Someone else's is their own.
   expect((await assistantOf(lead, ticketId)).messages).toEqual([]);
+});
+
+test('a colleague keeps several conversations on a ticket, lists them, goes back into one and starts another', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true, { triage: 'off' });
+  const ticketId = await newTicket();
+  await setAsideOtherRuns(app);
+  model.script = [
+    { tool: 'support_add_note', args: { content: 'noted before' } },
+    { text: 'first answer' },
+  ];
+  const first = await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/assistant/messages`,
+    { text: 'first question' },
+  );
+  const firstId = first.body.data.conversationId;
+  expect(firstId).toBeTruthy();
+  const answered = await waitForAnswer(agent, ticketId);
+  const executionId = answered.messages.at(-1).executionId;
+  expect(answered.messages.at(-1).at).toBeTruthy();
+
+  // Another, begun by its first question, which knows nothing of the first.
+  model.script = [{ text: 'second answer' }];
+  const second = await send(
+    agent,
+    'POST',
+    `/tickets/${ticketId}/assistant/messages`,
+    { text: 'second question', conversation: 'new' },
+  );
+  const secondId = second.body.data.conversationId;
+  expect(secondId).not.toBe(firstId);
+  const now = await waitForAnswer(agent, ticketId);
+  expect(now.messages.map((message: Body) => message.text)).toEqual([
+    'second question',
+    'second answer',
+  ]);
+  expect(JSON.stringify(model.requests.at(-1))).not.toContain('first question');
+  // Both listed, the one used last first, each by its first question.
+  expect(now.conversations.map((item: Body) => [item.id, item.title])).toEqual([
+    [secondId, 'second question'],
+    [firstId, 'first question'],
+  ]);
+
+  // Back into the first, which goes on where it was.
+  const back = await send(
+    agent,
+    'GET',
+    `/tickets/${ticketId}/assistant?conversation=${firstId}`,
+  );
+  expect(back.body.data.messages.map((message: Body) => message.text)).toEqual([
+    'first question',
+    'first answer',
+  ]);
+  model.script = [{ text: 'more of the first' }];
+  await send(agent, 'POST', `/tickets/${ticketId}/assistant/messages`, {
+    text: 'and then?',
+    conversation: firstId,
+  });
+  await vi.waitFor(async () => {
+    const read = await send(
+      agent,
+      'GET',
+      `/tickets/${ticketId}/assistant?conversation=${firstId}`,
+    );
+    expect(read.body.data.running).toBe(false);
+    expect(read.body.data.messages.at(-1).text).toBe('more of the first');
+  });
+  expect(JSON.stringify(model.requests.at(-1))).toContain('first question');
+  // Used last now: it opens first.
+  expect((await assistantOf(agent, ticketId)).conversations[0].id).toBe(
+    firstId,
+  );
+  // One from before conversations were named is named once by its first question.
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('supportAssistantSessions')
+    .set({ title: null })
+    .where('id', '=', firstId)
+    .execute();
+  const named = await send(
+    agent,
+    'GET',
+    `/tickets/${ticketId}/assistant?conversation=new`,
+  );
+  expect(
+    named.body.data.conversations.find((item: Body) => item.id === firstId)
+      .title,
+  ).toBe('first question');
+
+  // Only their own: another's is not found, and a colleague lists none.
+  expect(
+    (
+      await send(
+        lead,
+        'GET',
+        `/tickets/${ticketId}/assistant?conversation=${firstId}`,
+      )
+    ).status,
+  ).toBe(404);
+  expect((await assistantOf(lead, ticketId)).conversations).toEqual([]);
+  // What the first wrote on the timeline still opens its process, for its writer and for a colleague.
+  for (const session of [agent, lead])
+    expect(
+      (
+        await send(
+          session,
+          'GET',
+          `/tickets/${ticketId}/assistant/executions/${executionId}`,
+        )
+      ).status,
+    ).toBe(200);
 });
 
 test('the assistant writes notes and tags as the person, on this ticket only, and cannot reach another', async ({

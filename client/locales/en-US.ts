@@ -879,7 +879,7 @@ const enUS = {
       status: 'Where it stands',
       waiting: 'Waiting on people',
       similar: 'Same problem elsewhere',
-      conversation: 'Ask the assistant',
+      conversation: 'Ticket assistant',
     },
     investigation: {
       name: 'Investigation',
@@ -934,7 +934,8 @@ const enUS = {
     similarAgain: 'Look again',
     similarAt: 'Looked',
     skillsTitle: 'Methods',
-    skillHint: 'Type / to choose a method',
+    assistantPlaceholderHint:
+      'Ask about this ticket, or have it write a note. Type / to choose a method',
     investigateTicket: 'Investigate ticket',
     skillClear: 'Remove the method',
     skills: {
@@ -1017,6 +1018,11 @@ const enUS = {
     assistantPlaceholder: 'Ask about this ticket, or have it write a note',
     assistantSend: 'Send',
     assistantStop: 'Stop',
+    assistantNew: 'New conversation',
+    assistantAnsweredAt: 'Assistant answered',
+    assistantAll: 'All conversations',
+    assistantHistory: 'Earlier conversations · {{count}}',
+    assistantUntitled: 'Earlier conversation',
     assistantThinking: 'Working on it…',
     assistantBusy: 'The assistant is still answering.',
     assistantFailed: 'That did not go through. Try again.',

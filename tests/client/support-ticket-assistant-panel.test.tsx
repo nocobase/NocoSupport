@@ -100,7 +100,7 @@ it('with nothing said yet, offers no links to elsewhere, the conversation being 
   expect(
     screen.queryByRole('group', { name: copy.sections.status }),
   ).toBeNull();
-  expect(panel.textContent).not.toContain(copy.skillHint);
+  expect(panel.textContent).not.toContain(copy.assistantPlaceholderHint);
 });
 
 it('shows the summary as where the ticket stands, and leaves what the investigation found to its note', async () => {

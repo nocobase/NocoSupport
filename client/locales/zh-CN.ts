@@ -835,7 +835,7 @@ const zhCN: AppResource = {
       status: '工单现状',
       waiting: '等人处理',
       similar: '同类工单',
-      conversation: '问助手',
+      conversation: '工单助手',
     },
     investigation: {
       name: '调查',
@@ -887,7 +887,8 @@ const zhCN: AppResource = {
     similarAgain: '重新查找',
     similarAt: '查找于',
     skillsTitle: '技能',
-    skillHint: '输入 / 选择技能',
+    assistantPlaceholderHint:
+      '问问这张工单的情况，或让它记一条备注。输入 / 选择技能',
     investigateTicket: '调查工单',
     skillClear: '去掉技能',
     skills: {
@@ -969,6 +970,11 @@ const zhCN: AppResource = {
     assistantPlaceholder: '问问这张工单的情况，或让它记一条备注',
     assistantSend: '发送',
     assistantStop: '停止',
+    assistantNew: '新对话',
+    assistantAnsweredAt: '助手回复于',
+    assistantAll: '全部对话',
+    assistantHistory: '历史对话 · {{count}}',
+    assistantUntitled: '更早的对话',
     assistantThinking: '正在处理…',
     assistantBusy: '助手还在回答上一个问题。',
     assistantFailed: '没有发送成功，请重试。',
