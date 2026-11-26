@@ -21,6 +21,7 @@ import {
   MoreHorizontalIcon,
   LanguagesIcon,
   PencilIcon,
+  RefreshCwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import {
@@ -46,6 +47,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 import {
   DropdownMenu,
@@ -764,7 +766,16 @@ function TicketPageContent({
       back={wide || ticket ? undefined : backButton}
       compact
       description={
-        ticket && translatedTitle && titlePiece?.state !== 'pending' ? (
+        ticket && titlePiece?.state === 'pending' ? (
+          // On its way: said under the title, where there is room, not beside it.
+          <span
+            role='status'
+            className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'
+          >
+            <Spinner className='size-3 shrink-0' />
+            {t('tickets.translation.pending')}
+          </span>
+        ) : ticket && translatedTitle ? (
           // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
           // "Translated from English:", so it is not read as a subtitle the customer wrote. Set apart by the dashed rule a
           // message's translation has. The label and the title are one string, so each language spaces its own colon:
@@ -784,6 +795,30 @@ function TicketPageContent({
                     interpolation: { escapeValue: false },
                   })}
             </span>
+            {/* Translate it again, as a message's translation has it beside where it came from. */}
+            {ticket.can.handle === true && titlePiece?.text && titleInto ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon-xs'
+                      aria-label={t('tickets.translation.retry')}
+                      className='-my-0.5 shrink-0 text-muted-foreground'
+                      onClick={() =>
+                        void titleTranslations.translate(TITLE, titleInto, true)
+                      }
+                    />
+                  }
+                >
+                  <RefreshCwIcon />
+                </TooltipTrigger>
+                <TooltipContent>
+                  {t('tickets.translation.retry')}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
           </span>
         ) : undefined
       }
@@ -810,19 +845,18 @@ function TicketPageContent({
               // do not fit beside it.
               <span className='whitespace-nowrap'>
                 {'\u2060'}
-                <span className='ml-1.5 inline-flex h-[1lh] items-center gap-1 align-top text-sm font-normal'>
+                {/* As tall as the title's line, its font size the title's for that, so the icons stand at the line's
+                    middle: a smaller size here made the line, and so the middle, its own. */}
+                <span className='ml-1.5 inline-flex h-[1lh] items-center gap-1 align-top font-normal'>
                   {/* With a mouse, shown while the header is pointed at, as the pencil is; always on a touch screen. */}
                   <span
                     className={cn(
-                      'flex transition-opacity [&_button]:size-6 [&_svg]:size-3.5',
+                      'flex text-sm transition-opacity [&_button]:size-6 [&_svg]:size-3.5',
                       'pointer-fine:opacity-0 pointer-fine:[header:hover_&]:opacity-100 pointer-fine:focus-within:opacity-100',
                       'pointer-fine:has-[[data-popup-open]]:opacity-100 pointer-fine:has-[[role=status]]:opacity-100',
                     )}
                   >
                     <TranslateControl
-                      pending={
-                        titlePiece?.state === 'pending' && !titlePiece.text
-                      }
                       translated={titleTranslations.translated.get(TITLE)}
                       onTranslate={(language) =>
                         void titleTranslations.translate(TITLE, language)
