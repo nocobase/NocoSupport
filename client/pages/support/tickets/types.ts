@@ -319,6 +319,8 @@ export interface EntryRefs {
     >
   >;
   readonly services: Readonly<Record<string, { readonly name: string }>>;
+  /** Tasks the entries name, by id, with their numbers; absent from an older server, and for a deleted task. */
+  readonly tasks?: Readonly<Record<string, { readonly number: number }>>;
 }
 
 export interface OptionSubstatus extends SubstatusRef {

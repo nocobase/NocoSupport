@@ -729,6 +729,8 @@ describe('timeline sentences', () => {
         t,
         format,
       ),
-    ).toEqual(['tickets.activity.taskReturned {"task":"Fix the export"}']);
+    ).toEqual([
+      `tickets.activity.taskReturned ${JSON.stringify({ task: 'tickets.activity.taskRefTitle {"title":"Fix the export"}' })}`,
+    ]);
   });
 });

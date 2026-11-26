@@ -1265,7 +1265,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
       summary: 'List a ticket’s timeline',
       operationId: 'listTicketEntries',
       description:
-        'Requires `support.tickets` `view`. Pages backwards from the newest entry; each page is in ascending order. `meta.refs` names every user, tag, sub-status and service the entries mention.',
+        'Requires `support.tickets` `view`. Pages backwards from the newest entry; each page is in ascending order. `meta.refs` names every user, tag, sub-status, service and task the entries mention.',
       responses: {
         '200': listResponse(Entry, EntriesMeta),
         ...apiErrorResponses,

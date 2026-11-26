@@ -2529,7 +2529,7 @@ describe("ticket's 任务 card", () => {
 });
 
 describe("ticket timeline's task entries", () => {
-  it('names the task as text, also once it is deleted', () => {
+  it('names the task by its number and title, and by its title once it is deleted', () => {
     const t = (key: string, options?: Record<string, unknown>) =>
       `${key} ${JSON.stringify(options)}`;
     const entry = (action: string, changes: unknown[]) =>
@@ -2559,7 +2559,7 @@ describe("ticket timeline's task entries", () => {
         format,
       ),
     ).toEqual([
-      'tickets.activity.taskDeleted {"actor":"Agent One","title":"Gone task"}',
+      `tickets.activity.taskDeleted ${JSON.stringify({ actor: 'Agent One', task: 'tickets.activity.taskRefTitle {"title":"Gone task"}' })}`,
     ]);
     expect(
       activitySentences(
@@ -2572,7 +2572,27 @@ describe("ticket timeline's task entries", () => {
         t,
         format,
       )[0],
-    ).toContain('"title":"Call back"');
+    ).toContain('\\"title\\":\\"Call back\\"');
+    // A task the timeline's refs know is named by its number too.
+    const linked = activitySentences(
+      entry('taskLinked', [
+        { field: 'taskId', from: null, to: 'task-12' },
+        { field: 'taskTitle', from: null, to: 'Retry the sync' },
+      ]),
+      { ...refs, tasks: { 'task-12': { number: 12 } } },
+      'Agent One',
+      t,
+      format,
+    )[0];
+    // Unwrap the stand-in translation: the key, then its options as JSON.
+    const options = (text: string) =>
+      JSON.parse(text.slice(text.indexOf(' ') + 1)) as Record<string, string>;
+    const task = options(linked).task;
+    expect(task.startsWith('tickets.activity.taskRef ')).toBe(true);
+    expect(options(task)).toEqual({
+      number: 'tasks.numberLabel {"number":12}',
+      title: 'Retry the sync',
+    });
   });
 });
 

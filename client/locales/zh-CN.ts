@@ -3802,10 +3802,12 @@ const zhCN: AppResource = {
       fallback: '{{actor}} 更新了工单',
       none: '无',
       separator: '、',
-      taskLinked: '{{actor}} 关联了任务“{{title}}”',
-      taskUnlinked: '{{actor}} 取消关联任务“{{title}}”',
-      taskStatusChanged: '{{actor}} 修改了任务“{{title}}”：{{from}} → {{to}}',
-      taskDeleted: '{{actor}} 删除了任务“{{title}}”',
+      taskRef: '{{number}}“{{title}}”',
+      taskRefTitle: '“{{title}}”',
+      taskLinked: '{{actor}} 关联了任务 {{task}}',
+      taskUnlinked: '{{actor}} 取消关联任务 {{task}}',
+      taskStatusChanged: '{{actor}} 修改了任务 {{task}}：{{from}} → {{to}}',
+      taskDeleted: '{{actor}} 删除了任务 {{task}}',
       approvalSubmitted:
         '{{actor}} 提交了审批 {{number}}（{{detail}}），审批人 {{approver}}',
       approvalSubmittedNoApprover:
@@ -3822,8 +3824,8 @@ const zhCN: AppResource = {
       assignedByRule: '按分配规则“{{rule}}”将负责人设为 {{to}}',
       assignedByRuleNoName: '按分配规则将负责人设为 {{to}}',
       autoClosed: '客户 {{days}} 天未回复，系统自动关闭了工单',
-      taskReturned: '任务“{{task}}”已完成，工单回到“处理中”',
-      taskReturnedSame: '任务“{{task}}”已完成',
+      taskReturned: '任务 {{task}}已完成，工单回到“处理中”',
+      taskReturnedSame: '任务 {{task}}已完成',
     },
     composer: {
       replyTo: '发往',

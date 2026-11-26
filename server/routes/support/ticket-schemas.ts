@@ -658,6 +658,10 @@ export const EntryRefs = z.object({
     }),
   ),
   services: z.record(z.string(), z.object({ name: z.string() })),
+  tasks: z.record(z.string(), z.object({ number: z.number().int() })).meta({
+    description:
+      'The tasks the entries name, by id, with their numbers; a deleted task is absent.',
+  }),
 });
 
 export const EntriesQuery = z.object({

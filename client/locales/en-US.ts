@@ -4022,10 +4022,12 @@ const enUS = {
       fallback: '{{actor}} updated the ticket',
       none: 'none',
       separator: ', ',
-      taskLinked: '{{actor}} linked task "{{title}}"',
-      taskUnlinked: '{{actor}} unlinked task "{{title}}"',
-      taskStatusChanged: '{{actor}} moved task "{{title}}": {{from}} → {{to}}',
-      taskDeleted: '{{actor}} deleted task "{{title}}"',
+      taskRef: '{{number}} "{{title}}"',
+      taskRefTitle: '"{{title}}"',
+      taskLinked: '{{actor}} linked task {{task}}',
+      taskUnlinked: '{{actor}} unlinked task {{task}}',
+      taskStatusChanged: '{{actor}} moved task {{task}}: {{from}} → {{to}}',
+      taskDeleted: '{{actor}} deleted task {{task}}',
       approvalSubmitted:
         '{{actor}} submitted approval {{number}} ({{detail}}) to {{approver}}',
       approvalSubmittedNoApprover:
@@ -4043,9 +4045,8 @@ const enUS = {
       assignedByRuleNoName: 'Assigned to {{to}} by an assignment rule',
       autoClosed:
         'Closed automatically after {{days}} days without a reply from the customer',
-      taskReturned:
-        'The task "{{task}}" is done; the ticket is back in progress',
-      taskReturnedSame: 'The task "{{task}}" is done',
+      taskReturned: 'The task {{task}} is done; the ticket is back in progress',
+      taskReturnedSame: 'The task {{task}} is done',
     },
     composer: {
       replyTo: 'Send to',

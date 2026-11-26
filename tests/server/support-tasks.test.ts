@@ -244,6 +244,11 @@ test('a task is created from a ticket, and handled by its owner and creator only
   expect(await actions(agent, `/tickets/${ticket.id}/entries`)).toContain(
     'taskLinked',
   );
+  // And names the task by its number, which the entry does not carry.
+  expect(
+    (await send(agent, 'GET', `/tickets/${ticket.id}/entries`)).body.meta.refs
+      .tasks,
+  ).toEqual({ [task.id]: { number: task.number } });
   expect(await actions(agent, `/tasks/${task.id}/entries`)).toEqual([
     'created',
     'ticketLinked',

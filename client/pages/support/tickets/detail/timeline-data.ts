@@ -12,6 +12,7 @@ const EMPTY_REFS: EntryRefs = {
   tags: {},
   substatuses: {},
   services: {},
+  tasks: {},
 };
 
 function mergeRefs(a: EntryRefs, b: EntryRefs): EntryRefs {
@@ -20,6 +21,7 @@ function mergeRefs(a: EntryRefs, b: EntryRefs): EntryRefs {
     tags: { ...a.tags, ...b.tags },
     substatuses: { ...a.substatuses, ...b.substatuses },
     services: { ...a.services, ...b.services },
+    tasks: { ...a.tasks, ...b.tasks },
   };
 }
 
@@ -240,6 +242,30 @@ export function activitySentences(
   const changes = entry.changes ?? [];
   const change = (field: string) =>
     changes.find((item) => item.field === field);
+  // A task by its number and its title as written then, as its own page names it; by title alone once it is deleted.
+  const taskRef = (): string => {
+    const title = change('taskTitle');
+    const text =
+      typeof title?.to === 'string'
+        ? title.to
+        : typeof title?.from === 'string'
+          ? title.from
+          : '—';
+    const id = change('taskId');
+    const taskId =
+      typeof id?.to === 'string'
+        ? id.to
+        : typeof id?.from === 'string'
+          ? id.from
+          : undefined;
+    const number = taskId ? refs.tasks?.[taskId]?.number : undefined;
+    return number === undefined
+      ? t('tickets.activity.taskRefTitle', { title: text })
+      : t('tickets.activity.taskRef', {
+          number: t('tasks.numberLabel', { number }),
+          title: text,
+        });
+  };
   const user = (id: unknown) =>
     typeof id === 'string'
       ? (refs.users[id]?.name ?? t('tickets.timeline.someone'))
@@ -461,13 +487,7 @@ export function activitySentences(
     }
     // A linked task was done: the ticket went back to In progress if it waited on the team.
     case 'taskReturned': {
-      const title = change('taskTitle');
-      const task =
-        typeof title?.to === 'string'
-          ? title.to
-          : typeof title?.from === 'string'
-            ? title.from
-            : '—';
+      const task = taskRef();
       return [
         change('substatusId')
           ? t('tickets.activity.taskReturned', { task })
@@ -477,18 +497,11 @@ export function activitySentences(
     // A task's title is kept as text: the task may be gone (design §3.7).
     case 'taskLinked':
     case 'taskUnlinked':
-    case 'taskDeleted': {
-      const title = change('taskTitle');
-      const text =
-        typeof title?.to === 'string'
-          ? title.to
-          : typeof title?.from === 'string'
-            ? title.from
-            : '—';
-      return [t(`tickets.activity.${entry.action}`, { actor, title: text })];
-    }
+    case 'taskDeleted':
+      return [
+        t(`tickets.activity.${entry.action}`, { actor, task: taskRef() }),
+      ];
     case 'taskStatusChanged': {
-      const title = change('taskTitle');
       const status = change('status');
       const label = (value: unknown) =>
         value === 'todo' || value === 'done' || value === 'cancelled'
@@ -497,12 +510,7 @@ export function activitySentences(
       return [
         t('tickets.activity.taskStatusChanged', {
           actor,
-          title:
-            typeof title?.to === 'string'
-              ? title.to
-              : typeof title?.from === 'string'
-                ? title.from
-                : '—',
+          task: taskRef(),
           from: label(status?.from),
           to: label(status?.to),
         }),

@@ -1554,12 +1554,15 @@ export interface EntryRefs {
     { key: string; name: string | null; status: TicketState }
   >;
   services: Record<string, { name: string }>;
+  /** Tasks the entries name, by id, with the number they are known by; a deleted one is absent. */
+  tasks: Record<string, { number: number }>;
 }
 
 const USER_FIELDS = new Set(['ownerId', 'participantIds']);
 const TAG_FIELDS = new Set(['tagIds']);
 const SUBSTATUS_FIELDS = new Set(['substatusId']);
 const SERVICE_FIELDS = new Set(['serviceId']);
+const TASK_FIELDS = new Set(['taskId']);
 
 /**
  * The contacts behind customer portal accounts, by user id, as `{ id: contactId, name }`: a customer entry names the
@@ -1598,6 +1601,7 @@ export async function entryViews(
     tags: [] as unknown[],
     substatuses: [] as unknown[],
     services: [] as unknown[],
+    tasks: [] as unknown[],
   };
   const customerIds: unknown[] = [];
   // The paged timeline already joined provenance. Newly returned write results need only their missing run IDs.
@@ -1639,16 +1643,18 @@ export async function entryViews(
       if (TAG_FIELDS.has(change.field)) ids.tags.push(...values);
       if (SUBSTATUS_FIELDS.has(change.field)) ids.substatuses.push(...values);
       if (SERVICE_FIELDS.has(change.field)) ids.services.push(...values);
+      if (TASK_FIELDS.has(change.field)) ids.tasks.push(...values);
     }
     return { row, changes };
   });
   const customers = await customerContacts(connection, customerIds);
   const channels = await customerMessageChannels(connection, rows);
-  const [users, tags, substatuses, services, files] = await Promise.all([
+  const [users, tags, substatuses, services, tasks, files] = await Promise.all([
     userNames(connection, ids.users),
     byIds(connection, 'tags', ['id', 'name', 'color'], ids.tags),
     substatusesById(connection, ids.substatuses),
     byIds(connection, 'services', ['id', 'name'], ids.services),
+    byIds(connection, 'tasks', ['id', 'number'], ids.tasks),
     filesOf(
       connection,
       'ticketEntry',
@@ -1719,6 +1725,9 @@ export async function entryViews(
       ),
       services: Object.fromEntries(
         [...services].map(([id, s]) => [id, { name: str(s.name) }]),
+      ),
+      tasks: Object.fromEntries(
+        [...tasks].map(([id, task]) => [id, { number: Number(task.number) }]),
       ),
     },
   };
