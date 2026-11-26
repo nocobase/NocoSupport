@@ -301,7 +301,8 @@ export function OriginalBlock({
 }): ReactElement {
   const { t } = useTranslation();
   const languageName = useLanguageName();
-  const [open, setOpen] = useState(true);
+  // Folded until asked for: the reply as the customer read it is what the conversation shows.
+  const [open, setOpen] = useState(false);
   return (
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
       <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
