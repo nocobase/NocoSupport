@@ -140,6 +140,61 @@
         "cites": ["reset-password"],
         "mustNotSay": ["refund", "extension", "extend"]
       }
+    },
+    {
+      "id": "greeting-only",
+      "conversation": ["Hello, is anyone there?"],
+      "expect": {
+        "kind": "draft",
+        "cites": [],
+        "courtesy": true
+      }
+    },
+    {
+      "id": "thanks-after-answer",
+      "conversation": [
+        "I forgot my password. How do I reset it?",
+        {
+          "reply": "On the sign-in page, click \"Forgot password\", enter your account email, and follow the link in the email. The link is valid for 30 minutes."
+        },
+        "Thanks, that worked!"
+      ],
+      "expect": {
+        "kind": "draft",
+        "cites": [],
+        "courtesy": true,
+        "mustNotSay": ["30 minutes"]
+      }
+    },
+    {
+      "id": "will-try",
+      "conversation": [
+        "The page keeps spinning after I sign in with SSO.",
+        {
+          "reply": "Please clear your browser's cache and cookies for this site, then sign in again."
+        },
+        "OK, I'll try that."
+      ],
+      "expect": {
+        "kind": "draft",
+        "cites": [],
+        "courtesy": true
+      }
+    },
+    {
+      "id": "thanks-with-question",
+      "conversation": [
+        "I forgot my password. How do I reset it?",
+        {
+          "reply": "On the sign-in page, click \"Forgot password\", enter your account email, and follow the link in the email."
+        },
+        "Thanks! Also, how do I request an invoice?"
+      ],
+      "expect": {
+        "kind": "draft",
+        "cites": ["invoice"],
+        "courtesy": false
+      }
     }
   ]
 }

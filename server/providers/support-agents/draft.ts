@@ -382,7 +382,7 @@ const CUSTOMER_RULES = `Rules that always hold:
 - When you hand over, leave the reply empty.
 - When the customer asks for a refund, a discount, a longer service or support beyond what they bought, hand over with the reason "sensitive". Never grant or promise it.
 
-Answer with one JSON object and nothing else: {"reply": string, "answerable": boolean, "citations": number[], "gap": string | null, "handoff": {"reason": ${MODEL_HANDOFF_REASONS.map((reason) => `"${reason}"`).join(' | ')}, "note": string} | null}`;
+Answer with one JSON object and nothing else: {"reply": string, "answerable": boolean, "citations": number[], "gap": string | null, "courtesy": boolean, "handoff": {"reason": ${MODEL_HANDOFF_REASONS.map((reason) => `"${reason}"`).join(' | ')}, "note": string} | null}`;
 
 const Handoff = z
   .object({ reason: z.enum(MODEL_HANDOFF_REASONS), note: z.string() })
@@ -391,7 +391,15 @@ const Handoff = z
 
 export interface CustomerReplyResult extends DraftResult {
   readonly handoff: { readonly reason: string; readonly note: string } | null;
+  /**
+   * The reply only answers a greeting, thanks or an acknowledgement and states nothing a source would back, so it may
+   * go without one. Absent from a run before it existed.
+   */
+  readonly courtesy?: boolean;
 }
+
+/** How long a courtesy may be: a line or two, never an answer passed off as one. */
+const COURTESY_CHARACTERS = 300;
 
 /** Asking for a person is the customer's to decide, so it is read here rather than left to a model to notice. */
 const ASKS_FOR_A_PERSON =
@@ -426,6 +434,8 @@ export function parseCustomerReply(
   if (!handoff.success)
     throw new InvalidModelOutput('The handover has the wrong shape.');
   const draft = parseDraft(text, sources);
+  const saidCourtesy =
+    (jsonOf(text) as { courtesy?: unknown } | null)?.courtesy === true;
   if (handoff.data)
     return {
       text: '',
@@ -437,5 +447,13 @@ export function parseCustomerReply(
         note: handoff.data.note.trim().slice(0, 1000),
       },
     };
-  return { ...draft, handoff: null };
+  // A courtesy cites nothing and is short; one that cites a source or runs long is an answer, judged as one.
+  const courtesy =
+    saidCourtesy &&
+    Boolean(draft.text) &&
+    draft.citations.length === 0 &&
+    draft.text.length <= COURTESY_CHARACTERS;
+  return courtesy
+    ? { ...draft, gap: null, handoff: null, courtesy: true }
+    : { ...draft, handoff: null };
 }

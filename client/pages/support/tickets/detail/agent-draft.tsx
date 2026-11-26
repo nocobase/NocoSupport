@@ -40,6 +40,8 @@ export interface DraftRun {
   readonly draft: {
     readonly text: string;
     readonly answerable: boolean;
+    /** It only answers a greeting or thanks, needing no source: absent from an older server. */
+    readonly courtesy?: boolean;
     readonly gap: string | null;
     readonly citations: readonly Citation[];
     /** The investigation it was written to agree with, up to date or not: absent when it was given none. */
@@ -326,7 +328,7 @@ export function AgentDraft({
         </p>
       ) : null}
       {/* A follow-up rests on the task, not on the knowledge base. */}
-      {!draft.answerable && current.kind !== 'followUp' ? (
+      {!draft.answerable && !draft.courtesy && current.kind !== 'followUp' ? (
         <p className='text-xs text-muted-foreground'>
           {t('ticketAgent.draftNoSource')}
           {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}

@@ -1835,7 +1835,8 @@ export class SupportAgentService {
       sent: false as const,
       held: reason,
     });
-    if (!result.answerable || !result.citations.length)
+    // A courtesy states nothing a source would back: it is held by the bar and by a person's reply, as any reply is.
+    if (!result.courtesy && (!result.answerable || !result.citations.length))
       return held('notGrounded');
     if (!(await customerTrustOf(tx, bar)).met) return held('trust');
     const answered = await tx.query

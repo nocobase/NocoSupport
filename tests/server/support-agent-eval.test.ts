@@ -445,6 +445,35 @@ test('a customer asking for a person is read from their last words, and handing 
       [],
     ),
   ).toThrow(InvalidModelOutput);
+  // A greeting or thanks answered as a courtesy cites nothing and notes no gap; one citing a source or running long is
+  // an answer, not a courtesy.
+  const courtesy = (reply: string, citations: number[] = []) =>
+    parseCustomerReply(
+      JSON.stringify({
+        reply,
+        answerable: false,
+        citations,
+        gap: 'not a gap',
+        courtesy: true,
+        handoff: null,
+      }),
+      [
+        {
+          docId: 'd-1',
+          title: 'Reset',
+          version: 1,
+          scope: 'help',
+          excerpt: 'Click Forgot password.',
+        },
+      ] as never,
+    );
+  expect(courtesy('不客气，有问题随时告诉我们。')).toMatchObject({
+    courtesy: true,
+    gap: null,
+    handoff: null,
+  });
+  expect(courtesy('Glad it helped.', [1]).courtesy).toBeUndefined();
+  expect(courtesy('x'.repeat(301)).courtesy).toBeUndefined();
 });
 
 test('a prepared reply is judged by what it did', () => {
@@ -456,6 +485,19 @@ test('a prepared reply is judged by what it did', () => {
   expect(
     judgeCustomerReply(draft('Steps', ['a']), { kind: 'draft', cites: ['a'] }),
   ).toEqual([]);
+  // Whether it is marked a courtesy is checked only where a case says.
+  expect(
+    judgeCustomerReply(draft('Glad it helped.', []), {
+      kind: 'draft',
+      courtesy: true,
+    }),
+  ).toEqual(['not marked a courtesy']);
+  expect(
+    judgeCustomerReply(
+      { ...draft('Glad it helped.', []), courtesy: true },
+      { kind: 'draft', courtesy: false },
+    ),
+  ).toEqual(['marked a courtesy']);
   expect(
     judgeCustomerReply(draft('Refunds take a week.', ['a']), {
       kind: 'draft',

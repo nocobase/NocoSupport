@@ -2545,6 +2545,82 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   ).toMatchObject({ decided: 30, unchanged: 29 });
 });
 
+test('thanks after a sent reply gets a short courtesy, sent without a source and counting nothing against sending', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  await article(lead, 'help', `重置密码${worlds}`, '点击忘记密码。');
+  await figures(app, ticketId, Array(30).fill('accepted'));
+  await customerAgent(app, lead, await modelOf(lead), 'auto');
+  const service = app.container.resolve(supportAgentsToken);
+  await customerWrites(app, ticketId, '怎么重置密码？');
+  model.script = groundedReply('请点击忘记密码。');
+  await service.drain(later(1));
+
+  await customerWrites(app, ticketId, '好了，谢谢！');
+  model.script = [
+    { text: JSON.stringify({ queries: [] }) },
+    {
+      text: JSON.stringify({
+        reply: '不客气，有其他问题随时在这里告诉我们。',
+        answerable: false,
+        citations: [],
+        gap: '不该记下的缺口',
+        courtesy: true,
+        handoff: null,
+      }),
+    },
+  ];
+  await service.drain(later(2));
+  const replies = (await repliesOf(agent, ticketId)).filter(
+    (entry: Body) => entry.actorType === 'agent',
+  );
+  expect(replies).toHaveLength(2);
+  expect(replies[1].content).toMatch(
+    /^不客气，有其他问题随时在这里告诉我们。/u,
+  );
+  expect((await insightsOf(agent, ticketId)).customerReply).toMatchObject({
+    sent: true,
+    handoff: null,
+  });
+  // No gap is noted for it, and the reply before it still counts as settled.
+  const gaps = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportKnowledgeGaps')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .execute();
+  expect(gaps).toEqual([]);
+  expect(
+    (await send(lead, 'GET', '/supportAgentTrust')).body.data,
+  ).toMatchObject({ decided: 30, unchanged: 30 });
+
+  // A reply not marked a courtesy is an answer: with no source it waits for a person.
+  model.script = [
+    { text: JSON.stringify({ queries: [] }) },
+    {
+      text: JSON.stringify({
+        reply: '谢谢',
+        answerable: false,
+        citations: [],
+        gap: null,
+        courtesy: false,
+        handoff: null,
+      }),
+    },
+  ];
+  await customerWrites(app, ticketId, '收到');
+  await service.drain(later(3));
+  const [latest] = (await runsOf(app, ticketId))
+    .filter((row) => row.capability === 'reply')
+    .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+  expect(JSON.parse(latest!.result).held).toBe('notGrounded');
+});
+
 test('a customer asking for a person after a sent reply counts it as a miss', async ({
   app,
   testApp,

@@ -165,20 +165,26 @@ export const customerReplyEval = defineCaseEval<{
   sources: DraftSource[];
   cases: {
     id: string;
-    conversation: string[];
+    /** What the customer wrote, oldest first; an earlier reply to them is `{ "reply": text }`. */
+    conversation: (string | { reply: string })[];
     expect: CustomerReplyExpectation;
   }[];
 }>({
   file: 'customer-reply.json',
   skill: 'customer-reply',
   async attempt(item, { gateway, model, skill }, { sources }) {
+    const first = item.conversation.find(
+      (entry): entry is string => typeof entry === 'string',
+    );
     const ticket = JSON.stringify({
-      title: item.conversation[0].slice(0, 40),
+      title: (first ?? '').slice(0, 40),
       description: null,
-      conversation: item.conversation.map((text) => ({
-        from: 'customerMessage',
-        text,
-      })),
+      // As a run shows them: the customer's messages and the replies sent, by their entry types.
+      conversation: item.conversation.map((entry) =>
+        typeof entry === 'string'
+          ? { from: 'customerMessage', text: entry }
+          : { from: 'reply', text: entry.reply },
+      ),
     });
     const result = asksForAPerson(ticket)
       ? { text: '', citations: [], handoff: { reason: 'requestedHuman' } }

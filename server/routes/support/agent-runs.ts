@@ -3108,6 +3108,7 @@ export function agentRunRoutes(
         ? {
             text: str(result.text),
             answerable: result.answerable === true,
+            courtesy: result.courtesy === true,
             gap: str(result.gap) || null,
             citations: (result.citations ?? []) as z.infer<typeof Citation>[],
             ...(result.basis &&
@@ -3164,6 +3165,10 @@ export function agentRunRoutes(
         .object({
           text: z.string(),
           answerable: z.boolean(),
+          courtesy: z.boolean().meta({
+            description:
+              'It only answers a greeting, thanks or an acknowledgement, and needs no source.',
+          }),
           gap: z.string().nullable(),
           citations: z.array(Citation),
           basis: z
