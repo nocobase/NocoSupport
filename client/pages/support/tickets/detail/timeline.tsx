@@ -58,7 +58,11 @@ import {
 import { TicketChannelIcon } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
 import { writtenIn } from './reply-language-data.js';
-import { OriginalBlock, TranslationBlock } from './translation.js';
+import {
+  OriginalBlock,
+  TranslateSubmenu,
+  TranslationBlock,
+} from './translation.js';
 import {
   OPENING,
   type Translation,
@@ -129,18 +133,19 @@ export function Timeline({
   } = useTicketTranslationState(ticket.id, entries);
   // Asking for a translation is a colleague's who handles the ticket, as translating a reply is.
   const canTranslate = ticket.can.handle === true;
-  // Nothing is translated until asked: the way to ask is offered under what looks written in another language than
-  // the team's, told in the browser with no model, while translating is on.
-  // What it is offered in is the language it would be translated into: the viewer's, the team's until they choose.
+  // Nothing is translated until asked, while translating is on. Under what looks written in another language than the
+  // viewer reads (their interface's until they choose another), told in the browser with no model, the way to ask is
+  // offered, in that language; under what is in theirs, it waits in the message's More menu.
+  const translatable = (words: string | null | undefined): boolean =>
+    canTranslate && translationMeta?.enabled === true && Boolean(words?.trim());
   const translationOffer = (
     words: string | null | undefined,
   ): string | undefined =>
-    canTranslate &&
-    translationMeta?.enabled === true &&
-    Boolean(words?.trim()) &&
-    !writtenIn(words ?? '', translationMeta.teamLanguage)
-      ? (translationLanguage ?? translationMeta.teamLanguage)
+    translatable(words) && !writtenIn(words ?? '', translationLanguage)
+      ? translationLanguage
       : undefined;
+  const translationInMenu = (words: string | null | undefined): boolean =>
+    translatable(words) && writtenIn(words ?? '', translationLanguage);
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -312,6 +317,9 @@ export function Timeline({
             ? translationOffer(entry.content)
             : undefined
         }
+        translateInMenu={
+          entry.type === 'customerMessage' && translationInMenu(entry.content)
+        }
         onTranslate={
           canTranslate
             ? (language, again) => void translate(entry.id, language, again)
@@ -364,6 +372,14 @@ export function Timeline({
                 name: contactName,
               }}
               files={ticket.descriptionFiles}
+              menuItems={
+                translationInMenu(ticket.description) ? (
+                  <TranslateSubmenu
+                    translated={translated.get(OPENING)}
+                    onChoose={(language) => void translate(OPENING, language)}
+                  />
+                ) : undefined
+              }
               footer={
                 <>
                   {im.refusedFiles.get(OPENING)?.length ? (
@@ -434,6 +450,7 @@ function EntryItem({
   im,
   translation,
   offerTranslation,
+  translateInMenu = false,
   translated,
   onTranslate,
   onEntryEdited,
@@ -449,6 +466,8 @@ function EntryItem({
   readonly translation?: Translation;
   /** The viewer's language, to offer translating the customer's message into, while it is in another language. */
   readonly offerTranslation?: string;
+  /** Whether translating the customer's message, in the viewer's own language, is offered in its More menu. */
+  readonly translateInMenu?: boolean;
   /** Every language the customer's message was translated into, kept for everyone. */
   readonly translated?: readonly string[];
   /** Translates the customer's message, for the first time or again, into the team's language or one chosen, for who may. */
@@ -589,6 +608,14 @@ function EntryItem({
         at={entry.at}
         format={format}
         entryId={entry.id}
+        menuItems={
+          translateInMenu && onTranslate ? (
+            <TranslateSubmenu
+              translated={translated}
+              onChoose={(language) => onTranslate(language)}
+            />
+          ) : undefined
+        }
         speaker={{
           side: 'customer',
           // The contact's own colour whichever way the message came; another customer of the company by their account.
@@ -971,8 +998,10 @@ function MessageMenu({
   onEdit,
   onDelete,
   onCopy,
+  extra,
 }: {
   readonly entryId?: string;
+  readonly extra?: ReactNode;
   readonly onEdit?: () => void;
   readonly onDelete?: () => void;
   /** Copies its words, formatted; none when it is only files. */
@@ -1030,6 +1059,7 @@ function MessageMenu({
               {t('tickets.timeline.copyMessage')}
             </DropdownMenuItem>
           ) : null}
+          {extra}
           {onEdit ? (
             <DropdownMenuItem onClick={onEdit}>
               <PencilIcon />
@@ -1079,6 +1109,7 @@ export function MessageCard({
   status,
   byline,
   footer,
+  menuItems,
 }: {
   readonly icon: ReactNode;
   readonly label: string;
@@ -1121,6 +1152,8 @@ export function MessageCard({
   readonly byline?: ReactNode;
   /** Under it, after its files: as what went wrong with a reply's mail. */
   readonly footer?: ReactNode;
+  /** More in its More menu, after what every message offers: as translating a customer's message. */
+  readonly menuItems?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const textRef = useRef<HTMLDivElement>(null);
@@ -1197,6 +1230,7 @@ export function MessageCard({
           <span className='ml-auto flex h-0 items-center'>
             <MessageMenu
               entryId={entryId}
+              extra={menuItems}
               onEdit={onEdit}
               onDelete={onDelete}
               onCopy={

@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { reasonOf } from '../../errors.js';
+import { useViewerLanguage } from '../../languages.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
@@ -64,8 +65,8 @@ function writeLanguage(userId: string | undefined, language: string): void {
 /**
  * The ticket's translations, and asking for one (`POST …/translations/:sourceKey`): nothing is translated until a
  * colleague asks, for the first time or again. Each piece is kept in every language anyone asked for, for everyone;
- * each viewer reads the one in their language (the team's until they choose another, which their browser remembers),
- * else the team's. Choosing a language a piece is already in shows it with no model call; only Translate again asks the
+ * each viewer reads the one in their language (their interface's until they choose another, which their browser
+ * remembers). Choosing a language a piece is already in shows it with no model call; only Translate again asks the
  * model once more.
  */
 export function useTicketTranslationState(
@@ -78,8 +79,8 @@ export function useTicketTranslationState(
   readonly translated: ReadonlyMap<string, readonly string[]>;
   /** Null until the first read. */
   readonly meta: TranslationMeta | null;
-  /** The language this viewer reads translations in: the one they chose, else the team's. Null until the first read. */
-  readonly language: string | null;
+  /** The language this viewer reads translations in: the one they chose, else their interface's. */
+  readonly language: string;
   /**
    * Shows the piece in `language` (else this viewer's), and chooses it for what they read from now on: as kept when it
    * already is, else translated. `again` asks the model once more even so; the earlier translation shows meanwhile.
@@ -132,7 +133,10 @@ export function useTicketTranslationState(
     return () => controller.abort();
   }, [api, ticketId, revision, state.reads]);
 
-  const language = state.meta ? (chosen ?? state.meta.teamLanguage) : null;
+  // Their interface's language until they choose another, not the agents' working language: each colleague may read
+  // in their own.
+  const viewer = useViewerLanguage();
+  const language = chosen ?? viewer;
   const { items, translated } = useMemo(() => {
     const items = new Map<string, Translation>();
     const translated = new Map<string, string[]>();
@@ -142,16 +146,11 @@ export function useTicketTranslationState(
           ...(translated.get(item.sourceKey) ?? []),
           item.targetLanguage,
         ]);
-      // The viewer's language first, else the team's.
-      const current = items.get(item.sourceKey);
-      if (
-        item.targetLanguage === language ||
-        (!current && item.targetLanguage === state.meta?.teamLanguage)
-      )
-        items.set(item.sourceKey, item);
+      // In the viewer's language only: another is a choice away in the menu, marked as translated.
+      if (item.targetLanguage === language) items.set(item.sourceKey, item);
     }
     return { items, translated };
-  }, [state.all, state.meta, language]);
+  }, [state.all, language]);
 
   const pending = [...state.all.values()].some(
     (item) => item.state === 'pending',
@@ -168,7 +167,6 @@ export function useTicketTranslationState(
   const translate = useCallback(
     async (sourceKey: string, choice?: string, again = false) => {
       const target = choice ?? language;
-      if (!target) return;
       if (choice && choice !== chosen) {
         setChosen(choice);
         writeLanguage(userId, choice);

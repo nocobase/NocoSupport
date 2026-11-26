@@ -1335,11 +1335,12 @@ const zhCN: AppResource = {
     backgroundPlaceholder:
       '例如：我们提供 NocoBase，支持 1.x 和 2.x 版本，14 天内可退款。',
     backgroundCount: '{{count}} / {{max}}',
-    workingLanguage: '团队工作语言',
-    workingLanguageHint: 'Agent 写给团队的内容和客户消息的译文都用这种语言。',
+    workingLanguage: 'Agent 工作语言',
+    workingLanguageHint:
+      'Agent 写给团队的内容（摘要、下一步、分诊理由、调查结论、转交说明等）都用这种语言。客户消息的译文默认用每位客服自己的界面语言。',
     translate: '多语言翻译',
     translateHint:
-      '客服在客户的外语消息下点翻译，译成团队工作语言，不点不翻译；客服回复可一键译成客户语言。翻译时同时识别客户用的语言，起草回复跟着用它。新工单的自动确认先在本地判断客户语言，判断不出时才调用一次模型。',
+      '客服点翻译才翻译客户消息，默认译成自己的界面语言，也可以换别的语言；客服回复可一键译成客户语言。翻译时同时识别客户用的语言，起草回复跟着用它。新工单的自动确认先在本地判断客户语言，判断不出时才调用一次模型。',
     investigation: '调查工单',
     investigationHint:
       '查同公司近 7 天的工单、同类工单、知识库和关联的任务；是缺陷时，还查已授权仓库的 issue、版本改动和代码。结论、下一步和不该做的事写成一条内部备注。',
@@ -3750,6 +3751,7 @@ const zhCN: AppResource = {
       hide: '收起译文',
       show: '显示译文',
       translateInto: '翻译成{{language}}',
+      translate: '翻译',
       translateTitle: '把标题翻译成{{language}}',
       otherLanguage: '选择翻译语言',
       menuLabel: '翻译成',

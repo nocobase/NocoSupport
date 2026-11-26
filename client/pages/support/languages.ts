@@ -17,6 +17,20 @@ export const TEAM_LANGUAGES = [
 ] as const;
 
 /**
+ * The language the viewer reads the application in, as one of the team languages: what a customer's words are translated
+ * into for them by default, and what they write a reply in. English when their interface is in none of them.
+ */
+export function useViewerLanguage(): string {
+  const { locale } = useLocale();
+  const primary = locale.split('-')[0]?.toLowerCase();
+  return (
+    TEAM_LANGUAGES.find((tag) => tag === locale) ??
+    TEAM_LANGUAGES.find((tag) => tag.split('-')[0] === primary) ??
+    'en-US'
+  );
+}
+
+/**
  * A language's name in the reader's own language, as the browser knows it, without its region: `en-US` reads 英语 or
  * English, and Chinese by its script, 简体中文 or 繁體中文 (Simplified or Traditional Chinese), named by the application rather than the browser. The tag itself where the
  * browser has no name for it.

@@ -1425,12 +1425,12 @@ const enUS = {
     backgroundPlaceholder:
       'For example: We make NocoBase. Supported versions are 1.x and 2.x. Refunds within 14 days.',
     backgroundCount: '{{count}} / {{max}}',
-    workingLanguage: 'Team working language',
+    workingLanguage: 'Agent working language',
     workingLanguageHint:
-      'What the agent writes for the team and its translations of customers’ messages are in this language.',
+      'What the agent writes for the team (summaries, next steps, triage reasons, investigations, handover notes) is in this language. Customers’ messages are translated into each colleague’s own interface language by default.',
     translate: 'Translation',
     translateHint:
-      'A colleague clicks Translate under a customer’s message in another language to have it in the team’s working language; nothing is translated otherwise. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
+      'A customer’s message is translated only when a colleague asks, into their own interface language by default or another they choose. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
@@ -3970,6 +3970,7 @@ const enUS = {
       hide: 'Hide translation',
       show: 'Show translation',
       translateInto: 'Translate into {{language}}',
+      translate: 'Translate',
       translateTitle: 'Translate the title into {{language}}',
       otherLanguage: 'Choose a language to translate into',
       menuLabel: 'Translate into',

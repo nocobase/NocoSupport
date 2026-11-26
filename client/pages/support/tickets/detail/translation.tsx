@@ -10,6 +10,9 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
@@ -21,7 +24,7 @@ import { TEAM_LANGUAGES, useLanguageName } from '../../languages.js';
 import type { Translation } from './translation-data.js';
 
 /**
- * Under what a customer wrote: its translation into the team's language, marked as one and from which language, which
+ * Under what a customer wrote: its translation into the viewer's language, marked as one and from which language, which
  * the reader can fold away, or have translated again; the original above it stays as it was. Nothing is translated
  * until asked, so before that, under words in another language, the way to ask. Nothing when it needed none.
  */
@@ -233,6 +236,46 @@ function OtherLanguages({
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * Translate in a message's More menu, for what is already in the viewer's own language and so is not offered under it:
+ * the twelve team languages, those it was translated into marked.
+ */
+export function TranslateSubmenu({
+  translated = [],
+  onChoose,
+}: {
+  readonly translated?: readonly string[];
+  readonly onChoose: (language: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <LanguagesIcon />
+        {t('tickets.translation.translate')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className='w-auto min-w-36'>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {t('tickets.translation.menuLabel')}
+          </DropdownMenuLabel>
+          {TEAM_LANGUAGES.map((language) => (
+            <DropdownMenuItem key={language} onClick={() => onChoose(language)}>
+              {languageName(language)}
+              {translated.includes(language) ? (
+                <span className='ml-auto pl-4 text-xs text-muted-foreground'>
+                  {t('tickets.translation.translated')}
+                </span>
+              ) : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 

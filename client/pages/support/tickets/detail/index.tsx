@@ -772,9 +772,8 @@ function TicketPageContent({
         ) : ticket &&
           ticket.can.handle === true &&
           titleTranslations.meta?.enabled === true &&
-          titleTranslations.language &&
           ticket.title.trim() &&
-          !writtenIn(ticket.title, titleTranslations.meta.teamLanguage) ? (
+          !writtenIn(ticket.title, titleTranslations.language) ? (
           // Nothing is translated until asked, the title no more than a message: the way to ask, under it.
           <Button
             type='button'

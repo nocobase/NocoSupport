@@ -33,6 +33,15 @@ import {
 // ticket page.
 
 // A browser's editing does not run in jsdom: the composer is typed into a stand-in for the rich text area.
+// The page is read in English here, but its colleague writes and reads Simplified Chinese, as most tests assume: what
+// is translated, and what a reply is written in, follow the viewer's language. A test that needs another sets it.
+const viewer = vi.hoisted(() => ({ language: 'zh-CN' }));
+vi.mock('../../client/pages/support/languages.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../client/pages/support/languages.js')
+  >()),
+  useViewerLanguage: () => viewer.language,
+}));
 vi.mock('#components/rich-text-editor', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   RichTextEditor: (await import('../helpers/rich-text-stand-in.js'))
@@ -1283,6 +1292,82 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers translating a message in the viewer’s own language from its More menu, and follows the viewer’s interface language', async () => {
+    const asked = vi.fn((_path: string, _language?: string) => ({
+      data: { state: 'pending' },
+    }));
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'zh-CN',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' &&
+      call.path.startsWith('tickets/t-1/translations/')
+        ? asked(call.path, call.query?.language as string | undefined)
+        : answer?.(call),
+    );
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-8',
+          ticketId: 't-1',
+          at: '2026-10-29T09:30:00.000Z',
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: 'p-1',
+          actor: { id: 'p-1', name: 'Li Lei' },
+          content: '页面还是打不开。',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    // Read in English, the Chinese message is offered in English under it.
+    viewer.language = 'en-US';
+    const { unmount } = await render('/tickets/all/t-1');
+    let message = (await screen.findByText('页面还是打不开。')).closest(
+      'article',
+    )!;
+    expect(
+      await within(message).findByRole('button', {
+        name: 'Translate into English',
+      }),
+    ).toBeInTheDocument();
+    unmount();
+    // Read in Chinese, nothing is offered under it; Translate waits in its More menu.
+    viewer.language = 'zh-CN';
+    await render('/tickets/all/t-1');
+    message = (await screen.findByText('页面还是打不开。')).closest('article')!;
+    expect(
+      within(message).queryByRole('button', { name: /^Translate into/ }),
+    ).toBeNull();
+    await userEvent.click(
+      within(message).getByRole('button', { name: enUS.tickets.timeline.more }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'English' }),
+    );
+    expect(asked).toHaveBeenLastCalledWith(
+      'tickets/t-1/translations/e-8',
+      'en-US',
+    );
+    localStorage.clear();
+  });
+
   it('translates a customer message only when asked, offering it under words in another language than the team’s', async () => {
     let asked: string | null = null;
     translationsAnswer = () => ({
@@ -1347,10 +1432,11 @@ describe('ticket page', () => {
     await within(english).findByRole('button', {
       name: /^Translate into .*Chinese/,
     });
-    // Written in the team's language: nothing to ask for.
+    // Written in the viewer's own language: nothing offered under it, Translate waits in its More menu.
     expect(
       within(chinese).queryByRole('button', { name: /^Translate into/ }),
     ).toBeNull();
+
     // Another language than the team's, chosen from the menu beside it.
     await userEvent.click(
       within(english).getByRole('button', {

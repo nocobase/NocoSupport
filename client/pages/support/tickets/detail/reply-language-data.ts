@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useListData } from '#hooks/use-list-data';
 
 import { reasonOf } from '../../errors.js';
-import { TEAM_LANGUAGES } from '../../languages.js';
+import { TEAM_LANGUAGES, useViewerLanguage } from '../../languages.js';
 
 /** `GET /tickets/:ticketId/translations`'s `meta`: whether translating is on, and the two languages. */
 interface LanguageMeta {
@@ -118,7 +118,8 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
   const [chosen, setChosen] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   const info = meta.data?.meta;
-  const team = info?.teamLanguage ?? '';
+  // Who writes the reply writes in the language they read the application in, not the agents' working language.
+  const team = useViewerLanguage();
   const customer = chosen ?? info?.customerLanguage ?? null;
   const languages: string[] = [...TEAM_LANGUAGES];
   if (customer && !languages.some((tag) => sameLanguage(tag, customer)))
