@@ -851,7 +851,7 @@ function TicketPageContent({
                   {/* With a mouse, shown while the header is pointed at, as the pencil is; always on a touch screen. */}
                   <span
                     className={cn(
-                      'flex text-sm transition-opacity [&_button]:size-6 [&_svg]:size-3.5',
+                      'flex text-sm transition-opacity [&_button]:size-6 [&_svg]:size-3.5!',
                       'pointer-fine:opacity-0 pointer-fine:[header:hover_&]:opacity-100 pointer-fine:focus-within:opacity-100',
                       'pointer-fine:has-[[data-popup-open]]:opacity-100 pointer-fine:has-[[role=status]]:opacity-100',
                     )}
