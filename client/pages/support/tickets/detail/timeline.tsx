@@ -57,7 +57,6 @@ import {
 } from '../types.js';
 import { TicketChannelIcon } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
-import { writtenIn } from './reply-language-data.js';
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import {
   OriginalBlock,
@@ -129,22 +128,14 @@ export function Timeline({
     items: translations,
     translated,
     meta: translationMeta,
-    language: translationLanguage,
     translate,
   } = useTicketTranslationState(ticket.id, entries);
   // Asking for a translation is a colleague's who handles the ticket, as translating a reply is.
   const canTranslate = ticket.can.handle === true;
   // Nothing is translated until asked, while translating is on. The way to ask stands beside the message's More button
-  // while nothing is translated: Translate into the viewer's language (their interface's until they choose another)
-  // where it looks written in another, told in the browser with no model, else Translate opening the languages.
+  // while nothing is translated, opening the languages to choose from.
   const translatable = (words: string | null | undefined): boolean =>
     canTranslate && translationMeta?.enabled === true && Boolean(words?.trim());
-  const translationOffer = (
-    words: string | null | undefined,
-  ): string | undefined =>
-    translatable(words) && !writtenIn(words ?? '', translationLanguage)
-      ? translationLanguage
-      : undefined;
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -311,11 +302,6 @@ export function Timeline({
         im={im}
         translation={translations.get(entry.id)}
         translated={translated.get(entry.id)}
-        offerTranslation={
-          entry.type === 'customerMessage'
-            ? translationOffer(entry.content)
-            : undefined
-        }
         translatable={
           entry.type === 'customerMessage' && translatable(entry.content)
         }
@@ -375,7 +361,6 @@ export function Timeline({
                 translatable(ticket.description) &&
                 !translations.get(OPENING) ? (
                   <TranslateControl
-                    offer={translationOffer(ticket.description)}
                     translated={translated.get(OPENING)}
                     onTranslate={(language) =>
                       void translate(OPENING, language)
@@ -451,7 +436,6 @@ function EntryItem({
   format,
   im,
   translation,
-  offerTranslation,
   translatable = false,
   translated,
   onTranslate,
@@ -466,8 +450,6 @@ function EntryItem({
   readonly im: ImThreadFacts;
   /** A customer's message in another language than the team's, translated. */
   readonly translation?: Translation;
-  /** The viewer's language, to offer translating the customer's message into, while it is in another language. */
-  readonly offerTranslation?: string;
   /** Whether translating the customer's message is offered beside its More button, while none is in view. */
   readonly translatable?: boolean;
   /** Every language the customer's message was translated into, kept for everyone. */
@@ -620,7 +602,6 @@ function EntryItem({
         actions={
           translatable && onTranslate && !translation ? (
             <TranslateControl
-              offer={offerTranslation}
               translated={translated}
               onTranslate={(language) => onTranslate(language)}
             />

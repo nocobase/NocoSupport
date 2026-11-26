@@ -69,7 +69,7 @@ export function useAgentWordsTranslation(text: string): {
   return {
     control:
       enabled && !translation ? (
-        <TranslateControl offer={offer} onTranslate={translate} />
+        <TranslateControl onTranslate={translate} />
       ) : null,
     block: translation ? (
       <TranslationBlock translation={translation} onTranslate={translate} />

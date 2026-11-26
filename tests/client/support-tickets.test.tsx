@@ -1396,7 +1396,7 @@ describe('ticket page', () => {
     let message = (await screen.findByText('页面还是打不开。')).closest(
       'article',
     )!;
-    // Read in English, the Chinese message offers English first among the languages, in heavier type.
+    // Read in English, the Chinese message offers the languages, English among them.
     await userEvent.click(
       await within(message).findByRole('button', {
         name: enUS.tickets.translation.translate,
@@ -1404,7 +1404,7 @@ describe('ticket page', () => {
     );
     expect(
       await screen.findByRole('menuitem', { name: 'English' }),
-    ).toHaveClass('font-medium');
+    ).toBeInTheDocument();
     unmount();
     // Read in Chinese, no language is offered by itself: Translate, beside its More button, opens the languages.
     viewer.language = 'zh-CN';

@@ -64,11 +64,7 @@ export function TranslationBlock({
             language: languageName(offer),
           })}
         </Button>
-        <OtherLanguages
-          current={offer}
-          translated={translated}
-          onChoose={onTranslate}
-        />
+        <OtherLanguages translated={translated} onChoose={onTranslate} />
       </div>
     ) : null;
   // What it was translated into, and so what translating it again keeps to.
@@ -147,11 +143,7 @@ export function TranslationBlock({
               {t('tickets.translation.retry')}
             </Button>
             {target ? (
-              <OtherLanguages
-                current={target}
-                translated={translated}
-                onChoose={onTranslate}
-              />
+              <OtherLanguages translated={translated} onChoose={onTranslate} />
             ) : null}
           </>
         ) : null}
@@ -180,18 +172,15 @@ export function TranslationBlock({
 
 /**
  * The languages a piece can be translated into, in a menu behind a quiet chevron beside the way to translate it: the
- * twelve a team can work in, the one it is or would be in among them, set in heavier type.
+ * twelve a team can work in.
  */
 function OtherLanguages({
-  current,
   translated,
   onChoose,
   iconOnly = false,
 }: {
   /** The translate icon before the chevron as its trigger, beside a message's More button, where no language is offered by itself. */
   readonly iconOnly?: boolean;
-  /** The language it is shown in, or offered in; none when nothing is offered. */
-  readonly current?: string;
   /** Marked as ready to read, with no model call. */
   readonly translated: readonly string[];
   readonly onChoose: (language: string) => void;
@@ -231,11 +220,7 @@ function OtherLanguages({
             {t('tickets.translation.menuLabel')}
           </DropdownMenuLabel>
           {TEAM_LANGUAGES.map((language) => (
-            <DropdownMenuItem
-              key={language}
-              className={language === current ? 'font-medium' : undefined}
-              onClick={() => onChoose(language)}
-            >
+            <DropdownMenuItem key={language} onClick={() => onChoose(language)}>
               {languageName(language)}
               {translated.includes(language) ? (
                 // Said in words: a check mark reads as the language chosen.
@@ -253,25 +238,17 @@ function OtherLanguages({
 
 /**
  * The way to have a message translated, beside its More button while it has no translation in view: the translate icon
- * with a chevron, as quiet as the More button, opening the languages to choose from; the viewer's own stands out where
- * the message is in another (`offer`).
+ * with a chevron, as quiet as the More button, opening the languages to choose from.
  */
 export function TranslateControl({
-  offer,
   translated = [],
   onTranslate,
 }: {
-  readonly offer?: string;
   readonly translated?: readonly string[];
   readonly onTranslate: (language?: string) => void;
 }): ReactElement {
   return (
-    <OtherLanguages
-      iconOnly
-      current={offer}
-      translated={translated}
-      onChoose={onTranslate}
-    />
+    <OtherLanguages iconOnly translated={translated} onChoose={onTranslate} />
   );
 }
 
