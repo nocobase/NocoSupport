@@ -737,6 +737,30 @@ label:has(> .sr-only:focus-visible),
     transparent
   );
 }
+/* Every scroller that scrolls down keeps its scrollbar's room whether or not it overflows: the bar is drawn only
+   while scrolling, but its room, taken only once content overflowed, narrowed everything inside the moment something
+   unfolded. Menus and lists in popups are left out, their padding kept even on both sides. In the base layer, so a
+   page's own `[scrollbar-gutter:…]` (both edges, say) still wins. */
+@layer base {
+  :is(
+    [class*='overflow-y-auto'],
+    [class*='overflow-auto'],
+    [class*='overflow-y-scroll']
+  ):not(
+    [role='menu'],
+    [role='listbox'],
+    [data-slot*='menu'],
+    [data-slot*='select'],
+    [data-slot*='command']
+  ) {
+    scrollbar-gutter: stable;
+  }
+  /* Except a page's scrolling area (the shell's, a layer's over a page) holding a page whose column stands against its
+     right edge (`app-edge`): the room would part that column from the edge. */
+  [class*='overflow-y-auto']:has(.app-edge) {
+    scrollbar-gutter: auto;
+  }
+}
 /* On a phone no bar at all: the screen is narrow, and a finger scrolls without one. */
 @media (width < 48rem) {
   ::-webkit-scrollbar {

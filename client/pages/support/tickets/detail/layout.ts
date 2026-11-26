@@ -4,8 +4,9 @@ import { cn } from 'cn';
 // the header's h-16 in spacing units as a density preset scales it (the negative margins undo the page's padding), and
 // each column scrolls apart. The side column is white from the top of the page to
 // its bottom, against its right edge, as a company's page has it.
+// `app-edge`: its side column stands against the page's right edge, which so keeps no scrollbar room (styles.css).
 export const FIXED_PAGE =
-  'lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
+  'app-edge lg:-my-8 lg:h-[calc(100svh-var(--spacing)*16)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
 export const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // The same columns as the body of a drawer that shows the page (`RouteDrawer` `asPage`): as tall as the body, whose
 // padding is the page's, rather than the screen less the header. The record's title (`conversation-head`) has the room

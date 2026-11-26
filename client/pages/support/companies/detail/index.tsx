@@ -93,7 +93,8 @@ export function CompanyDrawerPage(): ReactElement {
 const ASIDE = {
   // Padded as a ticket's side column is, so every side column reads alike; the rule between its cards reaches past
   // that padding (`--side-gutter`, styles.css), and in a drawer to its right edge, past the body's `px-6`.
-  page: 'lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-4 lg:[--side-gutter:calc(var(--spacing)*4)]',
+  // `app-edge`: against the page's right edge, which keeps no scrollbar room (styles.css).
+  page: 'app-edge lg:-my-8 lg:-mr-8 lg:min-h-[calc(100svh-4rem)] lg:border-l lg:bg-card lg:p-4 lg:[--side-gutter:calc(var(--spacing)*4)]',
   drawer:
     'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-4 lg:pl-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[--side-gutter-end:calc(var(--spacing)*6)]',
 } as const;
