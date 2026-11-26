@@ -139,10 +139,10 @@ export function TranslationBlock({
               size='icon-xs'
               aria-label={t('tickets.translation.retry')}
               title={t('tickets.translation.retry')}
-              className='size-5 text-muted-foreground hover:text-foreground'
+              className='size-4 text-muted-foreground hover:text-foreground'
               onClick={() => onTranslate(target, true)}
             >
-              <RotateCwIcon className='size-3.5' />
+              <RotateCwIcon className='size-3' />
             </Button>
             {target && !languagesAbove ? (
               <OtherLanguages translated={translated} onChoose={onTranslate} />
