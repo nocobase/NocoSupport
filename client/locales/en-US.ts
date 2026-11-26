@@ -1426,8 +1426,7 @@ const enUS = {
       'For example: We make NocoBase. Supported versions are 1.x and 2.x. Refunds within 14 days.',
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Agent working language',
-    workingLanguageHint:
-      'What the agent writes for the team (summaries, next steps, triage reasons, investigations, handover notes) is in this language. Customers’ messages are translated into each colleague’s own interface language by default.',
+    workingLanguageHint: 'What the agent writes is in this language.',
     translate: 'Translation',
     translateHint:
       'A customer’s message is translated only when a colleague asks, into their own interface language by default or another they choose. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',

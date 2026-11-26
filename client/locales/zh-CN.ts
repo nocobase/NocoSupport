@@ -1336,8 +1336,7 @@ const zhCN: AppResource = {
       '例如：我们提供 NocoBase，支持 1.x 和 2.x 版本，14 天内可退款。',
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Agent 工作语言',
-    workingLanguageHint:
-      'Agent 写给团队的内容（摘要、下一步、分诊理由、调查结论、转交说明等）都用这种语言。客户消息的译文默认用每位客服自己的界面语言。',
+    workingLanguageHint: 'Agent 输出的内容用这种语言。',
     translate: '多语言翻译',
     translateHint:
       '客服点翻译才翻译客户消息，默认译成自己的界面语言，也可以换别的语言；客服回复可一键译成客户语言。翻译时同时识别客户用的语言，起草回复跟着用它。新工单的自动确认先在本地判断客户语言，判断不出时才调用一次模型。',
