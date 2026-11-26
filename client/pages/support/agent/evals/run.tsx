@@ -48,7 +48,7 @@ interface ModelService {
 }
 
 /**
- * Route `/agent-evals/run`: start evaluations on this page. The sets, a model from the model services and the attempts
+ * Route `/settings/agent-evals/run`: start evaluations on this page. The sets, a model from the model services and the attempts
  * per case, with the calls to the real model that makes said in the dialog itself, where a second dialog asked to
  * confirm them; they run in the background (`POST /supportEvalJobs`). Only for whoever has the Agent settings' `evaluate`, which the server checks again.
  */

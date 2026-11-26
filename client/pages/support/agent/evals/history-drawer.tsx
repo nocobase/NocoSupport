@@ -8,8 +8,8 @@ import { SETTINGS_IN_DRAWER } from '../../channel-settings-drawer.js';
 import { EvalSetHistoryView } from './history.js';
 
 /**
- * Route `/agent-evals/history/:evalSet`: every evaluation of a set in a drawer over the Evaluations page, opened from
- * the foot of the set's card, as the history's page (`/agent-evals/sets/:evalSet/history`) shows it, with a way to
+ * Route `/settings/agent-evals/history/:evalSet`: every evaluation of a set in a drawer over the Evaluations page, opened from
+ * the foot of the set's card, as the history's page (`/settings/agent-evals/sets/:evalSet/history`) shows it, with a way to
  * open that page in full. One of its evaluations opens in a drawer over this one.
  */
 export default function EvalSetHistoryDrawer(): ReactElement {
@@ -19,7 +19,7 @@ export default function EvalSetHistoryDrawer(): ReactElement {
     <RouteDrawer
       className='sm:max-w-5xl'
       title={t('agentEvals.history.title', { skill: evalSet })}
-      pageTo={`/agent-evals/sets/${encodeURIComponent(evalSet)}/history`}
+      pageTo={`/settings/agent-evals/sets/${encodeURIComponent(evalSet)}/history`}
       asPage
     >
       <EvalSetHistoryView

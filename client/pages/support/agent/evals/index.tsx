@@ -64,7 +64,7 @@ import {
   type EvalSetInfo,
 } from './types.js';
 
-/** What the run dialog (`/agent-evals/run`) is given by the page behind it. */
+/** What the run dialog (`/settings/agent-evals/run`) is given by the page behind it. */
 export interface EvalsOutletContext {
   readonly sets: readonly EvalSetInfo[];
   readonly jobs: readonly EvalJob[];
@@ -77,7 +77,7 @@ export interface EvalsOutletContext {
 }
 
 /**
- * Route `/agent-evals`: how evaluations work, every eval set with what it checks and its results, set by set, and the
+ * Route `/settings/agent-evals`: how evaluations work, every eval set with what it checks and its results, set by set, and the
  * evaluations started here that are under way. Whoever has the Agent settings' `evaluate` may start one (`run`) and
  * cancel one; they run in the background through the same path as the eval commands (ai/evals/README.md).
  */

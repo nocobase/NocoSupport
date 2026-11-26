@@ -465,7 +465,7 @@ function Form({
                   <Button
                     variant='outline'
                     nativeButton={false}
-                    render={<Link to='/models' />}
+                    render={<Link to='/settings/models' />}
                   >
                     <Settings2Icon data-icon='inline-start' />
                     {t('agentSettings.manageModels')}

@@ -21,7 +21,7 @@ import type { EvalRunSummary } from './types.js';
 const PAGE_SIZES = [20, 50, 100] as const;
 
 /**
- * Route `/agent-evals/sets/:evalSet/history`: every evaluation of one eval set, covering the list, a page at a time.
+ * Route `/settings/agent-evals/sets/:evalSet/history`: every evaluation of one eval set, covering the list, a page at a time.
  * The set's card keeps to its latest few (`GET /supportEvalRuns`); the rest are read here
  * (`GET /supportEvalSets/:evalSet/runs`), so the Evaluations page reads the same however many there are.
  */

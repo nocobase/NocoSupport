@@ -695,7 +695,7 @@ const zhCN: AppResource = {
     noAdvice: '还没有人生成补充建议。',
     refusals: {
       AGENT_OFF: 'Agent 未开启，无法生成建议。',
-      AGENT_MODEL_REQUIRED: '请先在 Agent 设置里选择模型。',
+      AGENT_MODEL_REQUIRED: '请先在 Agent 页选择模型。',
       KNOWLEDGE_GAP_RESOLVED: '这个问题已经补充过了。',
       failed: '没能生成建议，请重试。',
     },
@@ -1113,8 +1113,8 @@ const zhCN: AppResource = {
     instruction: '收到的指令',
     skillVersion: '技能 {{skill}}，版本 {{version}}',
     skillOnly: '技能 {{skill}}',
-    backgroundIncluded: '带上了 Agent 设置里的业务背景',
-    backgroundNone: 'Agent 设置里没有填写业务背景',
+    backgroundIncluded: '带上了 Agent 页填写的业务背景',
+    backgroundNone: 'Agent 页没有填写业务背景',
     earlierRefs_one: '显示更早的 {{count}} 条',
     earlierRefs_other: '显示更早的 {{count}} 条',
     readEntries_one: '读了 {{count}} 条时间线记录',
@@ -1211,7 +1211,7 @@ const zhCN: AppResource = {
     },
   },
   agentSettings: {
-    title: 'Agent 设置',
+    title: 'Agent',
     description: '设置 Agent 使用的模型、工作语言，以及它能做哪些事。',
     // Each part of the page, as a card.
     sections: {
@@ -1351,7 +1351,7 @@ const zhCN: AppResource = {
     groupingHint:
       '寻找最近 30 天内报同一问题的其他工单；确定的直接归为一组，不确定的列为“可能相关”。',
     save: '保存',
-    saved: 'Agent 设置已保存',
+    saved: '设置已保存',
     changed: '有人刚改过这些设置，请刷新后再试。',
   },
   agentEvals: {
@@ -1388,7 +1388,7 @@ const zhCN: AppResource = {
     gate: '{{passAll}} 的用例每轮都通过；门槛是 {{minPass}}%。',
     noModel: '未选择',
     unverifiedNoModel:
-      '未验证：Agent 设置和 --model 都没有选择模型，所有用例都没有执行，没有分数。',
+      '未验证：Agent 页和 --model 都没有选择模型，所有用例都没有执行，没有分数。',
     unverified:
       '未验证：模型不可用（配置、密钥或额度），因此没有分数。没有执行的轮次已标出。',
     cases: '用例',
@@ -1900,7 +1900,7 @@ const zhCN: AppResource = {
       skipped: '已跳过',
     },
     failure: {
-      config: '模型不可用，请检查 Agent 设置和模型服务。',
+      config: '模型不可用，请检查 Agent 页选择的模型和模型服务。',
       auth: '模型服务拒绝了密钥。',
       quota: '模型服务的额度用完了。',
       rateLimit: '请求太频繁，被模型服务限制了。',
@@ -1928,7 +1928,7 @@ const zhCN: AppResource = {
       '把这份内容翻译成其他 11 种语言，替换它们现在的内容；保存后生效。',
     translated: '已按{{language}}翻译其他语言，保存后生效。',
     partlyTranslated: '以下语言没有翻译成功，保留原来的内容：{{languages}}',
-    unavailable: '需要先在 Agent 设置里开启 Agent 并选择模型，才能翻译。',
+    unavailable: '需要先在 Agent 页开启 Agent 并选择模型，才能翻译。',
     failed: '翻译失败，请稍后再试。',
     separator: '、',
   },
@@ -2686,12 +2686,11 @@ const zhCN: AppResource = {
     teamsGroups: 'Teams',
     integrations: '集成',
     agent: 'Agent',
-    agentTeam: 'Agent 管理',
-    agentSettings: 'Agent 设置',
+    agentSettings: 'Agent',
     insights: '洞察',
     agentEvals: '评测',
     skills: '技能',
-    knowledgeSection: '知识',
+    knowledgeSection: 'Agent 与知识',
     knowledge: '知识库',
     knowledgeGaps: '知识缺口',
     knowledgeSources: '外部文档',
@@ -2741,6 +2740,8 @@ const zhCN: AppResource = {
         '连接 GitHub、Linear、Jira 等工具，在任务里新建或跟进其中的事项。',
       agent: 'Agent 在工单上做哪些事、使用哪个模型、可以做什么。',
       models: 'Agent 调用的 AI 模型服务及其密钥。',
+      agentEvals:
+        '用评测集在真实模型上检查各项能力的技能，以及每次评测的结果。',
       demoData: '导入一套演示数据来试用应用，用完再清除。',
     },
   },
@@ -3723,7 +3724,7 @@ const zhCN: AppResource = {
       translated: '发送前请检查',
       restore: '恢复原文',
       failed: '没能翻译这条回复，请稍后再试',
-      off: '翻译没有开启，请在 Agent 设置里开启',
+      off: '翻译没有开启，请在 Agent 页开启',
       unsentTitle: '回复还没有翻译成{{language}}',
       unsentDescription:
         '客户使用{{language}}，这条回复还是原来的语言。可以先翻译，检查后再发送；如果已经用{{language}}写好，直接发送即可。',

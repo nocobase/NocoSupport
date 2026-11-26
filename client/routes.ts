@@ -6,8 +6,6 @@ import {
   CircleHelp,
   ClipboardList,
   Contact,
-  Cpu,
-  Gauge,
   DatabaseZap,
   Globe,
   KeyRound,
@@ -16,7 +14,6 @@ import {
   MessageCircle,
   MessagesSquare,
   Paperclip,
-  ScrollText,
   Shuffle,
   Github,
   Slack,
@@ -30,13 +27,8 @@ import {
   Waypoints,
   Workflow,
 } from 'lucide-react';
-import {
-  modelsRoute,
-  skillsRoute,
-  usageRoute,
-} from '@nocobase/app-plugin-agents/client/routes';
+import { skillsRoute } from '@nocobase/app-plugin-agents/client/routes';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
-import { inSettingsColumn } from './pages/support/agent/plugin-page.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
   defineAppRoutes,
@@ -864,11 +856,62 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // The knowledge the team answers from, a sidebar section of its own below Service: the knowledge base, the gaps the
-    // agents found in it, and the external documents it reads. Moved out of the agents' section at the user's request.
+    // Agents and knowledge, a sidebar section below Service: Agent settings, the one agents' page kept in the sidebar
+    // (their other pages are in System settings › AI), then the knowledge the team and the agents answer from (the
+    // knowledge base, the gaps the agents found in it, the external documents it reads).
     name: 'knowledgeSection',
     navigation: { title: 'navigation.knowledgeSection' },
     children: [
+      {
+        // Whether the agents are on, with which model and how far they may go (.agents/rules/agent-runs.md).
+        // Administration, but kept in the sidebar at the user's request, since a supervisor reads what each capability did
+        // there every day: first in Agents and knowledge, ahead of the knowledge the agents answer from. Its Models, Skills,
+        // Evaluations and Usage are in System settings › AI. It was Settings → AI → Agent, whose address redirects here
+        // (`supportAgentLegacy`).
+        name: 'supportAgent',
+        path: '/agent-settings',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.agentSettings', icon: Bot },
+        componentLoader: () => import('./pages/support/agent/index.js'),
+        children: [
+          {
+            // One capability's figures taken apart, covering the settings: what it found or set, what people took
+            // back or answered, and its runs. Opened from the acceptance row of its capability's card; read as the settings are,
+            // which its endpoints check.
+            name: 'agentResults',
+            path: 'results/:capability',
+            authz: 'skip',
+            breadcrumb: { title: 'agentResults.title' },
+            componentLoader: () => import('./pages/support/agent/results.js'),
+            children: [
+              {
+                // How one of the listed runs went, in a drawer over the page, opened from when it started: the
+                // ticket's own process drawer, which reads the run by its ticket.
+                name: 'agentResultsRun',
+                path: 'tickets/:ticketId/runs/:runId',
+                authz: 'skip',
+                componentLoader: () =>
+                  import('./pages/support/tickets/detail/agent-process.js'),
+              },
+            ],
+          },
+          skillDrawer('agentSettingsSkill'),
+          {
+            // The eval set that checks a capability's skill, in a drawer over the settings, opened from the
+            // capability's card: the set's cases as its page on Evaluations shows them, with the skill opening over it.
+            name: 'agentSettingsEvalSet',
+            path: 'evals/:evalSet',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/set-drawer.js'),
+            children: [skillDrawer('agentSettingsEvalSetSkill')],
+          },
+        ],
+      },
       {
         // The knowledge base, over its two spaces. The plugin's page grant, which the plugin also checks.
         name: 'knowledge',
@@ -947,216 +990,77 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // The agents' section of the sidebar: their settings, skills, evaluations, models and usage.
-    name: 'agentTeam',
-    navigation: { title: 'navigation.agentTeam' },
+    // Every agent run in one list, until each capability's card opened its own runs on Agent settings
+    // (`agentResults`); its address goes there, so a link to it, as an older failure notice holds, still works.
+    name: 'agentRuns',
+    path: '/agent-runs',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.agent' },
+      action: 'read',
+    },
+    componentLoader: () => import('./pages/support/agent/runs-legacy.js'),
+  },
+  {
+    // The reviews of the replies the automatic reply sent had a sidebar page of their own until they were listed
+    // on its card's page (`agentResults`, `results/customerAgent`), above its runs; its address goes there.
+    name: 'replyReviews',
+    path: '/agent-reviews',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.agent' },
+      action: 'read',
+    },
+    componentLoader: () => import('./pages/support/agent/reviews.js'),
+  },
+  {
+    // Models, Skills, Usage and Evaluations' addresses while they were in the agents' sidebar section, before they moved
+    // to System settings › AI: each goes to the same path under `/settings`, so old links and notices keep working.
+    // A route takes no wildcard, so the deepest of each page's addresses are spelled out. The page there checks the grant.
+    name: 'agentPagesLegacy',
+    path: '/agent-evals',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/agent/settings-legacy.js'),
+    children: [':a', ':a/:b', ':a/:b/:c', ':a/:b/:c/:d', ':a/:b/:c/:d/:e'].map(
+      (path, index) => ({
+        name: `agentEvalsLegacy${index}`,
+        path,
+        authz: 'skip' as const,
+        componentLoader: () =>
+          import('./pages/support/agent/settings-legacy.js'),
+      }),
+    ),
+  },
+  {
+    name: 'agentSkillsLegacy',
+    path: '/skills',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/agent/settings-legacy.js'),
     children: [
       {
-        // Whether the agents are on, with which model and how far they may go (.agents/rules/agent-runs.md).
-        // Administration, but placed first with the agents at the user's request, beside what they do and what it
-        // cost, with Models reached from it; it was Settings → AI → Agent, whose address redirects here (`supportAgentLegacy`).
-        name: 'supportAgent',
-        path: '/agent-settings',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.agentSettings', icon: Bot },
-        componentLoader: () => import('./pages/support/agent/index.js'),
-        children: [
-          {
-            // One capability's figures taken apart, covering the settings: what it found or set, what people took
-            // back or answered, and its runs. Opened from the acceptance row of its capability's card; read as the settings are,
-            // which its endpoints check.
-            name: 'agentResults',
-            path: 'results/:capability',
-            authz: 'skip',
-            breadcrumb: { title: 'agentResults.title' },
-            componentLoader: () => import('./pages/support/agent/results.js'),
-            children: [
-              {
-                // How one of the listed runs went, in a drawer over the page, opened from when it started: the
-                // ticket's own process drawer, which reads the run by its ticket.
-                name: 'agentResultsRun',
-                path: 'tickets/:ticketId/runs/:runId',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/tickets/detail/agent-process.js'),
-              },
-            ],
-          },
-          skillDrawer('agentSettingsSkill'),
-          {
-            // The eval set that checks a capability's skill, in a drawer over the settings, opened from the
-            // capability's card: the set's cases as its page on Evaluations shows them, with the skill opening over it.
-            name: 'agentSettingsEvalSet',
-            path: 'evals/:evalSet',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/set-drawer.js'),
-            children: [skillDrawer('agentSettingsEvalSetSkill')],
-          },
-        ],
-      },
-      {
-        // The Agents plugin's skill library, where the agents' methods are read and edited (the support skills are put
-        // there at start). It declares the route and its page grant; placing it is ours. Its pages, the library and the
-        // two that cover it, are kept to the width the section's other pages have (`inSettingsColumn`).
-        ...skillsRoute,
-        navigation: { title: 'navigation.skills', icon: ScrollText },
-        componentLoader: inSettingsColumn(skillsRoute.componentLoader),
-        children: skillsRoute.children?.map((child) =>
-          child.componentLoader
-            ? {
-                ...child,
-                componentLoader: inSettingsColumn(child.componentLoader),
-              }
-            : child,
-        ),
-      },
-      {
-        // The agents' evaluations by eval set: what each set checks, and every result. Read like the runs, with the
-        // Agent settings' `read`; starting one here (`run`) takes its `evaluate`. Its endpoints check the same
-        // (ai/evals/README.md). Listed after Skills at the user's request: a set is one skill's, so its results are
-        // read beside the library.
-        name: 'agentEvals',
-        path: '/agent-evals',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.agentEvals', icon: FlaskConical },
-        componentLoader: () => import('./pages/support/agent/evals/index.js'),
-        children: [
-          {
-            // Start evaluations on a model, in a dialog over the list; they run in the background.
-            name: 'agentEvalRun',
-            path: 'run',
-            authz: {
-              resource: { type: 'settings', id: 'support.agent' },
-              action: 'evaluate',
-            },
-            componentLoader: () => import('./pages/support/agent/evals/run.js'),
-          },
-          {
-            // A set's cases in a drawer over the list, opened from its card, as its page shows them.
-            name: 'agentEvalSetDrawer',
-            path: 'cases/:evalSet',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/set-drawer.js'),
-            children: [skillDrawer('agentEvalSetDrawerSkill')],
-          },
-          {
-            // A set's cases, covering the list: each case's input, what is expected and its latest results.
-            name: 'agentEvalSet',
-            path: 'sets/:evalSet',
-            authz: 'skip',
-            breadcrumb: { title: 'agentEvals.viewCases' },
-            componentLoader: () => import('./pages/support/agent/evals/set.js'),
-            children: [skillDrawer('agentEvalSetSkill')],
-          },
-          {
-            // Every evaluation of a set in a drawer over the list, a page at a time, opened from the foot of the set's
-            // card, which keeps to the latest few. One of them opens in a drawer over this one.
-            name: 'agentEvalHistoryDrawer',
-            path: 'history/:evalSet',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/history-drawer.js'),
-            children: [
-              {
-                name: 'agentEvalHistoryDrawerRun',
-                path: 'runs/:runId',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/agent/evals/run-drawer.js'),
-              },
-            ],
-          },
-          {
-            // The same history, covering the list: what the drawer opens in full.
-            name: 'agentEvalSetHistory',
-            path: 'sets/:evalSet/history',
-            authz: 'skip',
-            breadcrumb: { title: 'agentEvals.history.breadcrumb' },
-            componentLoader: () =>
-              import('./pages/support/agent/evals/history.js'),
-            children: [
-              {
-                name: 'agentEvalSetHistoryRun',
-                path: 'runs/:runId',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/agent/evals/run-drawer.js'),
-              },
-            ],
-          },
-          skillDrawer('agentEvalSkill'),
-          {
-            // One evaluation in a drawer over the list, opened from a set's card, as its page shows it.
-            name: 'agentEvalDrawer',
-            path: 'runs/:runId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/agent/evals/run-drawer.js'),
-          },
-          {
-            // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
-            name: 'agentEval',
-            path: ':runId',
-            authz: 'skip',
-            breadcrumb: { title: 'agentEvals.detail' },
-            componentLoader: () =>
-              import('./pages/support/agent/evals/detail.js'),
-          },
-        ],
-      },
-      {
-        // The Agents plugin's model services, where the keys are kept. It declares the route and its grant
-        // (`agents.services`); placing it is ours. Set once and seldom opened again, so it is reached from Agent
-        // settings, beside the model chosen there, and has no sidebar entry of its own: `agentModelsNavigation`
-        // (`./lib/navigation-transform.ts`) folds this entry into Agent settings', which stays lit here. The
-        // `navigation` stays for that, and for whoever may open Models but not Agent settings, who keeps the entry.
-        // Our page wraps the plugin's to give it the trail back to Agent settings.
-        ...modelsRoute,
-        navigation: { title: 'navigation.models', icon: Cpu },
-        componentLoader: () => import('./pages/support/agent/models.js'),
-      },
-      {
-        // What the agents' model calls used and cost: the gateway records every call, triage and summaries included.
-        // The plugin's page, kept to the width the section's other pages have (`inSettingsColumn`).
-        ...usageRoute,
-        navigation: { title: 'navigation.usage', icon: Gauge },
-        componentLoader: inSettingsColumn(usageRoute.componentLoader),
-      },
-      {
-        // Every agent run in one list, until each capability's card opened its own runs on Agent settings
-        // (`agentResults`); its address goes there, so a link to it, as an older failure notice holds, still works.
-        name: 'agentRuns',
-        path: '/agent-runs',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        componentLoader: () => import('./pages/support/agent/runs-legacy.js'),
-      },
-      {
-        // The reviews of the replies the automatic reply sent had a sidebar page of their own until they were listed
-        // on its card's page (`agentResults`, `results/customerAgent`), above its runs; its address goes there.
-        name: 'replyReviews',
-        path: '/agent-reviews',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.agent' },
-          action: 'read',
-        },
-        componentLoader: () => import('./pages/support/agent/reviews.js'),
+        name: 'agentSkillLegacy',
+        path: ':skillId',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/agent/settings-legacy.js'),
       },
     ],
+  },
+  {
+    name: 'agentModelsLegacy',
+    path: '/models',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/agent/settings-legacy.js'),
+  },
+  {
+    name: 'agentUsageLegacy',
+    path: '/usage',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/agent/settings-legacy.js'),
   },
   {
     // What the web form brought in, for a person to make a ticket of or set aside.
@@ -1775,6 +1679,108 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     auth: 'required',
     authz: 'skip',
     componentLoader: () => import('./pages/support/connections/legacy.js'),
+  },
+  {
+    // The agents' evaluations by eval set: what each set checks, and every result. Read like the runs, with the
+    // Agent settings' `read`; starting one here (`run`) takes its `evaluate`. Its endpoints check the same
+    // (ai/evals/README.md). In System settings › AI beside the Agents plugin's Models, Skills and Usage: a set is
+    // one skill's, so its results are read beside the library. Its address before (`/agent-evals`) redirects here.
+    parent: SYSTEM_SETTINGS_CATEGORIES.ai,
+    name: 'agentEvals',
+    path: '/agent-evals',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.agent' },
+      action: 'read',
+    },
+    navigation: {
+      title: 'navigation.agentEvals',
+      description: 'navigation.descriptions.agentEvals',
+      icon: FlaskConical,
+    },
+    componentLoader: () => import('./pages/support/agent/evals/index.js'),
+    children: [
+      {
+        // Start evaluations on a model, in a dialog over the list; they run in the background.
+        name: 'agentEvalRun',
+        path: 'run',
+        authz: {
+          resource: { type: 'settings', id: 'support.agent' },
+          action: 'evaluate',
+        },
+        componentLoader: () => import('./pages/support/agent/evals/run.js'),
+      },
+      {
+        // A set's cases in a drawer over the list, opened from its card, as its page shows them.
+        name: 'agentEvalSetDrawer',
+        path: 'cases/:evalSet',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/agent/evals/set-drawer.js'),
+        children: [skillDrawer('agentEvalSetDrawerSkill')],
+      },
+      {
+        // A set's cases, covering the list: each case's input, what is expected and its latest results.
+        name: 'agentEvalSet',
+        path: 'sets/:evalSet',
+        authz: 'skip',
+        breadcrumb: { title: 'agentEvals.viewCases' },
+        componentLoader: () => import('./pages/support/agent/evals/set.js'),
+        children: [skillDrawer('agentEvalSetSkill')],
+      },
+      {
+        // Every evaluation of a set in a drawer over the list, a page at a time, opened from the foot of the set's
+        // card, which keeps to the latest few. One of them opens in a drawer over this one.
+        name: 'agentEvalHistoryDrawer',
+        path: 'history/:evalSet',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/agent/evals/history-drawer.js'),
+        children: [
+          {
+            name: 'agentEvalHistoryDrawerRun',
+            path: 'runs/:runId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/run-drawer.js'),
+          },
+        ],
+      },
+      {
+        // The same history, covering the list: what the drawer opens in full.
+        name: 'agentEvalSetHistory',
+        path: 'sets/:evalSet/history',
+        authz: 'skip',
+        breadcrumb: { title: 'agentEvals.history.breadcrumb' },
+        componentLoader: () => import('./pages/support/agent/evals/history.js'),
+        children: [
+          {
+            name: 'agentEvalSetHistoryRun',
+            path: 'runs/:runId',
+            authz: 'skip',
+            componentLoader: () =>
+              import('./pages/support/agent/evals/run-drawer.js'),
+          },
+        ],
+      },
+      skillDrawer('agentEvalSkill'),
+      {
+        // One evaluation in a drawer over the list, opened from a set's card, as its page shows it.
+        name: 'agentEvalDrawer',
+        path: 'runs/:runId',
+        authz: 'skip',
+        componentLoader: () =>
+          import('./pages/support/agent/evals/run-drawer.js'),
+      },
+      {
+        // One evaluation, covering the list: every case's attempts, and how it compares with the one before.
+        name: 'agentEval',
+        path: ':runId',
+        authz: 'skip',
+        breadcrumb: { title: 'agentEvals.detail' },
+        componentLoader: () => import('./pages/support/agent/evals/detail.js'),
+      },
+    ],
   },
   {
     // Agent settings' address while it was in System settings (/settings/agent): it goes to /agent-settings, so old

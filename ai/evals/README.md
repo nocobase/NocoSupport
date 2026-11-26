@@ -32,7 +32,7 @@ All six commands stop immediately on gateway `config`, `auth` or `quota` failure
 
 ## Where results are kept
 
-Every eval command writes its result to the application's database when it ends, whatever it came to: passed, below its gate, or unverified because no model was chosen (`NO_MODEL`) or the model was unavailable. Agent management → Evaluations shows each set's latest and earlier results, every case's attempts and their problems, and the comparison with the evaluation before it; it marks two evaluations whose model, skill version, skill text or eval set differ as not directly comparable. The page also explains how evaluations work, what each set evaluates and checks, and every case's input and expectation with its latest results. Pass `--environment <name>` (default `local`) to say where a run happened; the startup evaluation records `startup:<id>`.
+Every eval command writes its result to the application's database when it ends, whatever it came to: passed, below its gate, or unverified because no model was chosen (`NO_MODEL`) or the model was unavailable. System settings › AI › Evaluations shows each set's latest and earlier results, every case's attempts and their problems, and the comparison with the evaluation before it; it marks two evaluations whose model, skill version, skill text or eval set differ as not directly comparable. The page also explains how evaluations work, what each set evaluates and checks, and every case's input and expectation with its latest results. Pass `--environment <name>` (default `local`) to say where a run happened; the startup evaluation records `startup:<id>`.
 
 ## Running from the page
 

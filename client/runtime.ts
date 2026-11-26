@@ -51,15 +51,17 @@ const appRuntime = defineAppRuntime({
       },
       componentLoader: () => import('./pages/settings/user-form.js'),
     },
+    {
+      // The Agents plugin's Models page, with a service that is on drawn in this application's green.
+      routeId: '@nocobase/app-plugin-agents:models',
+      componentLoader: () => import('./pages/support/agent/models.js'),
+    },
   ],
-  // The Agents plugin's System settings › AI pages: the application routes Skills, Models and Usage under Agent
-  // management (`client/routes.ts`), at the user's request, and runs no runners, so Agents and Runtimes are not used.
+  // The Agents plugin's System settings › AI pages: Models, Skills and Usage are used there, beside the application's
+  // Evaluations; the application runs no runners, so Agents and Runtimes are not.
   excludedRouteIds: [
     '@nocobase/app-plugin-agents:agents',
     '@nocobase/app-plugin-agents:runtimes',
-    '@nocobase/app-plugin-agents:skills',
-    '@nocobase/app-plugin-agents:models',
-    '@nocobase/app-plugin-agents:usage',
     // The in-app plugin's inbox page: the application has its own at `/inbox` (`client/pages/inbox/`), which lists the
     // support notices beside the plugin's.
     '@nocobase/app-plugin-notification-in-app:inbox',

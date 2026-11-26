@@ -733,7 +733,7 @@ const enUS = {
     refusals: {
       AGENT_OFF: 'The agents are off, so there is no suggestion.',
       AGENT_MODEL_REQUIRED:
-        'Choose a model in Agent settings to get a suggestion.',
+        'Choose a model on the Agent page to get a suggestion.',
       KNOWLEDGE_GAP_RESOLVED: 'This gap has already been filled.',
       failed: 'No suggestion could be made. Try again.',
     },
@@ -1171,8 +1171,8 @@ const enUS = {
     instruction: 'What it was given',
     skillVersion: 'Skill {{skill}}, version {{version}}',
     skillOnly: 'Skill {{skill}}',
-    backgroundIncluded: 'With the background from Agent settings',
-    backgroundNone: 'No background was set in Agent settings',
+    backgroundIncluded: 'With the background from the Agent page',
+    backgroundNone: 'No background was set on the Agent page',
     earlierRefs_one: 'Show {{count}} earlier item',
     earlierRefs_other: 'Show {{count}} earlier items',
     readEntries_one: 'Read {{count}} timeline entry',
@@ -1284,7 +1284,7 @@ const enUS = {
     },
   },
   agentSettings: {
-    title: 'Agent settings',
+    title: 'Agent',
     description:
       'The model the agent uses, the language it works in, and what it can do.',
     // Each part of the page, as a card.
@@ -1430,7 +1430,7 @@ const enUS = {
     translateHint:
       'A customer’s message is translated only when a colleague asks, into their own interface language by default or another they choose. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
     save: 'Save',
-    saved: 'Agent settings saved',
+    saved: 'Settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
   },
   agentEvals: {
@@ -1469,7 +1469,7 @@ const enUS = {
     gate: '{{passAll}} of cases passed every attempt; the gate is {{minPass}}%.',
     noModel: 'None chosen',
     unverifiedNoModel:
-      'Unverified: no model was chosen in Agent settings or with --model, so no case ran and there is no score.',
+      'Unverified: no model was chosen on the Agent page or with --model, so no case ran and there is no score.',
     unverified:
       'Unverified: the model was unavailable (its configuration, key or quota), so there is no score. Attempts that never ran are marked.',
     cases: 'Cases',
@@ -2025,7 +2025,7 @@ const enUS = {
     partlyTranslated:
       'These were not translated and keep what they said: {{languages}}',
     unavailable:
-      'Turn the agent on and choose a model in the Agent settings to translate.',
+      'Turn the agent on and choose a model on the Agent page to translate.',
     failed: 'Could not translate. Try again later.',
     separator: ', ',
   },
@@ -2850,12 +2850,11 @@ const enUS = {
     teamsGroups: 'Teams',
     integrations: 'Integrations',
     agent: 'Agent',
-    agentTeam: 'Agent management',
-    agentSettings: 'Agent settings',
+    agentSettings: 'Agent',
     insights: 'Insights',
     agentEvals: 'Evaluations',
     skills: 'Skills',
-    knowledgeSection: 'Knowledge',
+    knowledgeSection: 'Agents and knowledge',
     knowledge: 'Knowledge',
     knowledgeGaps: 'Knowledge gaps',
     knowledgeSources: 'External documents',
@@ -2911,6 +2910,8 @@ const enUS = {
       agent:
         'What the agent does on tickets, the model it uses and what it may do.',
       models: 'The AI model services the agent calls, and their keys.',
+      agentEvals:
+        'How each capability’s skill does on a real model against its eval set, and every result.',
       demoData:
         'Import a demo dataset to try the application, and remove it again.',
     },
@@ -3941,7 +3942,7 @@ const enUS = {
       translated: 'Check it before sending',
       restore: 'Restore what you wrote',
       failed: 'This reply could not be translated. Try again shortly.',
-      off: 'Translating is off. Turn it on in the Agent settings.',
+      off: 'Translating is off. Turn it on from the Agent page.',
       unsentTitle: 'This reply is not in {{language}} yet',
       unsentDescription:
         'The customer reads {{language}}, and this reply is still in the language it was written in. Translate it to check before sending, or send it as it is if it is already in {{language}}.',

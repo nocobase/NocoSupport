@@ -182,16 +182,7 @@ describe('app client routes', () => {
           ...contactTabs(`${channel}GroupsContact`),
         ].map((name) => ({ name, authorizedAs: null })),
       ]),
-      // The Knowledge section, below Service: the knowledge base, its gaps (one opening in a drawer that grants
-      // nothing of its own) and the external documents.
-      { name: 'knowledge', authorizedAs: 'knowledge' },
-      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
-      { name: 'knowledgeGap', authorizedAs: null },
-      { name: 'knowledgeSources', authorizedAs: 'knowledge' },
-      // A source is added and edited in a drawer, by those who may edit the knowledge base.
-      { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
-      { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
-      // Agent settings, first with the agents.
+      // Agent settings, first in the section.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       // One capability's results taken apart, over the settings and read as they are.
       { name: 'agentResults', authorizedAs: null },
@@ -203,34 +194,31 @@ describe('app client routes', () => {
         name: 'agentSettingsEvalSetSkill',
         authorizedAs: 'settings:agents.skills',
       },
-      // The Agents plugin's skill library, model services and usage, placed in this group. Since Agents 2.0.0-beta.20
-      // the skill library and usage check its settings items rather than page grants of their own.
-      { name: 'skills', authorizedAs: 'settings:agents.skills' },
-      { name: 'skills-new', authorizedAs: 'settings:agents.skills' },
-      { name: 'skills-detail', authorizedAs: 'settings:agents.skills' },
-      // The evaluations, listed after Skills: a set's cases, its history and one evaluation open over them and grant
-      // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
-      // skill library's own grant.
-      { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
-      { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
-      { name: 'agentEvalSetDrawer', authorizedAs: null },
-      {
-        name: 'agentEvalSetDrawerSkill',
-        authorizedAs: 'settings:agents.skills',
-      },
-      { name: 'agentEvalSet', authorizedAs: null },
-      { name: 'agentEvalSetSkill', authorizedAs: 'settings:agents.skills' },
-      { name: 'agentEvalHistoryDrawer', authorizedAs: null },
-      { name: 'agentEvalHistoryDrawerRun', authorizedAs: null },
-      { name: 'agentEvalSetHistory', authorizedAs: null },
-      { name: 'agentEvalSetHistoryRun', authorizedAs: null },
-      { name: 'agentEvalSkill', authorizedAs: 'settings:agents.skills' },
-      { name: 'agentEvalDrawer', authorizedAs: null },
-      { name: 'agentEval', authorizedAs: null },
-      { name: 'models', authorizedAs: 'settings:agents.services' },
-      { name: 'usage', authorizedAs: 'settings:agents.prices' },
+      // Then the knowledge base, its gaps (one opening in a drawer that grants
+      // nothing of its own) and the external documents.
+      { name: 'knowledge', authorizedAs: 'knowledge' },
+      { name: 'knowledgeGaps', authorizedAs: 'knowledge' },
+      { name: 'knowledgeGap', authorizedAs: null },
+      { name: 'knowledgeSources', authorizedAs: 'knowledge' },
+      // A source is added and edited in a drawer, by those who may edit the knowledge base.
+      { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
+      { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
       { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
       { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
+      // The agents' pages' addresses from before they moved to System settings › AI: each redirects there, where the
+      // page checks its grant.
+      ...skipped([
+        'agentPagesLegacy',
+        'agentEvalsLegacy0',
+        'agentEvalsLegacy1',
+        'agentEvalsLegacy2',
+        'agentEvalsLegacy3',
+        'agentEvalsLegacy4',
+        'agentSkillsLegacy',
+        'agentSkillLegacy',
+        'agentModelsLegacy',
+        'agentUsageLegacy',
+      ]),
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },
       // Services are created and edited in place, so the catalog has no child routes.
@@ -313,6 +301,25 @@ describe('app client routes', () => {
         name: 'notificationReminders',
         authorizedAs: 'settings:support.workflows',
       },
+      // The evaluations, in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
+      // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
+      // skill library's own grant.
+      { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvalSetDrawer', authorizedAs: null },
+      {
+        name: 'agentEvalSetDrawerSkill',
+        authorizedAs: 'settings:agents.skills',
+      },
+      { name: 'agentEvalSet', authorizedAs: null },
+      { name: 'agentEvalSetSkill', authorizedAs: 'settings:agents.skills' },
+      { name: 'agentEvalHistoryDrawer', authorizedAs: null },
+      { name: 'agentEvalHistoryDrawerRun', authorizedAs: null },
+      { name: 'agentEvalSetHistory', authorizedAs: null },
+      { name: 'agentEvalSetHistoryRun', authorizedAs: null },
+      { name: 'agentEvalSkill', authorizedAs: 'settings:agents.skills' },
+      { name: 'agentEvalDrawer', authorizedAs: null },
+      { name: 'agentEval', authorizedAs: null },
       { name: 'supportAgentLegacy', authorizedAs: null },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },

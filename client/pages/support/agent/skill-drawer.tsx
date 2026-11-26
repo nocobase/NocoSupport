@@ -33,7 +33,7 @@ export default function SkillDrawer(): ReactElement {
     <RouteDrawer
       className='sm:max-w-5xl'
       title={t('agentEvals.skill')}
-      pageTo={`/skills/${encodeURIComponent(skillId)}`}
+      pageTo={`/settings/skills/${encodeURIComponent(skillId)}`}
       asPage
     >
       <div className='lg:-mx-8 lg:h-full lg:overflow-y-auto lg:px-8 lg:[scrollbar-gutter:stable_both-edges] [&>section]:px-0 [&>section]:pt-3.5 sm:[&>section]:px-0 sm:[&>section]:pt-3.5 md:[&>section]:px-0 md:[&>section]:pt-3.5 [&>section>header]:pr-13 sm:[&>section>header]:items-start [&>section>header>div:last-child]:flex-wrap'>

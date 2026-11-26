@@ -41,7 +41,7 @@ import {
 } from './types.js';
 
 /**
- * Route `/agent-evals/:runId`: one evaluation, every case's attempts and problems, and how it compares with the one
+ * Route `/settings/agent-evals/:runId`: one evaluation, every case's attempts and problems, and how it compares with the one
  * before. The list opens the same in a drawer over it (`./run-drawer.tsx`).
  */
 export default function AgentEvalPage(): ReactElement {

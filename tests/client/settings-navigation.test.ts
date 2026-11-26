@@ -320,6 +320,8 @@ it('lists the application settings in categories, Business first, with database 
         ['notificationReminders', '/settings/reminders'],
       ],
     ],
+    // Evaluations, the application's one AI page; the Agents plugin adds Models, Skills and Usage beside it.
+    ['systemSettings.ai', [['agentEvals', '/settings/agent-evals']]],
   ];
   const own = [['demoData', '/settings/demo-data']];
   expect(catalog(routes)).toEqual([
@@ -332,7 +334,7 @@ it('lists the application settings in categories, Business first, with database 
   ]);
   expect(
     buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
-  ).toEqual(['support', 'knowledgeSection', 'agentTeam', 'settingsHome']);
+  ).toEqual(['support', 'knowledgeSection', 'settingsHome']);
 });
 
 it('keeps the application settings URLs and grants in their categories', () => {

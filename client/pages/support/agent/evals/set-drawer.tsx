@@ -8,9 +8,9 @@ import { SETTINGS_IN_DRAWER } from '../../channel-settings-drawer.js';
 import { EvalSetView } from './set.js';
 
 /**
- * Routes `/agent-evals/cases/:evalSet` and `/agent-settings/evals/:evalSet`: a set's cases in a drawer over the
+ * Routes `/settings/agent-evals/cases/:evalSet` and `/agent-settings/evals/:evalSet`: a set's cases in a drawer over the
  * Evaluations page, or over Agent settings from the card of the capability the set checks, as the set's page
- * (`/agent-evals/sets/:evalSet`) shows them, with a way to open that page in full.
+ * (`/settings/agent-evals/sets/:evalSet`) shows them, with a way to open that page in full.
  */
 export default function EvalSetDrawer(): ReactElement {
   const { t } = useTranslation();
@@ -19,7 +19,7 @@ export default function EvalSetDrawer(): ReactElement {
     <RouteDrawer
       className='sm:max-w-4xl'
       title={t('agentEvals.setPage.title', { skill: evalSet })}
-      pageTo={`/agent-evals/sets/${encodeURIComponent(evalSet)}`}
+      pageTo={`/settings/agent-evals/sets/${encodeURIComponent(evalSet)}`}
       asPage
     >
       <EvalSetView evalSet={evalSet} className={SETTINGS_IN_DRAWER} />

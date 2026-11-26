@@ -28,10 +28,10 @@ import { SharedInput } from './shared-input.js';
 import { TAG_GROUND, type EvalCaseState, type EvalSetDetail } from './types.js';
 
 /** Where the Evaluations page is, which an evaluation's own page stands under. */
-const EVALS_PAGE = '/agent-evals';
+const EVALS_PAGE = '/settings/agent-evals';
 
 /**
- * Route `/agent-evals/sets/:evalSet`: what a set evaluates, case by case: a summary of each case's input with the
+ * Route `/settings/agent-evals/sets/:evalSet`: what a set evaluates, case by case: a summary of each case's input with the
  * whole of it on demand, what is expected of it, and how it did in the set's latest evaluations
  * (`GET /supportEvalSets/:evalSet`). Read with the Agent settings' `read`, as the list is. The set's card opens the same
  * in a drawer over the list (`./set-drawer.tsx`); the skill it evaluates opens in a drawer over either.
