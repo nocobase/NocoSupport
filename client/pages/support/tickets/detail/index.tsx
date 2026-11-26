@@ -849,12 +849,11 @@ function TicketPageContent({
       overline={wide || ticket ? undefined : marks}
       title={
         ticket ? (
-          // Edited in place, as a task's title is: a double-click, or the pencil after it.
+          // Edited in place, as a task's title is, through the pencil after it.
           <span className={editingTitle ? 'flex items-start' : undefined}>
             <TicketTitleText
               ref={setTitleElement}
               ticket={ticket}
-              editable={ticket.can.handle && !merged}
               editing={editingTitle}
               onEditingChange={setEditingTitle}
               onSaved={onSaved}
@@ -867,28 +866,41 @@ function TicketPageContent({
               // of their own under it, pushing what follows down. Always there on a touch screen.
               // As tall as the title's line, its font size the title's for that, so the icons stand at the line's
               // middle: a smaller size here made the line, and so the middle, its own.
-              <span
-                className={cn(
-                  'ml-1.5 inline-flex h-[1lh] items-center gap-1 align-top font-normal',
-                  'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
-                  'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
-                )}
-              >
-                <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
-                  <TranslateControl
-                    translated={titleTranslations.translated.get(TITLE)}
-                    onTranslate={(language) =>
-                      void titleTranslations.translate(TITLE, language)
-                    }
-                  />
+              <>
+                {/* The room between the last word and the icons, a box of its own: on the same line it parts them, and
+                    when the icons go onto a line of their own it stays at the end of the last, so they start the new
+                    one at the title's left edge (`-ml`: the icon, not its button's padding). */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'inline-block w-4',
+                    'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-block md:pointer-fine:[header:focus-within_&]:inline-block',
+                    'md:pointer-fine:[header:has([data-popup-open])_&]:inline-block',
+                  )}
+                />
+                <span
+                  className={cn(
+                    '-ml-[5px] inline-flex h-[1lh] items-center gap-1 align-top font-normal',
+                    'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
+                    'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
+                  )}
+                >
+                  <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
+                    <TranslateControl
+                      translated={titleTranslations.translated.get(TITLE)}
+                      onTranslate={(language) =>
+                        void titleTranslations.translate(TITLE, language)
+                      }
+                    />
+                  </span>
+                  {ticket.can.handle && !merged ? (
+                    <TicketTitlePencil
+                      inline
+                      onEdit={() => setEditingTitle(true)}
+                    />
+                  ) : null}
                 </span>
-                {ticket.can.handle && !merged ? (
-                  <TicketTitlePencil
-                    inline
-                    onEdit={() => setEditingTitle(true)}
-                  />
-                ) : null}
-              </span>
+              </>
             ) : ticket.can.handle && !merged && !editingTitle ? (
               <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
             ) : null}

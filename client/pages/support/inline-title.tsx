@@ -4,7 +4,7 @@ import { type ReactElement, type Ref, useRef, useState } from 'react';
 import { cn } from 'cn';
 
 /**
- * A record's title in its page's heading, edited where it is shown: a double-click (or the pencil after it) opens an
+ * A record's title in its page's heading, edited where it is shown: the pencil after it opens an
  * input in the heading's own type, Enter saves, Escape puts it back. A task's and a ticket's title are edited so. `ref`
  * is the focusable text the page moves focus to.
  */
@@ -12,7 +12,6 @@ export function InlineTitleText({
   title,
   label,
   requiredMessage,
-  editable,
   editing,
   onEditingChange,
   save,
@@ -26,7 +25,6 @@ export function InlineTitleText({
   readonly label: string;
   /** Said when the title is emptied. */
   readonly requiredMessage: string;
-  readonly editable: boolean;
   readonly editing: boolean;
   readonly onEditingChange: (editing: boolean) => void;
   /** Saves the new title; `false` keeps it in editing, with the error the save left. */
@@ -113,20 +111,8 @@ export function InlineTitleText({
     );
   }
   return (
-    <span
-      ref={ref}
-      tabIndex={-1}
-      className={cn('break-words outline-none', editable && 'cursor-text')}
-      onDoubleClick={
-        editable
-          ? () => {
-              // The double-click also selected a word; left alone, it would stay selected over the input.
-              window.getSelection()?.removeAllRanges();
-              onEditingChange(true);
-            }
-          : undefined
-      }
-    >
+    // Edited only through the pencil after it: a double-click selects a word, as it does in any text.
+    <span ref={ref} tabIndex={-1} className='break-words outline-none'>
       {title}
     </span>
   );

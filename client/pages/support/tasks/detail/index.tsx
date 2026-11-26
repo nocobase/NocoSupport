@@ -616,11 +616,10 @@ function TaskPageContent({
       >
         {t('tasks.numberLabel', { number: task.number })}
       </span>
-      {/* Edited in place: a double-click, or the pencil after it. */}
+      {/* Edited in place, through the pencil after it. */}
       <TaskTitleText
         ref={setTitleElement}
         task={task}
-        editable={editable}
         editing={editingTitle}
         onEditingChange={setEditingTitle}
         onSaved={onSaved}

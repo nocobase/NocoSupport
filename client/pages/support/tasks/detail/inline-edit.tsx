@@ -52,7 +52,6 @@ function useTaskSave(
  */
 export function TaskTitleText({
   task,
-  editable,
   editing,
   onEditingChange,
   onSaved,
@@ -60,7 +59,6 @@ export function TaskTitleText({
   ref,
 }: {
   readonly task: TaskDetail;
-  readonly editable: boolean;
   readonly editing: boolean;
   readonly onEditingChange: (editing: boolean) => void;
   readonly onSaved: (task: TaskDetail) => void;
@@ -79,7 +77,6 @@ export function TaskTitleText({
       title={task.title}
       label={t('tasks.fields.title')}
       requiredMessage={t('tasks.detail.titleRequired')}
-      editable={editable}
       editing={editing}
       onEditingChange={onEditingChange}
       save={(title) => save('title', title)}

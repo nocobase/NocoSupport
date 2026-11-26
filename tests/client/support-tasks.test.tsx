@@ -1787,7 +1787,7 @@ describe('task page', () => {
     );
   });
 
-  it('edits the title in place from a double-click, saved with Enter, and the description from Edit', async () => {
+  it('edits the title in place from its pencil, not a double-click, saved with Enter, and the description from Edit', async () => {
     await render('/tasks/mine/k-1');
     const heading = await screen.findByRole('heading', {
       name: summary.title,
@@ -1796,7 +1796,14 @@ describe('task page', () => {
     expect(
       within(heading).getByTitle(enUS.tasks.detail.editTitle),
     ).toHaveAttribute('aria-hidden', 'true');
+    // A double-click only selects a word, as in any text.
     await userEvent.dblClick(within(heading).getByText(summary.title));
+    expect(
+      within(heading).queryByRole('textbox', { name: enUS.tasks.fields.title }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      within(heading).getByTitle(enUS.tasks.detail.editTitle),
+    );
     const box = within(heading).getByRole('textbox', {
       name: enUS.tasks.fields.title,
     });

@@ -6,12 +6,11 @@ import { useInlineSave } from '../../use-inline-save.js';
 import type { TicketDetail } from '../types.js';
 
 /**
- * A ticket's title in its page's heading, edited in place as a task's is: a double-click, or the pencil after it. Every
+ * A ticket's title in its page's heading, edited in place as a task's is, through the pencil after it. Every
  * ticket's title may be changed, whoever wrote it: it is the team's name for the ticket.
  */
 export function TicketTitleText({
   ticket,
-  editable,
   editing,
   onEditingChange,
   onSaved,
@@ -19,7 +18,6 @@ export function TicketTitleText({
   ref,
 }: {
   readonly ticket: TicketDetail;
-  readonly editable: boolean;
   readonly editing: boolean;
   readonly onEditingChange: (editing: boolean) => void;
   readonly onSaved: (ticket: TicketDetail) => void;
@@ -40,7 +38,6 @@ export function TicketTitleText({
       title={ticket.title}
       label={t('tickets.fields.title')}
       requiredMessage={t('tickets.form.titleRequired')}
-      editable={editable}
       editing={editing}
       onEditingChange={onEditingChange}
       save={(title) => save('title', title)}

@@ -1279,23 +1279,22 @@ describe('ticket page', () => {
         : answer?.(call),
     );
     await render('/tickets/all/t-1');
-    // Under the title, the languages to choose from, as a message's: the one with words, not a message's icon.
-    const translateTitle = (
-      await screen.findAllByRole('button', {
-        name: enUS.tickets.translation.translate,
-      })
-    ).find((button) =>
-      button.textContent?.includes(enUS.tickets.translation.translate),
-    )!;
+    // After the title, the languages to choose from, as a message's beside its More button.
+    const heading = (
+      await screen.findByText('The console stays blank after signing in')
+    ).closest('h1')!;
+    const translateTitle = within(heading).getByRole('button', {
+      name: enUS.tickets.translation.translate,
+    });
     await userEvent.click(translateTitle);
     await userEvent.click(
       await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
     );
     expect(translate).toHaveBeenCalledTimes(1);
+    // Laid out as a message's translation: where it came from on a line of its own, the translation under it.
+    expect(await screen.findByText('登录后控制台一片空白')).toBeInTheDocument();
     expect(
-      await screen.findByText(
-        /Translated from English into .*Chinese.*: 登录后控制台一片空白/,
-      ),
+      screen.getByText(/^Translated from English into .*Chinese/),
     ).toBeInTheDocument();
   });
 
