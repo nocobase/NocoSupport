@@ -286,6 +286,9 @@ export function Composer({
   );
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
+  // What the box held before a draft was put in it, which closing the box goes back to: a draft taken but not sent is
+  // set aside, and its card offers it again on reopening, rather than showing beside its own words in the box.
+  const beforeDraftRef = useRef<string | null>(null);
   // Which ticket's channels a reply goes through when others were merged into this one: where the customer last wrote,
   // unless a colleague picks another (null until they do).
   const [replyThroughId, setReplyThroughId] = useState<string | null>(null);
@@ -526,6 +529,7 @@ export function Composer({
       const boxSent = !direct && (!again || text.trim() === json.content);
       if (!direct) {
         setDraftRunId(undefined);
+        beforeDraftRef.current = null;
         setOriginal(null);
         // The next reply starts from the customer's language again.
         replyLanguage.reset();
@@ -700,6 +704,11 @@ export function Composer({
   /** Shuts the box, what was written kept, unless a send is still to settle. */
   function closeBox(): void {
     if (mustStayOpen) return;
+    if (draftRunId !== undefined && beforeDraftRef.current !== null) {
+      changeText(beforeDraftRef.current);
+      setDraftRunId(undefined);
+      beforeDraftRef.current = null;
+    }
     setOpened(false);
     // To the row, not a button in it: keyboard use goes on from here without one lighting up.
     // Unless it has been opened again by then: the caret is in the box.
@@ -873,6 +882,7 @@ export function Composer({
               onAsked={() => setDraftWanted(false)}
               onWorkingChange={setDrafting}
               onUse={(words, runId) => {
+                beforeDraftRef.current = text;
                 setDraftRunId(runId);
                 // Beside what is already written, never over it.
                 changeText(text.trim() ? `${text}\n\n${words}` : words);
