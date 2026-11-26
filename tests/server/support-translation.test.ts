@@ -327,6 +327,8 @@ test('nothing is translated until a colleague asks; what a customer writes in an
   const prompt = JSON.stringify(model.requests[0]?.messages);
   expect(prompt).toContain('Chinese');
   expect(prompt).toContain('The page keeps spinning.');
+  // The description alone: the title is translated only when asked for by itself.
+  expect(prompt).not.toContain('Cannot sign in');
 
   const ready = await send(agent, 'GET', path);
   expect(ready.body.data).toEqual([
@@ -338,7 +340,7 @@ test('nothing is translated until a colleague asks; what a customer writes in an
       authorizedBy: { id: agent.user.id, name: agent.user.name },
       state: 'ready',
       language: 'en',
-      title: '无法登录',
+      title: null,
       text: '页面一直转圈。\n\n```\nERROR 504 Gateway Timeout\n```',
     },
   ]);
@@ -378,6 +380,28 @@ test('nothing is translated until a colleague asks; what a customer writes in an
     customerLanguageSource: 'requested',
   });
   expect(asked2.body.data).toHaveLength(3);
+
+  // The title, asked for by itself: only it goes to the model, and it is a piece of its own.
+  model.requests.length = 0;
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: null,
+    text: '无法登录',
+  });
+  expect((await send(agent, 'POST', `${path}/title`)).status).toBe(200);
+  await settled(agent, ticketId);
+  const titleAsked = JSON.stringify(model.requests[0]?.messages);
+  expect(titleAsked).toContain('Cannot sign in');
+  expect(titleAsked).not.toContain('The page keeps spinning.');
+  expect((await send(agent, 'GET', path)).body.data).toContainEqual(
+    expect.objectContaining({
+      sourceKey: 'title',
+      state: 'ready',
+      targetLanguage: 'zh-CN',
+      text: '无法登录',
+    }),
+  );
 });
 
 test('with translating off nothing is translated, and a team working in English is told so', async ({

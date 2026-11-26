@@ -2599,7 +2599,7 @@ export function agentRunRoutes(
       summary: 'What the customer wrote on a ticket, translated',
       operationId: 'listTicketTranslations',
       description:
-        'What colleagues had translated of the ticket’s opening (`sourceKey` `ticket`) and of its customer messages, one item for each language a piece was translated into (`targetLanguage`; the team’s working language unless they chose another), kept for everyone, with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
+        'What colleagues had translated of the ticket’s description (`sourceKey` `ticket`; older ones carry its title too), its title (`title`) and its customer messages, one item for each language a piece was translated into (`targetLanguage`; the team’s working language unless they chose another), kept for everyone, with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
       responses: {
         '200': listResponse(
           z.object({
@@ -3373,7 +3373,7 @@ export function agentRunRoutes(
       summary: 'Translate what the customer wrote',
       operationId: 'translateTicketMessage',
       description:
-        'Queues the translation of the ticket’s opening (`sourceKey` `ticket`) or of one customer message (its entry id) into `language`, the team’s working language when it is left out: nothing is translated until a colleague asks. Asking again, as when it failed or reads poorly, translates it once more, the earlier translation standing while it is on its way. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
+        'Queues the translation of the ticket’s description (`sourceKey` `ticket`), its title (`title`) or of one customer message (its entry id) into `language`, the team’s working language when it is left out: nothing is translated until a colleague asks. Asking again, as when it failed or reads poorly, translates it once more, the earlier translation standing while it is on its way. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
       responses: {
         '200': dataResponse(
           z.object({
@@ -3395,7 +3395,7 @@ export function agentRunRoutes(
     apiValidator(
       'param',
       TicketParams.extend({
-        sourceKey: z.union([z.literal('ticket'), Id]),
+        sourceKey: z.union([z.literal('ticket'), z.literal('title'), Id]),
       }),
     ),
     // In the query, so asking with no body at all, as for the team's language, stays as it was.
@@ -3418,8 +3418,9 @@ export function agentRunRoutes(
       await viewable(c, ticketId);
       if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
         throw handleDenied();
+      // The title is named on its run as the source entry, as no entry is it.
       const entryId = sourceKey === 'ticket' ? null : sourceKey;
-      if (entryId) {
+      if (entryId && entryId !== 'title') {
         const entry = await root()
           .query.selectFrom('ticketEntries')
           .select('type')

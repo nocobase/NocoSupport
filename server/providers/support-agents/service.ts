@@ -125,6 +125,7 @@ import {
   parseTranslation,
   repeatedTranslation,
   replyTranslationRequest,
+  TITLE,
   translationRequest,
   translationSubject,
   writeTranslation,
@@ -1041,7 +1042,8 @@ export class SupportAgentService {
             ? (subject.traceEntryCharacters as Record<string, number>)
             : {},
         );
-      if (entryId) readEntries([entryId]);
+      // The title is the ticket's, which is read already; a message is an entry.
+      if (entryId && entryId !== TITLE) readEntries([entryId]);
       const finish = async (
         tx: DatabaseConnection,
         result: ReturnType<typeof parseTranslation>,

@@ -945,6 +945,11 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             .where('ticketId', '=', ticketId)
             .where('sourceKey', '=', OPENING)
             .execute();
+          await connection.query
+            .deleteFrom('supportTranslations')
+            .where('ticketId', '=', ticketId)
+            .where('sourceKey', '=', 'title')
+            .execute();
           activities.push({
             action: 'titleChanged',
             changes: [

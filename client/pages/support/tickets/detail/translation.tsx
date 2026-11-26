@@ -30,7 +30,6 @@ export function TranslationBlock({
   files,
   offer,
   translated = [],
-  teamLanguage,
   onTranslate,
 }: {
   readonly translation: Translation | undefined;
@@ -40,8 +39,6 @@ export function TranslationBlock({
   readonly offer?: string;
   /** Every language it was translated into, kept for everyone: choosing one of them shows it with no model call. */
   readonly translated?: readonly string[];
-  /** The team's working language, which a translation is assumed to be in unless it says otherwise. */
-  readonly teamLanguage?: string;
   /**
    * Shows it in `language` (else the viewer's), translating it when it is not yet, or once more with `again`; without it,
    * for who may not, it is not offered.
@@ -111,19 +108,14 @@ export function TranslationBlock({
     );
   // The title's translation is under the ticket's title, not here: the message shows only what was written.
   if (!translation.text) return null;
-  // Into another language than the team's, it says which, as the team's is the one assumed.
-  const into =
-    target && teamLanguage && target !== teamLanguage ? target : null;
-  const from = translation.language
-    ? into
+  // Both languages, always: a colleague may read it in any of them.
+  const from =
+    translation.language && target
       ? t('tickets.translation.fromInto', {
           language: languageName(translation.language),
-          target: languageName(into),
+          target: languageName(target),
         })
-      : t('tickets.translation.from', {
-          language: languageName(translation.language),
-        })
-    : t('tickets.translation.label');
+      : t('tickets.translation.label');
   return (
     // Set off from the original by a dashed rule and some air, the original's own text above it untouched.
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>

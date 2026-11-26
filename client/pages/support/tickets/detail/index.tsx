@@ -19,8 +19,8 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   MoreHorizontalIcon,
+  LanguagesIcon,
   PencilIcon,
-  SparklesIcon,
   Trash2Icon,
 } from 'lucide-react';
 import {
@@ -124,7 +124,12 @@ import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
 import { useTimeline } from './timeline-data.js';
-import { OPENING, useTicketTranslations } from './translation-data.js';
+import { writtenIn } from './reply-language-data.js';
+import {
+  OPENING,
+  TITLE,
+  useTicketTranslationState,
+} from './translation-data.js';
 import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
 
@@ -251,13 +256,19 @@ function TicketPageContent({
   const ticket = notFound ? undefined : request.data?.data;
   const timeline = useTimeline(ticketId);
   const { reloadNewest, append } = timeline;
-  // The title in the team's language when the customer wrote it in another, under the title as they wrote it; read
-  // again with the timeline, as its translations are.
-  const opening = useTicketTranslations(ticketId, timeline.entries).get(
-    OPENING,
+  // The title translated when a colleague asked for it, by itself as each message is, under the title as the customer
+  // wrote it; translations from before carried it with the description. Read again with the timeline, as its
+  // translations are.
+  const titleTranslations = useTicketTranslationState(
+    ticketId,
+    timeline.entries,
   );
-  const translatedTitle = opening?.title;
-  const titleFrom = opening?.language ?? null;
+  const titlePiece = titleTranslations.items.get(TITLE);
+  const opening = titleTranslations.items.get(OPENING);
+  const titleSource = titlePiece?.text ? titlePiece : opening;
+  const translatedTitle = titlePiece?.text ?? opening?.title;
+  const titleFrom = titleSource?.language ?? null;
+  const titleInto = titleSource?.targetLanguage ?? null;
   const languageName = useLanguageName();
   const shownOwnerRevisionRef = useRef(ownerRevision);
   useEffect(() => {
@@ -729,17 +740,18 @@ function TicketPageContent({
       back={wide || ticket ? undefined : backButton}
       compact
       description={
-        ticket && translatedTitle ? (
+        ticket && translatedTitle && titlePiece?.state !== 'pending' ? (
           // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
           // "Translated from English:", so it is not read as a subtitle the customer wrote. Set apart by the dashed rule a
           // message's translation has. The label and the title are one string, so each language spaces its own colon:
           // Chinese runs on after a full-width one, English leaves a space.
           <span className='mt-1 flex min-w-0 items-start gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
-            <SparklesIcon aria-hidden className='mt-1 size-3 shrink-0' />
+            <LanguagesIcon aria-hidden className='mt-1 size-3 shrink-0' />
             <span className='min-w-0 break-words'>
-              {titleFrom
-                ? t('tickets.translation.titleFrom', {
+              {titleFrom && titleInto
+                ? t('tickets.translation.titleFromInto', {
                     language: languageName(titleFrom),
+                    target: languageName(titleInto),
                     title: translatedTitle,
                     interpolation: { escapeValue: false },
                   })
@@ -749,6 +761,33 @@ function TicketPageContent({
                   })}
             </span>
           </span>
+        ) : ticket && titlePiece?.state === 'pending' ? (
+          <span
+            role='status'
+            className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'
+          >
+            <LanguagesIcon aria-hidden className='size-3 shrink-0' />
+            {t('tickets.translation.pending')}
+          </span>
+        ) : ticket &&
+          ticket.can.handle === true &&
+          titleTranslations.meta?.enabled === true &&
+          titleTranslations.language &&
+          ticket.title.trim() &&
+          !writtenIn(ticket.title, titleTranslations.meta.teamLanguage) ? (
+          // Nothing is translated until asked, the title no more than a message: the way to ask, under it.
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className='mt-1 h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+            onClick={() => void titleTranslations.translate(TITLE)}
+          >
+            <LanguagesIcon aria-hidden className='size-3' />
+            {t('tickets.translation.translateTitle', {
+              language: languageName(titleTranslations.language),
+            })}
+          </Button>
         ) : undefined
       }
       // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the

@@ -7,6 +7,8 @@ import { reasonOf } from '../../errors.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
+/** The key of a ticket's title, translated by itself. */
+export const TITLE = 'title';
 const POLL_MS = 4000;
 const keyOf = (sourceKey: string, language: string) =>
   `${sourceKey}\u0000${language}`;

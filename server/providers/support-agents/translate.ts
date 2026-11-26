@@ -18,14 +18,19 @@ import { InvalidModelOutput, jsonOf } from './triage.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
 
-/** The key of a ticket's opening among the translations; a message's is its entry's id. */
+/** The key of a ticket's opening (its description) among the translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
+/**
+ * The key of a ticket's title, translated by itself when a colleague asks, as each message is; a run for it names it as
+ * its source entry. Translations from before kept the title with the opening.
+ */
+export const TITLE = 'title';
 const MOST_CHARACTERS = 12_000;
 
 const str = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
-/** What is translated: a ticket's opening, its title and description, or one message, which has no title. */
+/** What is translated: a ticket's title, its description, or one message; `title` is set only by translations from before. */
 export interface TranslationSubject {
   readonly ticketId: string;
   readonly sourceKey: string;
@@ -39,18 +44,19 @@ export async function translationSubject(
   ticketId: string,
   entryId: string | null,
 ): Promise<TranslationSubject | null> {
-  if (!entryId) {
+  if (!entryId || entryId === TITLE) {
     const ticket = await connection.query
       .selectFrom('tickets')
       .select(['title', 'description'])
       .where('id', '=', ticketId)
       .executeTakeFirst();
     if (!ticket) return null;
+    // Each by itself, as a colleague asks for it: the description does not bring the title along.
     return {
       ticketId,
-      sourceKey: OPENING,
-      title: str(ticket.title),
-      text: str(ticket.description),
+      sourceKey: entryId ? TITLE : OPENING,
+      title: null,
+      text: str(entryId ? ticket.title : ticket.description),
     };
   }
   const entry = await connection.query
@@ -77,7 +83,12 @@ export async function repeatedTranslation(
   subject: TranslationSubject,
   team: string,
 ): Promise<TranslationResult | null> {
-  if (subject.sourceKey === OPENING || !subject.text.trim()) return null;
+  if (
+    subject.sourceKey === OPENING ||
+    subject.sourceKey === TITLE ||
+    !subject.text.trim()
+  )
+    return null;
   const ticket = await connection.query
     .selectFrom('tickets')
     .select('description')

@@ -1234,6 +1234,55 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  it('translates a ticket’s title only when asked, by itself', async () => {
+    let asked = false;
+    detailAnswer = () => ({
+      data: { ...detail, title: 'The console stays blank after signing in' },
+    });
+    translationsAnswer = () => ({
+      data: asked
+        ? [
+            {
+              sourceKey: 'title',
+              targetLanguage: 'zh-CN',
+              state: 'ready',
+              language: 'en',
+              title: null,
+              text: '登录后控制台一片空白',
+            },
+          ]
+        : [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en-US',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const translate = vi.fn(() => {
+      asked = true;
+      return { data: { sourceKey: 'title', state: 'pending' } };
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/translations/title'
+        ? translate()
+        : answer?.(call),
+    );
+    await render('/tickets/all/t-1');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /^Translate the title into .*Chinese/,
+      }),
+    );
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText(
+        /Translated from English into .*Chinese.*: 登录后控制台一片空白/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('translates a customer message only when asked, offering it under words in another language than the team’s', async () => {
     let asked: string | null = null;
     translationsAnswer = () => ({

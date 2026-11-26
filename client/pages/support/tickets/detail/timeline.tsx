@@ -307,7 +307,6 @@ export function Timeline({
         im={im}
         translation={translations.get(entry.id)}
         translated={translated.get(entry.id)}
-        teamLanguage={translationMeta?.teamLanguage}
         offerTranslation={
           entry.type === 'customerMessage'
             ? translationOffer(entry.content)
@@ -373,7 +372,6 @@ export function Timeline({
                   <TranslationBlock
                     translation={translations.get(OPENING)}
                     translated={translated.get(OPENING)}
-                    teamLanguage={translationMeta?.teamLanguage}
                     files={ticket.descriptionFiles}
                     offer={translationOffer(ticket.description)}
                     onTranslate={
@@ -437,7 +435,6 @@ function EntryItem({
   translation,
   offerTranslation,
   translated,
-  teamLanguage,
   onTranslate,
   onEntryEdited,
 }: {
@@ -454,7 +451,6 @@ function EntryItem({
   readonly offerTranslation?: string;
   /** Every language the customer's message was translated into, kept for everyone. */
   readonly translated?: readonly string[];
-  readonly teamLanguage?: string;
   /** Translates the customer's message, for the first time or again, into the team's language or one chosen, for who may. */
   readonly onTranslate?: (language?: string, again?: boolean) => void;
   readonly onEntryEdited: (entry: Entry) => void;
@@ -635,7 +631,6 @@ function EntryItem({
                 files={entry.files}
                 offer={offerTranslation}
                 translated={translated}
-                teamLanguage={teamLanguage}
                 onTranslate={onTranslate}
               />
             </>
