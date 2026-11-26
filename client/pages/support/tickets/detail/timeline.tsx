@@ -1044,8 +1044,8 @@ function MessageMenu({
             size='icon-sm'
             aria-label={t('tickets.timeline.more')}
             title={t('tickets.timeline.more')}
-            // Out of the way until the message is pointed at; always there where nothing can point.
-            className='opacity-0 group-hover/entry:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100'
+            // Always shown, quiet beside the message, so what it holds (such as Translate) is found without pointing.
+            className='text-muted-foreground'
           />
         }
       >
