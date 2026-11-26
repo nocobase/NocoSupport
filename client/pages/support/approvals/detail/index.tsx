@@ -76,6 +76,9 @@ import {
   COLUMNS_IN_DRAWER,
   COMPOSER_FOOT,
   COMPOSER_FOOT_PINNED,
+  PINNED_COLUMNS,
+  PINNED_GROW,
+  PINNED_PAGE,
   CONVERSATION,
   CONVERSATION_HEAD,
   MIDDLE,
@@ -785,8 +788,10 @@ function ApprovalPageContent({
         // page's height against its right edge.
         <div className={columnsClass}>
           {phoneBar}
-          <div className={MIDDLE}>
-            <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+          <div className={cn(MIDDLE, !nested && !details && PINNED_GROW)}>
+            <div
+              className={cn(CONVERSATION, !nested && PINNED_GROW, MIDDLE_EDGES)}
+            >
               <div
                 ref={headRef}
                 className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}
@@ -858,7 +863,9 @@ function ApprovalPageContent({
         </RouteDrawer>
       ) : (
         <RouteChildPage>
-          <PageContainer>{columns(COLUMNS)}</PageContainer>
+          <PageContainer className={PINNED_PAGE}>
+            {columns(cn(COLUMNS, PINNED_COLUMNS))}
+          </PageContainer>
         </RouteChildPage>
       )}
       {approval ? (

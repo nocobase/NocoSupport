@@ -108,6 +108,9 @@ import {
   MIDDLE,
   MIDDLE_EDGES,
   MIDDLE_EDGES_BESIDE_QUEUE,
+  PINNED_COLUMNS,
+  PINNED_GROW,
+  PINNED_PAGE,
   OVER_PAGE_OUTLET,
   QUEUE,
   QUEUE_COLUMNS,
@@ -154,12 +157,13 @@ export default function TicketPage({
   );
   return (
     <RouteChildPage>
-      <PageContainer>
+      <PageContainer className={PINNED_PAGE}>
         {/* Two rows from lg up: the ticket's bar across the top (`bar` in TicketPageContent), and its columns under it;
             the list's tickets beside both. Without the bar, as while the ticket loads, the first row is empty. */}
         <div
           className={cn(
             queue ? QUEUE_COLUMNS : COLUMNS,
+            PINNED_COLUMNS,
             'lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-0',
           )}
         >
@@ -855,8 +859,14 @@ function TicketPageContent({
         {/* Beside the conversation and the side column rather than in either, so it is held at the top whichever is
             shown. */}
         {phoneBar}
-        <div className={cn(MIDDLE, 'lg:row-start-2')}>
-          <div className={cn(CONVERSATION, edges)}>
+        <div
+          className={cn(
+            MIDDLE,
+            'lg:row-start-2',
+            pane === 'timeline' && PINNED_GROW,
+          )}
+        >
+          <div className={cn(CONVERSATION, PINNED_GROW, edges)}>
             {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
             <div
               ref={headRef}
@@ -919,6 +929,7 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
+                  actionsPending={!asideReady}
                   assistant={
                     assistantOn
                       ? {
@@ -980,13 +991,17 @@ function TicketPageContent({
             {/* Under Details there is nothing to scroll to: it would only add the column's gap under the tabs. */}
             <div
               ref={conversationEndRef}
-              className={cn('lg:-mt-4', pane === 'details' && 'max-lg:hidden')}
+              className={cn('-mt-4', pane === 'details' && 'max-lg:hidden')}
             />
           </div>
           {/* On a narrow screen the page scrolls as one: scrolling this into view shows the newest entry and the composer. */}
+          {/* Its gap taken back: nothing shows under the foot. */}
           <div
             ref={endRef}
-            className={pane === 'details' ? 'max-lg:hidden' : undefined}
+            className={cn(
+              '-mt-4 lg:mt-0',
+              pane === 'details' && 'max-lg:hidden',
+            )}
           />
         </div>
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}

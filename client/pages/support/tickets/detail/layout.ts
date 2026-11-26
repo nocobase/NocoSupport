@@ -39,11 +39,22 @@ export const COMPOSER_FOOT = cn(
 // same glass as at lg, reaching the screen's edges and clear of a phone's home indicator. A ticket's, a task's and an
 // approval's own pages; the portal's, and a drawer, keep theirs at the history's end.
 export const COMPOSER_FOOT_PINNED = cn(
+  // `mt-auto`: under a short history the foot stands at the bottom of the screen, not right after the last entry
+  // (`PINNED_PAGE`); `-mb` takes back the page's padding under it, so it reaches the bottom there too.
+  'max-lg:-mb-4 max-lg:mt-auto sm:max-lg:-mb-6 md:max-lg:-mb-8',
   'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6',
   'max-lg:before:pointer-events-none max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-top-8 max-lg:before:bottom-0 max-lg:before:-z-10',
   'max-lg:before:bg-linear-to-t max-lg:before:from-background/90 max-lg:before:via-background/70 max-lg:before:to-transparent max-lg:before:backdrop-blur-sm',
   'max-lg:before:[mask-image:linear-gradient(to_top,black_55%,transparent)]',
 );
+// Below lg on a record's own page with a pinned foot: the page at least as tall as the screen and its columns one
+// stretched column, so the history (`PINNED_GROW` on the middle column while it shows, and on the conversation) takes
+// the room a short one leaves and the foot reaches the bottom. Its own grid's `items-start` would leave each child its
+// content's width.
+export const PINNED_PAGE = 'max-lg:flex max-lg:min-h-full max-lg:flex-col';
+export const PINNED_COLUMNS =
+  'max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:items-stretch';
+export const PINNED_GROW = 'max-lg:flex-1';
 // `scroll-pt`: an entry scrolled to is not left under the title that stays above the conversation.
 export const CONVERSATION =
   'flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1 lg:scroll-pt-28 lg:overflow-y-auto';

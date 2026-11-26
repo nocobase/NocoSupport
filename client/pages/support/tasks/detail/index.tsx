@@ -84,6 +84,9 @@ import {
   COLUMNS_IN_DRAWER,
   COMPOSER_FOOT,
   COMPOSER_FOOT_PINNED,
+  PINNED_COLUMNS,
+  PINNED_GROW,
+  PINNED_PAGE,
   CONVERSATION,
   CONVERSATION_HEAD,
   MIDDLE,
@@ -904,8 +907,10 @@ function TaskPageContent({
       {task ? (
         <>
           {phoneBar}
-          <div className={MIDDLE}>
-            <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+          <div className={cn(MIDDLE, !nested && !details && PINNED_GROW)}>
+            <div
+              className={cn(CONVERSATION, !nested && PINNED_GROW, MIDDLE_EDGES)}
+            >
               <div
                 ref={headRef}
                 className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}
@@ -928,7 +933,7 @@ function TaskPageContent({
                   {composer}
                 </div>
                 {/* After the foot: scrolling here shows the newest entry above it. */}
-                <div ref={endRef} className='lg:-mt-4' />
+                <div ref={endRef} className='-mt-4' />
               </div>
             </div>
           </div>
@@ -982,10 +987,10 @@ function TaskPageContent({
         </RouteDrawer>
       ) : (
         <RouteChildPage>
-          <PageContainer>
+          <PageContainer className={PINNED_PAGE}>
             {/* Laid out as a ticket's page: from lg up the history scrolls under its header with the comment box at its
                 foot, and the side column runs the page's height against its right edge. */}
-            {columns(COLUMNS)}
+            {columns(cn(COLUMNS, PINNED_COLUMNS))}
           </PageContainer>
         </RouteChildPage>
       )}
