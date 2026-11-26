@@ -24,7 +24,12 @@ import type { Translation } from './translation-data.js';
 export function useAgentWordsTranslation(
   text: string,
   /** A reply translated before sending: the language it was written in, which choosing shows (`show`) with no model. */
-  original?: { readonly language: string; readonly show: () => void },
+  // One of the two shows at a time: choosing another language folds the original away (`hide`).
+  original?: {
+    readonly language: string;
+    readonly show: () => void;
+    readonly hide: () => void;
+  },
 ): {
   readonly control: ReactNode;
   readonly block: ReactNode;
@@ -87,9 +92,11 @@ export function useAgentWordsTranslation(
     const target = language ?? translation?.targetLanguage ?? viewer;
     // The language it was written in: its original, shown as it is.
     if (!again && original && target === original.language) {
+      setShown(undefined);
       original.show();
       return;
     }
+    original?.hide();
     // Plainly in that language already, told with no model: nothing to translate, said in passing.
     if (!again && writtenIn(text, target)) {
       noneNeeded(target);

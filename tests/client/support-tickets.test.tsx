@@ -1469,6 +1469,12 @@ describe('ticket page', () => {
         customerLanguageSource: 'detected',
       },
     });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/textTranslations'
+        ? { data: { runId: 'tr-2', text: 'Envíe los registros.', kept: false } }
+        : answer?.(call),
+    );
     const reply = (id: string, content: string, original?: object) => ({
       id,
       ticketId: 't-1',
@@ -1527,6 +1533,35 @@ describe('ticket page', () => {
     expect(
       await within(sent).findByText('请把日志发过来。'),
     ).toBeInTheDocument();
+    // One of the two at a time: another language folds the original away, and the original the translation.
+    await userEvent.click(
+      within(sent).getByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Spanish/ }),
+    );
+    expect(
+      await within(sent).findByText('Envíe los registros.'),
+    ).toBeInTheDocument();
+    expect(
+      within(sent).queryByText('请把日志发过来。'),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      within(sent).getByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+    );
+    expect(
+      await within(sent).findByText('请把日志发过来。'),
+    ).toBeInTheDocument();
+    expect(
+      within(sent).queryByText('Envíe los registros.'),
+    ).not.toBeInTheDocument();
     // Hiding it takes the whole bar away again.
     await userEvent.click(
       within(sent).getByRole('button', { name: enUS.tickets.original.hide }),

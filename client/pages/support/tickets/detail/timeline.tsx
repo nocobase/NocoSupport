@@ -472,7 +472,11 @@ function EntryItem({
   const agentWords = useAgentWordsTranslation(
     entry.type === 'reply' ? (entry.content ?? '') : '',
     original
-      ? { language: original.language, show: () => setOriginalOpen(true) }
+      ? {
+          language: original.language,
+          show: () => setOriginalOpen(true),
+          hide: () => setOriginalOpen(false),
+        }
       : undefined,
   );
   // How this reply's mail went, when it went by mail.
