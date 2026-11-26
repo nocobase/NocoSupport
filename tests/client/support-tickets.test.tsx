@@ -1348,7 +1348,7 @@ describe('ticket page', () => {
     });
   });
 
-  it('offers translating a message in the viewer’s own language from its More menu, and follows the viewer’s interface language', async () => {
+  it('offers translating a message beside its More button, into the viewer’s interface language where it is in another', async () => {
     const asked = vi.fn((_path: string, _language?: string) => ({
       data: { state: 'pending' },
     }));
@@ -1399,7 +1399,7 @@ describe('ticket page', () => {
       }),
     ).toBeInTheDocument();
     unmount();
-    // Read in Chinese, nothing is offered under it; Translate waits in its More menu.
+    // Read in Chinese, no language is offered by itself: Translate, beside its More button, opens the languages.
     viewer.language = 'zh-CN';
     await render('/tickets/all/t-1');
     message = (await screen.findByText('页面还是打不开。')).closest('article')!;
@@ -1407,10 +1407,7 @@ describe('ticket page', () => {
       within(message).queryByRole('button', { name: /^Translate into/ }),
     ).toBeNull();
     await userEvent.click(
-      within(message).getByRole('button', { name: enUS.tickets.timeline.more }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', {
+      await within(message).findByRole('button', {
         name: enUS.tickets.translation.translate,
       }),
     );
@@ -1493,17 +1490,14 @@ describe('ticket page', () => {
       within(chinese).queryByRole('button', { name: /^Translate into/ }),
     ).toBeNull();
 
-    // Another language than the team's, chosen from the menu beside it.
+    // The icon translates it into the viewer's language at once.
     await userEvent.click(
       within(english).getByRole('button', {
-        name: enUS.tickets.translation.otherLanguage,
+        name: /^Translate into .*Chinese/,
       }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: /Spanish/ }),
-    );
     expect(translate).toHaveBeenCalledTimes(1);
-    expect(translate).toHaveBeenLastCalledWith('es-ES');
+    expect(translate).toHaveBeenLastCalledWith(undefined);
     expect(
       await within(english).findByText(enUS.tickets.translation.pending),
     ).toBeInTheDocument();
@@ -3957,6 +3951,85 @@ describe('ticket page', () => {
         name: `${enUS.tickets.composer.modes.reply}, ${enUS.tickets.composer.handoffWaiting}`,
       });
       expect(reply.querySelector('[data-draft-waiting]')).not.toBeNull();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
+  it('sets a draft taken into the box aside on closing, its card offering it again on reopening', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: { runId: 'r-1', waiting: true },
+            suggestions: [],
+          },
+        };
+      if (call.path === 'tickets/t-1/agentDrafts/r-1')
+        return {
+          data: {
+            id: 'r-1',
+            kind: 'reply',
+            level: 'suggest',
+            taskTitle: null,
+            approval: null,
+            status: 'succeeded',
+            stale: false,
+            draft: {
+              text: 'Clear the cache and try again.',
+              answerable: true,
+              gap: null,
+              citations: [],
+            },
+          },
+        };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      const openReply = async () =>
+        userEvent.click(
+          await within(composer).findByRole('tab', {
+            name: new RegExp(`^${enUS.tickets.composer.modes.reply}`),
+          }),
+        );
+      await openReply();
+      await userEvent.click(
+        await within(composer).findByRole('button', {
+          name: enUS.ticketAgent.draftUse,
+        }),
+      );
+      const editor = () =>
+        within(composer).getByRole('textbox', {
+          name: enUS.tickets.composer.modes.reply,
+        });
+      await waitFor(() =>
+        expect(editor().textContent).toContain(
+          'Clear the cache and try again.',
+        ),
+      );
+      await userEvent.click(
+        within(composer).getByRole('button', {
+          name: enUS.tickets.composer.close,
+        }),
+      );
+      await openReply();
+      // Back as it was before Edit: the box empty, the draft on its card.
+      expect(
+        await within(composer).findByRole('button', {
+          name: enUS.ticketAgent.draftUse,
+        }),
+      ).toBeInTheDocument();
+      expect(editor().textContent).not.toContain(
+        'Clear the cache and try again.',
+      );
     } finally {
       api.mockImplementation(answer);
     }

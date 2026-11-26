@@ -10,9 +10,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
@@ -189,9 +186,12 @@ function OtherLanguages({
   current,
   translated,
   onChoose,
+  iconOnly = false,
 }: {
-  /** The language it is shown in, or offered in. */
-  readonly current: string;
+  /** The translate icon before the chevron as its trigger, beside a message's More button, where no language is offered by itself. */
+  readonly iconOnly?: boolean;
+  /** The language it is shown in, or offered in; none when nothing is offered. */
+  readonly current?: string;
   /** Marked as ready to read, with no model call. */
   readonly translated: readonly string[];
   readonly onChoose: (language: string) => void;
@@ -202,15 +202,27 @@ function OtherLanguages({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-xs'
-            aria-label={t('tickets.translation.otherLanguage')}
-            className='size-4 text-muted-foreground hover:text-foreground'
-          />
+          iconOnly ? (
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              aria-label={t('tickets.translation.translate')}
+              title={t('tickets.translation.translate')}
+              className='h-7 gap-0.5 px-1.5 text-muted-foreground'
+            />
+          ) : (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-xs'
+              aria-label={t('tickets.translation.otherLanguage')}
+              className='size-4 text-muted-foreground hover:text-foreground'
+            />
+          )
         }
       >
+        {iconOnly ? <LanguagesIcon /> : null}
         <ChevronDownIcon className='size-3.5' />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-auto min-w-36'>
@@ -240,42 +252,48 @@ function OtherLanguages({
 }
 
 /**
- * Translate in a message's More menu, for what is already in the viewer's own language and so is not offered under it:
- * the twelve team languages, those it was translated into marked.
+ * The way to have a message translated, beside its More button while it has no translation in view: the translate icon
+ * with a chevron, as quiet as the More button. Where the message is in another language than the viewer's (`offer`) the
+ * icon translates it into theirs at once, its name saying so, and the chevron opens the other languages; else both open
+ * the languages.
  */
-export function TranslateSubmenu({
+export function TranslateControl({
+  offer,
   translated = [],
-  onChoose,
+  onTranslate,
 }: {
+  readonly offer?: string;
   readonly translated?: readonly string[];
-  readonly onChoose: (language: string) => void;
+  readonly onTranslate: (language?: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const languageName = useLanguageName();
+  if (!offer)
+    return (
+      <OtherLanguages iconOnly translated={translated} onChoose={onTranslate} />
+    );
+  const name = t('tickets.translation.translateInto', {
+    language: languageName(offer),
+  });
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
+    <span className='flex items-center'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='icon-sm'
+        aria-label={name}
+        title={name}
+        className='text-muted-foreground'
+        onClick={() => onTranslate()}
+      >
         <LanguagesIcon />
-        {t('tickets.translation.translate')}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className='w-auto min-w-36'>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            {t('tickets.translation.menuLabel')}
-          </DropdownMenuLabel>
-          {TEAM_LANGUAGES.map((language) => (
-            <DropdownMenuItem key={language} onClick={() => onChoose(language)}>
-              {languageName(language)}
-              {translated.includes(language) ? (
-                <span className='ml-auto pl-4 text-xs text-muted-foreground'>
-                  {t('tickets.translation.translated')}
-                </span>
-              ) : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+      </Button>
+      <OtherLanguages
+        current={offer}
+        translated={translated}
+        onChoose={onTranslate}
+      />
+    </span>
   );
 }
 

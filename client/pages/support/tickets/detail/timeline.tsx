@@ -58,10 +58,10 @@ import {
 import { TicketChannelIcon } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
 import { writtenIn } from './reply-language-data.js';
-import { AgentWordsTranslation } from './agent-words-translation.js';
+import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import {
   OriginalBlock,
-  TranslateSubmenu,
+  TranslateControl,
   TranslationBlock,
 } from './translation.js';
 import {
@@ -134,9 +134,9 @@ export function Timeline({
   } = useTicketTranslationState(ticket.id, entries);
   // Asking for a translation is a colleague's who handles the ticket, as translating a reply is.
   const canTranslate = ticket.can.handle === true;
-  // Nothing is translated until asked, while translating is on. Under what looks written in another language than the
-  // viewer reads (their interface's until they choose another), told in the browser with no model, the way to ask is
-  // offered, in that language; under what is in theirs, it waits in the message's More menu.
+  // Nothing is translated until asked, while translating is on. The way to ask stands beside the message's More button
+  // while nothing is translated: Translate into the viewer's language (their interface's until they choose another)
+  // where it looks written in another, told in the browser with no model, else Translate opening the languages.
   const translatable = (words: string | null | undefined): boolean =>
     canTranslate && translationMeta?.enabled === true && Boolean(words?.trim());
   const translationOffer = (
@@ -145,8 +145,6 @@ export function Timeline({
     translatable(words) && !writtenIn(words ?? '', translationLanguage)
       ? translationLanguage
       : undefined;
-  const translationInMenu = (words: string | null | undefined): boolean =>
-    translatable(words) && writtenIn(words ?? '', translationLanguage);
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -318,8 +316,8 @@ export function Timeline({
             ? translationOffer(entry.content)
             : undefined
         }
-        translateInMenu={
-          entry.type === 'customerMessage' && translationInMenu(entry.content)
+        translatable={
+          entry.type === 'customerMessage' && translatable(entry.content)
         }
         onTranslate={
           canTranslate
@@ -373,11 +371,15 @@ export function Timeline({
                 name: contactName,
               }}
               files={ticket.descriptionFiles}
-              menuItems={
-                translationInMenu(ticket.description) ? (
-                  <TranslateSubmenu
+              actions={
+                translatable(ticket.description) &&
+                !translations.get(OPENING) ? (
+                  <TranslateControl
+                    offer={translationOffer(ticket.description)}
                     translated={translated.get(OPENING)}
-                    onChoose={(language) => void translate(OPENING, language)}
+                    onTranslate={(language) =>
+                      void translate(OPENING, language)
+                    }
                   />
                 ) : undefined
               }
@@ -390,7 +392,6 @@ export function Timeline({
                     translation={translations.get(OPENING)}
                     translated={translated.get(OPENING)}
                     files={ticket.descriptionFiles}
-                    offer={translationOffer(ticket.description)}
                     onTranslate={
                       canTranslate
                         ? (language, again) =>
@@ -451,7 +452,7 @@ function EntryItem({
   im,
   translation,
   offerTranslation,
-  translateInMenu = false,
+  translatable = false,
   translated,
   onTranslate,
   onEntryEdited,
@@ -467,8 +468,8 @@ function EntryItem({
   readonly translation?: Translation;
   /** The viewer's language, to offer translating the customer's message into, while it is in another language. */
   readonly offerTranslation?: string;
-  /** Whether translating the customer's message, in the viewer's own language, is offered in its More menu. */
-  readonly translateInMenu?: boolean;
+  /** Whether translating the customer's message is offered beside its More button, while none is in view. */
+  readonly translatable?: boolean;
   /** Every language the customer's message was translated into, kept for everyone. */
   readonly translated?: readonly string[];
   /** Translates the customer's message, for the first time or again, into the team's language or one chosen, for who may. */
@@ -477,6 +478,13 @@ function EntryItem({
 }): ReactElement {
   const { t } = useTranslation();
   const ticketMail = useTicketMail();
+  // A reply an agent sent, or a person sent as an agent drafted it: in the customer's language, for a colleague to read
+  // in theirs.
+  const agentWrote =
+    entry.type === 'reply' && (entry.actorType === 'agent' || entry.viaAgent);
+  const agentWords = useAgentWordsTranslation(
+    agentWrote ? (entry.content ?? '') : '',
+  );
   // How this reply's mail went, when it went by mail.
   const delivery = ticketMail?.byEntry.get(entry.id);
   // A customer's mail too long to show whole: its beginning, and the whole on its own.
@@ -609,11 +617,12 @@ function EntryItem({
         at={entry.at}
         format={format}
         entryId={entry.id}
-        menuItems={
-          translateInMenu && onTranslate ? (
-            <TranslateSubmenu
+        actions={
+          translatable && onTranslate && !translation ? (
+            <TranslateControl
+              offer={offerTranslation}
               translated={translated}
-              onChoose={(language) => onTranslate(language)}
+              onTranslate={(language) => onTranslate(language)}
             />
           ) : undefined
         }
@@ -636,7 +645,6 @@ function EntryItem({
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
           translation ||
-          offerTranslation ||
           fullBody ||
           bodyMissing ||
           quoteHiddenUrl ||
@@ -657,7 +665,6 @@ function EntryItem({
               <TranslationBlock
                 translation={translation}
                 files={entry.files}
-                offer={offerTranslation}
                 translated={translated}
                 onTranslate={onTranslate}
               />
@@ -668,9 +675,6 @@ function EntryItem({
         {entry.content ?? ''}
       </MessageCard>
     );
-  // A reply an agent sent, or a person sent as an agent drafted it.
-  const agentWrote =
-    entry.type === 'reply' && (entry.actorType === 'agent' || entry.viaAgent);
   if (entry.type === 'reply')
     return (
       <MessageCard
@@ -717,6 +721,7 @@ function EntryItem({
             <ImRepliedThereMark source={ticket.source} />
           ) : undefined
         }
+        actions={agentWords.control}
         // An agent sent it, or a person sent what an agent drafted: said, with what started the agent.
         agentMark={
           entry.actorType === 'agent'
@@ -739,7 +744,10 @@ function EntryItem({
           ) : undefined
         }
         footer={
-          delivery || entry.original || refusedFiles?.length || agentWrote ? (
+          delivery ||
+          entry.original ||
+          refusedFiles?.length ||
+          agentWords.block ? (
             <>
               {delivery ? <DeliveryProblem delivery={delivery} /> : null}
               {refusedFiles?.length ? (
@@ -747,10 +755,9 @@ function EntryItem({
               ) : null}
               {entry.original ? (
                 <OriginalBlock original={entry.original} files={entry.files} />
-              ) : agentWrote ? (
-                // What an agent wrote to the customer, in their language, for a colleague to read in theirs.
-                <AgentWordsTranslation text={entry.content ?? ''} />
-              ) : null}
+              ) : (
+                agentWords.block
+              )}
             </>
           ) : undefined
         }
@@ -836,12 +843,16 @@ function NoteEntry({
     entry.actorId === session?.user.id;
   // Whoever may handle the ticket deletes an agent's note; a person's only its author.
   const deletable = mine || (canHandle && entry.actorType === 'agent');
-  if (entry.deletedAt)
-    return <DeletedNote entry={entry} name={name} format={format} />;
   // An agent's note, or one the ticket assistant wrote on someone's question: the note's mark with a sparkle where a
   // person's has its pen, told apart at a glance in the same colour.
   const byAgent =
     entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
+  // What an agent wrote for the team, in the agents' working language, for a colleague to read in theirs.
+  const agentWords = useAgentWordsTranslation(
+    byAgent && !entry.deletedAt ? (entry.content ?? '') : '',
+  );
+  if (entry.deletedAt)
+    return <DeletedNote entry={entry} name={name} format={format} />;
   return (
     <>
       <MessageCard
@@ -854,12 +865,8 @@ function NoteEntry({
         files={entry.files}
         editedAt={entry.editedAt}
         agentMark={entry.agentExecutionId ? 'assistant' : undefined}
-        // What an agent wrote for the team, in the agents' working language, for a colleague to read in theirs.
-        footer={
-          byAgent && !editing ? (
-            <AgentWordsTranslation text={entry.content ?? ''} />
-          ) : undefined
-        }
+        actions={editing ? undefined : agentWords.control}
+        footer={editing ? undefined : (agentWords.block ?? undefined)}
         agentSource={
           processTarget(entry) ? (
             <AgentSource source={entry} target={processTarget(entry)} />
@@ -1011,10 +1018,8 @@ function MessageMenu({
   onEdit,
   onDelete,
   onCopy,
-  extra,
 }: {
   readonly entryId?: string;
-  readonly extra?: ReactNode;
   readonly onEdit?: () => void;
   readonly onDelete?: () => void;
   /** Copies its words, formatted; none when it is only files. */
@@ -1072,7 +1077,6 @@ function MessageMenu({
               {t('tickets.timeline.copyMessage')}
             </DropdownMenuItem>
           ) : null}
-          {extra}
           {onEdit ? (
             <DropdownMenuItem onClick={onEdit}>
               <PencilIcon />
@@ -1122,7 +1126,7 @@ export function MessageCard({
   status,
   byline,
   footer,
-  menuItems,
+  actions,
 }: {
   readonly icon: ReactNode;
   readonly label: string;
@@ -1165,8 +1169,8 @@ export function MessageCard({
   readonly byline?: ReactNode;
   /** Under it, after its files: as what went wrong with a reply's mail. */
   readonly footer?: ReactNode;
-  /** More in its More menu, after what every message offers: as translating a customer's message. */
-  readonly menuItems?: ReactNode;
+  /** Beside its More button, before it: as the way to have it translated. */
+  readonly actions?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const textRef = useRef<HTMLDivElement>(null);
@@ -1241,9 +1245,9 @@ export function MessageCard({
         ) : null}
         {speaker && !body ? (
           <span className='ml-auto flex h-0 items-center'>
+            {actions}
             <MessageMenu
               entryId={entryId}
-              extra={menuItems}
               onEdit={onEdit}
               onDelete={onDelete}
               onCopy={
