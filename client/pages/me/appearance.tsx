@@ -15,6 +15,7 @@ import {
 } from '#components/ui/field';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 
+import { localeLabel } from '../../layouts/components/locale-label.js';
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
 import { useThemePreset } from '../../theme/theme-context.js';
 import { themePresets } from '../../theme/theme-presets.js';
@@ -49,7 +50,7 @@ export default function AppearancePage(): ReactElement {
                 onChange={handleLocaleChange}
                 options={locales.map((definition) => ({
                   value: definition.locale,
-                  label: definition.label,
+                  label: localeLabel(definition),
                 }))}
               />
             ) : null}

@@ -54,7 +54,7 @@ The authorization provider clears the permission snapshot before rendering a new
 
 Reminder rules (`/settings/reminders`, route `notificationReminders`, `client/pages/support/reminders/page.tsx`) is a page of the Automation category, behind the settings item `support.workflows` / `read`: the team's automatic reminders, edited on the page itself (`client/pages/support/reminders/card.tsx`, with `usePageLeave` asking before unsaved input is left). It says only how long ahead a reminder is sent (`serviceExpiringDays`, `taskDueSoonHours`) and carries no switch: every support notification is a notification kind the plugin always delivers in the inbox, and the SLA reminders follow each service's targets. Notifications in System settings and in Personal settings are the notification plugin's pages; the inbox's Notification settings link opens the personal one (`/me/notifications`).
 
-The account menu language control in `client/layouts/components/language-switcher.tsx` uses a shadcn submenu with radio items. Render it inside `DropdownMenuContent` to preserve menu keyboard navigation and selection semantics.
+The account menu language control in `client/layouts/components/language-switcher.tsx` uses a shadcn submenu with radio items. Render it inside `DropdownMenuContent` to preserve menu keyboard navigation and selection semantics. Every place that lists the application's locales (that submenu and Language and appearance) names them through `localeLabel` (`client/layouts/components/locale-label.ts`): Chinese reads 简体中文 or 繁體中文 rather than the framework's 中文, as the support pages' language lists name it (`useLanguageName`); remove it if `getLocaleLabel` in `@nocobase/i18n` comes to name Chinese by its script.
 
 ## Branded loading
 

@@ -4,6 +4,10 @@ import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  languageNames: {
+    simplifiedChinese: '简体中文',
+    traditionalChinese: '繁體中文',
+  },
   landing: {
     noRole: {
       title: '你还没有被分配角色',

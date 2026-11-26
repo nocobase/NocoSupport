@@ -5,6 +5,10 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  languageNames: {
+    simplifiedChinese: 'Simplified Chinese',
+    traditionalChinese: 'Traditional Chinese',
+  },
   landing: {
     noRole: {
       title: 'You have no role yet',

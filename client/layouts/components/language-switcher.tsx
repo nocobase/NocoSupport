@@ -12,6 +12,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { cn } from 'cn';
 
+import { localeLabel as labelOf } from './locale-label.js';
 import { useLocaleChange } from './use-locale-change.js';
 
 export interface LanguageSwitcherProps {
@@ -40,8 +41,12 @@ export function LanguageSwitcher({
           {t('actions.language', { defaultValue: 'Language' })}
         </span>
         <span className='text-muted-foreground'>
-          {locales.find((definition) => definition.locale === locale)?.label ??
-            locale}
+          {(() => {
+            const current = locales.find(
+              (definition) => definition.locale === locale,
+            );
+            return current ? labelOf(current) : locale;
+          })()}
         </span>
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
@@ -56,7 +61,7 @@ export function LanguageSwitcher({
               value={definition.locale}
               disabled={switching}
             >
-              {definition.label}
+              {labelOf(definition)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
