@@ -242,11 +242,25 @@ function OtherLanguages({
  */
 export function TranslateControl({
   translated = [],
+  pending = false,
   onTranslate,
 }: {
   readonly translated?: readonly string[];
+  /** Translating it for the first time: said here, where it was asked for, rather than under the message. */
+  readonly pending?: boolean;
   readonly onTranslate: (language?: string) => void;
 }): ReactElement {
+  const { t } = useTranslation();
+  if (pending)
+    return (
+      <span
+        role='status'
+        className='flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground'
+      >
+        <Spinner className='size-3.5' />
+        {t('tickets.translation.pending')}
+      </span>
+    );
   return (
     <OtherLanguages iconOnly translated={translated} onChoose={onTranslate} />
   );

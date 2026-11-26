@@ -359,8 +359,10 @@ export function Timeline({
               files={ticket.descriptionFiles}
               actions={
                 translatable(ticket.description) &&
-                !translations.get(OPENING) ? (
+                (!translations.get(OPENING) ||
+                  firstPending(translations.get(OPENING))) ? (
                   <TranslateControl
+                    pending={firstPending(translations.get(OPENING))}
                     translated={translated.get(OPENING)}
                     onTranslate={(language) =>
                       void translate(OPENING, language)
@@ -374,7 +376,11 @@ export function Timeline({
                     <RefusedFilesNotice files={im.refusedFiles.get(OPENING)!} />
                   ) : null}
                   <TranslationBlock
-                    translation={translations.get(OPENING)}
+                    translation={
+                      firstPending(translations.get(OPENING))
+                        ? undefined
+                        : translations.get(OPENING)
+                    }
                     translated={translated.get(OPENING)}
                     files={ticket.descriptionFiles}
                     onTranslate={
@@ -600,8 +606,11 @@ function EntryItem({
         format={format}
         entryId={entry.id}
         actions={
-          translatable && onTranslate && !translation ? (
+          translatable &&
+          onTranslate &&
+          (!translation || firstPending(translation)) ? (
             <TranslateControl
+              pending={firstPending(translation)}
               translated={translated}
               onTranslate={(language) => onTranslate(language)}
             />
@@ -625,7 +634,7 @@ function EntryItem({
         }
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
-          translation ||
+          (translation && !firstPending(translation)) ||
           fullBody ||
           bodyMissing ||
           quoteHiddenUrl ||
@@ -644,7 +653,9 @@ function EntryItem({
                 <RefusedFilesNotice files={refusedFiles} />
               ) : null}
               <TranslationBlock
-                translation={translation}
+                translation={
+                  firstPending(translation) ? undefined : translation
+                }
                 files={entry.files}
                 translated={translated}
                 onTranslate={onTranslate}
@@ -1075,6 +1086,10 @@ function MessageMenu({
     </DropdownMenu>
   );
 }
+
+/** Asked for the first time, nothing to show yet: said beside the More button, where it was asked for. */
+const firstPending = (translation: Translation | undefined): boolean =>
+  translation?.state === 'pending' && !translation.text;
 
 // The ticket's conversation, every speaker's avatar down the left and the words the column's width. The customer and the
 // team each have a bubble of their own colour. A note is not said to the customer, so it has none, nor a bubble's padding

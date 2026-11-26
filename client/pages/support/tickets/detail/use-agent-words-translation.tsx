@@ -31,6 +31,8 @@ export function useAgentWordsTranslation(text: string): {
   const enabled = Boolean(context?.enabled && text.trim());
   const translation = enabled && shown?.of === text ? shown : undefined;
   const offer = enabled && !writtenIn(text, viewer) ? viewer : undefined;
+  // Asked for the first time, nothing to show yet: said beside the More button, where it was asked for.
+  const firstPending = translation?.state === 'pending' && !translation.text;
   const translate = (language?: string, again = false): void => {
     if (!context) return;
     const target = language ?? translation?.targetLanguage ?? viewer;
@@ -68,12 +70,13 @@ export function useAgentWordsTranslation(text: string): {
   };
   return {
     control:
-      enabled && !translation ? (
-        <TranslateControl onTranslate={translate} />
+      enabled && (!translation || firstPending) ? (
+        <TranslateControl pending={firstPending} onTranslate={translate} />
       ) : null,
-    block: translation ? (
-      <TranslationBlock translation={translation} onTranslate={translate} />
-    ) : null,
+    block:
+      translation && !firstPending ? (
+        <TranslationBlock translation={translation} onTranslate={translate} />
+      ) : null,
     offer,
     translation,
     translate,
