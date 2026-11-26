@@ -2599,7 +2599,7 @@ export function agentRunRoutes(
       summary: 'What the customer wrote on a ticket, translated',
       operationId: 'listTicketTranslations',
       description:
-        'What a colleague had translated of the ticket’s opening (`sourceKey` `ticket`) and of its customer messages, each in the language last asked for (the team’s working language unless they chose another), with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
+        'What colleagues had translated of the ticket’s opening (`sourceKey` `ticket`) and of its customer messages, one item for each language a piece was translated into (`targetLanguage`; the team’s working language unless they chose another), kept for everyone, with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
       responses: {
         '200': listResponse(
           z.object({
@@ -2671,13 +2671,24 @@ export function agentRunRoutes(
           .orderBy('supportAgentRuns.id')
           .execute(),
       ]);
-      // The latest run of each piece says whether one is on its way or the last one failed, and into which language.
-      const latest = new Map<string, { status: string; target: string }>();
-      for (const run of runs)
-        latest.set(str(run.sourceEntryId) || 'ticket', {
+      // Each piece in each language it was translated into, kept for everyone, so a colleague who chooses a language
+      // already asked for reads it rather than asking the model again. The latest run of each piece and language says
+      // whether one is on its way or the last one failed.
+      const keyOf = (sourceKey: string, target: string) =>
+        `${sourceKey}\u0000${target}`;
+      const latest = new Map<
+        string,
+        { sourceKey: string; target: string; status: string }
+      >();
+      for (const run of runs) {
+        const sourceKey = str(run.sourceEntryId) || 'ticket';
+        const target = str(run.targetLanguage) || team;
+        latest.set(keyOf(sourceKey, target), {
+          sourceKey,
+          target,
           status: str(run.status),
-          target: str(run.targetLanguage) || team,
         });
+      }
       const items = new Map<
         string,
         {
@@ -2691,8 +2702,9 @@ export function agentRunRoutes(
       >();
       const shown = new Map<string, (typeof rows)[number]>();
       for (const row of rows) {
-        shown.set(str(row.sourceKey), row);
-        items.set(str(row.sourceKey), {
+        const key = keyOf(str(row.sourceKey), str(row.targetLanguage));
+        shown.set(key, row);
+        items.set(key, {
           sourceKey: str(row.sourceKey),
           state: 'ready',
           targetLanguage: str(row.targetLanguage),
@@ -2701,16 +2713,16 @@ export function agentRunRoutes(
           text: str(row.text) || null,
         });
       }
-      for (const [sourceKey, { status, target }] of latest) {
+      for (const [key, { sourceKey, target, status }] of latest) {
         const state =
           status === 'queued' || status === 'running'
             ? 'pending'
-            : status === 'failed' && !items.has(sourceKey)
+            : status === 'failed' && !items.has(key)
               ? 'failed'
               : null;
         if (state)
-          items.set(sourceKey, {
-            ...(items.get(sourceKey) ?? {
+          items.set(key, {
+            ...(items.get(key) ?? {
               sourceKey,
               targetLanguage: target,
               language: null,
@@ -2752,15 +2764,16 @@ export function agentRunRoutes(
           };
       }
       return c.json({
-        data: [...items.values()].map((item) => {
-          const saved = shown.get(item.sourceKey);
+        data: [...items.entries()].map(([key, item]) => {
+          const saved = shown.get(key);
           const run = saved?.runId
             ? runs.find((run) => run.id === saved.runId)
             : [...runs]
                 .reverse()
                 .find(
                   (run) =>
-                    (str(run.sourceEntryId) || 'ticket') === item.sourceKey,
+                    (str(run.sourceEntryId) || 'ticket') === item.sourceKey &&
+                    (str(run.targetLanguage) || team) === item.targetLanguage,
                 );
           return {
             ...item,

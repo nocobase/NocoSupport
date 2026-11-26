@@ -1373,7 +1373,7 @@ const enUS = {
       when: {
         triage: 'By itself when a ticket comes in',
         translate:
-          "When a colleague clicks Translate under a customer's message, or asks for a translation in the reply box",
+          "When a colleague clicks Translate under a customer's message, or asks for a translation in the reply box; and when a new ticket's acknowledgement is sent and its customer's language cannot be told locally",
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft: 'When a colleague runs it by hand',
@@ -3970,6 +3970,7 @@ const enUS = {
       show: 'Show translation',
       translateInto: 'Translate into {{language}}',
       otherLanguage: 'Translate into another language',
+      translated: 'Translated',
       retry: 'Translate again',
       translateFailed: 'Could not translate it. Try again later.',
     },

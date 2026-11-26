@@ -122,14 +122,16 @@ export function Timeline({
   // What the customer wrote in another language than the team's, translated; read again with the timeline too.
   const {
     items: translations,
+    translated,
     meta: translationMeta,
+    language: translationLanguage,
     translate,
   } = useTicketTranslationState(ticket.id, entries);
   // Asking for a translation is a colleague's who handles the ticket, as translating a reply is.
   const canTranslate = ticket.can.handle === true;
   // Nothing is translated until asked: the way to ask is offered under what looks written in another language than
   // the team's, told in the browser with no model, while translating is on.
-  // What it is offered in is the language it would be translated into, the team's.
+  // What it is offered in is the language it would be translated into: the viewer's, the team's until they choose.
   const translationOffer = (
     words: string | null | undefined,
   ): string | undefined =>
@@ -137,7 +139,7 @@ export function Timeline({
     translationMeta?.enabled === true &&
     Boolean(words?.trim()) &&
     !writtenIn(words ?? '', translationMeta.teamLanguage)
-      ? translationMeta.teamLanguage
+      ? (translationLanguage ?? translationMeta.teamLanguage)
       : undefined;
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
@@ -304,6 +306,8 @@ export function Timeline({
         format={format}
         im={im}
         translation={translations.get(entry.id)}
+        translated={translated.get(entry.id)}
+        teamLanguage={translationMeta?.teamLanguage}
         offerTranslation={
           entry.type === 'customerMessage'
             ? translationOffer(entry.content)
@@ -311,7 +315,7 @@ export function Timeline({
         }
         onTranslate={
           canTranslate
-            ? (language) => void translate(entry.id, language)
+            ? (language, again) => void translate(entry.id, language, again)
             : undefined
         }
         onEntryEdited={timeline.replaceEntry}
@@ -368,11 +372,14 @@ export function Timeline({
                   ) : null}
                   <TranslationBlock
                     translation={translations.get(OPENING)}
+                    translated={translated.get(OPENING)}
+                    teamLanguage={translationMeta?.teamLanguage}
                     files={ticket.descriptionFiles}
                     offer={translationOffer(ticket.description)}
                     onTranslate={
                       canTranslate
-                        ? (language) => void translate(OPENING, language)
+                        ? (language, again) =>
+                            void translate(OPENING, language, again)
                         : undefined
                     }
                   />
@@ -429,6 +436,8 @@ function EntryItem({
   im,
   translation,
   offerTranslation,
+  translated,
+  teamLanguage,
   onTranslate,
   onEntryEdited,
 }: {
@@ -441,10 +450,13 @@ function EntryItem({
   readonly im: ImThreadFacts;
   /** A customer's message in another language than the team's, translated. */
   readonly translation?: Translation;
-  /** The team's language, to offer translating the customer's message into, while it is in another language. */
+  /** The viewer's language, to offer translating the customer's message into, while it is in another language. */
   readonly offerTranslation?: string;
+  /** Every language the customer's message was translated into, kept for everyone. */
+  readonly translated?: readonly string[];
+  readonly teamLanguage?: string;
   /** Translates the customer's message, for the first time or again, into the team's language or one chosen, for who may. */
-  readonly onTranslate?: (language?: string) => void;
+  readonly onTranslate?: (language?: string, again?: boolean) => void;
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -622,6 +634,8 @@ function EntryItem({
                 translation={translation}
                 files={entry.files}
                 offer={offerTranslation}
+                translated={translated}
+                teamLanguage={teamLanguage}
                 onTranslate={onTranslate}
               />
             </>

@@ -1,19 +1,22 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { reasonOf } from '../../errors.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
 const POLL_MS = 4000;
+const keyOf = (sourceKey: string, language: string) =>
+  `${sourceKey}\u0000${language}`;
 
 /** `GET /tickets/:ticketId/translations`: a piece of what the customer wrote, in the team's working language. */
 export interface Translation {
   readonly sourceKey: string;
   readonly state: 'pending' | 'ready' | 'failed';
   /** The language it is translated into: the team's unless the colleague who asked chose another. */
-  readonly targetLanguage?: string;
+  readonly targetLanguage: string;
   /** The language the customer wrote their own words in; null for none. */
   readonly language: string | null;
   readonly title: string | null;
@@ -38,28 +41,67 @@ export interface TranslationMeta {
   readonly teamLanguage: string;
 }
 
+/** Where a viewer's chosen language is kept: in their own browser, as it changes only what they see. */
+const languageKey = (userId: string | undefined) =>
+  `${userId}:support:translation-language`;
+function readLanguage(userId: string | undefined): string | null {
+  try {
+    return localStorage.getItem(languageKey(userId)) || null;
+  } catch {
+    return null;
+  }
+}
+function writeLanguage(userId: string | undefined, language: string): void {
+  try {
+    localStorage.setItem(languageKey(userId), language);
+  } catch {
+    // The choice just lasts for this page.
+  }
+}
+
 /**
  * The ticket's translations, and asking for one (`POST …/translations/:sourceKey`): nothing is translated until a
- * colleague asks, for the first time or again.
+ * colleague asks, for the first time or again. Each piece is kept in every language anyone asked for, for everyone;
+ * each viewer reads the one in their language (the team's until they choose another, which their browser remembers),
+ * else the team's. Choosing a language a piece is already in shows it with no model call; only Translate again asks the
+ * model once more.
  */
 export function useTicketTranslationState(
   ticketId: string,
   revision: unknown,
 ): {
+  /** What this viewer reads of each piece. */
   readonly items: ReadonlyMap<string, Translation>;
+  /** Every language each piece was translated into. */
+  readonly translated: ReadonlyMap<string, readonly string[]>;
   /** Null until the first read. */
   readonly meta: TranslationMeta | null;
-  /** Translates the piece, into `language` when one is chosen, else the team's; an earlier translation shows meanwhile. */
-  readonly translate: (sourceKey: string, language?: string) => Promise<void>;
+  /** The language this viewer reads translations in: the one they chose, else the team's. Null until the first read. */
+  readonly language: string | null;
+  /**
+   * Shows the piece in `language` (else this viewer's), and chooses it for what they read from now on: as kept when it
+   * already is, else translated. `again` asks the model once more even so; the earlier translation shows meanwhile.
+   */
+  readonly translate: (
+    sourceKey: string,
+    language?: string,
+    again?: boolean,
+  ) => Promise<void>;
 } {
   const { t } = useTranslation();
   const toaster = useToaster();
   const api = useApiClient();
+  const { session } = useAuthentication();
+  const userId = session?.user.id;
+  const [chosen, setChosen] = useState<string | null>(() =>
+    readLanguage(userId),
+  );
   const [state, setState] = useState<{
-    readonly items: ReadonlyMap<string, Translation>;
+    /** Keyed by piece and language. */
+    readonly all: ReadonlyMap<string, Translation>;
     readonly meta: TranslationMeta | null;
     readonly reads: number;
-  }>(() => ({ items: new Map(), meta: null, reads: 0 }));
+  }>(() => ({ all: new Map(), meta: null, reads: 0 }));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,7 +115,12 @@ export function useTicketTranslationState(
           if (controller.signal.aborted) return;
           setState((current) => ({
             ...current,
-            items: new Map(body.data.map((item) => [item.sourceKey, item])),
+            all: new Map(
+              body.data.map((item) => [
+                keyOf(item.sourceKey, item.targetLanguage),
+                item,
+              ]),
+            ),
             meta: body.meta,
           }));
         },
@@ -83,7 +130,28 @@ export function useTicketTranslationState(
     return () => controller.abort();
   }, [api, ticketId, revision, state.reads]);
 
-  const pending = [...state.items.values()].some(
+  const language = state.meta ? (chosen ?? state.meta.teamLanguage) : null;
+  const { items, translated } = useMemo(() => {
+    const items = new Map<string, Translation>();
+    const translated = new Map<string, string[]>();
+    for (const item of state.all.values()) {
+      if (item.state === 'ready')
+        translated.set(item.sourceKey, [
+          ...(translated.get(item.sourceKey) ?? []),
+          item.targetLanguage,
+        ]);
+      // The viewer's language first, else the team's.
+      const current = items.get(item.sourceKey);
+      if (
+        item.targetLanguage === language ||
+        (!current && item.targetLanguage === state.meta?.teamLanguage)
+      )
+        items.set(item.sourceKey, item);
+    }
+    return { items, translated };
+  }, [state.all, state.meta, language]);
+
+  const pending = [...state.all.values()].some(
     (item) => item.state === 'pending',
   );
   useEffect(() => {
@@ -93,29 +161,42 @@ export function useTicketTranslationState(
       POLL_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [pending, state.items]);
+  }, [pending, state.all]);
 
   const translate = useCallback(
-    async (sourceKey: string, language?: string) => {
+    async (sourceKey: string, choice?: string, again = false) => {
+      const target = choice ?? language;
+      if (!target) return;
+      if (choice && choice !== chosen) {
+        setChosen(choice);
+        writeLanguage(userId, choice);
+      }
+      const kept = state.all.get(keyOf(sourceKey, target));
+      // Already in that language, for everyone: shown as it is, with no model call.
+      if (!again && kept && kept.state !== 'failed') return;
       // On its way at once, the earlier translation kept: the poll above then reads it until it is done.
       setState((current) => {
-        const items = new Map(current.items);
-        items.set(sourceKey, {
-          ...(items.get(sourceKey) ?? {
+        const all = new Map(current.all);
+        const key = keyOf(sourceKey, target);
+        all.set(key, {
+          ...(all.get(key) ?? {
             sourceKey,
+            targetLanguage: target,
             language: null,
             title: null,
             text: null,
           }),
           state: 'pending',
         });
-        return { ...current, items };
+        return { ...current, all };
       });
       try {
         await api.request({
           path: `tickets/${encodeURIComponent(ticketId)}/translations/${encodeURIComponent(sourceKey)}`,
           method: 'POST',
-          ...(language ? { query: { language } } : {}),
+          ...(target !== state.meta?.teamLanguage
+            ? { query: { language: target } }
+            : {}),
         });
       } catch (error: unknown) {
         toaster.show({
@@ -128,8 +209,18 @@ export function useTicketTranslationState(
       }
       setState((current) => ({ ...current, reads: current.reads + 1 }));
     },
-    [api, ticketId, toaster, t],
+    [
+      api,
+      ticketId,
+      toaster,
+      t,
+      language,
+      chosen,
+      userId,
+      state.all,
+      state.meta,
+    ],
   );
 
-  return { items: state.items, meta: state.meta, translate };
+  return { items, translated, meta: state.meta, language, translate };
 }

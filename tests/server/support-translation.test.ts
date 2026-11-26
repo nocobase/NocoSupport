@@ -531,7 +531,7 @@ test('a colleague has a message translated again, its earlier translation standi
     .toEqual([[entryId, 'ready', '页面一直在加载。']]);
 
   // Into another language than the team's, when the colleague chooses one: the model is told it, and the page then
-  // shows that translation, saying which language it is in.
+  // lists it beside the team's, each saying which language it is in, for everyone.
   model.answer = answer({
     language: 'en',
     requested: null,
@@ -555,7 +555,10 @@ test('a colleague has a message translated again, its earlier translation standi
         item.text,
       ]),
     )
-    .toEqual([[entryId, 'ready', 'es-ES', 'La página sigue cargando.']]);
+    .toEqual([
+      [entryId, 'ready', 'zh-CN', '页面一直在加载。'],
+      [entryId, 'ready', 'es-ES', 'La página sigue cargando.'],
+    ]);
   expect(
     (await send(agent, 'POST', `${path}?language=not%20a%20tag`)).status,
   ).toBe(400);

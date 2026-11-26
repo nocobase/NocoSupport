@@ -1235,12 +1235,13 @@ describe('ticket page', () => {
   });
 
   it('translates a customer message only when asked, offering it under words in another language than the team’s', async () => {
-    let asked = false;
+    let asked: string | null = null;
     translationsAnswer = () => ({
       data: asked
         ? [
             {
               sourceKey: 'e-9',
+              targetLanguage: asked,
               state: 'pending',
               language: null,
               title: null,
@@ -1255,9 +1256,8 @@ describe('ticket page', () => {
         customerLanguageSource: 'detected',
       },
     });
-    const translate = vi.fn((language?: unknown) => {
-      // Asked in another language, the page reads nothing on its way, so the offer comes back.
-      asked = language === undefined;
+    const translate = vi.fn((language?: string) => {
+      asked = language ?? 'zh-CN';
       return { data: { sourceKey: 'e-9', state: 'pending' } };
     });
     const answer = api.getMockImplementation();
@@ -1311,29 +1311,34 @@ describe('ticket page', () => {
     await userEvent.click(
       await screen.findByRole('menuitem', { name: /Spanish/ }),
     );
+    expect(translate).toHaveBeenCalledTimes(1);
     expect(translate).toHaveBeenLastCalledWith('es-ES');
-    await userEvent.click(
-      await within(english).findByRole('button', {
-        name: /^Translate into .*Chinese/,
-      }),
-    );
-    expect(translate).toHaveBeenCalledTimes(2);
-    expect(translate).toHaveBeenLastCalledWith(undefined);
     expect(
       await within(english).findByText(enUS.tickets.translation.pending),
     ).toBeInTheDocument();
+    localStorage.clear();
   });
 
-  it('translates a customer message again on asking, keeping the earlier translation in view meanwhile', async () => {
+  it('shows a customer message in a language it was already translated into with no model call, and translates it again on asking, keeping the earlier translation in view meanwhile', async () => {
     let state: 'ready' | 'pending' = 'ready';
     translationsAnswer = () => ({
       data: [
         {
           sourceKey: 'e-9',
-          state,
+          targetLanguage: 'zh-CN',
+          state: 'ready',
           language: 'en',
           title: null,
           text: '还是坏的。',
+        },
+        // A colleague had it in Spanish: kept for everyone.
+        {
+          sourceKey: 'e-9',
+          targetLanguage: 'es-ES',
+          state,
+          language: 'en',
+          title: null,
+          text: 'Sigue roto.',
         },
       ],
       meta: {
@@ -1343,14 +1348,14 @@ describe('ticket page', () => {
         customerLanguageSource: 'detected',
       },
     });
-    const retried = vi.fn(() => {
+    const retried = vi.fn((_language?: unknown) => {
       state = 'pending';
       return { data: { sourceKey: 'e-9', state: 'pending' } };
     });
     const answer = api.getMockImplementation();
     api.mockImplementation((call: ApiCall) =>
       call.method === 'POST' && call.path === 'tickets/t-1/translations/e-9'
-        ? retried()
+        ? retried(call.query?.language)
         : answer?.(call),
     );
     entriesAnswer = () => ({
@@ -1376,23 +1381,43 @@ describe('ticket page', () => {
     const message = (await screen.findByText('Still broken.')).closest(
       'article',
     )!;
+    // The team's language first.
     await within(message).findByText('还是坏的。');
+    await userEvent.click(
+      within(message).getByRole('button', {
+        name: enUS.tickets.translation.otherLanguage,
+      }),
+    );
+    // Spanish is marked as ready to read; choosing it shows it as kept, asking nothing.
+    const spanish = await screen.findByRole('menuitem', { name: /Spanish/ });
+    expect(
+      within(spanish).getByLabelText(enUS.tickets.translation.translated),
+    ).toBeInTheDocument();
+    await userEvent.click(spanish);
+    expect(await within(message).findByText('Sigue roto.')).toBeInTheDocument();
+    expect(
+      within(message).getByText(/Translated from English into Spanish/),
+    ).toBeInTheDocument();
+    expect(retried).not.toHaveBeenCalled();
     await userEvent.click(
       within(message).getByRole('button', {
         name: enUS.tickets.translation.retry,
       }),
     );
     expect(retried).toHaveBeenCalledTimes(1);
+    expect(retried).toHaveBeenLastCalledWith('es-ES');
     // On its way: said so, the earlier translation still there, and not offered twice.
     expect(
       await within(message).findByText(enUS.tickets.translation.pending),
     ).toBeInTheDocument();
-    expect(within(message).getByText('还是坏的。')).toBeInTheDocument();
+    expect(within(message).getByText('Sigue roto.')).toBeInTheDocument();
     expect(
       within(message).queryByRole('button', {
         name: enUS.tickets.translation.retry,
       }),
     ).not.toBeInTheDocument();
+    // The choice is this browser's, and would carry to the next test.
+    localStorage.clear();
   });
 
   it('says beside a group ticket’s replies where each was written or sent, and lists files left out', async () => {

@@ -1297,7 +1297,8 @@ const zhCN: AppResource = {
       },
       when: {
         triage: '新工单进来时自动运行',
-        translate: '客服在客户消息下点翻译，或在回复框点翻译时',
+        translate:
+          '客服在客户消息下点翻译，或在回复框点翻译时；新工单发自动确认、本地判断不出客户语言时',
         nextStep:
           '时间线有更新时：有人开着工单就自动运行，没人开着就等下次打开时运行；客服手动运行',
         draft: '客服手动运行',
@@ -3749,6 +3750,7 @@ const zhCN: AppResource = {
       show: '显示译文',
       translateInto: '翻译成{{language}}',
       otherLanguage: '翻译成其他语言',
+      translated: '已翻译',
       retry: '重新翻译',
       translateFailed: '没能翻译，请稍后再试',
     },
