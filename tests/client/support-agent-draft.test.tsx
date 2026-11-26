@@ -348,3 +348,33 @@ it('keeps the basis of a draft whose investigation went out of date, saying so, 
   await user.click(screen.getByRole('button', { name: 'looked again' }));
   expect(screen.getByText(copy.draftBasisStale)).toBeTruthy();
 });
+
+it('opens with what the page read beforehand in place, before its own reads answer', async () => {
+  // Reads that never answer: anything shown came from what it was given.
+  const api = vi.fn(() => new Promise<never>(() => undefined));
+  const prepared = {
+    runId: 'run-1',
+    waiting: true,
+    handoff: null,
+  };
+  renderSupport(
+    <AgentDraft
+      ticketId='t-1'
+      onUse={vi.fn()}
+      insightsData={{ data: { enabled: true, customerReply: prepared } }}
+      preparedRun={{
+        data: {
+          ...run(),
+          kind: 'reply',
+          level: 'suggest',
+          taskTitle: null,
+          approval: null,
+        } as never,
+      }}
+    />,
+    { api: api as never, grants: {} },
+  );
+  expect(
+    await screen.findByText('Clear the cache and try again.'),
+  ).toBeTruthy();
+});

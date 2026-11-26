@@ -45,7 +45,12 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { AgentDraft } from './agent-draft.js';
+import {
+  AgentDraft,
+  type DraftInsights,
+  type PreparedDraft,
+  preparedRunOf,
+} from './agent-draft.js';
 import {
   OriginalInBox,
   ReplyLanguageControls,
@@ -635,16 +640,15 @@ export function Composer({
   // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
   // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
   // either is seen without opening the box to look.
-  const insights = useListData<{
-    data: {
-      enabled: boolean;
-      customerReply: {
-        runId: string;
-        waiting: boolean;
-        handoff?: { reason: string } | null;
-      } | null;
-    };
-  }>(`tickets/${encodeURIComponent(ticket.id)}/agentInsights`);
+  const insights = useListData<DraftInsights>(
+    `tickets/${encodeURIComponent(ticket.id)}/agentInsights`,
+  );
+  // What that card shows, read while the box is closed, so it opens with the card in place rather than growing.
+  const preparedRunId = preparedRunOf(insights.data);
+  const preparedRun = useListData<PreparedDraft>(
+    `tickets/${encodeURIComponent(ticket.id)}/agentDrafts/${encodeURIComponent(preparedRunId ?? '')}`,
+    { active: Boolean(preparedRunId) && !open },
+  );
   const draftWaiting = Boolean(
     insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
   );
@@ -841,6 +845,8 @@ export function Composer({
           {mode === 'reply' ? (
             <AgentDraft
               ticketId={ticket.id}
+              insightsData={insights.data}
+              preparedRun={preparedRunId ? preparedRun.data : undefined}
               askNow={draftWanted}
               onAsked={() => setDraftWanted(false)}
               onWorkingChange={setDrafting}

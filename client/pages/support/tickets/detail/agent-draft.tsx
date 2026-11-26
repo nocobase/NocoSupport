@@ -18,7 +18,7 @@ import {
 } from './investigation-freshness.js';
 
 /** `GET tickets/:id/agentDrafts/:runId`. */
-interface DraftRun {
+export interface DraftRun {
   readonly id: string;
   /** Asked for, prepared when the customer wrote, or a follow-up once a task was done. */
   readonly kind: 'draft' | 'reply' | 'followUp';
@@ -51,6 +51,34 @@ interface DraftRun {
 
 const POLL_MS = 1500;
 
+/** `GET tickets/:id/agentInsights`, as far as a draft reads it. */
+export interface DraftInsights {
+  readonly data: {
+    readonly enabled: boolean;
+    readonly customerReply: {
+      readonly runId: string;
+      readonly waiting: boolean;
+      /** It handed the ticket to a person, until someone answers the customer. */
+      readonly handoff?: {
+        readonly reason: string;
+        readonly note: string;
+      } | null;
+    } | null;
+    readonly followUp?: { readonly runId: string } | null;
+  };
+}
+
+/** The run a card shows unasked: the automatic reply's waiting draft or its handover, while it is open. */
+export const preparedRunOf = (
+  insights: DraftInsights | undefined,
+): string | undefined => {
+  const reply = insights?.data.enabled ? insights.data.customerReply : null;
+  return reply && (reply.waiting || reply.handoff) ? reply.runId : undefined;
+};
+
+/** `GET tickets/:id/agentDrafts/:runId`, read before the box opens. */
+export type PreparedDraft = { readonly data: DraftRun };
+
 /**
  * Shows what an agent drafted for the reply, with what it rests on, or the customer agent's handover. A draft is asked
  * for from the reply box's own button (`askNow`), apart from these cards. Nothing is sent from here: using a draft puts
@@ -62,8 +90,13 @@ export function AgentDraft({
   askNow = false,
   onAsked,
   onWorkingChange,
+  insightsData,
+  preparedRun,
 }: {
   readonly ticketId: string;
+  /** What the page read before the box opened, so its card shows as the box opens rather than pushing it down after. */
+  readonly insightsData?: DraftInsights;
+  readonly preparedRun?: PreparedDraft;
   /** The draft's words, and the run they came from, to send with the reply. */
   readonly onUse: (text: string, runId: string) => void;
   /** Something else on the page asked for a draft: it is asked for as soon as it can be, as by its own button. */
@@ -78,18 +111,9 @@ export function AgentDraft({
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticketId)}`;
-  const insights = useListData<{
-    data: {
-      enabled: boolean;
-      customerReply: {
-        runId: string;
-        waiting: boolean;
-        /** It handed the ticket to a person, until someone answers the customer. */
-        handoff?: { reason: string; note: string } | null;
-      } | null;
-      followUp: { runId: string } | null;
-    };
-  }>(`${path}/agentInsights`);
+  const insights = useListData<DraftInsights>(`${path}/agentInsights`, {
+    placeholderData: insightsData,
+  });
   const [asked, setAsked] = useState<string>();
   // What was prepared without anyone asking waits here, the newer first, until a draft is asked for: the customer agent's
   // answer to what the customer wrote, or a follow-up once a task was done. Run ids sort in the order they were made.
@@ -110,7 +134,11 @@ export function AgentDraft({
   const investigationShown = useInvestigationFreshness(ticketId);
   const run = useListData<{ data: DraftRun }>(
     `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
-    { active: Boolean(runId) },
+    {
+      active: Boolean(runId),
+      placeholderData:
+        preparedRun && preparedRun.data.id === runId ? preparedRun : undefined,
+    },
   );
   const current = runId ? run.data?.data : undefined;
   const working =

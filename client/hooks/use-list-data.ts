@@ -23,6 +23,11 @@ export interface ListDataOptions<T> {
    * Return `undefined` to keep the data until that read.
    */
   merge?: (current: T, change: DataChange) => T | undefined;
+  /**
+   * Shown until this view's own read arrives, such as what the page read beforehand for something that opens later,
+   * so it opens at its full size rather than growing once its read lands.
+   */
+  placeholderData?: T;
 }
 
 /** What a view reading a record shows once a confirmed write removed it. */
@@ -45,6 +50,7 @@ export function useListData<T>(
     active = true,
     scopes,
     merge,
+    placeholderData,
   } = typeof options === 'boolean' ? { keepPreviousData: options } : options;
   const api = useApiClient();
   const [revision, setRevision] = useState(0);
@@ -132,7 +138,9 @@ export function useListData<T>(
   });
   return {
     path: result.path,
-    data: result.path === path || keepPreviousData ? result.data : undefined,
+    data:
+      (result.path === path || keepPreviousData ? result.data : undefined) ??
+      placeholderData,
     loading: !active || result.path !== path || result.key !== key,
     error: result.path === path ? result.error : undefined,
     revision,

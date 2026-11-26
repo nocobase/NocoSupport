@@ -35,6 +35,23 @@ import { AgentSource, ProcessTime } from './agent-source.js';
 import { ASSISTANT_TOOLS } from './assistant-tools.js';
 
 /** `GET tickets/:id/assistant`. */
+/** `GET tickets/:id/assistant?conversation=new`: the conversations and no messages, as the box opens on them. */
+export type AssistantPreview = { readonly data: AssistantView };
+
+/**
+ * The box's list read while it is closed, by the page that opens it, so it opens with its conversations in place rather
+ * than growing once its read lands. Read again each time it closes, as something may have been asked.
+ */
+export function useAssistantPreview(
+  ticketId: string,
+  active: boolean,
+): AssistantPreview | undefined {
+  return useListData<AssistantPreview>(
+    `tickets/${encodeURIComponent(ticketId)}/assistant?conversation=new`,
+    { active },
+  ).data;
+}
+
 interface AssistantView {
   readonly enabled: boolean;
   /** The conversation read; null for a new one. Absent from an older server. */
@@ -116,6 +133,7 @@ export function AssistantConversation({
   onFollowUpDone,
   autoFocus = false,
   onClose,
+  preview,
 }: {
   readonly ticketId: string;
   /** May work on the ticket: with leave to create tasks too, what it drafted opens in New task. */
@@ -130,6 +148,8 @@ export function AssistantConversation({
   readonly autoFocus?: boolean;
   /** Closes its box, from the heading's corner. */
   readonly onClose: () => void;
+  /** Its list as the page read it before it opened (`useAssistantPreview`), so it opens at its size. */
+  readonly preview?: AssistantPreview;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -145,7 +165,10 @@ export function AssistantConversation({
   const [listing, setListing] = useState(true);
   const { data, error, reload } = useListData<{ data: AssistantView }>(
     `${path}?conversation=${encodeURIComponent(listing ? 'new' : chosen)}`,
-    { keepPreviousData: true },
+    {
+      keepPreviousData: true,
+      placeholderData: listing || chosen === 'new' ? preview : undefined,
+    },
   );
   const view = data?.data;
   const conversations = view?.conversations ?? [];
@@ -677,11 +700,13 @@ export function TicketAssistantBox({
   onClose,
   followUp,
   onFollowUpDone,
+  preview,
 }: {
   readonly ticketId: string;
   readonly canHandle?: boolean;
   readonly onChanged: () => void;
   readonly onClose: () => void;
+  readonly preview?: AssistantPreview;
   readonly followUp?: FollowUpTarget | null;
   readonly onFollowUpDone?: () => void;
 }): ReactElement {
@@ -698,6 +723,7 @@ export function TicketAssistantBox({
         onChanged={onChanged}
         followUp={followUp}
         onFollowUpDone={onFollowUpDone}
+        preview={preview}
         autoFocus
       />
     </section>

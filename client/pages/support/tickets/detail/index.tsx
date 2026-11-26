@@ -91,7 +91,11 @@ import {
   TicketTasksCard,
 } from '../../tasks/ticket-card.js';
 import { TicketAssistantPanel } from './assistant-panel.js';
-import { AskAssistantButton, TicketAssistantBox } from './ticket-assistant.js';
+import {
+  AskAssistantButton,
+  TicketAssistantBox,
+  useAssistantPreview,
+} from './ticket-assistant.js';
 import { CustomerCard, PropertiesCard, SlaCard } from './cards.js';
 import { ClaimButton } from './claim-button.js';
 import {
@@ -300,6 +304,11 @@ function TicketPageContent({
   // assistant panel reads it).
   const [assistantOn, setAssistantOn] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Its list, read while it is closed, so it opens at its size.
+  const assistantPreview = useAssistantPreview(
+    ticketId,
+    assistantOn && !asking,
+  );
   const ticketLoaded = request.data !== undefined;
   useEffect(() => {
     if (!ticketLoaded || asideReady) return;
@@ -924,6 +933,7 @@ function TicketPageContent({
                               canHandle
                               onChanged={refreshAll}
                               onClose={close}
+                              preview={assistantPreview}
                             />
                           ),
                         }
@@ -955,6 +965,7 @@ function TicketPageContent({
                         ticketId={ticket.id}
                         onChanged={refreshAll}
                         onClose={() => setAsking(false)}
+                        preview={assistantPreview}
                       />
                     </div>
                   ) : null}
