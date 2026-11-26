@@ -3976,6 +3976,8 @@ const enUS = {
       otherLanguage: 'Choose a language to translate into',
       menuLabel: 'Translate into',
       translated: 'Translated',
+      // The language a reply was written in before it was translated and sent.
+      original: 'Original',
       retry: 'Translate again',
       translateFailed: 'Could not translate it. Try again later.',
       noneNeeded: 'Already in {{language}}: nothing to translate.',

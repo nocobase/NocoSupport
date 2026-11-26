@@ -199,9 +199,12 @@ export function TranslationBlock({
  */
 function OtherLanguages({
   translated,
+  original,
   onChoose,
   iconOnly = false,
 }: {
+  /** The language it was written in before it was translated and sent: marked as the original, shown with no model call. */
+  readonly original?: string;
   /** The translate icon before the chevron as its trigger, beside a message's More button, where no language is offered by itself. */
   readonly iconOnly?: boolean;
   /** Marked as ready to read, with no model call. */
@@ -244,10 +247,12 @@ function OtherLanguages({
           {TEAM_LANGUAGES.map((language) => (
             <DropdownMenuItem key={language} onClick={() => onChoose(language)}>
               {languageName(language)}
-              {translated.includes(language) ? (
+              {language === original || translated.includes(language) ? (
                 // Said in words: a check mark reads as the language chosen.
                 <span className='ml-auto pl-4 text-xs text-muted-foreground'>
-                  {t('tickets.translation.translated')}
+                  {language === original
+                    ? t('tickets.translation.original')
+                    : t('tickets.translation.translated')}
                 </span>
               ) : null}
             </DropdownMenuItem>
@@ -264,10 +269,13 @@ function OtherLanguages({
  */
 export function TranslateControl({
   translated = [],
+  original,
   pending = false,
   onTranslate,
 }: {
   readonly translated?: readonly string[];
+  /** The language a reply was written in before it was translated and sent, marked as the original. */
+  readonly original?: string;
   /** Translating it for the first time: said here, where it was asked for, rather than under the message. */
   readonly pending?: boolean;
   readonly onTranslate: (language?: string) => void;
@@ -284,7 +292,12 @@ export function TranslateControl({
       </span>
     );
   return (
-    <OtherLanguages iconOnly translated={translated} onChoose={onTranslate} />
+    <OtherLanguages
+      iconOnly
+      translated={translated}
+      original={original}
+      onChoose={onTranslate}
+    />
   );
 }
 
@@ -295,14 +308,25 @@ export function TranslateControl({
 export function OriginalBlock({
   original,
   files,
+  open: openProp,
+  onOpenChange,
 }: {
   readonly original: { readonly content: string; readonly language: string };
   readonly files?: readonly AttachedFile[];
+  /** Held by the message, whose language menu opens it too. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   // Folded until asked for: the reply as the customer read it is what the conversation shows.
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: (value: boolean) => boolean): void => {
+    const value = next(open);
+    setOwnOpen(value);
+    onOpenChange?.(value);
+  };
   return (
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
       <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>

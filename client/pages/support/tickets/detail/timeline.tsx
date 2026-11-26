@@ -465,13 +465,15 @@ function EntryItem({
 }): ReactElement {
   const { t } = useTranslation();
   const ticketMail = useTicketMail();
-  // A reply in the customer's language, for a colleague to read in theirs: one an agent sent, or a person sent as an
-  // agent drafted it or wrote it themselves. One translated before sending shows what the colleague wrote instead.
-  const translatableReply =
-    entry.type === 'reply' &&
-    (entry.actorType === 'agent' || entry.viaAgent || !entry.original);
+  // A reply in the customer's language, for a colleague to read in theirs, whoever wrote it. One translated before
+  // sending has its original's language in the menu, marked as such, which opens the original with no model call.
+  const [originalOpen, setOriginalOpen] = useState(false);
+  const original = entry.type === 'reply' ? entry.original : undefined;
   const agentWords = useAgentWordsTranslation(
-    translatableReply ? (entry.content ?? '') : '',
+    entry.type === 'reply' ? (entry.content ?? '') : '',
+    original
+      ? { language: original.language, show: () => setOriginalOpen(true) }
+      : undefined,
   );
   // How this reply's mail went, when it went by mail.
   const delivery = ticketMail?.byEntry.get(entry.id);
@@ -744,11 +746,15 @@ function EntryItem({
               {refusedFiles?.length ? (
                 <RefusedFilesNotice files={refusedFiles} />
               ) : null}
+              {agentWords.block}
               {entry.original ? (
-                <OriginalBlock original={entry.original} files={entry.files} />
-              ) : (
-                agentWords.block
-              )}
+                <OriginalBlock
+                  original={entry.original}
+                  files={entry.files}
+                  open={originalOpen}
+                  onOpenChange={setOriginalOpen}
+                />
+              ) : null}
             </>
           ) : undefined
         }

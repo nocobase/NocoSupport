@@ -3757,6 +3757,8 @@ const zhCN: AppResource = {
       otherLanguage: '选择翻译语言',
       menuLabel: '翻译成',
       translated: '已翻译',
+      // The language a reply was written in before it was translated and sent.
+      original: '原文',
       retry: '重新翻译',
       translateFailed: '没能翻译，请稍后再试',
       noneNeeded: '已经是{{language}}，无需翻译',

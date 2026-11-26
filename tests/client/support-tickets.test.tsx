@@ -1459,7 +1459,7 @@ describe('ticket page', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
-  it('offers translating a reply a colleague wrote themselves, but not one translated before sending, whose original shows', async () => {
+  it('offers translating every reply, marking a reply’s original language as the original, which opens it', async () => {
     translationsAnswer = () => ({
       data: [],
       meta: {
@@ -1504,11 +1504,25 @@ describe('ticket page', () => {
       }),
     ).toBeInTheDocument();
     const sent = screen.getByText('Please send the logs.').closest('article')!;
+    // Its original folded away, until its language is chosen, marked as the original: shown with no model call.
     expect(
-      within(sent).queryByRole('button', {
+      within(sent).queryByText('请把日志发过来。'),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      within(sent).getByRole('button', {
         name: enUS.tickets.translation.translate,
       }),
-    ).not.toBeInTheDocument();
+    );
+    const chinese = await screen.findByRole('menuitem', {
+      name: /Chinese \(Simplified\)/,
+    });
+    expect(
+      within(chinese).getByText(enUS.tickets.translation.original),
+    ).toBeInTheDocument();
+    await userEvent.click(chinese);
+    expect(
+      await within(sent).findByText('请把日志发过来。'),
+    ).toBeInTheDocument();
   });
 
   it('offers translating a message beside its More button, into the viewer’s interface language where it is in another', async () => {

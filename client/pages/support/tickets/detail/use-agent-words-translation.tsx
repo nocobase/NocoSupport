@@ -21,7 +21,11 @@ import type { Translation } from './translation-data.js';
  * is. `control` is the way to ask, for beside a message's More button, while nothing is translated; `block` the
  * translation under it, with Translate again and the languages. Both null where translating is off or not theirs.
  */
-export function useAgentWordsTranslation(text: string): {
+export function useAgentWordsTranslation(
+  text: string,
+  /** A reply translated before sending: the language it was written in, which choosing shows (`show`) with no model. */
+  original?: { readonly language: string; readonly show: () => void },
+): {
   readonly control: ReactNode;
   readonly block: ReactNode;
   /** In another language than the viewer's: the language offered. */
@@ -73,12 +77,19 @@ export function useAgentWordsTranslation(text: string): {
         ? [translation.targetLanguage]
         : []),
     ]),
-  ].filter((language) => !writtenIn(text, language));
+  ].filter(
+    (language) => !writtenIn(text, language) && language !== original?.language,
+  );
   // Asked for the first time, nothing to show yet: said beside the More button, where it was asked for.
   const firstPending = translation?.state === 'pending' && !translation.text;
   const translate = (language?: string, again = false): void => {
     if (!context) return;
     const target = language ?? translation?.targetLanguage ?? viewer;
+    // The language it was written in: its original, shown as it is.
+    if (!again && original && target === original.language) {
+      original.show();
+      return;
+    }
     // Plainly in that language already, told with no model: nothing to translate, said in passing.
     if (!again && writtenIn(text, target)) {
       noneNeeded(target);
@@ -129,6 +140,7 @@ export function useAgentWordsTranslation(text: string): {
       <TranslateControl
         pending={firstPending}
         translated={translated}
+        original={original?.language}
         onTranslate={translate}
       />
     ) : null,
