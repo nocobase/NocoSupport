@@ -11,9 +11,7 @@ import { useListData } from '#hooks/use-list-data';
 import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
-import { writtenIn } from './reply-language-data.js';
-import { TranslationBlock } from './translation.js';
-import type { Translation } from './translation-data.js';
+import { AgentWordsTranslation } from './agent-words-translation.js';
 import { type Citation, Citations } from './citations.js';
 import {
   basisOutOfDate,
@@ -86,13 +84,13 @@ export type PreparedDraft = { readonly data: DraftRun };
  * Shows what an agent drafted for the reply, with what it rests on, or the customer agent's handover. A draft is asked
  * for from the reply box's own button (`askNow`), apart from these cards. A draft is edited in the reply box, beside what
  * is already written there, or sent as it is on the colleague's word (`onSend`), through the box's own sending. A draft
- * not in the team's language can be translated for the colleague to read; what is sent stays the draft's words.
+ * not in the colleague's own language can be translated for them to read, as its handover's note can; what is sent stays
+ * the draft's words.
  */
 export function AgentDraft({
   ticketId,
   onUse,
   onSend,
-  teamLanguage,
   askNow = false,
   onAsked,
   onWorkingChange,
@@ -111,8 +109,6 @@ export function AgentDraft({
     runId: string,
     onSent: () => void,
   ) => Promise<void>;
-  /** The team's language: a draft in another can be translated into it, or any language, for the colleague to read. */
-  readonly teamLanguage?: string;
   /** Something else on the page asked for a draft: it is asked for as soon as it can be, as by its own button. */
   readonly askNow?: boolean;
   /** That ask has been taken up. */
@@ -145,10 +141,6 @@ export function AgentDraft({
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [sendingDraft, setSendingDraft] = useState(false);
-  // The draft read in another language, for the colleague only, by the run it translates.
-  const [translation, setTranslation] = useState<
-    (Translation & { readonly runId: string }) | undefined
-  >();
   // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
   const investigationShown = useInvestigationFreshness(ticketId);
   const run = useListData<{ data: DraftRun }>(
@@ -201,42 +193,6 @@ export function AgentDraft({
   }, [askNow, enabled, onAsked, ask]);
 
   if (!enabled) return null;
-
-  const translateDraft = async (
-    id: string,
-    text: string,
-    language: string,
-  ): Promise<void> => {
-    setTranslation({
-      runId: id,
-      sourceKey: id,
-      state: 'pending',
-      targetLanguage: language,
-      language: null,
-      title: null,
-      text: translation?.runId === id ? translation.text : null,
-    });
-    try {
-      const { data } = await api.request<{ data: { text: string } }>({
-        path: `${path}/replyTranslation`,
-        method: 'POST',
-        json: { text, language },
-      });
-      setTranslation({
-        runId: id,
-        sourceKey: id,
-        state: 'ready',
-        targetLanguage: language,
-        language: null,
-        title: null,
-        text: data.text,
-      });
-    } catch {
-      setTranslation((shown) =>
-        shown ? { ...shown, state: 'failed' } : shown,
-      );
-    }
-  };
 
   const reject = async (id: string): Promise<void> => {
     setDismissed(true);
@@ -298,6 +254,7 @@ export function AgentDraft({
               {handoff.note}
             </p>
           ) : null}
+          {handoff.note ? <AgentWordsTranslation text={handoff.note} /> : null}
         </div>
         {draft?.gap ? (
           <p className='text-xs text-muted-foreground'>
@@ -376,23 +333,7 @@ export function AgentDraft({
           <div className='max-h-48 overflow-y-auto text-sm'>
             <Markdown>{draft.text}</Markdown>
           </div>
-          {teamLanguage ? (
-            <TranslationBlock
-              translation={
-                translation?.runId === current.id ? translation : undefined
-              }
-              offer={
-                writtenIn(draft.text, teamLanguage) ? undefined : teamLanguage
-              }
-              onTranslate={(language) =>
-                void translateDraft(
-                  current.id,
-                  draft.text,
-                  language ?? teamLanguage,
-                )
-              }
-            />
-          ) : null}
+          <AgentWordsTranslation text={draft.text} />
         </div>
       ) : null}
       {draft.basis ? (

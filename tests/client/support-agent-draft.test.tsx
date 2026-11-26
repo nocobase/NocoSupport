@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import { AgentDraft } from '../../client/pages/support/tickets/detail/agent-draft.js';
+import { AgentWordsTranslationContext } from '../../client/pages/support/tickets/detail/agent-words-context.js';
 import { usePublishInvestigationFreshness } from '../../client/pages/support/tickets/detail/investigation-freshness.js';
 import { renderSupport } from '../helpers/support-client.js';
 
@@ -419,24 +420,22 @@ it('translates a draft in another language for the colleague, and only for them'
     }),
   );
   const api = vi.fn((call: ApiCall) =>
-    call.path.endsWith('/replyTranslation')
+    call.path.endsWith('/textTranslations')
       ? {
           data: {
             runId: 'tr-1',
             text: 'Clear the browser cache and try again.',
+            kept: false,
           },
         }
       : base(call),
   );
   const onSend = vi.fn(() => Promise.resolve());
+  // The page offers it where translating is on; the colleague reads the application in English.
   renderSupport(
-    <AgentDraft
-      ticketId='t-1'
-      onUse={vi.fn()}
-      onSend={onSend}
-      teamLanguage='en'
-      askNow
-    />,
+    <AgentWordsTranslationContext value={{ ticketId: 't-1', enabled: true }}>
+      <AgentDraft ticketId='t-1' onUse={vi.fn()} onSend={onSend} askNow />
+    </AgentWordsTranslationContext>,
     { api, grants: {} },
   );
   const user = userEvent.setup();
@@ -452,10 +451,10 @@ it('translates a draft in another language for the colleague, and only for them'
   ).toBeTruthy();
   expect(api).toHaveBeenCalledWith(
     expect.objectContaining({
-      path: 'tickets/t-1/replyTranslation',
+      path: 'tickets/t-1/textTranslations',
       json: {
         text: 'Hola, borre la caché del navegador y vuelva a intentarlo, por favor.',
-        language: 'en',
+        language: 'en-US',
       },
     }),
   );
@@ -468,10 +467,12 @@ it('translates a draft in another language for the colleague, and only for them'
   );
 });
 
-it('offers no translation of a draft already in the team’s language', async () => {
+it('offers no translation of a draft already in the colleague’s language', async () => {
   const api = apiFor(run());
   renderSupport(
-    <AgentDraft ticketId='t-1' onUse={vi.fn()} teamLanguage='en' askNow />,
+    <AgentWordsTranslationContext value={{ ticketId: 't-1', enabled: true }}>
+      <AgentDraft ticketId='t-1' onUse={vi.fn()} askNow />
+    </AgentWordsTranslationContext>,
     { api, grants: {} },
   );
   expect(

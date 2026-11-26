@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   traceRead,
   traceOf,
@@ -719,6 +721,62 @@ export class SupportAgentService {
       await this.finish(id, 'failed', code);
       throw new ReplyTranslationFailed(code);
     }
+  }
+
+  /**
+   * What the agents wrote on a ticket, translated for a colleague to read (a draft, a handover's note, a reply they
+   * sent, a summary): kept by the words and the language, so that whoever asks next reads it with no model call; `again`
+   * translates it once more. Translated as a reply is, while they wait. Changes nothing they wrote.
+   */
+  async translateText(input: {
+    readonly ticketId: string;
+    readonly authorizedById: string;
+    readonly text: string;
+    readonly target: string;
+    readonly again?: boolean;
+  }): Promise<{
+    readonly runId: string | null;
+    readonly text: string;
+    readonly kept: boolean;
+  }> {
+    const textHash = createHash('sha256').update(input.text).digest('hex');
+    const kept = input.again
+      ? undefined
+      : await this.root()
+          .query.selectFrom('supportTextTranslations')
+          .select(['text', 'runId'])
+          .where('ticketId', '=', input.ticketId)
+          .where('textHash', '=', textHash)
+          .where('targetLanguage', '=', input.target)
+          .executeTakeFirst();
+    if (kept)
+      return {
+        runId: str(kept.runId) || null,
+        text: str(kept.text),
+        kept: true,
+      };
+    const translated = await this.translateReply(input);
+    await this.root().transaction(async (tx) => {
+      await tx.query
+        .deleteFrom('supportTextTranslations')
+        .where('ticketId', '=', input.ticketId)
+        .where('textHash', '=', textHash)
+        .where('targetLanguage', '=', input.target)
+        .execute();
+      await tx.query
+        .insertInto('supportTextTranslations')
+        .values({
+          id: sortableId(),
+          ticketId: input.ticketId,
+          textHash,
+          targetLanguage: input.target,
+          text: translated.text,
+          runId: translated.runId,
+          createdAt: new Date(),
+        })
+        .execute();
+    });
+    return { ...translated, kept: false };
   }
 
   /**

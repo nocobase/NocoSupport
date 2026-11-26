@@ -884,7 +884,6 @@ export function Composer({
                   onSent,
                 })
               }
-              teamLanguage={replyLanguage.team}
             />
           ) : null}
           <Field data-invalid={shownError ? true : undefined}>

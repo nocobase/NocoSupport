@@ -699,6 +699,69 @@ test('a reply is translated into the customer’s language for its writer to che
   expect(failed.body.error.reason).toBe('TRANSLATION_FAILED');
 });
 
+test('what the agents wrote is translated for a colleague to read, kept for the next who asks, and again on asking', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { agent, nobody, newTicket, turn } = await world(testApp);
+  await turn();
+  const ticketId = await newTicket(
+    'Cannot sign in',
+    'The page keeps spinning.',
+  );
+  const path = `/tickets/${ticketId}/textTranslations`;
+  const body = { text: 'Please clear the browser cache.', language: 'zh-CN' };
+  expect(
+    (
+      await request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    ).status,
+  ).toBe(401);
+  expect((await send(nobody, 'POST', path, body)).status).toBe(403);
+
+  model.requests.length = 0;
+  model.answer = { text: JSON.stringify({ text: '请清除浏览器缓存。' }) };
+  const first = await send(agent, 'POST', path, body);
+  expect(first.status).toBe(200);
+  expect(first.body.data).toMatchObject({
+    text: '请清除浏览器缓存。',
+    kept: false,
+  });
+  expect(model.requests).toHaveLength(1);
+  // Asked again for the same words and language: read as kept, with no model call.
+  const second = await send(agent, 'POST', path, body);
+  expect(second.body.data).toEqual({
+    runId: first.body.data.runId,
+    text: '请清除浏览器缓存。',
+    kept: true,
+  });
+  expect(model.requests).toHaveLength(1);
+  // Translate again asks once more, and that one is kept from then on.
+  model.answer = { text: JSON.stringify({ text: '请先清除浏览器缓存。' }) };
+  const again = await send(agent, 'POST', path, { ...body, again: true });
+  expect(again.body.data).toMatchObject({
+    text: '请先清除浏览器缓存。',
+    kept: false,
+  });
+  expect(model.requests).toHaveLength(2);
+  expect((await send(agent, 'POST', path, body)).body.data.text).toBe(
+    '请先清除浏览器缓存。',
+  );
+  // Gone with its ticket.
+  const db = app.container.resolve(databaseManagerToken).connection();
+  expect(
+    await db.query
+      .selectFrom('supportTextTranslations')
+      .select('id')
+      .where('ticketId', '=', ticketId)
+      .execute(),
+  ).toHaveLength(1);
+});
+
 test('with translating off a reply is not translated', async ({ testApp }) => {
   const { agent, newTicket, turn } = await world(testApp);
   await turn({ translate: 'off' });

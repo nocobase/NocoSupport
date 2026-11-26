@@ -58,6 +58,7 @@ import {
 import { TicketChannelIcon } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
 import { writtenIn } from './reply-language-data.js';
+import { AgentWordsTranslation } from './agent-words-translation.js';
 import {
   OriginalBlock,
   TranslateSubmenu,
@@ -667,6 +668,9 @@ function EntryItem({
         {entry.content ?? ''}
       </MessageCard>
     );
+  // A reply an agent sent, or a person sent as an agent drafted it.
+  const agentWrote =
+    entry.type === 'reply' && (entry.actorType === 'agent' || entry.viaAgent);
   if (entry.type === 'reply')
     return (
       <MessageCard
@@ -735,7 +739,7 @@ function EntryItem({
           ) : undefined
         }
         footer={
-          delivery || entry.original || refusedFiles?.length ? (
+          delivery || entry.original || refusedFiles?.length || agentWrote ? (
             <>
               {delivery ? <DeliveryProblem delivery={delivery} /> : null}
               {refusedFiles?.length ? (
@@ -743,6 +747,9 @@ function EntryItem({
               ) : null}
               {entry.original ? (
                 <OriginalBlock original={entry.original} files={entry.files} />
+              ) : agentWrote ? (
+                // What an agent wrote to the customer, in their language, for a colleague to read in theirs.
+                <AgentWordsTranslation text={entry.content ?? ''} />
               ) : null}
             </>
           ) : undefined
@@ -847,6 +854,12 @@ function NoteEntry({
         files={entry.files}
         editedAt={entry.editedAt}
         agentMark={entry.agentExecutionId ? 'assistant' : undefined}
+        // What an agent wrote for the team, in the agents' working language, for a colleague to read in theirs.
+        footer={
+          byAgent && !editing ? (
+            <AgentWordsTranslation text={entry.content ?? ''} />
+          ) : undefined
+        }
         agentSource={
           processTarget(entry) ? (
             <AgentSource source={entry} target={processTarget(entry)} />

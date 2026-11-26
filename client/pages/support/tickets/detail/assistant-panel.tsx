@@ -31,6 +31,7 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import { reasonOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
+import { AgentWordsTranslation } from './agent-words-translation.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
 import { SideCard } from '../../tasks/side-card.js';
 import {
@@ -491,6 +492,7 @@ export function TicketAssistantPanel({
                   <p className='text-sm' title={t('ticketAgent.source')}>
                     {insights.summary.text}
                   </p>
+                  <AgentWordsTranslation text={insights.summary.text} />
                 </div>
               ) : investigation?.state === 'pending' ? (
                 <div

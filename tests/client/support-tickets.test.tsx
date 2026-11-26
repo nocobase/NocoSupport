@@ -1292,6 +1292,62 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('translates what an agent sent the customer for a colleague to read, keeping it for everyone', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const asked = vi.fn((_json: unknown) => ({
+      data: { runId: 'tr-1', text: '请清除浏览器缓存后重试。', kept: false },
+    }));
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/textTranslations'
+        ? asked(call.json)
+        : answer?.(call),
+    );
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-agent',
+          ticketId: 't-1',
+          at: '2026-10-29T09:40:00.000Z',
+          type: 'reply',
+          actorType: 'agent',
+          actorId: null,
+          actor: { id: 'agent', name: 'Agent' },
+          content: 'Please clear the browser cache and try again.',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const reply = (
+      await screen.findByText('Please clear the browser cache and try again.')
+    ).closest('article')!;
+    await userEvent.click(
+      await within(reply).findByRole('button', {
+        name: /^Translate into .*Chinese/,
+      }),
+    );
+    expect(
+      await within(reply).findByText('请清除浏览器缓存后重试。'),
+    ).toBeInTheDocument();
+    expect(asked).toHaveBeenCalledWith({
+      text: 'Please clear the browser cache and try again.',
+      language: 'zh-CN',
+    });
+  });
+
   it('offers translating a message in the viewer’s own language from its More menu, and follows the viewer’s interface language', async () => {
     const asked = vi.fn((_path: string, _language?: string) => ({
       data: { state: 'pending' },

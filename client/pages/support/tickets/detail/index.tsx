@@ -124,6 +124,7 @@ import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
 import { useTimeline } from './timeline-data.js';
+import { AgentWordsTranslationContext } from './agent-words-context.js';
 import { writtenIn } from './reply-language-data.js';
 import {
   OPENING,
@@ -1105,7 +1106,17 @@ function TicketPageContent({
 
   return (
     <>
-      {body}
+      {/* What the agents wrote can be translated to read where translating is on and the viewer handles the ticket. */}
+      <AgentWordsTranslationContext
+        value={{
+          ticketId,
+          enabled:
+            titleTranslations.meta?.enabled === true &&
+            ticket?.can.handle === true,
+        }}
+      >
+        {body}
+      </AgentWordsTranslationContext>
       <DeleteDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
