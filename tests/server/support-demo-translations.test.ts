@@ -314,7 +314,8 @@ for (const configured of [false, true]) {
         );
     }
     if (configured) {
-      // The internal import-only option must not disable translation of an ordinary new customer message.
+      // The demo's translations are its own: a new customer message after it is not translated by itself, since nothing
+      // is until a colleague asks.
       expect(
         (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
           .status,
@@ -328,7 +329,7 @@ for (const configured of [false, true]) {
         .select('id')
         .where('title', '=', stories[0]!.title)
         .executeTakeFirstOrThrow();
-      const entry = await appendEntry(db.connection(), {
+      await appendEntry(db.connection(), {
         ticketId: String(ticket.id),
         at: new Date(),
         type: 'customerMessage',
@@ -337,26 +338,10 @@ for (const configured of [false, true]) {
         content: 'Please check the new invoice as well.',
         customerVisible: true,
       });
-      expect(await translationRuns()).toHaveLength(1);
-      model.answer = {
-        text: JSON.stringify({
-          language: 'en-US',
-          requested: null,
-          title: null,
-          text: '也请检查新发票。',
-        }),
-      };
       await app.container
         .resolve(supportAgentsToken)
         .drain(new Date(Date.now() + 60_000));
-      expect(model.requests).toHaveLength(1);
-      expect(
-        await query
-          .selectFrom('supportTranslations')
-          .select('text')
-          .where('sourceKey', '=', String(entry.id))
-          .executeTakeFirstOrThrow(),
-      ).toEqual({ text: '也请检查新发票。' });
+      expect(await translationRuns()).toEqual([]);
     }
   });
 }

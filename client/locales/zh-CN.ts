@@ -1297,7 +1297,7 @@ const zhCN: AppResource = {
       },
       when: {
         triage: '新工单进来时自动运行',
-        translate: '客户的工单和每条消息进来时，以及同事在回复框点翻译时',
+        translate: '客服在客户消息下点翻译，或在回复框点翻译时',
         nextStep:
           '时间线有更新时：有人开着工单就自动运行，没人开着就等下次打开时运行；客服手动运行',
         draft: '客服手动运行',
@@ -1336,7 +1336,7 @@ const zhCN: AppResource = {
     workingLanguageHint: 'Agent 写给团队的内容和客户消息的译文都用这种语言。',
     translate: '多语言翻译',
     translateHint:
-      '客户的外语消息自动译成团队工作语言；客服回复可一键译成客户语言。同时识别客户用的语言，起草回复和自动确认跟着用它。',
+      '客服在客户的外语消息下点翻译，译成团队工作语言，不点不翻译；客服回复可一键译成客户语言。翻译时同时识别客户用的语言，起草回复和自动确认跟着用它。',
     investigation: '调查工单',
     investigationHint:
       '查同公司近 7 天的工单、同类工单、知识库和关联的任务；是缺陷时，还查已授权仓库的 issue、版本改动和代码。结论、下一步和不该做的事写成一条内部备注。',
@@ -3746,8 +3746,9 @@ const zhCN: AppResource = {
       failed: '没能翻译这条消息',
       hide: '收起译文',
       show: '显示译文',
+      translate: '翻译',
       retry: '重新翻译',
-      retryFailed: '没能重新翻译，请稍后再试',
+      translateFailed: '没能翻译，请稍后再试',
     },
     timeline: {
       label: '时间线',

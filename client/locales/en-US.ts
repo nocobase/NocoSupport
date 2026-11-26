@@ -1373,7 +1373,7 @@ const enUS = {
       when: {
         triage: 'By itself when a ticket comes in',
         translate:
-          "As a customer's ticket and each of their messages come in, and when a colleague asks for a translation in the reply box",
+          "When a colleague clicks Translate under a customer's message, or asks for a translation in the reply box",
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft: 'When a colleague runs it by hand',
@@ -1428,7 +1428,7 @@ const enUS = {
       'What the agent writes for the team and its translations of customers’ messages are in this language.',
     translate: 'Translation',
     translateHint:
-      'A customer’s message in another language is translated into the team’s working language; a colleague’s reply can be put into the customer’s language in one step. The customer’s language is also found, and drafted replies and acknowledgements are written in it.',
+      'A colleague clicks Translate under a customer’s message in another language to have it in the team’s working language; nothing is translated otherwise. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies and acknowledgements are written in.',
     save: 'Save',
     saved: 'Agent settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
@@ -3967,8 +3967,9 @@ const enUS = {
       failed: 'This message could not be translated',
       hide: 'Hide translation',
       show: 'Show translation',
+      translate: 'Translate',
       retry: 'Translate again',
-      retryFailed: 'Could not translate it again. Try again later.',
+      translateFailed: 'Could not translate it. Try again later.',
     },
     timeline: {
       label: 'Timeline',

@@ -14,23 +14,39 @@ import type { Translation } from './translation-data.js';
 
 /**
  * Under what a customer wrote: its translation into the team's language, marked as one and from which language, which
- * the reader can fold away, or have translated again; the original above it stays as it was. Nothing when it needed none.
+ * the reader can fold away, or have translated again; the original above it stays as it was. Nothing is translated
+ * until asked, so before that, under words in another language, the way to ask. Nothing when it needed none.
  */
 export function TranslationBlock({
   translation,
   files,
-  onRetry,
+  offer = false,
+  onTranslate,
 }: {
   readonly translation: Translation | undefined;
   /** The message's files, which links in the translation may show. */
   readonly files?: readonly AttachedFile[];
-  /** Translates it again; without it, for who may not, it is not offered. */
-  readonly onRetry?: () => void;
+  /** Whether to offer translating it while it has not been: it looks written in another language than the team's. */
+  readonly offer?: boolean;
+  /** Translates it, for the first time or again; without it, for who may not, it is not offered. */
+  readonly onTranslate?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   const [open, setOpen] = useState(true);
-  if (!translation) return null;
+  if (!translation)
+    return offer && onTranslate ? (
+      <Button
+        type='button'
+        variant='link'
+        size='sm'
+        className='h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+        onClick={onTranslate}
+      >
+        <LanguagesIcon data-icon='inline-start' className='size-3.5' />
+        {t('tickets.translation.translate')}
+      </Button>
+    ) : null;
   const pending = translation.state === 'pending';
   // A quiet link, as folding it away is.
   const quiet =
@@ -50,13 +66,13 @@ export function TranslationBlock({
     return (
       <p className='flex items-center gap-2 text-xs text-muted-foreground'>
         {t('tickets.translation.failed')}
-        {onRetry ? (
+        {onTranslate ? (
           <Button
             type='button'
             variant='outline'
             size='xs'
             className='h-6 gap-1 text-xs'
-            onClick={onRetry}
+            onClick={onTranslate}
           >
             <RotateCwIcon data-icon='inline-start' className='size-3' />
             {t('tickets.translation.retry')}
@@ -86,7 +102,7 @@ export function TranslationBlock({
         >
           {pending ? t('tickets.translation.pending') : from}
         </span>
-        {onRetry && !pending ? (
+        {onTranslate && !pending ? (
           // Beside where it came from, as something done to the translation; folding it away stays at the far end.
           <>
             <span aria-hidden className='shrink-0'>
@@ -97,7 +113,7 @@ export function TranslationBlock({
               variant='link'
               size='sm'
               className={quiet}
-              onClick={onRetry}
+              onClick={onTranslate}
             >
               {t('tickets.translation.retry')}
             </Button>

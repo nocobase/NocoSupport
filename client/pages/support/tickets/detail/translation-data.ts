@@ -30,27 +30,39 @@ export function useTicketTranslations(
   return useTicketTranslationState(ticketId, revision).items;
 }
 
-/** The ticket's translations, and asking for one again (`POST …/translations/:sourceKey/retry`). */
+/** `GET /tickets/:ticketId/translations`'s `meta`: whether translating is on, and the team's language. */
+export interface TranslationMeta {
+  readonly enabled: boolean;
+  readonly teamLanguage: string;
+}
+
+/**
+ * The ticket's translations, and asking for one (`POST …/translations/:sourceKey`): nothing is translated until a
+ * colleague asks, for the first time or again.
+ */
 export function useTicketTranslationState(
   ticketId: string,
   revision: unknown,
 ): {
   readonly items: ReadonlyMap<string, Translation>;
-  /** Translates the piece again; its earlier translation shows meanwhile. */
-  readonly retry: (sourceKey: string) => Promise<void>;
+  /** Null until the first read. */
+  readonly meta: TranslationMeta | null;
+  /** Translates the piece; an earlier translation shows meanwhile. */
+  readonly translate: (sourceKey: string) => Promise<void>;
 } {
   const { t } = useTranslation();
   const toaster = useToaster();
   const api = useApiClient();
   const [state, setState] = useState<{
     readonly items: ReadonlyMap<string, Translation>;
+    readonly meta: TranslationMeta | null;
     readonly reads: number;
-  }>(() => ({ items: new Map(), reads: 0 }));
+  }>(() => ({ items: new Map(), meta: null, reads: 0 }));
 
   useEffect(() => {
     const controller = new AbortController();
     api
-      .request<{ data: Translation[] }>({
+      .request<{ data: Translation[]; meta: TranslationMeta }>({
         path: `tickets/${encodeURIComponent(ticketId)}/translations`,
         signal: controller.signal,
       })
@@ -60,6 +72,7 @@ export function useTicketTranslationState(
           setState((current) => ({
             ...current,
             items: new Map(body.data.map((item) => [item.sourceKey, item])),
+            meta: body.meta,
           }));
         },
         // The original reads well without it.
@@ -80,7 +93,7 @@ export function useTicketTranslationState(
     return () => window.clearTimeout(timer);
   }, [pending, state.items]);
 
-  const retry = useCallback(
+  const translate = useCallback(
     async (sourceKey: string) => {
       // On its way at once, the earlier translation kept: the poll above then reads it until it is done.
       setState((current) => {
@@ -98,7 +111,7 @@ export function useTicketTranslationState(
       });
       try {
         await api.request({
-          path: `tickets/${encodeURIComponent(ticketId)}/translations/${encodeURIComponent(sourceKey)}/retry`,
+          path: `tickets/${encodeURIComponent(ticketId)}/translations/${encodeURIComponent(sourceKey)}`,
           method: 'POST',
         });
       } catch (error: unknown) {
@@ -107,7 +120,7 @@ export function useTicketTranslationState(
           title:
             reasonOf(error) === 'AGENT_OFF'
               ? t('tickets.replyLanguage.off')
-              : t('tickets.translation.retryFailed'),
+              : t('tickets.translation.translateFailed'),
         });
       }
       setState((current) => ({ ...current, reads: current.reads + 1 }));
@@ -115,5 +128,5 @@ export function useTicketTranslationState(
     [api, ticketId, toaster, t],
   );
 
-  return { items: state.items, retry };
+  return { items: state.items, meta: state.meta, translate };
 }

@@ -145,6 +145,7 @@ async function world(testApp: TestApp) {
         nextStep: 'off',
         insights: 'off',
         grouping: 'off',
+        investigation: 'off',
         ...values,
       },
     });
@@ -265,12 +266,31 @@ describe('a model’s translation', () => {
   });
 });
 
-test('what a customer writes in another language is translated for the team, and the ticket keeps their language', async ({
+/**
+ * Until nothing of the ticket is on its way: asking for a translation sets its run going at once, so it is waited for
+ * rather than drained, which would take the run up a second time.
+ */
+async function settled(session: Session, ticketId: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      const read = await send(
+        session,
+        'GET',
+        `/tickets/${ticketId}/translations`,
+      );
+      return (read.body.data as Body[]).some(
+        (item) => item.state === 'pending',
+      );
+    })
+    .toBe(false);
+}
+
+test('nothing is translated until a colleague asks; what a customer writes in another language is then translated for the team, and the ticket keeps their language', async ({
   app,
   testApp,
   request,
 }) => {
-  const { lead, agent, nobody, newTicket, turn } = await world(testApp);
+  const { agent, nobody, newTicket, turn } = await world(testApp);
   await turn();
   const ticketId = await newTicket(
     'Cannot sign in',
@@ -279,42 +299,42 @@ test('what a customer writes in another language is translated for the team, and
   const path = `/tickets/${ticketId}/translations`;
   expect((await request(path)).status).toBe(401);
   expect((await send(nobody, 'GET', path)).status).toBe(403);
-  // On its way until the run is done.
-  const waiting = await send(agent, 'GET', path);
-  expect(waiting.status).toBe(200);
-  expect(waiting.body.data).toEqual([
-    {
-      sourceKey: 'ticket',
-      runId: expect.any(String),
-      trigger: 'ticketCreated',
-      authorizedBy: { id: lead.user.id, name: lead.user.name },
-      state: 'pending',
-      language: null,
-      title: null,
-      text: null,
-    },
-  ]);
+  const service = app.container.resolve(supportAgentsToken);
+  // Nothing queued by itself: no model call until asked. The customer's language is told meanwhile with no model.
+  await service.drain(later(1));
+  expect(model.requests).toHaveLength(0);
+  const before = await send(agent, 'GET', path);
+  expect(before.body.data).toEqual([]);
+  expect(before.body.meta).toEqual({
+    enabled: true,
+    teamLanguage: 'zh-CN',
+    customerLanguage: 'en-US',
+    customerLanguageSource: 'detected',
+  });
 
+  // The route sets the run going at once: the model's answer is ready before it is asked.
   model.answer = answer({
     language: 'en',
     requested: null,
     title: '无法登录',
     text: '页面一直转圈。\n\n```\nERROR 504 Gateway Timeout\n```',
   });
-  const service = app.container.resolve(supportAgentsToken);
-  await service.drain(later(1));
+  const asked = await send(agent, 'POST', `${path}/ticket`);
+  expect(asked.status).toBe(200);
+  expect(asked.body.data).toEqual({ sourceKey: 'ticket', state: 'pending' });
+  await settled(agent, ticketId);
   // The team's language is the model's to write in, and the customer's words are data.
-  const asked = JSON.stringify(model.requests[0]?.messages);
-  expect(asked).toContain('Chinese');
-  expect(asked).toContain('The page keeps spinning.');
+  const prompt = JSON.stringify(model.requests[0]?.messages);
+  expect(prompt).toContain('Chinese');
+  expect(prompt).toContain('The page keeps spinning.');
 
   const ready = await send(agent, 'GET', path);
   expect(ready.body.data).toEqual([
     {
       sourceKey: 'ticket',
       runId: expect.any(String),
-      trigger: 'ticketCreated',
-      authorizedBy: { id: lead.user.id, name: lead.user.name },
+      trigger: 'person',
+      authorizedBy: { id: agent.user.id, name: agent.user.name },
       state: 'ready',
       language: 'en',
       title: '无法登录',
@@ -328,58 +348,50 @@ test('what a customer writes in another language is translated for the team, and
     customerLanguageSource: 'detected',
   });
 
-  // "OK" says nothing of their language; asking to be answered in Japanese does.
-  await message(app, ticketId, 'OK');
-  model.answer = answer({ language: null, requested: null, text: null });
+  // A new message is not translated by itself either.
+  const ok = await message(app, ticketId, 'OK');
   await service.drain(later(1));
+  expect(model.requests).toHaveLength(1);
+  // "OK" says nothing of their language; asking to be answered in Japanese does.
+  model.answer = answer({ language: null, requested: null, text: null });
+  await send(agent, 'POST', `${path}/${ok.id}`);
+  await settled(agent, ticketId);
   expect((await send(agent, 'GET', path)).body.meta.customerLanguage).toBe(
     'en',
   );
-  await message(app, ticketId, 'Could you answer in Japanese, please?');
+  const japanese = await message(
+    app,
+    ticketId,
+    'Could you answer in Japanese, please?',
+  );
   model.answer = answer({
     language: 'en',
     requested: 'ja',
     text: '可以用日语回复吗？',
   });
-  await service.drain(later(1));
+  await send(agent, 'POST', `${path}/${japanese.id}`);
+  await settled(agent, ticketId);
   const asked2 = await send(agent, 'GET', path);
   expect(asked2.body.meta).toMatchObject({
     customerLanguage: 'ja',
     customerLanguageSource: 'requested',
   });
   expect(asked2.body.data).toHaveLength(3);
-
-  // A run's result shows on the runs page.
-  const runs = await send(lead, 'GET', '/supportAgentRuns');
-  expect(
-    runs.body.data.find(
-      (run: Body) =>
-        run.capability === 'translate' && run.result?.requested === 'ja',
-    )?.result,
-  ).toEqual({
-    language: 'en',
-    requested: 'ja',
-    text: '可以用日语回复吗？',
-  });
 });
 
-test('with translating off nothing is queued, and a team working in English is told so', async ({
-  app,
+test('with translating off nothing is translated, and a team working in English is told so', async ({
   testApp,
 }) => {
   const { agent, newTicket, turn } = await world(testApp);
   await turn({ translate: 'off' });
   const quiet = await newTicket('Cannot sign in', 'The page keeps spinning.');
-  const runs = () =>
-    app.container
-      .resolve(databaseManagerToken)
-      .connection()
-      .query.selectFrom('supportAgentRuns')
-      .select('capability')
-      .where('capability', '=', 'translate')
-      .where('ticketId', '=', quiet)
-      .execute();
-  expect(await runs()).toEqual([]);
+  const off = await send(
+    agent,
+    'POST',
+    `/tickets/${quiet}/translations/ticket`,
+  );
+  expect(off.status).toBe(400);
+  expect(off.body.error.reason).toBe('AGENT_OFF');
   expect(
     (await send(agent, 'GET', `/tickets/${quiet}/translations`)).body.meta
       .enabled,
@@ -393,7 +405,8 @@ test('with translating off nothing is queued, and a team working in English is t
     title: 'Cannot sign in',
     text: 'The page keeps spinning.',
   });
-  await app.container.resolve(supportAgentsToken).drain(later(1));
+  await send(agent, 'POST', `/tickets/${ticketId}/translations/ticket`);
+  await settled(agent, ticketId);
   expect(JSON.stringify(model.requests[0]?.messages)).toContain('English');
   const read = await send(agent, 'GET', `/tickets/${ticketId}/translations`);
   expect(read.body.data[0]).toMatchObject({
@@ -405,7 +418,7 @@ test('with translating off nothing is queued, and a team working in English is t
 });
 
 test('translations go with their ticket', async ({ app, testApp }) => {
-  const { lead, newTicket, turn } = await world(testApp);
+  const { agent, lead, newTicket, turn } = await world(testApp);
   await turn();
   const ticketId = await newTicket(
     'Cannot sign in',
@@ -417,7 +430,8 @@ test('translations go with their ticket', async ({ app, testApp }) => {
     title: '无法登录',
     text: '页面一直转圈。',
   });
-  await app.container.resolve(supportAgentsToken).drain(later(1));
+  await send(agent, 'POST', `/tickets/${ticketId}/translations/ticket`);
+  await settled(agent, ticketId);
   const rows = () =>
     app.container
       .resolve(databaseManagerToken)
@@ -431,7 +445,7 @@ test('translations go with their ticket', async ({ app, testApp }) => {
   expect(await rows()).toEqual([]);
 });
 
-test('a message repeating the description, as a mail’s ticket has, takes its translation without asking again', async ({
+test('a message repeating the description, as a mail’s ticket has, takes its translation without asking the model again', async ({
   app,
   testApp,
 }) => {
@@ -439,14 +453,17 @@ test('a message repeating the description, as a mail’s ticket has, takes its t
   await turn();
   const body = 'The page keeps spinning.';
   const ticketId = await newTicket('Cannot sign in', body);
-  await message(app, ticketId, body);
+  const repeat = await message(app, ticketId, body);
   model.answer = answer({
     language: 'en',
     requested: null,
     title: '无法登录',
     text: '页面一直转圈。',
   });
-  await app.container.resolve(supportAgentsToken).drain(later(1));
+  await send(agent, 'POST', `/tickets/${ticketId}/translations/ticket`);
+  await settled(agent, ticketId);
+  await send(agent, 'POST', `/tickets/${ticketId}/translations/${repeat.id}`);
+  await settled(agent, ticketId);
   expect(model.requests).toHaveLength(1);
   const read = await send(agent, 'GET', `/tickets/${ticketId}/translations`);
   expect(read.body.data.map((item: Body) => [item.state, item.text])).toEqual([
@@ -455,31 +472,17 @@ test('a message repeating the description, as a mail’s ticket has, takes its t
   ]);
 });
 
-test('a colleague has a message translated again, its earlier translation standing meanwhile and a repeat of the description translated afresh', async ({
+test('a colleague has a message translated again, its earlier translation standing meanwhile', async ({
   app,
   testApp,
   request,
 }) => {
   const { agent, nobody, newTicket, turn } = await world(testApp);
   await turn();
-  const body = 'The page keeps spinning.';
-  const ticketId = await newTicket('Cannot sign in', body);
-  await message(app, ticketId, body);
-  model.answer = answer({
-    language: 'en',
-    requested: null,
-    title: '无法登录',
-    text: '页面一直转圈。',
-  });
-  const service = app.container.resolve(supportAgentsToken);
-  await service.drain(later(1));
-  const list = async () =>
-    (await send(agent, 'GET', `/tickets/${ticketId}/translations`)).body
-      .data as Body[];
-  const entryId = String(
-    (await list()).find((item) => item.sourceKey !== 'ticket')?.sourceKey,
-  );
-  const path = `/tickets/${ticketId}/translations/${entryId}/retry`;
+  const ticketId = await newTicket('Cannot sign in', 'Hello there.');
+  const entry = await message(app, ticketId, 'The page keeps spinning.');
+  const entryId = String(entry.id);
+  const path = `/tickets/${ticketId}/translations/${entryId}`;
 
   expect((await request(path, { method: 'POST' })).status).toBe(401);
   expect((await send(nobody, 'POST', path)).status).toBe(403);
@@ -488,10 +491,25 @@ test('a colleague has a message translated again, its earlier translation standi
       await send(
         agent,
         'POST',
-        `/tickets/${ticketId}/translations/${randomUUID()}/retry`,
+        `/tickets/${ticketId}/translations/${randomUUID()}`,
       )
     ).body.error.reason,
   ).toBe('MESSAGE_NOT_FOUND');
+
+  model.answer = answer({
+    language: 'en',
+    requested: null,
+    title: null,
+    text: '页面一直转圈。',
+  });
+  expect((await send(agent, 'POST', path)).status).toBe(200);
+  await settled(agent, ticketId);
+  const list = async () =>
+    (await send(agent, 'GET', `/tickets/${ticketId}/translations`)).body
+      .data as Body[];
+  expect((await list()).map((item) => [item.sourceKey, item.text])).toEqual([
+    [entryId, '页面一直转圈。'],
+  ]);
 
   // The route sets the run going at once: the model's next answer is ready before it is asked.
   model.answer = answer({
@@ -503,30 +521,14 @@ test('a colleague has a message translated again, its earlier translation standi
   const asked = await send(agent, 'POST', path);
   expect(asked.status).toBe(200);
   expect(asked.body.data).toEqual({ sourceKey: entryId, state: 'pending' });
-  await service.drain(later(2));
-  // Its own translation this time, not the opening's again: one more question to the model.
+  await settled(agent, ticketId);
   await expect.poll(() => model.requests.length).toBe(2);
   await expect
     .poll(async () =>
       (await list()).map((item) => [item.sourceKey, item.state, item.text]),
     )
-    .toEqual(
-      expect.arrayContaining([
-        ['ticket', 'ready', '页面一直转圈。'],
-        [entryId, 'ready', '页面一直在加载。'],
-      ]),
-    );
+    .toEqual([[entryId, 'ready', '页面一直在加载。']]);
 
-  // The opening too; and nothing while translating is off.
-  expect(
-    (
-      await send(
-        agent,
-        'POST',
-        `/tickets/${ticketId}/translations/ticket/retry`,
-      )
-    ).status,
-  ).toBe(200);
   await turn({ translate: 'off' });
   const off = await send(agent, 'POST', path);
   expect(off.status).toBe(400);
@@ -544,14 +546,7 @@ test('a reply is translated into the customer’s language for its writer to che
     'Cannot sign in',
     'The page keeps spinning.',
   );
-  model.answer = answer({
-    language: 'en',
-    requested: null,
-    title: '无法登录',
-    text: '页面一直转圈。',
-  });
   const service = app.container.resolve(supportAgentsToken);
-  await service.drain(later(1));
 
   // A colleague chooses Japanese over what was found, and a message after that does not change it.
   const languagePath = `/tickets/${ticketId}/customerLanguage`;
@@ -566,13 +561,13 @@ test('a reply is translated into the customer’s language for its writer to che
     customerLanguageSource: 'person',
   });
   await message(app, ticketId, 'Still spinning.');
-  model.answer = answer({ language: 'en', requested: null, text: '还在转。' });
   await service.drain(later(1));
   const meta = async () =>
     (await send(agent, 'GET', `/tickets/${ticketId}/translations`)).body.meta;
-  // The reply box still starts from what the customer's messages say.
+  // The reply box still starts from what the customer's messages say: with nothing translated, told with no model, from
+  // the description when the latest message is too short to tell.
   expect(await meta()).toMatchObject({
-    customerLanguage: 'en',
+    customerLanguage: 'en-US',
     customerLanguageSource: 'detected',
   });
 
@@ -627,12 +622,14 @@ test('a reply is translated into the customer’s language for its writer to che
     original: { content: '已经修复了。', language: 'zh-CN' },
   });
 
-  // Cleared, the language is what the customer's messages say again.
+  // Cleared, the language is what the customer's translated messages say again: none, nothing having been translated,
+  // and the reply box tells it from their words.
   const cleared = await send(agent, 'PUT', languagePath, { language: null });
   expect(cleared.body.data).toEqual({
-    customerLanguage: 'en',
-    customerLanguageSource: 'detected',
+    customerLanguage: null,
+    customerLanguageSource: null,
   });
+  expect(await meta()).toMatchObject({ customerLanguage: 'en-US' });
 
   // A model that answers nothing is a failure the writer is told of, recorded on the run.
   model.answer = { text: 'no json here' };

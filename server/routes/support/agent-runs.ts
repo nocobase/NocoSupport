@@ -55,7 +55,7 @@ import {
   APPROVAL_REQUESTS,
   HELD_REASONS,
   POOR_REVIEW_SCORE,
-  queueTranslationAgain,
+  queueTranslation,
   REPLY_ACTIONS,
   SUGGESTION_STATUSES,
   type SuggestionStatus,
@@ -70,6 +70,7 @@ import {
 import { readSetting } from '../../support/settings.js';
 import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
 import { companyLogos } from '../../support/files.js';
+import { wordsLanguage } from '../../support/im-auto-replies.js';
 import { byIds, substatusesById, userNames } from '../../support/tickets.js';
 import { CompanyLogo } from './schemas.js';
 import { SubstatusRef } from './ticket-schemas.js';
@@ -2598,7 +2599,7 @@ export function agentRunRoutes(
       summary: 'What the customer wrote on a ticket, translated',
       operationId: 'listTicketTranslations',
       description:
-        'The ticket’s opening (`sourceKey` `ticket`) and each customer message translated into the team’s working language, with the language the customer wrote it in, for the staff timeline. Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
+        'What a colleague had translated of the ticket’s opening (`sourceKey` `ticket`) and of its customer messages, in the team’s working language, with the language the customer wrote it in, for the staff timeline. Nothing is translated until asked for (`POST …/translations/:sourceKey`). Only pieces in another language than the team’s carry a translation; one on its way is `pending`. Requires `support.tickets` `view` on this ticket.',
       responses: {
         '200': listResponse(
           z.object({
@@ -2620,7 +2621,7 @@ export function agentRunRoutes(
             teamLanguage: z.string(),
             customerLanguage: z.string().nullable().meta({
               description:
-                'The language the reply box starts in: the one found in what the customer wrote, or asked for by them. A language a person chose for the ticket (`PUT …/customerLanguage`) is not it: the box starts from the customer each time, and a colleague chooses another for one reply there.',
+                'The language the reply box starts in: the one found in what the customer wrote, or asked for by them; before anything was translated, told from their latest message by its script and words, with no model. A language a person chose for the ticket (`PUT …/customerLanguage`) is not it: the box starts from the customer each time, and a colleague chooses another for one reply there.',
             }),
             customerLanguageSource: z
               .enum(['detected', 'requested'])
@@ -2706,7 +2707,7 @@ export function agentRunRoutes(
       }
       const source = str(ticket.customerLanguageSource);
       // What the customer's messages say, not what a person chose for the ticket: the reply box starts from the customer.
-      const found =
+      let found =
         source === 'person'
           ? await foundCustomerLanguage(root(), ticketId)
           : {
@@ -2714,6 +2715,27 @@ export function agentRunRoutes(
               customerLanguageSource:
                 source === 'detected' || source === 'requested' ? source : null,
             };
+      // Nothing translated yet, as nothing is until a colleague asks: told with no model from the customer's latest
+      // message, or the description when that is too short to tell, so the reply box still knows to offer translating.
+      if (!found.customerLanguage) {
+        const latest = await root()
+          .query.selectFrom('ticketEntries')
+          .select('content')
+          .where('ticketId', '=', ticketId)
+          .where('type', '=', 'customerMessage')
+          .where('deletedAt', 'is', null)
+          .orderBy('at', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        const guessed =
+          wordsLanguage(str(latest?.content)) ??
+          wordsLanguage(str(ticket.description));
+        if (guessed)
+          found = {
+            customerLanguage: guessed,
+            customerLanguageSource: 'detected',
+          };
+      }
       return c.json({
         data: [...items.values()].map((item) => {
           const saved = rows.find((row) => row.sourceKey === item.sourceKey);
@@ -3314,16 +3336,16 @@ export function agentRunRoutes(
   );
 
   routes.post(
-    '/tickets/:ticketId/translations/:sourceKey/retry',
+    '/tickets/:ticketId/translations/:sourceKey',
     authenticate,
     authorization,
     handleTickets,
     describeRoute({
       tags,
-      summary: 'Translate what the customer wrote again',
-      operationId: 'retryTicketTranslation',
+      summary: 'Translate what the customer wrote',
+      operationId: 'translateTicketMessage',
       description:
-        'Queues the translation of the ticket’s opening (`sourceKey` `ticket`) or of one customer message (its entry id) once more, as when it failed or reads poorly; while it is on its way the earlier translation stays. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
+        'Queues the translation of the ticket’s opening (`sourceKey` `ticket`) or of one customer message (its entry id) into the team’s working language: nothing is translated until a colleague asks. Asking again, as when it failed or reads poorly, translates it once more, the earlier translation standing while it is on its way. Nothing is queued twice. Recorded as an agent run. Requires `support.tickets` `handle` on this ticket.',
       responses: {
         '200': dataResponse(
           z.object({
@@ -3370,7 +3392,7 @@ export function agentRunRoutes(
           });
       }
       const queued = await database.transaction((tx) =>
-        queueTranslationAgain(tx, ticketId, entryId, new Date(), userIdOf(c)),
+        queueTranslation(tx, ticketId, entryId, new Date(), userIdOf(c)),
       );
       if (!queued)
         throw new ApiError({

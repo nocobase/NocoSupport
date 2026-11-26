@@ -3,6 +3,7 @@
 // customer is sent the one in their language as written, English when theirs is not known or is none of the twelve.
 
 import type { DatabaseConnection } from '@nocobase/db';
+import { franc } from 'franc-min';
 import { z } from 'zod';
 
 import {
@@ -218,4 +219,32 @@ export function scriptLanguage(words: string): AckLanguage | null {
       ? 'zh-TW'
       : 'zh-CN';
   return null;
+}
+
+/** The team languages written in the Latin script, as `franc-min` names them (ISO 639-3). */
+const LATIN_LANGUAGES: Readonly<Record<string, AckLanguage>> = {
+  eng: 'en-US',
+  spa: 'es-ES',
+  por: 'pt-BR',
+  fra: 'fr-FR',
+  deu: 'de-DE',
+  vie: 'vi-VN',
+  ind: 'id-ID',
+};
+
+/** Below this many characters a Latin text is too short to tell its language. */
+const LATIN_MIN_LENGTH = 20;
+
+/**
+ * The language some words are in, told here with no model: by their script, and for a Latin-script language by its
+ * words once there are enough of them; null when it cannot be told. What a translation finds is surer and stands over it.
+ */
+export function wordsLanguage(words: string): AckLanguage | null {
+  const script = scriptLanguage(words);
+  if (script) return script;
+  const found = franc(words, {
+    only: Object.keys(LATIN_LANGUAGES),
+    minLength: LATIN_MIN_LENGTH,
+  });
+  return LATIN_LANGUAGES[found] ?? null;
 }

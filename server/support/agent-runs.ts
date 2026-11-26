@@ -254,7 +254,8 @@ async function queueCustomerReply(
 /**
  * Queues the work a new ticket owes the agents, if they are on: triage, its look for the same problem and its
  * investigation, and, when it came from a customer rather than from a colleague entering it, a reply. A colleague who
- * enters a ticket from a call or a chat needs what the investigation reads as much as one a customer sent.
+ * enters a ticket from a call or a chat needs what the investigation reads as much as one a customer sent. Its
+ * translation is not among them: a colleague asks for that (`queueTranslation`).
  */
 export async function queueTicketAgentRuns(
   connection: DatabaseConnection,
@@ -267,7 +268,6 @@ export async function queueTicketAgentRuns(
     const setting = await readSetting(savepoint, 'agent');
     await queueTriage(savepoint, ticketId, now, 'ticketCreated', setting);
     await queueSimilar(savepoint, ticketId, now, { read: setting });
-    await queueTranslation(savepoint, ticketId, null, now, undefined, setting);
     await queueInvestigation(savepoint, ticketId, now, setting);
     if (source !== 'manual')
       await queueCustomerReply(
@@ -344,44 +344,17 @@ export async function queueInvestigationAgain(
 }
 
 /**
- * Queues the translation of what a customer wrote, a ticket's opening (`entryId` null) or one of their messages, while
- * translating is on. Whether it needs translating is the run's to find, as the language is.
+ * Queues the translation of what a customer wrote, a ticket's opening (`entryId` null) or one of their messages, at a
+ * colleague's asking: nothing is translated by itself, since most of what comes in needs none and each costs a model
+ * call. Whether it needs translating is the run's to find, as the language is. Asking again (one that failed or reads
+ * poorly) queues it as the first did, unless one is already on its way. False when translating is off.
  */
-async function queueTranslation(
+export async function queueTranslation(
   connection: DatabaseConnection,
   ticketId: string,
   entryId: string | null,
   now: Date,
-  personId?: string,
-  read?: AgentSettingRecord,
-): Promise<void> {
-  const setting = read ?? (await readSetting(connection, 'agent'));
-  if (!setting.values.enabled || setting.values.translate === 'off') return;
-  await insertRun(connection, {
-    capability: 'translate',
-    trigger: personId
-      ? 'person'
-      : entryId
-        ? 'customerMessage'
-        : 'ticketCreated',
-    ticketId,
-    settingVersion: setting.version,
-    authorizedById: personId ?? setting.updatedById,
-    sourceEntryId: entryId,
-    now,
-  });
-}
-
-/**
- * Translates what a customer wrote once more, at a colleague's asking (a translation that failed or reads poorly): queued
- * as the first one was, unless one is already on its way. False when translating is off.
- */
-export async function queueTranslationAgain(
-  connection: DatabaseConnection,
-  ticketId: string,
-  entryId: string | null,
-  now: Date,
-  personId?: string,
+  personId: string,
 ): Promise<boolean> {
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.translate === 'off')
@@ -396,7 +369,15 @@ export async function queueTranslationAgain(
     ? waiting.where('sourceEntryId', '=', entryId)
     : waiting.where('sourceEntryId', 'is', null);
   if ((await waiting.limit(1).execute()).length) return true;
-  await queueTranslation(connection, ticketId, entryId, now, personId);
+  await insertRun(connection, {
+    capability: 'translate',
+    trigger: 'person',
+    ticketId,
+    settingVersion: setting.version,
+    authorizedById: personId,
+    sourceEntryId: entryId,
+    now,
+  });
   return true;
 }
 
@@ -408,12 +389,8 @@ export async function reconsiderAfterCustomerMessage(
   connection: DatabaseConnection,
   ticketId: string,
   now: Date,
-  entryId?: string,
-  options: { readonly translate?: boolean } = {},
 ): Promise<void> {
   await contained(connection, ticketId, async (savepoint) => {
-    if (entryId && options.translate !== false)
-      await queueTranslation(savepoint, ticketId, entryId, now);
     // A reply prepared before this message answers the wrong thing.
     await savepoint.query
       .updateTable('supportAgentSuggestions')

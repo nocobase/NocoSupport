@@ -1234,6 +1234,81 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  it('translates a customer message only when asked, offering it under words in another language than the team’s', async () => {
+    let asked = false;
+    translationsAnswer = () => ({
+      data: asked
+        ? [
+            {
+              sourceKey: 'e-9',
+              state: 'pending',
+              language: null,
+              title: null,
+              text: null,
+            },
+          ]
+        : [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en-US',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const translate = vi.fn(() => {
+      asked = true;
+      return { data: { sourceKey: 'e-9', state: 'pending' } };
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/translations/e-9'
+        ? translate()
+        : answer?.(call),
+    );
+    const said = (id: string, content: string) => ({
+      id,
+      ticketId: 't-1',
+      at: '2026-10-29T09:30:00.000Z',
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: 'p-1',
+      actor: { id: 'p-1', name: 'Li Lei' },
+      content,
+      action: null,
+      changes: null,
+      customerVisible: true,
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        said('e-8', '页面还是打不开。'),
+        said('e-9', 'The page still does not open after the update.'),
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const chinese = (await screen.findByText('页面还是打不开。')).closest(
+      'article',
+    )!;
+    const english = screen
+      .getByText('The page still does not open after the update.')
+      .closest('article')!;
+    const offered = await within(english).findByRole('button', {
+      name: enUS.tickets.translation.translate,
+    });
+    // Written in the team's language: nothing to ask for.
+    expect(
+      within(chinese).queryByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeNull();
+    await userEvent.click(offered);
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(
+      await within(english).findByText(enUS.tickets.translation.pending),
+    ).toBeInTheDocument();
+  });
+
   it('translates a customer message again on asking, keeping the earlier translation in view meanwhile', async () => {
     let state: 'ready' | 'pending' = 'ready';
     translationsAnswer = () => ({
@@ -1259,8 +1334,7 @@ describe('ticket page', () => {
     });
     const answer = api.getMockImplementation();
     api.mockImplementation((call: ApiCall) =>
-      call.method === 'POST' &&
-      call.path === 'tickets/t-1/translations/e-9/retry'
+      call.method === 'POST' && call.path === 'tickets/t-1/translations/e-9'
         ? retried()
         : answer?.(call),
     );

@@ -57,6 +57,7 @@ import {
 } from '../types.js';
 import { TicketChannelIcon } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
+import { writtenIn } from './reply-language-data.js';
 import { OriginalBlock, TranslationBlock } from './translation.js';
 import {
   OPENING,
@@ -119,10 +120,20 @@ export function Timeline({
   // Read again with the timeline: a write, a refresh or a new message moves `entries`.
   const triages = useTriages(ticket.id, entries);
   // What the customer wrote in another language than the team's, translated; read again with the timeline too.
-  const { items: translations, retry: retryTranslation } =
-    useTicketTranslationState(ticket.id, entries);
-  // Asking for a translation again is a colleague's who handles the ticket, as translating a reply is.
-  const canRetranslate = ticket.can.handle === true;
+  const {
+    items: translations,
+    meta: translationMeta,
+    translate,
+  } = useTicketTranslationState(ticket.id, entries);
+  // Asking for a translation is a colleague's who handles the ticket, as translating a reply is.
+  const canTranslate = ticket.can.handle === true;
+  // Nothing is translated until asked: the way to ask is offered under what looks written in another language than
+  // the team's, told in the browser with no model, while translating is on.
+  const offersTranslation = (words: string | null | undefined): boolean =>
+    canTranslate &&
+    translationMeta?.enabled === true &&
+    Boolean(words?.trim()) &&
+    !writtenIn(words ?? '', translationMeta.teamLanguage);
   const firstRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const loadOlder = useOlderEntries(timeline, listRef, firstRef);
@@ -288,9 +299,10 @@ export function Timeline({
         format={format}
         im={im}
         translation={translations.get(entry.id)}
-        onRetranslate={
-          canRetranslate ? () => void retryTranslation(entry.id) : undefined
+        offerTranslation={
+          entry.type === 'customerMessage' && offersTranslation(entry.content)
         }
+        onTranslate={canTranslate ? () => void translate(entry.id) : undefined}
         onEntryEdited={timeline.replaceEntry}
       />
     </li>
@@ -346,10 +358,9 @@ export function Timeline({
                   <TranslationBlock
                     translation={translations.get(OPENING)}
                     files={ticket.descriptionFiles}
-                    onRetry={
-                      canRetranslate
-                        ? () => void retryTranslation(OPENING)
-                        : undefined
+                    offer={offersTranslation(ticket.description)}
+                    onTranslate={
+                      canTranslate ? () => void translate(OPENING) : undefined
                     }
                   />
                 </>
@@ -404,7 +415,8 @@ function EntryItem({
   format,
   im,
   translation,
-  onRetranslate,
+  offerTranslation = false,
+  onTranslate,
   onEntryEdited,
 }: {
   readonly entry: Entry;
@@ -416,8 +428,10 @@ function EntryItem({
   readonly im: ImThreadFacts;
   /** A customer's message in another language than the team's, translated. */
   readonly translation?: Translation;
-  /** Translates the customer's message again, for who may. */
-  readonly onRetranslate?: () => void;
+  /** Whether to offer translating the customer's message, which is in another language than the team's. */
+  readonly offerTranslation?: boolean;
+  /** Translates the customer's message, for the first time or again, for who may. */
+  readonly onTranslate?: () => void;
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -573,6 +587,7 @@ function EntryItem({
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
         footer={
           translation ||
+          offerTranslation ||
           fullBody ||
           bodyMissing ||
           quoteHiddenUrl ||
@@ -593,7 +608,8 @@ function EntryItem({
               <TranslationBlock
                 translation={translation}
                 files={entry.files}
-                onRetry={onRetranslate}
+                offer={offerTranslation}
+                onTranslate={onTranslate}
               />
             </>
           ) : undefined

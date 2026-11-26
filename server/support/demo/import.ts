@@ -1610,20 +1610,16 @@ async function createDemoTicket(
   let thread: DemoThread | undefined;
   let firstEntryId: string | undefined;
   if (byMail) {
-    const first = await appendEntry(
-      connection,
-      {
-        ticketId: id,
-        // Just after the ticket is created, as processing writes it, so the timeline reads in that order.
-        at: new Date(created.getTime() + 1000),
-        type: 'customerMessage',
-        actorType: 'customer',
-        actorId: refs.portalUsers.get(ticket.contact) ?? null,
-        content: ticket.description,
-        customerVisible: true,
-      },
-      { translate: false },
-    );
+    const first = await appendEntry(connection, {
+      ticketId: id,
+      // Just after the ticket is created, as processing writes it, so the timeline reads in that order.
+      at: new Date(created.getTime() + 1000),
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: refs.portalUsers.get(ticket.contact) ?? null,
+      content: ticket.description,
+      customerVisible: true,
+    });
     firstEntryId = str(first.id);
     thread = await openedByMail(connection, {
       mailbox: refs.mailbox,
@@ -2219,21 +2215,17 @@ async function runStep(
       // the colleague who took it, as colleagues no longer write as the customer; one that came by mail, in a group or
       // on the portal is the contact's own, under their portal account if they have one.
       const relayed = customer && !own;
-      const entry = await appendEntry(
-        connection,
-        {
-          ticketId,
-          at,
-          type: relayed ? 'note' : customer ? 'customerMessage' : 'reply',
-          actorType: own ? 'customer' : 'person',
-          actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
-          content: relayed
-            ? context.content.relayedCustomer.replace('{{text}}', step.text)
-            : step.text,
-          customerVisible: !relayed,
-        },
-        { translate: false },
-      );
+      const entry = await appendEntry(connection, {
+        ticketId,
+        at,
+        type: relayed ? 'note' : customer ? 'customerMessage' : 'reply',
+        actorType: own ? 'customer' : 'person',
+        actorId: own ? (who.portalUser ?? who.contactUser ?? null) : actorId,
+        content: relayed
+          ? context.content.relayedCustomer.replace('{{text}}', step.text)
+          : step.text,
+        customerVisible: !relayed,
+      });
       // A reply translated before it went: what the colleague wrote, in the team's language, for the team only.
       if (step.kind === 'reply' && step.original)
         await connection.query
