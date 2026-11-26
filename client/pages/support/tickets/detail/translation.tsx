@@ -228,12 +228,13 @@ function OtherLanguages({
               className='h-auto w-fit gap-1 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
             />
           ) : iconOnly ? (
+            // The translate icon alone, as the More button beside it is: what it opens says what it does.
             <Button
               type='button'
               variant='ghost'
-              size='sm'
+              size='icon-sm'
               aria-label={t('tickets.translation.translate')}
-              className='h-7 gap-0.5 px-1.5 text-muted-foreground'
+              className='text-muted-foreground'
             />
           ) : (
             <Button
@@ -254,7 +255,9 @@ function OtherLanguages({
         ) : iconOnly ? (
           <LanguagesIcon />
         ) : null}
-        <ChevronDownIcon className={label ? 'size-3' : 'size-3.5'} />
+        {iconOnly && !label ? null : (
+          <ChevronDownIcon className={label ? 'size-3' : 'size-3.5'} />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-auto min-w-36'>
         <DropdownMenuGroup>

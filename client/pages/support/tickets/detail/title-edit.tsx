@@ -54,11 +54,18 @@ export function TicketTitleText({
 /** The pencil after the title, shown while the pointer is over the header. */
 export function TicketTitlePencil({
   onEdit,
+  inline,
 }: {
   readonly onEdit: () => void;
+  /** In the line beside the title's translate control (`InlineTitlePencil`). */
+  readonly inline?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <InlineTitlePencil label={t('tickets.detail.editTitle')} onEdit={onEdit} />
+    <InlineTitlePencil
+      label={t('tickets.detail.editTitle')}
+      onEdit={onEdit}
+      inline={inline}
+    />
   );
 }

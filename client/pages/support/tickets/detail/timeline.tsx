@@ -1250,7 +1250,15 @@ export function MessageCard({
           </span>
         ) : null}
         {speaker && !body ? (
-          <span className='ml-auto flex h-0 items-center'>
+          // With a mouse, shown while the message is pointed at, focused into, has a menu open or is translating; on a
+          // touch screen, which cannot point, always.
+          <span
+            className={cn(
+              'ml-auto flex h-0 items-center transition-opacity',
+              'pointer-fine:opacity-0 pointer-fine:group-hover/entry:opacity-100 pointer-fine:focus-within:opacity-100',
+              'pointer-fine:has-[[data-popup-open]]:opacity-100 pointer-fine:has-[[role=status]]:opacity-100',
+            )}
+          >
             {actions}
             <MessageMenu
               entryId={entryId}

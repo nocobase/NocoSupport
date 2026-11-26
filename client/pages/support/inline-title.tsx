@@ -140,10 +140,29 @@ export function InlineTitleText({
 export function InlineTitlePencil({
   label,
   onEdit,
+  inline = false,
 }: {
   readonly label: string;
   readonly onEdit: () => void;
+  /**
+   * In the line with a width of its own, beside something else after the title (a ticket's translate control), where
+   * the two are kept with its last word, rather than hung after it with none.
+   */
+  readonly inline?: boolean;
 }): ReactElement {
+  if (inline)
+    return (
+      <button
+        type='button'
+        aria-hidden='true'
+        tabIndex={-1}
+        title={label}
+        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground [header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        onClick={onEdit}
+      >
+        <PencilIcon />
+      </button>
+    );
   return (
     // As tall as the heading's line and centred in it, whatever the heading's size and leading: a fixed offset lines
     // up at one size only. Of no width, the pencil hung after it: hidden until the pointer comes, it must never push

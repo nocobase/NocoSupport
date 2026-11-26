@@ -286,6 +286,11 @@ function TicketPageContent({
     return kept;
   }, [keptText.data]);
   const translatedTitle = titlePiece?.text ?? opening?.title;
+  // Nothing is translated until asked, the title no more than a message.
+  const titleTranslatable =
+    ticket?.can.handle === true &&
+    titleTranslations.meta?.enabled === true &&
+    Boolean(ticket.title.trim());
   const titleFrom = titleSource?.language ?? null;
   const titleInto = titleSource?.targetLanguage ?? null;
   const languageName = useLanguageName();
@@ -779,38 +784,6 @@ function TicketPageContent({
                     interpolation: { escapeValue: false },
                   })}
             </span>
-            {/* Another language for it, as a message's beside its More button. */}
-            {ticket.can.handle === true ? (
-              <TranslateControl
-                translated={titleTranslations.translated.get(TITLE)}
-                onTranslate={(language) =>
-                  void titleTranslations.translate(TITLE, language)
-                }
-              />
-            ) : null}
-          </span>
-        ) : ticket && titlePiece?.state === 'pending' ? (
-          <span
-            role='status'
-            className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'
-          >
-            <LanguagesIcon aria-hidden className='size-3 shrink-0' />
-            {t('tickets.translation.pending')}
-          </span>
-        ) : ticket &&
-          ticket.can.handle === true &&
-          titleTranslations.meta?.enabled === true &&
-          ticket.title.trim() ? (
-          // Nothing is translated until asked, the title no more than a message: the way to ask, under it, opening the
-          // languages to choose from as a message's does.
-          <span className='mt-1 flex'>
-            <TranslateControl
-              label={t('tickets.translation.translate')}
-              translated={titleTranslations.translated.get(TITLE)}
-              onTranslate={(language) =>
-                void titleTranslations.translate(TITLE, language)
-              }
-            />
           </span>
         ) : undefined
       }
@@ -831,7 +804,40 @@ function TicketPageContent({
               onSaved={onSaved}
               onNotFound={onNotFound}
             />
-            {ticket.can.handle && !merged && !editingTitle ? (
+            {titleTranslatable && !editingTitle ? (
+              // The translate control, then the pencil, in the line after the title's last word and kept with it (a
+              // word joiner): a title fills each line, and only its last word goes onto the next with them when they
+              // do not fit beside it.
+              <span className='whitespace-nowrap'>
+                {'\u2060'}
+                <span className='ml-1.5 inline-flex h-[1lh] items-center gap-1 align-top text-sm font-normal'>
+                  {/* With a mouse, shown while the header is pointed at, as the pencil is; always on a touch screen. */}
+                  <span
+                    className={cn(
+                      'flex transition-opacity [&_button]:size-6 [&_svg]:size-3.5',
+                      'pointer-fine:opacity-0 pointer-fine:[header:hover_&]:opacity-100 pointer-fine:focus-within:opacity-100',
+                      'pointer-fine:has-[[data-popup-open]]:opacity-100 pointer-fine:has-[[role=status]]:opacity-100',
+                    )}
+                  >
+                    <TranslateControl
+                      pending={
+                        titlePiece?.state === 'pending' && !titlePiece.text
+                      }
+                      translated={titleTranslations.translated.get(TITLE)}
+                      onTranslate={(language) =>
+                        void titleTranslations.translate(TITLE, language)
+                      }
+                    />
+                  </span>
+                  {ticket.can.handle && !merged ? (
+                    <TicketTitlePencil
+                      inline
+                      onEdit={() => setEditingTitle(true)}
+                    />
+                  ) : null}
+                </span>
+              </span>
+            ) : ticket.can.handle && !merged && !editingTitle ? (
               <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
             ) : null}
           </span>
