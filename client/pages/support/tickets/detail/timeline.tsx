@@ -1255,8 +1255,8 @@ export function MessageCard({
           <span
             className={cn(
               'ml-auto flex h-0 items-center transition-opacity',
-              'pointer-fine:opacity-0 pointer-fine:group-hover/entry:opacity-100 pointer-fine:focus-within:opacity-100',
-              'pointer-fine:has-[[data-popup-open]]:opacity-100 pointer-fine:has-[[role=status]]:opacity-100',
+              'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/entry:opacity-100 md:pointer-fine:focus-within:opacity-100',
+              'md:pointer-fine:has-[[data-popup-open]]:opacity-100 md:pointer-fine:has-[[role=status]]:opacity-100',
             )}
           >
             {actions}

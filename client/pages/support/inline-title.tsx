@@ -157,7 +157,8 @@ export function InlineTitlePencil({
         aria-hidden='true'
         tabIndex={-1}
         title={label}
-        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 [header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        // Shown with what it stands beside: while the header is pointed at on a wide screen with a mouse, else always.
+        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground md:pointer-fine:opacity-0 dark:hover:bg-muted/50 md:pointer-fine:[header:hover_&]:opacity-100 [&_svg]:size-3.5'
         onClick={onEdit}
       >
         <PencilIcon />

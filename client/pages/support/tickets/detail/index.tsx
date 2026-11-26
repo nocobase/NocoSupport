@@ -405,6 +405,8 @@ function TicketPageContent({
   });
 
   const [editingTitle, setEditingTitle] = useState(false);
+  // The title's translation, folded away as a message's can be.
+  const [titleTranslationOpen, setTitleTranslationOpen] = useState(true);
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,
   );
@@ -776,56 +778,68 @@ function TicketPageContent({
             {t('tickets.translation.pending')}
           </span>
         ) : ticket && translatedTitle ? (
-          // A quiet line, a size below the description's, that says what it is before the words: the agents' mark and
-          // "Translated from English:", so it is not read as a subtitle the customer wrote. Set apart by the dashed rule a
-          // message's translation has. The label and the title are one string, so each language spaces its own colon:
-          // Chinese runs on after a full-width one, English leaves a space.
-          <span className='mt-1 flex min-w-0 items-start gap-1 border-t border-dashed border-foreground/15 pt-1.5 text-xs leading-5'>
-            <LanguagesIcon aria-hidden className='mt-1 size-3 shrink-0' />
-            <span className='min-w-0 flex-1 break-words'>
-              {titleFrom && titleInto
-                ? t('tickets.translation.titleFromInto', {
-                    language: languageName(titleFrom),
-                    target: languageName(titleInto),
-                    title: translatedTitle,
-                    interpolation: { escapeValue: false },
-                  })
-                : t('tickets.translation.titleLabel', {
-                    title: translatedTitle,
-                    interpolation: { escapeValue: false },
-                  })}
-              {/* Translate it again, after its last word and kept with it (a word joiner), as small as the line. */}
+          // Laid out as a message's translation is: where it came from and into which language, translating it again
+          // and folding it away on a line of their own, the translation under them. Set apart by the same dashed rule.
+          <span className='mt-1 flex flex-col gap-1.5 border-t border-dashed border-foreground/15 pt-2'>
+            <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+              <LanguagesIcon aria-hidden className='size-3.5 shrink-0' />
+              <span className='min-w-0 truncate'>
+                {titleFrom && titleInto
+                  ? t('tickets.translation.fromInto', {
+                      language: languageName(titleFrom),
+                      target: languageName(titleInto),
+                    })
+                  : titleInto
+                    ? t('tickets.translation.into', {
+                        target: languageName(titleInto),
+                      })
+                    : t('tickets.translation.label')}
+              </span>
               {ticket.can.handle === true && titlePiece?.text && titleInto ? (
-                <>
-                  {'\u2060'}
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon-xs'
-                          aria-label={t('tickets.translation.retry')}
-                          className='-my-1 ml-1 inline-flex size-5 align-middle text-muted-foreground [&_svg]:size-3'
-                          onClick={() =>
-                            void titleTranslations.translate(
-                              TITLE,
-                              titleInto,
-                              true,
-                            )
-                          }
-                        />
-                      }
-                    >
-                      <RefreshCwIcon />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {t('tickets.translation.retry')}
-                    </TooltipContent>
-                  </Tooltip>
-                </>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-xs'
+                        aria-label={t('tickets.translation.retry')}
+                        className='text-muted-foreground'
+                        onClick={() =>
+                          void titleTranslations.translate(
+                            TITLE,
+                            titleInto,
+                            true,
+                          )
+                        }
+                      />
+                    }
+                  >
+                    <RefreshCwIcon />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('tickets.translation.retry')}
+                  </TooltipContent>
+                </Tooltip>
               ) : null}
+              <Button
+                type='button'
+                variant='link'
+                size='sm'
+                className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+                aria-expanded={titleTranslationOpen}
+                onClick={() => setTitleTranslationOpen((open) => !open)}
+              >
+                {titleTranslationOpen
+                  ? t('tickets.translation.hide')
+                  : t('tickets.translation.show')}
+              </Button>
             </span>
+            {titleTranslationOpen ? (
+              <span className='block text-sm break-words text-foreground'>
+                {translatedTitle}
+              </span>
+            ) : null}
           </span>
         ) : undefined
       }
@@ -847,36 +861,33 @@ function TicketPageContent({
               onNotFound={onNotFound}
             />
             {titleTranslatable && !editingTitle ? (
-              // The translate control, then the pencil, in the line after the title's last word and kept with it (a
-              // word joiner): a title fills each line, and only its last word goes onto the next with them when they
-              // do not fit beside it.
-              <span className='whitespace-nowrap'>
-                {'\u2060'}
-                {/* As tall as the title's line, its font size the title's for that, so the icons stand at the line's
-                    middle: a smaller size here made the line, and so the middle, its own. */}
-                <span className='ml-1.5 inline-flex h-[1lh] items-center gap-1 align-top font-normal'>
-                  {/* With a mouse, shown while the header is pointed at, as the pencil is; always on a touch screen. */}
-                  <span
-                    className={cn(
-                      'flex text-sm transition-opacity [&_button]:size-6 [&_svg]:size-3.5!',
-                      'pointer-fine:opacity-0 pointer-fine:[header:hover_&]:opacity-100 pointer-fine:focus-within:opacity-100',
-                      'pointer-fine:has-[[data-popup-open]]:opacity-100 pointer-fine:has-[[role=status]]:opacity-100',
-                    )}
-                  >
-                    <TranslateControl
-                      translated={titleTranslations.translated.get(TITLE)}
-                      onTranslate={(language) =>
-                        void titleTranslations.translate(TITLE, language)
-                      }
-                    />
-                  </span>
-                  {ticket.can.handle && !merged ? (
-                    <TicketTitlePencil
-                      inline
-                      onEdit={() => setEditingTitle(true)}
-                    />
-                  ) : null}
+              // The translate control, then the pencil, after the title's last word. With a mouse they take no room
+              // until the header is pointed at (or one of them is focused or has its menu open), so the title fills its
+              // lines as it would without them; shown, they stand beside its last word where they fit, else on a line
+              // of their own under it, pushing what follows down. Always there on a touch screen.
+              // As tall as the title's line, its font size the title's for that, so the icons stand at the line's
+              // middle: a smaller size here made the line, and so the middle, its own.
+              <span
+                className={cn(
+                  'ml-1.5 inline-flex h-[1lh] items-center gap-1 align-top font-normal',
+                  'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
+                  'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
+                )}
+              >
+                <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
+                  <TranslateControl
+                    translated={titleTranslations.translated.get(TITLE)}
+                    onTranslate={(language) =>
+                      void titleTranslations.translate(TITLE, language)
+                    }
+                  />
                 </span>
+                {ticket.can.handle && !merged ? (
+                  <TicketTitlePencil
+                    inline
+                    onEdit={() => setEditingTitle(true)}
+                  />
+                ) : null}
               </span>
             ) : ticket.can.handle && !merged && !editingTitle ? (
               <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
