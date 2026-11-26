@@ -358,9 +358,7 @@ export function Timeline({
               }}
               files={ticket.descriptionFiles}
               actions={
-                translatable(ticket.description) &&
-                (!translations.get(OPENING) ||
-                  firstPending(translations.get(OPENING))) ? (
+                translatable(ticket.description) ? (
                   <TranslateControl
                     pending={firstPending(translations.get(OPENING))}
                     translated={translated.get(OPENING)}
@@ -383,6 +381,7 @@ export function Timeline({
                     }
                     translated={translated.get(OPENING)}
                     files={ticket.descriptionFiles}
+                    languagesAbove={translatable(ticket.description)}
                     onTranslate={
                       canTranslate
                         ? (language, again) =>
@@ -606,9 +605,7 @@ function EntryItem({
         format={format}
         entryId={entry.id}
         actions={
-          translatable &&
-          onTranslate &&
-          (!translation || firstPending(translation)) ? (
+          translatable && onTranslate ? (
             <TranslateControl
               pending={firstPending(translation)}
               translated={translated}
@@ -658,6 +655,7 @@ function EntryItem({
                 }
                 files={entry.files}
                 translated={translated}
+                languagesAbove={translatable}
                 onTranslate={onTranslate}
               />
             </>

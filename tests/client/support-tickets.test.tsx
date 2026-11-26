@@ -1575,9 +1575,10 @@ describe('ticket page', () => {
     )!;
     // The team's language first.
     await within(message).findByText('还是坏的。');
+    // The languages stay beside its More button once it is translated.
     await userEvent.click(
       within(message).getByRole('button', {
-        name: enUS.tickets.translation.otherLanguage,
+        name: enUS.tickets.translation.translate,
       }),
     );
     // Spanish is marked as ready to read; choosing it shows it as kept, asking nothing.

@@ -69,13 +69,16 @@ export function useAgentWordsTranslation(text: string): {
       );
   };
   return {
-    control:
-      enabled && (!translation || firstPending) ? (
-        <TranslateControl pending={firstPending} onTranslate={translate} />
-      ) : null,
+    control: enabled ? (
+      <TranslateControl pending={firstPending} onTranslate={translate} />
+    ) : null,
     block:
       translation && !firstPending ? (
-        <TranslationBlock translation={translation} onTranslate={translate} />
+        <TranslationBlock
+          translation={translation}
+          languagesAbove
+          onTranslate={translate}
+        />
       ) : null,
     offer,
     translation,

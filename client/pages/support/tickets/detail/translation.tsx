@@ -30,8 +30,11 @@ export function TranslationBlock({
   files,
   offer,
   translated = [],
+  languagesAbove = false,
   onTranslate,
 }: {
+  /** The languages are chosen beside the message's More button: none is offered again here. */
+  readonly languagesAbove?: boolean;
   readonly translation: Translation | undefined;
   /** The message's files, which links in the translation may show. */
   readonly files?: readonly AttachedFile[];
@@ -130,19 +133,18 @@ export function TranslationBlock({
         {onTranslate && !pending ? (
           // Beside where it came from, as something done to the translation; folding it away stays at the far end.
           <>
-            <span aria-hidden className='shrink-0'>
-              ·
-            </span>
             <Button
               type='button'
-              variant='link'
-              size='sm'
-              className={quiet}
+              variant='ghost'
+              size='icon-xs'
+              aria-label={t('tickets.translation.retry')}
+              title={t('tickets.translation.retry')}
+              className='size-5 text-muted-foreground hover:text-foreground'
               onClick={() => onTranslate(target, true)}
             >
-              {t('tickets.translation.retry')}
+              <RotateCwIcon className='size-3.5' />
             </Button>
-            {target ? (
+            {target && !languagesAbove ? (
               <OtherLanguages translated={translated} onChoose={onTranslate} />
             ) : null}
           </>
