@@ -1,6 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useListData } from '#hooks/use-list-data';
+import { cn } from 'cn';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
@@ -181,6 +182,11 @@ export interface ComposerProps {
     readonly button: (open: boolean, toggle: () => void) => ReactNode;
     readonly box: (close: () => void) => ReactNode;
   };
+  /**
+   * Whether the page still waits to know if the assistant is on: the row of actions keeps its place but stays hidden,
+   * so Reply, Note and the assistant appear together rather than the assistant's button joining a moment later.
+   */
+  readonly actionsPending?: boolean;
 }
 
 /**
@@ -198,6 +204,7 @@ export function Composer({
   onForbidden,
   onNotFound,
   assistant,
+  actionsPending = false,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
@@ -1053,7 +1060,12 @@ export function Composer({
       ) : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
       {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
-      <div className='flex items-center justify-center gap-2'>
+      <div
+        className={cn(
+          'flex items-center justify-center gap-2',
+          actionsPending && 'invisible',
+        )}
+      >
         <div
           ref={restingRef}
           role='tablist'
