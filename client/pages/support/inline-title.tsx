@@ -82,11 +82,15 @@ export function InlineTitleText({
         aria-invalid={shown ? true : undefined}
         title={shown}
         disabled={saving}
+        // A textarea to the application's one focus rule (`client/styles.css`): a half-strength border and a light
+        // halo, as every other field shows when it has focus.
+        data-slot='textarea'
         className={cn(
-          // The heading's own size and weight, so the line does not move when it opens.
-          '-mx-1 block w-full min-w-0 resize-none rounded-md bg-transparent px-1 font-[inherit] leading-[inherit] [field-sizing:content] outline-none',
-          'ring-1 ring-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-          shown && 'ring-destructive focus-visible:ring-destructive/40',
+          // The heading's own size and weight, and margins taking back the border and padding, so the line does not
+          // move when it opens.
+          '-mx-[5px] -my-px block w-full min-w-0 resize-none rounded-md border border-ring/50 bg-transparent px-1 font-[inherit] leading-[inherit] [field-sizing:content] outline-none',
+          shown &&
+            'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
         )}
         onChange={(event) => {
           setValue(event.target.value);
