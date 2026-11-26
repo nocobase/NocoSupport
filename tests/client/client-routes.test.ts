@@ -283,25 +283,7 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:support.attachments',
       })),
-      // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
-      // plugins; Automation, this application's workflow management and reminder rules; AI, the old address of Agent
-      // settings, which redirects to it and leaves the check to it; and System. Messages holds only the notification
-      // plugin's pages. The help center has no settings page: its switch is on the knowledge base.
-      ...systemSettingsAuthorizations,
-      ...[
-        'workflows',
-        'workflowDefinitions',
-        'workflowDefinition',
-        'workflowExecutions',
-        'workflowExecution',
-        'workflowExecutionLegacy',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
-      {
-        name: 'notificationReminders',
-        authorizedAs: 'settings:support.workflows',
-      },
-      // The evaluations, in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
+      // AI follows Business: the evaluations, in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
       // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
       // skill library's own grant.
       { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
@@ -320,7 +302,25 @@ describe('app client routes', () => {
       { name: 'agentEvalSkill', authorizedAs: 'settings:agents.skills' },
       { name: 'agentEvalDrawer', authorizedAs: null },
       { name: 'agentEval', authorizedAs: null },
+      // The old address of Agent settings, which redirects to it and leaves the check to it.
       { name: 'supportAgentLegacy', authorizedAs: null },
+      // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
+      // plugins; Automation, this application's workflow management and reminder rules; and System. Messages holds only the notification
+      // plugin's pages. The help center has no settings page: its switch is on the knowledge base.
+      ...systemSettingsAuthorizations,
+      ...[
+        'workflows',
+        'workflowDefinitions',
+        'workflowDefinition',
+        'workflowExecutions',
+        'workflowExecution',
+        'workflowExecutionLegacy',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
+      // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
+      {
+        name: 'notificationReminders',
+        authorizedAs: 'settings:support.workflows',
+      },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The template's Database Explorer, last in the System category.

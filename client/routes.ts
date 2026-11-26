@@ -32,6 +32,7 @@ import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
   defineAppRoutes,
+  defineSettingsCategories,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
@@ -1861,6 +1862,12 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   },
 ]);
 
+// AI follows the application's Business category (order 50) rather than sitting at its built-in place between
+// Messages and Data: evaluations, skills, models and usage are what support administrators configure next.
+const settingsCategoryOrder = defineSettingsCategories('systemSettings', {
+  [SYSTEM_SETTINGS_CATEGORIES.ai]: { order: 60 },
+});
+
 // The System settings home (`./pages/settings/shell-routes.js`), the application's settings pages, the personal settings
 // (`./pages/me/routes.js`) and the Database Explorer. Users, Roles and permissions, and the notification pages come from
 // their plugins (`client/plugins.ts`), at the same addresses they had here.
@@ -1869,6 +1876,7 @@ export function createApplicationRoutes(): readonly AppClientRouteContribution[]
     appRoutes,
     settingsShellRoutes,
     settingsRoutes,
+    settingsCategoryOrder,
     personalSettingsRoutes,
     databaseExplorerRoutes,
   ];

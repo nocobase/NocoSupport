@@ -283,7 +283,7 @@ function applicationRoutes() {
 }
 
 // Application addition: the application's own settings, in its Business category ahead of the built-in ones.
-it('lists the application settings in categories, Business first, with database browsing last in System', () => {
+it('lists the application settings in categories, Business first and AI after it, with database browsing last in System', () => {
   const routes = applicationRoutes();
   const page = find(routes, 'databaseExplorer');
   expect(page.path).toBe('/settings/database-explorer');
@@ -305,6 +305,9 @@ it('lists the application settings in categories, Business first, with database 
         ['attachmentSettings', '/settings/attachments'],
       ],
     ],
+    // AI follows Business. Evaluations is the application's one AI page; the Agents plugin adds Models, Skills and
+    // Usage beside it.
+    ['systemSettings.ai', [['agentEvals', '/settings/agent-evals']]],
     [
       'systemSettings.account',
       [
@@ -320,8 +323,6 @@ it('lists the application settings in categories, Business first, with database 
         ['notificationReminders', '/settings/reminders'],
       ],
     ],
-    // Evaluations, the application's one AI page; the Agents plugin adds Models, Skills and Usage beside it.
-    ['systemSettings.ai', [['agentEvals', '/settings/agent-evals']]],
   ];
   const own = [['demoData', '/settings/demo-data']];
   expect(catalog(routes)).toEqual([
