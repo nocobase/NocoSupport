@@ -1,10 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ChevronDownIcon,
-  LanguagesIcon,
-  RotateCwIcon,
-  SparklesIcon,
-} from 'lucide-react';
+import { ChevronDownIcon, LanguagesIcon, RotateCwIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { LongText } from '#components/long-text';
@@ -136,7 +131,7 @@ export function TranslationBlock({
         {pending ? (
           <Spinner className='size-3.5 shrink-0' />
         ) : (
-          <SparklesIcon aria-hidden='true' className='size-3.5 shrink-0' />
+          <LanguagesIcon aria-hidden='true' className='size-3.5 shrink-0' />
         )}
         <span
           className='min-w-0 truncate'
