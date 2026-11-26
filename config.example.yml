@@ -230,6 +230,8 @@ snowflake:
 # global index dialog, then explicitly confirm the all-space rebuild and possible model charges.
 # Agents supplies Embedding models only; its vector collections are not used.
 # knowledge:
+#   # Proposals are off in this application (server/config/knowledge.ts); true brings back the review queue.
+#   # proposals: true
 #   # Optional: select an existing host jobs configuration by name; omitted follows jobs.default.
 #   # jobs: redis
 #   indexing:
