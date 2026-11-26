@@ -45,7 +45,8 @@ export function HelpNav({
           {t('helpCenter.navLabel')}
         </h2>
       ) : null}
-      <div className='min-h-0 flex-1 overflow-y-auto'>
+      {/* Room on every side for a focused link's ring, which the scrolling would otherwise cut. */}
+      <div className='-m-1 min-h-0 flex-1 overflow-y-auto p-1'>
         <NavLevel
           nodes={helpTree(articles)}
           currentId={currentId}

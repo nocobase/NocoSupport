@@ -33,7 +33,7 @@ export default function HelpArticlePage(): ReactElement {
           the articles before and after it at its end. */}
       {/* At least as tall as the screen leaves it under the header and the page's padding, so a short article still has
           the ones before and after it at the bottom of the screen. */}
-      <div className='flex min-h-[calc(100svh-7rem)] flex-col gap-3 rounded-xl border bg-card px-5 py-5 sm:min-h-[calc(100svh-8rem)] sm:px-10 sm:pt-6 sm:pb-6 lg:min-h-[calc(100svh-7rem)]'>
+      <div className='flex min-h-[calc(100svh-(--spacing(28)))] flex-col gap-3 rounded-xl border bg-card px-5 py-5 sm:min-h-[calc(100svh-(--spacing(32)))] sm:px-10 sm:pt-6 sm:pb-6 lg:min-h-[calc(100svh-(--spacing(28)))]'>
         <Link
           className={cn(
             '-ml-1.5 inline-flex w-fit items-center gap-0.5 text-sm text-muted-foreground hover:text-primary',

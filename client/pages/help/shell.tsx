@@ -54,15 +54,17 @@ export function HelpShell({
       </LayoutHeader>
       <main className='app-brand-surface relative isolate min-w-0 flex-1'>
         <BrandWatermark className='-z-10' />
-        <div className='mx-auto flex w-full max-w-7xl gap-10 px-4 py-6 sm:px-6 sm:py-8 lg:pb-4'>
-          {/* Held below the header (4rem) and the page's top padding (2rem), and no taller than what is left above the
-              page's bottom padding (1rem from lg up), its rule running that whole height: any taller and that
-              padding's edge pushes it up as the page reaches its end. Its list scrolls under its heading (`HelpNav`);
-              a rule sets it off from the page. */}
-          <aside className='sticky top-24 hidden h-[calc(100svh-7rem)] w-64 shrink-0 self-start border-r pr-4 lg:flex lg:flex-col'>
+        <div className='mx-auto flex w-full max-w-7xl gap-10 px-4 py-6 sm:px-6 sm:py-8 lg:py-0'>
+          {/* From lg up the page's padding is the column's own, not the row's, so the contents beside it run from just
+              under the header (`h-16`, on the spacing scale like the paddings, not in rem) to the screen's foot, their rule the whole height, held there as the page
+              scrolls; no taller, or the row's end would push them up as the page reaches it. Their list scrolls
+              under their heading (`HelpNav`). */}
+          <aside className='sticky top-16 hidden h-[calc(100svh-(--spacing(16)))] w-64 shrink-0 self-start border-r pt-8 pr-4 pb-4 lg:flex lg:flex-col'>
             <HelpNav currentId={currentId} />
           </aside>
-          <div className='flex min-w-0 flex-1 flex-col gap-10'>{children}</div>
+          <div className='flex min-w-0 flex-1 flex-col gap-10 lg:pt-8 lg:pb-4'>
+            {children}
+          </div>
         </div>
       </main>
     </div>
