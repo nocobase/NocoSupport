@@ -52,6 +52,10 @@ export interface DraftRun {
 
 const POLL_MS = 1500;
 
+/** Reject on a draft's card: its words alone, muted, taking the primary colour on hover. */
+const QUIET_ACTION =
+  'px-2 text-muted-foreground hover:bg-transparent hover:text-primary aria-expanded:bg-transparent dark:hover:bg-transparent';
+
 /** `GET tickets/:id/agentInsights`, as far as a draft reads it. */
 export interface DraftInsights {
   readonly data: {
@@ -351,7 +355,7 @@ export function AgentDraft({
         </p>
       ) : null}
       <Citations citations={draft.citations} />
-      <div className='flex items-center gap-2'>
+      <div className='flex items-center gap-2 border-t border-dashed border-foreground/15 pt-3'>
         {draft.text && !current.stale && onSend ? (
           <Button
             size='sm'
@@ -366,10 +370,13 @@ export function AgentDraft({
             {t('ticketAgent.draftSend')}
           </Button>
         ) : null}
+        {/* Send and Edit are a pair of buttons, Edit outlined on the card's own tint rather than white; Reject stands
+            apart at the far end as quiet words. */}
         {draft.text && !current.stale ? (
           <Button
             variant='outline'
             size='sm'
+            className='bg-transparent dark:bg-transparent'
             onClick={() => {
               onUse(draft.text, current.id);
               setDismissed(true);
@@ -378,11 +385,10 @@ export function AgentDraft({
             {t('ticketAgent.draftUse')}
           </Button>
         ) : null}
-        {/* A quiet action beside Edit: on hover only its words take the primary colour, with no background. */}
         <Button
           variant='ghost'
           size='sm'
-          className='hover:bg-transparent hover:text-primary aria-expanded:bg-transparent dark:hover:bg-transparent'
+          className={`ml-auto ${QUIET_ACTION}`}
           onClick={() => void reject(current.id)}
         >
           {t('ticketAgent.reject')}
