@@ -5,11 +5,8 @@ import { ShieldCheck } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { SidebarFooter, useSidebar } from '#components/ui/sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
+import { Hint } from '#components/hint';
 
 /**
  * The application's sidebar footer: the NocoBase slogan's two lines, then the application's name and its version on
@@ -95,9 +92,9 @@ export function AppSidebarFooter(): ReactElement {
           {/* Application change (`.agents/rules/shell.md`): name and version share one line. A long name is cut off,
               with the whole name as its title; the version always shows in full. */}
           <p className='mt-1 flex min-w-0 gap-1.5 text-muted-foreground'>
-            <span className='truncate' title={templateName}>
+            <Hint text={templateName} render={<span className='truncate' />}>
               {templateName}
-            </span>
+            </Hint>
             <span className='shrink-0'>{versionLabel}</span>
           </p>
         </div>

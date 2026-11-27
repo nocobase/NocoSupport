@@ -35,6 +35,7 @@ import {
   useRendererOf,
   type InboxEntryRenderer,
 } from './registry.js';
+import { Hint } from '#components/hint';
 
 export interface InboxTypeIconProps {
   readonly entry: InboxEntry;
@@ -211,13 +212,17 @@ function ItemCard({
               </span>
             ) : null}
             {/* The latest notice's time: a merged item (×N) is sent anew, replacing the previous one. */}
-            <time
-              className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums group-has-focus-visible:invisible group-hover:invisible group-has-data-popup-open:invisible'
-              dateTime={item.createdAt}
-              title={new Date(item.createdAt).toLocaleString(language)}
+            <Hint
+              text={new Date(item.createdAt).toLocaleString(language)}
+              render={
+                <time
+                  className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums group-has-focus-visible:invisible group-hover:invisible group-has-data-popup-open:invisible'
+                  dateTime={item.createdAt}
+                />
+              }
             >
               {relativeTime(item.createdAt, language)}
-            </time>
+            </Hint>
           </span>
           {/* Then one line of particulars: whether it was handled, its kind and what it is about, and its sentence. */}
           <span className='line-clamp-1 text-xs text-muted-foreground wrap-anywhere'>

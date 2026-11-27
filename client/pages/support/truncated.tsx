@@ -2,11 +2,7 @@ import type { ReactElement } from 'react';
 import type { To } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 /** Cancels the tooltip of a value that fits: only a cut-off value shows its whole text on hover (guideline T1.11). */

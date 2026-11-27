@@ -3,11 +3,7 @@ import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 /**

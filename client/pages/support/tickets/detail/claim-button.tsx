@@ -4,11 +4,7 @@ import { type ReactElement, useState } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { statusOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';

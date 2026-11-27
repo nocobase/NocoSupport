@@ -31,6 +31,7 @@ import {
 } from '../due.js';
 import { DueInput } from '../due-input.js';
 import { isOverdue, type TaskDetail } from '../types.js';
+import { Hint } from '#components/hint';
 
 const ID = 'task-card-due';
 
@@ -152,16 +153,20 @@ export function TaskDueField({
   // Overdue shows in the time's colour alone, with the word for screen readers, as on a task's row.
   const overdue = isOverdue(task, now);
   const text = task.dueAt ? (
-    <time
-      dateTime={task.dueAt}
-      title={dueTitle(format, task.dueAt)}
-      className={cn(overdue && 'text-destructive')}
+    <Hint
+      text={dueTitle(format, task.dueAt)}
+      render={
+        <time
+          dateTime={task.dueAt}
+          className={cn(overdue && 'text-destructive')}
+        />
+      }
     >
       {dueText(format, task.dueAt)}
       {overdue ? (
         <span className='sr-only'> {t('tasks.due.overdue')}</span>
       ) : null}
-    </time>
+    </Hint>
   ) : (
     <EmptyValue />
   );

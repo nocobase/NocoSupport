@@ -72,6 +72,7 @@ import {
 import { UnknownLine } from '../workflows/unknown-line.js';
 import { useRuleFormat } from './format.js';
 import type { AssignmentRule, AssignmentSetting } from './types.js';
+import { Hint } from '#components/hint';
 
 const PAGE_SIZES = [50, 100] as const;
 
@@ -351,9 +352,12 @@ export default function AssignmentRulesPage(): ReactElement {
               {row.original.name}
             </RecordLink>
           ) : (
-            <span className='block max-w-56 truncate' title={row.original.name}>
+            <Hint
+              text={row.original.name}
+              render={<span className='block max-w-56 truncate' />}
+            >
               {row.original.name}
-            </span>
+            </Hint>
           ),
       },
       {
@@ -365,9 +369,13 @@ export default function AssignmentRulesPage(): ReactElement {
           return (
             <span className='flex max-w-80 flex-col gap-0.5'>
               {lines.map((line) => (
-                <span key={line} className='truncate' title={line}>
+                <Hint
+                  key={line}
+                  text={line}
+                  render={<span className='truncate' />}
+                >
                   {line}
-                </span>
+                </Hint>
               ))}
             </span>
           );
@@ -380,9 +388,12 @@ export default function AssignmentRulesPage(): ReactElement {
         cell: ({ row }) => {
           const text = format.assignTo(row.original);
           return (
-            <span className='block max-w-72 truncate' title={text}>
+            <Hint
+              text={text}
+              render={<span className='block max-w-72 truncate' />}
+            >
               {text}
-            </span>
+            </Hint>
           );
         },
       },

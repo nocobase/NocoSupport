@@ -4,6 +4,7 @@ import type { FilePreviewFieldProps } from '../types.js';
 import { Button } from '#components/ui/button';
 import { FilePreviewDialog } from './file-preview-dialog.js';
 import { FileThumbnail } from './file-thumbnail.js';
+import { Hint } from '#components/hint';
 
 export function FilePreviewField(
   inputProps: FilePreviewFieldProps,
@@ -48,9 +49,12 @@ export function FilePreviewField(
               <FileThumbnail file={file} />
             </Button>
             {showFilenames ? (
-              <span className='truncate text-xs' title={file.filename}>
+              <Hint
+                text={file.filename}
+                render={<span className='truncate text-xs' />}
+              >
                 {file.filename}
-              </span>
+              </Hint>
             ) : null}
           </div>
         ))}

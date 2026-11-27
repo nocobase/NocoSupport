@@ -66,11 +66,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Textarea } from '#components/ui/textarea';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { avatarInitials, avatarTextSize, avatarTone } from '#lib/avatar';
 import { cn } from 'cn';
 

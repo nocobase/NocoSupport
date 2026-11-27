@@ -58,11 +58,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
@@ -117,6 +113,7 @@ import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import { ApprovalDescription } from './description.js';
 import { History, PersonValue, Result, Section } from './parts.js';
 import { ApprovalItemAndApprover } from './properties.js';
+import { Hint } from '#components/hint';
 
 const STATUS_ID = 'approval-status';
 
@@ -522,22 +519,22 @@ function ApprovalPageContent({
         {/* Set by what happens to it, not by anyone: shown once it has been submitted, once decided. */}
         {approval.submittedAt ? (
           <PropertyRow label={t('approvals.fields.submittedAt')}>
-            <time
-              dateTime={approval.submittedAt}
-              title={format.fullDateTime(approval.submittedAt)}
+            <Hint
+              text={format.fullDateTime(approval.submittedAt)}
+              render={<time dateTime={approval.submittedAt} />}
             >
               {format.dateTime(approval.submittedAt)}
-            </time>
+            </Hint>
           </PropertyRow>
         ) : null}
         {approval.decidedAt ? (
           <PropertyRow label={t('approvals.fields.decidedAt')}>
-            <time
-              dateTime={approval.decidedAt}
-              title={format.fullDateTime(approval.decidedAt)}
+            <Hint
+              text={format.fullDateTime(approval.decidedAt)}
+              render={<time dateTime={approval.decidedAt} />}
             >
               {format.dateTime(approval.decidedAt)}
-            </time>
+            </Hint>
           </PropertyRow>
         ) : null}
         {/* Who wrote it down and when, last, as a task's page closes its properties. */}
@@ -545,12 +542,12 @@ function ApprovalPageContent({
           <PersonValue person={approval.applicant} />
         </PropertyRow>
         <PropertyRow label={t('approvals.fields.createdAt')}>
-          <time
-            dateTime={approval.createdAt}
-            title={format.fullDateTime(approval.createdAt)}
+          <Hint
+            text={format.fullDateTime(approval.createdAt)}
+            render={<time dateTime={approval.createdAt} />}
           >
             {format.dateTime(approval.createdAt)}
-          </time>
+          </Hint>
         </PropertyRow>
       </PropertyCard>
       {approval.ticket ? (
@@ -1016,9 +1013,12 @@ function LinkedTicket({
               // A size below the text's, so the name, not the mark, carries the line.
               className='size-3.5 rounded-sm [&_svg]:size-2'
             />
-            <span className='truncate' title={ticket.company.name ?? undefined}>
+            <Hint
+              text={ticket.company.name ?? undefined}
+              render={<span className='truncate' />}
+            >
               {ticket.company.shortName || ticket.company.name}
-            </span>
+            </Hint>
             {updated ? (
               <>
                 <span aria-hidden='true'>·</span>

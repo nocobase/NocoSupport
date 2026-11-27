@@ -23,7 +23,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '#components/ui/sidebar';
-import { TooltipProvider } from '#components/ui/tooltip';
+import { TooltipProvider } from '#components/tooltip';
 
 import { useSidebarPreference } from '../use-sidebar-preference.js';
 import { AppBrand } from './app-brand.js';

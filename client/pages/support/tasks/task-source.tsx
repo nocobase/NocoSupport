@@ -2,11 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Github } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import {

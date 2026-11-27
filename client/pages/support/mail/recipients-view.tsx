@@ -14,6 +14,7 @@ import {
   type MailRecipient,
   type MailRecipientsState,
 } from './recipients.js';
+import { Hint } from '#components/hint';
 
 /** A recipient as the mail names them: the name, then the address quieter, or the address alone. */
 export function RecipientName({
@@ -29,9 +30,15 @@ export function RecipientName({
 }): ReactElement {
   const name = recipient.name.trim();
   return (
-    <span
-      className={truncate ? 'block min-w-0 truncate' : 'min-w-0 wrap-anywhere'}
-      title={truncate ? recipient.address : undefined}
+    <Hint
+      text={truncate ? recipient.address : undefined}
+      render={
+        <span
+          className={
+            truncate ? 'block min-w-0 truncate' : 'min-w-0 wrap-anywhere'
+          }
+        />
+      }
     >
       {name && name !== recipient.address ? (
         <>
@@ -42,7 +49,7 @@ export function RecipientName({
         recipient.address
       )}
       {note ? <span className='text-muted-foreground'> · {note}</span> : null}
-    </span>
+    </Hint>
   );
 }
 

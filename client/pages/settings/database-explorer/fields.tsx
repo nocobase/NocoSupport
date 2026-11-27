@@ -47,6 +47,7 @@ import {
 } from './model.js';
 import { Name } from './name.js';
 import { describeFailure, useMediaQuery, useRead } from './read.js';
+import { Hint } from '#components/hint';
 
 /** From this width the fields show as a table; below it, as stacked blocks. */
 const WIDE_QUERY = '(min-width: 40rem)';
@@ -348,12 +349,12 @@ function FieldNullable({ row }: FieldCellProps): ReactElement {
   const { t } = useTranslation();
   if (row.relation)
     return (
-      <span
-        className='text-muted-foreground'
-        title={t('databaseExplorer.relationNullable')}
+      <Hint
+        text={t('databaseExplorer.relationNullable')}
+        render={<span className='text-muted-foreground' />}
       >
         {t('databaseExplorer.notApplicable')}
-      </span>
+      </Hint>
     );
   return row.nullable === undefined ? (
     <span className='text-muted-foreground'>

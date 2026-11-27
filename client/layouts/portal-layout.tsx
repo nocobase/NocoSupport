@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import { TooltipProvider } from '#components/ui/tooltip';
+import { TooltipProvider } from '#components/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
 import { RouteTreeProvider } from '../routing/route-context.js';

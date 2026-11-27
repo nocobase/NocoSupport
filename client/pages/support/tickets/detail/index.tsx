@@ -58,11 +58,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 import { useTitleAway } from '#hooks/use-title-away';
@@ -135,6 +131,7 @@ import {
 import { TranslateControl } from './translation.js';
 import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
+import { Hint } from '#components/hint';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;
@@ -692,9 +689,9 @@ function TicketPageContent({
       {/* The company after a dot, as a list row has it: the short name, the full one on hover. Only the name gives way
           to a narrow column, so the SLA after it always shows whole. */}
       {ticket.company ? (
-        <span
-          className='flex min-w-0 items-center gap-1.5'
-          title={ticket.company.name}
+        <Hint
+          text={ticket.company.name}
+          render={<span className='flex min-w-0 items-center gap-1.5' />}
         >
           <span aria-hidden className='text-muted-foreground/60'>
             ·
@@ -702,7 +699,7 @@ function TicketPageContent({
           <span className='min-w-0 truncate'>
             {ticket.company.shortName || ticket.company.name}
           </span>
-        </span>
+        </Hint>
       ) : null}
       {ticket.sla.status !== 'none' ? (
         <span className='inline-flex shrink-0'>

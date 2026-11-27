@@ -46,6 +46,7 @@ import {
   ComboboxEmpty,
 } from '#components/ui/combobox';
 import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+import { Hint } from '#components/hint';
 
 export function RoleSelection({
   scope,
@@ -145,9 +146,9 @@ export function RoleSelection({
             />
           }
         >
-          <span className='min-w-0 truncate' title={summary}>
+          <Hint text={summary} render={<span className='min-w-0 truncate' />}>
             {summary}
-          </span>
+          </Hint>
         </ComboboxTrigger>
         <ComboboxContent>
           <ComboboxInput

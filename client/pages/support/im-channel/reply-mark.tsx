@@ -9,6 +9,7 @@ import { Button } from '#components/ui/button';
 import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
 import type { AckDelivery } from './acknowledgement-lines.js';
+import { Hint } from '#components/hint';
 
 // The channels where one person writes to you alone: a reply comes from the business's own account, not a bot.
 const ACCOUNT_CHANNELS: ReadonlySet<TicketSource> = new Set([
@@ -130,12 +131,14 @@ export function ImRepliedThereMark({
   const { t } = useTranslation();
   const channel = t(`imChannel.replyMark.channels.${source}`);
   return (
-    <span
-      title={t('imChannel.replyMark.inChannelHint', { channel })}
-      className='inline-flex items-center gap-1 text-xs text-muted-foreground'
+    <Hint
+      text={t('imChannel.replyMark.inChannelHint', { channel })}
+      render={
+        <span className='inline-flex items-center gap-1 text-xs text-muted-foreground' />
+      }
     >
       <TicketChannelIcon source={source} colored className='size-3.5' />
       {t('imChannel.replyMark.inChannel', { channel })}
-    </span>
+    </Hint>
   );
 }

@@ -28,11 +28,7 @@ import {
   HoverCardTrigger,
 } from '#components/ui/hover-card';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
@@ -60,6 +56,7 @@ import { OverdueClock } from './overdue-clock.js';
 import { dueText } from './due.js';
 import { isOverdue, type LinkedTask } from './types.js';
 import { RelativeTime } from '../relative-time.js';
+import { Hint } from '#components/hint';
 
 export const TICKET_TASKS_TITLE_ID = 'ticket-tasks-title';
 
@@ -462,9 +459,9 @@ export function TicketTasksCard({
                     <OverdueClock dueAt={task.dueAt} />
                   ) : null}
                   {task.owner ? (
-                    <span
-                      className='relative z-10 flex shrink-0'
-                      title={task.owner.name}
+                    <Hint
+                      text={task.owner.name}
+                      render={<span className='relative z-10 flex shrink-0' />}
                     >
                       <span className='sr-only'>{task.owner.name}</span>
                       <InitialAvatar
@@ -473,7 +470,7 @@ export function TicketTasksCard({
                         size='sm'
                         className='data-[size=sm]:size-5'
                       />
-                    </span>
+                    </Hint>
                   ) : null}
                   <DropdownMenu>
                     <DropdownMenuTrigger

@@ -42,6 +42,7 @@ import {
   routeKey,
   type RouteNavigationItem,
 } from '../../routing/route-navigation.js';
+import { Hint } from '#components/hint';
 
 // The selected entry uses the theme's `--sidebar-primary` pair (`theme.md`), where shadcn's menu buttons use the
 // hover color; the class is passed in, the primitive stays unchanged.
@@ -593,14 +594,18 @@ function SubEntryBadge({
   readonly text: string;
 }): ReactElement {
   return (
-    <span
-      aria-hidden
-      data-slot='navigation-sub-badge'
-      title={live ? text : undefined}
-      className={`ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums ${badgeTone({ live, attention })}`}
+    <Hint
+      text={live ? text : undefined}
+      render={
+        <span
+          aria-hidden
+          data-slot='navigation-sub-badge'
+          className={`ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums ${badgeTone({ live, attention })}`}
+        />
+      }
     >
       <BadgeCount count={count} live={live} />
-    </span>
+    </Hint>
   );
 }
 

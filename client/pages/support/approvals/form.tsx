@@ -30,11 +30,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 import { useListData } from '#hooks/use-list-data';

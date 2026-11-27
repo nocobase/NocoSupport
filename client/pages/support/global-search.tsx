@@ -40,11 +40,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '#components/ui/sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { useApprovalFormat } from './approvals/format.js';
 import type { ApprovalSummary } from './approvals/types.js';

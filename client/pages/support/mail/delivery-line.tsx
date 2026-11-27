@@ -14,6 +14,7 @@ import { MailFailure } from './shared.js';
 import { useTicketMail } from './ticket-mail.js';
 import type { Delivery } from './types.js';
 import { useMailReason } from './use-mail-reason.js';
+import { Hint } from '#components/hint';
 
 /** The words for how a send went: sent, on its way, failed. */
 function useDeliveryStatus(delivery: Delivery): string {
@@ -66,17 +67,21 @@ export function DeliveryStatus({
   const label = `${t('mail.sentByMail')} · ${status}`;
   return (
     <span className='inline-flex items-center gap-1.5'>
-      <span
-        title={label}
-        aria-label={label}
-        className={cn(
-          'inline-flex items-center gap-1 text-xs',
-          failed ? 'text-destructive' : 'text-muted-foreground',
-        )}
+      <Hint
+        text={label}
+        render={
+          <span
+            aria-label={label}
+            className={cn(
+              'inline-flex items-center gap-1 text-xs',
+              failed ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          />
+        }
       >
         <MailIcon aria-hidden className='size-3.5' />
         <span aria-hidden>{status}</span>
-      </span>
+      </Hint>
       {retry ? (
         <Button
           size='xs'

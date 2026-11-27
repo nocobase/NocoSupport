@@ -9,11 +9,7 @@ import { type ReactElement, useState } from 'react';
 import { Checkbox } from '#components/ui/checkbox';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { statusOf } from '../../errors.js';
 import type { AvailableTransition } from '../../tickets/types.js';

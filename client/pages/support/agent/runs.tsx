@@ -16,6 +16,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import type { TagRef } from '../tickets/types.js';
 import type { Priority } from '../values.js';
 import { useLanguageName } from '../languages.js';
+import { Hint } from '#components/hint';
 
 type Status = RunStatus;
 
@@ -183,9 +184,11 @@ function Outcome({
         </p>
       );
     return (
-      <p
-        title={text ?? undefined}
-        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      <Hint
+        text={text ?? undefined}
+        render={
+          <p className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground' />
+        }
       >
         {language
           ? t('agentRuns.translation.language', {
@@ -202,7 +205,7 @@ function Outcome({
           : language
             ? ` · ${t('agentRuns.translation.notNeeded')}`
             : ''}
-      </p>
+      </Hint>
     );
   }
   if (run.result?.themes)
@@ -391,9 +394,11 @@ function Outcome({
   // before the language was kept says only that it was translated.
   if (run.capability === 'translateReply' && run.result?.text)
     return (
-      <p
-        title={run.result.text}
-        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      <Hint
+        text={run.result.text}
+        render={
+          <p className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground' />
+        }
       >
         {run.result.target
           ? t('agentRuns.translation.replyInto', {
@@ -401,30 +406,34 @@ function Outcome({
             })
           : t('agentRuns.translation.translated')}
         {run.result.text}
-      </p>
+      </Hint>
     );
   // A group's description written again: what it wrote, or that the one there still fitted, and a new name.
   if (run.capability === 'groupBrief' && run.result)
     return (
-      <p
-        title={run.result.text}
-        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      <Hint
+        text={run.result.text}
+        render={
+          <p className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground' />
+        }
       >
         {run.result.renamed
           ? `${t('agentRuns.renamed', { theme: run.result.renamed })} · `
           : ''}
         {run.result.text ?? (run.result.kept ? t('agentRuns.kept') : '')}
-      </p>
+      </Hint>
     );
   // An investigation's conclusion or a ticket's summary, at most two lines: the note it heads is the run's process.
   if (run.result?.summary)
     return (
-      <p
-        title={run.result.summary}
-        className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground'
+      <Hint
+        text={run.result.summary}
+        render={
+          <p className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground' />
+        }
       >
         {run.result.summary}
-      </p>
+      </Hint>
     );
   if (run.result?.text)
     return (

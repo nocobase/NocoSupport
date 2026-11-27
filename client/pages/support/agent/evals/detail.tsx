@@ -18,11 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
@@ -39,6 +35,7 @@ import {
   type EvalAttempt,
   type EvalRunDetail,
 } from './types.js';
+import { Hint } from '#components/hint';
 
 /**
  * Route `/settings/agent-evals/:runId`: one evaluation, every case's attempts and problems, and how it compares with the one
@@ -181,18 +178,21 @@ function EvalRun({
             </span>
           </Fact>
           <Fact label={t('agentEvals.skill')}>
-            <span className={IDENTIFIER_TAG} title={run.skillHash ?? undefined}>
+            <Hint
+              text={run.skillHash ?? undefined}
+              render={<span className={IDENTIFIER_TAG} />}
+            >
               {/* As a set's table writes it (`v6`), the label already saying it is the skill's. */}
               {version(run.skillVersion)}
-            </span>
+            </Hint>
           </Fact>
           <Fact label={t('agentEvals.evalSetHash')}>
-            <span
-              className={IDENTIFIER_TAG}
-              title={run.evalSetHash ?? undefined}
+            <Hint
+              text={run.evalSetHash ?? undefined}
+              render={<span className={IDENTIFIER_TAG} />}
             >
               {short(run.evalSetHash)}
-            </span>
+            </Hint>
           </Fact>
           <Fact label={t('agentEvals.environment')}>{environment(run)}</Fact>
           <Fact label={t('agentEvals.time')}>

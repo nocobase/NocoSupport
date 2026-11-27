@@ -14,11 +14,7 @@ import {
   BRAND_MARK_TRANSLATE,
   BRAND_MARK_VIEW_BOX,
 } from '#components/brand-mark-geometry';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import type { TicketSource } from './types.js';
 

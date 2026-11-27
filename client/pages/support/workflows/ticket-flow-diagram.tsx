@@ -16,6 +16,7 @@ import {
   ticketFlowRoutes,
   type FlowRoute,
 } from './ticket-flow.js';
+import { Hint } from '#components/hint';
 
 const WIDTH = 692;
 const HEIGHT = 276;
@@ -263,20 +264,24 @@ export function TicketFlowDiagram({
             const { x, y } = NODE_AT[key];
             const name = nameOf(key);
             return (
-              <div
+              <Hint
                 key={key}
-                title={name}
-                className='absolute flex items-center gap-2 rounded-md border bg-card px-2.5 text-sm shadow-xs'
-                style={{
-                  left: x,
-                  top: y,
-                  width: NODE_WIDTH,
-                  height: NODE_HEIGHT,
-                }}
+                text={name}
+                render={
+                  <div
+                    className='absolute flex items-center gap-2 rounded-md border bg-card px-2.5 text-sm shadow-xs'
+                    style={{
+                      left: x,
+                      top: y,
+                      width: NODE_WIDTH,
+                      height: NODE_HEIGHT,
+                    }}
+                  />
+                }
               >
                 <SubstatusIcon status={state} substatusKey={key} />
                 <span className='line-clamp-2 leading-tight'>{name}</span>
-              </div>
+              </Hint>
             );
           })}
           {routes.flatMap((route) =>

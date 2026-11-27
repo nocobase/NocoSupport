@@ -53,6 +53,7 @@ import {
 } from './data.js';
 import { ApprovalInfoCard } from '../approval-info.js';
 import { useCalendarDate } from '../when.js';
+import { Hint } from '#components/hint';
 
 type ObjectKind = 'ticket' | 'task' | 'approval' | 'service';
 
@@ -250,13 +251,12 @@ export function TicketBody({
                     <span className='line-clamp-2 break-words text-foreground'>
                       {sentences.join(t('tickets.activity.separator'))}
                     </span>
-                    <time
-                      dateTime={item.at}
-                      title={format.fullDateTime(item.at)}
-                      className='text-xs'
+                    <Hint
+                      text={format.fullDateTime(item.at)}
+                      render={<time dateTime={item.at} className='text-xs' />}
                     >
                       {format.dateTime(item.at)}
-                    </time>
+                    </Hint>
                   </span>
                 </li>
               );
@@ -305,12 +305,12 @@ export function TaskBody({
         </PropertyRow>
         <PropertyRow label={t('tasks.fields.dueAt')}>
           {detail.dueAt ? (
-            <time
-              dateTime={detail.dueAt}
-              title={dueTitle(ticketFormat, detail.dueAt)}
+            <Hint
+              text={dueTitle(ticketFormat, detail.dueAt)}
+              render={<time dateTime={detail.dueAt} />}
             >
               {dueText(ticketFormat, detail.dueAt)}
-            </time>
+            </Hint>
           ) : (
             <EmptyValue />
           )}

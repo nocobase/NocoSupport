@@ -12,6 +12,7 @@ import {
 } from '../../client/pages/support/tickets/detail/ticket-assistant.js';
 import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { renderSupport } from '../helpers/support-client.js';
+import { hintOf } from '../helpers/hint.js';
 
 afterEach(cleanup);
 
@@ -530,8 +531,7 @@ it('shows the whole group of tickets that report the same problem, this one firs
   expect(rows[0]!.querySelector('.sr-only')?.textContent).toBeTruthy();
   // The word is not said again beside the company: it is the icon's own name alone.
   expect(within(rows[0]!).getAllByText(copy.groupTicketDone)).toHaveLength(1);
-  expect(within(rows[0]!).getByText('Harbour Freight')).toHaveAttribute(
-    'title',
+  expect(await hintOf(within(rows[0]!).getByText('Harbour Freight'))).toBe(
     'Harbour Freight Lines Ltd',
   );
   expect(rows[0]!.querySelector('time')).not.toBeNull();

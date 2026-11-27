@@ -17,6 +17,7 @@ import { agentSourceText } from './agent-source-data.js';
 import { TriageSet, type TriageSetValues } from './agent-triage.js';
 import { ASSISTANT_TOOLS } from './assistant-tools.js';
 import { Citations, citationsOf } from './citations.js';
+import { Hint } from '#components/hint';
 
 /** One reference a step read, as far as the viewer may see it now. */
 export interface ProcessRef {
@@ -239,13 +240,17 @@ export function ProcessBody({
         {source ? <span className='font-medium'>{source}</span> : null}
         {process.at ? (
           // The time itself, not how long ago: what led here said only "2 hours ago", and this is where to read when.
-          <time
-            dateTime={process.at}
-            title={format.fullDateTime(process.at)}
-            className='text-xs text-muted-foreground'
+          <Hint
+            text={format.fullDateTime(process.at)}
+            render={
+              <time
+                dateTime={process.at}
+                className='text-xs text-muted-foreground'
+              />
+            }
           >
             {format.dateTime(process.at)}
-          </time>
+          </Hint>
         ) : null}
         {unfinished ? (
           <Button

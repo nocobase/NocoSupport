@@ -22,11 +22,7 @@ import {
 } from '#components/ui/dialog';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { useTicketFormat } from '../tickets/format.js';

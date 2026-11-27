@@ -30,7 +30,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#components/ui/popover';
-import { TooltipProvider } from '#components/ui/tooltip';
+import { TooltipProvider } from '#components/tooltip';
 import { useIsMobile } from '#hooks/use-mobile';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';

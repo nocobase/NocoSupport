@@ -2,6 +2,7 @@ import { ShieldCheckIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
+import { Hint } from '#components/hint';
 
 /**
  * A service wherever it stands beside other facts: its name, then how it stands when that needs a look, in words rather
@@ -19,12 +20,16 @@ export function ServiceLine({
   readonly title?: string;
 }): ReactElement {
   return (
-    <span
-      className={cn(
-        'flex min-w-0 items-center gap-1 whitespace-nowrap',
-        expiring && 'text-(--status-warning)',
-      )}
-      title={title}
+    <Hint
+      text={title}
+      render={
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-1 whitespace-nowrap',
+            expiring && 'text-(--status-warning)',
+          )}
+        />
+      }
     >
       <ShieldCheckIcon aria-hidden className='size-3.5 shrink-0' />
       {name ? (
@@ -34,6 +39,6 @@ export function ServiceLine({
         </span>
       ) : null}
       {note}
-    </span>
+    </Hint>
   );
 }

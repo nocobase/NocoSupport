@@ -11,6 +11,7 @@ import { RowTitles } from '../list-rows.js';
 import type { PendingMail } from './types.js';
 import { MailReasonBadge } from './reason-badge.js';
 import { RelativeTime } from '../relative-time.js';
+import { Hint } from '#components/hint';
 
 // A pending mail on its list, laid out as the company list's rows: the subject and the start of the message, who
 // wrote it, why it waits, and when it came. The whole row opens the mail through the subject's link, stretched over
@@ -83,12 +84,12 @@ export function PendingMailRow({
           ) : null}
         </div>
         {mail.preview.trim() ? (
-          <span
-            className='truncate text-xs text-muted-foreground'
-            title={mail.preview}
+          <Hint
+            text={mail.preview}
+            render={<span className='truncate text-xs text-muted-foreground' />}
           >
             {mail.preview}
-          </span>
+          </Hint>
         ) : null}
       </div>
       {/* Who wrote it: their name over their address, or the address alone. */}
@@ -100,16 +101,21 @@ export function PendingMailRow({
       >
         <span className='sr-only'>{t('mail.from')}</span>
         <div className='flex min-w-0 flex-col'>
-          <span className='truncate text-sm leading-snug' title={sender}>
+          <Hint
+            text={sender}
+            render={<span className='truncate text-sm leading-snug' />}
+          >
             {sender}
-          </span>
+          </Hint>
           {named ? (
-            <span
-              className='truncate text-xs text-muted-foreground max-md:hidden'
-              title={address}
+            <Hint
+              text={address}
+              render={
+                <span className='truncate text-xs text-muted-foreground max-md:hidden' />
+              }
             >
               {address}
-            </span>
+            </Hint>
           ) : null}
         </div>
       </div>
@@ -123,19 +129,21 @@ export function PendingMailRow({
         <span className='sr-only'>{t('mail.supportMailbox')}</span>
         {mail.mailbox ? (
           <div className='flex min-w-0 flex-col'>
-            <span
-              className='truncate text-sm leading-snug'
-              title={mail.mailbox.displayName || mail.mailbox.address}
+            <Hint
+              text={mail.mailbox.displayName || mail.mailbox.address}
+              render={<span className='truncate text-sm leading-snug' />}
             >
               {mail.mailbox.displayName || mail.mailbox.address}
-            </span>
+            </Hint>
             {mail.mailbox.displayName ? (
-              <span
-                className='truncate text-xs text-muted-foreground'
-                title={mail.mailbox.address}
+              <Hint
+                text={mail.mailbox.address}
+                render={
+                  <span className='truncate text-xs text-muted-foreground' />
+                }
               >
                 {mail.mailbox.address}
-              </span>
+              </Hint>
             ) : null}
           </div>
         ) : null}

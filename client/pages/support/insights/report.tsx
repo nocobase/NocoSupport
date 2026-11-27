@@ -43,6 +43,7 @@ import { LoadError } from '../load-error.js';
 import { Choice } from './choice.js';
 import type { CompanyLogo as CompanyLogoFile } from '../types.js';
 import { useTicketFormat } from '../tickets/format.js';
+import { Hint } from '#components/hint';
 
 /** How a set of tickets did, as `GET /supportReport` answers it: times are median minutes, null with none. */
 interface Figures {
@@ -483,22 +484,26 @@ function Heatmap({
                 {t(`insights.reportTab.weekdays.${weekday}`)}
               </th>
               {counts.map((count, hour) => (
-                <td
+                <Hint
                   key={hour}
-                  title={t('insights.reportTab.hourCell', {
+                  text={t('insights.reportTab.hourCell', {
                     weekday: t(`insights.reportTab.weekdays.${weekday}`),
                     hour,
                     count,
                   })}
-                  className='h-5 min-w-4 rounded-sm bg-muted'
-                  style={
-                    count
-                      ? {
-                          backgroundColor: `color-mix(in oklch, var(--chart-1) ${Math.round(
-                            20 + (count / most) * 80,
-                          )}%, transparent)`,
-                        }
-                      : undefined
+                  render={
+                    <td
+                      className='h-5 min-w-4 rounded-sm bg-muted'
+                      style={
+                        count
+                          ? {
+                              backgroundColor: `color-mix(in oklch, var(--chart-1) ${Math.round(
+                                20 + (count / most) * 80,
+                              )}%, transparent)`,
+                            }
+                          : undefined
+                      }
+                    />
                   }
                 />
               ))}
@@ -586,9 +591,11 @@ function Breakdowns({
                     >
                       {dimension === 'company' && row.key && row.label ? (
                         // A company by its mark and its short name; the full name on hover.
-                        <span
-                          className='flex min-w-0 items-center gap-2'
-                          title={row.label}
+                        <Hint
+                          text={row.label}
+                          render={
+                            <span className='flex min-w-0 items-center gap-2' />
+                          }
                         >
                           <CompanyLogo
                             company={{ id: row.key, logo: row.logo ?? null }}
@@ -597,7 +604,7 @@ function Breakdowns({
                           <span className='truncate'>
                             {row.shortName || row.label}
                           </span>
-                        </span>
+                        </Hint>
                       ) : (
                         nameOf(row)
                       )}

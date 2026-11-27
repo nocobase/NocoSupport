@@ -3,6 +3,7 @@ import { Fragment, type ReactElement, type ReactNode } from 'react';
 
 import { useLanguageName } from '../../languages.js';
 import { TAG_GROUND } from './types.js';
+import { Hint } from '#components/hint';
 
 interface Languages {
   readonly workingLanguage?: string;
@@ -36,7 +37,13 @@ export function SharedInput({
   const languageName = useLanguageName();
   // The language by its name; its tag is the tooltip.
   const language = (tag: string | null | undefined): ReactNode =>
-    tag ? <span title={tag}>{languageName(tag)}</span> : '—';
+    tag ? (
+      <Hint text={tag} render={<span />}>
+        {languageName(tag)}
+      </Hint>
+    ) : (
+      '—'
+    );
   const rows: { key: string; label: string; value: ReactNode }[] = [];
   for (const [key, value] of Object.entries(shared)) {
     if (key === 'languages' && value && typeof value === 'object') {
@@ -61,10 +68,9 @@ export function SharedInput({
           <ul className='flex flex-wrap gap-1.5'>
             {(value as Tag[]).map((tag) => (
               // The cases name a tag by its id, shown as their expectations show it; what it is for is the tooltip.
-              <li
+              <Hint
                 key={tag.id}
-                className={TAG_GROUND}
-                title={
+                text={
                   tag.description
                     ? t('agentEvals.setPage.sharedKeys.tagTitle', {
                         name: tag.name,
@@ -72,9 +78,10 @@ export function SharedInput({
                       })
                     : tag.name
                 }
+                render={<li className={TAG_GROUND} />}
               >
                 {tag.id}
-              </li>
+              </Hint>
             ))}
           </ul>
         ),

@@ -4,11 +4,7 @@ import type { ReactElement } from 'react';
 import { Link, type To } from 'react-router';
 
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import { ApprovalStatusMark } from '../badges.js';

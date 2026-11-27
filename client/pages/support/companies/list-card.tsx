@@ -16,6 +16,7 @@ import { useServiceExpiry } from '../use-service-expiry.js';
 import type { CompanyListItem, CompanyTicketStats } from '../types.js';
 import { CompanyLogo } from './company-logo.js';
 import { RelativeTime } from '../relative-time.js';
+import { Hint } from '#components/hint';
 
 // A company on the company list: one card-like row, its open tickets the largest thing on it. The whole row opens the
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
@@ -181,12 +182,16 @@ export function CompanyListCard({
             ) : null}
           </div>
           {second.length ? (
-            <span
-              className={cn('truncate text-xs text-muted-foreground', dim)}
-              title={second.join(' · ')}
+            <Hint
+              text={second.join(' · ')}
+              render={
+                <span
+                  className={cn('truncate text-xs text-muted-foreground', dim)}
+                />
+              }
             >
               {second.join(' · ')}
-            </span>
+            </Hint>
           ) : null}
         </div>
       </div>

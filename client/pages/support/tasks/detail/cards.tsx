@@ -14,11 +14,7 @@ import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { allTicketsLink } from '../../tickets/all-tickets-link.js';
 import { EmptyValue } from '../../empty-value.js';
@@ -39,6 +35,7 @@ import type { TaskDetail } from '../types.js';
 import { TaskDueField } from './due-field.js';
 import { UnlinkConfirm } from '../unlink-confirm.js';
 import { TaskStatusRow } from './status-row.js';
+import { Hint } from '#components/hint';
 
 const ID = 'task-card';
 
@@ -417,9 +414,12 @@ export function TaskTicketsCard({
                         // A size below the text's, so the name, not the mark, carries the line.
                         className='size-3.5 rounded-sm [&_svg]:size-2'
                       />
-                      <span className='truncate' title={ticket.company.name}>
+                      <Hint
+                        text={ticket.company.name}
+                        render={<span className='truncate' />}
+                      >
                         {ticket.company.shortName || ticket.company.name}
-                      </span>
+                      </Hint>
                       {/* When it last changed, after the company, as a list row shows it. */}
                       <span aria-hidden='true'>·</span>
                       <RelativeTime

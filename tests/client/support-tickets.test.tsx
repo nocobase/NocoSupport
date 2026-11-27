@@ -641,7 +641,11 @@ describe('tickets list', () => {
         : page([summary]);
     // From a group's table: the channel's chip names the group.
     await render('/tickets/everything?imGroup=g1');
-    expect(await screen.findByTitle('客户群')).toBeInTheDocument();
+    expect(
+      await screen.findByText('客户群', {
+        selector: '[data-slot="tooltip-trigger"]',
+      }),
+    ).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({
         path: 'tickets',
@@ -737,8 +741,9 @@ describe('tickets list', () => {
 
   it('marks an applied filter as its option is marked in the menu', async () => {
     await render('/tickets/everything?status=waiting');
-    const value = await screen.findByTitle(
+    const value = await screen.findByText(
       enUS.tickets.substatus.waitingCustomer,
+      { selector: '[data-slot="tooltip-trigger"]' },
     );
     expect(value.previousElementSibling?.querySelector('svg')).not.toBeNull();
   });

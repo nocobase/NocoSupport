@@ -17,11 +17,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { Separator } from '#components/ui/separator';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
@@ -44,6 +40,7 @@ import {
 } from './group-card.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import type { NextStepView } from './next-steps.js';
+import { Hint } from '#components/hint';
 
 /** A source an investigation accounts for, checked or not, and why not. */
 /** One source an investigation read, or left and why (`agentInsights.investigation.sources`). */
@@ -489,9 +486,12 @@ export function TicketAssistantPanel({
                 <div className='flex flex-col gap-1'>
                   {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
                       under it. */}
-                  <p className='text-sm' title={t('ticketAgent.source')}>
+                  <Hint
+                    text={t('ticketAgent.source')}
+                    render={<p className='text-sm' />}
+                  >
                     {insights.summary.text}
-                  </p>
+                  </Hint>
                   <AgentWordsTranslation text={insights.summary.text} />
                 </div>
               ) : investigation?.state === 'pending' ? (

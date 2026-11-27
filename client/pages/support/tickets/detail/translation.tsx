@@ -18,17 +18,14 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import type { AttachedFile } from '../../attachments/types.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../../languages.js';
 import type { Translation } from './translation-data.js';
+import { Hint } from '#components/hint';
 
 /**
  * Under what a customer wrote: its translation into the viewer's language, marked as one and from which language, which
@@ -355,11 +352,14 @@ export function OriginalBlock({
     <div className='mt-1 flex flex-col gap-2 border-t border-dashed border-foreground/15 pt-2.5'>
       <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
         <LanguagesIcon aria-hidden='true' className='size-3.5 shrink-0' />
-        <span className='min-w-0 truncate' title={t('tickets.original.hint')}>
+        <Hint
+          text={t('tickets.original.hint')}
+          render={<span className='min-w-0 truncate' />}
+        >
           {t('tickets.original.label', {
             language: languageName(original.language),
           })}
-        </span>
+        </Hint>
         <Button
           type='button'
           variant='link'

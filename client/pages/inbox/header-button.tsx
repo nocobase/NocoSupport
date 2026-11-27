@@ -5,11 +5,7 @@ import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 /**
  * The way to the inbox, in the header before the account menu on every staff page: its mark with the count of

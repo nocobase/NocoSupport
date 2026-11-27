@@ -4,11 +4,7 @@ import { CopyIcon, ExternalLinkIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 /**
  * A value to read and hand on, never typed: an address to give out, a webhook's URL, a secret on show the one time it

@@ -10,6 +10,7 @@ import {
   useVersionLabel,
   type EvalSetInfo,
 } from './types.js';
+import { Hint } from '#components/hint';
 
 /**
  * What a set rests on, as a set's card and its own page both show it: the skill it follows, first since a set is one
@@ -41,12 +42,12 @@ export function EvalSetFacts({
           <dt className='whitespace-nowrap text-muted-foreground'>
             {t('agentEvals.skill')}
           </dt>
-          <dd
-            className='flex flex-wrap items-center gap-x-2'
-            title={info.skillHash}
+          <Hint
+            text={info.skillHash}
+            render={<dd className='flex flex-wrap items-center gap-x-2' />}
           >
             <EvalSetSkill info={info} place={place} />
-          </dd>
+          </Hint>
         </>
       ) : null}
       <dt className='whitespace-nowrap text-muted-foreground'>
@@ -87,10 +88,13 @@ export function EvalSetFacts({
         ) : (
           t('agentEvals.caseCount', { count: info.cases })
         )}
-        <span className={LATEST_IDENTIFIER_TAG} title={info.evalSetHash}>
+        <Hint
+          text={info.evalSetHash}
+          render={<span className={LATEST_IDENTIFIER_TAG} />}
+        >
           {latest}
           {info.evalSetHash.slice(0, 12)}
-        </span>
+        </Hint>
       </dd>
     </dl>
   );

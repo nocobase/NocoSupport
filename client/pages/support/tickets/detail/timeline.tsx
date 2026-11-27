@@ -95,6 +95,7 @@ import {
 } from '../../mail/full-body.js';
 import { MailEnvelopeLine } from '../../mail/envelope-line.js';
 import { useTicketMail } from '../../mail/ticket-mail.js';
+import { Hint } from '#components/hint';
 
 /** How a link names a message in the page's address: `#entry-<id>`. */
 const ENTRY_HASH = 'entry-';
@@ -1248,12 +1249,12 @@ export function MessageCard({
         ) : null}
         {agentSource}
         {editedAt ? (
-          <span
-            className='text-xs text-muted-foreground'
-            title={format.fullDateTime(editedAt)}
+          <Hint
+            text={format.fullDateTime(editedAt)}
+            render={<span className='text-xs text-muted-foreground' />}
           >
             {t('tickets.noteEdit.edited')}
-          </span>
+          </Hint>
         ) : null}
         {speaker && !body ? (
           // With a mouse, shown while the message is pointed at, focused into, has a menu open or is translating; on a

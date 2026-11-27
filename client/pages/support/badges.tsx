@@ -14,11 +14,7 @@ import {
 } from 'lucide-react';
 
 import { StatusBadge } from '#components/status-badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import type { CustomerStatus } from '../portal/types.js';

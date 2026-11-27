@@ -31,6 +31,7 @@ import {
   useRefreshFormRequestsCount,
 } from './pending-count.js';
 import { RelativeTime } from '../relative-time.js';
+import { Hint } from '#components/hint';
 
 const VIEWS: readonly FormRequestState[] = ['pending', 'converted', 'ignored'];
 // Each view's mark beside its name, as the mail page marks its views.
@@ -162,12 +163,14 @@ export default function FormRequestsPage(): ReactElement {
             {row.original.title}
           </Link>
           {row.original.preview ? (
-            <span
-              className='truncate text-xs text-muted-foreground'
-              title={row.original.preview}
+            <Hint
+              text={row.original.preview}
+              render={
+                <span className='truncate text-xs text-muted-foreground' />
+              }
             >
               {row.original.preview}
-            </span>
+            </Hint>
           ) : null}
         </div>
       ),
@@ -179,15 +182,18 @@ export default function FormRequestsPage(): ReactElement {
       meta: { className: 'w-64 max-w-64' },
       cell: ({ row }) => (
         <div className='flex min-w-0 flex-col'>
-          <span className='truncate leading-snug' title={row.original.name}>
+          <Hint
+            text={row.original.name}
+            render={<span className='truncate leading-snug' />}
+          >
             {row.original.name}
-          </span>
-          <span
-            className='truncate text-xs text-muted-foreground'
-            title={row.original.email}
+          </Hint>
+          <Hint
+            text={row.original.email}
+            render={<span className='truncate text-xs text-muted-foreground' />}
           >
             {row.original.email}
-          </span>
+          </Hint>
         </div>
       ),
     },
@@ -197,9 +203,12 @@ export default function FormRequestsPage(): ReactElement {
       header: t('formRequests.companyColumn'),
       meta: { className: 'w-56 max-w-56' },
       cell: ({ row }) => (
-        <span className='block truncate' title={row.original.company ?? ''}>
+        <Hint
+          text={row.original.company ?? ''}
+          render={<span className='block truncate' />}
+        >
           {row.original.company ?? '—'}
-        </span>
+        </Hint>
       ),
     },
     // A ticket made of it: in the processed view, beside the company.

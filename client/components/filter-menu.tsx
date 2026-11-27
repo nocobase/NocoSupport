@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { cn } from 'cn';
+import { Hint } from '#components/hint';
 
 /** One value a list filters by. */
 export interface FilterOption {
@@ -420,9 +421,9 @@ function FilterChip({
           {icon}
         </span>
       ) : null}
-      <span className='truncate font-medium' title={value}>
+      <Hint text={value} render={<span className='truncate font-medium' />}>
         {value}
-      </span>
+      </Hint>
       <Button
         variant='ghost'
         size='icon-xs'

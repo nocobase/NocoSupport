@@ -11,11 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { useTicketFormat } from '../../tickets/format.js';
 import {

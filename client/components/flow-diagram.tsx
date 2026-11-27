@@ -52,11 +52,7 @@ import {
   Settings2Icon,
 } from 'lucide-react';
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import '@xyflow/react/dist/style.css';
 
@@ -71,6 +67,7 @@ import {
   type FlowDiagramNode,
   type FlowDiagramPoint,
 } from './flow-layout.js';
+import { Hint } from '#components/hint';
 
 type DiagramNode = Node<{
   item: FlowDiagramNode;
@@ -1170,12 +1167,14 @@ export function FlowDiagramStep({
         {card && actions}
       </span>
       {cardDescription && (
-        <span
-          title={typeof description === 'string' ? description : undefined}
-          className='line-clamp-2 w-full text-xs text-muted-foreground'
+        <Hint
+          text={typeof description === 'string' ? description : undefined}
+          render={
+            <span className='line-clamp-2 w-full text-xs text-muted-foreground' />
+          }
         >
           {description}
-        </span>
+        </Hint>
       )}
       {!card && actions}
       {outcome ? (
@@ -1202,15 +1201,17 @@ export function FlowDiagramStep({
             </span>
           )}
           {progress === 'visited' && card && (
-            <span
-              className='absolute -top-2 right-2 flex size-4 items-center justify-center rounded-full bg-(--status-success) text-primary-foreground'
-              title={t('flowDiagram.visited', { defaultValue: 'Visited' })}
+            <Hint
+              text={t('flowDiagram.visited', { defaultValue: 'Visited' })}
+              render={
+                <span className='absolute -top-2 right-2 flex size-4 items-center justify-center rounded-full bg-(--status-success) text-primary-foreground' />
+              }
             >
               <CheckIcon aria-hidden className='size-3' />
               <span className='sr-only'>
                 {t('flowDiagram.visited', { defaultValue: 'Visited' })}
               </span>
-            </span>
+            </Hint>
           )}
         </>
       )}

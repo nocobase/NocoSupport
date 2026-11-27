@@ -3,11 +3,7 @@ import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 import { Badge } from '#components/ui/badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { TagBadge } from '../badges.js';
 import { useLiveSummarySla } from './detail/live-sla.js';

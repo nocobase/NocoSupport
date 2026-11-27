@@ -40,11 +40,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import {
   AgentDraft,
@@ -93,6 +89,7 @@ import {
 } from '../drafts.js';
 import { sendModifierKey, useTicketFormat } from '../format.js';
 import type { Entry, OptionSubstatus, TicketDetail } from '../types.js';
+import { Hint } from '#components/hint';
 
 type Mode = 'reply' | 'note';
 const MODES: readonly Mode[] = ['reply', 'note'];
@@ -803,12 +800,14 @@ export function Composer({
                 className={`size-4 shrink-0 ${MODE_COLORS[mode]}`}
               />
               <span className='shrink-0'>{heading}</span>
-              <span
-                className='min-w-0 truncate text-xs font-normal text-muted-foreground'
-                title={effect}
+              <Hint
+                text={effect}
+                render={
+                  <span className='min-w-0 truncate text-xs font-normal text-muted-foreground' />
+                }
               >
                 {effect}
-              </span>
+              </Hint>
             </p>
             {/* Nothing is lost by closing: what was written waits for the next action chosen. */}
             {mustStayOpen ? null : (

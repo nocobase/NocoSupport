@@ -9,6 +9,7 @@ import { useApprovalFormat } from '../support/approvals/format.js';
 import type { ApprovalDetail } from '../support/approvals/types.js';
 import { EmptyValue } from '../support/empty-value.js';
 import { usePropertyLabels } from '../support/use-property-labels.js';
+import { Hint } from '#components/hint';
 
 /**
  * Details as the inbox shows it (inbox design §5.2), in the decision pane and under Approval decided: Item, Amount, Ticket (a link
@@ -62,12 +63,12 @@ export function ApprovalInfoCard({
       </PropertyRow>
       <PropertyRow label={t('approvals.fields.submittedAt')}>
         {approval.submittedAt ? (
-          <time
-            dateTime={approval.submittedAt}
-            title={format.fullDateTime(approval.submittedAt)}
+          <Hint
+            text={format.fullDateTime(approval.submittedAt)}
+            render={<time dateTime={approval.submittedAt} />}
           >
             {format.dateTime(approval.submittedAt)}
-          </time>
+          </Hint>
         ) : (
           <EmptyValue />
         )}

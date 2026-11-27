@@ -46,6 +46,7 @@ import {
 import { type LiveTimer, useLiveSla } from './live-sla.js';
 import { TicketSlaResult } from './sla-badge.js';
 import { useTimerLines } from './timer-lines.js';
+import { Hint } from '#components/hint';
 
 const ID = 'ticket-card';
 
@@ -378,11 +379,11 @@ function ChannelValue({
           {place}
           {place && ticket.externalId ? ' · ' : null}
           {ticket.externalId ? (
-            <span title={t('tickets.fields.externalId')}>
+            <Hint text={t('tickets.fields.externalId')} render={<span />}>
               {/* Said to be a number, so it is not read as part of the system's name. */}
               {t('tickets.fields.externalIdShort')}{' '}
               <span data-copy={ticket.externalId}>{ticket.externalId}</span>
-            </span>
+            </Hint>
           ) : null}
         </span>
       ) : null}

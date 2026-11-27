@@ -12,6 +12,7 @@ import { TruncatedLink, TruncatedText } from '../truncated.js';
 import { taskLinkProps } from './task-link.js';
 import { isOverdue, type TaskSummary } from './types.js';
 import { dueText, dueTitle } from './due.js';
+import { Hint } from '#components/hint';
 
 export type TaskColumn =
   | 'number'
@@ -105,12 +106,12 @@ export function useTaskColumns({
           row.original.dueAt ? (
             <span className='flex items-center gap-2 whitespace-nowrap'>
               {isOverdue(row.original, now) ? <OverdueBadge /> : null}
-              <time
-                dateTime={row.original.dueAt}
-                title={dueTitle(format, row.original.dueAt)}
+              <Hint
+                text={dueTitle(format, row.original.dueAt)}
+                render={<time dateTime={row.original.dueAt} />}
               >
                 {dueText(format, row.original.dueAt)}
-              </time>
+              </Hint>
             </span>
           ) : (
             <span className='text-muted-foreground'>—</span>
@@ -137,13 +138,13 @@ export function useTaskColumns({
           if (!first) return <span className='text-muted-foreground'>—</span>;
           // Plain text: the row opens the task, whose card links the tickets (design §3.2).
           return (
-            <span
-              className='whitespace-nowrap'
-              title={tickets
+            <Hint
+              text={tickets
                 .map(
                   (ticket) => `${format.number(ticket.number)} ${ticket.title}`,
                 )
                 .join('\n')}
+              render={<span className='whitespace-nowrap' />}
             >
               {format.number(first.number)}
               {ticketCount > 1 ? (
@@ -151,7 +152,7 @@ export function useTaskColumns({
                   {t('tasks.ticketsMore', { count: ticketCount - 1 })}
                 </span>
               ) : null}
-            </span>
+            </Hint>
           );
         },
       },

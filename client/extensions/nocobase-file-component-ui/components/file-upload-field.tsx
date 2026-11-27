@@ -16,6 +16,7 @@ import type { FileRecord, FileUploadFieldProps } from '../types.js';
 import { Button } from '#components/ui/button';
 import { BrandLoadingMark } from '#components/brand-loading-mark';
 import { FileThumbnail } from './file-thumbnail.js';
+import { Hint } from '#components/hint';
 
 type UploadItem = {
   readonly key: string;
@@ -310,9 +311,12 @@ export function FileUploadField(
             <div className='flex h-20 items-center justify-center overflow-hidden rounded-sm bg-muted/30'>
               <FileThumbnail file={record} />
             </div>
-            <div className='mt-2 truncate text-sm' title={record.filename}>
+            <Hint
+              text={record.filename}
+              render={<div className='mt-2 truncate text-sm' />}
+            >
               {record.filename}
-            </div>
+            </Hint>
             <div className='text-xs text-muted-foreground'>
               {t('fileUi.files.done', { defaultValue: 'Done' })}
             </div>
@@ -340,9 +344,12 @@ export function FileUploadField(
                   : undefined
               }
             >
-              <div className='mt-2 truncate text-sm' title={item.file.name}>
+              <Hint
+                text={item.file.name}
+                render={<div className='mt-2 truncate text-sm' />}
+              >
                 {item.file.name}
-              </div>
+              </Hint>
             </UploadItemBody>
             <div className='mt-2 flex gap-1'>
               {item.status === 'error' ? (

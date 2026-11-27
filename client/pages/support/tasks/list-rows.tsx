@@ -22,11 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import { allTicketsLink } from '../tickets/all-tickets-link.js';
@@ -40,6 +36,7 @@ import { TASK_CHECKBOX } from './task-mark.js';
 import { ExternalStatusText, TaskSource } from './task-source.js';
 import { isOverdue, type TaskSummary, type TicketRef } from './types.js';
 import { dueText, dueTitle } from './due.js';
+import { Hint } from '#components/hint';
 
 // A task on the tasks list: one ruled line whose title's link is stretched over it. Its checkbox ticks it off on the
 // left; what it is for, as chips, and who has it are on the right.
@@ -226,13 +223,16 @@ export function TaskRow({
               overdue && 'text-destructive',
             )}
           >
-            <time dateTime={task.dueAt} title={dueTitle(format, task.dueAt)}>
+            <Hint
+              text={dueTitle(format, task.dueAt)}
+              render={<time dateTime={task.dueAt} />}
+            >
               {overdue ? (
                 <span className='sr-only'>{t('tasks.due.overdue')}</span>
               ) : null}
               <span className='sr-only'>{t('tasks.fields.dueAt')}</span>
               {dueText(format, task.dueAt)}
-            </time>
+            </Hint>
           </span>
         ) : null}
         {chip ? (

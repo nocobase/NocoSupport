@@ -17,11 +17,7 @@ import {
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { RelativeTime } from '../../relative-time.js';
 import { CompanyLogo } from '../../companies/company-logo.js';
@@ -31,6 +27,7 @@ import { useTicketFormat } from '../format.js';
 import { SubstatusIcon } from '../substatus-icon.js';
 import type { SubstatusRef, TicketState } from '../types.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
+import { Hint } from '#components/hint';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
 export interface GroupTicket {
@@ -155,9 +152,12 @@ function RowFacts({
               className='size-3.5 rounded-sm [&_svg]:size-2'
             />
           ) : null}
-          <span className='min-w-0 truncate' title={ticket.company}>
+          <Hint
+            text={ticket.company}
+            render={<span className='min-w-0 truncate' />}
+          >
             {ticket.companyShortName || ticket.company}
-          </span>
+          </Hint>
         </span>
       ) : null}
       {facts.map((fact, index) => (

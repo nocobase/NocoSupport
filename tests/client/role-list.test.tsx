@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { RoleList } from '../../client/components/role-list.js';
 
 import enUS from '../../client/locales/en-US.js';
+import { hintOf } from '../helpers/hint.js';
 
 const runtime = await createTestI18nRuntime({
   application: { namespace: 'role-table-test', resources: enUS },
@@ -35,7 +36,7 @@ const roles = [
   },
 ];
 describe('standard role table', () => {
-  it('renders standard table headers, full names, identifiers and translated state labels', () => {
+  it('renders standard table headers, full names, identifiers and translated state labels', async () => {
     render(
       <MemoryRouter>
         <RoleList
@@ -64,7 +65,7 @@ describe('standard role table', () => {
     expect(screen.getByTitle(roles[1]!.title)).toHaveTextContent(
       roles[1]!.title,
     );
-    expect(screen.getByTitle('team')).toHaveTextContent('team');
+    expect(await hintOf(screen.getByText('team'))).toBe('team');
     expect(screen.getByText('受保护')).toBeVisible();
     expect(screen.getByText('自定义')).toBeVisible();
   });

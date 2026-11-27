@@ -2,11 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { SlaBadge } from '../badges.js';
 import { type LiveSummarySla, lastHourClock } from './detail/live-sla.js';

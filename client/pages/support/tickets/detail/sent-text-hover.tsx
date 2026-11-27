@@ -2,14 +2,17 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
 import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from '#components/ui/hover-card';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '#components/ui/popover';
 
 /**
  * A line saying the customer was sent something automatically, such as an acknowledgement by mail or in a chat, and
  * under the pointer what it said, as it went. Without the text, the line alone.
+ *
+ * A popover that also opens on hover rather than a hover card: a hover card never opens on a touch screen, where a
+ * tap on the line opens it instead.
  */
 export function SentTextHover({
   text,
@@ -22,18 +25,20 @@ export function SentTextHover({
   const { t } = useTranslation();
   if (!text?.trim()) return <>{children}</>;
   return (
-    <HoverCard>
-      <HoverCardTrigger
+    <Popover>
+      <PopoverTrigger
+        openOnHover
         delay={150}
         closeDelay={100}
         // Dotted underneath, as a word with more to it: under the pointer, what was sent.
+        nativeButton={false}
         render={
           <span className='cursor-default underline decoration-dotted decoration-from-font underline-offset-4' />
         }
       >
         {children}
-      </HoverCardTrigger>
-      <HoverCardContent
+      </PopoverTrigger>
+      <PopoverContent
         side='bottom'
         align='start'
         sideOffset={6}
@@ -46,7 +51,7 @@ export function SentTextHover({
         <p className='max-h-72 overflow-y-auto text-sm break-words whitespace-pre-line'>
           {text.trim()}
         </p>
-      </HoverCardContent>
-    </HoverCard>
+      </PopoverContent>
+    </Popover>
   );
 }

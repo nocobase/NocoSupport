@@ -9,11 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#components/ui/popover';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import { changedRecord, reasonOf, statusOf } from '../../errors.js';

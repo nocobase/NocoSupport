@@ -47,6 +47,7 @@ import { cn } from 'cn';
 import { StatusBadge } from '#components/status-badge';
 import { RowActions } from '#components/row-actions';
 import { ConfirmAction, SettingsError } from './shared.js';
+import { Hint } from '#components/hint';
 
 // The two kinds of account the page lists apart, and the role scope that tells them apart (server/providers/support.ts).
 const USER_VIEWS = ['staff', 'customers'] as const;
@@ -406,9 +407,12 @@ export default function UsersPage(): ReactElement {
         // The column that takes the spare width; a longer address is cut off with its whole in the title.
         meta: FILL,
         cell: ({ row }) => (
-          <span className='block truncate' title={row.original.email}>
+          <Hint
+            text={row.original.email}
+            render={<span className='block truncate' />}
+          >
             {row.original.email}
-          </span>
+          </Hint>
         ),
       },
       {

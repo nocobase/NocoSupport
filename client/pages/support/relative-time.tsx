@@ -1,18 +1,14 @@
 import { useLocale } from '@nocobase/i18n/client';
-import { type ReactElement, useState } from 'react';
+import type { ReactElement } from 'react';
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import { relativeTime } from './list-row-styles.js';
 
 /**
- * "25 minutes ago", with the actual time in a tooltip under the pointer, on keyboard focus and on a click, which is how
- * a touch screen gets it. A native `title` waits a second and never shows on touch.
+ * "25 minutes ago", with the actual time in a tooltip under the pointer, on keyboard focus and on a tap (the
+ * application's tooltip opens on one). A native `title` waits a second and never shows on touch.
  */
 export function RelativeTime({
   at,
@@ -25,17 +21,14 @@ export function RelativeTime({
   readonly className?: string;
 }): ReactElement {
   const { locale } = useLocale();
-  const [open, setOpen] = useState(false);
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
+    <Tooltip>
       <TooltipTrigger
-        closeOnClick={false}
         render={
           <time
             dateTime={at}
             tabIndex={0}
             className={cn('cursor-default', className)}
-            onClick={() => setOpen(true)}
           />
         }
       >

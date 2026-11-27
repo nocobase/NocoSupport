@@ -20,6 +20,7 @@ import EvalRunDrawer from '../../client/pages/support/agent/evals/run-drawer.js'
 import RunEvalDialog from '../../client/pages/support/agent/evals/run.js';
 import EvalSetPage from '../../client/pages/support/agent/evals/set.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
+import { hintOf } from '../helpers/hint.js';
 
 afterEach(cleanup);
 
@@ -624,7 +625,10 @@ it('cancels every evaluation under way at once, the queued before the one runnin
   const api = vi.fn((call: ApiCall) =>
     call.path === 'supportEvalJobs'
       ? {
-          data: [job('ticket-triage', 'running'), job('customer-reply', 'queued')],
+          data: [
+            job('ticket-triage', 'running'),
+            job('customer-reply', 'queued'),
+          ],
         }
       : call.method === 'POST'
         ? { data: { cancelled: true } }
@@ -731,12 +735,10 @@ it('shows a set’s cases: each by its id, which opens its whole input, what is 
   const tags = screen.getByText(copy.setPage.sharedKeys.tags)
     .nextElementSibling as HTMLElement;
   // A tag is read by its id, as the cases name it; what it is for is its tooltip.
-  expect(within(tags).getByText('performance').getAttribute('title')).toBe(
+  expect(await hintOf(within(tags).getByText('performance'))).toBe(
     'Performance: Slow pages or timeouts',
   );
-  expect(within(tags).getByText('billing').getAttribute('title')).toBe(
-    'Billing',
-  );
+  expect(await hintOf(within(tags).getByText('billing'))).toBe('Billing');
   // What the set checks heads its page, as it does its card on the list behind it.
   expect(
     screen.getAllByText(copy.setTexts['ticket-triage'].checks),

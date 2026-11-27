@@ -19,6 +19,7 @@ import {
 import { InitialAvatar } from '../../initial-avatar.js';
 import { RelativeTime } from '../../relative-time.js';
 import type { Named } from '../../types.js';
+import { Hint } from '#components/hint';
 
 // The parts of an approval's page that the inbox's decision pane shows too (inbox design §5.2), so both read alike.
 
@@ -147,15 +148,19 @@ export function Result({
             <ApprovalStatusMark status={approval.status} decorative />
             {t(`approvals.status.${approval.status}`)}
           </span>
-          <time
-            dateTime={approval.decidedAt ?? approval.statusChangedAt}
-            title={format.fullDateTime(
+          <Hint
+            text={format.fullDateTime(
               approval.decidedAt ?? approval.statusChangedAt,
             )}
-            className='text-xs text-muted-foreground'
+            render={
+              <time
+                dateTime={approval.decidedAt ?? approval.statusChangedAt}
+                className='text-xs text-muted-foreground'
+              />
+            }
           >
             {format.dateTime(approval.decidedAt ?? approval.statusChangedAt)}
-          </time>
+          </Hint>
         </span>
         {approval.decisionComment ? (
           // Under the name, as a comment's text sits under its writer.

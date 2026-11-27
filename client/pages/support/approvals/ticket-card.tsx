@@ -21,11 +21,7 @@ import {
   HoverCardTrigger,
 } from '#components/ui/hover-card';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { LoadMoreRows } from '../load-more-rows.js';
 import { useBatchedList } from '../use-batched-list.js';
@@ -39,6 +35,7 @@ import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { type ApprovalFormat, useApprovalFormat } from './format.js';
 import { useApprovalPermissions } from './permissions.js';
 import type { ApprovalState, TicketApprovalRow } from './types.js';
+import { Hint } from '#components/hint';
 
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
 
@@ -343,11 +340,11 @@ export function TicketApprovalsCard({
                     )}
                   </div>
                   {approval.approver ? (
-                    <span
-                      className='relative z-10 flex shrink-0'
-                      title={t('approvals.card.approverLine', {
+                    <Hint
+                      text={t('approvals.card.approverLine', {
                         name: approval.approver.name,
                       })}
+                      render={<span className='relative z-10 flex shrink-0' />}
                     >
                       <span className='sr-only'>
                         {t('approvals.card.approverLine', {
@@ -360,7 +357,7 @@ export function TicketApprovalsCard({
                         size='sm'
                         className='data-[size=sm]:size-5'
                       />
-                    </span>
+                    </Hint>
                   ) : null}
                   {/* As a task's row: its actions behind the dots, here its link, to who may open it. */}
                   {approval.canOpen ? (

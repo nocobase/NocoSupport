@@ -8,6 +8,7 @@ import {
   type DataTableProps,
 } from '#components/data-table';
 import { Badge } from '#components/ui/badge';
+import { Hint } from '#components/hint';
 
 export interface RoleListRole {
   readonly key: string;
@@ -72,12 +73,14 @@ export function RoleList({
           <DataTableColumnHeader column={column} title={labels.key} />
         ),
         cell: ({ row }) => (
-          <span
-            className='inline-block max-w-64 truncate align-middle text-muted-foreground'
-            title={row.original.key}
+          <Hint
+            text={row.original.key}
+            render={
+              <span className='inline-block max-w-64 truncate align-middle text-muted-foreground' />
+            }
           >
             {row.original.key}
-          </span>
+          </Hint>
         ),
       },
       {

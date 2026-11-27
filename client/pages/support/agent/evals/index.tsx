@@ -38,11 +38,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '#components/ui/empty';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 import { useListData } from '#hooks/use-list-data';
 
@@ -63,6 +59,7 @@ import {
   type EvalRunSummary,
   type EvalSetInfo,
 } from './types.js';
+import { Hint } from '#components/hint';
 
 /** What the run dialog (`/settings/agent-evals/run`) is given by the page behind it. */
 export interface EvalsOutletContext {
@@ -496,12 +493,14 @@ function EvalSet({
         {/* A set is one skill's: the skill is the card's heading, where the set's own name stood, which said the
             capability's over again. A set no longer shipped has only that name left. */}
         {info ? (
-          <h2
-            className='flex min-w-0 flex-wrap items-center gap-x-2 text-base'
-            title={info.skillHash}
+          <Hint
+            text={info.skillHash}
+            render={
+              <h2 className='flex min-w-0 flex-wrap items-center gap-x-2 text-base' />
+            }
           >
             <EvalSetSkill info={info} place={place} />
-          </h2>
+          </Hint>
         ) : (
           <h2 className='shrink-0 text-base font-medium'>{setName(evalSet)}</h2>
         )}

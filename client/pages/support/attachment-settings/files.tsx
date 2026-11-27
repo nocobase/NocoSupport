@@ -49,6 +49,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import { TruncatedText } from '../truncated.js';
 import type { Named } from '../types.js';
 import { useAttachmentSettings } from './context.js';
+import { Hint } from '#components/hint';
 
 const OWNER_TYPES = ['ticket', 'task', 'approval', 'company'] as const;
 type OwnerType = (typeof OWNER_TYPES)[number];
@@ -262,13 +263,17 @@ export default function AttachmentFilesTab(): ReactElement {
           />
         ),
         cell: ({ row }) => (
-          <time
-            dateTime={row.original.createdAt}
-            title={format.fullDateTime(row.original.createdAt)}
-            className='whitespace-nowrap'
+          <Hint
+            text={format.fullDateTime(row.original.createdAt)}
+            render={
+              <time
+                dateTime={row.original.createdAt}
+                className='whitespace-nowrap'
+              />
+            }
           >
             {format.dateTime(row.original.createdAt)}
-          </time>
+          </Hint>
         ),
       },
     ];

@@ -25,6 +25,8 @@ import {
   DeliveryProblem,
   DeliveryStatus,
 } from '../../client/pages/support/mail/delivery-line.js';
+import { TicketChannel } from '../../client/pages/support/tickets/channel.js';
+import { SentTextHover } from '../../client/pages/support/tickets/detail/sent-text-hover.js';
 import { MailEnvelopeLine } from '../../client/pages/support/mail/envelope-line.js';
 import {
   MailRecipientsContext,
@@ -1333,7 +1335,7 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   const user = userEvent.setup();
   // The reply: failed, why, and a retry; copied to its follower.
   expect(
-    await screen.findByTitle(
+    await screen.findByLabelText(
       `${enUS.mail.sentByMail} · ${enUS.mail.delivery.failed}`,
     ),
   ).toBeInTheDocument();
@@ -1360,7 +1362,7 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   );
   expect(retry).toHaveBeenCalledOnce();
   expect(
-    await screen.findByTitle(
+    await screen.findByLabelText(
       `${enUS.mail.sentByMail} · ${enUS.mail.delivery.accepted}`,
     ),
   ).toBeInTheDocument();
@@ -2144,4 +2146,30 @@ it('edits the server a mailbox connects through over its form, without asking to
     screen.queryByText(enUS.settings.discardTitle),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Unsaved');
+});
+it('opens what an automatic line sent on a tap as well as under the pointer', async () => {
+  await renderSupport(
+    <SentTextHover text='Received #42'>Acknowledgement sent</SentTextHover>,
+    { route: '/', grants, api: answers },
+  );
+  const user = userEvent.setup();
+  // A touch screen has no pointer to rest on the line: a tap opens it.
+  await user.click(await screen.findByText('Acknowledgement sent'));
+  expect(await screen.findByText('Received #42')).toBeInTheDocument();
+  expect(screen.getByText(enUS.tickets.sentText)).toBeInTheDocument();
+});
+it("says a ticket's channel on a tap at its top, as under the pointer", async () => {
+  await renderSupport(
+    <TicketChannel source='email' place='help@acme.test' large />,
+    { route: '/', grants, api: answers },
+  );
+  const user = userEvent.setup();
+  const name = `${enUS.tickets.sourceHint.replace('{{name}}', enUS.tickets.source.email)} · help@acme.test`;
+  await user.click(await screen.findByRole('img', { name }));
+  // Still open after the press, as a tap ends.
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-slot="tooltip-content"][data-open]'),
+    ).toHaveTextContent(name),
+  );
 });

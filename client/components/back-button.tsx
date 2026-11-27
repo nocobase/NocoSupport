@@ -10,11 +10,7 @@ import {
 } from 'react-router';
 
 import { buttonVariants } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { navigationDestination } from '../routing/navigation-destination.js';
 import {

@@ -44,6 +44,7 @@ import {
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
+import { hintOf } from '../helpers/hint.js';
 
 // The comment box is rich text: ProseMirror measures its caret to scroll to it, which jsdom's ranges cannot.
 const ranges = Range.prototype as Partial<
@@ -1766,7 +1767,7 @@ describe('task page', () => {
       screen.getByRole('link', { name: '#1024 Console shows a blank page' }),
     ).toHaveAttribute('href', '/tickets/everything/t-1');
     // Its company by the short name, the full one on hover.
-    expect(screen.getByText('Acme')).toHaveAttribute('title', 'Acme Robotics');
+    expect(await hintOf(screen.getByText('Acme'))).toBe('Acme Robotics');
     expect(
       await screen.findByText(/Agent One linked ticket #1024/u),
     ).toBeInTheDocument();

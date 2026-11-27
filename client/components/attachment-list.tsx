@@ -47,12 +47,9 @@ import {
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
+import { Hint } from '#components/hint';
 
 export interface AttachmentFile {
   readonly id: string;
@@ -471,9 +468,9 @@ export function PendingAttachments({
               aria-label={fill(labels.uploading, { name: file.name })}
             />
           )}
-          <span className='min-w-0 truncate' title={file.name}>
+          <Hint text={file.name} render={<span className='min-w-0 truncate' />}>
             {file.name}
-          </span>
+          </Hint>
           {file.failed ? (
             <span className='shrink-0 text-xs text-destructive'>
               {file.failed}

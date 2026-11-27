@@ -27,6 +27,7 @@ import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
 import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
 import { RelativeTime } from '../../relative-time.js';
+import { Hint } from '#components/hint';
 
 /** Whether a row is wholly shown in the nearest box that scrolls it; with nothing laid out, it is not. */
 function inSight(row: Element): boolean {
@@ -205,14 +206,14 @@ function QueueTags({
         <TagBadge key={tag.id} tag={tag} />
       ))}
       {rest.length > 0 ? (
-        <span
-          className='shrink-0 text-xs'
-          title={rest
+        <Hint
+          text={rest
             .map((tag) => tag.name)
             .join(t('tickets.activity.separator'))}
+          render={<span className='shrink-0 text-xs' />}
         >
           +{rest.length}
-        </span>
+        </Hint>
       ) : null}
       <span
         aria-hidden='true'
