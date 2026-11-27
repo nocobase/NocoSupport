@@ -875,8 +875,9 @@ function TicketPageContent({
             !editingTitle &&
             (titleTranslatable || (ticket.can.handle && !merged)) ? (
               // On a phone, one More menu at the right end of the title's first line, as a message's stands at its
-              // top right, holding the ways to translate and edit it.
-              <span className='flex h-[1lh] shrink-0 items-center font-normal text-sm [&>button]:size-6 [&>button_svg]:size-3.5!'>
+              // top right, holding the ways to translate and edit it. Its box is one of the title's lines high (`1lh`,
+              // the title's line height, so no font size of its own here), the button centred in it.
+              <span className='flex h-[1lh] shrink-0 items-center font-normal [&>button]:size-6 [&>button_svg]:size-3.5!'>
                 <TicketTitleMenu
                   translate={
                     titleTranslatable ? (
