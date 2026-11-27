@@ -13,9 +13,16 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Link, useLocation, useNavigate, type To } from 'react-router';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  type To,
+} from 'react-router';
 
 import { DiscardScope } from '#components/discard-guard';
+import { useMediaQuery } from '#hooks/use-media-query';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -101,6 +108,12 @@ export function RouteOverlay({
   ...props
 }: RouteOverlayProps & { readonly drawer?: boolean }): ReactElement {
   const host = useContext(RouteOverlayHostContext);
+  // Application addition (`.agents/rules/shell.md`, "A drawer that shows a record's page"): on a phone a drawer fills
+  // the screen as a page does, so a record that has its own page opens there instead, in the drawer's place in the
+  // history, and Back returns to what the drawer was opened over.
+  const phone = useMediaQuery('(max-width: 767px)');
+  if (phone && props.drawer && props.pageTo)
+    return <Navigate replace to={props.pageTo} />;
   // Always on inside an application, whether or not the page passes `dirty`: a page cannot leave out the question by
   // leaving out the prop.
   const content = (

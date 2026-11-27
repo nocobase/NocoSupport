@@ -19,6 +19,7 @@ function Drawer({ pageTo }: { readonly pageTo?: string }) {
           </RouteDrawer>
         }
       />
+      <Route path='/companies/:id/services' element={<h1>Company page</h1>} />
     </Routes>
   );
 }
@@ -37,6 +38,35 @@ describe('route drawer', () => {
         name: enUS['routeOverlay.openPage'],
       }),
     ).toHaveAttribute('href', '/companies/c-1/services');
+  });
+
+  it('opens the record’s own page in its place on a phone, where a drawer fills the screen', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderSupport(<Drawer pageTo='/companies/c-1/services' />, {
+        route: '/list/c-1',
+        grants: {},
+        api,
+      });
+      expect(
+        await screen.findByRole('heading', { name: 'Company page' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      // A drawer with no page of its own still opens on a phone.
+      await renderSupport(<Drawer />, { route: '/list/c-1', grants: {}, api });
+      expect(
+        await screen.findByRole('dialog', { name: 'Acme Robotics' }),
+      ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('offers no page for a record that only has its drawer', async () => {
