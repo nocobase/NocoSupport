@@ -55,7 +55,7 @@ import {
   TICKET_SOURCES,
   type TicketDetail,
 } from '../types.js';
-import { TicketChannelIcon } from '../channel.js';
+import { TicketChannel } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import {
@@ -344,7 +344,10 @@ export function Timeline({
               format={format}
               channel={
                 openingChannel ? (
-                  <CustomerChannelMark channel={openingChannel} />
+                  <CustomerChannelMark
+                    channel={openingChannel}
+                    ticket={ticket}
+                  />
                 ) : undefined
               }
               // What the web form said, over its words, as a mail's envelope is; and how widely the problem reaches, as a
@@ -636,7 +639,7 @@ function EntryItem({
         channel={
           // Every customer's message says how it came, whichever ways the ticket's came.
           entry.channel ? (
-            <CustomerChannelMark channel={entry.channel} />
+            <CustomerChannelMark channel={entry.channel} ticket={ticket} />
           ) : undefined
         }
         byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
@@ -1323,19 +1326,24 @@ export function MessageCard({
   );
 }
 
-/** How a customer's message came: its channel's mark and name, as the tickets' channel filter shows them. */
+/**
+ * How a customer's message came: its channel's mark alone, as the ticket's own at its top; under the pointer the
+ * channel's name, and where in it they wrote (the group, the mailbox) when it is the ticket's own channel.
+ */
 function CustomerChannelMark({
   channel,
+  ticket,
 }: {
   readonly channel: string;
+  readonly ticket: Pick<TicketDetail, 'source' | 'channelPlace'>;
 }): ReactElement | null {
-  const { t } = useTranslation();
   if (!isOneOfValues(TICKET_SOURCES, channel)) return null;
   return (
-    <span className='inline-flex items-center gap-1 text-xs text-muted-foreground'>
-      <TicketChannelIcon source={channel} colored className='size-3.5' />
-      {t(`tickets.source.${channel}`)}
-    </span>
+    <TicketChannel
+      source={channel}
+      // A message a merged ticket brought in came through its own place, which this ticket does not know.
+      place={channel === ticket.source ? ticket.channelPlace : null}
+    />
   );
 }
 

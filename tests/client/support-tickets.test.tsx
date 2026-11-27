@@ -2229,14 +2229,23 @@ describe('ticket page', () => {
     // The form's own words: who filled it in, as they wrote it.
     expect(within(opening).getByText('pei@acme.test')).toBeInTheDocument();
     expect(within(opening).getByText('ABC Inc')).toBeInTheDocument();
-    // Each says the way it came.
+    // Each says the way it came by its channel's mark alone, named under the pointer.
+    const channelMark = (source: 'form' | 'email') =>
+      ({
+        name: enUS.tickets.sourceHint.replace(
+          '{{name}}',
+          enUS.tickets.source[source],
+        ),
+      }) as const;
     expect(
-      within(opening).getByText(enUS.tickets.source.form),
+      within(opening).getByRole('img', channelMark('form')),
     ).toBeInTheDocument();
+    expect(within(opening).queryByText(enUS.tickets.source.form)).toBeNull();
     const mail = screen.getByText('Quite urgent, please.').closest('article')!;
     expect(
-      within(mail).getByText(enUS.tickets.source.email),
+      within(mail).getByRole('img', channelMark('email')),
     ).toBeInTheDocument();
+    expect(within(mail).queryByText(enUS.tickets.source.email)).toBeNull();
   });
 
   const createdBy = (actorType: 'customer' | 'person') => ({
