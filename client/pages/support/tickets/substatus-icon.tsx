@@ -3,7 +3,7 @@ import {
   ArchiveIcon,
   CircleCheckIcon,
   CircleDashedIcon,
-  CircleIcon,
+  CircleDotIcon,
   CirclePauseIcon,
   CirclePlusIcon,
   HourglassIcon,
@@ -16,10 +16,10 @@ import { cn } from 'cn';
 
 import type { TicketState } from './types.js';
 
-// Each says what it means at a glance: an empty circle still to be done, which Resolved ticks; an hourglass waiting on
-// the customer; an alarm clock for a ticket put off until its time comes back.
+// Each says what it means at a glance: a circle with a dot for one to work on; an hourglass waiting on the customer;
+// an alarm clock for a ticket put off until its time comes back.
 const BUILT_IN: Readonly<Record<string, LucideIcon>> = {
-  open: CircleIcon,
+  open: CircleDotIcon,
   new: CirclePlusIcon,
   inProgress: CircleDashedIcon,
   waitingInternal: UsersIcon,
@@ -31,7 +31,7 @@ const BUILT_IN: Readonly<Record<string, LucideIcon>> = {
 
 /** A status no longer offered, read back from an old ticket's timeline, takes its lifecycle state's icon. */
 const OF_STATUS: Readonly<Record<TicketState, LucideIcon>> = {
-  open: CircleIcon,
+  open: CircleDotIcon,
   paused: CirclePauseIcon,
   done: CircleCheckIcon,
 };
