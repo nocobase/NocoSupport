@@ -1209,70 +1209,76 @@ export function MessageCard({
         className,
       )}
     >
-      <header className='flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm'>
-        {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's
+      {/* What heads it wraps on its own, and its translate and More buttons stay at the end of its first line beside
+          that: in the same wrapping row they fell to a line of their own over the text when the row was long, as a
+          failed send's status and its Retry make it. */}
+      <header className='flex items-start gap-2 text-sm'>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1'>
+          {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's
             icon stands where the avatar would. */}
-        <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
-          {speaker ? null : icon}
-          {speaker ? speaker.name : label}
-        </span>
-        {meta.map((item) => (
-          <span
-            key={item}
-            className={cn(
-              'text-xs',
-              speaker?.side === 'note'
-                ? 'text-(--status-warning)'
-                : 'text-muted-foreground',
-            )}
-          >
-            {item}
+          <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
+            {speaker ? null : icon}
+            {speaker ? speaker.name : label}
           </span>
-        ))}
-        {processRunId ? (
-          <ProcessTime
-            at={at}
-            full={format.fullDateTime(at)}
-            runId={processRunId}
-            className={cn(!speaker && 'ml-auto')}
-          />
-        ) : (
-          <RelativeTime
-            at={at}
-            full={format.fullDateTime(at)}
-            className={cn(
-              'text-xs text-muted-foreground',
-              // After the name in the conversation; a card has the column to set it apart in.
-              !speaker && 'ml-auto',
-            )}
-          />
-        )}
-        {channel}
-        {status}
-        {agentMark ? (
-          <span className='text-xs text-muted-foreground'>
-            {agentMark === 'sent'
-              ? t('tickets.activity.sentByAgent')
-              : agentMark === 'assistant'
-                ? t('ticketAgent.viaAssistant')
-                : t('tickets.activity.draftedByAgent')}
-          </span>
-        ) : null}
-        {agentSource}
-        {editedAt ? (
-          <Hint
-            text={format.fullDateTime(editedAt)}
-            render={<span className='text-xs text-muted-foreground' />}
-          >
-            {t('tickets.noteEdit.edited')}
-          </Hint>
-        ) : null}
+          {meta.map((item) => (
+            <span
+              key={item}
+              className={cn(
+                'text-xs',
+                speaker?.side === 'note'
+                  ? 'text-(--status-warning)'
+                  : 'text-muted-foreground',
+              )}
+            >
+              {item}
+            </span>
+          ))}
+          {processRunId ? (
+            <ProcessTime
+              at={at}
+              full={format.fullDateTime(at)}
+              runId={processRunId}
+              className={cn(!speaker && 'ml-auto')}
+            />
+          ) : (
+            <RelativeTime
+              at={at}
+              full={format.fullDateTime(at)}
+              className={cn(
+                'text-xs text-muted-foreground',
+                // After the name in the conversation; a card has the column to set it apart in.
+                !speaker && 'ml-auto',
+              )}
+            />
+          )}
+          {channel}
+          {status}
+          {agentMark ? (
+            <span className='text-xs text-muted-foreground'>
+              {agentMark === 'sent'
+                ? t('tickets.activity.sentByAgent')
+                : agentMark === 'assistant'
+                  ? t('ticketAgent.viaAssistant')
+                  : t('tickets.activity.draftedByAgent')}
+            </span>
+          ) : null}
+          {agentSource}
+          {editedAt ? (
+            <Hint
+              text={format.fullDateTime(editedAt)}
+              render={<span className='text-xs text-muted-foreground' />}
+            >
+              {t('tickets.noteEdit.edited')}
+            </Hint>
+          ) : null}
+        </div>
         {speaker && !body ? (
           // With a mouse, shown while the message is pointed at, focused into, has a menu open or is translating; on a
-          // touch screen, which cannot point, always.
+          // touch screen, which cannot point, always. As tall as the first line, the buttons standing out of it, so
+          // the header is no taller for them.
           <span
             className={cn(
-              'ml-auto flex h-0 items-center transition-opacity',
+              'flex h-[1lh] shrink-0 items-center transition-opacity',
               'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/entry:opacity-100 md:pointer-fine:focus-within:opacity-100',
               'md:pointer-fine:has-[[data-popup-open]]:opacity-100 md:pointer-fine:has-[[role=status]]:opacity-100',
             )}
