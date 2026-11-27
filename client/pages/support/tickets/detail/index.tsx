@@ -120,7 +120,11 @@ import { TicketStepper } from './stepper.js';
 import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import { TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
-import { TicketTitlePencil, TicketTitleText } from './title-edit.js';
+import {
+  TicketTitleMenu,
+  TicketTitlePencil,
+  TicketTitleText,
+} from './title-edit.js';
 import { useTimeline } from './timeline-data.js';
 import { AgentWordsTranslationContext } from './agent-words-context.js';
 import {
@@ -128,7 +132,7 @@ import {
   TITLE,
   useTicketTranslationState,
 } from './translation-data.js';
-import { TranslateControl } from './translation.js';
+import { TranslateControl, TranslateIn } from './translation.js';
 import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
 import { Hint } from '#components/hint';
@@ -886,20 +890,50 @@ function TicketPageContent({
                     'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
                   )}
                 >
-                  <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
-                    <TranslateControl
-                      translated={titleTranslations.translated.get(TITLE)}
-                      onTranslate={(language) =>
-                        void titleTranslations.translate(TITLE, language)
-                      }
-                    />
-                  </span>
-                  {ticket.can.handle && !merged ? (
-                    <TicketTitlePencil
-                      inline
-                      onEdit={() => setEditingTitle(true)}
-                    />
-                  ) : null}
+                  {phone ? (
+                    // On a phone, one More menu holds both, as a message's does.
+                    <span className='flex text-sm [&>button]:size-6 [&>button_svg]:size-3.5!'>
+                      <TicketTitleMenu
+                        translate={
+                          <TranslateIn place='menu'>
+                            <TranslateControl
+                              translated={titleTranslations.translated.get(
+                                TITLE,
+                              )}
+                              onTranslate={(language) =>
+                                void titleTranslations.translate(
+                                  TITLE,
+                                  language,
+                                )
+                              }
+                            />
+                          </TranslateIn>
+                        }
+                        onEdit={
+                          ticket.can.handle && !merged
+                            ? () => setEditingTitle(true)
+                            : undefined
+                        }
+                      />
+                    </span>
+                  ) : (
+                    <>
+                      <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
+                        <TranslateControl
+                          translated={titleTranslations.translated.get(TITLE)}
+                          onTranslate={(language) =>
+                            void titleTranslations.translate(TITLE, language)
+                          }
+                        />
+                      </span>
+                      {ticket.can.handle && !merged ? (
+                        <TicketTitlePencil
+                          inline
+                          onEdit={() => setEditingTitle(true)}
+                        />
+                      ) : null}
+                    </>
+                  )}
                 </span>
               </>
             ) : ticket.can.handle && !merged && !editingTitle ? (

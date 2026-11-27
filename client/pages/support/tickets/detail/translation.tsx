@@ -5,7 +5,13 @@ import {
   RefreshCwIcon,
   RotateCwIcon,
 } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  useContext,
+  useState,
+} from 'react';
 
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
@@ -15,6 +21,9 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
@@ -212,7 +221,6 @@ function OtherLanguages({
   readonly onChoose: (language: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const languageName = useLanguageName();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -257,26 +265,69 @@ function OtherLanguages({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-auto min-w-36'>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            {t('tickets.translation.menuLabel')}
-          </DropdownMenuLabel>
-          {TEAM_LANGUAGES.map((language) => (
-            <DropdownMenuItem key={language} onClick={() => onChoose(language)}>
-              {languageName(language)}
-              {language === original || translated.includes(language) ? (
-                // Said in words: a check mark reads as the language chosen.
-                <span className='ml-auto pl-4 text-xs text-muted-foreground'>
-                  {language === original
-                    ? t('tickets.translation.original')
-                    : t('tickets.translation.translated')}
-                </span>
-              ) : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
+        <LanguageItems
+          translated={translated}
+          original={original}
+          onChoose={onChoose}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The languages to translate into, in a menu of their own or a More menu's Translate submenu. */
+function LanguageItems({
+  translated,
+  original,
+  onChoose,
+}: {
+  readonly translated: readonly string[];
+  readonly original?: string;
+  readonly onChoose: (language: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const languageName = useLanguageName();
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>
+        {t('tickets.translation.menuLabel')}
+      </DropdownMenuLabel>
+      {TEAM_LANGUAGES.map((language) => (
+        <DropdownMenuItem key={language} onClick={() => onChoose(language)}>
+          {languageName(language)}
+          {language === original || translated.includes(language) ? (
+            // Said in words: a check mark reads as the language chosen.
+            <span className='ml-auto pl-4 text-xs text-muted-foreground'>
+              {language === original
+                ? t('tickets.translation.original')
+                : t('tickets.translation.translated')}
+            </span>
+          ) : null}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
+  );
+}
+
+/**
+ * Where a translate control stands on a phone, where a message or a title keeps one More menu rather than a row of
+ * icons: in that menu as its Translate submenu (`menu`), or outside it saying only that a first translation is on its
+ * way (`status`), as it is said beside the More button.
+ */
+type TranslatePlace = 'menu' | 'status';
+const TranslatePlaceContext = createContext<TranslatePlace | null>(null);
+
+export function TranslateIn({
+  place,
+  children,
+}: {
+  readonly place: TranslatePlace;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <TranslatePlaceContext.Provider value={place}>
+      {children}
+    </TranslatePlaceContext.Provider>
   );
 }
 
@@ -299,8 +350,26 @@ export function TranslateControl({
   /** Translating it for the first time: said here, where it was asked for, rather than under the message. */
   readonly pending?: boolean;
   readonly onTranslate: (language?: string) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation();
+  const place = useContext(TranslatePlaceContext);
+  if (place === 'menu')
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <LanguagesIcon />
+          {t('tickets.translation.translate')}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className='min-w-36'>
+          <LanguageItems
+            translated={translated}
+            original={original}
+            onChoose={onTranslate}
+          />
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    );
+  if (place === 'status' && !pending) return null;
   if (pending)
     return (
       <span

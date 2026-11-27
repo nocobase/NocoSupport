@@ -1303,6 +1303,118 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps a phone's title and message translating in their More menus, the title's beside editing it", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      translationsAnswer = () => ({
+        data: [],
+        meta: {
+          enabled: true,
+          teamLanguage: 'zh-CN',
+          customerLanguage: 'en-US',
+          customerLanguageSource: 'detected',
+        },
+      });
+      const asked: string[] = [];
+      const answer = api.getMockImplementation();
+      api.mockImplementation((call: ApiCall) => {
+        const key = /^tickets\/t-1\/translations\/(.+)$/u.exec(call.path)?.[1];
+        if (call.method === 'POST' && key) {
+          asked.push(key);
+          return { data: { sourceKey: key, state: 'pending' } };
+        }
+        return answer?.(call);
+      });
+      entriesAnswer = () => ({
+        ...entries,
+        data: [
+          ...entries.data,
+          {
+            id: 'e-said',
+            ticketId: 't-1',
+            at: '2026-10-29T09:30:00.000Z',
+            type: 'customerMessage',
+            actorType: 'customer',
+            actorId: 'p-1',
+            actor: { id: 'p-1', name: 'Li Lei' },
+            content: 'Still broken after the restart.',
+            action: null,
+            changes: null,
+            customerVisible: true,
+          },
+        ],
+      });
+      await render('/tickets/all/t-1');
+      const chooseChinese = async (menu: HTMLElement) => {
+        await userEvent.click(menu);
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: enUS.tickets.translation.translate,
+          }),
+        );
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: /Chinese \(Simplified\)/,
+          }),
+        );
+      };
+
+      // The title: one More menu, translating and editing it, no icons of their own.
+      const heading = (await screen.findByRole('heading', {
+        level: 1,
+        name: detail.title,
+      }))!;
+      await waitFor(() =>
+        expect(
+          within(heading).getByRole('button', {
+            name: enUS.tickets.detail.titleMore,
+          }),
+        ).toBeInTheDocument(),
+      );
+      expect(
+        within(heading).queryByRole('button', {
+          name: enUS.tickets.translation.translate,
+        }),
+      ).toBeNull();
+      const titleMenu = within(heading).getByRole('button', {
+        name: enUS.tickets.detail.titleMore,
+      });
+      await userEvent.click(titleMenu);
+      expect(
+        await screen.findByRole('menuitem', {
+          name: enUS.tickets.detail.editTitle,
+        }),
+      ).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      await chooseChinese(titleMenu);
+      await waitFor(() => expect(asked).toEqual(['title']));
+
+      // A message: its More menu holds the languages, with no translate icon beside it.
+      const message = (
+        await screen.findByText('Still broken after the restart.')
+      ).closest('article')!;
+      expect(
+        within(message).queryByRole('button', {
+          name: enUS.tickets.translation.translate,
+        }),
+      ).toBeNull();
+      await chooseChinese(
+        within(message).getByRole('button', {
+          name: enUS.tickets.timeline.more,
+        }),
+      );
+      await waitFor(() => expect(asked).toEqual(['title', 'e-said']));
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('tells the colleague in passing when a message they asked to have translated needed none, and leaves nothing under it', async () => {
     let asked = false;
     translationsAnswer = () => ({

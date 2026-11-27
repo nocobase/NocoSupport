@@ -58,9 +58,11 @@ import {
 import { TicketChannel } from '../channel.js';
 import { useTriages, withTriages } from './agent-triage-data.js';
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
+import { useMediaQuery } from '#hooks/use-media-query';
 import {
   OriginalBlock,
   TranslateControl,
+  TranslateIn,
   TranslationBlock,
 } from './translation.js';
 import {
@@ -1023,11 +1025,14 @@ export function OlderEntriesButton({
 
 /** A message's More menu: a link to it, its words, and changing it for whoever may. */
 function MessageMenu({
+  translate,
   entryId,
   onEdit,
   onDelete,
   onCopy,
 }: {
+  /** On a phone, the way to translate it, as the menu's first item (`TranslateIn`). */
+  readonly translate?: ReactNode;
   readonly entryId?: string;
   readonly onEdit?: () => void;
   readonly onDelete?: () => void;
@@ -1067,6 +1072,7 @@ function MessageMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-36'>
         <DropdownMenuGroup>
+          {translate}
           <DropdownMenuItem
             onClick={() => {
               const { origin, pathname, search } = window.location;
@@ -1187,6 +1193,8 @@ export function MessageCard({
 }): ReactElement {
   const { t } = useTranslation();
   const textRef = useRef<HTMLDivElement>(null);
+  // On a phone the More menu holds the way to translate too, rather than an icon of its own beside it.
+  const phone = useMediaQuery('(max-width: 767px)');
   const card = (
     <article
       aria-label={speaker ? label : undefined}
@@ -1266,8 +1274,17 @@ export function MessageCard({
               'md:pointer-fine:has-[[data-popup-open]]:opacity-100 md:pointer-fine:has-[[role=status]]:opacity-100',
             )}
           >
-            {actions}
+            {phone && actions ? (
+              <TranslateIn place='status'>{actions}</TranslateIn>
+            ) : (
+              actions
+            )}
             <MessageMenu
+              translate={
+                phone && actions ? (
+                  <TranslateIn place='menu'>{actions}</TranslateIn>
+                ) : undefined
+              }
               entryId={entryId}
               onEdit={onEdit}
               onDelete={onDelete}

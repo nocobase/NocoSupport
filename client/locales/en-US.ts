@@ -3895,6 +3895,7 @@ const enUS = {
     detail: {
       title: 'Ticket',
       editTitle: 'Edit title',
+      titleMore: 'Title actions',
       readOnly: 'You may not handle tickets, so you can only view this one.',
       panes: { details: 'Details' },
     },

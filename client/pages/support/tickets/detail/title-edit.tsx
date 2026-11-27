@@ -1,5 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement, Ref } from 'react';
+import { MoreHorizontalIcon, PencilIcon } from 'lucide-react';
+import type { ReactElement, ReactNode, Ref } from 'react';
+
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 
 import { InlineTitlePencil, InlineTitleText } from '../../inline-title.js';
 import { useInlineSave } from '../../use-inline-save.js';
@@ -64,5 +74,45 @@ export function TicketTitlePencil({
       onEdit={onEdit}
       inline={inline}
     />
+  );
+}
+
+/** On a phone, the title's ways to translate and edit it in one More menu after it, as a message's are. */
+export function TicketTitleMenu({
+  translate,
+  onEdit,
+}: {
+  /** The title's translate control, as a submenu (`TranslateIn`). */
+  readonly translate: ReactNode;
+  readonly onEdit?: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={t('tickets.detail.titleMore')}
+            className='text-muted-foreground'
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-36'>
+        <DropdownMenuGroup>
+          {translate}
+          {onEdit ? (
+            <DropdownMenuItem onClick={onEdit}>
+              <PencilIcon />
+              {t('tickets.detail.editTitle')}
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

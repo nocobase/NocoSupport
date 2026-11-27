@@ -3677,6 +3677,7 @@ const zhCN: AppResource = {
     detail: {
       title: '工单详情',
       editTitle: '编辑标题',
+      titleMore: '标题操作',
       readOnly: '你没有处理工单的权限，只能查看。',
       panes: { details: '详情' },
     },
