@@ -66,8 +66,9 @@ export const CONVERSATION =
 // fades out only in the strip below it: faded by a share of its height, a tall head's last line let the conversation
 // show through it.
 export const CONVERSATION_HEAD = cn(
-  // `conversation-head` styles nothing: it names the head for the drawer's columns to set its room above.
-  'conversation-head lg:sticky lg:top-0 lg:z-10 lg:pt-4 lg:pb-2',
+  // `conversation-head` styles nothing: it names the head for the drawer's columns to set its room above. No room below
+  // it of its own: the column's gap alone parts it from the conversation, as much as `pt-4` parts it from the bar above.
+  'conversation-head lg:sticky lg:top-0 lg:z-10 lg:pt-4',
   'lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:-bottom-4 lg:before:-z-10',
   'lg:before:bg-background/90 lg:before:backdrop-blur-sm',
   'lg:before:[mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]',
