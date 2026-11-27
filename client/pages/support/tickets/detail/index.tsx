@@ -58,7 +58,11 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 import { useTitleAway } from '#hooks/use-title-away';
