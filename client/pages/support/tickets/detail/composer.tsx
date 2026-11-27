@@ -971,15 +971,19 @@ export function Composer({
                     <Button
                       variant='ghost'
                       size='sm'
-                      // A quiet grey pill at rest; on hover only its words take the primary colour.
-                      className='bg-muted hover:bg-muted hover:text-primary dark:hover:bg-muted'
+                      // Quiet, with no fill of its own, marked as the agent's by its sparkles in the AI colour, as the
+                      // ticket assistant's button is.
+                      className='text-muted-foreground hover:text-foreground'
                       disabled={drafting || sending}
                       onClick={() => setDraftWanted(true)}
                     >
                       {drafting ? (
                         <Spinner data-icon='inline-start' />
                       ) : (
-                        <SparklesIcon data-icon='inline-start' />
+                        <SparklesIcon
+                          data-icon='inline-start'
+                          className='text-(--ai)'
+                        />
                       )}
                       {drafting
                         ? t('ticketAgent.drafting')
