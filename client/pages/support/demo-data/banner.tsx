@@ -54,11 +54,15 @@ export function DemoDataBanner(): ReactElement | null {
   // An import or removal started on the Demo data page shows here at once.
   useEffect(() => onDemoDataChange(reload), [reload]);
 
+  // Asked again a moment after each answer, as the Demo data page asks: on a fixed interval a read slower than it, as
+  // they are while the import keeps the server busy, was cancelled by the next before it answered, and the banner
+  // stood still while the page moved on.
+  const waiting = request.loading;
   useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(reload, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [reload, running]);
+    if (!running || waiting) return;
+    const timer = window.setTimeout(reload, POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [reload, running, waiting]);
 
   if (!can || !demo) return null;
   if (!running && (demo.status !== 'none' || dismissed)) return null;

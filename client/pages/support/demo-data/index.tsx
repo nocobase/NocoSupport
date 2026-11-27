@@ -123,11 +123,14 @@ export default function DemoDataPage(): ReactElement {
   const running = demo?.status === 'importing' || demo?.status === 'removing';
   const reload = request.reload;
 
+  // Asked again a moment after each answer (or failure), whether or not the progress moved: keyed on the progress, an
+  // answer with the same figure asked nothing more, and the page stood still. The banner above asks the same way.
+  const waiting = request.loading;
   useEffect(() => {
-    if (!running) return;
+    if (!running || waiting) return;
     const timer = setTimeout(reload, POLL_MS);
     return () => clearTimeout(timer);
-  }, [running, reload, demo?.progress]);
+  }, [running, reload, waiting]);
 
   // The outcome of a run this page watched, once it is over.
   useEffect(() => {
