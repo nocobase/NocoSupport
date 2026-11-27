@@ -889,7 +889,7 @@ it('says nothing of where a triage searched, which may read internal articles', 
   expect(screen.queryByText(copy.customerSearchScope)).toBeNull();
 });
 
-it('tells in an investigation’s process what it read and what it never looked at and why, not repeating its note', async () => {
+it('tells in an investigation’s process what it read, what it never looked at and why, and its note as its conclusion', async () => {
   const api = drawerApi((call) =>
     call.path === 'tickets/t-1/agentRuns/run-inv'
       ? {
@@ -961,9 +961,13 @@ it('tells in an investigation’s process what it read and what it never looked 
   // A task is named as the pages name it, apart from a ticket.
   expect(within(drawer).getByText('T-10')).toBeTruthy();
   expect(within(drawer).getByText('#7')).toBeTruthy();
-  // Not repeated as raw data under the details, and its note, which stands on the timeline, is not repeated here.
+  // Its conclusion is the note it wrote, with none of its data beside it.
+  const conclusion = within(drawer).getByRole('region', {
+    name: copy.conclusion,
+  });
+  expect(
+    within(conclusion).getByText('Exports fail after the upgrade.'),
+  ).toBeTruthy();
   expect(within(drawer).queryByText(/"noLinkedTask"/u)).toBeNull();
-  expect(within(drawer).queryByRole('heading', { name: 'Summary' })).toBeNull();
   expect(within(drawer).queryByText(copy.details)).toBeNull();
-  expect(within(drawer).queryByText(copy.conclusion)).toBeNull();
 });

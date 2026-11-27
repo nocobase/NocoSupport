@@ -317,13 +317,14 @@ export function ProcessBody({
           ) : null}
         </Section>
       )}
-      {/* An investigation concludes with the note it wrote, which stands on the timeline its process is opened
-          from: not repeated here. */}
-      {investigation ? null : (
-        <Section title={t('agentProcess.conclusion')}>
+      <Section title={t('agentProcess.conclusion')}>
+        {/* An investigation concludes with the note it wrote, read here with its steps, whatever it holds besides. */}
+        {investigation ? (
+          <InvestigationConclusion process={process} />
+        ) : (
           <ConclusionView process={process} />
-        </Section>
-      )}
+        )}
+      </Section>
       {/* A triage concludes with what it set; why it did is a part of its own. */}
       {triageReason ? (
         <Section title={t('ticketAgent.triage.reason')}>
@@ -627,6 +628,32 @@ function triageSetOf(conclusion: unknown): TriageSetValues | null {
 }
 
 /** What it concluded, as far as can be shown: the answer's words, a run's result, or why none is shown. */
+/** An investigation's conclusion: the internal note it wrote, as the timeline shows it, without its data beside it. */
+function InvestigationConclusion({
+  process,
+}: {
+  readonly process: AgentProcess;
+}): ReactElement {
+  const { t } = useTranslation();
+  const value = process.conclusion as Record<string, unknown> | null;
+  if (value && typeof value === 'object' && value.redacted === true)
+    return (
+      <p className='text-muted-foreground'>{t('agentProcess.redacted')}</p>
+    );
+  const note =
+    value && typeof value === 'object' && typeof value.note === 'string'
+      ? value.note.trim()
+      : '';
+  if (note) return <Markdown>{note}</Markdown>;
+  return (
+    <p className='text-muted-foreground'>
+      {process.status === 'queued' || process.status === 'running'
+        ? t('agentProcess.noConclusionYet')
+        : t('agentProcess.noConclusion')}
+    </p>
+  );
+}
+
 function ConclusionView({
   process,
 }: {
