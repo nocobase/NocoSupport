@@ -2952,14 +2952,14 @@ describe('ticket page', () => {
       // At the top, the mark alone, the mailbox said under the pointer and to a screen reader.
       await (await header()).findByRole('img', { name: hint(source) });
       expect((await header()).queryByText(/help@acme\.test/u)).toBeNull();
-      // In the properties, written out: the channel by name and the mailbox.
-      // The mailbox on a line of its own under the channel's name.
+      // In the properties, written out on one line: the mark, the channel by name, then the mailbox, cut off where
+      // the row ends.
       const place = await screen.findByText('help@acme.test');
+      expect(place).toHaveClass('truncate');
       expect(place.previousElementSibling).toHaveTextContent(
         enUS.tickets.source[source],
       );
-      // From the mark's edge, under it rather than under the name.
-      expect(place.previousElementSibling?.querySelector('svg')).not.toBeNull();
+      expect(place.parentElement?.querySelector(':scope > svg')).not.toBeNull();
       view.unmount();
     }
   });

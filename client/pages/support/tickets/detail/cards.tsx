@@ -18,6 +18,7 @@ import { Button } from '#components/ui/button';
 
 import { CompanyLogo } from '../../companies/company-logo.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
+import { TruncatedText } from '../../truncated.js';
 import { useImGroupPlace } from '../../im-channel/use-im-group-place.js';
 import { useMailRecipients } from '../../mail/recipients.js';
 import { EmptyValue } from '../../empty-value.js';
@@ -46,7 +47,6 @@ import {
 import { type LiveTimer, useLiveSla } from './live-sla.js';
 import { TicketSlaResult } from './sla-badge.js';
 import { useTimerLines } from './timer-lines.js';
-import { Hint } from '#components/hint';
 
 const ID = 'ticket-card';
 
@@ -344,8 +344,8 @@ export function PropertiesCard({
 
 /**
  * The channel a ticket came through, written out as its row and its top only mark it: the channel's mark and name, then
- * where in it, the group a chat ticket came from, the support mailbox a ticket by mail was written to, or the
- * customer's system an API ticket came from, with that system's own number for the ticket.
+ * on the same line where in it, the group a chat ticket came from, the support mailbox a ticket by mail was written to,
+ * or the customer's system an API ticket came from, with that system's own number for the ticket.
  */
 function ChannelValue({
   ticket,
@@ -364,28 +364,30 @@ function ChannelValue({
       : ticket.source === 'api'
         ? ticket.apiClientName
         : null;
-  // The channel on its line, and where in it on a line of its own under it, quieter, from the mark's edge.
+  // Where in the channel, and after it the other system's own number for the ticket when it gave one. The number is
+  // what the row's copy button copies (`data-copy`): it is what gets quoted back to the customer, not the channel's
+  // name; it is said to be a number, so it is not read as part of the system's name.
+  const where = [
+    place,
+    ticket.externalId
+      ? `${t('tickets.fields.externalIdShort')} ${ticket.externalId}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // One line: the channel's mark and name, then where in it, quieter; cut off where the row ends, whole in a tooltip.
   return (
-    <span className='flex min-w-0 flex-col py-1'>
-      <span className='flex items-center gap-1.5'>
-        <TicketChannelIcon source={ticket.source} colored className='size-4' />
-        {t(`tickets.source.${ticket.source}`)}
-      </span>
-      {/* Where in the channel, and after it the other system's own number for the ticket when it gave one, as one
-          run of words that wraps where the row ends. The number is what the row's copy button copies: it is what
-          gets quoted back to the customer, not the channel's name. */}
-      {place || ticket.externalId ? (
-        <span className='wrap-break-word text-muted-foreground'>
-          {place}
-          {place && ticket.externalId ? ' · ' : null}
-          {ticket.externalId ? (
-            <Hint text={t('tickets.fields.externalId')} render={<span />}>
-              {/* Said to be a number, so it is not read as part of the system's name. */}
-              {t('tickets.fields.externalIdShort')}{' '}
-              <span data-copy={ticket.externalId}>{ticket.externalId}</span>
-            </Hint>
-          ) : null}
-        </span>
+    <span
+      className='flex min-w-0 items-center gap-1.5 py-1'
+      data-copy={ticket.externalId ?? undefined}
+    >
+      <TicketChannelIcon source={ticket.source} colored className='size-4' />
+      <span className='shrink-0'>{t(`tickets.source.${ticket.source}`)}</span>
+      {where ? (
+        <TruncatedText
+          value={where}
+          className='min-w-0 text-muted-foreground'
+        />
       ) : null}
     </span>
   );
