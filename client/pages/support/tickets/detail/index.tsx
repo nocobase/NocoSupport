@@ -58,11 +58,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 import { useTitleAway } from '#hooks/use-title-away';
@@ -864,8 +860,10 @@ function TicketPageContent({
               // until the header is pointed at (or one of them is focused or has its menu open), so the title fills its
               // lines as it would without them; shown, they stand beside its last word where they fit, else on a line
               // of their own under it, pushing what follows down. Always there on a touch screen.
-              // As tall as the title's line, its font size the title's for that, so the icons stand at the line's
-              // middle: a smaller size here made the line, and so the middle, its own.
+              // Centred on the title's text, not its line: `align-middle` puts the icons' middle at the middle of the
+              // title's lowercase letters (half its x-height above the baseline), and the slight lift meets Chinese
+              // characters, which stand a little higher; a line's middle sat above the words of a Latin title, its
+              // descenders' room below them.
               <>
                 {/* The room between the last word and the icons, a box of its own: on the same line it parts them, and
                     when the icons go onto a line of their own it stays at the end of the last, so they start the new
@@ -880,7 +878,7 @@ function TicketPageContent({
                 />
                 <span
                   className={cn(
-                    '-ml-[5px] inline-flex h-[1lh] items-center gap-1 align-top font-normal',
+                    '-ml-[5px] inline-flex -translate-y-[0.05em] items-center gap-1 align-middle font-normal',
                     'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
                     'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
                   )}
