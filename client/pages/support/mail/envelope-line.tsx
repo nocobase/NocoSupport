@@ -19,9 +19,10 @@ function Person({ person }: { readonly person: MailAddress }): ReactElement {
 }
 
 /**
- * Under a message that went by mail, labelled in a column of their own: a customer's, the address it came from and whom
- * it was copied to, as the mail had them; a reply's, whom it was sent to and copied to, as it was sent. The message's
- * name says only who wrote it. A long Cc list shows its first few and folds the rest behind a count.
+ * Under a message that went by mail, labelled in a column of their own: a customer's, who it came from and whom it was
+ * copied to, as the mail had them; a reply's, whom it was sent to and copied to, as it was sent. Every address keeps the
+ * name the mail gave it, the sender's too: it can differ from the contact's name over the message. A long Cc list shows
+ * its first few and folds the rest behind a count.
  */
 export function MailEnvelopeLine({
   envelope,
@@ -39,8 +40,8 @@ export function MailEnvelopeLine({
       {envelope.from ? (
         <>
           <dt>{t('mail.envelope.from')}</dt>
-          <dd className='min-w-0 text-foreground/80 wrap-anywhere'>
-            {envelope.from.address}
+          <dd className='min-w-0 wrap-anywhere'>
+            <Person person={envelope.from} />
           </dd>
         </>
       ) : null}

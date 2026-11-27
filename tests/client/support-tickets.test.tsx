@@ -4901,6 +4901,39 @@ describe('ticket page', () => {
     },
   );
 
+  it('closes the ticket menu on a phone once its customer-only check is chosen', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await render('/tickets/all/t-1');
+      await screen.findByRole('heading', { level: 1 });
+      await userEvent.click(
+        screen.getAllByRole('button', {
+          name: enUS.support.actions.moreActions,
+        })[0]!,
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitemcheckbox', {
+          name: enUS.tickets.timeline.customerOnly,
+        }),
+      );
+      // The timeline changed under it: the menu is gone, and the timeline says what it shows.
+      await waitFor(() =>
+        expect(screen.queryByRole('menuitemcheckbox')).toBeNull(),
+      );
+      expect(
+        screen.getByRole('button', { name: enUS.tickets.timeline.showAll }),
+      ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('reads the ticket and its messages again every minute, with no Refresh', async () => {
     const setInterval = vi.spyOn(window, 'setInterval');
     await render('/tickets/all/t-1');

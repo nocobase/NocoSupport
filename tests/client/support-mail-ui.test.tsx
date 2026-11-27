@@ -1340,9 +1340,9 @@ it('shows how each reply went by mail beside it, and retries a failed one in pla
   expect(
     screen.getByText(enUS.mail.reasons.SMTP_RECIPIENTS_REJECTED),
   ).toBeInTheDocument();
-  // The customer's mail: the address it came from and whom it was copied to, each under its label.
+  // The customer's mail: who it came from, by the name the mail gave, and whom it was copied to, each under its label.
   const from = screen.getByText(enUS.mail.envelope.from, { selector: 'dt' });
-  expect(from.nextElementSibling).toHaveTextContent('ada@example.test');
+  expect(from.nextElementSibling?.textContent).toBe('Ada ada@example.test');
   const cc = screen.getByText(enUS.mail.envelope.cc, { selector: 'dt' });
   expect(
     [...(cc.nextElementSibling?.children ?? [])].map(

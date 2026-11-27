@@ -593,6 +593,8 @@ function TicketPageContent({
                 <DropdownMenuCheckboxItem
                   checked={customerOnly}
                   onCheckedChange={(checked) => setCustomerOnly(checked)}
+                  // The timeline changes under the menu: it closes, so the choice is seen at once.
+                  closeOnClick
                 >
                   <ChevronsDownUpIcon />
                   {t('tickets.timeline.customerOnly')}
