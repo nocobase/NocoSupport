@@ -341,6 +341,9 @@ export function richTextExtensions(
         protocols: ['mention'],
         HTMLAttributes: { rel: 'noreferrer', target: '_blank' },
       },
+      // No empty paragraph kept after a closing list, quote or code block: it shows as a line that cannot be deleted,
+      // and comes back each time it is. Enter on an empty list item, or below a block, still leaves it.
+      trailingNode: false,
     }),
     TaskList,
     TaskItem.configure({ nested: true }),

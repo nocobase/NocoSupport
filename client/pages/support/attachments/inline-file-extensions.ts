@@ -45,6 +45,9 @@ export function inlineFileExtensions(
         protocols: ['mention', 'attachment'],
         HTMLAttributes: { rel: 'noreferrer', target: '_blank' },
       },
+      // As the editor's own (`rich-text-markdown.ts`): no empty paragraph kept after a closing list, which could not be
+      // deleted.
+      trailingNode: false,
     }),
     AttachmentImage.configure({ fileUrl }),
   ];
