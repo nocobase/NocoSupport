@@ -1,12 +1,12 @@
 import {
+  AlarmClockIcon,
   ArchiveIcon,
-  CalendarClockIcon,
   CircleCheckIcon,
   CircleDashedIcon,
-  CircleDotIcon,
+  CircleIcon,
   CirclePauseIcon,
   CirclePlusIcon,
-  MessageCircleMoreIcon,
+  HourglassIcon,
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -16,20 +16,22 @@ import { cn } from 'cn';
 
 import type { TicketState } from './types.js';
 
+// Each says what it means at a glance: an empty circle still to be done, which Resolved ticks; an hourglass waiting on
+// the customer; an alarm clock for a ticket put off until its time comes back.
 const BUILT_IN: Readonly<Record<string, LucideIcon>> = {
-  open: CircleDotIcon,
+  open: CircleIcon,
   new: CirclePlusIcon,
   inProgress: CircleDashedIcon,
   waitingInternal: UsersIcon,
-  waitingCustomer: MessageCircleMoreIcon,
-  scheduled: CalendarClockIcon,
+  waitingCustomer: HourglassIcon,
+  scheduled: AlarmClockIcon,
   resolved: CircleCheckIcon,
   closed: ArchiveIcon,
 };
 
 /** A status no longer offered, read back from an old ticket's timeline, takes its lifecycle state's icon. */
 const OF_STATUS: Readonly<Record<TicketState, LucideIcon>> = {
-  open: CircleDotIcon,
+  open: CircleIcon,
   paused: CirclePauseIcon,
   done: CircleCheckIcon,
 };
