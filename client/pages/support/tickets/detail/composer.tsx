@@ -53,10 +53,12 @@ import {
   ReplyLanguageControls,
   UntranslatedReplyQuestion,
 } from './reply-language.js';
+import { useLanguageName } from '../../languages.js';
 import {
   sameLanguage,
   useReplyLanguage,
   writtenIn,
+  writtenLanguage,
 } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
 import { AttachFilesField } from '../../attachments/attach-files-field.js';
@@ -151,7 +153,10 @@ interface EntryInput {
   /** The ticket whose channels it goes through, as chosen: this one or one merged into it. */
   readonly replyThroughId?: string;
   /** A reply translated before sending: what was written, in the team's language, kept for the team. */
-  readonly original?: { readonly content: string; readonly language: string };
+  readonly original?: {
+    readonly content: string;
+    readonly language: string | null;
+  };
   readonly then?:
     | { readonly transition: 'pause'; readonly substatusId: string }
     | { readonly transition: 'complete'; readonly substatusId?: string };
@@ -259,6 +264,7 @@ export function Composer({
       : (channelOff ?? chatGone ?? t('tickets.composer.replyUnavailable'));
   const api = useApiClient();
   const toaster = useToaster();
+  const languageName = useLanguageName();
   const format = useTicketFormat();
   const { session } = useAuthentication();
   const userId = session?.user.id;
@@ -298,7 +304,8 @@ export function Composer({
   // The reply was put into the customer's language: what was written before, and into which language it went.
   const [original, setOriginal] = useState<{
     readonly content: string;
-    readonly language: string;
+    /** As its words tell; null when they do not. */
+    readonly language: string | null;
     readonly translatedTo: string;
   } | null>(null);
   const replyLanguage = useReplyLanguage(ticket.id);
@@ -417,17 +424,43 @@ export function Composer({
   }
 
   /** `again` repeats an attempt whose result is unknown, exactly as it was sent (same operation key). */
-  /** Puts what is written into the customer's language, keeping it to send beside the translation. */
-  async function translateReply(): Promise<void> {
-    // Into another language once the customer's changed: from what was first written, not from the translation.
-    const written = original?.content ?? text.trim();
-    const translation = await replyLanguage.translate(written);
-    if (translation === null || !replyLanguage.customer) return;
-    const translatedTo = replyLanguage.customer;
+  /**
+   * Puts what is written into `language`, the customer's by default, keeping it to send beside the translation. A
+   * language chosen other than the customer's becomes this reply's, so sending does not ask about it again.
+   */
+  async function translateReply(
+    language = replyLanguage.customer,
+  ): Promise<void> {
+    if (!language) return;
+    // Already in it, as the box holds it now (a translation into it, or words written in it): said, nothing asked.
+    const current = text.trim();
+    if (
+      (original && sameLanguage(original.translatedTo, language)) ||
+      (!original && writtenIn(current, language))
+    ) {
+      toaster.show({
+        type: 'info',
+        title: t('tickets.replyLanguage.alreadyIn', {
+          language: languageName(language),
+        }),
+      });
+      return;
+    }
+    if (
+      !replyLanguage.customer ||
+      !sameLanguage(language, replyLanguage.customer)
+    )
+      void replyLanguage.choose(language);
+    // Into another language once translated: from what was first written, not from the translation.
+    const written = original?.content ?? current;
+    const translation = await replyLanguage.translate(written, language);
+    if (translation === null) return;
+    const translatedTo = language;
     // Translating again keeps what was first written.
     setOriginal((current) => ({
       content: current?.content ?? written,
-      language: current?.language ?? replyLanguage.team,
+      // The language it was written in, as its words tell; none said when they cannot.
+      language: current === null ? writtenLanguage(written) : current.language,
       translatedTo,
     }));
     changeText(translation);
@@ -918,8 +951,8 @@ export function Composer({
               aside={
                 mode === 'reply' && original ? (
                   <OriginalInBox
-                    state={replyLanguage}
                     original={original.content}
+                    language={original.language}
                     translatedTo={original.translatedTo}
                     onRestore={() => {
                       changeText(original.content);
@@ -976,7 +1009,7 @@ export function Composer({
                         (writtenForCustomer ? replyLanguage.customer : null)
                       }
                       disabled={sending}
-                      onTranslate={() => void translateReply()}
+                      onTranslate={(language) => void translateReply(language)}
                     />
                   ) : null}
                   <div className='flex items-stretch'>

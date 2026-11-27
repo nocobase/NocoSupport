@@ -1700,7 +1700,7 @@ export async function entryViews(
         typeof row.originalContent === 'string' && row.originalContent
           ? {
               content: row.originalContent,
-              language: str(row.originalLanguage),
+              language: str(row.originalLanguage) || null,
             }
           : null,
     };

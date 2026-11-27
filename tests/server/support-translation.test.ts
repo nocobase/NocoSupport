@@ -700,6 +700,18 @@ test('a reply is translated into the customer’s language for its writer to che
     content: '修正しました。',
     original: { content: '已经修复了。', language: 'zh-CN' },
   });
+  // One whose words did not tell their language is kept with none, not with a guess.
+  const unknown = await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'Done.',
+    original: { content: 'OK', language: null },
+  });
+  expect(unknown.status).toBe(201);
+  const after = (await send(agent, 'GET', `/tickets/${ticketId}/entries`)).body
+    .data as Body[];
+  expect(after.find((entry) => entry.content === 'Done.')).toMatchObject({
+    original: { content: 'OK', language: null },
+  });
 
   // Cleared, the language is what the customer's translated messages say again: none, nothing having been translated,
   // and the reply box tells it from their words.

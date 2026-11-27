@@ -637,7 +637,7 @@ export const Entry = z
         'A customer message’s channel: `email`, a chat channel such as `feishu`, `portal` or `api`; null when it is not known, as for a message a colleague recorded.',
     }),
     original: z
-      .object({ content: z.string(), language: z.string() })
+      .object({ content: z.string(), language: z.string().nullable() })
       .nullable()
       .meta({
         description:
@@ -701,10 +701,12 @@ export const CreateEntryInput = z
     original: z
       .strictObject({
         content: z.string().trim().min(1).max(30000),
+        // Null when its words do not tell which language it is in.
         language: z
           .string()
           .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u)
-          .max(16),
+          .max(16)
+          .nullable(),
       })
       .optional()
       .meta({

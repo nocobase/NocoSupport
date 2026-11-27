@@ -77,6 +77,20 @@ export function writtenIn(words: string, language: string): boolean {
   return tag !== undefined && sameLanguage(tag, language);
 }
 
+/**
+ * The language a reply is plainly written in, as `writtenIn` tells it (script, then words for a Latin-script one long
+ * enough to tell), or null when it cannot be told.
+ */
+export function writtenLanguage(words: string): string | null {
+  const script = scriptLanguage(words);
+  if (script !== null) return script;
+  const found = franc(words, {
+    only: Object.keys(LATIN_LANGUAGES),
+    minLength: LATIN_MIN_LENGTH,
+  });
+  return LATIN_LANGUAGES[found] ?? null;
+}
+
 /** The choice that gives this reply's language back to what the customer's messages say. */
 export const FOUND = 'found';
 
@@ -86,6 +100,8 @@ export interface ReplyLanguageState {
   readonly team: string;
   /** The language this reply goes in: the customer's, or one a colleague chose for it. */
   readonly customer: string | null;
+  /** The customer's language as their messages or request say, whatever a colleague chose for this reply. */
+  readonly detected: string | null;
   /** `person` once a colleague chose this reply's language. */
   readonly source: LanguageMeta['customerLanguageSource'] | 'person';
   /** The customer reads another language than the team writes in: a reply is to be translated before it goes. */
@@ -100,8 +116,13 @@ export interface ReplyLanguageState {
   readonly choose: (value: string) => Promise<void>;
   /** Back to the customer's language, for the next reply. */
   readonly reset: () => void;
-  /** The text in the customer's language, or null when it could not be had (the person was told why). */
-  readonly translate: (text: string) => Promise<string | null>;
+  /**
+   * The text in `language`, the customer's by default, or null when it could not be had (the person was told why).
+   */
+  readonly translate: (
+    text: string,
+    language?: string,
+  ) => Promise<string | null>;
 }
 
 /**
@@ -131,6 +152,7 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
     enabled: Boolean(info?.enabled),
     team,
     customer,
+    detected: info?.customerLanguage ?? null,
     source: chosen ? 'person' : (info?.customerLanguageSource ?? null),
     differs: Boolean(
       info?.enabled && customer && team && !sameLanguage(customer, team),
@@ -146,8 +168,8 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
     reset() {
       setChosen(null);
     },
-    async translate(text) {
-      if (!customer || !text.trim()) return null;
+    async translate(text, language = customer ?? undefined) {
+      if (!language || !text.trim()) return null;
       setTranslating(true);
       try {
         const { data } = await api.request<{
@@ -155,7 +177,7 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
         }>({
           path: `tickets/${encodeURIComponent(ticketId)}/replyTranslation`,
           method: 'POST',
-          json: { text: text.trim(), language: customer },
+          json: { text: text.trim(), language },
         });
         return data.text;
       } catch (error: unknown) {

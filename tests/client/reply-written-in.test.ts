@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 
-import { writtenIn } from '../../client/pages/support/tickets/detail/reply-language-data.js';
+import {
+  writtenIn,
+  writtenLanguage,
+} from '../../client/pages/support/tickets/detail/reply-language-data.js';
 
 const TEAM_LANGUAGES = [
   'zh-CN',
@@ -82,4 +85,16 @@ it('tells a reply in each team language as that language and no other, by its sc
 
 it('asks about a Latin-script reply too short to tell', () => {
   expect(writtenIn('OK, thanks', 'en')).toBe(false);
+});
+
+it('names the language a reply is written in, as its original is labelled, or nothing when it cannot tell', () => {
+  expect(
+    writtenLanguage(
+      'Build passed and deployment 0b4828b8 (at 2ee72357) is queued. Waiting for it.',
+    ),
+  ).toBe('en');
+  expect(writtenLanguage('构建已通过，部署已排队。')).toBe('zh-CN');
+  expect(writtenLanguage('修正しました。')).toBe('ja-JP');
+  // Too short to tell a Latin-script language: the writer's own is used instead.
+  expect(writtenLanguage('Fixed')).toBeNull();
 });

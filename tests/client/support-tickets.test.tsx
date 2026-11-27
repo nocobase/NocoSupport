@@ -4791,7 +4791,8 @@ describe('ticket page', () => {
         expect.objectContaining({
           json: expect.objectContaining({
             content: '修正しました。',
-            original: { content: 'Fixed', language: 'zh-CN' },
+            // Too short for its words to tell their language: none is said, rather than a guess.
+            original: { content: 'Fixed', language: null },
           }),
         }),
       ),
@@ -4835,10 +4836,11 @@ describe('ticket page', () => {
     await userEvent.click(box);
     // Japanese by its kana: written for the customer already.
     await userEvent.type(box, '調査しております。');
+    // Nothing due: the translate icon is not tinted as the step to take.
     await waitFor(() =>
       expect(
-        within(composer).getByRole('combobox', {
-          name: enUS.tickets.replyLanguage.customerLanguage,
+        within(composer).getByRole('button', {
+          name: enUS.tickets.translation.translate,
         }),
       ).toBeInTheDocument(),
     );
@@ -4857,35 +4859,29 @@ describe('ticket page', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('translates what was written again, into the language a colleague changes the customer’s to', async () => {
-    let customerLanguage = 'ja';
+  it('translates the reply into a language chosen from its translate icon, the customer’s first, and says when it is in that one already', async () => {
     translationsAnswer = () => ({
       data: [],
       meta: {
         enabled: true,
         teamLanguage: 'zh-CN',
-        customerLanguage,
-        customerLanguageSource:
-          customerLanguage === 'ja' ? 'detected' : 'person',
+        customerLanguage: 'ja',
+        customerLanguageSource: 'detected',
       },
     });
-    const putLanguage = vi.fn((call: ApiCall) => {
-      customerLanguage = (call.json as { language: string }).language;
-      return { data: {} };
-    });
+    const putLanguage = vi.fn(() => ({ data: {} }));
     const answer = api.getMockImplementation();
     api.mockImplementation((call: ApiCall) =>
       call.method === 'PUT' && call.path === 'tickets/t-1/customerLanguage'
-        ? putLanguage(call)
+        ? putLanguage()
         : answer?.(call),
     );
     replyTranslation = vi.fn((call: ApiCall) => ({
       data: {
         runId: 'run-1',
-        text:
-          (call.json as { language: string }).language === 'ja'
-            ? '修正しました。'
-            : 'Fixed it.',
+        text: (call.json as { language: string }).language.startsWith('ja')
+          ? '修正しました。'
+          : 'Fixed it.',
       },
     }));
     await render('/tickets/all/t-1');
@@ -4893,50 +4889,48 @@ describe('ticket page', () => {
     const box = within(composer).getByRole('textbox');
     await userEvent.click(box);
     await userEvent.type(box, '已修复');
-    await userEvent.click(
-      await within(composer).findByRole('button', { name: /Japanese/u }),
-    );
+    // The icon names the step due, into the customer's language; its menu lists theirs first, marked as theirs.
+    const choose = async (language: RegExp) => {
+      await userEvent.click(
+        await within(composer).findByRole('button', {
+          name: /^Translate/u,
+        }),
+      );
+      const items = await screen.findAllByRole('menuitem');
+      expect(items[0]).toHaveTextContent(
+        `Japanese${enUS.tickets.replyLanguage.customerLanguage}`,
+      );
+      await userEvent.click(
+        items.find((item) => language.test(item.textContent ?? ''))!,
+      );
+    };
+    expect(
+      await within(composer).findByRole('button', {
+        name: 'Translate into Japanese',
+      }),
+    ).toBeInTheDocument();
+    await choose(/^Japanese/u);
     await waitFor(() =>
       expect(within(composer).getByRole('textbox')).toHaveTextContent(
         '修正しました。',
       ),
     );
-    // Inside the box: that it holds a translation, and the way back.
+    // Inside the box: that it holds a translation, into which language, and the way back.
+    expect(
+      within(composer).getByText(
+        enUS.tickets.replyLanguage.translated.replace(
+          '{{language}}',
+          'Japanese',
+        ),
+      ),
+    ).toBeInTheDocument();
     expect(
       within(composer).getByRole('button', {
         name: enUS.tickets.replyLanguage.restore,
       }),
     ).toBeInTheDocument();
-    // The customer's language changed to English: the button is back, and translates what was written.
-    await userEvent.click(
-      within(composer).getByRole('combobox', {
-        name: enUS.tickets.replyLanguage.customerLanguage,
-      }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', { name: /English/u }),
-    );
-    // This reply's language only: nothing is kept on the ticket for the next.
-    expect(putLanguage).not.toHaveBeenCalled();
-    // Sent now, it goes in Japanese to a customer who reads English: asked first, and said so.
-    await userEvent.click(
-      within(composer).getByRole('button', {
-        name: enUS.tickets.composer.send.reply,
-      }),
-    );
-    const question = await screen.findByRole('alertdialog');
-    expect(question).toHaveTextContent(
-      /This reply is in Japanese, the customer reads English/u,
-    );
-    await userEvent.click(
-      within(question).getByRole('button', { name: enUS.actions.cancel }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
-    );
-    await userEvent.click(
-      await within(composer).findByRole('button', { name: /English/u }),
-    );
+    // Into English: from what was written, not from the translation.
+    await choose(/^English/u);
     await waitFor(() =>
       expect(within(composer).getByRole('textbox')).toHaveTextContent(
         'Fixed it.',
@@ -4947,7 +4941,16 @@ describe('ticket page', () => {
         json: { text: '已修复', language: 'en-US' },
       }),
     );
-    expect(within(composer).getByText('已修复')).toBeInTheDocument();
+    // This reply's language only: nothing is kept on the ticket for the next.
+    expect(putLanguage).not.toHaveBeenCalled();
+    // English again: it is in English already, said in passing, with no model asked.
+    await choose(/^English/u);
+    expect(
+      await screen.findByText(
+        enUS.tickets.replyLanguage.alreadyIn.replace('{{language}}', 'English'),
+      ),
+    ).toBeInTheDocument();
+    expect(replyTranslation).toHaveBeenCalledTimes(2);
     await userEvent.click(
       within(composer).getByRole('button', {
         name: enUS.tickets.replyLanguage.restore,

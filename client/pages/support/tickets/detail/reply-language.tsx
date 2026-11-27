@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { SparklesIcon } from 'lucide-react';
+import { LanguagesIcon, SparklesIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { LongText } from '#components/long-text';
@@ -17,14 +17,13 @@ import {
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
@@ -32,15 +31,14 @@ import { cn } from 'cn';
 
 import { useLanguageName } from '../../languages.js';
 import {
-  FOUND,
   sameLanguage,
   type ReplyLanguageState,
 } from './reply-language-data.js';
 
 /**
- * Beside the reply's send button, while translating is on: which language the customer is answered in, which a
- * colleague may change, and, when it is not the team's and the box does not hold a translation yet, the button that puts
- * the reply into it for the colleague to check before they send it.
+ * Beside the reply's send button, while translating is on: the translate icon, as a message's is, opening the languages
+ * to put the reply into, the customer's first and marked as theirs. It is tinted while the customer reads another
+ * language and the box does not hold a translation into it yet: the step that is due.
  */
 export function ReplyLanguageControls({
   state,
@@ -55,131 +53,83 @@ export function ReplyLanguageControls({
   /** The language the box holds a translation in, or null while it holds what was written. */
   readonly translatedTo: string | null;
   readonly disabled?: boolean;
-  readonly onTranslate: () => void;
+  readonly onTranslate: (language: string) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const languageName = useLanguageName();
   if (!state.enabled) return null;
-  const sourceHint =
-    state.source === 'person'
-      ? t('tickets.replyLanguage.sources.person')
-      : state.source === 'requested'
-        ? t('tickets.replyLanguage.sources.requested')
-        : state.source === 'detected'
-          ? t('tickets.replyLanguage.sources.detected')
-          : null;
-  const customerHint = sourceHint
-    ? `${t('tickets.replyLanguage.customerLanguage')} · ${sourceHint}`
-    : t('tickets.replyLanguage.customerLanguage');
-  // The customer's language, which a colleague may change: named (`full`), or as the arrow at the end of the translate
-  // button, whose words name it already.
-  const picker = (full: boolean) => (
-    <Select
-      value={state.shown}
-      disabled={disabled || state.saving}
-      items={{
-        ...Object.fromEntries(
-          state.languages.map((tag) => [tag, languageName(tag)]),
-        ),
-        [FOUND]: t('tickets.replyLanguage.found'),
-      }}
-      onValueChange={(value) => {
-        if (value) void state.choose(value);
-      }}
-    >
-      <SelectTrigger
-        size='sm'
-        aria-label={t('tickets.replyLanguage.customerLanguage')}
-        className={cn(
-          'h-7 w-auto gap-1 border-transparent bg-transparent text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent',
-          full
-            ? 'px-1.5'
-            : // The arrow of the translate button, in its colour, on the tint they share.
-              'rounded-none px-1.5 text-primary hover:bg-primary/15 hover:text-primary data-[size=sm]:rounded-none dark:hover:bg-primary/20 [&_svg]:text-primary',
-        )}
-      >
-        {full ? (
-          <SelectValue placeholder={t('tickets.replyLanguage.unknown')} />
-        ) : (
-          <span className='sr-only'>
-            <SelectValue />
-          </span>
-        )}
-      </SelectTrigger>
-      {/* As wide as its longest choice, not the trigger: the arrow alone is narrow. */}
-      <SelectContent
-        className='w-max'
-        // Above the button, opening upward: the box sits low on the page, where a list laid over the trigger is cut off.
-        side='top'
-        align='end'
-        alignItemWithTrigger={false}
-      >
-        {/* One group, the rule within it: the same air above and below every choice, the first one too. */}
-        <SelectGroup>
-          {state.source === 'person' ? (
-            // First: handing the choice back to the agent, which reads it from the customer's messages.
-            <>
-              <SelectItem value={FOUND}>
-                <SparklesIcon className='text-muted-foreground' />
-                {t('tickets.replyLanguage.found')}
-              </SelectItem>
-              <SelectSeparator />
-            </>
-          ) : null}
-          {state.languages.map((tag) => (
-            <SelectItem key={tag} value={tag}>
-              {languageName(tag)}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-  // Under the pointer, whichever part: that the language is the customer's, and why.
-  const hinted = (child: ReactElement) => (
-    <Tooltip>
-      <TooltipTrigger render={<span className='inline-flex' />}>
-        {child}
-      </TooltipTrigger>
-      <TooltipContent>{customerHint}</TooltipContent>
-    </Tooltip>
-  );
-  // One button, as the send button is: "translate into English", and its arrow to choose another language; once the box
-  // holds a translation in the customer's language, or they read the team's, the language alone. Choosing another
-  // language after translating brings the button back, to translate what was written into that one.
-  const translated = Boolean(
-    translatedTo &&
+  // The customer's own, as their messages or request say, before a colleague chose another for this reply.
+  const customer = state.detected ?? state.customer;
+  const languages = customer
+    ? [
+        state.languages.find((tag) => sameLanguage(tag, customer)) ?? customer,
+        ...state.languages.filter((tag) => !sameLanguage(tag, customer)),
+      ]
+    : state.languages;
+  const due = Boolean(
+    state.differs &&
     state.customer &&
-    sameLanguage(translatedTo, state.customer),
+    !(translatedTo && sameLanguage(translatedTo, state.customer)),
   );
-  if (!(state.differs && state.customer && !translated))
-    return hinted(picker(true));
+  const label = due
+    ? t('tickets.replyLanguage.translate', {
+        language: languageName(state.customer!),
+      })
+    : t('tickets.translation.translate');
   return (
-    // One tinted shape, the two parts parted by a thin rule, in the primary colour while the reply still waits to be
-    // translated: the step that is due.
-    <span className='inline-flex h-7 items-center overflow-hidden rounded-md bg-primary/10 dark:bg-primary/15'>
-      {hinted(
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='h-7 gap-1 rounded-none px-2 text-xs text-primary hover:bg-primary/15 hover:text-primary dark:hover:bg-primary/20'
-          disabled={disabled || state.translating || !canTranslate}
-          onClick={onTranslate}
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label={label}
+                  disabled={disabled || state.translating || !canTranslate}
+                  className={cn(
+                    'text-muted-foreground',
+                    due &&
+                      'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/15 dark:hover:bg-primary/20',
+                  )}
+                />
+              }
+            />
+          }
         >
-          {state.translating ? (
-            <Spinner data-icon='inline-start' />
-          ) : (
-            <SparklesIcon data-icon='inline-start' />
-          )}
-          {t('tickets.replyLanguage.translate', {
-            language: languageName(state.customer),
+          {state.translating ? <Spinner /> : <LanguagesIcon />}
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      {/* Above the button, opening upward: the box sits low on the page, where a menu below it is cut off. */}
+      <DropdownMenuContent side='top' align='end' className='w-auto min-w-40'>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {t('tickets.translation.menuLabel')}
+          </DropdownMenuLabel>
+          {languages.map((tag) => {
+            const mark =
+              customer && sameLanguage(tag, customer)
+                ? t('tickets.replyLanguage.customerLanguage')
+                : translatedTo && sameLanguage(tag, translatedTo)
+                  ? t('tickets.translation.translated')
+                  : null;
+            return (
+              <DropdownMenuItem key={tag} onClick={() => onTranslate(tag)}>
+                {languageName(tag)}
+                {mark ? (
+                  <span className='ml-auto pl-4 text-xs text-muted-foreground'>
+                    {mark}
+                  </span>
+                ) : null}
+              </DropdownMenuItem>
+            );
           })}
-        </Button>,
-      )}
-      <span aria-hidden className='h-4 w-px bg-primary/25' />
-      {picker(false)}
-    </span>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -188,13 +138,14 @@ export function ReplyLanguageControls({
  * back to what was written, and what was written, to check the translation against.
  */
 export function OriginalInBox({
-  state,
   original,
+  language,
   translatedTo,
   onRestore,
 }: {
-  readonly state: ReplyLanguageState;
   readonly original: string;
+  /** The language it was written in, as its words tell; null when they do not, and none is said. */
+  readonly language: string | null;
   readonly translatedTo: string;
   readonly onRestore: () => void;
 }): ReactElement {
@@ -215,11 +166,15 @@ export function OriginalInBox({
       )}
     >
       {/* One line: what follows is the original, and, at its end, that the box holds a translation and the way back. */}
-      <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-        <span>
-          {t('tickets.original.label', { language: languageName(state.team) })}
+      {/* The label's `mr-auto` sets the rest at the line's end while it fits there; wrapped onto a line of its own (a
+          narrow screen), it starts that line at the left rather than hanging at the right. */}
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground'>
+        <span className='mr-auto'>
+          {language
+            ? t('tickets.original.label', { language: languageName(language) })
+            : t('tickets.original.plain')}
         </span>
-        <span className='ml-auto inline-flex flex-wrap items-center gap-x-1'>
+        <span className='inline-flex flex-wrap items-center gap-x-1'>
           <SparklesIcon aria-hidden className='size-3.5' />
           <span>
             {t('tickets.replyLanguage.translated', {
@@ -230,7 +185,8 @@ export function OriginalInBox({
             type='button'
             variant='link'
             size='sm'
-            className='h-auto p-0 text-xs'
+            // Its colour says it can be pressed: no underline under the pointer either.
+            className='h-auto p-0 text-xs hover:no-underline'
             onClick={onRestore}
           >
             {t('tickets.replyLanguage.restore')}

@@ -401,7 +401,10 @@ export function OriginalBlock({
   open: openProp,
   onOpenChange,
 }: {
-  readonly original: { readonly content: string; readonly language: string };
+  readonly original: {
+    readonly content: string;
+    readonly language: string | null;
+  };
   readonly files?: readonly AttachedFile[];
   /** Held by the message, whose language menu opens it too. */
   readonly open?: boolean;
@@ -425,9 +428,11 @@ export function OriginalBlock({
           text={t('tickets.original.hint')}
           render={<span className='min-w-0 truncate' />}
         >
-          {t('tickets.original.label', {
-            language: languageName(original.language),
-          })}
+          {original.language
+            ? t('tickets.original.label', {
+                language: languageName(original.language),
+              })
+            : t('tickets.original.plain')}
         </Hint>
         <Button
           type='button'

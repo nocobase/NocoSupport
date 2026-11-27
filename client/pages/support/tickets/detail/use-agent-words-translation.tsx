@@ -26,7 +26,8 @@ export function useAgentWordsTranslation(
   /** A reply translated before sending: the language it was written in, which choosing shows (`show`) with no model. */
   // One of the two shows at a time: choosing another language folds the original away (`hide`).
   original?: {
-    readonly language: string;
+    /** Null when the original's words did not tell its language: then none is marked as the original. */
+    readonly language: string | null;
     readonly show: () => void;
     readonly hide: () => void;
   },
@@ -150,7 +151,7 @@ export function useAgentWordsTranslation(
       <TranslateControl
         pending={firstPending}
         translated={translated}
-        original={original?.language}
+        original={original?.language ?? undefined}
         onTranslate={translate}
       />
     ) : null,

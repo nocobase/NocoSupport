@@ -299,7 +299,8 @@ export interface Entry {
   /** A reply translated before it was sent: what the colleague wrote, in the team's language. */
   readonly original?: {
     readonly content: string;
-    readonly language: string;
+    /** Null when its words did not tell which language it was written in. */
+    readonly language: string | null;
   } | null;
 }
 
