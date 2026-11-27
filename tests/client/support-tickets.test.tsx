@@ -1415,6 +1415,34 @@ describe('ticket page', () => {
     }
   });
 
+  it('marks a reply on a ticket the customer reads in the portal with the portal, as their own messages are', async () => {
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          ...entries.data[0],
+          id: 'e-reply',
+          type: 'reply',
+          content: 'We are on it',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const reply = (await screen.findByText('We are on it')).closest('article')!;
+    expect(
+      within(reply).getByRole('img', {
+        name: enUS.tickets.sourceHint.replace(
+          '{{name}}',
+          enUS.tickets.source.portal,
+        ),
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('tells the colleague in passing when a message they asked to have translated needed none, and leaves nothing under it', async () => {
     let asked = false;
     translationsAnswer = () => ({

@@ -725,6 +725,9 @@ function EntryItem({
             />
           ) : repliedThere ? (
             <ImRepliedThereMark source={ticket.source} />
+          ) : ticket.portalVisible ? (
+            // Nothing is sent: the customer reads it in the portal, which its mark says, as their own messages' does.
+            <TicketChannel source='portal' />
           ) : undefined
         }
         actions={agentWords.control}

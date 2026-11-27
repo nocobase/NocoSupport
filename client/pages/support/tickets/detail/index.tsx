@@ -853,7 +853,16 @@ function TicketPageContent({
       title={
         ticket ? (
           // Edited in place, as a task's title is, through the pencil after it.
-          <span className={editingTitle ? 'flex items-start' : undefined}>
+          <span
+            className={
+              editingTitle
+                ? 'flex items-start'
+                : phone
+                  ? // The words fill the lines beside the More menu, which keeps to the end of the first.
+                    'flex items-start gap-2 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1'
+                  : undefined
+            }
+          >
             <TicketTitleText
               ref={setTitleElement}
               ticket={ticket}
@@ -862,7 +871,33 @@ function TicketPageContent({
               onSaved={onSaved}
               onNotFound={onNotFound}
             />
-            {titleTranslatable && !editingTitle ? (
+            {phone &&
+            !editingTitle &&
+            (titleTranslatable || (ticket.can.handle && !merged)) ? (
+              // On a phone, one More menu at the right end of the title's first line, as a message's stands at its
+              // top right, holding the ways to translate and edit it.
+              <span className='flex h-[1lh] shrink-0 items-center font-normal text-sm [&>button]:size-6 [&>button_svg]:size-3.5!'>
+                <TicketTitleMenu
+                  translate={
+                    titleTranslatable ? (
+                      <TranslateIn place='menu'>
+                        <TranslateControl
+                          translated={titleTranslations.translated.get(TITLE)}
+                          onTranslate={(language) =>
+                            void titleTranslations.translate(TITLE, language)
+                          }
+                        />
+                      </TranslateIn>
+                    ) : undefined
+                  }
+                  onEdit={
+                    ticket.can.handle && !merged
+                      ? () => setEditingTitle(true)
+                      : undefined
+                  }
+                />
+              </span>
+            ) : titleTranslatable && !editingTitle ? (
               // The translate control, then the pencil, after the title's last word. With a mouse they take no room
               // until the header is pointed at (or one of them is focused or has its menu open), so the title fills its
               // lines as it would without them; shown, they stand beside its last word where they fit, else on a line
@@ -890,50 +925,20 @@ function TicketPageContent({
                     'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
                   )}
                 >
-                  {phone ? (
-                    // On a phone, one More menu holds both, as a message's does.
-                    <span className='flex text-sm [&>button]:size-6 [&>button_svg]:size-3.5!'>
-                      <TicketTitleMenu
-                        translate={
-                          <TranslateIn place='menu'>
-                            <TranslateControl
-                              translated={titleTranslations.translated.get(
-                                TITLE,
-                              )}
-                              onTranslate={(language) =>
-                                void titleTranslations.translate(
-                                  TITLE,
-                                  language,
-                                )
-                              }
-                            />
-                          </TranslateIn>
-                        }
-                        onEdit={
-                          ticket.can.handle && !merged
-                            ? () => setEditingTitle(true)
-                            : undefined
-                        }
-                      />
-                    </span>
-                  ) : (
-                    <>
-                      <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
-                        <TranslateControl
-                          translated={titleTranslations.translated.get(TITLE)}
-                          onTranslate={(language) =>
-                            void titleTranslations.translate(TITLE, language)
-                          }
-                        />
-                      </span>
-                      {ticket.can.handle && !merged ? (
-                        <TicketTitlePencil
-                          inline
-                          onEdit={() => setEditingTitle(true)}
-                        />
-                      ) : null}
-                    </>
-                  )}
+                  <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
+                    <TranslateControl
+                      translated={titleTranslations.translated.get(TITLE)}
+                      onTranslate={(language) =>
+                        void titleTranslations.translate(TITLE, language)
+                      }
+                    />
+                  </span>
+                  {ticket.can.handle && !merged ? (
+                    <TicketTitlePencil
+                      inline
+                      onEdit={() => setEditingTitle(true)}
+                    />
+                  ) : null}
                 </span>
               </>
             ) : ticket.can.handle && !merged && !editingTitle ? (

@@ -82,8 +82,8 @@ export function TicketTitleMenu({
   translate,
   onEdit,
 }: {
-  /** The title's translate control, as a submenu (`TranslateIn`). */
-  readonly translate: ReactNode;
+  /** The title's translate control, as a submenu (`TranslateIn`); none while it cannot be translated. */
+  readonly translate?: ReactNode;
   readonly onEdit?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
