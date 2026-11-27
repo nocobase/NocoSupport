@@ -770,6 +770,8 @@ function TicketPageContent({
       // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
       back={wide || ticket ? undefined : backButton}
       compact
+      // The title's translation is part of the ticket, read whole on a phone too.
+      fullDescription
       description={
         ticket && titlePiece?.state === 'pending' ? (
           // On its way: said under the title, where there is room, not beside it.

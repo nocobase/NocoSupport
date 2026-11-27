@@ -25,6 +25,11 @@ export interface PageHeaderProps {
    * words on a line of their own beside empty space.
    */
   readonly wideDescription?: boolean;
+  /**
+   * Shows the description whole on a phone too (application addition): for one that is part of the record rather than
+   * a line about the page, such as a title's translation under it, which two lines would cut off.
+   */
+  readonly fullDescription?: boolean;
   /** A small label above the title, such as the workspace or section. Shown from 640px up; phones leave it out. */
   readonly eyebrow?: ReactNode;
   /**
@@ -62,6 +67,7 @@ export function PageHeader({
   compact = false,
   description,
   eyebrow,
+  fullDescription = false,
   media,
   overline,
   title,
@@ -84,7 +90,8 @@ export function PageHeader({
       className={cn(
         // Application change: up to 4xl rather than 2xl, so a page whose parts span its width (settings cards, lists)
         // does not have a description that stops at half of it.
-        'line-clamp-2 text-sm leading-6 text-muted-foreground sm:line-clamp-none',
+        'text-sm leading-6 text-muted-foreground',
+        fullDescription ? null : 'line-clamp-2 sm:line-clamp-none',
         wideDescription ? null : 'max-w-4xl',
         // Beside a record's avatar or logo the description is the record's subtitle, set close under its name
         // (application change); a page's description keeps its distance.

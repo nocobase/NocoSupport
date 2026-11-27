@@ -86,6 +86,19 @@ describe('PageHeader keeps the phone first screen short', () => {
     expect(wide).toHaveClass('line-clamp-2', 'sm:line-clamp-none');
   });
 
+  it('shows a description that is part of the record whole on a phone too', () => {
+    render(
+      <PageHeader
+        title='Embedded page keeps showing the sign-in page'
+        description='Translated from English into Japanese. 社内ポータルに埋め込んだページで、サインイン画面が表示され続けます。'
+        fullDescription
+      />,
+    );
+    expect(screen.getByText(/Translated from English/)).not.toHaveClass(
+      'line-clamp-2',
+    );
+  });
+
   it('shows an eyebrow above the title only from 640px up', () => {
     render(<PageHeader title='Repairs' eyebrow='Maintenance workspace' />);
     const eyebrow = screen.getByText('Maintenance workspace');
