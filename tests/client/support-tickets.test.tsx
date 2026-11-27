@@ -2280,6 +2280,42 @@ describe('ticket page', () => {
     ).toBeTruthy();
   });
 
+  it("drops a customer's created line when their own message opens the ticket", async () => {
+    // A mail repeating the description opens the ticket in its place; it already says who wrote and when.
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        createdBy('customer'),
+        {
+          id: 'e-mail',
+          ticketId: 't-1',
+          at: '2026-10-29T08:00:00.000Z',
+          type: 'customerMessage',
+          actorType: 'customer',
+          actorId: null,
+          actor: null,
+          content: detail.description,
+          action: null,
+          changes: null,
+          customerVisible: true,
+          channel: 'email',
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    await screen.findByRole('article', {
+      name: enUS.tickets.timeline.customerMessage,
+    });
+    expect(
+      screen.queryByText(
+        createdLine(
+          enUS.tickets.activity.customerActor.replace('{{name}}', 'Li Lei'),
+        ),
+        { exact: false },
+      ),
+    ).toBeNull();
+  });
+
   it('keeps the created line when no description says it', async () => {
     detailAnswer = () => ({
       data: { ...detail, description: null, descriptionFiles: [] },

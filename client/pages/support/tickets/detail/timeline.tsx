@@ -219,9 +219,12 @@ export function Timeline({
       ticket.source !== 'wechat' &&
       !ticket.portalVisible &&
       !ticket.hasMailThread);
+  // So is one that opens with the customer's own message, such as their mail: the message says who and when.
+  const toldByCustomer =
+    opensWithDescription || firstMessage?.type === 'customerMessage';
   // A person's changes of one field one right after another read as one (`mergeFieldChanges`).
   const shown = mergeFieldChanges(
-    (opensWithDescription
+    (toldByCustomer
       ? entries.filter(
           (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
         )
