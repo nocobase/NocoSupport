@@ -1403,6 +1403,10 @@ const enUS = {
     customerFacing: 'Customer-facing',
     customerAgentHint:
       'Replies to the customer directly, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that the help center or external documents support, on tickets no colleague has answered yet.',
+    customerAgentName: 'Sender name',
+    customerAgentNameHint:
+      'A reply sent directly goes under this name on the ticket timeline, as a colleague’s goes under theirs. Left empty, it shows “Agent”.',
+    customerAgentNamePlaceholder: 'Agent',
     customerLevels: {
       off: 'Off',
       suggest: 'On trial',
@@ -4013,7 +4017,11 @@ const enUS = {
       system: 'System',
       agent: 'Agent',
       // Named as Agent settings, the runs list and a run's process name the capability.
-      agents: { triage: 'Ticket triage', investigation: 'Investigate tickets' },
+      agents: {
+        triage: 'Ticket triage',
+        investigation: 'Investigate tickets',
+        reply: 'Automatic reply',
+      },
       customer: 'Customer',
       someone: 'Someone',
     },
@@ -4054,6 +4062,10 @@ const enUS = {
       customerActor: '{{name}} (customer)',
       customerResolved: '{{actor}} marked it as resolved',
       viaAgent: '(accepting the agent’s suggestion)',
+      autoReply: 'Auto reply',
+      autoReplyInSentence: 'auto reply',
+      autoReplyUsed: 'Used {{reply}}',
+      autoReplyEdited: 'Edited {{reply}}',
       draftedByAgent: 'Drafted by the agent',
       sentByAgent: 'Sent by AI',
       assignedByRule: 'Assigned to {{to}} by the assignment rule "{{rule}}"',

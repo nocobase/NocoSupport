@@ -2,6 +2,7 @@ import { copyText, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  BotIcon,
   CopyIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -73,7 +74,7 @@ import {
 import { TriageActivity, TriageRecord } from './agent-triage.js';
 import { fieldChangeParts } from './field-change.js';
 import { mergeFieldChanges } from './activity-merge.js';
-import { AgentSource, ProcessTime } from './agent-source.js';
+import { AgentSource, AutoReplyMark, ProcessTime } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
@@ -681,6 +682,8 @@ function EntryItem({
         {entry.content ?? ''}
       </MessageCard>
     );
+  // A reply the customer agent prepared, sent by itself or by a colleague from its draft.
+  const autoReply = entry.type === 'reply' && entry.agentCapability === 'reply';
   if (entry.type === 'reply')
     return (
       <MessageCard
@@ -706,7 +709,13 @@ function EntryItem({
         speaker={{
           side: 'staff',
           id: entry.actorId ?? entry.id,
-          name: (repliedThere ? im.colleagues.get(entry.id) : null) ?? name,
+          // The customer agent's own reply goes under the name Agent settings give it, with its mark for an avatar.
+          name:
+            (repliedThere ? im.colleagues.get(entry.id) : null) ??
+            (autoReply && entry.actorType === 'agent'
+              ? entry.agentName || t('tickets.timeline.agent')
+              : name),
+          agent: entry.actorType === 'agent',
         }}
         files={entry.files}
         status={
@@ -731,16 +740,32 @@ function EntryItem({
           ) : undefined
         }
         actions={agentWords.control}
-        // An agent sent it, or a person sent what an agent drafted: said, with what started the agent.
+        // The customer agent's reply says so, its process a click away, and how a colleague sent what it drafted. Any
+        // other agent's reply says an agent sent it or a person sent what one drafted, with what started the agent.
+        autoReply={
+          autoReply
+            ? {
+                runId: entry.agentRunId,
+                used:
+                  entry.actorType === 'agent'
+                    ? undefined
+                    : entry.agentEdited
+                      ? ('edited' as const)
+                      : ('asDrafted' as const),
+              }
+            : undefined
+        }
         agentMark={
-          entry.actorType === 'agent'
-            ? 'sent'
-            : entry.viaAgent
-              ? 'drafted'
-              : undefined
+          autoReply
+            ? undefined
+            : entry.actorType === 'agent'
+              ? 'sent'
+              : entry.viaAgent
+                ? 'drafted'
+                : undefined
         }
         agentSource={
-          processTarget(entry) ? (
+          !autoReply && processTarget(entry) ? (
             <AgentSource source={entry} target={processTarget(entry)} />
           ) : undefined
         }
@@ -1139,6 +1164,7 @@ export function MessageCard({
   files,
   editedAt,
   agentMark,
+  autoReply,
   agentSource,
   processRunId,
   entryId,
@@ -1163,6 +1189,8 @@ export function MessageCard({
     readonly name: string;
     /** Whose initial the avatar shows, where the name above says more than the person's name. */
     readonly avatarName?: string;
+    /** An agent's own words: its mark for an avatar, not an initial. */
+    readonly agent?: boolean;
   };
   readonly children: string;
   /** Sent with it, under the text (attachments design §3.3). */
@@ -1171,6 +1199,11 @@ export function MessageCard({
   readonly editedAt?: string | null;
   /** A reply an agent drafted for a person, or sent itself; a note the ticket assistant wrote on someone's question. */
   readonly agentMark?: 'drafted' | 'sent' | 'assistant';
+  /** A reply the customer agent prepared: its mark, which opens its process, and whether it ran on trial. */
+  readonly autoReply?: {
+    readonly runId: string | null | undefined;
+    readonly used?: 'asDrafted' | 'edited';
+  };
   /** After the mark: what started the agent, and its process a click away. */
   readonly agentSource?: ReactNode;
   /** The run that wrote it, whose process its time then opens. */
@@ -1220,6 +1253,10 @@ export function MessageCard({
             {speaker ? null : icon}
             {speaker ? speaker.name : label}
           </span>
+          {/* Between the name and the time: how the customer agent's reply went out, read with the name before it. */}
+          {autoReply ? (
+            <AutoReplyMark runId={autoReply.runId} used={autoReply.used} />
+          ) : null}
           {meta.map((item) => (
             <span
               key={item}
@@ -1341,6 +1378,8 @@ export function MessageCard({
       >
         {speaker.side === 'note' ? (
           <span className='text-(--status-warning) [&_svg]:size-4'>{icon}</span>
+        ) : speaker.agent ? (
+          <AgentAvatar />
         ) : (
           <InitialAvatar
             id={speaker.id}
@@ -1350,6 +1389,18 @@ export function MessageCard({
       </div>
       {card}
     </div>
+  );
+}
+
+/** An agent's avatar: its mark on a round tint of the agents' colour, where a person has their initial. */
+function AgentAvatar(): ReactElement {
+  return (
+    <span
+      aria-hidden
+      className='grid size-8 shrink-0 place-items-center rounded-full bg-(--ai)/10 text-(--ai)'
+    >
+      <BotIcon className='size-4' />
+    </span>
   );
 }
 

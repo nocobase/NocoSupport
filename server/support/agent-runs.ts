@@ -642,6 +642,21 @@ export async function writeDraftOutcome(
 }
 
 /**
+ * Whether a reply went out in a draft's words: the same lines, whatever blank lines and trailing spaces lie between
+ * them. A draft put in the reply box comes back from the editor with a blank line before a list or a code block, which
+ * no one wrote, so a draft sent untouched from the box reads the same as one sent from its card.
+ */
+export function sameDraftWords(draft: string, sent: string): boolean {
+  const lines = (text: string) =>
+    text
+      .split('\n')
+      .map((line) => line.trimEnd())
+      .filter((line) => line.trim() !== '')
+      .join('\n');
+  return lines(draft) === lines(sent);
+}
+
+/**
  * A reply went out with a draft in it: whether it went as written or was changed is what says how far a draft can be
  * trusted. Answers the run for the timeline, or null when this is no draft of this ticket still waiting.
  */
@@ -665,7 +680,7 @@ export async function settleDraftOnReply(
   const { updatedCount } = await connection.query
     .updateTable('supportAgentSuggestions')
     .set({
-      status: (str(draft?.text).trim() === content.trim()
+      status: (sameDraftWords(str(draft?.text), content)
         ? 'accepted'
         : 'edited') satisfies SuggestionStatus,
       decidedById: actorId,

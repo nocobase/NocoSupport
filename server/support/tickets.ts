@@ -8,9 +8,10 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   queueTicketAgentRuns,
   reconsiderAfterCustomerMessage,
+  sameDraftWords,
 } from './agent-runs.js';
 import { noticeSafely } from './inbox.js';
-import { serviceExpiringDays } from './settings.js';
+import { readSetting, serviceExpiringDays } from './settings.js';
 import { replyChannelOff } from './reply-channel.js';
 import { autoAssign } from './assignment.js';
 import {
@@ -1649,6 +1650,24 @@ export async function entryViews(
   });
   const customers = await customerContacts(connection, customerIds);
   const channels = await customerMessageChannels(connection, rows);
+  // A reply the customer agent prepared: what it drafted, which a colleague sent as written or changed, and the name one
+  // it sent by itself goes under.
+  const replyRuns = await byIds(
+    connection,
+    'supportAgentRuns',
+    ['id', 'result'],
+    sourcedRows
+      .filter((row) => row.type === 'reply' && row.runCapability === 'reply')
+      .map((row) => row.agentRunId),
+  );
+  const agentName = sourcedRows.some(
+    (row) =>
+      row.type === 'reply' &&
+      row.actorType === 'agent' &&
+      row.runCapability === 'reply',
+  )
+    ? (await readSetting(connection, 'agent')).values.customerAgentName || null
+    : null;
   const [users, tags, substatuses, services, tasks, files] = await Promise.all([
     userNames(connection, ids.users),
     byIds(connection, 'tags', ['id', 'name', 'color'], ids.tags),
@@ -1690,6 +1709,24 @@ export async function entryViews(
       agentExecutionId: text(row.agentExecutionId),
       // What the run behind it was doing, so an agent's own entry can be named by it: triage, an investigation.
       agentCapability: row.agentExecutionId ? null : text(row.runCapability),
+      // As the draft's suggestion was settled when it was sent (`settleDraftOnReply`): its words, or changed.
+      agentEdited:
+        row.actorType === 'person' && replyRuns.has(str(row.agentRunId))
+          ? !sameDraftWords(
+              str(
+                parseJson<{ text?: unknown }>(
+                  replyRuns.get(str(row.agentRunId))?.result,
+                )?.text,
+              ),
+              str(row.content),
+            )
+          : false,
+      agentName:
+        row.type === 'reply' &&
+        row.actorType === 'agent' &&
+        row.runCapability === 'reply'
+          ? agentName
+          : null,
       trigger: row.agentExecutionId ? 'person' : text(row.runTrigger),
       authorizedBy: row.agentExecutionId
         ? (users.get(str(row.actorId)) ?? null)

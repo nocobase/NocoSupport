@@ -62,6 +62,8 @@ interface Setting {
     /** On, it sets a new ticket's tags and priority itself. A server from before that may still say `suggest`. */
     readonly triage: 'auto' | 'suggest' | 'off';
     readonly customerAgent: CustomerLevel;
+    /** The name its replies sent directly go under; absent from an older server. */
+    readonly customerAgentName?: string;
     readonly grouping: 'suggest' | 'off';
     readonly insights: 'on' | 'off';
     readonly nextStep: 'on' | 'off';
@@ -213,6 +215,9 @@ function Form({
   const [customerAgent, setCustomerAgent] = useState(
     setting.values.customerAgent,
   );
+  const [customerAgentName, setCustomerAgentName] = useState(
+    setting.values.customerAgentName ?? '',
+  );
   const [grouping, setGrouping] = useState(setting.values.grouping);
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
@@ -290,6 +295,7 @@ function Form({
       investigation,
       grouping,
       customerAgent,
+      customerAgentName: customerAgentName.trim(),
       customerTrust: customerWorks ? bar : saved.values.customerTrust,
       insights,
     },
@@ -301,7 +307,7 @@ function Form({
         JSON.stringify(
           saved.values[key as keyof Setting['values']] ??
             // Saved before there was a background or an investigation: none, and on, as the server reads them.
-            (key === 'background'
+            (key === 'background' || key === 'customerAgentName'
               ? ''
               : key === 'investigation'
                 ? 'on'
@@ -696,6 +702,29 @@ function Form({
                 {facts('customerAgent', t('agentSettings.customerAgentHint'))}
                 <div className='border-t p-4'>
                   <FieldGroup className={twoColumnFields}>
+                    {/* The name its replies sent directly go under on the timeline, the row's whole width. */}
+                    {customerWorks ? (
+                      <Field className='sm:col-span-2'>
+                        <FieldLabel htmlFor='agent-customer-name'>
+                          {t('agentSettings.customerAgentName')}
+                        </FieldLabel>
+                        <Input
+                          id='agent-customer-name'
+                          maxLength={40}
+                          disabled={!editable}
+                          placeholder={t(
+                            'agentSettings.customerAgentNamePlaceholder',
+                          )}
+                          value={customerAgentName}
+                          onChange={(event) =>
+                            setCustomerAgentName(event.target.value)
+                          }
+                        />
+                        <FieldDescription>
+                          {t('agentSettings.customerAgentNameHint')}
+                        </FieldDescription>
+                      </Field>
+                    ) : null}
                     {/* Whether it may send directly, shown even while it is off: it says why sending is not offered yet. */}
                     <TrustFigures
                       trust={trust}

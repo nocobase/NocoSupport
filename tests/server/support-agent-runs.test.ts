@@ -19,6 +19,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 import {
   leaveUnfoundGroup,
   queueGroupBrief,
+  sameDraftWords,
   writeInsightOutcome,
   writeMaybeSame,
   writeSimilarOutcome,
@@ -208,6 +209,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     model: null,
     triage: 'auto',
     customerAgent: 'off',
+    customerAgentName: '',
     grouping: 'suggest',
     insights: 'on',
     nextStep: 'on',
@@ -2278,6 +2280,14 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   const after = await send(lead, 'GET', '/supportAgentStats');
   expect(accepted(after.body)).toBe(accepted(before.body) + 1);
   expect((await insightsOf(agent, ticketId)).customerReply.waiting).toBe(false);
+  // On the timeline it is the colleague's, the customer agent's draft sent as it was written.
+  const [sentReply] = await repliesOf(agent, ticketId);
+  expect(sentReply).toMatchObject({
+    actorType: 'person',
+    agentCapability: 'reply',
+    agentEdited: false,
+    agentName: null,
+  });
 });
 
 test('with the help center closed, a reply does not search its articles, which are not yet confirmed for customers', async ({
@@ -2503,6 +2513,20 @@ test('once a colleague has replied, a customer’s message asks nothing of the a
   expect(await queued()).toEqual([]);
 });
 
+test('a draft sent from the reply box untouched is sent in its words, though the editor adds blank lines; one changed is not', () => {
+  const draft =
+    '请按下面检查：\n1. 设置 maxFileSizeMb。\n2. 重启。\n```bash\ndocker compose up -d\n```';
+  // As the editor gives it back: a blank line before the list and the code, a space left at a line's end.
+  expect(
+    sameDraftWords(
+      draft,
+      '请按下面检查：\n\n1. 设置 maxFileSizeMb。 \n2. 重启。\n\n```bash\ndocker compose up -d\n```\n',
+    ),
+  ).toBe(true);
+  expect(sameDraftWords(draft, draft.replace('重启', '重启服务'))).toBe(false);
+  expect(sameDraftWords(draft, draft.replace('2. 重启。\n', ''))).toBe(false);
+});
+
 test('a level saved as record-only, which is no longer offered, is read as the trial: what is prepared waits for a person', async ({
   app,
   testApp,
@@ -2614,7 +2638,30 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   await app.container.resolve(supportAgentsToken).drain(later(1));
 
   const [sent] = await repliesOf(agent, ticketId);
-  expect(sent).toMatchObject({ actorType: 'agent', viaAgent: true });
+  expect(sent).toMatchObject({
+    actorType: 'agent',
+    viaAgent: true,
+    agentCapability: 'reply',
+    agentEdited: false,
+    // No name is set: the page says it in its own word.
+    agentName: null,
+  });
+  // Named in Agent settings, the reply goes under that name.
+  const named = await send(lead, 'GET', '/supportSettings/agent');
+  expect(
+    (
+      await send(lead, 'PUT', '/supportSettings/agent', {
+        version: named.body.data.version,
+        values: {
+          ...named.body.data.values,
+          customerAgentName: '  NocoBase 技术支持 ',
+        },
+      })
+    ).body.data.values.customerAgentName,
+  ).toBe('NocoBase 技术支持');
+  expect((await repliesOf(agent, ticketId))[0].agentName).toBe(
+    'NocoBase 技术支持',
+  );
   // Email and chat show no badge, so the words say it.
   expect(sent.content).toMatch(/^请点击忘记密码。\n\n——\n这条回复由 AI/u);
   const { customerReply } = await insightsOf(agent, ticketId);

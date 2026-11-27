@@ -1443,6 +1443,96 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
+  it('says between the name and the time that the customer agent sent a reply, or that a colleague used its draft, as written or edited', async () => {
+    const base = {
+      ...entries.data[0],
+      type: 'reply',
+      action: null,
+      changes: null,
+      customerVisible: true,
+      viaAgent: true,
+      agentCapability: 'reply',
+      trigger: 'customerMessage',
+      agentEdited: false,
+      agentName: null,
+    };
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          ...base,
+          id: 'e-auto',
+          actorType: 'agent',
+          actorId: null,
+          actor: null,
+          content: 'Sent by itself',
+          agentRunId: 'run-auto',
+          agentName: 'NocoBase Support',
+        },
+        {
+          ...base,
+          id: 'e-used',
+          content: 'Sent as drafted',
+          agentRunId: 'run-used',
+        },
+        {
+          ...base,
+          id: 'e-edited',
+          content: 'Sent edited',
+          agentRunId: 'run-edited',
+          agentEdited: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const articleOf = async (text: string) =>
+      (await screen.findByText(text)).closest('article')!;
+    const link = (article: HTMLElement, name: string) =>
+      within(article).getByRole('link', {
+        name: `${enUS.agentSource.view}: ${name}`,
+      });
+    const header = (article: HTMLElement) =>
+      article.querySelector('header')!.textContent ?? '';
+    // Sent by itself: under the name Agent settings give it, its mark for an avatar, "Automatic reply" opening its
+    // process, between the name and the time.
+    const auto = await articleOf('Sent by itself');
+    expect(header(auto)).toMatch(
+      new RegExp(`^NocoBase Support${enUS.tickets.activity.autoReply}\\d`, 'u'),
+    );
+    expect(auto.parentElement!.querySelector('.lucide-bot')).not.toBeNull();
+    expect(
+      link(auto, enUS.tickets.activity.autoReply).getAttribute('href'),
+    ).toContain('agent-runs/run-auto');
+    // What started it is not said beside it any more, nor the old marks.
+    for (const words of [
+      enUS.agentSource.customerMessage,
+      enUS.tickets.activity.sentByAgent,
+      enUS.tickets.activity.draftedByAgent,
+    ])
+      expect(within(auto).queryByText(words)).toBeNull();
+    // Sent by a colleague from its draft: theirs, saying they used it, or edited it first.
+    const used = await articleOf('Sent as drafted');
+    expect(used.parentElement!.querySelector('.lucide-bot')).toBeNull();
+    expect(header(used)).toContain(
+      enUS.tickets.activity.autoReplyUsed.replace(
+        '{{reply}}',
+        enUS.tickets.activity.autoReplyInSentence,
+      ),
+    );
+    expect(
+      link(used, enUS.tickets.activity.autoReplyInSentence).getAttribute(
+        'href',
+      ),
+    ).toContain('agent-runs/run-used');
+    expect(header(await articleOf('Sent edited'))).toContain(
+      enUS.tickets.activity.autoReplyEdited.replace(
+        '{{reply}}',
+        enUS.tickets.activity.autoReplyInSentence,
+      ),
+    );
+  });
+
   it('tells the colleague in passing when a message they asked to have translated needed none, and leaves nothing under it', async () => {
     let asked = false;
     translationsAnswer = () => ({

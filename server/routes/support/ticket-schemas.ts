@@ -611,6 +611,14 @@ export const Entry = z
       description:
         'What the agent run behind it was doing (`triage`, `investigation`, …): names the agent’s own entries.',
     }),
+    agentEdited: z.boolean().meta({
+      description:
+        'For a reply a colleague sent from the customer agent’s draft, whether they changed its words first.',
+    }),
+    agentName: z.string().nullable().meta({
+      description:
+        'For a reply the customer agent sent by itself, the name Agent settings give it; null when none is set, or for any other entry.',
+    }),
     trigger: z.string().nullable(),
     authorizedBy: Named.nullable(),
     viaAgent: z.boolean().meta({

@@ -284,6 +284,10 @@ export interface Entry {
   readonly viaAgent?: boolean;
   /** What that run was doing (`triage`, `investigation`, …), which names the agent's own entries. */
   readonly agentCapability?: string | null;
+  /** A reply a colleague sent from the customer agent's draft, its words changed first. */
+  readonly agentEdited?: boolean;
+  /** For a reply the customer agent sent by itself, the name Agent settings give it; null when none is set. */
+  readonly agentName?: string | null;
   /** The queued agent run behind it: what triage proposed, the draft it was sent from, or the reply an agent sent. */
   readonly agentRunId?: string | null;
   /** The ticket assistant's answer that wrote it, on someone's question: its process opens from here. */

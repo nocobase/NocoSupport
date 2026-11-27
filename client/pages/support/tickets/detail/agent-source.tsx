@@ -105,6 +105,58 @@ export function ProcessTime({
 }
 
 /**
+ * On a reply the customer agent prepared, between the name and the time: "Automatic reply" when it sent it itself, or
+ * what the colleague did with its draft, "used auto reply" or "edited auto reply". The words "auto reply"
+ * open its run's process in the drawer; without a run they are words alone.
+ */
+export function AutoReplyMark({
+  runId,
+  used,
+}: {
+  readonly runId: string | null | undefined;
+  /** How a colleague sent its draft: as written or edited; absent when the agent sent it itself. */
+  readonly used?: 'asDrafted' | 'edited';
+}): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  // Within the sentence of what the colleague did, as the sentence says it ("used auto reply").
+  const name = t(
+    used
+      ? 'tickets.activity.autoReplyInSentence'
+      : 'tickets.activity.autoReply',
+  );
+  const link = runId ? (
+    <Link
+      data-agent-source=''
+      // The dotted line the timeline draws under words that open more, as the time of an agent's note has.
+      className='underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary'
+      to={{ pathname: agentProcessPath({ runId }), search: location.search }}
+      aria-label={`${t('agentSource.view')}: ${name}`}
+    >
+      {name}
+    </Link>
+  ) : (
+    <span>{name}</span>
+  );
+  if (!used)
+    return <span className='text-xs text-muted-foreground'>{link}</span>;
+  // The sentence with a marker where the words that open the process go, so each language puts them where it says them.
+  const [before, after] = t(
+    used === 'edited'
+      ? 'tickets.activity.autoReplyEdited'
+      : 'tickets.activity.autoReplyUsed',
+    { reply: '\u0000' },
+  ).split('\u0000');
+  return (
+    <span className='text-xs text-muted-foreground'>
+      {before}
+      {link}
+      {after}
+    </span>
+  );
+}
+
+/**
  * Under an agent's output in the Agent card: whether newer timeline entries came after what it read, and what started
  * it with its process a click away.
  */

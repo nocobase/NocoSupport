@@ -1325,6 +1325,10 @@ const zhCN: AppResource = {
     customerFacing: '面向客户',
     customerAgentHint:
       '直接回复客户，或说明为什么该由客服接手。试运行时，回复内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有帮助中心或外部文档依据、且还没有客服回复过的工单。',
+    customerAgentName: '发送人名称',
+    customerAgentNameHint:
+      '直接发送的回复在工单时间线上用这个名称，就像客服的回复用客服的名字。不填时显示“Agent”。',
+    customerAgentNamePlaceholder: 'Agent',
     customerLevels: {
       off: '关闭',
       suggest: '试运行',
@@ -3794,7 +3798,11 @@ const zhCN: AppResource = {
       system: '系统',
       agent: 'Agent',
       // Named as Agent settings, the runs list and a run's process name the capability.
-      agents: { triage: '工单分诊', investigation: '调查工单' },
+      agents: {
+        triage: '工单分诊',
+        investigation: '调查工单',
+        reply: '自动回复',
+      },
       customer: '客户',
       someone: '有人',
     },
@@ -3835,6 +3843,10 @@ const zhCN: AppResource = {
       customerActor: '{{name}}（客户）',
       customerResolved: '{{actor}} 确认问题已解决',
       viaAgent: '（采纳了 Agent 的建议）',
+      autoReply: '自动回复',
+      autoReplyInSentence: '自动回复',
+      autoReplyUsed: '采用{{reply}}',
+      autoReplyEdited: '已编辑{{reply}}',
       draftedByAgent: 'Agent 起草',
       sentByAgent: 'AI 直接发送',
       assignedByRule: '按分配规则“{{rule}}”将负责人设为 {{to}}',

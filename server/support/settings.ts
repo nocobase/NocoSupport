@@ -86,6 +86,11 @@ export const AgentSettings = z.strictObject({
       z.enum(['off', 'suggest', 'auto']),
     )
     .default('off'),
+  /**
+   * The name a reply the customer agent sent by itself goes under on the ticket's timeline, as a colleague's goes under
+   * theirs; empty, the page's own word for it.
+   */
+  customerAgentName: z.string().trim().max(40).default(''),
   /** Whether the open tickets are read now and then for one problem reported by several customers, for owners to link. */
   grouping: z.enum(['suggest', 'off']).default('suggest'),
   /** Whether each week's tickets are summed up for the team, and owners told when a company's tickets jump. */
@@ -227,6 +232,7 @@ export const SETTINGS = {
       model: null,
       triage: 'auto',
       customerAgent: 'off',
+      customerAgentName: '',
       grouping: 'suggest',
       insights: 'on',
       nextStep: 'on',
