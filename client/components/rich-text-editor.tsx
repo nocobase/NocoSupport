@@ -207,8 +207,10 @@ interface MentionListState {
 
 // Compact prose matching `MarkdownView`, applied to the ProseMirror content through descendant selectors.
 const CONTENT_CLASS = cn(
-  'min-h-16 px-3 py-2 text-sm leading-6 wrap-anywhere outline-none',
-  '[&_p:not(:first-child)]:mt-2 [&_:is(h1,h2,h3):not(:first-child)]:mt-3 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold',
+  // 16px below md, as the inputs are (`text-base md:text-sm`): a phone's browser zooms the page into a field whose text
+  // is smaller as it takes focus.
+  'min-h-16 px-3 py-2 text-base leading-6 wrap-anywhere outline-none md:text-sm',
+  '[&_p:not(:first-child)]:mt-2 [&_:is(h1,h2,h3):not(:first-child)]:mt-3 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-base md:[&_h3]:text-sm [&_h3]:font-semibold',
   // Lists as `MarkdownView` draws them: bullets and numbers in the primary colour, numbers aligned.
   '[&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_ul_ul]:list-[circle] [&_:is(ul,ol):not(:first-child)]:mt-2 [&_li]:pl-1',
   '[&_ul]:marker:text-primary [&_ol]:marker:font-medium [&_ol]:marker:text-primary [&_ol]:marker:tabular-nums',
