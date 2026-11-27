@@ -1764,6 +1764,7 @@ const content: DemoContent = {
           { source: 'codeAndReleases', status: 'checked', count: 4 },
         ],
         model: 'deepseek/deepseek-flash',
+        skillVersion: 'v3',
       },
     },
     {
@@ -3437,6 +3438,52 @@ const content: DemoContent = {
           skillVersion: 'v6',
         },
       ],
+      // What a real run of the shipped investigation skill wrote on this ticket (deepseek-flash, 2026-11-26, skill
+      // v24), placed right after its triage, before any colleague answered. The run was made once the story stood
+      // whole, so it also found the two tickets of other companies reporting the same problem and the task that
+      // follows it; those came in after this one, so the lines naming them are left out, and the same-problem look
+      // counts none. What it found in the runbook, on GitHub and in the code stands as the run wrote it.
+      investigation: {
+        at: 0.006,
+        avoid: [
+          '不要向客户承诺具体的修复时间或补丁发布日期。',
+          '不要把重复发信归因于客户的定时任务配置有误。',
+          '不要把内部研发任务编号或事故手册内容直接发给客户。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要停掉升级后重复发送的逾期提醒邮件，并知道修复进展。这是事故手册已收录的定时任务重复触发问题 “事故手册：Core 升级后定时任务重复触发”。',
+          '',
+          '### 已做',
+          '客户还没有尝试任何处理。团队这边也还没有动作，尚未回复客户。',
+          '',
+          '### 相关信息',
+          '- “事故手册：Core 升级后定时任务重复触发” 内部事故手册，覆盖本问题的现象判断、临时办法和对外口径。',
+          '- [nocobase/nocobase#6155 Duplicate Execution of Workflow Task Nodes Under High Load](https://github.com/nocobase/nocobase/issues/6155) 已关闭，讲的是 v1 版本高负载下工作流任务节点重复执行，属另一个大版本；GitHub 侧读取的是默认分支，客户未提供版本。',
+          '- **代码推断**：计划未指定时跟随 `jobs.default` 执行后端，cron 未给时区时按 UTC 计算 [config/scheduler.ts](https://github.com/nocobase/nocobase/blob/c12d9908658dc3c855e4c9b3f35ab6c24340e961/packages/templates/app-template-default/server/config/scheduler.ts)、[schedule/types.ts](https://github.com/nocobase/nocobase/blob/c12d9908658dc3c855e4c9b3f35ab6c24340e961/packages/libs/jobs/src/schedule/types.ts)、[config/scheduler.ts](https://github.com/nocobase/nocobase/blob/c12d9908658dc3c855e4c9b3f35ab6c24340e961/packages/templates/app-template-examples/server/config/scheduler.ts)，需按客户实际部署核对执行后端与实例情况。',
+          '',
+          '### 建议下一步',
+          '1. 按事故手册先核实：请客户提供任务管理页的触发记录截图，确认是单实例部署、升级后才出现。',
+          '2. 按手册给客户临时办法：让开发者在任务执行时先检查，同一计划时间已处理过的跳过；同时协助清理重复数据、说明重复邮件的原因。',
+          '3. 按手册对外口径回复进展，补丁发布后通知客户升级并确认不再重复。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 5 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 6 },
+          { source: 'codeAndReleases', status: 'checked', count: 8 },
+        ],
+        model: 'deepseek/deepseek-flash',
+        skillVersion: 'v24',
+      },
     },
     // A question the knowledge base cannot answer.
     {

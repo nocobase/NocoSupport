@@ -1113,7 +1113,6 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(investigation).toMatchObject({
     state: 'ready',
     trigger: 'ticketCreated',
-    summary: looked.summary,
     avoid: looked.avoid,
     // Written after the story's own steps, so nothing said on the ticket leaves it out of date.
     stale: false,
@@ -1125,7 +1124,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const lookedNote = triagedEntries.find(
     (entry: Body) => entry.type === 'note',
   );
+  // The card reads its conclusion from that note.
   expect(lookedNote).toMatchObject({
+    id: investigation.noteEntryId,
     content: looked.note,
     customerVisible: false,
   });
@@ -1140,7 +1141,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ).toMatchObject({
     capability: 'investigation',
     legacy: false,
-    instruction: { skill: 'ticket-investigation', skillVersion: 'v3' },
+    instruction: {
+      skill: 'ticket-investigation',
+      skillVersion: looked.skillVersion,
+    },
     steps: [
       {
         tool: 'read_ticket',
@@ -1148,6 +1152,44 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
         refs: [{ type: 'ticket', id: triagedRow.id }],
       },
     ],
+  });
+  // The scheduled reminder sent twice was looked into as it came in as well, by a run of the current skill, which
+  // heads its note with its conclusion; nothing said on the ticket after it leaves it out of date.
+  const twiceLooked = reminderTwice.investigation!;
+  const twiceInsights = (
+    await send(demoLead, 'GET', `/tickets/${twiceTicket.id}/agentInsights`)
+  ).body.data.investigation;
+  expect(twiceInsights).toMatchObject({
+    state: 'ready',
+    trigger: 'ticketCreated',
+    avoid: twiceLooked.avoid,
+    stale: false,
+    failure: null,
+  });
+  expect(
+    twiceInsights.sources.map((check: Body) => [check.source, check.status]),
+  ).toEqual(twiceLooked.sources.map((check) => [check.source, check.status]));
+  const twiceNote = (
+    await send(demoLead, 'GET', `/tickets/${twiceTicket.id}/entries`)
+  ).body.data.find(
+    (entry: Body) => entry.actorType === 'agent' && entry.type === 'note',
+  );
+  expect(twiceNote).toMatchObject({
+    id: twiceInsights.noteEntryId,
+    content: twiceLooked.note,
+    customerVisible: false,
+  });
+  expect(
+    (
+      await send(
+        demoLead,
+        'GET',
+        `/tickets/${twiceTicket.id}/agentRuns/${twiceInsights.runId}`,
+      )
+    ).body.data.instruction,
+  ).toMatchObject({
+    skill: 'ticket-investigation',
+    skillVersion: twiceLooked.skillVersion,
   });
   // One fault three companies reported was found when the last of them came in: the three stand in one group, and
   // each shows the other two with the tasks they are linked to.

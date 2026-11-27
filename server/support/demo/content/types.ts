@@ -244,8 +244,11 @@ export interface DemoTriage {
 export interface DemoInvestigation {
   /** Hours after the ticket was created. */
   readonly at: number;
-  /** One or two sentences, shown on the ticket as where it stands. */
-  readonly summary: string;
+  /**
+   * One or two sentences, shown on the ticket as where it stands, as a run of an earlier skill gave them. A run of the
+   * current skill gives none: its note's first section is its conclusion.
+   */
+  readonly summary?: string;
   /** What the team should not do on this ticket, given what was found. */
   readonly avoid: readonly string[];
   /** The internal note, in Markdown under the four headings an investigation writes. */
@@ -257,6 +260,8 @@ export interface DemoInvestigation {
   readonly sources: readonly SourceCheck[];
   /** The model it ran on, as service/model. */
   readonly model: string;
+  /** The version of the investigation skill the run followed, as its run records it. */
+  readonly skillVersion: string;
 }
 
 /** The demo's support mailbox: it has no real account behind it, so it never checks for mail and sends nothing. */

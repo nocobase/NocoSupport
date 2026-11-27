@@ -1953,9 +1953,6 @@ async function recordTriage(
     .execute();
 }
 
-/** The version of the investigation skill the story's investigation followed when it was recorded from a real run. */
-const INVESTIGATION_SKILL_VERSION = 'v3';
-
 /**
  * A look into a demo ticket as it came in, as a finished run: what a real run writes when it ends, the internal note
  * as the agent's own entry on the timeline with the run behind it, and the run's result holding the summary, what to
@@ -1991,7 +1988,7 @@ async function recordInvestigation(
   const trace: AgentTrace = {
     instruction: {
       skill: 'ticket-investigation',
-      skillVersion: INVESTIGATION_SKILL_VERSION,
+      skillVersion: investigation.skillVersion,
       settingVersion: setting.version,
       backgroundIncluded: Boolean(setting.values.background),
     },
@@ -2009,7 +2006,7 @@ async function recordInvestigation(
       authorizedById: setting.updatedById,
       modelService: investigation.model.slice(0, slash),
       model: investigation.model.slice(slash + 1),
-      skillVersion: INVESTIGATION_SKILL_VERSION,
+      skillVersion: investigation.skillVersion,
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',
@@ -2033,7 +2030,8 @@ async function recordInvestigation(
     .updateTable('supportAgentRuns')
     .set({
       result: JSON.stringify({
-        summary: investigation.summary,
+        // A run of an earlier skill gave its conclusion apart; a current one heads its note with it.
+        ...(investigation.summary ? { summary: investigation.summary } : {}),
         avoid: investigation.avoid,
         note: investigation.note,
         citations: [],
