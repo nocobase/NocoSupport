@@ -122,17 +122,27 @@ function Tooltip({
 
 function TooltipTrigger({
   onClick,
+  onPointerUp,
   ...props
 }: TooltipPrimitive.Trigger.Props): ReactElement {
   const tap = useContext(TapContext);
-  const click = useMemo(
-    () => (event: Parameters<NonNullable<typeof onClick>>[0]) => {
-      onClick?.(event);
-      tap?.(event);
-    },
-    [onClick, tap],
+  const handlers = useMemo(
+    () => ({
+      // A finger lifted opens it at once. A touch screen's click is not to be counted on here: iOS sends none for an
+      // element it does not take to be clickable, nor when something changed under the finger first.
+      onPointerUp: (event: Parameters<NonNullable<typeof onPointerUp>>[0]) => {
+        onPointerUp?.(event);
+        if (event.pointerType === 'touch') tap?.(event);
+      },
+      // A mouse's click, or a touch screen's that came after all, which finds it already open.
+      onClick: (event: Parameters<NonNullable<typeof onClick>>[0]) => {
+        onClick?.(event);
+        tap?.(event);
+      },
+    }),
+    [onClick, onPointerUp, tap],
   );
-  return <TooltipTriggerPrimitive {...props} onClick={click} />;
+  return <TooltipTriggerPrimitive {...props} {...handlers} />;
 }
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

@@ -129,6 +129,26 @@ describe('the application tooltip', () => {
     await waitFor(() => expect(shown()).toBeNull());
   });
 
+  it('opens on a lifted finger even when no click follows, as iOS may send none', async () => {
+    render(
+      <Tooltip>
+        <TooltipTrigger render={<span role='img' aria-label='Email' />}>
+          ✉
+        </TooltipTrigger>
+        <TooltipContent>Channel: Email</TooltipContent>
+      </Tooltip>,
+    );
+    const swallow = (event: Event): void => event.stopPropagation();
+    window.addEventListener('click', swallow, true);
+    try {
+      const user = userEvent.setup();
+      await user.pointer({ keys: '[TouchA]', target: screen.getByRole('img') });
+      await waitFor(() => expect(shown()).toBe('Channel: Email'));
+    } finally {
+      window.removeEventListener('click', swallow, true);
+    }
+  });
+
   it('leaves a press on a button or in a link to them', async () => {
     let pressed = 0;
     render(

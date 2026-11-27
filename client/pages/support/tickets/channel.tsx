@@ -316,7 +316,13 @@ export function TicketChannel({
             // Where a ticket came from is said quietly, on its row and at its top alike: the channel's mark alone, no fill,
             // so it is not taken for the company's logo beside it nor weighs as the SLA's badge does. The place in it is
             // said under the pointer; the properties card writes it out.
-            className='inline-flex shrink-0 items-center text-muted-foreground'
+            className={cn(
+              'inline-flex shrink-0 items-center text-muted-foreground',
+              // Out of a link the mark is pressed for its words: a few pixels round it count as it, as a finger
+              // covers more than the mark. In a link, the link takes the press.
+              !inLink &&
+                "relative after:absolute after:-inset-2 after:content-['']",
+            )}
             role='img'
             aria-label={name}
             tabIndex={inLink ? undefined : 0}
