@@ -1498,7 +1498,8 @@ describe('ticket page', () => {
     // process, between the name and the time.
     const auto = await articleOf('Sent by itself');
     expect(header(auto)).toMatch(
-      new RegExp(`^NocoBase Support${enUS.tickets.activity.autoReply}\\d`, 'u'),
+      // Then the time, in whatever words its age gives it (a clock time, Yesterday, Last month).
+      new RegExp(`^NocoBase Support${enUS.tickets.activity.autoReply}\\S`, 'u'),
     );
     expect(auto.parentElement!.querySelector('.lucide-bot')).not.toBeNull();
     expect(
