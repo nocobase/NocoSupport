@@ -1069,7 +1069,7 @@ const zhCN: AppResource = {
     maybeSameRefused:
       '这两张工单各自所在的组里，有别的工单曾被人工从另一组移出，两组没有并在一起。',
     draftUse: '编辑',
-    draftSend: '直接发送',
+    draftSend: '采用并发送',
     draftFailed: '草稿没有生成出来，可以再试一次。',
     draftStale: '客户又发了新消息，这份草稿已经过时。',
     draftNoSource: '知识库里没有依据，请核对后再发送。',
@@ -1273,7 +1273,8 @@ const zhCN: AppResource = {
       invalid: '条数请填 {{min}} 到 {{max}}，比例请填 70 到 100 的整数。',
       notMet: '数据还没达标，不能开启直接发送。',
     },
-    decided: '接受 {{accepted}}，改后采用 {{edited}}，驳回 {{rejected}}',
+    // A drafted reply's figures: used as written, used after editing, rejected.
+    decided: '采用 {{accepted}}，修改后采用 {{edited}}，驳回 {{rejected}}',
     actions: {
       addTag: '加标签',
       setPriority: '设优先级',
@@ -1842,8 +1843,8 @@ const zhCN: AppResource = {
     confirmedApart: '{{name}} 确认 {{ticket}} 不是同类 · {{time}}',
     // Under a reply it drafted or sent, what a person made of it: who and when.
     replyOutcome: {
-      accepted: '{{name}} 直接发送 · {{time}}',
-      edited: '{{name}} 编辑后发送 · {{time}}',
+      accepted: '{{name}} 采用 · {{time}}',
+      edited: '{{name}} 修改后采用 · {{time}}',
       rejected: '{{name}} 驳回 · {{time}}',
       flagged: '{{name}} 标为有误 · {{time}}',
       handedOver: '之后转人工 · {{time}}',

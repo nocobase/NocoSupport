@@ -1119,7 +1119,7 @@ const enUS = {
     maybeSameRefused:
       'These tickets stand in two groups, and a person took another ticket of one out of the other, so the groups were not made one.',
     draftUse: 'Edit',
-    draftSend: 'Send as is',
+    draftSend: 'Use and send',
     draftFailed: 'The draft could not be written. You can try again.',
     draftStale: 'The customer has written since, so this draft is out of date.',
     draftNoSource:
@@ -1348,7 +1348,9 @@ const enUS = {
         'Enter {{min}} to {{max}} replies and a whole percentage from 70 to 100.',
       notMet: 'The figures are not there yet, so it cannot send directly.',
     },
-    decided: '{{accepted}} accepted, {{edited}} edited, {{rejected}} rejected',
+    // A drafted reply's figures: used as written, used after editing, rejected.
+    decided:
+      '{{accepted}} used, {{edited}} used after editing, {{rejected}} rejected',
     actions: {
       addTag: 'Add tag',
       setPriority: 'Set priority',
@@ -1933,8 +1935,8 @@ const enUS = {
     confirmedApart: '{{name}} confirmed {{ticket}} not the same · {{time}}',
     // Under a reply it drafted or sent, what a person made of it: who and when.
     replyOutcome: {
-      accepted: '{{name}} sent it · {{time}}',
-      edited: '{{name}} edited and sent it · {{time}}',
+      accepted: '{{name}} used it · {{time}}',
+      edited: '{{name}} used it after editing · {{time}}',
       rejected: '{{name}} rejected it · {{time}}',
       flagged: '{{name}} marked it wrong · {{time}}',
       handedOver: 'Handed over to a person after it · {{time}}',
