@@ -1063,6 +1063,10 @@ export function agentRunRoutes(
           description:
             'Only the looks for the same problem that neither put a ticket in a group nor were not sure of one.',
         }),
+        mode: z.enum(['suggest', 'auto']).optional().meta({
+          description:
+            'Only the automatic replies of one mode: `suggest` a trial, its reply waiting for a person to send it, `auto` sent directly (held as a draft where it could not be).',
+        }),
       }),
     ),
     async (c) => {
@@ -1075,6 +1079,7 @@ export function agentRunRoutes(
         grouped,
         doubted,
         nothing,
+        mode,
       } = c.req.valid('query');
       // What a run set by itself that a person took back: its suggestions, of those actions, a person rejected.
       const takenBack = () =>
@@ -1092,6 +1097,25 @@ export function agentRunRoutes(
               .select(['runId'])
               .execute()
           ).map((row) => str(row.runId)),
+        );
+      // The automatic replies of one mode, which only their results say; a trial from before it was named `suggest`
+      // was `test`.
+      const repliesIn = async (wanted: 'suggest' | 'auto') =>
+        new Set(
+          (
+            await root()
+              .query.selectFrom('supportAgentRuns')
+              .where('capability', '=', 'reply')
+              .select(['id', 'result'])
+              .execute()
+          )
+            .filter((row) => {
+              const ran = parseJson<{ mode?: unknown }>(row.result)?.mode;
+              return wanted === 'auto'
+                ? ran === 'auto'
+                : ran === 'suggest' || ran === 'test';
+            })
+            .map((row) => str(row.id)),
         );
       const listed = async (): Promise<{
         total: number;
@@ -1111,6 +1135,7 @@ export function agentRunRoutes(
           changed === 'true' ? corrected : null,
           grouped ? await runsWith('linkTask') : null,
           doubted ? await runsWith('maybeSame') : null,
+          mode ? await repliesIn(mode) : null,
         ].filter((one): one is Set<string> => one !== null);
         // Every set asked for: a run is listed that is in all of them.
         const [first] = wanted;

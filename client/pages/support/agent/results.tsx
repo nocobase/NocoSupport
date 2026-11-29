@@ -84,6 +84,11 @@ const skillOf = (
 ): string | undefined =>
   skillsOf(capability).find((one) => one === search.get('skill'));
 
+/** The automatic reply's modes its runs are narrowed by, the address's `mode`: a trial, or sent directly. */
+const MODES = ['suggest', 'auto'] as const;
+const modeOf = (search: URLSearchParams): (typeof MODES)[number] | undefined =>
+  MODES.find((one) => one === search.get('mode'));
+
 const groupingOf = (search: URLSearchParams): RunGrouping | undefined =>
   GROUPINGS.find((one) => one === search.get('group'));
 
@@ -135,6 +140,21 @@ function useRunFilters(capability: ResultCapability): {
             },
           ]
         : []),
+      // Whether a reply was a trial or sent directly, as its column says.
+      ...(capability === 'customerAgent'
+        ? [
+            {
+              key: 'mode',
+              label: t('agentRuns.mode'),
+              options: MODES.map((one) => ({
+                value: one,
+                label: t(`agentSettings.customerLevels.${one}`),
+              })),
+              value: modeOf(search) ?? null,
+              onChange: (value: string | null) => set('mode', value),
+            },
+          ]
+        : []),
       ...(capability === 'similar'
         ? [
             {
@@ -174,6 +194,7 @@ function useRunFilters(capability: ResultCapability): {
           then.delete('result');
           then.delete('group');
           then.delete('skill');
+          then.delete('mode');
           return then;
         },
         { replace: true },
@@ -221,10 +242,11 @@ function CapabilityRuns({
   const result = CHANGEABLE.has(capability) ? resultOf(search) : undefined;
   const grouping = capability === 'similar' ? groupingOf(search) : undefined;
   const skill = skillOf(capability, search);
+  const mode = capability === 'customerAgent' ? modeOf(search) : undefined;
   return (
     <AgentRunsTable
       // Another list, from its first page.
-      key={`${status ?? ''}:${result ?? ''}:${grouping ?? ''}:${skill ?? ''}`}
+      key={`${status ?? ''}:${result ?? ''}:${grouping ?? ''}:${skill ?? ''}:${mode ?? ''}`}
       // The kinds of run that follow the chosen skill, or all of the page's.
       capabilities={RESULT_RUNS[capability].filter(
         (kind) => !skill || (RUN_SKILL[kind] ?? kind) === skill,
@@ -236,8 +258,9 @@ function CapabilityRuns({
       grouped={grouping === 'grouped'}
       doubted={grouping === 'doubted'}
       nothing={grouping === 'nothing'}
+      mode={mode}
       empty={
-        status || result || grouping || skill
+        status || result || grouping || skill || mode
           ? t('agentResults.empty.filtered')
           : undefined
       }

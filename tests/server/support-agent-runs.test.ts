@@ -2293,6 +2293,17 @@ test('when a customer writes, a reply is prepared from what any customer may rea
     decidedBy: { id: agent.user.id },
     decidedAt: expect.any(String),
   });
+  // A trial: listed among the trials, not among those sent directly.
+  const ofMode = async (mode: string) =>
+    (
+      await send(
+        lead,
+        'GET',
+        `/supportAgentRuns?capability=reply&mode=${mode}&pageSize=100`,
+      )
+    ).body.data.map((row: Body) => row.id);
+  expect(await ofMode('suggest')).toContain(customerReply.runId);
+  expect(await ofMode('auto')).not.toContain(customerReply.runId);
   // On the timeline it is the colleague's, the customer agent's draft sent as it was written.
   const [sentReply] = await repliesOf(agent, ticketId);
   expect(sentReply).toMatchObject({

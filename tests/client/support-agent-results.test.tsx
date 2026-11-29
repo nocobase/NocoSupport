@@ -202,7 +202,9 @@ function resultsApi() {
           (query.doubted !== 'true' || one.doubts.length) &&
           (query.nothing !== 'true' ||
             (!one.result.groups.length && !one.doubts.length)) &&
-          (!query.status || one.status === query.status),
+          (!query.status || one.status === query.status) &&
+          (!query.mode ||
+            (one.result as { mode?: string }).mode === query.mode),
       );
       return { data: shown, meta: { total: shown.length } };
     }
@@ -608,6 +610,19 @@ it('says under each reply the automatic reply drafted or sent what a person made
     enUS.agentSettings.customerLevels.suggest,
   );
   expect(mode('Flagged reply')).toBe(enUS.agentSettings.customerLevels.auto);
+});
+
+it('narrows the automatic reply’s runs to a trial or those sent directly, kept in the address', async () => {
+  const api = resultsApi();
+  render(api, '/agent-settings/results/customerAgent?mode=auto');
+  await screen.findByText(/Flagged reply/u);
+  expect(screen.queryByText(/Rejected draft/u)).toBeNull();
+  expect(asked(api, 'supportAgentRuns', { mode: 'auto' })).toBe(true);
+  expect(
+    screen.getByRole('button', {
+      name: enUS.listToolbar.removeFilter.replace('{{name}}', runs.mode),
+    }),
+  ).toBeTruthy();
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {

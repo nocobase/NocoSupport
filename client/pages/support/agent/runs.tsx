@@ -607,6 +607,7 @@ export function AgentRunsTable({
   grouped = false,
   doubted = false,
   nothing = false,
+  mode,
   empty,
 }: {
   readonly capabilities: readonly string[];
@@ -618,6 +619,8 @@ export function AgentRunsTable({
   readonly doubted?: boolean;
   /** Only the looks that found nothing: neither of the two. */
   readonly nothing?: boolean;
+  /** Only the automatic replies of one mode: a trial, or sent directly. */
+  readonly mode?: 'suggest' | 'auto';
   /** What an empty list says, where it is not the runs page's own words. */
   readonly empty?: string;
 }): ReactElement {
@@ -628,7 +631,7 @@ export function AgentRunsTable({
   const request = useListData<{ data: AgentRun[]; meta: { total: number } }>(
     `supportAgentRuns?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}${
       capabilities.length ? `&capability=${capabilities.join(',')}` : ''
-    }${status ? `&status=${status}` : ''}${changed === undefined ? '' : `&changed=${String(changed)}`}${grouped ? '&grouped=true' : ''}${doubted ? '&doubted=true' : ''}${nothing ? '&nothing=true' : ''}`,
+    }${status ? `&status=${status}` : ''}${changed === undefined ? '' : `&changed=${String(changed)}`}${grouped ? '&grouped=true' : ''}${doubted ? '&doubted=true' : ''}${nothing ? '&nothing=true' : ''}${mode ? `&mode=${mode}` : ''}`,
   );
   // Every column but the ticket's keeps to its content (`w-px`), so the room a wide table has over goes to the
   // title, which is what is cut short, and not between the columns.
