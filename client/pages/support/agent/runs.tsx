@@ -473,12 +473,8 @@ function Outcome({
         {outcome && reply ? (
           <p
             data-run-reply={outcome}
-            className={cn(
-              'text-xs whitespace-normal',
-              outcome === 'accepted'
-                ? 'text-muted-foreground'
-                : 'text-foreground',
-            )}
+            // One colour whatever a person did: set apart from the reply's grey words above it as theirs.
+            className='text-xs whitespace-normal text-foreground'
           >
             {t(`agentRuns.replyOutcome.${outcome}`, {
               name: reply.decidedBy?.name ?? '—',
