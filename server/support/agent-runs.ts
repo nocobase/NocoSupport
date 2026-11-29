@@ -822,23 +822,6 @@ export async function customerTrustOf(
 export const HELD_REASONS = ['trust', 'personReplied', 'notGrounded'] as const;
 export type HeldReason = (typeof HELD_REASONS)[number];
 
-const AGENT_REPLY_NOTE = {
-  'zh-CN': '——\n这条回复由 AI 根据帮助中心生成。如需人工处理，请回复“转人工”。',
-  'en-US':
-    '—\nThis reply was written by AI from our help center. Reply “human” to reach a person.',
-} as const;
-
-/**
- * A reply the agent sends says so in its own words, since email and chat show no badge. In the reply's language, which
- * the skill writes in the customer's.
- */
-export function markedAsAgents(text: string): string {
-  const note = /[\u3400-\u9fff]/u.test(text)
-    ? AGENT_REPLY_NOTE['zh-CN']
-    : AGENT_REPLY_NOTE['en-US'];
-  return `${text.trim()}\n\n${note}`;
-}
-
 /**
  * The triggers of a draft nobody asked for: a task done for the ticket, an approval on it decided, or the customer
  * writing on a ticket a person has taken up. None of them queues a draft any more (a draft is asked for by a person),

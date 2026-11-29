@@ -2686,8 +2686,8 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   expect((await repliesOf(agent, ticketId))[0].agentName).toBe(
     'NocoBase 技术支持',
   );
-  // Email and chat show no badge, so the words say it.
-  expect(sent.content).toMatch(/^请点击忘记密码。\n\n——\n这条回复由 AI/u);
+  // Its words alone: no note that the agent wrote them is added.
+  expect(sent.content).toBe('请点击忘记密码。');
   const { customerReply } = await insightsOf(agent, ticketId);
   expect(customerReply).toMatchObject({
     sent: true,

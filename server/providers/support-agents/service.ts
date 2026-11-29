@@ -13,7 +13,6 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
   customerTrustOf,
   leaveUnfoundGroup,
-  markedAsAgents,
   queueInsight,
   queueReviews,
   saidOf,
@@ -1864,7 +1863,9 @@ export class SupportAgentService {
         type: 'reply',
         actorType: 'agent',
         actorId: null,
-        content: markedAsAgents(result.text),
+        // Its words alone, with no note that the agent wrote them: decided for now (2026-11-29). The portal and the
+        // staff timeline say so; email and chat do not.
+        content: result.text.trim(),
         agentRunId: run.id,
       },
       this.mail(),
