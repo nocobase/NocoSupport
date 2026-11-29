@@ -12,6 +12,7 @@ import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
 import { AgentWordsTranslation } from './agent-words-translation.js';
+import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import { type Citation, Citations } from './citations.js';
 import {
   basisOutOfDate,
@@ -169,6 +170,9 @@ export function AgentDraft({
   }, [working, reload, run.data]);
 
   const enabled = insights.data?.data.enabled;
+  // The draft translated, asked for from the translate icon on its title's line, as a message's is, whatever language
+  // it is in: one already in the language chosen is said to need none.
+  const draftWords = useAgentWordsTranslation(current?.draft?.text ?? '');
   useEffect(() => {
     onWorkingChange?.(asking || working);
   }, [asking, working, onWorkingChange]);
@@ -321,6 +325,13 @@ export function AgentDraft({
         ) : (
           <AgentSource source={current} target={{ runId: current.id }} />
         )}
+        {draftWords.control ? (
+          // Sized to the title's line, as the title's icons are: the icon as large as the sparkles before the title,
+          // close after the time, its button's padding taken back so its edge meets the card's.
+          <span className='-my-1 -mr-1 -ml-1 flex shrink-0 text-muted-foreground [&_button]:size-6 [&_svg]:size-3.5!'>
+            {draftWords.control}
+          </span>
+        ) : null}
       </div>
       {current.stale ? (
         <p className='text-xs text-(--status-warning)'>
@@ -339,7 +350,7 @@ export function AgentDraft({
           <div className='max-h-48 overflow-y-auto text-sm'>
             <Markdown>{draft.text}</Markdown>
           </div>
-          <AgentWordsTranslation text={draft.text} />
+          {draftWords.block}
         </div>
       ) : null}
       {draft.basis ? (

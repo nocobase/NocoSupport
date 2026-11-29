@@ -439,13 +439,13 @@ it('translates a draft in another language for the colleague, and only for them'
     { api, grants: {} },
   );
   const user = userEvent.setup();
-  const offer = await screen.findByRole('button', {
-    name: enUS.tickets.translation.translateInto.replace(
-      '{{language}}',
-      'English',
-    ),
-  });
-  await user.click(offer);
+  // The translate icon on the card's title line, as a message's: its languages, the reader's among them.
+  await user.click(
+    await screen.findByRole('button', {
+      name: enUS.tickets.translation.translate,
+    }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: /^English/u }));
   expect(
     await screen.findByText('Clear the browser cache and try again.'),
   ).toBeTruthy();
@@ -467,7 +467,7 @@ it('translates a draft in another language for the colleague, and only for them'
   );
 });
 
-it('offers no translation of a draft already in the colleague’s language', async () => {
+it('offers translating a draft in the colleague’s language too, saying it needs none into that one', async () => {
   const api = apiFor(run());
   renderSupport(
     <AgentWordsTranslationContext value={{ ticketId: 't-1', enabled: true }}>
@@ -478,5 +478,17 @@ it('offers no translation of a draft already in the colleague’s language', asy
   expect(
     await screen.findByText('Clear the cache and try again.'),
   ).toBeTruthy();
-  expect(screen.queryByText(/Translate into/u)).toBeNull();
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: enUS.tickets.translation.translate }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: /^English/u }));
+  expect(
+    await screen.findByText(
+      enUS.tickets.translation.noneNeeded.replace('{{language}}', 'English'),
+    ),
+  ).toBeTruthy();
+  expect(api).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: 'tickets/t-1/textTranslations' }),
+  );
 });
