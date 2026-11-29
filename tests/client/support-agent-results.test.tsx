@@ -144,6 +144,39 @@ const triageRuns = [
 ];
 
 /** The page's reads, each list by its own query. */
+/**
+ * Replies the automatic reply drafted or sent: one a person rejected, one sent as written, one it sent that a person
+ * marked wrong, one it sent that a handover followed, and one still waiting.
+ */
+const replyRuns = [
+  ['run-21', 'Rejected draft', { status: 'rejected', sent: false }],
+  ['run-22', 'Used draft', { status: 'accepted', sent: false }],
+  ['run-23', 'Flagged reply', { status: 'rejected', sent: true }],
+  ['run-24', 'Handed over reply', { status: 'rejected', sent: true, by: null }],
+  ['run-25', 'Waiting draft', { status: 'pending', sent: false, by: null }],
+].map(([id, text, outcome]) => {
+  const {
+    status,
+    sent,
+    by = person,
+  } = outcome as {
+    status: string;
+    sent: boolean;
+    by?: typeof person | null;
+  };
+  return {
+    ...run,
+    id: id as string,
+    capability: 'reply',
+    result: { text: text as string, mode: 'test', ...(sent ? { sent } : {}) },
+    reply: {
+      status,
+      decidedBy: by,
+      decidedAt: by ? '2026-11-24T09:00:00.000Z' : null,
+    },
+  };
+});
+
 function resultsApi() {
   return vi.fn((call: ApiCall) => {
     const path = call.path;
@@ -151,7 +184,11 @@ function resultsApi() {
     if (path === 'supportAgentStats') return { data: stats };
     if (path === 'supportAgentRuns') {
       const listed: readonly (typeof run)[] =
-        query.capability === 'triage' ? triageRuns : looks;
+        query.capability === 'triage'
+          ? triageRuns
+          : String(query.capability).includes('reply')
+            ? (replyRuns as unknown as (typeof run)[])
+            : looks;
       // Only the runs of one status, or with what came of them that was asked for.
       const shown = listed.filter(
         (one) =>
@@ -540,6 +577,22 @@ it('lists what the review after sending found above the automatic reply’s runs
     .map((one) => one.textContent);
   expect(headings).toEqual([copy.reviews, copy.runs]);
   expect(asked(api, 'supportReplyReviews', { author: 'agent' })).toBe(true);
+});
+
+it('says under each reply the automatic reply drafted or sent what a person made of it, who and when', async () => {
+  render(resultsApi(), '/agent-settings/results/customerAgent');
+  await screen.findByText(/Rejected draft/u);
+  const said = (text: string) =>
+    screen
+      .getByText(new RegExp(text, 'u'))
+      .parentElement!.querySelector('[data-run-reply]')?.textContent ?? null;
+  const at = (words: string) =>
+    words.replace('{{name}}', person.name).replace(/ · \{\{time\}\}$/u, '');
+  expect(said('Rejected draft')).toContain(at(runs.replyOutcome.rejected));
+  expect(said('Used draft')).toContain(at(runs.replyOutcome.accepted));
+  expect(said('Flagged reply')).toContain(at(runs.replyOutcome.flagged));
+  expect(said('Handed over reply')).toContain(at(runs.replyOutcome.handedOver));
+  expect(said('Waiting draft')).toBeNull();
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {

@@ -1929,6 +1929,14 @@ const enUS = {
     // Under the tickets a look was not sure of, a line to each a person answered.
     confirmedSame: '{{name}} confirmed {{ticket}} the same problem · {{time}}',
     confirmedApart: '{{name}} confirmed {{ticket}} not the same · {{time}}',
+    // Under a reply it drafted or sent, what a person made of it: who and when.
+    replyOutcome: {
+      accepted: '{{name}} sent it as written · {{time}}',
+      edited: '{{name}} sent it edited · {{time}}',
+      rejected: '{{name}} rejected it · {{time}}',
+      flagged: '{{name}} marked it wrong · {{time}}',
+      handedOver: 'Handed over to a person after it · {{time}}',
+    },
     nameJoin: ', ',
     tagGone: 'Tag deleted',
     automatic: 'Automatic',

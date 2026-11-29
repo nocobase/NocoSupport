@@ -2280,6 +2280,19 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   const after = await send(lead, 'GET', '/supportAgentStats');
   expect(accepted(after.body)).toBe(accepted(before.body) + 1);
   expect((await insightsOf(agent, ticketId)).customerReply.waiting).toBe(false);
+  // Its run says what became of it, who and when, for the automatic reply's page of runs.
+  const runs = await send(
+    lead,
+    'GET',
+    '/supportAgentRuns?capability=reply&pageSize=100',
+  );
+  expect(
+    runs.body.data.find((row: Body) => row.id === customerReply.runId).reply,
+  ).toMatchObject({
+    status: 'accepted',
+    decidedBy: { id: agent.user.id },
+    decidedAt: expect.any(String),
+  });
   // On the timeline it is the colleague's, the customer agent's draft sent as it was written.
   const [sentReply] = await repliesOf(agent, ticketId);
   expect(sentReply).toMatchObject({

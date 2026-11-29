@@ -135,6 +135,12 @@ export interface AgentRun {
     readonly decidedBy: { readonly name: string } | null;
     readonly decidedAt: string | null;
   }[];
+  /** For a reply it drafted or sent, what became of it (`SupportAgentRun.reply`). */
+  readonly reply?: {
+    readonly status: string;
+    readonly decidedBy: { readonly name: string } | null;
+    readonly decidedAt: string | null;
+  } | null;
   readonly createdAt: string;
 }
 
@@ -437,20 +443,54 @@ function Outcome({
     );
   // A reply it wrote, at most two lines as the others, the whole of it on hover: what came of it (a trial, sent, held)
   // before its words, where the clamp would cut it off after them.
-  if (run.result?.text)
+  if (run.result?.text) {
+    // Under it, a line of what a person made of it, who and when: sent as written or changed, rejected, or for one it
+    // sent, marked wrong or followed by a handover (no one deciding). Nothing while it waits or stands.
+    const reply = run.reply;
+    const outcome =
+      reply?.status === 'accepted' || reply?.status === 'edited'
+        ? reply.status
+        : reply?.status === 'rejected'
+          ? run.result.sent
+            ? reply.decidedBy
+              ? 'flagged'
+              : 'handedOver'
+            : 'rejected'
+          : null;
     return (
-      <Hint
-        text={run.result.text}
-        render={
-          <p className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground' />
-        }
-      >
-        {run.result.mode === 'test' ? `${t('agentRuns.testMode')} · ` : ''}
-        {run.result.sent ? `${t('agentRuns.sent')} · ` : ''}
-        {run.result.held ? `${t(`agentRuns.held.${run.result.held}`)} · ` : ''}
-        {run.result.text}
-      </Hint>
+      <div className='flex w-72 flex-col gap-1'>
+        <Hint
+          text={run.result.text}
+          render={
+            <p className='line-clamp-2 text-xs whitespace-normal text-muted-foreground' />
+          }
+        >
+          {run.result.mode === 'test' ? `${t('agentRuns.testMode')} · ` : ''}
+          {run.result.sent ? `${t('agentRuns.sent')} · ` : ''}
+          {run.result.held
+            ? `${t(`agentRuns.held.${run.result.held}`)} · `
+            : ''}
+          {run.result.text}
+        </Hint>
+        {outcome && reply ? (
+          <p
+            data-run-reply={outcome}
+            className={cn(
+              'text-xs whitespace-normal',
+              outcome === 'accepted'
+                ? 'text-muted-foreground'
+                : 'text-foreground',
+            )}
+          >
+            {t(`agentRuns.replyOutcome.${outcome}`, {
+              name: reply.decidedBy?.name ?? '—',
+              time: reply.decidedAt ? format.dateTime(reply.decidedAt) : '—',
+            })}
+          </p>
+        ) : null}
+      </div>
     );
+  }
   if (run.result?.priority) {
     // On triage's own page, what a person took back of what the run set is said where it was set: the priority or
     // the tag struck through in its place, and under the two lines one line of who changed it and when. It had a

@@ -346,6 +346,18 @@ const AgentRun = z
         description:
           'For a look for the same problem, the tickets it was not sure of, each with how a person answered. Empty for any other run.',
       }),
+    reply: z
+      .object({
+        status: z.enum(SUGGESTION_STATUSES),
+        decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+        decidedAt: z.iso.datetime().nullable(),
+      })
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'For a reply it drafted or sent, what became of it: `pending` while it waits, `accepted` sent as written, `edited` sent changed, `rejected` set aside (a draft), marked wrong or followed by a handover (a reply it sent, the latter with no one deciding), `sent` standing, `expired` overtaken. Null for any other run.',
+      }),
     createdAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),
   })
@@ -1193,6 +1205,15 @@ export function agentRunRoutes(
             .orderBy('id', 'asc')
             .execute()
         : [];
+      // What became of the replies the runs drafted or sent.
+      const replyRows = runIds.length
+        ? await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .where('action', 'in', [...REPLY_ACTIONS])
+            .where('runId', 'in', runIds)
+            .select(['runId', 'status', 'decidedById', 'decidedAt'])
+            .execute()
+        : [];
       const results = new Map(
         rows.map((row) => [str(row.id), agentRunResult(row.result)]),
       );
@@ -1245,6 +1266,7 @@ export function agentRunRoutes(
             ...rows.map((row) => str(row.authorizedById)),
             ...backRows.map((row) => str(row.decidedById)),
             ...doubtRows.map((row) => str(row.decidedById)),
+            ...replyRows.map((row) => str(row.decidedById)),
           ].filter(Boolean),
         ),
         byIds(
@@ -1282,6 +1304,16 @@ export function agentRunRoutes(
             decidedBy: people.get(str(row.decidedById)) ?? null,
             decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
           }));
+      const replyOf = (id: string) => {
+        const row = replyRows.find((one) => str(one.runId) === id);
+        return row
+          ? {
+              status: row.status as SuggestionStatus,
+              decidedBy: people.get(str(row.decidedById)) ?? null,
+              decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
+            }
+          : null;
+      };
       const changedOf = (id: string) =>
         backRows
           .filter((row) => str(row.runId) === id)
@@ -1494,6 +1526,7 @@ export function agentRunRoutes(
             result: resultOf(id),
             changed: changedOf(id),
             doubts: doubtsOf(id),
+            reply: replyOf(id),
             createdAt: toDate(row.createdAt)!.toISOString(),
             finishedAt: toDate(row.finishedAt)?.toISOString() ?? null,
           };

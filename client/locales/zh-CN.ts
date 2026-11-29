@@ -1838,6 +1838,14 @@ const zhCN: AppResource = {
     // Under the tickets a look was not sure of, a line to each a person answered.
     confirmedSame: '{{name}} 确认 {{ticket}} 是同类 · {{time}}',
     confirmedApart: '{{name}} 确认 {{ticket}} 不是同类 · {{time}}',
+    // Under a reply it drafted or sent, what a person made of it: who and when.
+    replyOutcome: {
+      accepted: '{{name}} 原样发出 · {{time}}',
+      edited: '{{name}} 改后发出 · {{time}}',
+      rejected: '{{name}} 驳回 · {{time}}',
+      flagged: '{{name}} 标为有误 · {{time}}',
+      handedOver: '之后转人工 · {{time}}',
+    },
     nameJoin: '、',
     tagGone: '标签已删除',
     automatic: '自动',
