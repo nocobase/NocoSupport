@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { type ActionStats, acceptanceOf } from './results-types.js';
 
@@ -33,8 +34,14 @@ const SET_DIRECTLY: ReadonlySet<string> = new Set(['addTag', 'setPriority']);
  */
 export function AcceptanceCard({
   row,
+  title,
+  to,
 }: {
   readonly row: ActionStats;
+  /** In place of the action's name: the customer agent's drafts are named as its trial. */
+  readonly title?: string;
+  /** Where its counts lead, the runs they are made of. */
+  readonly to?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const { total, held } = acceptanceOf(row);
@@ -44,7 +51,7 @@ export function AcceptanceCard({
       className='flex flex-col gap-1.5 rounded-lg border bg-card px-4 py-3.5'
     >
       <dt className='text-sm text-muted-foreground'>
-        {t(`agentSettings.actions.${row.action}`)}
+        {title ?? t(`agentSettings.actions.${row.action}`)}
       </dt>
       <dd className='flex flex-col gap-1.5'>
         {total ? (
@@ -63,7 +70,7 @@ export function AcceptanceCard({
                 {t('agentSettings.facts.labels.acceptance')}
               </span>
             </span>
-            <span className='text-xs text-muted-foreground tabular-nums'>
+            <CountsLine to={to}>
               {SET_DIRECTLY.has(row.action)
                 ? t('agentSettings.kept', {
                     set: total,
@@ -81,12 +88,93 @@ export function AcceptanceCard({
                       edited: row.edited,
                       rejected: row.rejected,
                     })}
-            </span>
+            </CountsLine>
           </>
         ) : (
           // Nothing set yet says so, rather than 0%.
           <span className='text-sm text-muted-foreground'>
             {t('agentSettings.noDecisions')}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The counts under a card's rate: a link to the runs they are made of where it has one, drawn with the dotted line the
+ * pages draw under a link set in quiet words.
+ */
+function CountsLine({
+  to,
+  children,
+}: {
+  readonly to?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return to ? (
+    <Link
+      to={to}
+      replace
+      className='self-start text-xs text-muted-foreground tabular-nums underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary'
+    >
+      {children}
+    </Link>
+  ) : (
+    <span className='text-xs text-muted-foreground tabular-nums'>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * The customer agent's replies sent directly, beside its trial: of those it sent itself, how many nobody found wrong,
+ * and those that were, by what turned them (a person marked it wrong, the review after sending scored it poor, the
+ * customer asked for a person). Read apart from the drafts, as a reply sent and left alone was judged by nobody.
+ */
+export function DirectCard({
+  row,
+  to,
+}: {
+  readonly row: ActionStats;
+  readonly to?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const direct = row.direct ?? { flagged: 0, poorReview: 0, handedOver: 0 };
+  const wrong = direct.flagged + direct.poorReview + direct.handedOver;
+  const total = row.sent + wrong;
+  return (
+    <div
+      data-acceptance-card='direct'
+      className='flex flex-col gap-1.5 rounded-lg border bg-card px-4 py-3.5'
+    >
+      <dt className='text-sm text-muted-foreground'>
+        {t('agentSettings.customerLevels.auto')}
+      </dt>
+      <dd className='flex flex-col gap-1.5'>
+        {total ? (
+          <>
+            <span className='flex items-baseline gap-2'>
+              <span
+                data-rate-tone={rateTone(row.sent, total)}
+                className={cn(
+                  'text-2xl leading-none font-semibold tabular-nums',
+                  RATE_TONES[rateTone(row.sent, total)],
+                )}
+              >
+                {Math.round((row.sent / total) * 100)}%
+              </span>
+              <span className='text-sm text-muted-foreground'>
+                {t('agentSettings.directRate')}
+              </span>
+            </span>
+            <CountsLine to={to}>
+              {t('agentSettings.directCounts', { total, ...direct })}
+            </CountsLine>
+          </>
+        ) : (
+          <span className='text-sm text-muted-foreground'>
+            {t('agentSettings.noDirect')}
           </span>
         )}
       </dd>

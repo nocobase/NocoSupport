@@ -140,6 +140,8 @@ export interface AgentRun {
     readonly status: string;
     readonly decidedBy: { readonly name: string } | null;
     readonly decidedAt: string | null;
+    /** For one it sent itself that was counted against it, what turned it. */
+    readonly cause?: 'flagged' | 'poorReview' | 'handedOver' | null;
   } | null;
   readonly createdAt: string;
 }
@@ -444,18 +446,14 @@ function Outcome({
   // directly is the Mode column's. Why one meant to be sent was held as a draft comes before its words, where the
   // clamp would cut it off after them.
   if (run.result?.text) {
-    // Under it, a line of what a person made of it, who and when: sent as written or changed, rejected, or for one it
-    // sent, marked wrong or followed by a handover (no one deciding). Nothing while it waits or stands.
+    // Under it, a line of what became of it and when: used as written or after editing, or rejected, by whom; for one it
+    // sent itself, what turned it (marked wrong by a person, a poor review, a handover). Nothing while it waits or stands.
     const reply = run.reply;
     const outcome =
       reply?.status === 'accepted' || reply?.status === 'edited'
         ? reply.status
         : reply?.status === 'rejected'
-          ? run.result.sent
-            ? reply.decidedBy
-              ? 'flagged'
-              : 'handedOver'
-            : 'rejected'
+          ? (reply.cause ?? 'rejected')
           : null;
     return (
       <div className='flex w-72 flex-col gap-1'>

@@ -22,7 +22,12 @@ import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../load-error.js';
 import { settingsPage } from '../settings-layout.js';
-import { AcceptanceCard, DoubtsCard, OverallCard } from './acceptance.js';
+import {
+  AcceptanceCard,
+  DirectCard,
+  DoubtsCard,
+  OverallCard,
+} from './acceptance.js';
 import {
   type ActionStats,
   CHANGEABLE,
@@ -295,6 +300,13 @@ export default function AgentResultsPage(): ReactElement {
     { label: t('navigation.agentSettings'), to: settings },
     { label: title },
   ]);
+  const [search] = useSearchParams();
+  // The address the runs are narrowed to one mode by, from a card's counts: the rest of what narrows them kept.
+  const withMode = (mode: (typeof MODES)[number]): string => {
+    const then = new URLSearchParams(search);
+    then.set('mode', mode);
+    return `?${then.toString()}`;
+  };
   const [reloadKey, setReloadKey] = useState(0);
   const stats = useListData<{ data: ActionStats[] }>('supportAgentStats');
   // Everything is read again when the page is come back to, in place of a button to press: what it lists changes
@@ -354,13 +366,28 @@ export default function AgentResultsPage(): ReactElement {
             <dl
               className={cn(
                 'grid gap-4',
-                rows.length > 1 ? 'sm:grid-cols-3' : doubts && 'sm:grid-cols-2',
+                rows.length > 1
+                  ? 'sm:grid-cols-3'
+                  : (doubts || capability === 'customerAgent') &&
+                      'sm:grid-cols-2',
               )}
             >
               {rows.length > 1 ? <OverallCard rows={rows} /> : null}
-              {rows.map((row) => (
-                <AcceptanceCard key={row.action} row={row} />
-              ))}
+              {/* The automatic reply's trial and its replies sent directly ask two things, how far its drafts were
+                  used and how many of those it sent went wrong: two cards, each leading to its runs. */}
+              {capability === 'customerAgent'
+                ? rows.flatMap((row) => [
+                    <AcceptanceCard
+                      key={row.action}
+                      row={row}
+                      title={t('agentSettings.customerLevels.suggest')}
+                      to={withMode('suggest')}
+                    />,
+                    <DirectCard key='direct' row={row} to={withMode('auto')} />,
+                  ])
+                : rows.map((row) => (
+                    <AcceptanceCard key={row.action} row={row} />
+                  ))}
               {/* What a look was not sure of is counted apart from what it grouped, in a card of its own. */}
               {doubts ? <DoubtsCard doubts={doubts} /> : null}
             </dl>

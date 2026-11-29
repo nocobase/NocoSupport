@@ -1241,6 +1241,11 @@ const zhCN: AppResource = {
     action: '动作',
     level: '档位',
     noDecisions: '暂无数据',
+    // The customer agent's replies sent directly: how many nobody found wrong, and those that were, by what turned them.
+    directRate: '无问题率',
+    directCounts:
+      '发出 {{total}}，标为有误 {{flagged}}，质检低分 {{poorReview}}，转人工 {{handedOver}}',
+    noDirect: '还没有直接发送的回复',
     // The card of a capability's figures counted together, before the cards of each.
     overall: '整体',
     skills: {
@@ -1847,6 +1852,7 @@ const zhCN: AppResource = {
       edited: '{{name}} 修改后采用 · {{time}}',
       rejected: '{{name}} 驳回 · {{time}}',
       flagged: '{{name}} 标为有误 · {{time}}',
+      poorReview: '质检低分 · {{time}}',
       handedOver: '之后转人工 · {{time}}',
     },
     nameJoin: '、',

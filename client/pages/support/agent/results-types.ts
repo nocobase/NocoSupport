@@ -15,6 +15,15 @@ export interface ActionStats {
   readonly rejected: number;
   readonly expired: number;
   readonly sent: number;
+  /**
+   * For the customer agent's replies, those it sent itself that were counted against it, by what turned them; they
+   * are not in `rejected`, which is the drafts a person set aside.
+   */
+  readonly direct?: {
+    readonly flagged: number;
+    readonly poorReview: number;
+    readonly handedOver: number;
+  };
 }
 
 /** What triage sets on a ticket without asking: judged by how much of it stays, not by who accepted it. */

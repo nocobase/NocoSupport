@@ -1315,6 +1315,11 @@ const enUS = {
     action: 'Action',
     level: 'Level',
     noDecisions: 'No data yet',
+    // The customer agent's replies sent directly: how many nobody found wrong, and those that were, by what turned them.
+    directRate: 'without problems',
+    directCounts:
+      '{{total}} sent, {{flagged}} marked wrong, {{poorReview}} poorly reviewed, {{handedOver}} handed over',
+    noDirect: 'No replies sent directly yet',
     // The card of a capability's figures counted together, before the cards of each.
     overall: 'Overall',
     skills: {
@@ -1939,6 +1944,7 @@ const enUS = {
       edited: '{{name}} used it after editing · {{time}}',
       rejected: '{{name}} rejected it · {{time}}',
       flagged: '{{name}} marked it wrong · {{time}}',
+      poorReview: 'Poorly reviewed · {{time}}',
       handedOver: 'Handed over to a person after it · {{time}}',
     },
     nameJoin: ', ',

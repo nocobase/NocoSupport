@@ -2710,6 +2710,24 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   expect(
     (await send(lead, 'GET', '/supportAgentTrust')).body.data,
   ).toMatchObject({ decided: 30, unchanged: 29 });
+  // Its figures read it apart from the drafts: one sent directly that a person marked wrong, the drafts' rejections
+  // as they were.
+  const before = stats.find((row: Body) => row.action === 'customerReply');
+  expect(
+    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
+      (row: Body) => row.action === 'customerReply',
+    ),
+  ).toMatchObject({
+    sent: 0,
+    rejected: before.rejected,
+    direct: { flagged: 1, poorReview: 0, handedOver: 0 },
+  });
+  // And its run says what turned it.
+  expect(
+    (
+      await send(lead, 'GET', '/supportAgentRuns?capability=reply&mode=auto')
+    ).body.data.find((row: Body) => row.id === customerReply.runId).reply,
+  ).toMatchObject({ status: 'rejected', cause: 'flagged' });
 });
 
 test('thanks after a sent reply gets a short courtesy, sent without a source and counting nothing against sending', async ({

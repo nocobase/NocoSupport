@@ -29,6 +29,15 @@ const stats = [
   figures('setPriority', {}),
   figures('linkTask', { accepted: 3, rejected: 1 }),
   figures('maybeSame', { pending: 2, accepted: 3, rejected: 1 }),
+  {
+    ...figures('customerReply', {
+      accepted: 2,
+      edited: 1,
+      rejected: 1,
+      sent: 6,
+    }),
+    direct: { flagged: 1, poorReview: 2, handedOver: 1 },
+  },
 ];
 const person = { id: 'u-1', name: 'Wang Siqi' };
 const run = {
@@ -151,18 +160,33 @@ const triageRuns = [
 const replyRuns = [
   ['run-21', 'Rejected draft', { status: 'rejected', sent: false }],
   ['run-22', 'Used draft', { status: 'accepted', sent: false }],
-  ['run-23', 'Flagged reply', { status: 'rejected', sent: true }],
-  ['run-24', 'Handed over reply', { status: 'rejected', sent: true, by: null }],
+  [
+    'run-23',
+    'Flagged reply',
+    { status: 'rejected', sent: true, cause: 'flagged' },
+  ],
+  [
+    'run-24',
+    'Handed over reply',
+    { status: 'rejected', sent: true, by: null, cause: 'handedOver' },
+  ],
+  [
+    'run-26',
+    'Poorly reviewed reply',
+    { status: 'rejected', sent: true, by: null, cause: 'poorReview' },
+  ],
   ['run-25', 'Waiting draft', { status: 'pending', sent: false, by: null }],
 ].map(([id, text, outcome]) => {
   const {
     status,
     sent,
     by = person,
+    cause = null,
   } = outcome as {
     status: string;
     sent: boolean;
     by?: typeof person | null;
+    cause?: string | null;
   };
   return {
     ...run,
@@ -177,6 +201,7 @@ const replyRuns = [
       status,
       decidedBy: by,
       decidedAt: by ? '2026-11-24T09:00:00.000Z' : null,
+      cause,
     },
   };
 });
@@ -598,6 +623,9 @@ it('says under each reply the automatic reply drafted or sent what a person made
   expect(said('Used draft')).toContain(at(runs.replyOutcome.accepted));
   expect(said('Flagged reply')).toContain(at(runs.replyOutcome.flagged));
   expect(said('Handed over reply')).toContain(at(runs.replyOutcome.handedOver));
+  expect(said('Poorly reviewed reply')).toContain(
+    at(runs.replyOutcome.poorReview),
+  );
   expect(said('Waiting draft')).toBeNull();
   // Whether each was a trial or sent directly, in a column of its own, named as the automatic reply's levels are.
   expect(screen.getByRole('columnheader', { name: runs.mode })).toBeTruthy();
@@ -623,6 +651,35 @@ it('narrows the automatic reply’s runs to a trial or those sent directly, kept
       name: enUS.listToolbar.removeFilter.replace('{{name}}', runs.mode),
     }),
   ).toBeTruthy();
+});
+
+it('reads the automatic reply’s trial apart from its replies sent directly, each card leading to its runs', async () => {
+  render(resultsApi(), '/agent-settings/results/customerAgent');
+  const card = (name: string) =>
+    document.querySelector<HTMLElement>(`[data-acceptance-card="${name}"]`);
+  await waitFor(() => expect(card('direct')).not.toBeNull());
+  // The drafts: used as written over those a person decided, the replies sent directly left out.
+  const trial = card('customerReply')!;
+  expect(trial.textContent).toContain(
+    enUS.agentSettings.customerLevels.suggest,
+  );
+  expect(trial.textContent).toContain('50%');
+  expect(within(trial).getByRole('link').getAttribute('href')).toContain(
+    'mode=suggest',
+  );
+  // Those sent directly: how many nobody found wrong, of all it sent, and by what the others were turned.
+  const direct = card('direct')!;
+  expect(direct.textContent).toContain(enUS.agentSettings.customerLevels.auto);
+  expect(direct.textContent).toContain('60%');
+  const counts = within(direct).getByRole('link');
+  expect(counts.textContent).toBe(
+    enUS.agentSettings.directCounts
+      .replace('{{total}}', '10')
+      .replace('{{flagged}}', '1')
+      .replace('{{poorReview}}', '2')
+      .replace('{{handedOver}}', '1'),
+  );
+  expect(counts.getAttribute('href')).toContain('mode=auto');
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {

@@ -351,6 +351,10 @@ const AgentRun = z
         status: z.enum(SUGGESTION_STATUSES),
         decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
         decidedAt: z.iso.datetime().nullable(),
+        cause: z.enum(['flagged', 'poorReview', 'handedOver']).nullable().meta({
+          description:
+            'For a reply it sent itself that was counted against it: marked wrong by a person, scored poor by the review after sending, or followed by the customer asking for a person. Null otherwise.',
+        }),
       })
       .nullable()
       .optional()
@@ -694,6 +698,56 @@ export function agentRunRoutes(
 ): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
   const root = () => database.connection();
+
+  /**
+   * Of the customer agent's replies counted against it, those it had sent itself rather than drafted, each with what
+   * turned it: a person marked it wrong (they decided it), the review after sending scored it poor, or else the
+   * customer asked for a person. Keyed by run.
+   */
+  const directRejections = async (
+    rows: readonly { readonly runId: unknown; readonly decidedById: unknown }[],
+  ): Promise<Map<string, 'flagged' | 'poorReview' | 'handedOver'>> => {
+    const ids = [...new Set(rows.map((row) => str(row.runId)))];
+    if (!ids.length) return new Map();
+    const [runs, poor] = await Promise.all([
+      root()
+        .query.selectFrom('supportAgentRuns')
+        .select(['id', 'result'])
+        .where('id', 'in', ids)
+        .execute(),
+      root()
+        .query.selectFrom('supportReplyReviews')
+        .innerJoin(
+          'ticketEntries',
+          'ticketEntries.id',
+          'supportReplyReviews.entryId',
+        )
+        .select(['ticketEntries.agentRunId as runId'])
+        .where('ticketEntries.agentRunId', 'in', ids)
+        .where('supportReplyReviews.score', '<=', POOR_REVIEW_SCORE)
+        .execute(),
+    ]);
+    const sent = new Set(
+      runs
+        .filter(
+          (run) => parseJson<{ sent?: unknown }>(run.result)?.sent === true,
+        )
+        .map((run) => str(run.id)),
+    );
+    const poorly = new Set(poor.map((row) => str(row.runId)));
+    return new Map(
+      rows
+        .filter((row) => sent.has(str(row.runId)))
+        .map((row) => [
+          str(row.runId),
+          row.decidedById
+            ? 'flagged'
+            : poorly.has(str(row.runId))
+              ? 'poorReview'
+              : 'handedOver',
+        ]),
+    );
+  };
 
   /**
    * The problems a ticket shares with other tickets: for each group it stands in, the other tickets in it and the
@@ -1329,6 +1383,11 @@ export function agentRunRoutes(
             decidedBy: people.get(str(row.decidedById)) ?? null,
             decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
           }));
+      const causes = await directRejections(
+        replyRows
+          .filter((row) => row.status === 'rejected')
+          .map((row) => ({ runId: row.runId, decidedById: row.decidedById })),
+      );
       const replyOf = (id: string) => {
         const row = replyRows.find((one) => str(one.runId) === id);
         return row
@@ -1336,6 +1395,7 @@ export function agentRunRoutes(
               status: row.status as SuggestionStatus,
               decidedBy: people.get(str(row.decidedById)) ?? null,
               decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
+              cause: causes.get(id) ?? null,
             }
           : null;
       };
@@ -1585,6 +1645,17 @@ export function agentRunRoutes(
                 description:
                   'Customer replies the agent sent itself and nobody has marked wrong.',
               }),
+              direct: z
+                .object({
+                  flagged: z.number().int(),
+                  poorReview: z.number().int(),
+                  handedOver: z.number().int(),
+                })
+                .optional()
+                .meta({
+                  description:
+                    'For `customerReply`, the replies the agent sent itself that were counted against it: marked wrong by a person, scored poor by the review after sending, or followed by the customer asking for a person. They are left out of its `rejected`, which counts only the drafts a person set aside, so its rate is how far its drafts were used; those sent directly are read against `sent`.',
+                }),
             }),
           ),
         ),
@@ -1638,6 +1709,27 @@ export function agentRunRoutes(
           grouped.rejected += rejected;
           grouped.accepted += judged - rejected;
         }
+      }
+      // The customer agent's replies sent directly are read apart from its drafts: what was counted against them is
+      // taken out of the drafts' rejections and said by what turned it.
+      const replies = data.find((row) => row.action === 'customerReply');
+      if (replies) {
+        const causes = await directRejections(
+          await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select(['runId', 'decidedById'])
+            .where(
+              'action',
+              '=',
+              'customerReply' satisfies (typeof AGENT_ACTIONS)[number],
+            )
+            .where('status', '=', 'rejected' satisfies SuggestionStatus)
+            .execute(),
+        );
+        const direct = { flagged: 0, poorReview: 0, handedOver: 0 };
+        for (const cause of causes.values()) direct[cause] += 1;
+        replies.rejected -= causes.size;
+        Object.assign(replies, { direct });
       }
       return c.json({ data });
     },
