@@ -1918,6 +1918,8 @@ const enUS = {
     refresh: 'Refresh',
     ticket: 'Ticket',
     status: 'Status',
+    // Whether a reply was a trial or sent directly, named as the automatic reply's levels are.
+    mode: 'Mode',
     result: 'Result',
     // Who started a run over when it started, in one column: a person's name, or that it ran by itself.
     started: 'Started',
@@ -1931,8 +1933,8 @@ const enUS = {
     confirmedApart: '{{name}} confirmed {{ticket}} not the same · {{time}}',
     // Under a reply it drafted or sent, what a person made of it: who and when.
     replyOutcome: {
-      accepted: '{{name}} sent it as written · {{time}}',
-      edited: '{{name}} sent it edited · {{time}}',
+      accepted: '{{name}} sent it · {{time}}',
+      edited: '{{name}} edited and sent it · {{time}}',
       rejected: '{{name}} rejected it · {{time}}',
       flagged: '{{name}} marked it wrong · {{time}}',
       handedOver: 'Handed over to a person after it · {{time}}',
@@ -1941,7 +1943,6 @@ const enUS = {
     tagGone: 'Tag deleted',
     automatic: 'Automatic',
     ticketGone: 'Ticket deleted',
-    testMode: 'trying',
     openTickets: 'Open tickets',
     weekTickets: 'This week’s tickets',
     groupTickets: 'A group no longer there',
@@ -1972,7 +1973,6 @@ const enUS = {
       ackTeam:
         'No words of the customer’s own: acknowledgement in the working language',
     },
-    sent: 'sent directly',
     held: {
       trust: 'drafted: the figures fall short',
       personReplied: 'drafted: a person has replied',

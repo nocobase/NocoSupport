@@ -168,7 +168,11 @@ const replyRuns = [
     ...run,
     id: id as string,
     capability: 'reply',
-    result: { text: text as string, mode: 'test', ...(sent ? { sent } : {}) },
+    result: {
+      text: text as string,
+      mode: sent ? 'auto' : 'suggest',
+      ...(sent ? { sent } : {}),
+    },
     reply: {
       status,
       decidedBy: by,
@@ -593,6 +597,17 @@ it('says under each reply the automatic reply drafted or sent what a person made
   expect(said('Flagged reply')).toContain(at(runs.replyOutcome.flagged));
   expect(said('Handed over reply')).toContain(at(runs.replyOutcome.handedOver));
   expect(said('Waiting draft')).toBeNull();
+  // Whether each was a trial or sent directly, in a column of its own, named as the automatic reply's levels are.
+  expect(screen.getByRole('columnheader', { name: runs.mode })).toBeTruthy();
+  const mode = (text: string) =>
+    screen
+      .getByText(new RegExp(text, 'u'))
+      .closest('tr')!
+      .querySelector('[data-run-mode]')!.textContent;
+  expect(mode('Rejected draft')).toBe(
+    enUS.agentSettings.customerLevels.suggest,
+  );
+  expect(mode('Flagged reply')).toBe(enUS.agentSettings.customerLevels.auto);
 });
 
 it('says there is no such page for a capability it does not take apart', async () => {

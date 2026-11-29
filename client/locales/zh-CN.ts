@@ -1827,6 +1827,8 @@ const zhCN: AppResource = {
     refresh: '刷新',
     ticket: '工单',
     status: '状态',
+    // Whether a reply was a trial or sent directly, named as the automatic reply's levels are.
+    mode: '方式',
     result: '结果',
     // Who started a run over when it started, in one column: a person's name, or that it ran by itself.
     started: '发起',
@@ -1840,8 +1842,8 @@ const zhCN: AppResource = {
     confirmedApart: '{{name}} 确认 {{ticket}} 不是同类 · {{time}}',
     // Under a reply it drafted or sent, what a person made of it: who and when.
     replyOutcome: {
-      accepted: '{{name}} 原样发出 · {{time}}',
-      edited: '{{name}} 改后发出 · {{time}}',
+      accepted: '{{name}} 直接发送 · {{time}}',
+      edited: '{{name}} 编辑后发送 · {{time}}',
       rejected: '{{name}} 驳回 · {{time}}',
       flagged: '{{name}} 标为有误 · {{time}}',
       handedOver: '之后转人工 · {{time}}',
@@ -1850,7 +1852,6 @@ const zhCN: AppResource = {
     tagGone: '标签已删除',
     automatic: '自动',
     ticketGone: '工单已删除',
-    testMode: '试运行',
     openTickets: '未结束的工单',
     weekTickets: '本周的工单',
     groupTickets: '分组已不存在',
@@ -1880,7 +1881,6 @@ const zhCN: AppResource = {
       ack: '确认邮件用{{language}}',
       ackTeam: '没有客户自己的话，确认邮件用工作语言',
     },
-    sent: '已直接发送',
     held: {
       trust: '数据未达标，改为起草',
       personReplied: '已有人回复，改为起草',

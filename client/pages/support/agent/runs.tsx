@@ -393,7 +393,6 @@ function Outcome({
             defaultValue: t('ticketAgent.handoffReasons.noKnowledge'),
           }),
         })}
-        {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
       </p>
     );
   // A colleague's reply translated, before it is sent: into what language, and the translation's start. One from
@@ -441,8 +440,9 @@ function Outcome({
         {run.result.summary}
       </Hint>
     );
-  // A reply it wrote, at most two lines as the others, the whole of it on hover: what came of it (a trial, sent, held)
-  // before its words, where the clamp would cut it off after them.
+  // A reply it wrote, at most two lines as the others, the whole of it on hover; whether it was a trial or sent
+  // directly is the Mode column's. Why one meant to be sent was held as a draft comes before its words, where the
+  // clamp would cut it off after them.
   if (run.result?.text) {
     // Under it, a line of what a person made of it, who and when: sent as written or changed, rejected, or for one it
     // sent, marked wrong or followed by a handover (no one deciding). Nothing while it waits or stands.
@@ -465,8 +465,6 @@ function Outcome({
             <p className='line-clamp-2 text-xs whitespace-normal text-muted-foreground' />
           }
         >
-          {run.result.mode === 'test' ? `${t('agentRuns.testMode')} · ` : ''}
-          {run.result.sent ? `${t('agentRuns.sent')} · ` : ''}
           {run.result.held
             ? `${t(`agentRuns.held.${run.result.held}`)} · `
             : ''}
@@ -735,6 +733,29 @@ export function AgentRunsTable({
         </StatusBadge>
       ),
     },
+    // Where its runs write replies, whether each was a trial, waiting for a person to send it, or sent to the customer
+    // directly: what is said under its reply of what a person did reads by it.
+    ...(capabilities.includes('reply')
+      ? [
+          {
+            id: 'mode',
+            meta: narrow,
+            header: t('agentRuns.mode'),
+            cell: ({ row }) => {
+              const mode = row.original.result?.mode;
+              return (
+                <span data-run-mode={mode} className='whitespace-nowrap'>
+                  {mode === 'auto'
+                    ? t('agentSettings.customerLevels.auto')
+                    : mode === 'suggest' || mode === 'test'
+                      ? t('agentSettings.customerLevels.suggest')
+                      : '—'}
+                </span>
+              );
+            },
+          } satisfies ColumnDef<AgentRun>,
+        ]
+      : []),
     {
       id: 'result',
       meta: narrow,
