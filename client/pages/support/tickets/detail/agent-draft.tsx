@@ -172,7 +172,11 @@ export function AgentDraft({
   const enabled = insights.data?.data.enabled;
   // The draft translated, asked for from the translate icon on its title's line, as a message's is, whatever language
   // it is in: one already in the language chosen is said to need none.
-  const draftWords = useAgentWordsTranslation(current?.draft?.text ?? '');
+  const draftWords = useAgentWordsTranslation(
+    current?.draft?.text ?? '',
+    undefined,
+    { whole: true },
+  );
   useEffect(() => {
     onWorkingChange?.(asking || working);
   }, [asking, working, onWorkingChange]);
@@ -333,41 +337,47 @@ export function AgentDraft({
           </span>
         ) : null}
       </div>
-      {current.stale ? (
-        <p className='text-xs text-(--status-warning)'>
-          {t('ticketAgent.draftStale')}
-        </p>
-      ) : null}
-      {/* A follow-up rests on the task, not on the knowledge base. */}
-      {!draft.answerable && !draft.courtesy && current.kind !== 'followUp' ? (
-        <p className='text-xs text-muted-foreground'>
-          {t('ticketAgent.draftNoSource')}
-          {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
-        </p>
-      ) : null}
-      {draft.text ? (
-        <div className='flex flex-col gap-1'>
-          <div className='max-h-48 overflow-y-auto text-sm'>
-            <Markdown>{draft.text}</Markdown>
+      {/* What the draft says, what it rests on and its translation, whole, in one area that scrolls past a third of the
+          screen: the card's title and actions, and the reply box and its buttons under it, stay in view. Its scroll
+          stays its own at either end, not moving the conversation behind it. */}
+      <div className='-mr-3 flex max-h-[35dvh] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-3'>
+        {current.stale ? (
+          <p className='text-xs text-(--status-warning)'>
+            {t('ticketAgent.draftStale')}
+          </p>
+        ) : null}
+        {/* A follow-up rests on the task, not on the knowledge base. */}
+        {!draft.answerable && !draft.courtesy && current.kind !== 'followUp' ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('ticketAgent.draftNoSource')}
+            {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
+          </p>
+        ) : null}
+        {draft.text ? (
+          <div className='flex flex-col gap-1'>
+            <div className='text-sm'>
+              <Markdown>{draft.text}</Markdown>
+            </div>
           </div>
-          {draftWords.block}
-        </div>
-      ) : null}
-      {draft.basis ? (
-        <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
-          <span>{t('ticketAgent.draftBasis')}</span>
-          <AgentSource
-            source={{}}
-            target={{ runId: draft.basis.investigationRunId }}
-          />
-          {basisStale ? (
-            <span className='basis-full text-(--status-warning)'>
-              {t('ticketAgent.draftBasisStale')}
-            </span>
-          ) : null}
-        </p>
-      ) : null}
-      <Citations citations={draft.citations} />
+        ) : null}
+        {draft.basis ? (
+          <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+            <span>{t('ticketAgent.draftBasis')}</span>
+            <AgentSource
+              source={{}}
+              target={{ runId: draft.basis.investigationRunId }}
+            />
+            {basisStale ? (
+              <span className='basis-full text-(--status-warning)'>
+                {t('ticketAgent.draftBasisStale')}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+        <Citations citations={draft.citations} />
+        {/* After what the draft rests on and cites, which are the draft's own: the translation is of its words alone. */}
+        {draftWords.block}
+      </div>
       <div className='flex items-center gap-2 border-t border-dashed border-foreground/15 pt-3'>
         {draft.text && !current.stale && onSend ? (
           <Button

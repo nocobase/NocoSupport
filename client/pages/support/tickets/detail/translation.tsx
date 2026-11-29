@@ -47,10 +47,13 @@ export function TranslationBlock({
   offer,
   translated = [],
   languagesAbove = false,
+  whole = false,
   onTranslate,
 }: {
   /** The languages are chosen beside the message's More button: none is offered again here. */
   readonly languagesAbove?: boolean;
+  /** Shown whole rather than folded to a few lines, where what holds it scrolls (a draft's card). */
+  readonly whole?: boolean;
   readonly translation: Translation | undefined;
   /** The message's files, which links in the translation may show. */
   readonly files?: readonly AttachedFile[];
@@ -190,9 +193,13 @@ export function TranslationBlock({
       {open ? (
         // The earlier translation, dimmed while the new one is on its way.
         <div className={pending ? 'opacity-60' : undefined}>
-          <LongText lines={5}>
+          {whole ? (
             <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
-          </LongText>
+          ) : (
+            <LongText lines={5}>
+              <EntryMarkdown files={files}>{translation.text}</EntryMarkdown>
+            </LongText>
+          )}
         </div>
       ) : null}
     </div>

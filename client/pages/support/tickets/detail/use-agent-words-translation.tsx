@@ -31,6 +31,8 @@ export function useAgentWordsTranslation(
     readonly show: () => void;
     readonly hide: () => void;
   },
+  /** `whole`: the translation shown whole rather than folded, where what holds it scrolls (a draft's card). */
+  options?: { readonly whole?: boolean },
 ): {
   readonly control: ReactNode;
   readonly block: ReactNode;
@@ -160,6 +162,7 @@ export function useAgentWordsTranslation(
         <TranslationBlock
           translation={translation}
           languagesAbove
+          whole={options?.whole}
           onTranslate={translate}
         />
       ) : null,
