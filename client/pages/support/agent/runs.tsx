@@ -435,14 +435,21 @@ function Outcome({
         {run.result.summary}
       </Hint>
     );
+  // A reply it wrote, at most two lines as the others, the whole of it on hover: what came of it (a trial, sent, held)
+  // before its words, where the clamp would cut it off after them.
   if (run.result?.text)
     return (
-      <p className='w-72 text-xs whitespace-normal text-muted-foreground'>
+      <Hint
+        text={run.result.text}
+        render={
+          <p className='line-clamp-2 w-72 text-xs whitespace-normal text-muted-foreground' />
+        }
+      >
+        {run.result.mode === 'test' ? `${t('agentRuns.testMode')} · ` : ''}
+        {run.result.sent ? `${t('agentRuns.sent')} · ` : ''}
+        {run.result.held ? `${t(`agentRuns.held.${run.result.held}`)} · ` : ''}
         {run.result.text}
-        {run.result.mode === 'test' ? ` · ${t('agentRuns.testMode')}` : ''}
-        {run.result.sent ? ` · ${t('agentRuns.sent')}` : ''}
-        {run.result.held ? ` · ${t(`agentRuns.held.${run.result.held}`)}` : ''}
-      </p>
+      </Hint>
     );
   if (run.result?.priority) {
     // On triage's own page, what a person took back of what the run set is said where it was set: the priority or
