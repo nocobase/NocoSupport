@@ -9,9 +9,12 @@ import enUS from '../../client/locales/en-US.js';
 import TagsPage from '../../client/pages/support/tags/index.js';
 import NewTagPage from '../../client/pages/support/tags/new.js';
 import WorkflowDefinitionPage from '../../client/pages/support/workflows/definition.js';
-import WorkflowDefinitionsPage from '../../client/pages/support/workflows/definitions.js';
-import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
 import WorkflowsPage from '../../client/pages/support/workflows/index.js';
+import {
+  DefinitionRedirect,
+  DefinitionsRedirect,
+  ExecutionsRedirect,
+} from '../../client/pages/support/workflows/legacy.js';
 import {
   FLOW_TONES,
   ticketFlowRoutes,
@@ -185,13 +188,11 @@ function Pages() {
       <Route path='/settings/tags' element={<TagsPage />}>
         <Route path='new' element={<NewTagPage />} />
       </Route>
-      <Route
-        path='/settings/workflows/definitions/:lifecycle'
-        element={<WorkflowDefinitionPage />}
-      />
       <Route path='/settings/workflows' element={<WorkflowsPage />}>
-        <Route path='definitions' element={<WorkflowDefinitionsPage />} />
-        <Route path='executions' element={<WorkflowExecutionsPage />} />
+        <Route path='definitions' element={<DefinitionsRedirect />} />
+        <Route path='definitions/:lifecycle' element={<DefinitionRedirect />} />
+        <Route path='executions' element={<ExecutionsRedirect />} />
+        <Route path=':lifecycle' element={<WorkflowDefinitionPage />} />
       </Route>
     </Routes>
   );
@@ -459,7 +460,7 @@ describe('the ticket flow diagram', () => {
   });
 
   it('shows the statuses by their names, the lines with the live days, and how to reach their settings', async () => {
-    await render('/settings/workflows/definitions/tickets');
+    await render('/settings/workflows/tickets');
     const { flow } = enUS.workflows.tickets;
     const { substatus } = enUS.tickets;
     const list = await screen.findByRole('list', { name: flow.routesLabel });
@@ -498,7 +499,7 @@ describe('the ticket flow diagram', () => {
   it("opens a line's settings over the diagram, asks before losing them, and closes once saved", async () => {
     workflowUpdate = true;
     const user = userEvent.setup();
-    await render('/settings/workflows/definitions/tickets');
+    await render('/settings/workflows/tickets');
     const { params } = enUS.workflows;
     await user.click(
       await screen.findByRole('button', {
@@ -540,7 +541,7 @@ describe('the ticket flow diagram', () => {
   });
 
   it('opens the group its address names, read-only for who may not update', async () => {
-    await render('/settings/workflows/definitions/tickets#reopening');
+    await render('/settings/workflows/tickets#reopening');
     const { params } = enUS.workflows;
     const dialog = await screen.findByRole('dialog', {
       name: params.groups.reopening,
@@ -557,7 +558,7 @@ describe('the ticket flow diagram', () => {
     workflowUpdate = true;
     waitingEnabled = false;
     const user = userEvent.setup();
-    await render('/settings/workflows/definitions/tickets');
+    await render('/settings/workflows/tickets');
     const { params } = enUS.workflows;
     await user.click(
       await screen.findByRole('button', {
@@ -573,37 +574,50 @@ describe('the ticket flow diagram', () => {
 });
 
 describe('workflow management', () => {
-  it('opens on 流程定义', async () => {
+  it('is one page listing the workflows, each opening its own page', async () => {
     await render('/settings/workflows');
 
-    // Each preset is set where it acts, so there is no Presets tab: Definitions is the default.
+    expect(
+      await screen.findByRole('link', { name: enUS.workflows.tickets.title }),
+    ).toHaveAttribute('href', '/settings/workflows/tickets');
+    // No tabs: a workflow's executions are on its own page.
+    expect(
+      screen.queryByRole('button', { name: enUS.workflows.tabs.executions }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('12 executions')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/settings/workflows',
+    );
+    // The whole row opens it, not its title alone.
+    await userEvent.click(screen.getByText('12 executions'));
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/settings/workflows/definitions',
+        '/settings/workflows/tickets',
       ),
     );
   });
 
-  it('lists the ticket workflow under 流程定义', async () => {
+  it('sends the old tab addresses to the one page', async () => {
     await render('/settings/workflows/definitions');
-
-    expect(
-      await screen.findByRole('link', { name: enUS.workflows.tickets.title }),
-    ).toHaveAttribute('href', '/settings/workflows/definitions/tickets');
-    expect(screen.getByRole('link', { name: '12 executions' })).toHaveAttribute(
-      'href',
-      '/settings/workflows/executions',
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/settings\/workflows$/u,
+      ),
     );
   });
 
-  it('says when no ticket has run the workflow yet', async () => {
+  it("shows a workflow's executions under its diagram, and says when it has none", async () => {
     await render('/settings/workflows/executions');
-
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/settings/workflows/tickets',
+      ),
+    );
     expect(await screen.findByText(/No executions yet/u)).toBeInTheDocument();
   });
 
   it('filters the executions by status through the Filters menu, with no text search', async () => {
-    await render('/settings/workflows/executions');
+    await render('/settings/workflows/tickets');
     expect(await screen.findByText(/No executions yet/u)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 

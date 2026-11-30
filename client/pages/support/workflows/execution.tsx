@@ -87,7 +87,7 @@ export default function WorkflowExecutionPage(): ReactElement {
           render={
             <Link
               replace
-              to={{ pathname: '../..', search: location.search }}
+              to={{ pathname: '..', search: location.search }}
               relative='path'
             />
           }

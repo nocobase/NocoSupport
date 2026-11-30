@@ -1,6 +1,6 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useMemo } from 'react';
-import { Link, Outlet, useOutlet } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import { WorkflowDefinitionList } from '#extensions/nocobase-workflow-management/definition-list';
@@ -16,14 +16,16 @@ interface WorkflowSummary {
   readonly lastActivityAt: string | null;
 }
 
-/** Tab `definitions` of Workflow management: every workflow, even the only one (Lifecycle UI). */
-export default function WorkflowDefinitionsPage(): ReactElement {
+/**
+ * Every workflow, even the only one (Lifecycle UI), on Workflow management's page; each opens its own page, which shows
+ * its executions too.
+ */
+export default function WorkflowDefinitions(): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const child = useOutlet();
   const title = useWorkflowTitle();
+  const navigate = useNavigate();
   const request = useListData<{ data: WorkflowSummary[] }>('workflows', {
-    active: child === null,
     keepPreviousData: true,
   });
   const dateFormat = useMemo(
@@ -34,7 +36,6 @@ export default function WorkflowDefinitionsPage(): ReactElement {
       }),
     [locale],
   );
-  if (child) return <Outlet />;
   const rows = (request.data?.data ?? []).map((workflow) => ({
     id: workflow.name,
     title: (
@@ -45,13 +46,9 @@ export default function WorkflowDefinitionsPage(): ReactElement {
     name: workflow.name,
     activity: (
       <span className='flex flex-col items-end'>
-        <Link
-          className='hover:text-primary'
-          to={`../executions`}
-          relative='path'
-        >
+        <span>
           {t('workflows.definitions.count', { count: workflow.executionCount })}
-        </Link>
+        </span>
         <span className='text-xs text-muted-foreground'>
           {workflow.lastActivityAt
             ? t('workflows.definitions.latest', {
@@ -83,6 +80,8 @@ export default function WorkflowDefinitionsPage(): ReactElement {
         executionActivity: t('workflows.definitions.executionActivity'),
       }}
       onRefresh={request.reload}
+      // The whole row opens the workflow, as its title does.
+      onOpen={(name) => void navigate(encodeURIComponent(name))}
     />
   );
 }

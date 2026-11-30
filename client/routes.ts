@@ -1301,7 +1301,9 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     ],
   },
   {
-    // Workflow management: one entry; Definitions and Executions are its URL tabs, without navigation (Lifecycle UI).
+    // Workflow management: one page listing every workflow; a workflow's page shows its diagram, parameters and
+    // executions, and a record's run opens under it. It had Definitions and Executions tabs until 2026-11-30, whose
+    // addresses redirect (`workflows/legacy.tsx`, .agents/rules/workflows.md).
     // It had a Presets tab; each preset is now set where it acts (see `pages/support/reminders/card.tsx`).
     parent: SYSTEM_SETTINGS_CATEGORIES.automation,
     name: 'workflows',
@@ -1319,40 +1321,60 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     componentLoader: () => import('./pages/support/workflows/index.js'),
     children: [
       {
-        name: 'workflowDefinitions',
+        name: 'workflowDefinitionsLegacy',
         path: 'definitions',
         componentLoader: () =>
-          import('./pages/support/workflows/definitions.js'),
-        children: [
-          {
-            name: 'workflowDefinition',
-            path: ':lifecycle',
-            breadcrumb: { title: 'workflows.definitions.detailTitle' },
-            componentLoader: () =>
-              import('./pages/support/workflows/definition.js'),
-          },
-        ],
+          import('./pages/support/workflows/legacy.js').then((module) => ({
+            default: module.DefinitionsRedirect,
+          })),
       },
       {
-        name: 'workflowExecutions',
+        name: 'workflowDefinitionLegacy',
+        path: 'definitions/:lifecycle',
+        componentLoader: () =>
+          import('./pages/support/workflows/legacy.js').then((module) => ({
+            default: module.DefinitionRedirect,
+          })),
+      },
+      {
+        name: 'workflowExecutionsLegacy',
         path: 'executions',
         componentLoader: () =>
-          import('./pages/support/workflows/executions.js'),
+          import('./pages/support/workflows/legacy.js').then((module) => ({
+            default: module.ExecutionsRedirect,
+          })),
+      },
+      {
+        name: 'workflowExecutionLegacy',
+        path: 'executions/:lifecycle/:recordId',
+        componentLoader: () =>
+          import('./pages/support/workflows/legacy.js').then((module) => ({
+            default: module.ExecutionRedirect,
+          })),
+      },
+      {
+        // The address before tasks had a workflow.
+        name: 'workflowTicketExecutionLegacy',
+        path: 'executions/:legacyTicketId',
+        componentLoader: () =>
+          import('./pages/support/workflows/legacy.js').then((module) => ({
+            default: module.LegacyTicketExecutionRedirect,
+          })),
+      },
+      {
+        name: 'workflowDefinition',
+        path: ':lifecycle',
+        breadcrumb: { title: 'workflows.definitions.detailTitle' },
+        componentLoader: () =>
+          import('./pages/support/workflows/definition.js'),
         children: [
           {
-            // One record's run: `tickets/:id` or `tasks/:id` (tasks design §3.10).
+            // One record's run: `tickets/:id`, `tasks/:id` or `approvals/:id` (tasks design §3.10).
             name: 'workflowExecution',
-            path: ':lifecycle/:recordId',
+            path: ':recordId',
             breadcrumb: { title: 'workflows.executions.detailTitle' },
             componentLoader: () =>
               import('./pages/support/workflows/execution.js'),
-          },
-          {
-            // The address before tasks had a workflow: redirects to `tickets/:id`.
-            name: 'workflowExecutionLegacy',
-            path: ':legacyTicketId',
-            componentLoader: () =>
-              import('./pages/support/workflows/execution-legacy.js'),
           },
         ],
       },

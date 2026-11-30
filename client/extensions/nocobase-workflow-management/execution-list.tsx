@@ -12,7 +12,8 @@ import { DataTable } from '#components/data-table/data-table';
 export interface WorkflowExecutionRow {
   id: string;
   record: ReactNode;
-  workflow: ReactNode;
+  /** Application change: shown only when `labels.workflow` is given. */
+  workflow?: ReactNode;
   state: ReactNode;
   /** Application addition: the record's owner, shown when `labels.owner` is given. */
   owner?: ReactNode;
@@ -23,6 +24,8 @@ export interface WorkflowExecutionListProps {
   loaded: boolean;
   loading: boolean;
   filters: ReactNode;
+  /** Application change: a heading on the left of the filters' row, which then sits on the right. */
+  title?: ReactNode;
   status?: ReactNode;
   listState?: ListState;
   onClearFilters?: () => void;
@@ -31,7 +34,11 @@ export interface WorkflowExecutionListProps {
     /** Legacy adapter label; ready lists no longer render a Refresh control. */
     refresh?: string;
     record: string;
-    workflow: string;
+    /**
+     * Application change: titles the workflow column; omitted, there is none, as on a page of one workflow's
+     * executions.
+     */
+    workflow?: string;
     state: string;
     /** Application addition: titles an owner column between the state and the date; omitted, there is none. */
     owner?: string;
@@ -67,6 +74,7 @@ export function WorkflowExecutionList({
   loaded,
   loading,
   filters,
+  title,
   status,
   empty,
   labels,
@@ -90,7 +98,16 @@ export function WorkflowExecutionList({
   return (
     <section className='flex flex-col gap-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-wrap items-center gap-2'>{filters}</div>
+        {title}
+        <div
+          className={
+            title
+              ? 'ml-auto flex flex-wrap items-center justify-end gap-2'
+              : 'flex flex-wrap items-center gap-2'
+          }
+        >
+          {filters}
+        </div>
       </div>
       {status}
       {(listState !== undefined || loaded || loading) && (
@@ -117,12 +134,16 @@ export function WorkflowExecutionList({
                 enableSorting: false,
                 cell: ExecutionRecordCell,
               },
-              {
-                id: 'workflow',
-                header: labels.workflow,
-                enableSorting: false,
-                cell: ExecutionWorkflowCell,
-              },
+              ...(labels.workflow
+                ? [
+                    {
+                      id: 'workflow',
+                      header: labels.workflow,
+                      enableSorting: false,
+                      cell: ExecutionWorkflowCell,
+                    },
+                  ]
+                : []),
               // Application change: the state sorts when the page passes `onSortState`.
               stateMeta
                 ? {

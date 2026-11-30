@@ -305,11 +305,14 @@ describe('app client routes', () => {
       ...systemSettingsAuthorizations,
       ...[
         'workflows',
-        'workflowDefinitions',
-        'workflowDefinition',
-        'workflowExecutions',
-        'workflowExecution',
+        // The Definitions and Executions tabs' addresses, which redirect to the one page.
+        'workflowDefinitionsLegacy',
+        'workflowDefinitionLegacy',
+        'workflowExecutionsLegacy',
         'workflowExecutionLegacy',
+        'workflowTicketExecutionLegacy',
+        'workflowDefinition',
+        'workflowExecution',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
       // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
       {

@@ -7,6 +7,7 @@ import {
   Link,
   useLocation,
   useNavigate,
+  useOutlet,
   useParams,
   useResolvedPath,
 } from 'react-router';
@@ -23,13 +24,15 @@ import { useListData } from '#hooks/use-list-data';
 
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { useLifecycleLabels, useWorkflowTitle } from './labels.js';
+import { useLifecycleLabels, useWorkflowTitle, WORKFLOWS } from './labels.js';
 import {
   GROUP_ORDER,
   GROUP_SPECS,
   type ParameterGroup,
 } from './parameter-specs.js';
 import { ParameterGroupDialog } from './parameter-dialog.js';
+import WorkflowExecutions from './executions.js';
+import { isOneOfValues } from '../tickets/types.js';
 import { TicketFlowDiagram } from './ticket-flow-diagram.js';
 
 interface WorkflowDetail {
@@ -41,8 +44,9 @@ interface WorkflowDetail {
 }
 
 /**
- * Route `definitions/:lifecycle`: a workflow's diagram, whose lines open their parameters in a dialog (Lifecycle UI).
- * The address's hash names the open group, so a link can open it directly and a refresh keeps it.
+ * Route `:lifecycle`: a workflow's diagram, whose lines open their parameters in a dialog (Lifecycle UI), and under it
+ * the records it runs on; one of them opens its run in place of the page. The address's hash names the open group,
+ * so a link can open it directly and a refresh keeps it.
  */
 export default function WorkflowDefinitionPage(): ReactElement {
   const { t } = useTranslation();
@@ -59,6 +63,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
   });
   const location = useLocation();
   const navigate = useNavigate();
+  const child = useOutlet();
   const request = useListData<{ data: WorkflowDetail }>(
     `workflows/${encodeURIComponent(lifecycle)}`,
   );
@@ -72,23 +77,19 @@ export default function WorkflowDefinitionPage(): ReactElement {
       ) as Readonly<Record<string, unknown>>,
     [workflow?.parameterGroups],
   );
-  // The trail names the workflow under Definitions instead of a generic title.
-  const tabPath = useResolvedPath('..', { relative: 'path' }).pathname;
-  const rootPath = useResolvedPath('../..', { relative: 'path' }).pathname;
+  // The trail names the workflow under Workflow management instead of a generic title; a run's page has its own.
+  const rootPath = useResolvedPath('..', { relative: 'path' }).pathname;
   const settingsCrumb = useSettingsHomeCrumb();
   usePageBreadcrumb(
-    workflow
+    workflow && !child
       ? [
           settingsCrumb,
           { label: t('navigation.workflows'), to: rootPath },
-          {
-            label: t('workflows.tabs.definitions'),
-            to: tabPath,
-          },
           { label: title(workflow) },
         ]
       : null,
   );
+  if (child) return child;
   if (request.error && !workflow)
     return (
       <LoadError
@@ -231,6 +232,18 @@ export default function WorkflowDefinitionPage(): ReactElement {
           )
         }
       />
+      {isOneOfValues(WORKFLOWS, workflow.name) ? (
+        <section id='executions' aria-labelledby='workflow-executions'>
+          <WorkflowExecutions
+            workflow={workflow.name}
+            title={
+              <h2 id='workflow-executions' className='text-base font-medium'>
+                {t('workflows.tabs.executions')}
+              </h2>
+            }
+          />
+        </section>
+      ) : null}
       {opened ? (
         <ParameterGroupDialog
           key={`${opened.key}:${opened.revision}`}

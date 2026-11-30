@@ -157,6 +157,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/lifecycles.md](.agents/rules/lifecycles.md)               | Changing a lifecycle definition, its parameters, or anything that reads or saves them                        |
 | [.agents/rules/ticket-handling.md](.agents/rules/ticket-handling.md)     | Changing who may work on a ticket, its owner or participants, or writing its timeline outside `appendEntry`  |
 | [.agents/rules/attachments.md](.agents/rules/attachments.md)             | Changing what may be uploaded, or adding an administration page for files                                    |
+| [.agents/rules/workflows.md](.agents/rules/workflows.md)                 | Changing Workflow management's page, or adding a workflow to it                                              |
 
 ## Visible and manageable role assignments
 

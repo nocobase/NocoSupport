@@ -35,6 +35,8 @@ export interface WorkflowDefinitionListProps {
   sort?: { ascending: boolean };
   onSort?: () => void;
   onRefresh: () => void;
+  /** Application change: a click anywhere on a row opens that workflow, by the row's id. */
+  onOpen?: (id: string) => void;
 }
 
 type DefinitionActivityMeta = ColumnMeta<WorkflowDefinitionRow, unknown> &
@@ -54,6 +56,7 @@ export function WorkflowDefinitionList({
   sort,
   onSort,
   onRefresh,
+  onOpen,
 }: WorkflowDefinitionListProps): ReactElement {
   const activityMeta: DefinitionActivityMeta = { labels, sort, onSort };
   return (
@@ -64,9 +67,12 @@ export function WorkflowDefinitionList({
         </aside>
       )}
       <div className='flex w-full min-w-0 flex-1 flex-col gap-4'>
-        <div className='flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center'>
-          <div className='min-w-0 flex-1 sm:max-w-xs'>{search}</div>
-        </div>
+        {/* Application change: no empty toolbar row, whose gap pushed the list down, when there is no search. */}
+        {search != null && (
+          <div className='flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center'>
+            <div className='min-w-0 flex-1 sm:max-w-xs'>{search}</div>
+          </div>
+        )}
         {status}
         {(listState !== undefined || loaded || loading) && (
           <div className='bg-card'>
@@ -82,6 +88,7 @@ export function WorkflowDefinitionList({
               // Application change: the words alone, which the list's feedback draws in place of its "No data yet".
               emptyMessage={empty}
               getRowId={(row) => row.id}
+              onRowClick={onOpen ? (row) => onOpen(row.original.id) : undefined}
               pagination={false}
               manualSorting
               sortingState={

@@ -5,10 +5,8 @@ import type { PagePermissionTitles } from '@nocobase/app-plugin-authorization/cl
  * Do not add navigation/breadcrumbs or change authorization ids just to name a permission.
  */
 export const pagePermissionTitles: PagePermissionTitles = {
-  // Tickets settings: the dialogs and the Workflow management tabs have no navigation title of their own.
+  // Tickets settings: the dialogs have no navigation title of their own.
   ticketTagsNew: 'tags.newTitle',
-  workflowDefinitions: 'workflows.tabs.definitions',
-  workflowExecutions: 'workflows.tabs.executions',
   // The template detail drawer shares the list page grant.
   // The dialog that starts evaluations over the Evaluations page.
   agentEvalRun: 'agentEvals.runDialog.title',

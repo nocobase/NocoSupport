@@ -1,6 +1,6 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useMemo } from 'react';
-import { Outlet, useLocation, useOutlet } from 'react-router';
+import { type ReactElement, type ReactNode, useEffect, useMemo } from 'react';
+import { useLocation } from 'react-router';
 
 import {
   AppliedFiltersBar,
@@ -32,7 +32,7 @@ import {
   type TicketState,
 } from '../tickets/types.js';
 import type { ListBody } from '../types.js';
-import { useWorkflowTitle, type WorkflowName, WORKFLOWS } from './labels.js';
+import { useWorkflowTitle, type WorkflowName } from './labels.js';
 
 const PAGE_SIZE = 20;
 
@@ -51,17 +51,22 @@ export interface Execution {
 }
 
 /**
- * Tab `executions` of Workflow management: the records one workflow runs on — tickets or tasks, picked by the
- * Workflow control, since the server lists one workflow at a time — with their current status, filtered and paged by
- * the server, by the latest transition or by the state's stored code; workflow, status, sort, order and page in the
- * URL (Lifecycle UI, tasks design §3.10). No text search: the Filters menu alone. The record's title and owner do
- * not sort (T1.8).
+ * The records one workflow runs on — tickets, tasks or approvals — with their current status, on that workflow's page
+ * under its diagram, filtered and paged by the server, by the latest transition or by the state's stored code; status,
+ * sort, order and page in the URL (Lifecycle UI, tasks design §3.10). No text search: the Filters menu alone. The
+ * record's title and owner do not sort (T1.8). A row opens the record's run, a page under the workflow's.
  */
-export default function WorkflowExecutionsPage(): ReactElement {
+export default function WorkflowExecutions({
+  workflow,
+  title,
+}: {
+  readonly workflow: WorkflowName;
+  /** The section's heading, on the left of the Filters menu's row. */
+  readonly title?: ReactNode;
+}): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const location = useLocation();
-  const child = useOutlet();
   const format = useTicketFormat();
   const workflowTitle = useWorkflowTitle();
   const approvalFormat = useApprovalFormat();
@@ -69,10 +74,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
     useUrlSearch({
       resetParams: ['page'],
     });
-  const workflowParam = searchParams.get('workflow');
-  const workflow: WorkflowName = isOneOfValues(WORKFLOWS, workflowParam)
-    ? workflowParam
-    : 'tickets';
   const states: readonly string[] =
     workflow === 'tasks'
       ? TASK_STATES
@@ -93,9 +94,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
       ? 'asc'
       : 'desc';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
-  const ticketOptions = useTicketOptions(
-    child === null && workflow === 'tickets',
-  );
+  const ticketOptions = useTicketOptions(workflow === 'tickets');
   const substatusById = useMemo(() => {
     const map = new Map<string, { key: string; name: string | null }>();
     const options = ticketOptions.options?.substatuses;
@@ -114,7 +113,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
   });
   const request = useListData<ListBody<Execution>>(
     `workflows/${workflow}/executions?${remote}`,
-    { active: child === null, keepPreviousData: true },
+    { keepPreviousData: true },
   );
   // The previous answer stays while the next loads, within this workflow: another workflow's rows would link and read
   // as this one's.
@@ -126,7 +125,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // A page past the end (the last rows left the result) moves back to the last one.
   const pastEnd =
-    child === null &&
     !request.loading &&
     !request.error &&
     data !== undefined &&
@@ -148,7 +146,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
       }),
     [locale],
   );
-  if (child) return <Outlet />;
 
   // Words of what each execution is, typed in the Filters menu's box, in the address as `q`.
   const filterKeyword = {
@@ -203,7 +200,7 @@ export default function WorkflowExecutionsPage(): ReactElement {
         record: (
           <RecordLink
             to={{
-              pathname: `${workflow}/${encodeURIComponent(row.recordId)}`,
+              pathname: encodeURIComponent(row.recordId),
               search: location.search,
             }}
           >
@@ -216,7 +213,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
                   : `${format.number(row.number)} ${row.title}`}
           </RecordLink>
         ),
-        workflow: workflowTitle({ name: workflow, title: '' }),
         state:
           workflow === 'tasks' && isOneOfValues(TASK_STATES, row.state) ? (
             <TaskStatusBadge status={row.state} />
@@ -248,37 +244,10 @@ export default function WorkflowExecutionsPage(): ReactElement {
       }))}
       loaded={data !== undefined && !request.error}
       loading={request.loading}
-      // The list's own row: the Workflow control (a view control rather than a filter: it picks the list, resets the
-      // filters, and Clear filters leaves it), then the Filters menu; the list puts Refresh on the right.
+      title={title}
+      // The list's own row: the heading, then the Filters menu on the right.
       filters={
         <>
-          <FilterSelect
-            value={workflow === 'tickets' ? undefined : workflow}
-            allLabel={workflowTitle({ name: 'tickets', title: '' })}
-            groups={[
-              {
-                options: [
-                  {
-                    value: 'tasks',
-                    label: workflowTitle({ name: 'tasks', title: '' }),
-                  },
-                  {
-                    value: 'approvals',
-                    label: workflowTitle({ name: 'approvals', title: '' }),
-                  },
-                ],
-              },
-            ]}
-            onChange={(value) =>
-              updateParams((params) => {
-                for (const name of ['status', 'page', 'sort', 'order'])
-                  params.delete(name);
-                if (value) params.set('workflow', value);
-                else params.delete('workflow');
-              })
-            }
-            aria-label={t('workflows.executions.workflowFilter')}
-          />
           <FilterMenu
             dimensions={filterDimensions}
             keyword={filterKeyword}
@@ -331,7 +300,6 @@ export default function WorkflowExecutionsPage(): ReactElement {
             : workflow === 'approvals'
               ? t('workflows.executions.approval')
               : t('workflows.executions.record'),
-        workflow: t('workflows.executions.workflow'),
         state: t('workflows.executions.state'),
         owner: t('workflows.executions.owner'),
         createdAt: t('workflows.executions.changedAt'),

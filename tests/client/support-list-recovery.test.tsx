@@ -1,12 +1,12 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, Outlet, Route, Routes } from 'react-router';
+import { Link, Outlet, Route, Routes, useParams } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import CompanyTicketsTab from '../../client/pages/support/companies/detail/tickets.js';
-import WorkflowExecutionsPage from '../../client/pages/support/workflows/executions.js';
+import WorkflowExecutions from '../../client/pages/support/workflows/executions.js';
 import { agent, apiError, renderSupport } from '../helpers/support-client.js';
 
 const ticket = {
@@ -111,18 +111,21 @@ const execution = {
   createdAt: '2026-10-29T08:00:00.000Z',
 };
 
+/** A workflow's executions, as its page shows them, with a way to another workflow's page. */
+function Executions() {
+  const { lifecycle = 'tickets' } = useParams();
+  return (
+    <>
+      <Link to='/settings/workflows/tasks'>Switch</Link>
+      <WorkflowExecutions workflow={lifecycle as 'tickets' | 'tasks'} />
+    </>
+  );
+}
+
 function renderExecutions(api: (call: ApiCall) => unknown, route: string) {
   return renderSupport(
     <Routes>
-      <Route
-        path='/settings/workflows/executions'
-        element={
-          <>
-            <Link to='?workflow=tasks'>Switch</Link>
-            <WorkflowExecutionsPage />
-          </>
-        }
-      />
+      <Route path='/settings/workflows/:lifecycle' element={<Executions />} />
     </Routes>,
     {
       route,
@@ -132,7 +135,7 @@ function renderExecutions(api: (call: ApiCall) => unknown, route: string) {
   );
 }
 
-it('leaves another workflow’s rows behind as soon as the workflow changes', async () => {
+it('leaves another workflow’s rows behind as soon as another workflow opens', async () => {
   const never = new Promise(() => {});
   renderExecutions((call) => {
     if (call.path === 'workflows/tickets/executions')
@@ -143,7 +146,7 @@ it('leaves another workflow’s rows behind as soon as the workflow changes', as
         data: { tags: [], substatuses: { open: [], paused: [], done: [] } },
       };
     return apiError(404, 'NOT_HANDLED');
-  }, '/settings/workflows/executions');
+  }, '/settings/workflows/tickets');
   expect(await screen.findByText(/Console shows a blank page/u)).toBeVisible();
 
   await userEvent.click(screen.getByRole('link', { name: 'Switch' }));
@@ -168,7 +171,7 @@ it('moves back from an execution page past the end', async () => {
         data: { tags: [], substatuses: { open: [], paused: [], done: [] } },
       };
     return apiError(404, 'NOT_HANDLED');
-  }, '/settings/workflows/executions?page=5');
+  }, '/settings/workflows/tickets?page=5');
 
   expect(await screen.findByText(/Console shows a blank page/u)).toBeVisible();
   expect(pagesAsked).toEqual(['5', '1']);
