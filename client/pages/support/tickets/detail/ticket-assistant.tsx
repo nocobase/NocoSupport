@@ -6,7 +6,7 @@ import {
   ChevronLeftIcon,
   CornerDownRightIcon,
   MessageSquareIcon,
-  SparklesIcon,
+  MessageCircleIcon,
   SquareIcon,
   SquarePenIcon,
   XIcon,
@@ -320,7 +320,10 @@ export function AssistantConversation({
             </Button>
           ) : null}
           <h2 className='flex min-w-0 items-center gap-1.5 text-sm font-medium'>
-            <SparklesIcon className='size-4 shrink-0 text-(--ai)' aria-hidden />
+            <MessageCircleIcon
+              className='size-4 shrink-0 text-(--ai)'
+              aria-hidden
+            />
             {t('ticketAgent.sections.conversation')}
           </h2>
         </div>
@@ -736,7 +739,7 @@ export function AskAssistantButton({
       )}
       onClick={onClick}
     >
-      <SparklesIcon data-icon='inline-start' className='text-(--ai)' />
+      <MessageCircleIcon data-icon='inline-start' className='text-(--ai)' />
       <span className='truncate'>{t('ticketAgent.ask')}</span>
     </Button>
   );
