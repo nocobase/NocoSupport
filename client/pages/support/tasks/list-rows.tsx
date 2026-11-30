@@ -131,12 +131,13 @@ export function TaskRow({
     <li
       className={cn(
         RULED_ROW,
-        'md:min-h-12 md:py-2',
+        // On a phone the two lines sit close, as one task's.
+        'max-md:gap-1.5 md:min-h-12 md:py-2',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=task-row-link]:focus-visible]:ring-[3px] has-[[data-slot=task-row-link]:focus-visible]:ring-ring/50',
       )}
     >
-      <div className='flex min-w-0 items-center gap-3 md:flex-1'>
+      <div className='flex min-w-0 items-center gap-3 max-md:pr-7 md:flex-1'>
         {/* Says what a press does, as on a ticket's Tasks card; an issue on GitHub says when it is done: its mark is grey,
             and says so on hover. Nothing to say to someone who cannot press it. */}
         <Tooltip disabled={!task.external && !onToggle}>
@@ -195,7 +196,8 @@ export function TaskRow({
                 <span
                   className={cn(
                     CHIP,
-                    'relative z-10 max-w-56 shrink-0 text-muted-foreground',
+                    // Not on a phone, where the title needs the line's room and the mark before it says where it lives.
+                    'relative z-10 max-w-56 shrink-0 text-muted-foreground max-md:hidden',
                     task.external.syncStatus === 'failed' &&
                       'border-destructive/50 text-destructive',
                   )}
@@ -214,7 +216,8 @@ export function TaskRow({
           </Tooltip>
         ) : null}
       </div>
-      <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
+      {/* On a phone one line under the title, from where the number starts: when it is due, what it is for, whose. */}
+      <div className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground max-md:pl-7 md:shrink-0 md:justify-end'>
         {task.dueAt ? (
           // Overdue shows in the time's colour alone, with the word for screen readers: a badge took the row's room.
           <span
@@ -260,13 +263,16 @@ export function TaskRow({
             <TooltipContent>{task.owner.name}</TooltipContent>
           </Tooltip>
         ) : null}
+      </div>
+      {/* The row's menu: at its end from md up; on a phone at the end of the title's line, so the row is two lines. */}
+      <span className='flex shrink-0 max-md:absolute max-md:top-2.5 max-md:right-3 sm:max-md:right-5 md:-ml-3'>
         <TaskRowMenu
           task={task}
           to={to}
           canEdit={canEdit}
           onDelete={onDelete}
         />
-      </div>
+      </span>
     </li>
   );
 }

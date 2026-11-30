@@ -120,6 +120,7 @@ export function DescriptionEditor({
   onEscape,
   compact = false,
   oneLine = false,
+  short = false,
   className,
   ref,
   filesRefused,
@@ -146,6 +147,8 @@ export function DescriptionEditor({
   readonly compact?: boolean;
   /** With `compact`: one line while empty, growing as it is written. */
   readonly oneLine?: boolean;
+  /** With `compact`: while empty, one line on a phone and two from md up, growing as it is written. */
+  readonly short?: boolean;
   /** On the editor's frame, such as a background where it does not sit on a card. */
   readonly className?: string;
   readonly ref?: Ref<DescriptionEditorHandle>;
@@ -319,7 +322,14 @@ export function DescriptionEditor({
         className={cn(className, invalid && 'border-destructive')}
         contentClassName={cn(
           compact
-            ? cn('max-h-64 overflow-y-auto', oneLine ? 'min-h-0' : 'min-h-24')
+            ? cn(
+                'max-h-64 overflow-y-auto',
+                oneLine
+                  ? 'min-h-0'
+                  : short
+                    ? 'min-h-10 md:min-h-16'
+                    : 'min-h-24',
+              )
             : 'min-h-32',
           '[&_img]:my-1 [&_img]:inline-block [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-md [&_img]:border [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring',
         )}

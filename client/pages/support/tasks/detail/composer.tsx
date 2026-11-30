@@ -268,6 +268,8 @@ export function TaskComposer({
           onSubmit={() => void send()}
           onMentionSearch={searchColleagues}
           compact
+          // One line on a phone, two on a wider screen, until something is written.
+          short
           // On the page itself rather than in a card, as a ticket's reply box is: its own white ground.
           className='bg-card'
           // The send button sits in the box, at the foot of what it sends.

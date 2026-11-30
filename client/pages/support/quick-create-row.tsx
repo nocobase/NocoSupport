@@ -106,6 +106,9 @@ export function QuickCreateFrame({
   );
 }
 
-/** The bare name input of an opened New row, as a new task's title is: the group is its frame. */
+/**
+ * The bare name input of an opened New row, as a new task's title is: the group is its frame. 16px below md, as the
+ * inputs are: a phone's browser zooms the page into a field whose text is smaller as it takes focus.
+ */
 export const QUICK_CREATE_TITLE =
-  'min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground';
+  'min-w-0 flex-1 bg-transparent text-base font-medium outline-none md:text-sm placeholder:font-normal placeholder:text-muted-foreground';

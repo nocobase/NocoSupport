@@ -289,7 +289,7 @@ function NewTagForm({
             <Input
               aria-label={t('tags.customColor.code')}
               placeholder='#3B82F6'
-              className='w-32 font-mono text-xs'
+              className='w-32 font-mono text-base md:text-xs'
               value={custom}
               onChange={(event) => {
                 const next = event.target.value;

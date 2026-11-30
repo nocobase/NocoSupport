@@ -392,7 +392,8 @@ function QuickCreateForm({
         ) : (
           <TaskMark done={false} />
         )}
-        {/* Bare: the group is its frame, and the global focus ring of a field would draw a box inside it. */}
+        {/* Bare: the group is its frame, and the global focus ring of a field would draw a box inside it. 16px below md:
+            a phone's browser zooms the page into a smaller field as it takes focus. */}
         <input
           ref={titleRef}
           autoFocus
@@ -406,7 +407,7 @@ function QuickCreateForm({
                 ? copy.openPlaceholder
                 : t('tasks.quickCreate.placeholder')
           }
-          className='min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground'
+          className='min-w-0 flex-1 bg-transparent text-base font-medium md:text-sm outline-none placeholder:font-normal placeholder:text-muted-foreground'
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={onTitleKeyDown}
         />

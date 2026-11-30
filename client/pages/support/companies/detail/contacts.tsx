@@ -183,7 +183,7 @@ export default function CompanyContactsTab(): ReactElement {
                 }}
                 placeholder={t('contacts.directory.searchPlaceholder')}
                 aria-label={t('contacts.directory.search')}
-                className='h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden'
+                className='h-8 min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden'
               />
               {loading ? <Spinner className='text-muted-foreground' /> : null}
               {createPermission.can ? createButton('ghost') : null}
