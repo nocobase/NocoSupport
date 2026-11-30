@@ -87,6 +87,35 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   expect(screen.queryByRole('region', { name: copy.summary })).toBeNull();
 });
 
+it('marks the words the summary’s next step begins with, in one paragraph, and shows one without them as it is', async () => {
+  render(
+    apiFor({
+      summary: {
+        state: 'ready',
+        text: '客户问时区怎么算。下一步：请客户确认 timezone 值。',
+        at: '2026-11-25T09:00:00.000Z',
+      },
+    }),
+  );
+  const marker = await screen.findByText('下一步：');
+  expect(marker.tagName).toBe('SPAN');
+  expect(marker.parentElement!.textContent).toBe(
+    '客户问时区怎么算。下一步：请客户确认 timezone 值。',
+  );
+  cleanup();
+  render(
+    apiFor({
+      summary: {
+        state: 'ready',
+        text: 'Nothing to do next is said here.',
+        at: '2026-11-25T09:00:00.000Z',
+      },
+    }),
+  );
+  expect(
+    await screen.findByText('Nothing to do next is said here.'),
+  ).toBeTruthy();
+});
 it('shows no summary, not even one written before, while the summary is switched off', async () => {
   const api = apiFor({
     summary: {
@@ -152,9 +181,7 @@ it('shows the summary as where the ticket stands, and leaves what the investigat
   });
   render(api);
   expect(
-    await screen.findByText(
-      'CSV export fails with E701, a known defect. Next: offer XLSX.',
-    ),
+    await screen.findByText(/CSV export fails with E701, a known defect\./u),
   ).toBeTruthy();
   // Headed as the summary, the heading itself opening the run that wrote it; the time beside it is a time.
   const heading = screen.getByRole('heading', {
@@ -262,11 +289,7 @@ it('says the next step in the summary alone, showing none of the actions an earl
       },
     }),
   );
-  expect(
-    await screen.findByText(
-      'Uploads fail over 10 MB. Next: reply with the limit.',
-    ),
-  ).toBeTruthy();
+  expect(await screen.findByText(/^Uploads fail over 10 MB\. /u)).toBeTruthy();
   expect(screen.queryByText('Waiting.')).toBeNull();
   expect(
     screen.queryByRole('button', { name: copy.nextStep.kinds.reply }),

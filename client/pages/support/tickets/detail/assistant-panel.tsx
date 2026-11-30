@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon } from 'lucide-react';
+import { RefreshCwIcon, SparklesIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -149,6 +149,26 @@ function investigationPendingKey(investigation: InvestigationView) {
     : investigation.waiting === 'queued'
       ? 'ticketAgent.investigation.waiting'
       : 'ticketAgent.investigation.pending';
+}
+
+/** The words the summary's last sentence, the next step, begins with, in English or Chinese. */
+const NEXT_STEP = /(?:Next:|下一步[：:])/gu;
+
+/**
+ * The summary as one paragraph, the words that begin its next step in the theme colour, so the step is found at a
+ * glance; a summary written without them shows as it is.
+ */
+function SummaryText({ text }: { readonly text: string }): ReactElement {
+  // The last of them: the step is the summary's last sentence.
+  const match = [...text.matchAll(NEXT_STEP)].at(-1);
+  if (match?.index === undefined) return <p>{text}</p>;
+  return (
+    <p>
+      {text.slice(0, match.index)}
+      <span className='font-medium text-primary'>{match[0]}</span>
+      {text.slice(match.index + match[0].length)}
+    </p>
+  );
 }
 
 export function TicketAssistantPanel({
@@ -429,13 +449,18 @@ export function TicketAssistantPanel({
       data-ticket-summary=''
       // At the timeline's foot a card of its own, set apart from the messages above it; in the side column, unframed as
       // the column's other cards are.
+      // At the timeline's foot, tinted with the theme colour and marked with a sparkle, so it reads as the agents'
+      // and not as one more message.
       className={cn(
-        'flex flex-col gap-3',
-        summaryTarget && 'rounded-lg border bg-card p-3',
+        'flex flex-col gap-2 text-sm',
+        // Compact at the timeline's foot: a few lines over the reply box, smaller than the messages above it.
+        summaryTarget &&
+          'gap-1 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-[0.8125rem]',
       )}
     >
-      <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
-        <h2 className='text-[0.8125rem] font-semibold text-muted-foreground'>
+      <div className='flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+        <h2 className='flex items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground'>
+          <SparklesIcon className='size-3.5 text-primary' aria-hidden />
           {/* The heading names what the agent wrote, and opens how it wrote it, as an agent's name does on the
                     timeline. */}
           <ProcessName
@@ -444,8 +469,9 @@ export function TicketAssistantPanel({
             {t('ticketAgent.summary')}
           </ProcessName>
         </h2>
-        {/* The icon buttons touch, so their glyphs sit as far apart as the time does from the first. */}
-        <div className='-mr-2 flex items-center'>
+        {/* The icon buttons touch, so their glyphs sit as far apart as the time does from the first; one size for all
+            of them, translating's and writing it again's, as the draft's heading has. */}
+        <div className='-mr-2 flex items-center [&_button]:size-6 [&_button_svg]:size-3.5!'>
           {insights.summary.text && insights.summary.at ? (
             <span className='mr-1.5 inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
               <RelativeTime
@@ -506,7 +532,7 @@ export function TicketAssistantPanel({
             <div className='flex flex-col gap-1'>
               {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
                         under it. */}
-              <p className='text-sm'>{insights.summary.text}</p>
+              <SummaryText text={insights.summary.text} />
               {summaryWords.block}
             </div>
           ) : summaryState === 'none' ? (
