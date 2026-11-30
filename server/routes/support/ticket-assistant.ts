@@ -61,7 +61,10 @@ const TITLE_CHARACTERS = 200;
 
 const View = z
   .object({
-    enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
+    enabled: z.boolean().meta({
+      description:
+        'Whether the assistant may be asked: the agents are on and the assistant is.',
+    }),
     conversationId: z.string().nullable().meta({
       description:
         'The conversation shown; null for a new one, which its first question starts.',
@@ -288,7 +291,7 @@ export function ticketAssistantRoutes(
     }));
     if (!current)
       return {
-        enabled: values.enabled,
+        enabled: values.enabled && values.assistant === 'on',
         conversationId: null,
         conversations,
         running: false,
@@ -302,7 +305,7 @@ export function ticketAssistantRoutes(
       chat.status(),
     ]);
     return {
-      enabled: values.enabled,
+      enabled: values.enabled && values.assistant === 'on',
       conversationId: current.id,
       conversations,
       running: status === 'running',
@@ -357,7 +360,10 @@ export function ticketAssistantRoutes(
       responses: {
         '200': dataResponse(View),
         ...apiErrorResponses,
-        '400': apiErrorResponse(400, 'The agents are off (`AGENT_OFF`).'),
+        '400': apiErrorResponse(
+          400,
+          'The agents are off (`AGENT_OFF`), or the assistant is (`AGENT_ASSISTANT_OFF`).',
+        ),
         '404': apiErrorResponse(
           404,
           'The ticket (`TICKET_NOT_FOUND`), or the run followed up on (`AGENT_RUN_NOT_FOUND`), does not exist.',
@@ -399,6 +405,13 @@ export function ticketAssistantRoutes(
           reason: 'AGENT_OFF',
           domain: SUPPORT_DOMAIN,
           message: 'The agents are off.',
+        });
+      if (values.assistant === 'off')
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'AGENT_ASSISTANT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'The ticket assistant is turned off.',
         });
       const userId = userIdOf(c);
       const { current } = await conversationOf(ticketId, userId, conversation);

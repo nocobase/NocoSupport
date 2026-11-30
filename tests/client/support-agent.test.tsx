@@ -246,6 +246,7 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
       'customerAgent',
       'draft',
       'gapAdvice',
+      'assistant',
     ].includes(capability);
     expect(within(row).getByText(copy.facts.labels.skill)).toBeTruthy();
     const mode = within(row).getByText(copy.facts.modes[run ? 'run' : 'call']);
@@ -725,8 +726,16 @@ it('lists everything the one agent can do in one card, replying to the customer 
     copy.insights,
     copy.draft,
     copy.gapAdvice,
+    copy.assistant,
   ])
     expect(list.getByRole('switch', { name })).toBeTruthy();
+  // The assistant's answers are each colleague's own conversation: its card has no runs page.
+  expect(
+    document.querySelector('[data-capability-runs="assistant"]'),
+  ).toBeNull();
+  expect(
+    document.querySelector('[data-capability-runs="draft"]'),
+  ).not.toBeNull();
   // A level in place of a switch, named as the capability is, with the one mark of its kind on the page.
   expect(list.getByRole('combobox', { name: copy.customerAgent })).toBeTruthy();
   expect(list.getAllByText(copy.customerFacing).length).toBe(1);

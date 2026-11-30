@@ -182,7 +182,10 @@ function page(
 it('finds the capability a skill belongs to: one of two it may follow, and none for a skill no capability follows', () => {
   expect(capabilityOfSkill('ticket-grouping')).toBe('grouping');
   expect(capabilityOfSkill('group-brief')).toBe('grouping');
-  expect(capabilityOfSkill('ticket-assistant')).toBeUndefined();
+  expect(capabilityOfSkill('ticket-assistant')).toBe('assistant');
+  // Read after the skills that write to a customer: no one capability's.
+  expect(capabilityOfSkill('customer-voice')).toBeUndefined();
+  expect(capabilityOfSkill('no-such-skill')).toBeUndefined();
 });
 
 it('says what each set checks, and offers a reader no way to start one', async () => {

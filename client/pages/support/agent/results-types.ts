@@ -50,9 +50,10 @@ export function acceptanceOf(row: ActionStats): {
 }
 
 /**
- * The page of Agent settings each capability's card opens (`/agent-settings/results/…`): every card has one, listing
- * the capability's runs, and where people answer its work its figures over them. The look for the same problem keeps
- * the name its page had before every card had one.
+ * The page of Agent settings each capability's card opens (`/agent-settings/results/…`), listing the capability's runs,
+ * and where people answer its work its figures over them. Every card has one but the ticket assistant's, whose answers
+ * are each colleague's own conversation, opened from the answer's process. The look for the same problem keeps the
+ * name its page had before every card had one.
  */
 export const RESULT_PAGE_OF = {
   triage: 'triage',

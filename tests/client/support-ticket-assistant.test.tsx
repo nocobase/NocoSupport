@@ -93,37 +93,6 @@ it('offers ways to begin before anything is asked, asking the one chosen', async
   });
 });
 
-it('investigates the ticket when the summary card asks, once, with the investigation method, answered here', async () => {
-  const api = apiFor({});
-  const done = vi.fn();
-  renderSupport(
-    <AssistantConversation
-      ticketId='t-1'
-      onChanged={vi.fn()}
-      investigate={1}
-      onInvestigateDone={done}
-      onClose={vi.fn()}
-    />,
-    { api, grants: {} },
-  );
-  await waitFor(() =>
-    expect(sent(api)).toEqual({
-      text: copy.skills['ticket-investigation'].ask,
-      skill: 'ticket-investigation',
-    }),
-  );
-  await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
-  // Its box has no button of its own for it any more.
-  expect(
-    screen.queryByRole('button', { name: copy.investigateTicket }),
-  ).toBeNull();
-  expect(
-    api.mock.calls.filter(([call]) =>
-      call.path.endsWith('/assistant/messages'),
-    ),
-  ).toHaveLength(1);
-});
-
 it('lists every conversation on opening, opens one to go on, and starts a new one with its first question', async () => {
   const conversations = [
     {

@@ -73,6 +73,8 @@ interface Setting {
     readonly draft?: 'on' | 'off';
     /** Absent from an older server, where advice on a gap is always on. */
     readonly gapAdvice?: 'on' | 'off';
+    /** Absent from an older server, where the assistant is on whenever the agents are. */
+    readonly assistant?: 'on' | 'off';
     readonly translate: 'on' | 'off';
     readonly workingLanguage: string;
     readonly customerTrust: Bar;
@@ -227,6 +229,7 @@ function Form({
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
   const [draft, setDraft] = useState(setting.values.draft ?? 'on');
   const [gapAdvice, setGapAdvice] = useState(setting.values.gapAdvice ?? 'on');
+  const [assistant, setAssistant] = useState(setting.values.assistant ?? 'on');
   const [investigation, setInvestigation] = useState(
     setting.values.investigation ?? 'on',
   );
@@ -301,6 +304,7 @@ function Form({
       investigation,
       draft,
       gapAdvice,
+      assistant,
       grouping,
       customerAgent,
       customerAgentName: customerAgentName.trim(),
@@ -319,7 +323,8 @@ function Form({
               ? ''
               : key === 'investigation' ||
                   key === 'draft' ||
-                  key === 'gapAdvice'
+                  key === 'gapAdvice' ||
+                  key === 'assistant'
                 ? 'on'
                 : undefined),
         ),
@@ -605,6 +610,17 @@ function Form({
               checked={nextStep === 'on'}
               disabled={!editable}
               onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
+            />
+            {/* A colleague's own conversation on a ticket, asked there as a draft is, before it: a card of its own,
+              switched, since 2026-11-30. */}
+            <SwitchField
+              id='agent-assistant'
+              label={t('agentSettings.assistant')}
+              capability='assistant'
+              facts={facts('assistant', t('agentSettings.assistantHint'))}
+              checked={assistant === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setAssistant(checked ? 'on' : 'off')}
             />
             {/* Asked for on a ticket, and only then; switched so that a team can keep from using it (2026-11-30). */}
             <SwitchField

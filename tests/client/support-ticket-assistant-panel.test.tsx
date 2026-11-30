@@ -161,25 +161,6 @@ it('shows the summary as where the ticket stands, and leaves what the investigat
   expect(screen.queryByRole('button', { name: copy.followUp })).toBeNull();
 });
 
-it('offers no investigation here: looking into the ticket again is asked of the assistant', async () => {
-  render(
-    apiFor({
-      investigation: {
-        state: 'ready',
-        runId: 'inv-1',
-        at: null,
-        avoid: [],
-        sources: [],
-        stale: false,
-        failure: null,
-        on: true,
-      },
-    }),
-  );
-  await screen.findByRole('region', { name: copy.panelTitle });
-  expect(screen.queryByRole('button', { name: /investigat/iu })).toBeNull();
-});
-
 it('says an investigation is under way, or that it did not finish, with its process', async () => {
   render(
     apiFor({
@@ -1107,4 +1088,69 @@ it('links the summary’s time to its process, and shows one being written again
   expect(
     screen.getByRole('button', { name: copy.summaryUpdating }),
   ).toBeTruthy();
+});
+
+it('looks into the ticket again from the summary, as a new ticket is looked into, only while investigating is on', async () => {
+  const at = new Date(Date.now() - 60 * 60_000).toISOString();
+  const summary = { state: 'ready', text: 'A summary.', at };
+  const investigation = (on: boolean) => ({
+    state: 'ready',
+    runId: 'run-i',
+    at,
+    sources: [],
+    stale: false,
+    failure: null,
+    on,
+  });
+  const api = apiFor({ summary, investigation: investigation(true) });
+  const view = await renderSupport(
+    <TicketAssistantPanel ticket={ticket()} revision={0} />,
+    { api, grants: {} },
+  );
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: copy.investigateTicket }),
+  );
+  // Queued as a run that writes its note on the timeline: the assistant's box is not asked.
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' &&
+          call.path.endsWith('/t-1/agentInvestigation'),
+      ),
+    ).toBe(true),
+  );
+  expect(
+    api.mock.calls.some(([call]) => call.path.includes('/assistant')),
+  ).toBe(false);
+  view.unmount();
+
+  // Investigating off, or no model: nothing offers it.
+  await renderSupport(<TicketAssistantPanel ticket={ticket()} revision={0} />, {
+    api: apiFor({ summary, investigation: investigation(false) }),
+    grants: {},
+  });
+  await screen.findByText('A summary.');
+  expect(
+    screen.queryByRole('button', { name: copy.investigateTicket }),
+  ).toBeNull();
+});
+
+it('tells the page whether the assistant may be asked', async () => {
+  for (const assistant of [true, false]) {
+    const onAssistantChange = vi.fn();
+    const view = await renderSupport(
+      <TicketAssistantPanel
+        ticket={ticket()}
+        revision={0}
+        onAssistantChange={onAssistantChange}
+      />,
+      { api: apiFor({ assistant }), grants: {} },
+    );
+    await waitFor(() =>
+      expect(onAssistantChange).toHaveBeenLastCalledWith(assistant),
+    );
+    view.unmount();
+  }
 });

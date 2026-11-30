@@ -751,6 +751,7 @@ const enUS = {
     copyFailed: 'Could not copy',
     advisedAt: 'Suggested {{time}}',
     openArticle: 'Open the article',
+    openInternalArticle: 'Open the internal article',
     openPage: 'Open the page',
     newArticle: 'Write a new article',
     placements: {
@@ -758,6 +759,10 @@ const enUS = {
       existingUntitled: 'Add to an existing article',
       external: 'Add to the external page “{{title}}”',
       externalUntitled: 'Add to an external page',
+      publish:
+        'Write the internal article “{{source}}” up as a public one: “{{title}}”',
+      publishUntitled:
+        'Write the internal article “{{source}}” up as a public one',
       newPublic: 'New public article: “{{title}}”',
       newPublicUntitled: 'Write a new public article',
       newInternal: 'New internal article: “{{title}}”',
@@ -947,6 +952,7 @@ const enUS = {
     assistantPlaceholderHint:
       'Ask about this ticket, or have it write a note. Type / to choose a method',
     investigateTicket: 'Investigate ticket',
+    investigateFailed: 'Could not start the investigation. Try again.',
     skillClear: 'Remove the method',
     skills: {
       'ticket-investigation': {
@@ -1035,6 +1041,7 @@ const enUS = {
     assistantUntitled: 'Earlier conversation',
     assistantThinking: 'Working on it…',
     assistantBusy: 'The assistant is still answering.',
+    assistantOff: 'The ticket assistant is turned off on the Agent page.',
     assistantFailed: 'That did not go through. Try again.',
     assistantInterrupted:
       'This answer was cut short. It may already have written a note or a tag, so check the ticket before trying again.',
@@ -1406,6 +1413,7 @@ const enUS = {
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft: 'When a colleague runs it by hand',
         gapAdvice: 'When a colleague runs it by hand',
+        assistant: 'When a colleague asks it on a ticket',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
         grouping:
@@ -1421,6 +1429,9 @@ const enUS = {
     gapAdvice: 'Knowledge gap advice',
     gapAdviceHint:
       'Suggests which article a knowledge gap belongs in and what to write.',
+    assistant: 'Ticket assistant',
+    assistantHint:
+      'Answers a colleague’s questions on a ticket: searches the knowledge base, the company’s other tickets and GitHub, writes internal notes and adds tags as that colleague, and drafts tasks.',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Automatic reply',

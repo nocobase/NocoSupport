@@ -342,17 +342,10 @@ function TicketPageContent({
   // The side column waits for the assistant panel's first read (or a moment at most), so nothing in it jumps.
   const [asideReady, setAsideReady] = useState(false);
   const showAside = useCallback(() => setAsideReady(true), []);
-  // The assistant's conversation, at the conversation's foot beside Reply and Note while the agents are on (as the
-  // assistant panel reads it).
+  // The assistant's conversation, at the conversation's foot beside Reply and Note while the agents and the assistant
+  // are on (as the assistant panel reads it).
   const [assistantOn, setAssistantOn] = useState(false);
   const [asking, setAsking] = useState(false);
-  // Looking into the ticket, asked from the summary card: the assistant's box opens and asks it once per value.
-  const [investigate, setInvestigate] = useState<number | null>(null);
-  const investigateTicket = useCallback(() => {
-    setAsking(true);
-    setInvestigate(Date.now());
-  }, []);
-  const investigateDone = useCallback(() => setInvestigate(null), []);
   // Its list, read while it is closed, so it opens at its size.
   const assistantPreview = useAssistantPreview(
     ticketId,
@@ -1127,8 +1120,6 @@ function TicketPageContent({
                               canHandle
                               onChanged={refreshAll}
                               onClose={close}
-                              investigate={investigate}
-                              onInvestigateDone={investigateDone}
                               preview={assistantPreview}
                             />
                           ),
@@ -1161,8 +1152,6 @@ function TicketPageContent({
                         ticketId={ticket.id}
                         onChanged={refreshAll}
                         onClose={() => setAsking(false)}
-                        investigate={investigate}
-                        onInvestigateDone={investigateDone}
                         preview={assistantPreview}
                       />
                     </div>
@@ -1208,8 +1197,7 @@ function TicketPageContent({
               ticket={ticket}
               revision={request.revision}
               onSettled={showAside}
-              onEnabledChange={setAssistantOn}
-              onInvestigate={investigateTicket}
+              onAssistantChange={setAssistantOn}
             />
             <PropertiesCard
               ticket={ticket}

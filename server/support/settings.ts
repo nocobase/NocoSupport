@@ -121,6 +121,12 @@ export const AgentSettings = z.strictObject({
    * draft is (2026-11-30): off, opening a gap asks for nothing and the route refuses.
    */
   gapAdvice: z.enum(['on', 'off']).default('on'),
+  /**
+   * Whether a colleague may ask the ticket assistant on a ticket: their own conversation, which looks things up and may
+   * write notes and tags as them. It ran whenever the agents were on until it had a card of its own (2026-11-30): off,
+   * a ticket offers no assistant and asking it is refused.
+   */
+  assistant: z.enum(['on', 'off']).default('on'),
   /** Whether what customers write in another language than the team's is translated into the team's as it arrives. */
   translate: z.enum(['on', 'off']).default('on'),
   /**
@@ -250,6 +256,7 @@ export const SETTINGS = {
       investigation: 'on',
       draft: 'on',
       gapAdvice: 'on',
+      assistant: 'on',
       translate: 'on',
       workingLanguage: 'zh-CN',
       customerTrust: { sample: 30, unchangedPercent: 90 },

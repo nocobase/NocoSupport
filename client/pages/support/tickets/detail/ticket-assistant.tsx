@@ -130,8 +130,6 @@ export function AssistantConversation({
   onChanged,
   followUp,
   onFollowUpDone,
-  investigate,
-  onInvestigateDone,
   autoFocus = false,
   onClose,
   preview,
@@ -145,10 +143,6 @@ export function AssistantConversation({
   readonly followUp?: FollowUpTarget | null;
   /** The follow-up was asked, or set aside. */
   readonly onFollowUpDone?: () => void;
-  /** Asked from the summary card's heading: look into the ticket, once for each new value, in a new conversation. */
-  readonly investigate?: number | null;
-  /** The investigation it was asked for was sent, or could not be. */
-  readonly onInvestigateDone?: () => void;
   /** Opened to ask: the caret goes to the box. */
   readonly autoFocus?: boolean;
   /** Closes its box, from the heading's corner. */
@@ -283,23 +277,17 @@ export function AssistantConversation({
         title:
           reasonOf(failure) === 'ASSISTANT_BUSY'
             ? t('ticketAgent.assistantBusy')
-            : statusOf(failure) === 403
-              ? t('support.error.forbidden')
-              : t('ticketAgent.assistantFailed'),
+            : reasonOf(failure) === 'AGENT_ASSISTANT_OFF'
+              ? t('ticketAgent.assistantOff')
+              : statusOf(failure) === 403
+                ? t('support.error.forbidden')
+                : t('ticketAgent.assistantFailed'),
       });
     } finally {
       setSending(false);
       reload();
     }
   };
-  // Asked from the summary card: sent once its view has been read, so a conversation under way refuses it as typing
-  // would.
-  const investigateRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!investigate || !view || investigateRef.current === investigate) return;
-    investigateRef.current = investigate;
-    void ask('/ticket-investigation').finally(() => onInvestigateDone?.());
-  });
   const stop = async (): Promise<void> => {
     await api
       .request({
@@ -698,8 +686,6 @@ export function TicketAssistantBox({
   onClose,
   followUp,
   onFollowUpDone,
-  investigate,
-  onInvestigateDone,
   preview,
 }: {
   readonly ticketId: string;
@@ -709,8 +695,6 @@ export function TicketAssistantBox({
   readonly preview?: AssistantPreview;
   readonly followUp?: FollowUpTarget | null;
   readonly onFollowUpDone?: () => void;
-  readonly investigate?: number | null;
-  readonly onInvestigateDone?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -725,8 +709,6 @@ export function TicketAssistantBox({
         onChanged={onChanged}
         followUp={followUp}
         onFollowUpDone={onFollowUpDone}
-        investigate={investigate}
-        onInvestigateDone={onInvestigateDone}
         preview={preview}
         autoFocus
       />

@@ -421,6 +421,10 @@ const Insights = z
       description:
         'Whether a colleague may ask for a draft reply: the agents are on and drafting is.',
     }),
+    assistant: z.boolean().meta({
+      description:
+        'Whether a colleague may ask the ticket assistant: the agents are on and the assistant is.',
+    }),
     investigation: z
       .object({
         state: z.enum(['off', 'none', 'pending', 'ready', 'failed']).meta({
@@ -2494,6 +2498,7 @@ export function agentRunRoutes(
         data: {
           enabled: values.enabled,
           draft: values.enabled && values.draft === 'on',
+          assistant: values.enabled && values.assistant === 'on',
           investigation: {
             ...investigation,
             on:

@@ -71,6 +71,8 @@ interface InvestigationView {
 /** `GET tickets/:id/agentInsights`. */
 interface Insights {
   readonly enabled: boolean;
+  /** Whether the ticket assistant may be asked: the agents are on and it is. Absent from an older server, where it is. */
+  readonly assistant?: boolean;
   /** Absent, or null, from a server that does not investigate. */
   readonly investigation?: InvestigationView | null;
   readonly summary: {
@@ -174,18 +176,15 @@ export function TicketAssistantPanel({
   ticket,
   revision,
   onSettled,
-  onEnabledChange,
-  onInvestigate,
+  onAssistantChange,
 }: {
   readonly ticket: TicketDetail;
-  /** Looks into the ticket in the assistant's box, from the summary's heading beside its Refresh. */
-  readonly onInvestigate?: () => void;
   /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
   readonly onSettled?: () => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the panel reads again. */
   readonly revision: number;
-  /** Whether the agents are on, so the composer offers the assistant beside Reply and Note. */
-  readonly onEnabledChange?: (enabled: boolean) => void;
+  /** Whether the assistant may be asked, so the composer offers it beside Reply and Note. */
+  readonly onAssistantChange?: (on: boolean) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -200,9 +199,10 @@ export function TicketAssistantPanel({
   const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const enabled = insights?.enabled ?? false;
+  const assistantOn = enabled && insights?.assistant !== false;
   useEffect(() => {
-    onEnabledChange?.(enabled);
-  }, [enabled, onEnabledChange]);
+    onAssistantChange?.(assistantOn);
+  }, [assistantOn, onAssistantChange]);
 
   const settled = data !== undefined || error !== undefined;
   useEffect(() => {
@@ -287,6 +287,7 @@ export function TicketAssistantPanel({
   // Being written, or about to be: an out-of-date summary is asked for the moment the page reads it, by every page that
   // has the ticket open, so it shows turning rather than saying it is out of date.
   const updating = summaryState === 'pending' || summaryState === 'needed';
+  const investigating = investigation?.state === 'pending';
   const hasSummary =
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
@@ -375,6 +376,22 @@ export function TicketAssistantPanel({
       });
     } finally {
       setGrouping(undefined);
+      reload();
+    }
+  };
+  // Looked into again on the asker's word, as a new ticket is as it comes in: a run that writes its note on the timeline.
+  const investigate = async (): Promise<void> => {
+    try {
+      await api.request({
+        path: `${path}/agentInvestigation`,
+        method: 'POST',
+      });
+    } catch {
+      toaster.show({
+        type: 'error',
+        title: t('ticketAgent.investigateFailed'),
+      });
+    } finally {
       reload();
     }
   };
@@ -478,25 +495,41 @@ export function TicketAssistantPanel({
                   </TooltipContent>
                 </Tooltip>
               ) : null}
-              {/* Looking into the ticket again, beside writing the summary again: asked in the assistant's box, which
-                  opens to answer it. */}
-              {onInvestigate && !merged ? (
+              {/* Looking into the ticket again, beside writing the summary again: queued as a new ticket's is, and
+                  written up as an internal note on the timeline. While one is on its way the button turns, as the
+                  summary's does. Only while investigating is on and a model is chosen (`investigation.on`). */}
+              {investigation?.on && !merged ? (
                 <Tooltip>
                   <TooltipTrigger
                     render={
                       <Button
                         variant='ghost'
                         size='icon-xs'
-                        className='text-muted-foreground'
-                        aria-label={t('ticketAgent.investigateTicket')}
-                        onClick={onInvestigate}
+                        className={cn(
+                          'text-muted-foreground',
+                          investigating &&
+                            'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                        )}
+                        aria-label={t(
+                          investigating
+                            ? investigationPendingKey(investigation)
+                            : 'ticketAgent.investigateTicket',
+                        )}
+                        aria-disabled={investigating || undefined}
+                        onClick={() => {
+                          if (!investigating) void investigate();
+                        }}
                       />
                     }
                   >
-                    <ScanSearchIcon />
+                    {investigating ? <Spinner /> : <ScanSearchIcon />}
                   </TooltipTrigger>
                   <TooltipContent side='left'>
-                    {t('ticketAgent.investigateTicket')}
+                    {t(
+                      investigating
+                        ? investigationPendingKey(investigation)
+                        : 'ticketAgent.investigateTicket',
+                    )}
                   </TooltipContent>
                 </Tooltip>
               ) : null}

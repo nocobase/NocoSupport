@@ -217,6 +217,7 @@ test('reading runs and turning the agents on need the settings item', async ({
     translate: 'on',
     draft: 'on',
     gapAdvice: 'on',
+    assistant: 'on',
     workingLanguage: 'zh-CN',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
@@ -2288,7 +2289,7 @@ test('the assistant writes notes and tags as the person, on this ticket only, an
   ).toEqual([]);
 });
 
-test('the assistant needs the ticket in sight and the agents on', async ({
+test('the assistant needs the ticket in sight, the agents on and its own switch on', async ({
   testApp,
 }) => {
   const { admin, lead, newTicket, turn } = await world(testApp);
@@ -2315,6 +2316,37 @@ test('the assistant needs the ticket in sight and the agents on', async ({
   );
   expect(off.status).toBe(400);
   expect(off.body.error.reason).toBe('AGENT_OFF');
+
+  // A card of its own, switched: off, the ticket offers no assistant and asking it is refused.
+  await turn(true);
+  const saved = (await send(lead, 'GET', '/supportSettings/agent')).body.data;
+  expect(saved.values.assistant).toBe('on');
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data,
+  ).toMatchObject({ enabled: true, assistant: true });
+  expect(
+    (
+      await send(lead, 'PUT', '/supportSettings/agent', {
+        version: saved.version,
+        values: { ...saved.values, assistant: 'off' },
+      })
+    ).status,
+  ).toBe(200);
+  const switchedOff = await send(
+    lead,
+    'POST',
+    `/tickets/${ticketId}/assistant/messages`,
+    { text: 'hi' },
+  );
+  expect(switchedOff.status).toBe(400);
+  expect(switchedOff.body.error.reason).toBe('AGENT_ASSISTANT_OFF');
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data,
+  ).toMatchObject({ enabled: true, assistant: false });
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticketId}/assistant`)).body.data
+      .enabled,
+  ).toBe(false);
 });
 
 /** What earlier tests left queued would be taken first and answered with this test's script: set it aside. */

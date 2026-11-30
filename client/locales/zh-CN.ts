@@ -711,6 +711,7 @@ const zhCN: AppResource = {
     copyFailed: '复制失败',
     advisedAt: '生成于 {{time}}',
     openArticle: '打开文章',
+    openInternalArticle: '打开内部文章',
     openPage: '打开页面',
     newArticle: '去新建文章',
     placements: {
@@ -718,6 +719,8 @@ const zhCN: AppResource = {
       existingUntitled: '补充到已有文章',
       external: '补充到外部文档《{{title}}》',
       externalUntitled: '补充到外部文档',
+      publish: '把内部文章《{{source}}》整理成公开文章《{{title}}》',
+      publishUntitled: '把内部文章《{{source}}》整理成公开文章',
       newPublic: '新增公开文章《{{title}}》',
       newPublicUntitled: '新增一篇公开文章',
       newInternal: '新增内部文章《{{title}}》',
@@ -899,6 +902,7 @@ const zhCN: AppResource = {
     assistantPlaceholderHint:
       '问问这张工单的情况，或让它记一条备注。输入 / 选择技能',
     investigateTicket: '调查工单',
+    investigateFailed: '没能开始调查，请重试。',
     skillClear: '去掉技能',
     skills: {
       'ticket-investigation': {
@@ -986,6 +990,7 @@ const zhCN: AppResource = {
     assistantUntitled: '更早的对话',
     assistantThinking: '正在处理…',
     assistantBusy: '助手还在回答上一个问题。',
+    assistantOff: '工单助手已在 Agent 页关闭。',
     assistantFailed: '没有发送成功，请重试。',
     assistantInterrupted:
       '这次没有回答完。它可能已经写了备注或标签，请先看一下工单再重试。',
@@ -1325,6 +1330,7 @@ const zhCN: AppResource = {
           '时间线有更新时：有人开着工单就自动运行，没人开着就等下次打开时运行；客服手动运行',
         draft: '客服手动运行',
         gapAdvice: '客服手动运行',
+        assistant: '客服在工单上提问时运行',
         investigation:
           '新工单进来，分诊和找同类工单完成之后自动运行；客服手动运行',
         grouping: '新工单进来，分诊完成之后自动运行；客服手动运行',
@@ -1336,6 +1342,9 @@ const zhCN: AppResource = {
     draftHint: '结合知识库、内部备注和调查结果起草回复，由客服修改确认后发出。',
     gapAdvice: '知识缺口补充建议',
     gapAdviceHint: '为知识缺口建议该补到哪篇文章、写些什么。',
+    assistant: '工单助手',
+    assistantHint:
+      '在工单上回答客服的提问：查知识库、这家公司的其他工单和 GitHub，以客服的身份写内部备注、加标签，起草任务。',
     triageHint:
       '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
     customerAgent: '自动回复',

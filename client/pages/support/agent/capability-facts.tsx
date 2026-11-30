@@ -9,6 +9,7 @@ import {
   MessagesSquareIcon,
   PenLineIcon,
   ScanSearchIcon,
+  SparklesIcon,
   TagsIcon,
   TrendingUpIcon,
 } from 'lucide-react';
@@ -55,6 +56,8 @@ const CAPABILITY_ICONS: Record<Capability, LucideIcon> = {
   draft: PenLineIcon,
   // As the Knowledge gaps page has it in the sidebar.
   gapAdvice: CircleHelpIcon,
+  // As the Ask assistant button has it on a ticket.
+  assistant: SparklesIcon,
   customerAgent: MessagesSquareIcon,
   insights: TrendingUpIcon,
 };
@@ -128,8 +131,11 @@ export function CapabilityFacts({
   const { t } = useTranslation();
   const { skills, mode } = CAPABILITY_FACTS[capability];
   const actions = CAPABILITY_ACTIONS[capability];
-  // Every card's own page: its runs, under its figures where it has them.
-  const page = RESULT_PAGE_OF[capability];
+  // The card's own page: its runs, under its figures where it has them. The assistant's has none.
+  const page =
+    capability in RESULT_PAGE_OF
+      ? RESULT_PAGE_OF[capability as keyof typeof RESULT_PAGE_OF]
+      : undefined;
   // One rate for the capability: how much held, of everything its actions count together (triage's tags and
   // priorities as one, a reply to the customer and the approvals it asked for as one). Each action's own figure,
   // in full, is on the result page.
@@ -225,35 +231,39 @@ export function CapabilityFacts({
       <dd>{t(`agentSettings.facts.modes.${mode}`)}</dd>
       <dt>{t('agentSettings.facts.labels.when')}</dt>
       <dd>{t(`agentSettings.facts.when.${capability}`)}</dd>
-      {/* The list's last row, on every card: how people answered its work where they answer it, then the way to
-          its runs, on its own page with the figures in full. */}
-      <dt>{t('agentSettings.facts.labels.runs')}</dt>
-      <dd
-        data-capability-runs={capability}
-        className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'
-      >
-        {actions && (total || stats?.length) ? (
-          <span
-            data-capability-acceptance={capability}
-            className='flex items-baseline gap-x-1.5'
+      {/* The list's last row, on every card with a page: how people answered its work where they answer it, then
+          the way to its runs, on its own page with the figures in full. */}
+      {page ? (
+        <>
+          <dt>{t('agentSettings.facts.labels.runs')}</dt>
+          <dd
+            data-capability-runs={capability}
+            className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'
           >
-            <span className='text-muted-foreground'>
-              {t('agentSettings.facts.labels.acceptance')}
-            </span>
-            {total ? (
-              // The rate alone: of how many, what became of each, and what a look was not sure of are on its page.
-              <span>{Math.round((held / total) * 100)}%</span>
-            ) : (
-              <span className='text-muted-foreground'>
-                {t('agentSettings.noDecisions')}
+            {actions && (total || stats?.length) ? (
+              <span
+                data-capability-acceptance={capability}
+                className='flex items-baseline gap-x-1.5'
+              >
+                <span className='text-muted-foreground'>
+                  {t('agentSettings.facts.labels.acceptance')}
+                </span>
+                {total ? (
+                  // The rate alone: of how many, what became of each, and what a look was not sure of are on its page.
+                  <span>{Math.round((held / total) * 100)}%</span>
+                ) : (
+                  <span className='text-muted-foreground'>
+                    {t('agentSettings.noDecisions')}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-        ) : null}
-        <PageLink to={`results/${page}`}>
-          {t('agentSettings.facts.runs')}
-        </PageLink>
-      </dd>
+            ) : null}
+            <PageLink to={`results/${page}`}>
+              {t('agentSettings.facts.runs')}
+            </PageLink>
+          </dd>
+        </>
+      ) : null}
     </dl>
   );
 }

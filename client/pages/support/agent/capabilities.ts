@@ -14,6 +14,9 @@ export const CAPABILITY_FACTS = {
   // Asked for by a colleague on a ticket, and only then; it works whenever the agent is on.
   // `customer-voice` is read after every skill that writes to a customer, and checked by its eval sets.
   draft: { skills: ['reply-draft', 'customer-voice'], mode: 'run' },
+  // A colleague's own conversation on a ticket, asked there and only then: a card of its own since 2026-11-30. Its
+  // answers are each colleague's, opened from the answer's process, so it has no runs page.
+  assistant: { skills: ['ticket-assistant'], mode: 'run' },
   // How to fill a question a draft or the automatic reply could not answer, asked for on the Knowledge gaps page: a card
   // of its own, since the gaps are both's (decided 2026-11-30).
   gapAdvice: { skills: ['knowledge-gap-advice'], mode: 'run' },
@@ -33,7 +36,7 @@ export const SHARED_SKILLS: ReadonlySet<string> = new Set(['customer-voice']);
 
 /**
  * The capability a skill is followed by, by the skill's shipped slug: an eval set names it, since a set checks one
- * skill and a capability may follow two. A skill no capability follows, as the ticket assistant's, has none.
+ * skill and a capability may follow two. A skill no capability follows has none.
  */
 export function capabilityOfSkill(skill: string): Capability | undefined {
   // Shared by both that write to a customer: no one capability's.
