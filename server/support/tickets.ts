@@ -1483,6 +1483,12 @@ export interface EntryView {
   viaAgent: boolean;
   /** What that run was doing, which names the agent's own entries. */
   agentCapability: string | null;
+  /**
+   * For a reply the automatic reply sent by itself: `open` while a colleague may still mark it wrong, `flagged` once
+   * one has; null for any other entry, and for one followed by the customer asking for a person, which already counts
+   * against it.
+   */
+  agentFlag: 'open' | 'flagged' | null;
   files: FileView[];
   /** A customer message's channel: by mail, a group or chat, the portal or the API; null when unknown. */
   channel: string | null;
@@ -1668,6 +1674,29 @@ export async function entryViews(
   )
     ? (await readSetting(connection, 'agent')).values.customerAgentName || null
     : null;
+  // What became of each reply it sent by itself: still standing, or marked wrong by a colleague.
+  const sentByItself = sourcedRows
+    .filter(
+      (row) =>
+        row.type === 'reply' &&
+        row.actorType === 'agent' &&
+        row.runCapability === 'reply' &&
+        row.agentRunId,
+    )
+    .map((row) => str(row.agentRunId));
+  const flags = new Map<string, 'open' | 'flagged'>();
+  if (sentByItself.length)
+    for (const suggestion of await connection.query
+      .selectFrom('supportAgentSuggestions')
+      .select(['runId', 'status', 'decidedById'])
+      .where('runId', 'in', sentByItself)
+      .where('action', '=', 'customerReply')
+      .execute()) {
+      if (suggestion.status === 'sent')
+        flags.set(str(suggestion.runId), 'open');
+      else if (suggestion.status === 'rejected' && suggestion.decidedById)
+        flags.set(str(suggestion.runId), 'flagged');
+    }
   const [users, tags, substatuses, services, tasks, files] = await Promise.all([
     userNames(connection, ids.users),
     byIds(connection, 'tags', ['id', 'name', 'color'], ids.tags),
@@ -1709,6 +1738,10 @@ export async function entryViews(
       agentExecutionId: text(row.agentExecutionId),
       // What the run behind it was doing, so an agent's own entry can be named by it: triage, an investigation.
       agentCapability: row.agentExecutionId ? null : text(row.runCapability),
+      agentFlag:
+        row.type === 'reply' && row.actorType === 'agent'
+          ? (flags.get(str(row.agentRunId)) ?? null)
+          : null,
       // As the draft's suggestion was settled when it was sent (`settleDraftOnReply`): its words, or changed.
       agentEdited:
         row.actorType === 'person' && replyRuns.has(str(row.agentRunId))

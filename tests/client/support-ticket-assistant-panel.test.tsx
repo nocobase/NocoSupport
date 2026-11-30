@@ -306,9 +306,6 @@ it('offers a failed summary again, without asking by itself', async () => {
 it('offers nothing of triage to decide: it sets tags and priority itself', async () => {
   render(apiFor({ summary: { state: 'ready', text: 'Locked out.' } }));
   expect(await screen.findByText('Locked out.')).toBeTruthy();
-  expect(
-    screen.queryByRole('group', { name: copy.sections.waiting }),
-  ).toBeNull();
   expect(screen.queryByRole('button', { name: /Outage/ })).toBeNull();
 });
 
@@ -339,45 +336,12 @@ it('leaves a handover to the reply box, where it is acted on', async () => {
   render(api);
   await waitFor(() => expect(api).toHaveBeenCalled());
   expect(screen.queryByText('They want a refund.')).toBeNull();
-  expect(screen.queryByText(copy.sections.waiting)).toBeNull();
 });
 
-it('says the agent replied by itself, and lets whoever handles the ticket mark it wrong', async () => {
-  let flagged = false;
-  const api = vi.fn((call: ApiCall) => {
-    if (call.path.endsWith('/flag')) {
-      flagged = true;
-      return { data: { flagged: true } };
-    }
-    return apiFor({
-      customerReply: {
-        runId: 'r-3',
-        status: 'succeeded',
-        waiting: false,
-        handoff: null,
-        sent: true,
-        flagged,
-      },
-    })(call);
-  });
-  render(api);
-  expect(await screen.findByText(copy.sentReply)).toBeTruthy();
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: copy.flag }));
-  expect(await screen.findByText(copy.sentFlagged)).toBeTruthy();
-  expect(
-    api.mock.calls.some(
-      ([call]) =>
-        call.method === 'POST' &&
-        call.path === 'tickets/t-1/agentReplies/r-3/flag',
-    ),
-  ).toBe(true);
-  expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
-  cleanup();
-
+it('says nothing of a reply the agent sent itself: it is marked wrong from the timeline', async () => {
   render(
     apiFor({
+      summary: { state: 'ready', text: 'Locked out.' },
       customerReply: {
         runId: 'r-3',
         status: 'succeeded',
@@ -387,10 +351,12 @@ it('says the agent replied by itself, and lets whoever handles the ticket mark i
         flagged: false,
       },
     }),
-    { handle: false },
   );
-  expect(await screen.findByText(copy.sentReply)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: copy.flag })).toBeNull();
+  expect(await screen.findByText('Locked out.')).toBeTruthy();
+  expect(screen.queryByRole('note')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: enUS.tickets.timeline.flag }),
+  ).toBeNull();
 });
 
 it('shows the whole group of tickets that report the same problem, this one first, each with what it is linked to and a way to take it out', async () => {
@@ -477,9 +443,6 @@ it('shows the whole group of tickets that report the same problem, this one firs
     within(screen.getByRole('region', { name: copy.panelTitle })).queryByText(
       group.theme,
     ),
-  ).toBeNull();
-  expect(
-    screen.queryByRole('group', { name: copy.sections.waiting }),
   ).toBeNull();
   // When it was found, and the way to how, at the card's top: a group grows after it is found.
   expect(card.querySelector('time')).toBeTruthy();

@@ -2905,6 +2905,8 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
     agentEdited: false,
     // No name is set: the page says it in its own word.
     agentName: null,
+    // Standing: a colleague may still mark it wrong from the timeline.
+    agentFlag: 'open',
   });
   // Named in Agent settings, the reply goes under that name.
   const named = await send(lead, 'GET', '/supportSettings/agent');
@@ -2942,6 +2944,7 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
     `/tickets/${ticketId}/agentReplies/${customerReply.runId}/flag`,
   );
   expect(flagged.body.data).toEqual({ flagged: true });
+  expect((await repliesOf(agent, ticketId))[0].agentFlag).toBe('flagged');
   expect((await insightsOf(agent, ticketId)).customerReply.flagged).toBe(true);
   expect(
     (await send(lead, 'GET', '/supportAgentTrust')).body.data,
@@ -2964,6 +2967,21 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
       await send(lead, 'GET', '/supportAgentRuns?capability=reply&mode=auto')
     ).body.data.find((row: Body) => row.id === customerReply.runId).reply,
   ).toMatchObject({ status: 'rejected', cause: 'flagged' });
+
+  // The mark taken back, it stands again and no longer counts against sending; taking it back twice changes nothing.
+  const path = `/tickets/${ticketId}/agentReplies/${customerReply.runId}/flag`;
+  expect((await send(agent, 'DELETE', path)).body.data).toEqual({
+    unflagged: true,
+  });
+  expect((await send(agent, 'DELETE', path)).body.data).toEqual({
+    unflagged: false,
+  });
+  expect((await repliesOf(agent, ticketId))[0].agentFlag).toBe('open');
+  expect(
+    (await send(lead, 'GET', '/supportAgentStats')).body.data.find(
+      (row: Body) => row.action === 'customerReply',
+    ),
+  ).toMatchObject({ sent: 1, direct: { flagged: 0, handedOver: 0 } });
 });
 
 test('thanks after a sent reply gets a short courtesy, sent without a source and counting nothing against sending', async ({

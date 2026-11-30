@@ -3,10 +3,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { RefreshCwIcon, ScanSearchIcon } from 'lucide-react';
 import {
   type ReactElement,
-  type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
 } from 'react';
@@ -131,28 +129,6 @@ function lastLook(
     : { at: group?.at, runId: group?.runId };
 }
 
-/** One part of the panel, headed as the side column's cards head their rows. */
-function PanelSection({
-  title,
-  children,
-}: {
-  readonly title: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  const id = useId();
-  return (
-    <div role='group' aria-labelledby={id} className='flex flex-col gap-2'>
-      <h3
-        id={id}
-        className='text-xs font-medium tracking-wide text-muted-foreground uppercase'
-      >
-        {title}
-      </h3>
-      {children}
-    </div>
-  );
-}
-
 /**
  * The support assistant, at the top of the ticket's side column: everything the agents say about the ticket in one
  * place, from where it stands to what waits on a person, the common actions, and a conversation that can follow up on
@@ -196,7 +172,6 @@ export function TicketAssistantPanel({
     { keepPreviousData: true },
   );
   const insights = data?.data;
-  const [flagging, setFlagging] = useState(false);
   const [grouping, setGrouping] = useState<string>();
   const enabled = insights?.enabled ?? false;
   const assistantOn = enabled && insights?.assistant !== false;
@@ -277,9 +252,6 @@ export function TicketAssistantPanel({
   const maybeSame = insights.maybeSame?.tickets.length
     ? insights.maybeSame
     : null;
-  const sentReply = insights.customerReply?.sent
-    ? insights.customerReply
-    : null;
   const investigated =
     investigation?.state === 'ready' ||
     investigation?.state === 'pending' ||
@@ -292,33 +264,17 @@ export function TicketAssistantPanel({
     Boolean(insights.summary.text) ||
     summaryState === 'pending' ||
     summaryState === 'failed';
-  // A grouping asks nothing of anyone: it says who else reports the problem, and sits apart from what waits on people.
-  // A handover shows above the reply box instead (`AgentDraft`), where it is acted on.
-  const waitsOnPeople = Boolean(sentReply);
+  // Nothing waits on people here: a handover shows above the reply box (`AgentDraft`), where it is acted on, and a reply
+  // the automatic reply sent by itself is marked wrong from its More menu on the timeline (decided 2026-11-30).
   const saysWhereItStands =
     hasSummary || investigated || insights.triagePending;
   // The next step is the summary's last sentence: nothing of it shows apart from the summary.
   const hasStatus = saysWhereItStands;
   // With the agents off, only what they said before is left to show. The tickets reporting the same problem have a
   // card of their own after the panel, and may be all there is.
-  const showsPanel = insights.enabled || saysWhereItStands || waitsOnPeople;
+  const showsPanel = insights.enabled || saysWhereItStands;
   if (!showsPanel && !groups.length) return null;
 
-  // The reply stays with the customer; marking it counts against the agent sending again.
-  const flag = async (runId: string): Promise<void> => {
-    setFlagging(true);
-    try {
-      await api.request({
-        path: `${path}/agentReplies/${encodeURIComponent(runId)}/flag`,
-        method: 'POST',
-      });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.flagFailed') });
-    } finally {
-      setFlagging(false);
-      reload();
-    }
-  };
   // Said of one of the tickets listed: it leaves the grouping for everyone, and counts against what the agent found.
   const excludeFromGroup = async (
     group: Group,
@@ -609,43 +565,6 @@ export function TicketAssistantPanel({
               ) : null}
             </div>
           ) : null}
-
-          {waitsOnPeople ? (
-            <PanelSection title={t('ticketAgent.sections.waiting')}>
-              {/* Its handover shows above the reply box, where it is acted on (`AgentDraft`). */}
-              {sentReply ? (
-                <div
-                  role='note'
-                  className='flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-2 text-xs'
-                >
-                  <div className='flex flex-col gap-0.5'>
-                    <p>
-                      {sentReply.flagged
-                        ? t('ticketAgent.sentFlagged')
-                        : t('ticketAgent.sentReply')}
-                    </p>
-                    <AgentSource
-                      source={sentReply}
-                      target={{ runId: sentReply.runId }}
-                    />
-                  </div>
-                  {sentReply.flagged || !ticket.can.handle ? null : (
-                    <Button
-                      variant='outline'
-                      size='xs'
-                      disabled={flagging}
-                      onClick={() => void flag(sentReply.runId)}
-                    >
-                      {t('ticketAgent.flag')}
-                    </Button>
-                  )}
-                </div>
-              ) : null}
-            </PanelSection>
-          ) : null}
-
-          {/* Looking into the ticket again is asked of the assistant below the conversation (its Investigate ticket),
-              answered there rather than rewriting the conclusion here and adding to the timeline. */}
         </section>
       ) : null}
       {/* Who else reports the problem is a fact about the ticket, as its tasks are, not something the assistant asks:

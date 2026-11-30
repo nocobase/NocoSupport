@@ -1534,6 +1534,109 @@ describe('ticket page', () => {
     );
   });
 
+  it('lets a colleague mark wrong, from its More menu, a reply the automatic reply sent by itself, says so once marked, and takes the mark back', async () => {
+    const base = {
+      ...entries.data[0],
+      type: 'reply',
+      action: null,
+      changes: null,
+      customerVisible: true,
+      viaAgent: true,
+      agentCapability: 'reply',
+      trigger: 'customerMessage',
+      agentEdited: false,
+      agentName: null,
+    };
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          ...base,
+          id: 'e-auto',
+          actorType: 'agent',
+          actorId: null,
+          actor: null,
+          content: 'Sent by itself',
+          agentRunId: 'run-auto',
+          agentFlag: 'open',
+        },
+        {
+          ...base,
+          id: 'e-used',
+          content: 'Sent as drafted',
+          agentRunId: 'run-used',
+          agentFlag: null,
+        },
+      ],
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' &&
+      call.path === 'tickets/t-1/agentReplies/run-auto/flag'
+        ? { data: { flagged: true } }
+        : call.method === 'DELETE' &&
+            call.path === 'tickets/t-1/agentReplies/run-auto/flag'
+          ? { data: { unflagged: true } }
+          : answer?.(call),
+    );
+    await render('/tickets/all/t-1');
+    const user = userEvent.setup();
+    const menuOf = async (text: string) => {
+      const article = (await screen.findByText(text)).closest('article')!;
+      await user.click(
+        within(article).getByRole('button', {
+          name: enUS.tickets.timeline.more,
+        }),
+      );
+      return article;
+    };
+    // A colleague's reply sent from its draft is theirs: nothing to mark.
+    await menuOf('Sent as drafted');
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.tickets.timeline.flag }),
+    ).toBeNull();
+    await user.keyboard('{Escape}');
+    const auto = await menuOf('Sent by itself');
+    await user.click(
+      await screen.findByRole('menuitem', { name: enUS.tickets.timeline.flag }),
+    );
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' &&
+          call.path === 'tickets/t-1/agentReplies/run-auto/flag',
+      ),
+    ).toBe(true);
+    expect(
+      await within(auto).findByText(enUS.tickets.timeline.flaggedMark),
+    ).toBeTruthy();
+    // Marked, it offers taking the mark back in its place.
+    await user.click(
+      within(auto).getByRole('button', { name: enUS.tickets.timeline.more }),
+    );
+    expect(
+      screen.queryByRole('menuitem', { name: enUS.tickets.timeline.flag }),
+    ).toBeNull();
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tickets.timeline.unflag,
+      }),
+    );
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'DELETE' &&
+          call.path === 'tickets/t-1/agentReplies/run-auto/flag',
+      ),
+    ).toBe(true);
+    await waitFor(() =>
+      expect(
+        within(auto).queryByText(enUS.tickets.timeline.flaggedMark),
+      ).toBeNull(),
+    );
+  });
+
   it('tells the colleague in passing when a message they asked to have translated needed none, and leaves nothing under it', async () => {
     let asked = false;
     translationsAnswer = () => ({

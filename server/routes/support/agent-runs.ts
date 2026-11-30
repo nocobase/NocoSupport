@@ -3833,6 +3833,46 @@ export function agentRunRoutes(
     },
   );
 
+  routes.delete(
+    '/tickets/:ticketId/agentReplies/:runId/flag',
+    authenticate,
+    authorization,
+    handleTickets,
+    describeRoute({
+      tags,
+      summary: 'Take back marking a reply the agent sent as wrong',
+      operationId: 'unflagTicketAgentReply',
+      description:
+        'Requires `support.tickets` `handle` on this ticket. A reply a person marked wrong stands again, and no longer counts against the customer agent’s figures; one followed by the customer asking for a person is not changed, since nobody marked it. Answers whether it was marked and now is not.',
+      responses: {
+        '200': dataResponse(z.object({ unflagged: z.boolean() })),
+        ...apiErrorResponses,
+        '404': NotFound,
+      },
+    }),
+    apiValidator('param', z.object({ ticketId: Id, runId: Id })),
+    async (c) => {
+      const { ticketId, runId } = c.req.valid('param');
+      await viewable(c, ticketId);
+      if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
+        throw handleDenied();
+      const { updatedCount } = await root()
+        .query.updateTable('supportAgentSuggestions')
+        .set({
+          status: 'sent' satisfies SuggestionStatus,
+          decidedById: null,
+          decidedAt: null,
+        })
+        .where('runId', '=', runId)
+        .where('ticketId', '=', ticketId)
+        .where('action', '=', 'customerReply')
+        .where('status', '=', 'rejected' satisfies SuggestionStatus)
+        .where('decidedById', 'is not', null)
+        .execute();
+      return c.json({ data: { unflagged: updatedCount === 1 } });
+    },
+  );
+
   routes.get(
     '/supportAgentTrust',
     authenticate,

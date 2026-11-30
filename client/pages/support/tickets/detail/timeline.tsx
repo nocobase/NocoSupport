@@ -1,9 +1,11 @@
-import { copyText, useToaster } from '@nocobase/app-client';
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   BotIcon,
   CopyIcon,
+  FlagIcon,
+  FlagOffIcon,
   LinkIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
@@ -474,7 +476,45 @@ function EntryItem({
   readonly onEntryEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
   const ticketMail = useTicketMail();
+  // A reply the automatic reply sent by itself, marked wrong from its More menu by whoever may work on the ticket, and
+  // the mark taken back the same way: the reply stays with the customer, and while marked it counts against sending
+  // directly. Once marked, it says so beside its name.
+  const marking =
+    entry.agentRunId && ticket.can.handle && entry.agentFlag
+      ? async (): Promise<void> => {
+          const flagging = entry.agentFlag === 'open';
+          try {
+            const { data } = await api.request<{
+              data: { flagged?: boolean; unflagged?: boolean };
+            }>({
+              path: `tickets/${ticket.id}/agentReplies/${encodeURIComponent(entry.agentRunId ?? '')}/flag`,
+              method: flagging ? 'POST' : 'DELETE',
+            });
+            const done = flagging ? data.flagged : data.unflagged;
+            onEntryEdited({
+              ...entry,
+              agentFlag: done
+                ? flagging
+                  ? 'flagged'
+                  : 'open'
+                : entry.agentFlag,
+            });
+            toaster.show({
+              type: 'success',
+              title: t(
+                flagging
+                  ? 'tickets.timeline.flagged'
+                  : 'tickets.timeline.unflagged',
+              ),
+            });
+          } catch {
+            toaster.show({ type: 'error', title: t('ticketAgent.flagFailed') });
+          }
+        }
+      : undefined;
   // A reply in the customer's language, for a colleague to read in theirs, whoever wrote it. One translated before
   // sending has its original's language in the menu, marked as such, which opens the original with no model call.
   const [originalOpen, setOriginalOpen] = useState(false);
@@ -700,8 +740,15 @@ function EntryItem({
           ticket.source === 'discord' ||
           ticket.source === 'teams' ||
           ticket.source === 'wechat'
-            ? []
-            : [t('tickets.timeline.replyManual')]
+            ? entry.agentFlag === 'flagged'
+              ? [t('tickets.timeline.flaggedMark')]
+              : []
+            : [
+                t('tickets.timeline.replyManual'),
+                ...(entry.agentFlag === 'flagged'
+                  ? [t('tickets.timeline.flaggedMark')]
+                  : []),
+              ]
         }
         at={entry.at}
         format={format}
@@ -740,6 +787,14 @@ function EntryItem({
           ) : undefined
         }
         actions={agentWords.control}
+        onFlag={
+          marking
+            ? {
+                flagged: entry.agentFlag === 'flagged',
+                toggle: () => void marking(),
+              }
+            : undefined
+        }
         // The customer agent's reply says so, its process a click away, and how a colleague sent what it drafted. Any
         // other agent's reply says an agent sent it or a person sent what one drafted, with what started the agent.
         autoReply={
@@ -1058,6 +1113,7 @@ function MessageMenu({
   onEdit,
   onDelete,
   onCopy,
+  onFlag,
 }: {
   /** On a phone, the way to translate it, as the menu's first item (`TranslateIn`). */
   readonly translate?: ReactNode;
@@ -1066,6 +1122,8 @@ function MessageMenu({
   readonly onDelete?: () => void;
   /** Copies its words, formatted; none when it is only files. */
   readonly onCopy?: () => Promise<boolean>;
+  /** Marks a reply the automatic reply sent by itself as wrong, or takes the mark back. */
+  readonly onFlag?: { readonly flagged: boolean; readonly toggle: () => void };
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -1120,6 +1178,16 @@ function MessageMenu({
               {t('tickets.timeline.copyMessage')}
             </DropdownMenuItem>
           ) : null}
+          {onFlag ? (
+            <DropdownMenuItem onClick={onFlag.toggle}>
+              {onFlag.flagged ? <FlagOffIcon /> : <FlagIcon />}
+              {t(
+                onFlag.flagged
+                  ? 'tickets.timeline.unflag'
+                  : 'tickets.timeline.flag',
+              )}
+            </DropdownMenuItem>
+          ) : null}
           {onEdit ? (
             <DropdownMenuItem onClick={onEdit}>
               <PencilIcon />
@@ -1170,6 +1238,7 @@ export function MessageCard({
   entryId,
   onEdit,
   onDelete,
+  onFlag,
   body,
   status,
   byline,
@@ -1214,6 +1283,8 @@ export function MessageCard({
   readonly onEdit?: () => void;
   /** Offered in its menu to whoever may delete it: a note of their own, or an agent's. */
   readonly onDelete?: () => void;
+  /** For a reply the automatic reply sent by itself: marking it wrong, or taking the mark back, from its More menu. */
+  readonly onFlag?: { readonly flagged: boolean; readonly toggle: () => void };
   /** Shown in place of its text, as while it is being edited. */
   readonly body?: ReactNode;
   /** After its time: as how a reply's mail went. */
@@ -1328,6 +1399,7 @@ export function MessageCard({
               entryId={entryId}
               onEdit={onEdit}
               onDelete={onDelete}
+              onFlag={onFlag}
               onCopy={
                 children.trim()
                   ? () =>

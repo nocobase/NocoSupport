@@ -611,6 +611,10 @@ export const Entry = z
       description:
         'What the agent run behind it was doing (`triage`, `investigation`, …): names the agent’s own entries.',
     }),
+    agentFlag: z.enum(['open', 'flagged']).nullable().meta({
+      description:
+        'For a reply the automatic reply sent by itself: `open` while a colleague may mark it wrong (`POST /tickets/:ticketId/agentReplies/:runId/flag`), `flagged` once one has; null otherwise.',
+    }),
     agentEdited: z.boolean().meta({
       description:
         'For a reply a colleague sent from the customer agent’s draft, whether they changed its words first.',

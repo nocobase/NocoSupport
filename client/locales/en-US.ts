@@ -893,7 +893,6 @@ const enUS = {
     panelTitle: 'Support assistant',
     sections: {
       status: 'Where it stands',
-      waiting: 'Waiting on people',
       similar: 'Same problem elsewhere',
       conversation: 'Ticket assistant',
     },
@@ -1156,11 +1155,6 @@ const enUS = {
       rejected:
         'Approval A-{{number}} was rejected: the agent drafted the reply',
     },
-    sentReply:
-      'The agent replied to the customer directly, saying in the reply that AI wrote it.',
-    sentFlagged:
-      'This reply from the agent is marked wrong, which counts in its figures.',
-    flag: 'Mark as wrong',
     flagFailed: 'It was not marked. Try again shortly.',
   },
   agentSource: {
@@ -4025,6 +4019,11 @@ const enUS = {
       copyLink: 'Copy message link',
       linkCopied: 'Message link copied',
       copyMessage: 'Copy message',
+      flag: 'Mark as wrong',
+      flagged: 'Marked as wrong; it counts against sending directly',
+      flaggedMark: 'Marked as wrong',
+      unflag: 'Unmark as wrong',
+      unflagged: 'No longer marked as wrong',
       older: 'Load earlier entries',
       olderFailed: 'Earlier entries could not be loaded.',
       description: 'Description',
