@@ -662,7 +662,7 @@ export class SupportAgentService {
     if (!values.enabled || values.translate === 'off')
       throw new ReplyTranslationFailed('agentDisabled');
     if (!values.model) throw new ReplyTranslationFailed('config');
-    const skill = await this.skill('reply-translation');
+    const skill = await this.skill('translation');
     const now = new Date();
     const id = sortableId();
     await this.root()
@@ -673,7 +673,7 @@ export class SupportAgentService {
         trigger: 'person',
         trace: JSON.stringify({
           instruction: {
-            skill: 'reply-translation',
+            skill: 'translation',
             skillVersion: skill.version,
             settingVersion: setting.version,
             backgroundIncluded: false,
@@ -930,7 +930,7 @@ export class SupportAgentService {
     const { values } = setting;
     if (!values.enabled || values.translate === 'off' || !values.model)
       return null;
-    const skill = await this.skill('message-translation');
+    const skill = await this.skill('translation');
     const now = new Date();
     const id = sortableId();
     await this.root()
@@ -998,7 +998,7 @@ export class SupportAgentService {
     if (!values.enabled) throw new ReplyTranslationFailed('agentDisabled');
     if (!values.model) throw new ReplyTranslationFailed('config');
     const model = values.model;
-    const skill = await this.skill('reply-translation');
+    const skill = await this.skill('translation');
     const results = await Promise.all(
       input.targets.map(async (target) => {
         try {
@@ -1097,7 +1097,7 @@ export class SupportAgentService {
       // Into the language the colleague chose, else the team's.
       const target = str(run.targetLanguage) || team;
       const entryId = str(run.sourceEntryId) || null;
-      const skill = await skillOf('message-translation');
+      const skill = await skillOf('translation');
       const subject = await translationSubject(this.root(), ticketId, entryId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))

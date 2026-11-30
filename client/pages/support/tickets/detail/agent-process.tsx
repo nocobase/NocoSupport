@@ -94,6 +94,8 @@ const SKILLS = [
   // The name `ticket-brief` had while it wrote the next step alone: runs of then still say it.
   'next-step',
   'ticket-brief',
+  'translation',
+  // Merged into `translation` on 2026-11-30: runs of then still say them.
   'message-translation',
   'reply-translation',
   'ticket-investigation',

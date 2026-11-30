@@ -91,8 +91,7 @@ function settingsApi(
       return {
         data: [
           'ticket-triage',
-          'message-translation',
-          'reply-translation',
+          'translation',
           'ticket-brief',
           'ticket-investigation',
           'ticket-grouping',
@@ -228,20 +227,12 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   // Which version is followed is not said here; what follows the name on its line is its eval set.
   expect(skillRow.dataset.skill).toBe('ticket-triage');
   expect(skillRow.firstElementChild!.textContent).toBe('Triage, renamed');
-  // Translating follows two skills, both named.
-  const translate = within(factsOf('translate'));
-  expect(
-    translate.getByRole('link', { name: 'message-translation' }),
-  ).toBeTruthy();
-  expect(
-    translate.getByRole('link', { name: 'reply-translation' }),
-  ).toBeTruthy();
-  // Each has a line of its own.
+  // Translating either way follows one skill.
   expect(
     [...factsOf('translate').querySelectorAll('[data-skill]')].map(
       (line) => line.firstElementChild!.textContent,
     ),
-  ).toEqual(['message-translation', 'reply-translation']);
+  ).toEqual(['translation']);
   // What looks things up before answering says so: the investigation and replying to the customer.
   for (const capability of ['investigation', 'customerAgent'] as const) {
     expect(factsOf(capability).textContent).toContain(copy.facts.modes.run);
@@ -288,7 +279,7 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
     `${copy.facts.labels.evalSet}1 case`,
   );
   // A skill no set checks says so.
-  expect(setsOf('message-translation').textContent).toBe(
+  expect(setsOf('translation').textContent).toBe(
     `${copy.facts.labels.evalSet}${copy.facts.noEvalSet}`,
   );
   // The rules for writing to a customer stand on both cards that write to one, checked with the reply's own skill.

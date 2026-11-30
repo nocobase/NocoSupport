@@ -34,8 +34,7 @@ export const SHIPPED_SKILLS = [
   'weekly-insight',
   'ticket-assistant',
   'ticket-brief',
-  'message-translation',
-  'reply-translation',
+  'translation',
   'ticket-investigation',
   'customer-voice',
   'knowledge-gap-advice',
@@ -47,20 +46,28 @@ export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
  * one any more, so `provisionSkills` takes it out of the library, where it would read as a method still in use.
  * `ticket-summary`: a ticket's summary is written with its next step, by `ticket-brief`. `follow-up`: what a done task
  * or a decided approval means for the customer is written by `reply-draft`, as one more thing a draft is written on.
+ * `reply-translation`: what the team writes to a customer is translated by `translation`, with what a customer wrote
+ * (2026-11-30).
  */
-export const RETIRED_SKILLS = ['ticket-summary', 'follow-up'] as const;
+export const RETIRED_SKILLS = [
+  'ticket-summary',
+  'follow-up',
+  'reply-translation',
+] as const;
 
 /**
  * Skills that changed their name, old to new. `provisionSkills` renames the one in the library where it is, so it keeps
  * its versions, what it is attached to and whatever people changed in it, and runs go on following the same skill.
  * `next-step` became `ticket-brief` when it began to write the ticket's summary too, and `group-description` became
  * `group-brief` when it began to judge the group's name with what its tickets share. `customer-reply` became
- * `auto-reply` to be named as its card is, Automatic reply (2026-11-30).
+ * `auto-reply` to be named as its card is, Automatic reply (2026-11-30). `message-translation` became `translation`
+ * when it took in `reply-translation`, translating both ways with one set of rules (2026-11-30).
  */
 export const RENAMED_SKILLS: Readonly<Record<string, ShippedSkill>> = {
   'next-step': 'ticket-brief',
   'group-description': 'group-brief',
   'customer-reply': 'auto-reply',
+  'message-translation': 'translation',
 };
 
 export type SkillLibrary = Pick<

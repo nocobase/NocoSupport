@@ -1,5 +1,5 @@
 // The six evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
-// weekly insight, reply review and message translation), run alike from their command and from the Evaluations page. Each asks the model
+// weekly insight, reply review and translation), run alike from their command and from the Evaluations page. Each asks the model
 // with the system its run is given (`agentRequestSystem`), in the evaluations' languages (`EVAL_LANGUAGES`, English)
 // unless a case names another. They score any failed call, whatever its cause, as a failed attempt; what they share
 // with the others is the report and its record.
@@ -385,7 +385,7 @@ export const replyReviewEval = defineCaseEval<{
   },
 });
 
-export const messageTranslationEval = defineCaseEval<{
+export const translationEval = defineCaseEval<{
   cases: {
     id: string;
     /** The team's working language where the case tests another than the evaluations'. */
@@ -396,8 +396,8 @@ export const messageTranslationEval = defineCaseEval<{
     expect: TranslationExpectation;
   }[];
 }>({
-  file: 'message-translation.json',
-  skill: 'message-translation',
+  file: 'translation.json',
+  skill: 'translation',
   async attempt(item, { gateway, model, skill }) {
     const team = item.team ?? EVAL_LANGUAGES.workingLanguage;
     // The same subject the run reads: the opening's title and description, or one message.

@@ -694,10 +694,7 @@ test('a week’s themes keep only tickets it was shown, two at least, each in on
 test('a translation is judged on the language of the customer’s own words, a requested language, and what it keeps', async () => {
   const set = JSON.parse(
     await readFile(
-      path.resolve(
-        import.meta.dirname,
-        '../../ai/evals/message-translation.json',
-      ),
+      path.resolve(import.meta.dirname, '../../ai/evals/translation.json'),
       'utf8',
     ),
   ) as { cases: { id: string; expect: { text: unknown } }[] };

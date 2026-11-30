@@ -7,7 +7,7 @@
 export const CAPABILITY_FACTS = {
   triage: { skills: ['ticket-triage'], mode: 'call' },
   translate: {
-    skills: ['message-translation', 'reply-translation'],
+    skills: ['translation'],
     mode: 'call',
   },
   nextStep: { skills: ['ticket-brief'], mode: 'call' },
