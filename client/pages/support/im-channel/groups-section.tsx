@@ -1,12 +1,13 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
+import { type ColumnDef, flexRender } from '@tanstack/react-table';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { ColumnsCard, DataTable } from '#components/data-table';
+import { DataTable } from '#components/data-table';
 import { RecordLink } from '#components/record-link';
+import { cn } from 'cn';
 import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
@@ -354,14 +355,80 @@ export function ImGroupsSection({
           onClearFilters={onClearFilters}
           // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.
           onRowClick={editable ? (row) => openBinding(row.original) : undefined}
-          // On a phone each group is a card of its columns, rather than a table wider than the screen.
-          renderCard={(row, card) => (
-            <ColumnsCard
-              row={row}
-              card={card}
-              onOpen={editable ? () => openBinding(row.original) : undefined}
-            />
-          )}
+          // On a phone each group is a few lines rather than a table wider than the screen: its name, with its kind
+          // and its menu; then its company, what waits after it when anything does, and its tickets at the right. Its
+          // default contact is left to the table and the binding.
+          // On its page the rows are ruled as the mail list's are; in a settings card each keeps a frame.
+          renderCard={(row, card) => {
+            const cell = (id: string) => {
+              const found = row
+                .getVisibleCells()
+                .find((each) => each.column.id === id);
+              return found
+                ? flexRender(found.column.columnDef.cell, found.getContext())
+                : null;
+            };
+            const group = row.original;
+            const waits = Boolean(group.waiting || group.failed);
+            return (
+              <div
+                className={cn(
+                  'flex flex-col gap-1.5 py-3 text-sm',
+                  bare
+                    ? 'border-b px-4 sm:px-6'
+                    : 'rounded-lg border bg-card px-4',
+                  editable && 'cursor-pointer transition-colors hover:bg-tint',
+                )}
+                onClick={
+                  editable
+                    ? (event) => {
+                        if (
+                          (event.target as HTMLElement).closest(
+                            'a,button,[role=menuitem]',
+                          )
+                        )
+                          return;
+                        openBinding(group);
+                      }
+                    : undefined
+                }
+              >
+                <div className='flex min-w-0 items-center gap-2'>
+                  <span className='min-w-0 flex-1 truncate font-medium'>
+                    {nameOf(group)}
+                    {showKind ? (
+                      <span className='text-xs font-normal text-muted-foreground'>
+                        {' '}
+                        {t(
+                          group.external
+                            ? 'imChannel.external'
+                            : 'imChannel.internal',
+                        )}
+                      </span>
+                    ) : null}
+                  </span>
+                  {card.actions ? (
+                    <span className='-my-1.5 -mr-2 shrink-0'>
+                      {card.actions}
+                    </span>
+                  ) : null}
+                </div>
+                <div className='flex min-w-0 items-center gap-3'>
+                  <span className='flex min-w-0 flex-1 items-center gap-2'>
+                    <span className='min-w-0 truncate'>{cell('company')}</span>
+                    {waits ? (
+                      <span className='shrink-0 text-xs'>
+                        {cell('messages')}
+                      </span>
+                    ) : null}
+                  </span>
+                  {group.tickets ? (
+                    <span className='shrink-0 text-xs'>{cell('tickets')}</span>
+                  ) : null}
+                </div>
+              </div>
+            );
+          }}
         />
       )}
       <AlertDialog
