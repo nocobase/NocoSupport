@@ -641,9 +641,9 @@ function TaskPageContent({
   const paged = !nested && task !== undefined;
   const details = paged && pane === 'details';
   const history = paged && pane === 'history';
+  // The details toggle before the menu, as on a ticket's page.
   const actions = (
     <>
-      {pageActions}
       {paged && !wide ? (
         <DetailsToggle
           shown={pane === 'details'}
@@ -652,6 +652,7 @@ function TaskPageContent({
           }
         />
       ) : null}
+      {pageActions}
     </>
   );
   const phoneBar =
