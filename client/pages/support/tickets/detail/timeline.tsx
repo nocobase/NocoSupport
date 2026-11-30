@@ -74,7 +74,7 @@ import {
 import { TriageActivity, TriageRecord } from './agent-triage.js';
 import { fieldChangeParts } from './field-change.js';
 import { mergeFieldChanges } from './activity-merge.js';
-import { AgentSource, AutoReplyMark, ProcessTime } from './agent-source.js';
+import { AgentSource, AutoReplyMark, ProcessName } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
@@ -819,7 +819,7 @@ function EntryItem({
 /**
  * The process an entry came from, when an agent had a part in it: the ticket assistant's answer that wrote it, or the
  * queued run whose suggestion or draft a person used. A note from before answers were linked has only its conversation;
- * an investigation's note opens its process from its time (`MessageCard`'s `processRunId`).
+ * an investigation's note opens its process from its name (`MessageCard`'s `processRunId`).
  */
 function processTarget(entry: Entry): AgentProcessTarget | null {
   if (entry.agentExecutionId) return { executionId: entry.agentExecutionId };
@@ -911,7 +911,7 @@ function NoteEntry({
             <AgentSource source={entry} target={processTarget(entry)} />
           ) : undefined
         }
-        // An investigation's note opens its process from its time, as triage's line does: which sources it read, and
+        // An investigation's note opens its process from its name, as triage's line does: which sources it read, and
         // why it left the others.
         processRunId={
           entry.agentCapability === 'investigation' && entry.agentRunId
@@ -1206,7 +1206,7 @@ export function MessageCard({
   };
   /** After the mark: what started the agent, and its process a click away. */
   readonly agentSource?: ReactNode;
-  /** The run that wrote it, whose process its time then opens. */
+  /** The run that wrote it, whose process its name then opens. */
   readonly processRunId?: string;
   /** In the conversation: what its link points at; without one, the ticket. */
   readonly entryId?: string;
@@ -1251,7 +1251,10 @@ export function MessageCard({
             icon stands where the avatar would. */}
           <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
             {speaker ? null : icon}
-            {speaker ? speaker.name : label}
+            {/* An agent's name opens how it did what it did, as the words auto reply do. */}
+            <ProcessName runId={processRunId}>
+              {speaker ? speaker.name : label}
+            </ProcessName>
           </span>
           {/* Between the name and the time: how the customer agent's reply went out, read with the name before it. */}
           {autoReply ? (
@@ -1270,24 +1273,15 @@ export function MessageCard({
               {item}
             </span>
           ))}
-          {processRunId ? (
-            <ProcessTime
-              at={at}
-              full={format.fullDateTime(at)}
-              runId={processRunId}
-              className={cn(!speaker && 'ml-auto')}
-            />
-          ) : (
-            <RelativeTime
-              at={at}
-              full={format.fullDateTime(at)}
-              className={cn(
-                'text-xs text-muted-foreground',
-                // After the name in the conversation; a card has the column to set it apart in.
-                !speaker && 'ml-auto',
-              )}
-            />
-          )}
+          <RelativeTime
+            at={at}
+            full={format.fullDateTime(at)}
+            className={cn(
+              'text-xs text-muted-foreground',
+              // After the name in the conversation; a card has the column to set it apart in.
+              !speaker && 'ml-auto',
+            )}
+          />
           {channel}
           {status}
           {agentMark ? (

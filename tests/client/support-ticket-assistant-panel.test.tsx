@@ -141,15 +141,16 @@ it('shows the summary as where the ticket stands, and leaves what the investigat
       'CSV export fails with E701, a known defect. Next: offer XLSX.',
     ),
   ).toBeTruthy();
-  // Headed as the summary; the time beside the heading opens the run that wrote it.
-  expect(screen.getByRole('heading', { name: copy.summary })).toBeTruthy();
+  // Headed as the summary, the heading itself opening the run that wrote it; the time beside it is a time.
+  const heading = screen.getByRole('heading', {
+    name: new RegExp(`${copy.summary}$`, 'u'),
+  });
   expect(
-    screen
-      .getByRole('link', {
-        name: new RegExp(`^${enUS.agentSource.view}: `, 'u'),
-      })
+    within(heading)
+      .getByRole('link', { name: `${enUS.agentSource.view}: ${copy.summary}` })
       .getAttribute('href'),
   ).toContain('agent-runs/ns-1');
+  expect(heading.parentElement?.querySelector('time')?.closest('a')).toBeNull();
   // What not to do is the investigation note's last section, on the timeline, not repeated here.
   expect(screen.queryByText('Do not promise a fix date.')).toBeNull();
   // There is no summary to ask for by itself any more: the next step writes it.
@@ -501,14 +502,14 @@ it('shows the whole group of tickets that report the same problem, this one firs
   ).toBeNull();
   // When it was found, and the way to how, at the card's top: a group grows after it is found.
   expect(card.querySelector('time')).toBeTruthy();
-  // When it was looked for is itself the way to how: the time alone as one link, named for what it is the time of
-  // and what it opens, with no words before it and no second link beside it.
-  const found = card.querySelector('a[data-agent-source]');
-  expect(found?.querySelector('time')).toBeTruthy();
-  expect(found?.getAttribute('aria-label')).toContain(
-    `${enUS.agentSource.view}: ${copy.similarAt}`,
+  // The card's heading is the way to how it was looked for, the only such link; the time is a time.
+  const found = card.querySelectorAll('a[data-agent-source]');
+  expect(found).toHaveLength(1);
+  expect(found[0]?.closest('h2')).toBeTruthy();
+  expect(found[0]?.getAttribute('aria-label')).toBe(
+    `${enUS.agentSource.view}: ${copy.sections.similar}`,
   );
-  expect(card.textContent).not.toContain(copy.similarAt);
+  expect(card.querySelector('time')?.closest('a')).toBeNull();
   expect(card.textContent).not.toContain(enUS.agentSource.view);
   // The others are counted and listed, each a way to open it, so the owner can judge whether it is one problem. This
   // ticket itself has no row: the page is it.

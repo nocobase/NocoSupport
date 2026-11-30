@@ -17,6 +17,7 @@ export const SIDE_CARD_ACTION =
 export function SideCard({
   title,
   titleId,
+  heading,
   actions,
   framed = true,
   children,
@@ -24,6 +25,8 @@ export function SideCard({
   readonly title: string;
   /** Makes the title a focus target, such as after a task opened from it was deleted (design §3.6). */
   readonly titleId?: string;
+  /** In the title's place, saying the same words: as a link that opens how an agent's output came about. */
+  readonly heading?: ReactNode;
   readonly actions?: ReactNode;
   readonly framed?: boolean;
   readonly children: ReactNode;
@@ -49,7 +52,7 @@ export function SideCard({
             !framed && 'text-[0.8125rem] text-muted-foreground',
           )}
         >
-          {title}
+          {heading ?? title}
         </h2>
         {/* Its ghost buttons' words, not their padding, line up with the rows' right edge. */}
         {actions ? (

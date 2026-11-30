@@ -28,7 +28,7 @@ import type { Named } from '../../types.js';
 import { reasonOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
 import { AgentWordsTranslation } from './agent-words-translation.js';
-import { AgentSource, ProcessTime } from './agent-source.js';
+import { AgentSource, ProcessName } from './agent-source.js';
 import { SideCard } from '../../tasks/side-card.js';
 import {
   type Group,
@@ -414,24 +414,21 @@ export function TicketAssistantPanel({
               its own: the panel is plainly the assistant's. */}
           <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
             <h2 className='text-[0.8125rem] font-semibold text-muted-foreground'>
-              {t('ticketAgent.summary')}
+              {/* The heading names what the agent wrote, and opens how it wrote it, as an agent's name does on the
+                  timeline. */}
+              <ProcessName
+                runId={insights.summary.text ? insights.summary.runId : null}
+              >
+                {t('ticketAgent.summary')}
+              </ProcessName>
             </h2>
             <div className='-mr-2 flex items-center gap-1'>
               {insights.summary.text && insights.summary.at ? (
                 <span className='inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
-                  {insights.summary.runId ? (
-                    <ProcessTime
-                      at={insights.summary.at}
-                      full={format.fullDateTime(insights.summary.at)}
-                      runId={insights.summary.runId}
-                      what={t('ticketAgent.summaryAt')}
-                    />
-                  ) : (
-                    <RelativeTime
-                      at={insights.summary.at}
-                      full={format.fullDateTime(insights.summary.at)}
-                    />
-                  )}
+                  <RelativeTime
+                    at={insights.summary.at}
+                    full={format.fullDateTime(insights.summary.at)}
+                  />
                 </span>
               ) : null}
               {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
@@ -599,6 +596,14 @@ export function TicketAssistantPanel({
       {!merged && (groups.length || maybeSame || insights.similar?.on) ? (
         <SideCard
           title={t('ticketAgent.sections.similar')}
+          heading={
+            // With one look to tell of, the heading opens its process; several groups each open their own.
+            groups.length <= 1 ? (
+              <ProcessName runId={lastLook(groups[0], insights.similar).runId}>
+                {t('ticketAgent.sections.similar')}
+              </ProcessName>
+            ) : undefined
+          }
           framed={false}
           actions={
             <>

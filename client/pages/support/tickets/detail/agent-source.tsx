@@ -105,6 +105,42 @@ export function ProcessTime({
 }
 
 /**
+ * The name of what an agent did — the agent on a timeline entry, or the card its output heads — as the way into how
+ * it did it: the words with the dotted line the timeline draws under words that open more, opening its process in the
+ * drawer. Without a run, the words alone. The time beside it stays a time.
+ */
+export function ProcessName({
+  runId,
+  target,
+  className,
+  children,
+}: {
+  readonly runId?: string | null;
+  readonly target?: AgentProcessTarget | null;
+  readonly className?: string;
+  /** The name, in plain words: also the link's name. */
+  readonly children: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const to = target ?? (runId ? { runId } : null);
+  if (!to) return <span className={className}>{children}</span>;
+  return (
+    <Link
+      data-agent-source=''
+      className={cn(
+        'underline decoration-dotted decoration-from-font underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary',
+        className,
+      )}
+      to={{ pathname: agentProcessPath(to), search: location.search }}
+      aria-label={`${t('agentSource.view')}: ${children}`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/**
  * On a reply the customer agent prepared, between the name and the time: "Automatic reply" when it sent it itself, or
  * what the colleague did with its draft, "used auto reply" or "edited auto reply". The words "auto reply"
  * open its run's process in the drawer; without a run they are words alone.

@@ -1,13 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { PriorityBadge, TagBadge } from '../../badges.js';
 import { RelativeTime } from '../../relative-time.js';
 import { PRIORITIES, type Priority } from '../../values.js';
 import type { TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TagRef } from '../types.js';
-import { ProcessTime } from './agent-source.js';
+import { ProcessName } from './agent-source.js';
 import { type Triage, triageSentence } from './agent-triage-data.js';
 
 /**
@@ -39,19 +39,47 @@ export function TriageActivity({
         </span>
       </span>
       <div className='min-w-0 flex-1 px-3'>
-        {/* The time runs on after the words, as an activity's does, and is itself the way into how it got there. A
-            triage starts one way, as a ticket comes in, so the line does not say what started it. */}
+        {/* The time runs on after the words, as an activity's does; the agent's name in them is the way into how it
+            got there. A triage starts one way, as a ticket comes in, so the line does not say what started it. */}
         <p className='break-words'>
-          {triageSentence(triage, t)}
-          <ProcessTime
+          <NamedSentence
+            text={triageSentence(triage, t)}
+            name={t('tickets.timeline.agents.triage')}
+            runId={triage.runId}
+          />
+          <RelativeTime
             at={triage.at}
             full={format.fullDateTime(triage.at)}
-            runId={triage.runId}
             className='ml-2.5 whitespace-nowrap'
           />
         </p>
       </div>
     </div>
+  );
+}
+
+/**
+ * A sentence with the agent's name in it, the name the way into its process (`ProcessName`): the sentences are whole
+ * strings in each language, so the name is found in the words rather than put in by a marker. Not found, the words
+ * alone.
+ */
+function NamedSentence({
+  text,
+  name,
+  runId,
+}: {
+  readonly text: string;
+  readonly name: string;
+  readonly runId?: string | null;
+}): ReactElement {
+  const at = name ? text.indexOf(name) : -1;
+  if (at < 0 || !runId) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <ProcessName runId={runId}>{name}</ProcessName>
+      {text.slice(at + name.length)}
+    </>
   );
 }
 
@@ -81,7 +109,7 @@ export function TriageSet({
   lead = '',
 }: {
   readonly set: TriageSetValues;
-  readonly lead?: string;
+  readonly lead?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const { tags, priority } = set;
@@ -173,9 +201,15 @@ export function TriageRecord({
       <div className='min-w-0 flex-1 px-3'>
         <p className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words'>
           <TriageSet
-            lead={t('ticketAgent.triage.did', {
-              actor: t('tickets.timeline.agents.triage'),
-            })}
+            lead={
+              <NamedSentence
+                text={t('ticketAgent.triage.did', {
+                  actor: t('tickets.timeline.agents.triage'),
+                })}
+                name={t('tickets.timeline.agents.triage')}
+                runId={first.agentRunId}
+              />
+            }
             set={{
               tags: added.map(
                 (id) => refs.tags[id] ?? { name: '—', color: 'gray' },
@@ -185,21 +219,11 @@ export function TriageRecord({
                 : null,
             }}
           />
-          {/* Its process, from the time it was done. */}
-          {first.agentRunId ? (
-            <ProcessTime
-              at={first.at}
-              full={format.fullDateTime(first.at)}
-              runId={first.agentRunId}
-              className='whitespace-nowrap'
-            />
-          ) : (
-            <RelativeTime
-              at={first.at}
-              full={format.fullDateTime(first.at)}
-              className='whitespace-nowrap'
-            />
-          )}
+          <RelativeTime
+            at={first.at}
+            full={format.fullDateTime(first.at)}
+            className='whitespace-nowrap'
+          />
         </p>
       </div>
     </div>

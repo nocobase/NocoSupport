@@ -26,7 +26,7 @@ import { allTicketsLink } from '../all-tickets-link.js';
 import { useTicketFormat } from '../format.js';
 import { SubstatusIcon } from '../substatus-icon.js';
 import type { SubstatusRef, TicketState } from '../types.js';
-import { AgentSource, ProcessTime } from './agent-source.js';
+import { AgentSource, ProcessName } from './agent-source.js';
 import { Hint } from '#components/hint';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
@@ -369,7 +369,6 @@ export function GroupFound({
   readonly runId?: string | null;
   readonly className?: string;
 }): ReactElement | null {
-  const { t } = useTranslation();
   const format = useTicketFormat();
   if (!at && !runId) return null;
   return (
@@ -379,16 +378,8 @@ export function GroupFound({
         className,
       )}
     >
-      {at && runId ? (
-        // When it was looked for is itself the way to how: the time alone, as one link. The card's heading already
-        // says what was looked for.
-        <ProcessTime
-          at={at}
-          full={format.fullDateTime(at)}
-          runId={runId}
-          what={t('ticketAgent.similarAt')}
-        />
-      ) : at ? (
+      {at ? (
+        // When it was looked for; the name over it (the card's heading, or the group's theme) opens how.
         <RelativeTime at={at} full={format.fullDateTime(at)} />
       ) : runId ? (
         // No time to say (an older server): the plain way to the process.
@@ -452,7 +443,12 @@ export function GroupCard({
     <div role='note' className='flex flex-col gap-3 text-sm'>
       <div className='flex flex-col gap-1'>
         <div className='flex items-baseline justify-between gap-2'>
-          <p className='min-w-0 font-medium break-words'>{group.theme}</p>
+          <p className='min-w-0 font-medium break-words'>
+            {/* Where the card around it does not tell of one look, the theme opens the look that found the group. */}
+            <ProcessName runId={showSource && group.at ? group.runId : null}>
+              {group.theme}
+            </ProcessName>
+          </p>
           {showSource ? <GroupFound at={group.at} runId={group.runId} /> : null}
         </div>
         {group.describing ? (

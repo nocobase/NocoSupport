@@ -5381,6 +5381,52 @@ describe('ticket page', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('opens an agent’s process from its name, not its time: an investigation’s note and what triage set', async () => {
+      entriesAnswer = () => ({
+        ...entries,
+        data: [
+          {
+            ...note('x'),
+            actorType: 'agent',
+            actorId: null,
+            actor: null,
+            agentCapability: 'investigation',
+            agentRunId: 'run-look',
+          },
+          {
+            ...note('x'),
+            id: 'e-triage',
+            type: 'activity',
+            content: null,
+            actorType: 'agent',
+            actorId: null,
+            actor: null,
+            agentCapability: 'triage',
+            agentRunId: 'run-triage',
+            changes: [{ field: 'priority', from: 'normal', to: 'low' }],
+          },
+        ],
+      });
+      await render('/tickets/all/t-1');
+      const article = (
+        await screen.findByText('Looks like the certificate')
+      ).closest('article')!;
+      const header = article.querySelector('header')!;
+      const name = within(header).getByRole('link', {
+        name: new RegExp(`^${enUS.agentSource.view}: `, 'u'),
+      });
+      expect(name.getAttribute('href')).toContain('run-look');
+      expect(name.querySelector('time')).toBeNull();
+      expect(header.querySelector('time')?.closest('a')).toBeNull();
+      const triage = screen.getByRole('link', {
+        name: `${enUS.agentSource.view}: ${enUS.tickets.timeline.agents.triage}`,
+      });
+      expect(triage.getAttribute('href')).toContain('run-triage');
+      expect(
+        triage.closest('p')?.querySelector('time')?.closest('a'),
+      ).toBeNull();
+    });
+
     it('shows a deleted note as the line saying who deleted it', async () => {
       entriesAnswer = () => ({
         ...entries,
