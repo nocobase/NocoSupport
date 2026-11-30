@@ -1345,7 +1345,7 @@ const zhCN: AppResource = {
       '回复客户，或转给客服处理。有资料依据的回答、客气话，以及向客户询问信息（每张工单一次）由它回复，其余的转给客服。试运行时，回复由客服确认后发出；原样采用的比例达标后，才能开启直接发送。客服自己回复过的工单，不再自动回复。',
     customerAgentName: '发送人名称',
     customerAgentNameHint:
-      '直接发送的回复在工单时间线上用这个名称，就像客服的回复用客服的名字。不填时显示“Agent”。',
+      '直接发送的回复在工单时间线上用这个名称，默认显示“Agent”。',
     customerAgentNamePlaceholder: 'Agent',
     customerLevels: {
       off: '关闭',

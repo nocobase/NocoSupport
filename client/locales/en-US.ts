@@ -1427,7 +1427,7 @@ const enUS = {
       'Replies to the customer, or hands the ticket to a colleague. Answers the help center or external documents support, courtesies, and asking the customer for information (once per ticket) it replies with; anything else goes to a colleague. On trial, a colleague confirms each reply before it goes out; sending directly can be turned on once enough are used unchanged. It stops replying on a ticket a colleague has answered in their own words.',
     customerAgentName: 'Sender name',
     customerAgentNameHint:
-      'A reply sent directly goes under this name on the ticket timeline, as a colleague’s goes under theirs. Left empty, it shows “Agent”.',
+      'A reply sent directly goes under this name on the ticket timeline; “Agent” by default.',
     customerAgentNamePlaceholder: 'Agent',
     customerLevels: {
       off: 'Off',
