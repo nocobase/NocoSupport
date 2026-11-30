@@ -142,6 +142,48 @@ export default function KnowledgeGapsPage(): ReactElement {
           emptyMessage={t('knowledgeGaps.empty')}
           // Nothing here is selected: the pager says nothing of a selection.
           showSelectedCount={false}
+          // On a phone each gap is a card rather than a table squeezed to a word a line: the question, where its
+          // answer belongs (or that no one has asked yet), then its ticket and when it was found, with Resolve.
+          renderCard={(row, card) => {
+            const gap = row.original;
+            return (
+              <div className='flex flex-col gap-1.5 rounded-lg border bg-card px-4 py-3 text-sm'>
+                <Link
+                  className='line-clamp-3 font-medium hover:text-primary'
+                  to={encodeURIComponent(gap.id)}
+                >
+                  {gap.question}
+                </Link>
+                {/* Named, as the table's column title names it from md up: there is none here. */}
+                <span className='flex min-w-0 gap-1.5 text-xs text-muted-foreground'>
+                  <span className='shrink-0 font-medium text-foreground'>
+                    {t('knowledgeGaps.advice')}
+                  </span>
+                  <span className='min-w-0'>
+                    {gap.advice ? (
+                      <AdviceSummary advice={gap.advice} />
+                    ) : (
+                      t('knowledgeGaps.noAdviceYet')
+                    )}
+                  </span>
+                </span>
+                <div className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
+                  {gap.ticket ? (
+                    <Link
+                      className='shrink-0 tabular-nums hover:text-primary'
+                      to={`/tickets/everything/${gap.ticket.id}`}
+                    >
+                      {format.number(gap.ticket.number)}
+                    </Link>
+                  ) : null}
+                  <span className='truncate'>
+                    {format.dateTime(gap.createdAt)}
+                  </span>
+                  <span className='ml-auto shrink-0'>{card.actions}</span>
+                </div>
+              </div>
+            );
+          }}
         />
       )}
       <Outlet context={{ reload: request.reload }} />

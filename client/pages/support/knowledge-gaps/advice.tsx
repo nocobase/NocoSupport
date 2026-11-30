@@ -182,7 +182,17 @@ export default function KnowledgeGapDrawer(): ReactElement {
               ) : null}
             </div>
           ) : null}
-          {!gap.advice && !advising && !refusal && !edit.can ? (
+          {/* Resolved since the list was read: no advice is asked for, and the drawer says why rather than nothing. */}
+          {!gap.advice && !advising && !refusal && gap.status !== 'open' ? (
+            <p className='text-muted-foreground'>
+              {t('knowledgeGaps.refusals.KNOWLEDGE_GAP_RESOLVED')}
+            </p>
+          ) : null}
+          {!gap.advice &&
+          !advising &&
+          !refusal &&
+          gap.status === 'open' &&
+          !edit.can ? (
             <p className='text-muted-foreground'>
               {t('knowledgeGaps.noAdvice')}
             </p>
