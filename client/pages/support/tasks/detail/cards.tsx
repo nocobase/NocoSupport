@@ -24,7 +24,7 @@ import { RelativeTime } from '../../relative-time.js';
 import { SubstatusIcon } from '../../tickets/substatus-icon.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { RowError, RowLabel } from '../../inline-fields.js';
-import { withPersonMarks } from '../../option-marks.js';
+import { personMark, withPersonMarks } from '../../option-marks.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import type { Named } from '../../types.js';
 import { useInlineSave } from '../../use-inline-save.js';
@@ -192,9 +192,17 @@ export function TaskPropertiesCard({
         />
       </PropertyRow>
       <PropertyRow label={t('tasks.fields.createdBy')}>
-        <span className='block py-1'>
-          {task.createdBy?.name ?? <EmptyValue />}
-        </span>
+        {/* With their avatar, as the owner above is shown. */}
+        {task.createdBy ? (
+          <span className='flex min-w-0 items-center gap-2 py-1'>
+            {personMark(task.createdBy)}
+            <span className='truncate'>{task.createdBy.name}</span>
+          </span>
+        ) : (
+          <span className='block py-1'>
+            <EmptyValue />
+          </span>
+        )}
       </PropertyRow>
       <PropertyRow label={t('tasks.fields.createdAt')}>
         <span className='block py-1'>{format.dateTime(task.createdAt)}</span>

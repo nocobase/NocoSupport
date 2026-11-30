@@ -649,10 +649,16 @@ function TaskList({
                 }
               >
                 <ArrowDownUpIcon data-icon='inline-start' />
-                {sortOffered
-                  ? t(`tasks.sorts.${sortKey(sort)}`)
-                  : t('tasks.sorts.label')}
-                <ChevronDownIcon data-icon='inline-end' />
+                {/* On a phone the icon alone, so the tools stay on the title's line; the menu says which is chosen. */}
+                <span className='max-md:hidden'>
+                  {sortOffered
+                    ? t(`tasks.sorts.${sortKey(sort)}`)
+                    : t('tasks.sorts.label')}
+                </span>
+                <ChevronDownIcon
+                  data-icon='inline-end'
+                  className='max-md:hidden'
+                />
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-auto min-w-40'>
                 <DropdownMenuRadioGroup
