@@ -386,7 +386,7 @@ it('says how a decided request went, with its ticket, and offers nothing to deci
     screen
       .getByRole('link', { name: '#42 The printer is down' })
       .getAttribute('href'),
-  ).toMatch(/\/tickets\/all\/t1$/);
+  ).toMatch(/\/tickets\/everything\/t1$/);
   expect(screen.queryByRole('button', { name: 'Create ticket' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Set aside' })).toBeNull();
 });
