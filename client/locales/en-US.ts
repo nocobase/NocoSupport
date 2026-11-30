@@ -1398,17 +1398,17 @@ const enUS = {
       when: {
         triage: 'By itself when a ticket comes in',
         translate:
-          "When a colleague clicks Translate under a customer's message, or asks for a translation in the reply box; and when a new ticket's acknowledgement is sent and its customer's language cannot be told locally",
+          "When a colleague runs it by hand; by itself when a new ticket's acknowledgement is sent and its customer's language cannot be told locally",
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft: 'When a colleague runs it by hand',
-        gapAdvice: 'When a colleague runs it on the Knowledge gaps page',
+        gapAdvice: 'When a colleague runs it by hand',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
         grouping:
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
-          'Whenever the customer writes; no longer once a colleague replies in their own words',
+          'By itself when the customer writes, until a colleague replies in their own words',
         insights: 'Weekly, when tickets came in that week',
       },
     },
@@ -1459,7 +1459,7 @@ const enUS = {
     workingLanguageHint: 'What the agent writes is in this language.',
     translate: 'Translation',
     translateHint:
-      'A customer’s message is translated only when a colleague asks, into their own interface language by default or another they choose. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies and the automatic reply are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
+      'Translates customers’ messages and what the agent writes; finds the customer’s language, which a new ticket’s acknowledgement, the automatic reply and drafted replies use.',
     save: 'Save',
     saved: 'Settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
