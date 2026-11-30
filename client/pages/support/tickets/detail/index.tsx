@@ -346,6 +346,13 @@ function TicketPageContent({
   // assistant panel reads it).
   const [assistantOn, setAssistantOn] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Looking into the ticket, asked from the summary card: the assistant's box opens and asks it once per value.
+  const [investigate, setInvestigate] = useState<number | null>(null);
+  const investigateTicket = useCallback(() => {
+    setAsking(true);
+    setInvestigate(Date.now());
+  }, []);
+  const investigateDone = useCallback(() => setInvestigate(null), []);
   // Its list, read while it is closed, so it opens at its size.
   const assistantPreview = useAssistantPreview(
     ticketId,
@@ -1120,6 +1127,8 @@ function TicketPageContent({
                               canHandle
                               onChanged={refreshAll}
                               onClose={close}
+                              investigate={investigate}
+                              onInvestigateDone={investigateDone}
                               preview={assistantPreview}
                             />
                           ),
@@ -1152,6 +1161,8 @@ function TicketPageContent({
                         ticketId={ticket.id}
                         onChanged={refreshAll}
                         onClose={() => setAsking(false)}
+                        investigate={investigate}
+                        onInvestigateDone={investigateDone}
                         preview={assistantPreview}
                       />
                     </div>
@@ -1198,6 +1209,7 @@ function TicketPageContent({
               revision={request.revision}
               onSettled={showAside}
               onEnabledChange={setAssistantOn}
+              onInvestigate={investigateTicket}
             />
             <PropertiesCard
               ticket={ticket}

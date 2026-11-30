@@ -9,7 +9,6 @@ import {
   SparklesIcon,
   SquareIcon,
   SquarePenIcon,
-  TextSearchIcon,
   XIcon,
 } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
@@ -131,6 +130,8 @@ export function AssistantConversation({
   onChanged,
   followUp,
   onFollowUpDone,
+  investigate,
+  onInvestigateDone,
   autoFocus = false,
   onClose,
   preview,
@@ -144,6 +145,10 @@ export function AssistantConversation({
   readonly followUp?: FollowUpTarget | null;
   /** The follow-up was asked, or set aside. */
   readonly onFollowUpDone?: () => void;
+  /** Asked from the summary card's heading: look into the ticket, once for each new value, in a new conversation. */
+  readonly investigate?: number | null;
+  /** The investigation it was asked for was sent, or could not be. */
+  readonly onInvestigateDone?: () => void;
   /** Opened to ask: the caret goes to the box. */
   readonly autoFocus?: boolean;
   /** Closes its box, from the heading's corner. */
@@ -287,6 +292,14 @@ export function AssistantConversation({
       reload();
     }
   };
+  // Asked from the summary card: sent once its view has been read, so a conversation under way refuses it as typing
+  // would.
+  const investigateRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!investigate || !view || investigateRef.current === investigate) return;
+    investigateRef.current = investigate;
+    void ask('/ticket-investigation').finally(() => onInvestigateDone?.());
+  });
   const stop = async (): Promise<void> => {
     await api
       .request({
@@ -596,23 +609,8 @@ export function AssistantConversation({
                 ))}
               </ul>
             ) : null}
-            <div className='flex items-center justify-between gap-2'>
-              <div className='flex min-w-0 items-center gap-2'>
-                {/* Looking into the ticket again is asked here, with the investigation's method, and answered in this
-                conversation rather than rewriting the panel's conclusion and adding to the timeline. A button of its
-                own, as Draft a reply is at the foot of the reply box. */}
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  className='shrink-0 bg-muted hover:bg-muted hover:text-primary dark:hover:bg-muted'
-                  disabled={sending || running}
-                  onClick={() => void ask('/ticket-investigation')}
-                >
-                  <TextSearchIcon data-icon='inline-start' />
-                  {t('ticketAgent.investigateTicket')}
-                </Button>
-              </div>
+            {/* Looking into the ticket is asked from the summary card's heading, where its conclusion is read. */}
+            <div className='flex items-center justify-end gap-2'>
               <div className='flex shrink-0 gap-2'>
                 {running ? (
                   <Button
@@ -700,6 +698,8 @@ export function TicketAssistantBox({
   onClose,
   followUp,
   onFollowUpDone,
+  investigate,
+  onInvestigateDone,
   preview,
 }: {
   readonly ticketId: string;
@@ -709,6 +709,8 @@ export function TicketAssistantBox({
   readonly preview?: AssistantPreview;
   readonly followUp?: FollowUpTarget | null;
   readonly onFollowUpDone?: () => void;
+  readonly investigate?: number | null;
+  readonly onInvestigateDone?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -723,6 +725,8 @@ export function TicketAssistantBox({
         onChanged={onChanged}
         followUp={followUp}
         onFollowUpDone={onFollowUpDone}
+        investigate={investigate}
+        onInvestigateDone={onInvestigateDone}
         preview={preview}
         autoFocus
       />

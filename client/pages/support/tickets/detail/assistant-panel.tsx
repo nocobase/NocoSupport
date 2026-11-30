@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon } from 'lucide-react';
+import { RefreshCwIcon, ScanSearchIcon } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
@@ -175,8 +175,11 @@ export function TicketAssistantPanel({
   revision,
   onSettled,
   onEnabledChange,
+  onInvestigate,
 }: {
   readonly ticket: TicketDetail;
+  /** Looks into the ticket in the assistant's box, from the summary's heading beside its Refresh. */
+  readonly onInvestigate?: () => void;
   /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
   readonly onSettled?: () => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the panel reads again. */
@@ -422,9 +425,10 @@ export function TicketAssistantPanel({
                 {t('ticketAgent.summary')}
               </ProcessName>
             </h2>
-            <div className='-mr-2 flex items-center gap-1'>
+            {/* The icon buttons touch, so their glyphs sit as far apart as the time does from the first. */}
+            <div className='-mr-2 flex items-center'>
               {insights.summary.text && insights.summary.at ? (
-                <span className='inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
+                <span className='mr-1.5 inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
                   <RelativeTime
                     at={insights.summary.at}
                     full={format.fullDateTime(insights.summary.at)}
@@ -471,6 +475,28 @@ export function TicketAssistantPanel({
                         ? 'ticketAgent.summaryUpdating'
                         : 'ticketAgent.summaryAgain',
                     )}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+              {/* Looking into the ticket again, beside writing the summary again: asked in the assistant's box, which
+                  opens to answer it. */}
+              {onInvestigate && !merged ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant='ghost'
+                        size='icon-xs'
+                        className='text-muted-foreground'
+                        aria-label={t('ticketAgent.investigateTicket')}
+                        onClick={onInvestigate}
+                      />
+                    }
+                  >
+                    <ScanSearchIcon />
+                  </TooltipTrigger>
+                  <TooltipContent side='left'>
+                    {t('ticketAgent.investigateTicket')}
                   </TooltipContent>
                 </Tooltip>
               ) : null}
