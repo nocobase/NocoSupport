@@ -53,6 +53,7 @@ import {
 import { AppLayoutBannerContext } from './app-layout-banner.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
 import { AppNavigationItemsContext } from './app-navigation-items.js';
+import { SETTINGS_HOME } from '../lib/navigation-transform.js';
 import {
   isPersonalSettingsPath,
   isSettingsPath,
@@ -77,9 +78,8 @@ export function AppLayout({
   const { items, denied, loading } = useRouteNavigation(routes);
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   const extendMenu = useContext(AppNavigationItemsContext);
-  // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
-  // the single System settings entry stands apart at the bottom of the menu, and personal settings open from the
-  // account menu.
+  // Personal settings pages replace the application's menu with their own, the way back first; they open from the
+  // account menu. System settings is a group of the menu (below).
   const hasPersonalSettings = routes.some(
     (route) => route.surface === 'personalSettings',
   );
@@ -92,33 +92,63 @@ export function AppLayout({
     (routes.some((route) => route.surface === 'systemSettings') &&
       isSettingsPath(pathname)) ||
     inPersonalSettings;
-  const settingsItems = useMemo(
+  // Application change (`.agents/rules/shell.md`): only personal settings replace the application's menu with their
+  // own. System settings unfold in it instead (decided 2026-11-30): the System settings entry, after the business
+  // sections, is a group whose categories are headings over their pages, as the settings menu had them, and a
+  // settings page keeps the business menu, the entry open on it.
+  const inSystemSettings = inSettings && !inPersonalSettings;
+  const personalItems = useMemo(
     () =>
-      !inSettings || loading
+      !inPersonalSettings || loading
         ? []
-        : inPersonalSettings
-          ? buildPersonalSettingsNavigation(routes, denied)
-          : buildSettingsNavigation(routes, denied),
-    [inSettings, inPersonalSettings, loading, routes, denied],
+        : buildPersonalSettingsNavigation(routes, denied),
+    [inPersonalSettings, loading, routes, denied],
   );
-  // Application change (`.agents/rules/shell.md`): the System settings entry stays in the menu, after the business
-  // sections, rather than apart at the bottom of the sidebar as the template shows it.
-  const menuItems = inSettings ? settingsItems : items;
+  const settingsChildren = useMemo(
+    () =>
+      loading
+        ? []
+        : buildSettingsNavigation(routes, denied).map((category) => ({
+            ...category,
+            section: true,
+          })),
+    [loading, routes, denied],
+  );
+  const businessItems = useMemo(
+    () =>
+      items.map((item) =>
+        item.route.name === SETTINGS_HOME && settingsChildren.length
+          ? {
+              ...item,
+              // A row that opens and closes the group, as a group without a page of its own is: the settings home
+              // opens nothing the group does not list.
+              route: { ...item.route, componentLoader: undefined },
+              activeRouteKeys: undefined,
+              children: settingsChildren,
+            }
+          : item,
+      ),
+    [items, settingsChildren],
+  );
+  const menuItems = inPersonalSettings ? personalItems : businessItems;
   const selectedKey = selectedNavigationId(
     routes,
     pathname,
     denied,
     search,
-    // Application change: the layout's own additions to its menu (the ticket tags), but not to the settings menu.
-    inSettings ? settingsItems : extendMenu,
+    // Application change: the layout's own additions to its menu (the ticket tags), the settings pages on one of
+    // them, and the personal settings menu on its own.
+    inPersonalSettings
+      ? personalItems
+      : inSystemSettings
+        ? settingsChildren
+        : extendMenu,
   );
   const badges = useContext(AppNavigationBadgesContext);
   const banner = useContext(AppLayoutBannerContext);
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
-    : inSettings
-      ? t('settings.navigation', { defaultValue: 'Settings navigation' })
-      : t('navigation.label', { defaultValue: 'Application navigation' });
+    : t('navigation.label', { defaultValue: 'Application navigation' });
 
   return (
     // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers wrap all
@@ -135,13 +165,13 @@ export function AppLayout({
                 label={navigationLabel}
                 footer={<AppSidebarFooter />}
               >
-                {inSettings ? <SettingsBack /> : null}
+                {inPersonalSettings ? <SettingsBack /> : null}
                 {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
                 <NavigationMenu
-                  items={inSettings ? menuItems : extendMenu(menuItems)}
+                  items={inPersonalSettings ? menuItems : extendMenu(menuItems)}
                   label={navigationLabel}
                   selectedKey={selectedKey}
-                  before={inSettings ? undefined : <SearchNavButton />}
+                  before={inPersonalSettings ? undefined : <SearchNavButton />}
                   badges={badges}
                 />
               </AppSidebar>
@@ -191,9 +221,7 @@ export function AppLayout({
                           {/* Application change (`.agents/rules/shell.md`): and no page of System settings is wider
                               than the column, whatever frames it, a plugin's page included: the column holds the page
                               itself here, so one that takes no width option stays in it too. */}
-                          <SettingsColumn
-                            active={inSettings && !inPersonalSettings}
-                          >
+                          <SettingsColumn active={inSystemSettings}>
                             <RouteLeaveBoundary hidden={loading}>
                               <Outlet />
                             </RouteLeaveBoundary>
