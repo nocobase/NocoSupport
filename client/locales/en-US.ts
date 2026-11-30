@@ -1417,7 +1417,7 @@ const enUS = {
       'Drafts a reply from the knowledge base, the team’s notes and what the investigation found, for a colleague to edit and send.',
     gapAdvice: 'Knowledge gap advice',
     gapAdviceHint:
-      'Questions a draft or the automatic reply could not answer are noted as knowledge gaps. For each, it suggests which article it belongs in and what to write; whoever keeps the knowledge base decides.',
+      'Suggests which article a knowledge gap belongs in and what to write.',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Automatic reply',
