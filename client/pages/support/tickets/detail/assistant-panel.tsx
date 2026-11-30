@@ -25,7 +25,6 @@ import { useTicketFormat } from '../format.js';
 import type { Named } from '../../types.js';
 import { reasonOf } from '../../errors.js';
 import type { TicketDetail } from '../types.js';
-import { AgentWordsTranslation } from './agent-words-translation.js';
 import { AgentSource, ProcessName } from './agent-source.js';
 import { SideCard } from '../../tasks/side-card.js';
 import {
@@ -36,6 +35,7 @@ import {
   type MaybeSame,
   MaybeSameList,
 } from './group-card.js';
+import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import type { NextStepView } from './next-steps.js';
 import { Hint } from '#components/hint';
@@ -173,6 +173,9 @@ export function TicketAssistantPanel({
   );
   const insights = data?.data;
   const [grouping, setGrouping] = useState<string>();
+  // The summary, for a colleague to read in another language: asked for from its heading, as a message's is beside
+  // its More button, the translation under it.
+  const summaryWords = useAgentWordsTranslation(insights?.summary.text ?? '');
   const enabled = insights?.enabled ?? false;
   const assistantOn = enabled && insights?.assistant !== false;
   useEffect(() => {
@@ -408,6 +411,7 @@ export function TicketAssistantPanel({
                   />
                 </span>
               ) : null}
+              {insights.summary.text ? summaryWords.control : null}
               {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
                   the same button turns, as the same-problem card's does, in place of words saying so. */}
               {insights.summary.text &&
@@ -504,7 +508,7 @@ export function TicketAssistantPanel({
                   >
                     {insights.summary.text}
                   </Hint>
-                  <AgentWordsTranslation text={insights.summary.text} />
+                  {summaryWords.block}
                 </div>
               ) : investigation?.state === 'pending' ? (
                 <div

@@ -12,7 +12,6 @@ import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
 import { RelativeTime } from '../../relative-time.js';
 import { AgentSource, ProcessName } from './agent-source.js';
-import { AgentWordsTranslation } from './agent-words-translation.js';
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import { type Citation, Citations } from './citations.js';
 import {
@@ -193,6 +192,8 @@ export function AgentDraft({
     undefined,
     { whole: true },
   );
+  // A handover's note the same way: the translate icon on its title's line, the translation under the note.
+  const handoffWords = useAgentWordsTranslation(handoff?.note ?? '');
   useEffect(() => {
     onWorkingChange?.(asking || working);
   }, [asking, working, onWorkingChange]);
@@ -268,6 +269,12 @@ export function AgentDraft({
               className='shrink-0 text-xs whitespace-nowrap text-muted-foreground'
             />
           ) : null}
+          {handoff.note && handoffWords.control ? (
+            // Sized to the title's line, as the draft's is.
+            <span className='-my-1 -mr-1 -ml-1 flex shrink-0 text-muted-foreground [&_button]:size-6 [&_svg]:size-3.5!'>
+              {handoffWords.control}
+            </span>
+          ) : null}
         </div>
         <div className='flex flex-col gap-1'>
           <p className='text-sm font-medium text-(--status-warning)'>
@@ -282,7 +289,7 @@ export function AgentDraft({
               {handoff.note}
             </p>
           ) : null}
-          {handoff.note ? <AgentWordsTranslation text={handoff.note} /> : null}
+          {handoff.note ? handoffWords.block : null}
         </div>
         {draft?.gap ? (
           <p className='text-xs text-muted-foreground'>

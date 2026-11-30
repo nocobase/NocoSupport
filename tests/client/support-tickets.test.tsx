@@ -1804,6 +1804,99 @@ describe('ticket page', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
+  it('offers translating the summary and a group of the same problem, as a message, the translation under each', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const asked = vi.fn((json: { text: string }) => ({
+      data: {
+        text: json.text.startsWith('客户')
+          ? 'The customer cannot sign in.'
+          : 'Login fails\n\nThey all fail at sign-in.',
+        kept: false,
+      },
+    }));
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (
+        call.method === 'POST' &&
+        call.path === 'tickets/t-1/textTranslations'
+      )
+        return asked(call.json as { text: string });
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: {
+              state: 'ready',
+              text: '客户无法登录。',
+              at: '2026-10-29T09:40:00.000Z',
+              runId: 'run-s',
+            },
+            triagePending: false,
+            customerReply: null,
+            groups: [
+              {
+                suggestionId: 'g-1',
+                runId: 'run-g',
+                theme: '登录失败',
+                reason: '都在登录时失败。',
+                at: '2026-10-29T09:40:00.000Z',
+                others: 1,
+                tickets: [],
+              },
+            ],
+          },
+        };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const choose = async (within_: HTMLElement) => {
+        await userEvent.click(
+          await within(within_).findByRole('button', {
+            name: enUS.tickets.translation.translate,
+          }),
+        );
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: 'English' }),
+        );
+      };
+      const panel = await screen.findByRole('region', {
+        name: enUS.ticketAgent.panelTitle,
+      });
+      await within(panel).findByText('客户无法登录。');
+      await choose(panel);
+      expect(
+        await within(panel).findByText('The customer cannot sign in.'),
+      ).toBeInTheDocument();
+      expect(asked).toHaveBeenCalledWith({
+        text: '客户无法登录。',
+        language: 'en-US',
+      });
+      // A group's theme and what its tickets share, translated together.
+      const group = (await screen.findByText('都在登录时失败。')).closest(
+        '[role=note]',
+      ) as HTMLElement;
+      await choose(group);
+      expect(
+        await within(group).findByText(/They all fail at sign-in\./),
+      ).toBeInTheDocument();
+      expect(asked).toHaveBeenCalledWith({
+        text: '登录失败\n\n都在登录时失败。',
+        language: 'en-US',
+      });
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('offers translating every reply, marking a reply’s original language as the original, which opens it', async () => {
     translationsAnswer = () => ({
       data: [],

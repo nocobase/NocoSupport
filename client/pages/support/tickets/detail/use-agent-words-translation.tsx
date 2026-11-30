@@ -36,8 +36,6 @@ export function useAgentWordsTranslation(
 ): {
   readonly control: ReactNode;
   readonly block: ReactNode;
-  /** In another language than the viewer's: the language offered. */
-  readonly offer: string | undefined;
   readonly translation: Translation | undefined;
   readonly translate: (language?: string, again?: boolean) => void;
   /** The languages it is kept translated into, for the menu to mark. */
@@ -62,7 +60,6 @@ export function useAgentWordsTranslation(
   >();
   const enabled = Boolean(context?.enabled && text.trim());
   const translation = enabled && shown?.of === text ? shown : undefined;
-  const offer = enabled && !writtenIn(text, viewer) ? viewer : undefined;
   // The language the words are in, told with no model, for the translation to say what it is from; none when it
   // cannot be told.
   const source = useMemo(
@@ -166,7 +163,6 @@ export function useAgentWordsTranslation(
           onTranslate={translate}
         />
       ) : null,
-    offer,
     translation,
     translate,
     translated,

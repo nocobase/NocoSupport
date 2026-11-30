@@ -28,6 +28,7 @@ import { SubstatusIcon } from '../substatus-icon.js';
 import type { SubstatusRef, TicketState } from '../types.js';
 import { AgentSource, ProcessName } from './agent-source.js';
 import { Hint } from '#components/hint';
+import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
 export interface GroupTicket {
@@ -439,6 +440,13 @@ export function GroupCard({
   const rows = unfolded ? tickets : tickets.slice(0, LISTED_TICKETS);
   // Those the viewer may not see, and those past the few a card names.
   const unlisted = group.others - tickets.length;
+  // What the group is and what its tickets share, for a colleague to read in another language: asked for beside its
+  // name, as a message's is beside its More button, the translation under what it shares. Not while that is rewritten.
+  const words = useAgentWordsTranslation(
+    group.describing
+      ? ''
+      : [group.theme, group.reason].filter(Boolean).join('\n\n'),
+  );
   return (
     <div role='note' className='flex flex-col gap-3 text-sm'>
       <div className='flex flex-col gap-1'>
@@ -449,7 +457,12 @@ export function GroupCard({
               {group.theme}
             </ProcessName>
           </p>
-          {showSource ? <GroupFound at={group.at} runId={group.runId} /> : null}
+          <span className='-my-1 flex shrink-0 items-center gap-1'>
+            {showSource ? (
+              <GroupFound at={group.at} runId={group.runId} />
+            ) : null}
+            {words.control}
+          </span>
         </div>
         {group.describing ? (
           // Its tickets changed: what it said spoke of the tickets before, so it is not shown while what these
@@ -466,6 +479,7 @@ export function GroupCard({
             {group.reason}
           </p>
         ) : null}
+        {words.block}
       </div>
 
       {/* Less the rows' hover padding at its foot, as the ticket's tasks end. */}

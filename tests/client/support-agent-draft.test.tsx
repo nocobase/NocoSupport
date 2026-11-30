@@ -497,6 +497,44 @@ it('offers translating a draft in the colleague’s language too, saying it need
   );
 });
 
+it('translates a handover’s note from the icon on its title line, as a draft is, whatever language the note is in', async () => {
+  const base = apiFor(
+    run({
+      id: 'run-9',
+      kind: 'reply',
+      level: 'suggest',
+      finishedAt: '2026-11-25T09:00:00.000Z',
+      draft: { text: '', answerable: false, gap: null, citations: [] },
+    }),
+    true,
+    {
+      runId: 'run-9',
+      waiting: false,
+      handoff: { reason: 'noKnowledge', note: '没有资料讲二维码。' },
+    },
+  );
+  const api = vi.fn((call: ApiCall) =>
+    call.path.endsWith('/textTranslations')
+      ? { data: { text: 'Nothing covers QR codes.', kept: false } }
+      : base(call),
+  );
+  renderSupport(
+    <AgentWordsTranslationContext value={{ ticketId: 't-1', enabled: true }}>
+      <AgentDraft ticketId='t-1' onUse={vi.fn()} />
+    </AgentWordsTranslationContext>,
+    { api, grants: {} },
+  );
+  expect(await screen.findByText('没有资料讲二维码。')).toBeTruthy();
+  // Nothing is offered under it for being in another language than the viewer's.
+  expect(screen.queryByText(/English/u)).toBeNull();
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: enUS.tickets.translation.translate }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: /^English/u }));
+  expect(await screen.findByText('Nothing covers QR codes.')).toBeTruthy();
+});
+
 it('names the solved tickets whose replies it drew on, each opening its ticket', async () => {
   const api = apiFor(
     run({
