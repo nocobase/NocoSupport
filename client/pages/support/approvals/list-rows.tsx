@@ -65,7 +65,8 @@ export function ApprovalRow({
     <li
       className={cn(
         RULED_ROW,
-        'md:min-h-12 md:py-2',
+        // On a phone the two lines sit close, as one approval's.
+        'max-md:gap-1.5 md:min-h-12 md:py-2',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=approval-row-link]:focus-visible]:ring-[3px] has-[[data-slot=approval-row-link]:focus-visible]:ring-ring/50',
       )}
@@ -106,7 +107,8 @@ export function ApprovalRow({
           </span>
         ) : null}
       </div>
-      <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap md:justify-end'>
+      {/* On a phone one line under the item, from where the number starts: when, its ticket, whose; the ticket gives way. */}
+      <div className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground max-md:pl-7 md:shrink-0 md:justify-end'>
         {/* Which time it is, said on hover: when it was submitted, or a draft's last save. Above the link that fills the
             row, so the hover reaches it. */}
         <Tooltip>

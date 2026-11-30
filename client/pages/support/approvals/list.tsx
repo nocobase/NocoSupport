@@ -574,10 +574,16 @@ function ApprovalList({
                 }
               >
                 <ArrowDownUpIcon data-icon='inline-start' />
-                {sortOffered
-                  ? t(`approvals.sorts.${sortKey(sort)}`)
-                  : t('approvals.sorts.label')}
-                <ChevronDownIcon data-icon='inline-end' />
+                {/* On a phone the icon alone, as the tasks list's: the menu says which is chosen. */}
+                <span className='max-md:hidden'>
+                  {sortOffered
+                    ? t(`approvals.sorts.${sortKey(sort)}`)
+                    : t('approvals.sorts.label')}
+                </span>
+                <ChevronDownIcon
+                  data-icon='inline-end'
+                  className='max-md:hidden'
+                />
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-auto min-w-40'>
                 <DropdownMenuRadioGroup

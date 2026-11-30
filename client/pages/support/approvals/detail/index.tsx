@@ -591,6 +591,8 @@ function ApprovalPageContent({
       ? t('approvals.submitBlocked.description')
       : undefined;
 
+  // Below lg its own page has the phone's bar, where the actions are small and the number already said.
+  const phoneBarShown = !nested && !wide;
   const headerActions = approval ? (
     <>
       {/* A draft submitted, or one withdrawn submitted again. */}
@@ -615,13 +617,20 @@ function ApprovalPageContent({
       {approval.status === 'pending' && approval.can.decide ? (
         <>
           {allowed('approve') ? (
-            <Button onClick={() => setDialog('approve')}>
+            <Button
+              size={phoneBarShown ? 'sm' : 'default'}
+              onClick={() => setDialog('approve')}
+            >
               <CheckIcon data-icon='inline-start' />
               {t('approvals.actions.approve')}
             </Button>
           ) : null}
           {allowed('reject') ? (
-            <Button variant='outline' onClick={() => setDialog('reject')}>
+            <Button
+              size={phoneBarShown ? 'sm' : 'default'}
+              variant='outline'
+              onClick={() => setDialog('reject')}
+            >
               <XIcon data-icon='inline-start' />
               {t('approvals.actions.reject')}
             </Button>
@@ -629,18 +638,30 @@ function ApprovalPageContent({
         </>
       ) : null}
       {approval.status === 'pending' && approval.can.withdraw ? (
-        <Button variant='outline' onClick={() => setDialog('withdraw')}>
+        <Button
+          size={phoneBarShown ? 'sm' : 'default'}
+          variant='outline'
+          onClick={() => setDialog('withdraw')}
+        >
           <Undo2Icon data-icon='inline-start' />
           {t('approvals.actions.withdraw')}
         </Button>
       ) : null}
+    </>
+  ) : undefined;
+
+  const paged = !nested && approval !== undefined;
+  const details = paged && pane === 'details';
+  const headerMenu = approval ? (
+    <>
       {/* No Refresh: the page reads the approval again whenever it changes (`useApprovalsChanged`), as a task's does. */}
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <Button
-              variant='outline'
-              size='icon'
+              // In the phone's bar a quiet icon, as a ticket's and a task's menu there.
+              variant={phoneBarShown ? 'ghost' : 'outline'}
+              size={phoneBarShown ? 'icon-sm' : 'icon'}
               aria-label={t('support.actions.moreActions')}
             />
           }
@@ -697,10 +718,8 @@ function ApprovalPageContent({
         </DropdownMenuContent>
       </DropdownMenu>
     </>
-  ) : undefined;
-
-  const paged = !nested && approval !== undefined;
-  const details = paged && pane === 'details';
+  ) : null;
+  // Decisions, then the details toggle before the menu, as on a ticket's page.
   const actions = (
     <>
       {headerActions}
@@ -712,6 +731,7 @@ function ApprovalPageContent({
           }
         />
       ) : null}
+      {headerMenu}
     </>
   );
   const phoneBar =
@@ -758,9 +778,12 @@ function ApprovalPageContent({
         >
           {approval ? (
             <>
-              <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
-                {format.number(approval.number)}
-              </span>
+              {/* Not under the phone's bar, which already says it. */}
+              {phoneBarShown ? null : (
+                <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
+                  {format.number(approval.number)}
+                </span>
+              )}
               {format.itemName(approval.item)}
             </>
           ) : notFound || request.error ? (
