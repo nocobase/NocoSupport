@@ -732,6 +732,8 @@ const enUS = {
     noAdvice: 'Nobody has asked for a suggestion yet.',
     refusals: {
       AGENT_OFF: 'The agents are off, so there is no suggestion.',
+      AGENT_GAP_ADVICE_OFF:
+        'Knowledge gap advice is turned off in Agent settings.',
       AGENT_MODEL_REQUIRED:
         'Choose a model on the Agent page to get a suggestion.',
       KNOWLEDGE_GAP_RESOLVED: 'This gap has already been filled.',
@@ -1416,7 +1418,6 @@ const enUS = {
     gapAdvice: 'Knowledge gap advice',
     gapAdviceHint:
       'Questions a draft or the automatic reply could not answer are noted as knowledge gaps. For each, it suggests which article it belongs in and what to write; whoever keeps the knowledge base decides.',
-    alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
     customerAgent: 'Automatic reply',

@@ -66,6 +66,7 @@ export default function KnowledgeGapDrawer(): ReactElement {
       const reason = reasonOf(caught);
       setRefusal(
         reason === 'AGENT_OFF' ||
+          reason === 'AGENT_GAP_ADVICE_OFF' ||
           reason === 'AGENT_MODEL_REQUIRED' ||
           reason === 'KNOWLEDGE_GAP_RESOLVED'
           ? reason

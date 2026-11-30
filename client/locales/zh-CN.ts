@@ -695,6 +695,7 @@ const zhCN: AppResource = {
     noAdvice: '还没有人生成补充建议。',
     refusals: {
       AGENT_OFF: 'Agent 未开启，无法生成建议。',
+      AGENT_GAP_ADVICE_OFF: '知识缺口补充建议已在 Agent 页关闭。',
       AGENT_MODEL_REQUIRED: '请先在 Agent 页选择模型。',
       KNOWLEDGE_GAP_RESOLVED: '这个问题已经补充过了。',
       failed: '没能生成建议，请重试。',
@@ -1336,7 +1337,6 @@ const zhCN: AppResource = {
     gapAdvice: '知识缺口补充建议',
     gapAdviceHint:
       '起草回复和自动回复答不了的问题会记为知识缺口。为每个缺口建议该补到哪篇文章、写些什么，由维护知识库的同事决定是否采纳。',
-    alwaysOn: '随 Agent 开启',
     triageHint:
       '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
     customerAgent: '自动回复',

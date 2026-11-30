@@ -4571,7 +4571,7 @@ export function agentRunRoutes(
       summary: 'Ask where a knowledge gap belongs and what to write',
       operationId: 'adviseSupportKnowledgeGap',
       description:
-        'Searches the knowledge base as the caller, asks the model once to choose an article, an external page or a new article, and keeps the advice on the gap, replacing any earlier one. Text to paste is given only when the ticket establishes the answer. Requires `kb.knowledge` `edit.all`; the agents must be on with a model chosen (`FAILED_PRECONDITION`, `AGENT_OFF` or `AGENT_MODEL_REQUIRED`). A gap already filled is `FAILED_PRECONDITION` `KNOWLEDGE_GAP_RESOLVED`.',
+        'Searches the knowledge base as the caller, asks the model once to choose an article, an external page or a new article, and keeps the advice on the gap, replacing any earlier one. Text to paste is given only when the ticket establishes the answer. Requires `kb.knowledge` `edit.all`; the agents must be on with a model chosen and gap advice switched on (`FAILED_PRECONDITION`, `AGENT_OFF`, `AGENT_MODEL_REQUIRED` or `AGENT_GAP_ADVICE_OFF`). A gap already filled is `FAILED_PRECONDITION` `KNOWLEDGE_GAP_RESOLVED`.',
       responses: {
         '200': dataResponse(KnowledgeGap),
         ...apiErrorResponses,
@@ -4592,6 +4592,13 @@ export function agentRunRoutes(
         await service().adviseGap({ gapId, authorizedById: userIdOf(c) });
       } catch (error) {
         if (!(error instanceof GapAdviceFailed)) throw error;
+        if (error.code === 'switchedOff')
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason: 'AGENT_GAP_ADVICE_OFF',
+            domain: SUPPORT_DOMAIN,
+            message: 'Knowledge gap advice is turned off.',
+          });
         if (error.code === 'agentDisabled' || error.code === 'config')
           throw new ApiError({
             status: 'FAILED_PRECONDITION',

@@ -804,6 +804,7 @@ export class SupportAgentService {
     const setting = await readSetting(this.root(), 'agent');
     const { values } = setting;
     if (!values.enabled) throw new GapAdviceFailed('agentDisabled');
+    if (values.gapAdvice === 'off') throw new GapAdviceFailed('switchedOff');
     if (!values.model) throw new GapAdviceFailed('config');
     const skill = await this.skill('knowledge-gap-advice');
     const now = new Date();

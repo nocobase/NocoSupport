@@ -1749,6 +1749,26 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
   expect((await send(agent, 'POST', path)).status).toBe(403);
   expect((await request(path, { method: 'POST' })).status).toBe(401);
 
+  // Switched off in Agent settings, none is asked for; switched on again, it is.
+  const setAdvice = async (gapAdvice: string) => {
+    const saved = (await send(lead, 'GET', '/supportSettings/agent')).body.data;
+    expect(
+      (
+        await send(lead, 'PUT', '/supportSettings/agent', {
+          version: saved.version,
+          values: { ...saved.values, gapAdvice },
+        })
+      ).status,
+    ).toBe(200);
+  };
+  await setAdvice('off');
+  const refused = await send(lead, 'POST', path);
+  expect([refused.status, refused.body.error.reason]).toEqual([
+    400,
+    'AGENT_GAP_ADVICE_OFF',
+  ]);
+  await setAdvice('on');
+
   model.script = [
     { text: JSON.stringify({ queries: ['导入'] }) },
     {

@@ -71,6 +71,8 @@ interface Setting {
     readonly investigation?: 'on' | 'off';
     /** Absent from an older server, where drafting is always on. */
     readonly draft?: 'on' | 'off';
+    /** Absent from an older server, where advice on a gap is always on. */
+    readonly gapAdvice?: 'on' | 'off';
     readonly translate: 'on' | 'off';
     readonly workingLanguage: string;
     readonly customerTrust: Bar;
@@ -224,6 +226,7 @@ function Form({
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
   const [draft, setDraft] = useState(setting.values.draft ?? 'on');
+  const [gapAdvice, setGapAdvice] = useState(setting.values.gapAdvice ?? 'on');
   const [investigation, setInvestigation] = useState(
     setting.values.investigation ?? 'on',
   );
@@ -297,6 +300,7 @@ function Form({
       nextStep,
       investigation,
       draft,
+      gapAdvice,
       grouping,
       customerAgent,
       customerAgentName: customerAgentName.trim(),
@@ -313,7 +317,9 @@ function Form({
             // Saved before there was a background or an investigation: none, and on, as the server reads them.
             (key === 'background' || key === 'customerAgentName'
               ? ''
-              : key === 'investigation' || key === 'draft'
+              : key === 'investigation' ||
+                  key === 'draft' ||
+                  key === 'gapAdvice'
                 ? 'on'
                 : undefined),
         ),
@@ -770,21 +776,16 @@ function Form({
               </div>
             </div>
             {/* What the two that write to the customer could not answer, noted as knowledge gaps, and advice on filling
-              each, asked for on the Knowledge gaps page: on with the agent, as a draft is, so no switch of its own.
-              Before translating, at the user's request (2026-11-30). */}
-            <CapabilityCard
+              each, asked for on the Knowledge gaps page: switched as a draft is. Before translating, at the user's
+              request (2026-11-30). */}
+            <SwitchField
+              id='agent-gap-advice'
+              label={t('agentSettings.gapAdvice')}
               capability='gapAdvice'
-              heading={
-                <h3 className='text-base leading-snug font-medium'>
-                  {t('agentSettings.gapAdvice')}
-                </h3>
-              }
-              control={
-                <span className='shrink-0 text-sm text-muted-foreground'>
-                  {t('agentSettings.alwaysOn')}
-                </span>
-              }
               facts={facts('gapAdvice', t('agentSettings.gapAdviceHint'))}
+              checked={gapAdvice === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setGapAdvice(checked ? 'on' : 'off')}
             />
             {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after the two
               that write to the customer, a draft and the reply sent by itself, both of which it serves: they are

@@ -116,6 +116,11 @@ export const AgentSettings = z.strictObject({
    * refuses one. The automatic reply's drafts are its own and stay.
    */
   draft: z.enum(['on', 'off']).default('on'),
+  /**
+   * Whether advice on filling a knowledge gap may be asked for on the Knowledge gaps page (`adviseGap`). Switched as a
+   * draft is (2026-11-30): off, opening a gap asks for nothing and the route refuses.
+   */
+  gapAdvice: z.enum(['on', 'off']).default('on'),
   /** Whether what customers write in another language than the team's is translated into the team's as it arrives. */
   translate: z.enum(['on', 'off']).default('on'),
   /**
@@ -244,6 +249,7 @@ export const SETTINGS = {
       nextStep: 'on',
       investigation: 'on',
       draft: 'on',
+      gapAdvice: 'on',
       translate: 'on',
       workingLanguage: 'zh-CN',
       customerTrust: { sample: 30, unchangedPercent: 90 },

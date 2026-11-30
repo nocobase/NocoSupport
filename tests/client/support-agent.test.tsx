@@ -692,9 +692,8 @@ it('says on each capability’s card how people answered its work, with no table
   expect(rateOf('draft')).toBe(`${accepted}50%`);
   expect(linkOf('draft')).toContain('results/draft');
   expect(screen.getByRole('switch', { name: copy.draft })).toBeTruthy();
-  // The advice on filling knowledge gaps, a card of its own, is on with the agent.
-  expect(screen.getAllByText(copy.alwaysOn)).toHaveLength(1);
-  expect(screen.getByRole('heading', { name: copy.gapAdvice })).toBeTruthy();
+  // The advice on filling knowledge gaps, a card of its own, is switched as a draft is.
+  expect(screen.getByRole('switch', { name: copy.gapAdvice })).toBeTruthy();
   // The look for the same problem says what it grouped; what it was not sure of is on its page.
   expect(rateOf('grouping')).toBe(`${accepted}75%`);
   expect(linkOf('grouping')).toContain('results/similar');
