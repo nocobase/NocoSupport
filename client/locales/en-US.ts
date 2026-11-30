@@ -962,6 +962,7 @@ const enUS = {
         ask: 'Draft a reply to the customer.',
       },
     },
+    draftSolvedBefore: 'Drew on how these solved tickets were answered:',
     draftBasis: 'Written to agree with the investigation',
     draftBasisStale:
       'The investigation is out of date: entries came after it. Its “avoid” still applies; check the newer entries before sending.',
@@ -1271,6 +1272,8 @@ const enUS = {
       read_company_tickets: "Read the company's recent tickets",
       read_same_problem:
         'Read the tickets reporting the same problem and their tasks',
+      read_solved_tickets:
+        'Read how the solved tickets reporting the same problem were answered',
       read_tasks: 'Read the linked tasks',
       search_github_issues: 'Searched GitHub issues',
       read_github_issue: 'Read a GitHub issue',

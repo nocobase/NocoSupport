@@ -59,6 +59,11 @@ export interface DraftRun {
       readonly investigationRunId: string;
       readonly at: string | null;
     };
+    /** The solved tickets reporting the same problem whose replies it was shown: absent when it was shown none. */
+    readonly solvedBefore?: readonly {
+      readonly id: string;
+      readonly number: number;
+    }[];
   } | null;
 }
 
@@ -399,6 +404,21 @@ export function AgentDraft({
                 {t('ticketAgent.draftBasisStale')}
               </span>
             ) : null}
+          </p>
+        ) : null}
+        {draft.solvedBefore?.length ? (
+          // Drawn on, not cited: how the same problem was answered for others, each a click away.
+          <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+            <span>{t('ticketAgent.draftSolvedBefore')}</span>
+            {draft.solvedBefore.map((one) => (
+              <Link
+                key={one.id}
+                to={`/tickets/everything/${encodeURIComponent(one.id)}`}
+                className='tabular-nums hover:text-primary'
+              >
+                {format.number(one.number)}
+              </Link>
+            ))}
           </p>
         ) : null}
         <Citations citations={draft.citations} />

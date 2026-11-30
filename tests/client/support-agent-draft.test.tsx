@@ -496,3 +496,26 @@ it('offers translating a draft in the colleague’s language too, saying it need
     expect.objectContaining({ path: 'tickets/t-1/textTranslations' }),
   );
 });
+
+it('names the solved tickets whose replies it drew on, each opening its ticket', async () => {
+  const api = apiFor(
+    run({
+      draft: {
+        text: 'Clear the cache and sign in again.',
+        answerable: true,
+        gap: null,
+        citations: [{ docId: 'd-1', title: 'Sign-in spins', scope: 'help' }],
+        solvedBefore: [{ id: 'tk-12', number: 12 }],
+      },
+    }),
+  );
+  render(api, vi.fn(), true);
+  expect(await screen.findByText(copy.draftSolvedBefore)).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('link')
+      .some((link) =>
+        link.getAttribute('href')?.endsWith('/tickets/everything/tk-12'),
+      ),
+  ).toBe(true);
+});

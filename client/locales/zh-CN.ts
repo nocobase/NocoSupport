@@ -914,6 +914,7 @@ const zhCN: AppResource = {
         ask: '起草一条给客户的回复。',
       },
     },
+    draftSolvedBefore: '参考同类已解决工单的回复：',
     draftBasis: '依据：调查结论',
     draftBasisStale:
       '调查结论已过期：之后有新的记录。其中的“避免”仍然有效，发送前请核对新的记录。',
@@ -1196,6 +1197,7 @@ const zhCN: AppResource = {
       read_recent_tickets: '读取近期的其他工单',
       read_company_tickets: '读取同公司近期工单',
       read_same_problem: '读取同类工单和它们关联的任务',
+      read_solved_tickets: '读取同类已解决工单的回复',
       read_tasks: '读取关联任务',
       search_github_issues: '搜索 GitHub Issue',
       read_github_issue: '读取 GitHub Issue',

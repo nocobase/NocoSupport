@@ -71,6 +71,7 @@ import {
   HELP_SPACE,
 } from '../../support/knowledge-spaces.js';
 import { SETTLED_TRIGGERS, settledFor } from './draft-settled.js';
+import { solvedBefore } from './solved-before.js';
 import {
   parseSimilar,
   similarRequest,
@@ -1720,6 +1721,27 @@ export class SupportAgentService {
           observeSearch,
         ),
       );
+      // How tickets reporting the same problem were answered once done, read as whoever asked: a draft on what was
+      // settled for this ticket tells its customer about that, and is not shown them.
+      const authorization = this.authorization();
+      const solved =
+        occasion || !run.authorizedById || !authorization
+          ? []
+          : await solvedBefore(
+              this.root(),
+              ticketId,
+              await readerAuthorization(authorization, str(run.authorizedById)),
+            );
+      if (solved.length)
+        traceRead(
+          trace,
+          'read_solved_tickets',
+          solved.map((one) => ({ type: 'ticket' as const, id: one.id })),
+        );
+      const solvedRefs = solved.map(({ id: ticket, number }) => ({
+        id: ticket,
+        number,
+      }));
       return {
         ...draftRequest(
           skill.text,
@@ -1730,6 +1752,7 @@ export class SupportAgentService {
           sources,
           undefined,
           occasion?.settled,
+          solved,
         ),
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
@@ -1764,15 +1787,18 @@ export class SupportAgentService {
             );
             return;
           }
-          const result = subject.investigation
-            ? {
-                ...parsed,
-                basis: {
-                  investigationRunId: subject.investigation.runId,
-                  at: subject.investigation.at,
-                },
-              }
-            : parsed;
+          const result = {
+            ...parsed,
+            ...(subject.investigation
+              ? {
+                  basis: {
+                    investigationRunId: subject.investigation.runId,
+                    at: subject.investigation.at,
+                  },
+                }
+              : {}),
+            ...(solvedRefs.length ? { solvedBefore: solvedRefs } : {}),
+          };
           await this.finish(id, 'succeeded', null, result, tx);
           // Prepared when the customer wrote on a ticket a person has taken up, rather than asked for: it waits in
           // the reply box for whoever handles the ticket, in place of one prepared on an earlier message.

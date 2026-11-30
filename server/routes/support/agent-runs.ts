@@ -3149,6 +3149,16 @@ export function agentRunRoutes(
                   },
                 }
               : {}),
+            ...(Array.isArray(result.solvedBefore) && result.solvedBefore.length
+              ? {
+                  solvedBefore: (
+                    result.solvedBefore as readonly Record<string, unknown>[]
+                  ).map((one) => ({
+                    id: str(one.id),
+                    number: Number(one.number),
+                  })),
+                }
+              : {}),
           }
         : null,
     };
@@ -3212,6 +3222,13 @@ export function agentRunRoutes(
             .meta({
               description:
                 'The investigation the draft was written to agree with, whenever one was given to it, also when it was already out of date. Whether it is out of date now is `agentInsights.investigation.stale`.',
+            }),
+          solvedBefore: z
+            .array(z.object({ id: z.string(), number: z.number() }))
+            .optional()
+            .meta({
+              description:
+                'The done tickets reporting the same problem whose last replies the draft was shown, when it was shown any. A ticket the viewer may not open still opens only to who may see it.',
             }),
         })
         .nullable(),

@@ -107,6 +107,7 @@ const QUEUED_TOOLS = [
   'read_recent_tickets',
   'read_company_tickets',
   'read_same_problem',
+  'read_solved_tickets',
   'read_tasks',
   'search_github_issues',
   'read_github_issue',

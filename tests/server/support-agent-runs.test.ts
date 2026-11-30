@@ -1766,6 +1766,88 @@ test('the same question met again on a ticket stays one gap, brought up to the r
   expect(await gapsOfTicket()).toHaveLength(2);
 });
 
+test('a draft is shown how the solved tickets reporting the same problem were answered, and says which', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const solvedId = await newTicket();
+  const openId = await newTicket();
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const said = `清除浏览器缓存后重新登录即可${worlds}`;
+  expect(
+    (
+      await send(agent, 'POST', `/tickets/${solvedId}/entries`, {
+        type: 'reply',
+        content: said,
+      })
+    ).status,
+  ).toBe(201);
+  await send(agent, 'POST', `/tickets/${openId}/entries`, {
+    type: 'reply',
+    content: '我们正在查看。',
+  });
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  await connection.query
+    .updateTable('tickets')
+    .set({ status: 'done' })
+    .where('id', '=', solvedId)
+    .execute();
+  const now = new Date();
+  const groupId = `0${randomUUID().slice(0, 34)}`;
+  const [run] = await runsOf(app, ticketId);
+  await connection.query
+    .insertInto('supportAgentGroups')
+    .values({
+      id: groupId,
+      runId: run.id,
+      theme: '登录转圈',
+      reason: '都在登录时一直转圈',
+      taskId: null,
+      createdAt: now,
+    })
+    .execute();
+  for (const id of [solvedId, openId, ticketId])
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id: `0${randomUUID().slice(0, 34)}`,
+        runId: run.id,
+        ticketId: id,
+        action: 'linkTask',
+        value: groupId,
+        reason: '',
+        status: 'accepted',
+        createdAt: now,
+      })
+      .execute();
+
+  model.script = [
+    { text: JSON.stringify({ queries: ['登录'] }) },
+    { text: JSON.stringify(draftAnswer('请清除缓存后重试。', [], null)) },
+  ];
+  model.requests.length = 0;
+  const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  const path = `/tickets/${ticketId}/agentDrafts/${asked.body.data.id}`;
+  await vi.waitFor(async () =>
+    expect((await send(agent, 'GET', path)).body.data.status).toBe('succeeded'),
+  );
+  const sent = JSON.stringify(model.requests.at(-1)?.messages);
+  expect(sent).toContain('solvedBefore');
+  expect(sent).toContain(said);
+  // Only a done ticket is one solved.
+  expect(sent).not.toContain('我们正在查看');
+  const solvedNumber = (await send(agent, 'GET', `/tickets/${solvedId}`)).body
+    .data.number;
+  expect((await send(agent, 'GET', path)).body.data.draft.solvedBefore).toEqual(
+    [{ id: solvedId, number: solvedNumber }],
+  );
+});
+
 test('a person who keeps the knowledge base asks where a gap belongs and what to write, from what was found', async ({
   app,
   testApp,
