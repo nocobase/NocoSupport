@@ -971,31 +971,6 @@ export function Composer({
               // The send button sits in the box, at the foot of what it sends.
               footer={
                 <>
-                  {/* Asking for a draft is the colleague's own tool, at the foot of what they write, apart from what
-                      the automatic reply prepared above the box. */}
-                  {mode === 'reply' && agentsOn ? (
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      // Quiet, with no fill of its own, marked as the agent's by its sparkles in the AI colour, as the
-                      // ticket assistant's button is.
-                      className='text-muted-foreground hover:text-foreground'
-                      disabled={drafting || sending}
-                      onClick={() => setDraftWanted(true)}
-                    >
-                      {drafting ? (
-                        <Spinner data-icon='inline-start' />
-                      ) : (
-                        <SparklesIcon
-                          data-icon='inline-start'
-                          className='text-(--ai)'
-                        />
-                      )}
-                      {drafting
-                        ? t('ticketAgent.drafting')
-                        : t('ticketAgent.draft')}
-                    </Button>
-                  ) : null}
                   {text.length >= COUNT_FROM ? (
                     <span className='text-xs text-muted-foreground tabular-nums'>
                       {t('tickets.composer.count', {
@@ -1009,6 +984,36 @@ export function Composer({
                     <span className='text-sm text-muted-foreground'>
                       {blockedReason}
                     </span>
+                  ) : null}
+                  {/* Asking for a draft is the colleague's own tool: an icon in the theme colour beside Translate, named by its
+                      tooltip, apart from what the automatic reply prepared above the box. */}
+                  {mode === 'reply' && agentsOn ? (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon-sm'
+                            aria-label={
+                              drafting
+                                ? t('ticketAgent.drafting')
+                                : t('ticketAgent.draft')
+                            }
+                            disabled={drafting || sending}
+                            className='text-primary hover:text-primary'
+                            onClick={() => setDraftWanted(true)}
+                          />
+                        }
+                      >
+                        {drafting ? <Spinner /> : <SparklesIcon />}
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {drafting
+                          ? t('ticketAgent.drafting')
+                          : t('ticketAgent.draft')}
+                      </TooltipContent>
+                    </Tooltip>
                   ) : null}
                   {mode === 'reply' ? (
                     <ReplyLanguageControls
