@@ -632,10 +632,47 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setDraft(checked ? 'on' : 'off')}
             />
-            {/* The one capability that faces the customer, a card of the list's width as the others are: a level in
-              place of a switch, since between off and sending by itself it can try or draft, and under its list
-              the bar that sending by itself has to meet. */}
-            <div className='row-span-2 grid grid-rows-subgrid gap-0 overflow-hidden rounded-lg border bg-card'>
+            {/* What the two that write to the customer could not answer, noted as knowledge gaps, and advice on filling
+              each, asked for on the Knowledge gaps page: switched as a draft is. Before translating, at the user's
+              request (2026-11-30). */}
+            <SwitchField
+              id='agent-gap-advice'
+              label={t('agentSettings.gapAdvice')}
+              capability='gapAdvice'
+              facts={facts('gapAdvice', t('agentSettings.gapAdviceHint'))}
+              checked={gapAdvice === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setGapAdvice(checked ? 'on' : 'off')}
+            />
+            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after the two
+              that write to the customer, a draft and the reply sent by itself, both of which it serves: they are
+              written in the language it finds. One setting, `translate`, covers the
+              customer's messages into the team's language, a reply into the customer's, and finding the customer's
+              language, which the name and the hint say together. */}
+            <SwitchField
+              id='agent-translate'
+              label={t('agentSettings.translate')}
+              capability='translate'
+              facts={facts('translate', t('agentSettings.translateHint'))}
+              checked={translate === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
+            />
+            {/* The one that runs on a clock and reports to the team. */}
+            <SwitchField
+              id='agent-insights'
+              label={t('agentSettings.insights')}
+              capability='insights'
+              facts={facts('insights', t('agentSettings.insightsHint'))}
+              checked={insights === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setInsights(checked ? 'on' : 'off')}
+            />
+            {/* The one capability that faces the customer, last and across the list's two columns (at the user's
+              request, 2026-11-30): a level in place of a switch, since between off and sending by itself it can try
+              or draft, and its second part side by side, what it is on the left and on the right what only it has, its
+              sender's name and the bar that sending by itself has to meet. On a phone they stack. */}
+            <div className='grid overflow-hidden rounded-lg border bg-card sm:col-span-2'>
               <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3'>
                 <div className='flex min-w-0 items-center gap-2.5'>
                   <CapabilityIcon capability='customerAgent' />
@@ -716,11 +753,11 @@ function Form({
                   </SelectContent>
                 </Select>
               </div>
-              {/* The card's second part, as every card has it, and under what it is what only this one has: the bar
-                  that sending by itself has to meet, and where it stands against it. */}
-              <div className='flex flex-col border-t'>
+              {/* The card's second part, as every card has it, beside what only this one has: the bar that sending by
+                  itself has to meet, and where it stands against it. */}
+              <div className='grid border-t sm:grid-cols-2'>
                 {facts('customerAgent', t('agentSettings.customerAgentHint'))}
-                <div className='border-t p-4'>
+                <div className='border-t p-4 sm:border-t-0 sm:border-l'>
                   <FieldGroup className={twoColumnFields}>
                     {/* The name its replies sent directly go under on the timeline, the row's whole width. */}
                     {customerWorks ? (
@@ -791,42 +828,6 @@ function Form({
                 </div>
               </div>
             </div>
-            {/* What the two that write to the customer could not answer, noted as knowledge gaps, and advice on filling
-              each, asked for on the Knowledge gaps page: switched as a draft is. Before translating, at the user's
-              request (2026-11-30). */}
-            <SwitchField
-              id='agent-gap-advice'
-              label={t('agentSettings.gapAdvice')}
-              capability='gapAdvice'
-              facts={facts('gapAdvice', t('agentSettings.gapAdviceHint'))}
-              checked={gapAdvice === 'on'}
-              disabled={!editable}
-              onChange={(checked) => setGapAdvice(checked ? 'on' : 'off')}
-            />
-            {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after the two
-              that write to the customer, a draft and the reply sent by itself, both of which it serves: they are
-              written in the language it finds. One setting, `translate`, covers the
-              customer's messages into the team's language, a reply into the customer's, and finding the customer's
-              language, which the name and the hint say together. */}
-            <SwitchField
-              id='agent-translate'
-              label={t('agentSettings.translate')}
-              capability='translate'
-              facts={facts('translate', t('agentSettings.translateHint'))}
-              checked={translate === 'on'}
-              disabled={!editable}
-              onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
-            />
-            {/* The one that runs on a clock and reports to the team. */}
-            <SwitchField
-              id='agent-insights'
-              label={t('agentSettings.insights')}
-              capability='insights'
-              facts={facts('insights', t('agentSettings.insightsHint'))}
-              checked={insights === 'on'}
-              disabled={!editable}
-              onChange={(checked) => setInsights(checked ? 'on' : 'off')}
-            />
           </FieldGroup>
         </CardForm>
       </div>
