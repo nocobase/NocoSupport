@@ -14,7 +14,7 @@ import {
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
-import { ContactFlagBadge, ContactPortalBadge } from '../badges.js';
+import { ContactFlagBadge } from '../badges.js';
 import { CompanyLogo } from '../companies/company-logo.js';
 import { TicketBlock } from '../companies/list-card.js';
 import { ContactReach } from '../contact-reach.js';
@@ -52,8 +52,17 @@ export function ContactListRow({
   const location = useLocation();
   const left = !contact.employed;
   return (
-    <li className={cn(RULED_ROW, left && 'text-muted-foreground')}>
-      <div className='flex min-w-0 items-center gap-3 md:flex-1'>
+    <li
+      className={cn(
+        RULED_ROW,
+        // On a phone as a contact on a company's page: the name with its badges and job title, then, under the name,
+        // the company, the phone and the email, each on a line of its own; the open tickets and the time are left to
+        // wider screens.
+        'max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:gap-x-3 max-md:gap-y-1',
+        left && 'text-muted-foreground',
+      )}
+    >
+      <div className='flex min-w-0 items-center gap-3 max-md:col-span-2 md:flex-1'>
         <InitialAvatar id={contact.id} name={contact.name} />
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
           <div className='flex min-w-0 items-center gap-2'>
@@ -73,33 +82,48 @@ export function ContactListRow({
               <ContactFlagBadge kind='primary' size='sm' />
             ) : null}
             {left ? <ContactFlagBadge kind='left' size='sm' /> : null}
-            {contact.portal.enabled ? (
-              <ContactPortalBadge portal={contact.portal} size='sm' />
+            {/* On a phone the job title follows the name on its line. */}
+            {contact.jobTitle ? (
+              <span className='truncate text-sm text-muted-foreground md:hidden'>
+                {contact.jobTitle}
+              </span>
             ) : null}
           </div>
           {contact.jobTitle ? (
-            <span className='truncate text-xs text-muted-foreground'>
+            <span className='truncate text-xs text-muted-foreground max-md:hidden'>
               {contact.jobTitle}
             </span>
           ) : null}
         </div>
       </div>
       {/* The open tickets, as on the company list; none open leaves the cell empty, so the few that have some stand out. */}
-      <div className={cn(TICKETS_COLUMN, 'min-w-0 md:shrink-0')}>
+      <div
+        className={cn(
+          TICKETS_COLUMN,
+          // Not on a phone: the contact's page has their tickets.
+          'min-w-0 max-md:hidden md:shrink-0',
+        )}
+      >
         {contact.ticketStats?.openTickets ? (
           <TicketBlock stats={contact.ticketStats} />
         ) : null}
       </div>
-      <div className={cn(COMPANY_COLUMN, 'min-w-0 md:shrink-0')}>
+      <div
+        className={cn(
+          COMPANY_COLUMN,
+          'min-w-0 max-md:col-span-2 max-md:pl-11 md:shrink-0',
+        )}
+      >
         {contact.company ? (
           // The logo, the short name and the full name under it, as the company list shows a company.
-          <div className='flex min-w-0 items-center gap-2'>
+          <div className='flex min-w-0 items-center gap-1.5 md:gap-2'>
             <CompanyLogo
               company={contact.company}
               size='sm'
               // As large as the contact's avatar, for the two lines beside it.
               className={cn(
-                'size-8 rounded-md [&_svg]:size-4',
+                // On a phone the size of the phone's and the email's icons on the lines under it.
+                'size-3.5 rounded-[3px] [&_svg]:size-2.5 md:size-8 md:rounded-md md:[&_svg]:size-4',
                 left && 'opacity-60',
               )}
             />
@@ -125,7 +149,7 @@ export function ContactListRow({
                 </span>
               )}
               {contact.company.shortName ? (
-                <span className='truncate text-xs text-muted-foreground'>
+                <span className='truncate text-xs text-muted-foreground max-md:hidden'>
                   {contact.company.name}
                 </span>
               ) : null}
@@ -133,30 +157,42 @@ export function ContactListRow({
           </div>
         ) : null}
       </div>
-      <div className={cn(PHONE_COLUMN, 'relative z-10 min-w-0 md:shrink-0')}>
+      <div
+        className={cn(
+          PHONE_COLUMN,
+          'relative z-10 min-w-0 max-md:col-span-2 max-md:pl-11 md:shrink-0',
+          !contact.phone && 'max-md:hidden',
+        )}
+      >
         {contact.phone ? (
           <ContactReach
             kind='phone'
             value={contact.phone}
-            icon={false}
-            className='max-w-full'
+            // Its icon names the line on a phone, where there are no column titles; the copy button, shown on hover,
+            // takes no room there.
+            className='max-w-full text-sm max-md:[&>button]:hidden md:[&>svg]:hidden'
           />
         ) : null}
       </div>
-      <div className={cn(EMAIL_COLUMN, 'relative z-10 min-w-0 md:shrink-0')}>
+      <div
+        className={cn(
+          EMAIL_COLUMN,
+          'relative z-10 min-w-0 max-md:col-span-2 max-md:pl-11 md:shrink-0',
+          !contact.email && 'max-md:hidden',
+        )}
+      >
         {contact.email ? (
           <ContactReach
             kind='email'
             value={contact.email}
-            icon={false}
-            className='max-w-full'
+            className='max-w-full text-sm max-md:[&>button]:hidden md:[&>svg]:hidden'
           />
         ) : null}
       </div>
       <div
         className={cn(
           UPDATED_COLUMN,
-          'text-xs whitespace-nowrap text-muted-foreground md:shrink-0',
+          'text-xs whitespace-nowrap text-muted-foreground max-md:hidden md:shrink-0',
         )}
       >
         <RelativeTime

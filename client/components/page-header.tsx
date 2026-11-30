@@ -197,7 +197,13 @@ export function PageHeader({
         // The button is as tall as the title's first line, so the two share a centre line. A page with a line above its
         // title has it there on a phone instead. `data-page-back` tells the staff shell's header to leave out its own
         // arrow back on a phone (`.agents/rules/shell.md`).
-        <div className='flex min-w-48 flex-1 items-start gap-2 sm:min-w-0'>
+        // With centred media the arrow is centred on the same block as it (application change), not on the title's line.
+        <div
+          className={cn(
+            'flex min-w-48 flex-1 gap-2 sm:min-w-0',
+            media && mediaAlign === 'center' ? 'items-center' : 'items-start',
+          )}
+        >
           <div
             data-page-back=''
             className={cn(

@@ -151,7 +151,7 @@ beforeEach(() => {
 let listAnswer: () => unknown;
 
 describe('contacts list, as the address book', () => {
-  it('marks who can sign in to the customer portal and who has left, with their company by its short name', async () => {
+  it('marks who has left, not who can sign in to the portal, with their company by its short name', async () => {
     listAnswer = () => ({
       data: [
         summary,
@@ -174,10 +174,10 @@ describe('contacts list, as the address book', () => {
       await screen.findByRole('link', { name: 'Han Mei' })
     ).closest('li')!;
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const badge = within(departed).getByText(enUS.contacts.portalBadge.on);
-    expect(badge).toHaveAccessibleName(
-      `${enUS.contacts.fields.portalAccess} · ${enUS.contacts.portalBadge.neverSignedIn}`,
-    );
+    // Portal access is the contact's page's to say, not the list's.
+    expect(
+      within(departed).queryByText(enUS.contacts.portalBadge.on),
+    ).not.toBeInTheDocument();
     expect(
       within(departed).getByText(enUS.contacts.badge.left),
     ).toBeInTheDocument();

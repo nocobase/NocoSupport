@@ -366,7 +366,14 @@ function ContactPageContent({
       // The contact's initial in their own colour, as everywhere else they appear.
       media={
         shown ? (
-          <InitialAvatar id={shown.id} name={shown.name} size='lg' />
+          <InitialAvatar
+            id={shown.id}
+            name={shown.name}
+            size='lg'
+            // Centred on the name and the line under it; a little smaller than a company's square logo there, which
+            // a circle of the same size outweighs.
+            className='data-[size=lg]:size-12'
+          />
         ) : undefined
       }
       title={
