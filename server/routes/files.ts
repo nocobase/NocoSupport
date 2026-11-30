@@ -16,16 +16,12 @@ import {
   describeRoute,
   emptyResponse,
   executeIdempotentMutation,
-  listResponse,
   type AppRouteContribution,
 } from '@nocobase/app-server/router';
 import {
   databaseManagerToken,
   type DatabaseConnection,
   type DatabaseManager,
-  type Expression,
-  type ExpressionBuilder,
-  type SqlBool,
 } from '@nocobase/db';
 import type { FilterBuilder } from '@nocobase/repository-input';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
@@ -35,7 +31,6 @@ import {
   attachFiles,
   companyLogos,
   deleteFiles,
-  fileView,
   FILES_ACCESS_PATH,
   FILES_COLLECTION,
   FILES_DISK,
@@ -47,22 +42,20 @@ import {
   servedMimeType,
   uploadRefusal,
   UNATTACHED_RETENTION_HOURS,
+  UPLOAD_POLICY,
 } from '../support/files.js';
-import { userNames } from '../support/tickets.js';
 import {
   portalAdmitted,
   portalContactOf,
   portalSeesTicket,
 } from '../support/portal.js';
-import { FILES_SETTINGS } from '../support/resources.js';
-import { portalEnabled, readSetting } from '../support/settings.js';
+import { portalEnabled } from '../support/settings.js';
 import { openableApproval } from './support/approval-access.js';
 import { CompanyLogo, SetCompanyLogoInput } from './support/schemas.js';
 import {
   authorizeAction,
   notFound,
   requireAction,
-  requireSettings,
   str,
   SUPPORT_DOMAIN,
   userIdOf,
@@ -252,18 +245,6 @@ export async function mayReadFile(
   }
 }
 
-const StorageView = z
-  .object({
-    disk: z
-      .string()
-      .meta({ description: 'The Drive disk’s name; never its configuration.' }),
-    files: z.number().int(),
-    bytes: z.number().int(),
-    unattachedFiles: z.number().int(),
-    unattachedBytes: z.number().int(),
-  })
-  .meta({ ref: 'SupportAttachmentStorage' });
-
 const FileView = z
   .object({
     id: z.string(),
@@ -277,52 +258,6 @@ const FileView = z
     inline: z.boolean(),
   })
   .meta({ ref: 'SupportAttachedFile' });
-
-const OWNER_FILTERS = [
-  'ticket',
-  'task',
-  'approval',
-  'company',
-  'unattached',
-] as const;
-const OwnerKind = z.enum(['ticket', 'task', 'approval', 'company']);
-/** A file as administration sees it: metadata only, nothing that opens or locates its bytes. */
-const AdminRow = z
-  .object({
-    id: z.string(),
-    filename: z.string(),
-    ext: z.string(),
-    mimeType: z.string(),
-    size: z.number().int(),
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
-    owner: z
-      .object({
-        type: OwnerKind,
-        id: z.string(),
-        label: z.string().nullable().meta({
-          description: 'Null when the caller may not see that record.',
-        }),
-      })
-      .nullable()
-      .meta({ description: 'Null while unattached.' }),
-    uploadedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
-  })
-  .meta({ ref: 'SupportAttachmentRow' });
-
-const AdminQuery = z.object({
-  q: z
-    .string()
-    .trim()
-    .max(255)
-    .optional()
-    .meta({ description: 'Words of the filename.' }),
-  owner: z.enum(OWNER_FILTERS).optional(),
-  sort: z.enum(['createdAt', 'size']).default('createdAt'),
-  order: z.enum(['asc', 'desc']).default('desc'),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-});
 
 const UploadPolicyView = z
   .object({
@@ -339,131 +274,12 @@ const CompanyParams = z.object({ companyId: z.string().min(1).max(64) });
 const CompanyFileParams = CompanyParams.extend({
   fileId: z.string().min(1).max(64),
 });
-const FileParams = z.object({ fileId: z.string().min(1).max(64) });
 const AttachInput = z.strictObject({
   fileIds: z.array(z.string().min(1).max(64)).min(1).max(50),
 });
 const IdempotencyHeader = z.object({
   'idempotency-key': z.string().min(1).max(200),
 });
-
-/** Where a file is shown: the record it was attached to, as the admin list names it. */
-async function ownersOf(
-  connection: DatabaseConnection,
-  rows: readonly Row[],
-): Promise<Map<string, z.infer<typeof AdminRow>['owner']>> {
-  const result = new Map<string, z.infer<typeof AdminRow>['owner']>();
-  const idsOf = (type: string) => [
-    ...new Set(
-      rows
-        .filter((row) => row.ownerType === type)
-        .map((row) => str(row.ownerId)),
-    ),
-  ];
-  const select = async (table: string, columns: string[], ids: string[]) =>
-    ids.length
-      ? connection.query
-          .selectFrom(table)
-          .select(columns)
-          .where('id', 'in', ids)
-          .execute()
-      : [];
-  const ticketEntries = await select(
-    'ticketEntries',
-    ['id', 'ticketId'],
-    idsOf('ticketEntry'),
-  );
-  const taskEntries = await select(
-    'taskEntries',
-    ['id', 'taskId'],
-    idsOf('taskEntry'),
-  );
-  const tickets = await select(
-    'tickets',
-    ['id', 'number'],
-    [...idsOf('ticket'), ...ticketEntries.map((row) => str(row.ticketId))],
-  );
-  const tasks = await select(
-    'tasks',
-    ['id', 'title'],
-    [...idsOf('task'), ...taskEntries.map((row) => str(row.taskId))],
-  );
-  const approvals = await select(
-    'approvals',
-    ['id', 'number'],
-    idsOf('approval'),
-  );
-  const companies = await select(
-    'companies',
-    ['id', 'name'],
-    [...idsOf('company'), ...idsOf('companyLogo')],
-  );
-  const by = (list: Row[]) => new Map(list.map((row) => [str(row.id), row]));
-  const [t, k, a, co, te, ke] = [
-    by(tickets),
-    by(tasks),
-    by(approvals),
-    by(companies),
-    by(ticketEntries),
-    by(taskEntries),
-  ];
-  for (const row of rows) {
-    const id = str(row.ownerId);
-    let owner: z.infer<typeof AdminRow>['owner'] = null;
-    switch (row.ownerType) {
-      case 'ticket':
-        owner = {
-          type: 'ticket',
-          id,
-          label: `#${str(t.get(id)?.number)}`,
-        };
-        break;
-      case 'ticketEntry': {
-        const ticketId = str(te.get(id)?.ticketId);
-        owner = {
-          type: 'ticket',
-          id: ticketId,
-          label: `#${str(t.get(ticketId)?.number)}`,
-        };
-        break;
-      }
-      case 'task':
-        owner = {
-          type: 'task',
-          id,
-          label: str(k.get(id)?.title),
-        };
-        break;
-      case 'taskEntry': {
-        const taskId = str(ke.get(id)?.taskId);
-        owner = {
-          type: 'task',
-          id: taskId,
-          label: str(k.get(taskId)?.title),
-        };
-        break;
-      }
-      case 'approval':
-        owner = {
-          type: 'approval',
-          id,
-          label: `A-${str(a.get(id)?.number)}`,
-        };
-        break;
-      // The logo is listed under its company, as an entry's file is under its ticket.
-      case 'company':
-      case 'companyLogo':
-        owner = {
-          type: 'company',
-          id,
-          label: str(co.get(id)?.name),
-        };
-        break;
-    }
-    result.set(str(row.id), owner);
-  }
-  return result;
-}
 
 /** The guards and the support feature's own file endpoints; mounted ahead of the File Repository's routes. */
 export const fileGuardRoutes: AppRouteContribution<Application> =
@@ -481,7 +297,7 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
     const uploadGuard =
       (many: boolean): MiddlewareHandler<SupportEnv> =>
       async (c, next) => {
-        const policy = (await readSetting(root(), 'uploads')).values;
+        const policy = UPLOAD_POLICY;
         const declared = Number(c.req.header('content-length') ?? 0);
         const allowed =
           policy.maxFileSizeMb * MB * (many ? policy.maxFiles : 1) + MB;
@@ -557,7 +373,7 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
 
     // The upload policy, for every uploader: staff and customers.
     const policyView = async () => {
-      const policy = (await readSetting(root(), 'uploads')).values;
+      const policy = UPLOAD_POLICY;
       return {
         maxFileSize: policy.maxFileSizeMb * MB,
         maxFiles: policy.maxFiles,
@@ -585,189 +401,6 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
         }),
         async (c) => c.json({ data: await policyView() }),
       );
-
-    const filesRead = requireSettings(FILES_SETTINGS, 'read');
-    const filesUpdate = requireSettings(FILES_SETTINGS, 'update');
-    const filesDescription = (action: 'read' | 'update') =>
-      `Requires the \`${FILES_SETTINGS}\` settings item's \`${action}\`.`;
-
-    router.get(
-      '/attachments/storage',
-      authenticate,
-      authorization,
-      filesRead,
-      describeRoute({
-        tags,
-        summary: 'The attachments storage status',
-        operationId: 'getAttachmentStorage',
-        description: `${filesDescription('read')} The disk files are kept on (its name only), how many files and bytes it holds, and the uploads waiting to be attached.`,
-        responses: { '200': dataResponse(StorageView), ...apiErrorResponses },
-      }),
-      async (c) => {
-        const rows = await root()
-          .query.selectFrom(FILES_COLLECTION)
-          .select((eb) => [
-            'ownerType',
-            eb.fn.countAll<number>().as('count'),
-            eb.fn.sum<number>('size').as('bytes'),
-          ])
-          .groupBy('ownerType')
-          .execute();
-        const data = {
-          disk: FILES_DISK,
-          files: 0,
-          bytes: 0,
-          unattachedFiles: 0,
-          unattachedBytes: 0,
-        };
-        for (const row of rows) {
-          const count = Number(row.count);
-          const bytes = Number(row.bytes ?? 0);
-          data.files += count;
-          data.bytes += bytes;
-          if (!row.ownerType) {
-            data.unattachedFiles += count;
-            data.unattachedBytes += bytes;
-          }
-        }
-        return c.json({ data });
-      },
-    );
-
-    router.get(
-      '/attachments',
-      authenticate,
-      authorization,
-      filesRead,
-      describeRoute({
-        tags,
-        summary: 'List every file',
-        operationId: 'listAttachments',
-        description: `${filesDescription('read')} Every stored file's metadata only — no content URL — with the record it belongs to (null while unattached; its \`label\` only when the caller may see that record) and who uploaded it; \`owner\` filters by kind or \`unattached\`. It grants no access to the bytes, which keep the owning record's rules (an unattached upload: its uploader only).`,
-        responses: { '200': listResponse(AdminRow), ...apiErrorResponses },
-      }),
-      apiValidator('query', AdminQuery),
-      async (c) => {
-        const query = c.req.valid('query');
-        const kinds: Record<string, string[]> = {
-          ticket: ['ticket', 'ticketEntry'],
-          task: ['task', 'taskEntry'],
-          approval: ['approval'],
-          // A company's logo is the company's file too.
-          company: ['company', 'companyLogo'],
-        };
-        const where = (eb: ExpressionBuilder): Expression<SqlBool> => {
-          const conditions: Expression<SqlBool>[] = [];
-          if (query.owner === 'unattached')
-            conditions.push(eb('ownerType', 'is', null));
-          else if (query.owner)
-            conditions.push(eb('ownerType', 'in', kinds[query.owner]));
-          if (query.q) conditions.push(eb('filename', 'like', `%${query.q}%`));
-          return eb.and(conditions);
-        };
-        const counted = await root()
-          .query.selectFrom(FILES_COLLECTION)
-          .select((eb) => [eb.fn.countAll<number>().as('count')])
-          .where(where)
-          .executeTakeFirst();
-        const rows: Row[] = await root()
-          .query.selectFrom(FILES_COLLECTION)
-          .selectAll()
-          .where(where)
-          .orderBy(query.sort, query.order)
-          .orderBy('id', 'asc')
-          .limit(query.pageSize)
-          .offset((query.page - 1) * query.pageSize)
-          .execute();
-        const [owners, people] = await Promise.all([
-          ownersOf(root(), rows),
-          userNames(
-            root(),
-            rows.map((row) => row.uploadedById),
-          ),
-        ]);
-        const total = Number(counted?.count ?? 0);
-        // Metadata only: the owner is named when the caller may see it; the bytes stay with the owner's own rules.
-        const me = userIdOf(c);
-        const sees = await Promise.all(
-          rows.map((row) =>
-            row.ownerType
-              ? mayReadFile(root(), database, c.get('authz'), me, row)
-              : Promise.resolve(false),
-          ),
-        );
-        return c.json({
-          data: rows.map((row, index) => {
-            const owner = owners.get(str(row.id)) ?? null;
-            // Metadata only: no content URL, no preview hint.
-            const {
-              contentUrl: _url,
-              inline: _inline,
-              ...metadata
-            } = fileView(row);
-            return {
-              ...metadata,
-              owner: owner && !sees[index] ? { ...owner, label: null } : owner,
-              uploadedBy: people.get(str(row.uploadedById)) ?? null,
-            };
-          }),
-          meta: {
-            page: query.page,
-            pageSize: query.pageSize,
-            total,
-            count: total,
-          },
-        });
-      },
-    );
-
-    router.delete(
-      '/attachments/:fileId',
-      authenticate,
-      authorization,
-      filesUpdate,
-      describeRoute({
-        tags,
-        summary: 'Delete an unattached file',
-        operationId: 'deleteAttachment',
-        description: `${filesDescription('update')} Only a file not attached to anything (an attached one answers 409 \`ATTACHMENT_IN_USE\`); deleted for good.`,
-        responses: {
-          '204': emptyResponse('The file was deleted.'),
-          ...apiErrorResponses,
-          '404': apiErrorResponse(
-            404,
-            'No such file (`ATTACHMENT_NOT_FOUND`).',
-          ),
-          '409': apiErrorResponse(
-            409,
-            'The file is attached (`ATTACHMENT_IN_USE`).',
-          ),
-        },
-      }),
-      apiValidator('param', FileParams),
-      async (c) => {
-        const { fileId } = c.req.valid('param');
-        const row = await root()
-          .query.selectFrom(FILES_COLLECTION)
-          .select(['id', 'key', 'ownerType'])
-          .where('id', '=', fileId)
-          .executeTakeFirst();
-        if (!row)
-          throw notFound(
-            'ATTACHMENT_NOT_FOUND',
-            `File ${fileId} was not found.`,
-          );
-        if (row.ownerType)
-          throw new ApiError({
-            status: 'ABORTED',
-            reason: 'ATTACHMENT_IN_USE',
-            domain: SUPPORT_DOMAIN,
-            message: 'The file is attached to a record.',
-          });
-        await deleteFiles(root(), [row]);
-        return c.body(null, 204);
-      },
-    );
 
     // A company's files: read with the company's `view`, added and removed with its `edit`. Staff only.
     const reachesCompany = async (

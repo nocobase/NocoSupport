@@ -26,6 +26,7 @@ import {
   FILES_DISK,
   filesRuntime,
   uploadRefusal,
+  UPLOAD_POLICY,
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
 import { leaveGroups } from '../../support/agent-runs.js';
@@ -1178,7 +1179,7 @@ export class SupportMailService {
     mailbox: Row,
     message: MailMessage,
   ): Promise<IncomingFiles> {
-    const policy = (await readSetting(this.root(), 'uploads')).values;
+    const policy = UPLOAD_POLICY;
     const cap = policy.maxFileSizeMb * 1024 * 1024;
     const planned = refusedByPolicy(message.attachments, policy);
     // Each attachment is a connection of its own to the provider, seconds apart from the server: a few at a time.
@@ -1228,7 +1229,7 @@ export class SupportMailService {
     files: readonly File[],
     entryId: string,
   ): Promise<RefusedFile[]> {
-    const policy = (await readSetting(connection, 'uploads')).values;
+    const policy = UPLOAD_POLICY;
     const refused: RefusedFile[] = [];
     for (const file of files) {
       const repository = this.files.repository(FILES_COLLECTION, {

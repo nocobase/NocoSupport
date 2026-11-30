@@ -21,8 +21,6 @@ export const TAGS_SETTINGS = 'support.tags';
 /** The ticket sub-status dictionary settings item. */
 /** The auto-assignment rules settings item: who gets a ticket created without an owner. */
 export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
-/** Attachments: the upload policy, the storage status and the file list (metadata only). */
-export const FILES_SETTINGS = 'support.attachments';
 /** Workflow management: the lifecycle definitions, their parameters and executions. */
 export const WORKFLOWS_SETTINGS = 'support.workflows';
 /** API access: the external systems that may call the API for a company, and their keys. */

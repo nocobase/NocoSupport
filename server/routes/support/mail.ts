@@ -68,7 +68,11 @@ import {
   type Condition,
 } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
-import { companyLogos, servedMimeType } from '../../support/files.js';
+import {
+  companyLogos,
+  servedMimeType,
+  UPLOAD_POLICY,
+} from '../../support/files.js';
 import {
   reachesTicket,
   denied,
@@ -1247,10 +1251,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             ).get(str(match.companyId))
           : undefined;
         const attachments = attachmentsOf(row);
-        const refused = refusedByPolicy(
-          attachments,
-          (await readSetting(root(), 'uploads')).values,
-        );
+        const refused = refusedByPolicy(attachments, UPLOAD_POLICY);
         const files = attachments.map((a) => {
           const ext = extensionOf(a.fileName);
           return {

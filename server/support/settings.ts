@@ -173,50 +173,6 @@ export const WebFormSettings = z.strictObject({
 });
 export type WebFormSettings = z.infer<typeof WebFormSettings>;
 
-/**
- * Never accepted by default: programs, scripts and active web content. A web page (`.html`) is accepted, as customers
- * send saved pages and exported reports: it is only ever downloaded, never shown in the page.
- */
-export const DEFAULT_BLOCKED_EXTENSIONS = [
-  'exe',
-  'msi',
-  'com',
-  'scr',
-  'bat',
-  'cmd',
-  'ps1',
-  'vbs',
-  'js',
-  'jse',
-  'wsf',
-  'sh',
-  'jar',
-  'dll',
-  'app',
-  'dmg',
-  'pkg',
-  'apk',
-  'svg',
-  'svgz',
-  'php',
-  'hta',
-];
-
-export const UploadSettings = z.strictObject({
-  /** The largest file accepted, in MB. */
-  maxFileSizeMb: z.number().int().min(1).max(100),
-  /** The most files one record (a message, a note, a ticket, an approval, a company) holds. */
-  maxFiles: z.number().int().min(1).max(50),
-  /** Lower-case extensions never accepted. */
-  blockedExtensions: z
-    .array(z.string().regex(/^[a-z0-9]{1,32}$/))
-    .max(200)
-    .refine((values) => new Set(values).size === values.length, {
-      message: 'List each extension once.',
-    }),
-});
-export type UploadSettings = z.infer<typeof UploadSettings>;
-
 export const SETTINGS = {
   reminders: {
     schema: ReminderSettings,
@@ -276,14 +232,6 @@ export const SETTINGS = {
       ack: '',
       acks: {},
     } satisfies WebFormSettings,
-  },
-  uploads: {
-    schema: UploadSettings,
-    defaults: {
-      maxFileSizeMb: 20,
-      maxFiles: 10,
-      blockedExtensions: DEFAULT_BLOCKED_EXTENSIONS,
-    } satisfies UploadSettings,
   },
 } as const;
 

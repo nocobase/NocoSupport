@@ -2910,7 +2910,6 @@ const enUS = {
     tasks: 'Tasks',
     approvals: 'Approvals',
     assignmentRules: 'Assignment rules',
-    attachments: 'Attachments',
     demoData: 'Demo data',
     inbox: 'Inbox',
     notificationReminders: 'Reminder rules',
@@ -2925,7 +2924,6 @@ const enUS = {
         'Who a new ticket goes to, by its company, service, source or tags.',
       workflows:
         'The ticket, task and approval workflows, and every run of them.',
-      attachments: 'What files may be attached, and every file that has been.',
       channels:
         'How customers send tickets: email, chat apps, the web form, the API and more.',
       connections:
@@ -3087,7 +3085,6 @@ const enUS = {
       tags: 'Tags',
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
-      attachments: 'Attachments',
       demoData: 'Demo data',
     },
     permissionSets: { agent: 'Agent', supervisor: 'Supervisor' },
@@ -5561,77 +5558,6 @@ const enUS = {
       removeFailed: "It wasn't removed. Try again.",
       removeUnknown: "Couldn't confirm it was removed; refreshed",
       forbidden: "You can't change this company's attachments",
-    },
-  },
-  attachmentSettings: {
-    title: 'Attachments',
-    description: 'Upload limits, storage use and every file.',
-    tabs: { label: 'Attachment views', policy: 'Upload rules', files: 'Files' },
-    policy: {
-      title: 'Upload rules',
-      description:
-        'Apply to every upload: tickets, tasks, approvals, companies and the customer portal.',
-      maxSize: 'Largest file',
-      maxFiles: 'Most files at once',
-      blocked: 'Blocked file types',
-      blockedHint: 'Separate extensions with commas or spaces, e.g. exe, bat.',
-      blockedInvalid: 'Use letters and digits only, each type once.',
-      unitMb: 'MB',
-      unitFiles: 'files',
-      activeNote:
-        'Files that may hold scripts, such as HTML and SVG, are only offered as downloads, never opened in the page.',
-      range: 'Enter a whole number from 1 to {{max}}',
-      saved: 'Saved the upload rules',
-      changed: 'Someone just changed the upload rules. Your changes are kept.',
-      loadLatest: 'Load latest',
-      unknown: "Couldn't confirm it was saved.",
-      check: 'Check',
-      notSaved: 'Not saved yet; you can save again.',
-      readOnly:
-        'You can view the upload rules; changing them needs an administrator.',
-      forbidden: "You don't have permission to change the upload rules.",
-      invalid: "These values aren't accepted. Check them and try again.",
-    },
-    storage: {
-      title: 'Storage',
-      description:
-        'Where files are stored and how much they use; the location is set in the deployment configuration.',
-      disk: 'Location',
-      files: 'Files',
-      unattached: 'Unattached',
-      count_one: '{{count}} file · {{size}}',
-      count_other: '{{count}} files · {{size}}',
-      retention_one:
-        'Files not used within {{count}} hour of upload are cleaned up automatically',
-      retention_other:
-        'Files not used within {{count}} hours of upload are cleaned up automatically',
-    },
-    files: {
-      owner: 'Belongs to',
-      ownerType: {
-        ticket: 'Ticket',
-        task: 'Task',
-        approval: 'Approval',
-        company: 'Company',
-        unattached: 'Unattached',
-      },
-      ownerHidden: "You can't see the record it belongs to",
-      columns: {
-        name: 'File name',
-        owner: 'Belongs to',
-        uploadedBy: 'Uploaded by',
-        size: 'Size',
-        createdAt: 'Uploaded',
-      },
-      rowActions: 'Actions for "{{name}}"',
-      empty: 'No files yet',
-      emptyHint:
-        'Files attached to tickets, tasks, approvals and companies appear here.',
-      deleteTitle: 'Delete file "{{name}}"?',
-      deleteDescription:
-        "The file is deleted permanently. This can't be undone.",
-      deleted: 'Deleted file "{{name}}"',
-      inUse: "This file is attached to a record and can't be deleted.",
     },
   },
   workflowPresets: {

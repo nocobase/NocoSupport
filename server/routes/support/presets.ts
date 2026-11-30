@@ -39,7 +39,6 @@ import { customerTrustOf } from '../../support/agent-runs.js';
 import { ticketParameters } from '../../support/presets.js';
 import {
   ASSIGNMENT_RULES_SETTINGS,
-  FILES_SETTINGS,
   AGENT_SETTINGS,
   HELP_CENTER_SETTINGS,
   WEB_FORM_SETTINGS,
@@ -222,7 +221,6 @@ const PortalValues = SETTINGS.portal.schema;
 const AgentValues = SETTINGS.agent.schema;
 const HelpCenterValues = SETTINGS.helpCenter.schema;
 const WebFormValues = SETTINGS.webForm.schema;
-const UploadValues = SETTINGS.uploads.schema;
 const settingView = (values: z.ZodType) =>
   z.object({
     key: z.string(),
@@ -253,7 +251,6 @@ const SettingParams = z.object({
     'agent',
     'helpCenter',
     'webForm',
-    'uploads',
   ]),
 });
 const SaveSettingInput = z.strictObject({
@@ -803,19 +800,17 @@ export function presetRoutes(
   // Support settings records.
 
   const settingsTags = ['Support settings'];
-  /** `reminders`, `portalImpact` and `portal` belong to workflow management, `assignment` to the assignment rules, `uploads` to the files. */
+  /** `reminders`, `portalImpact` and `portal` belong to workflow management, `assignment` to the assignment rules. */
   const settingItem = (key: SettingKey) =>
     key === 'reminders' || key === 'portalImpact' || key === 'portal'
       ? WORKFLOWS_SETTINGS
-      : key === 'uploads'
-        ? FILES_SETTINGS
-        : key === 'webForm'
-          ? WEB_FORM_SETTINGS
-          : key === 'agent'
-            ? AGENT_SETTINGS
-            : key === 'helpCenter'
-              ? HELP_CENTER_SETTINGS
-              : ASSIGNMENT_RULES_SETTINGS;
+      : key === 'webForm'
+        ? WEB_FORM_SETTINGS
+        : key === 'agent'
+          ? AGENT_SETTINGS
+          : key === 'helpCenter'
+            ? HELP_CENTER_SETTINGS
+            : ASSIGNMENT_RULES_SETTINGS;
   /** Admits a caller who may `action` any of the record's settings items. */
   const settingGuard =
     (action: 'read' | 'update'): MiddlewareHandler<SupportEnv> =>
@@ -872,7 +867,7 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`uploads\` (\`maxFileSizeMb\`, \`maxFilesPerItem\`, \`blockedExtensions\`) requires \`${FILES_SETTINGS}\` \`read\`. \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`reminders\` (\`serviceExpiringDays\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
@@ -884,7 +879,6 @@ export function presetRoutes(
               AgentValues,
               HelpCenterValues,
               WebFormValues,
-              UploadValues,
             ]),
           ),
         ),
@@ -917,7 +911,6 @@ export function presetRoutes(
               AgentValues,
               HelpCenterValues,
               WebFormValues,
-              UploadValues,
             ]),
           ),
         ),

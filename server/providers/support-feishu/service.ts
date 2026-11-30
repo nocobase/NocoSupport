@@ -8,10 +8,10 @@ import {
   fileContents,
   PREVIEWABLE,
   servedMimeType,
+  UPLOAD_POLICY,
 } from '../../support/files.js';
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import { IM_TOPIC_CLOSED } from '../../support/im-outbox.js';
-import { readSetting } from '../../support/settings.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import {
   type RefusedImFile,
@@ -561,7 +561,7 @@ export class SupportFeishuService extends ImChannelService {
       refused.push({ name, reason });
     };
     if (refs.length) {
-      const policy = (await readSetting(this.root(), 'uploads')).values;
+      const policy = UPLOAD_POLICY;
       const kept: File[] = [];
       const keys = new Map<File, string>();
       for (const [index, ref] of refs.entries()) {

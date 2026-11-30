@@ -172,12 +172,7 @@ test('declares every route and asks for a session', async ({
   testApp,
 }) => {
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
-  for (const path of [
-    '/uploadPolicy',
-    '/attachments',
-    '/attachments/storage',
-    '/companies/x/files',
-  ])
+  for (const path of ['/uploadPolicy', '/companies/x/files'])
     expect({ path, status: (await request(path)).status }).toEqual({
       path,
       status: 401,
@@ -393,21 +388,12 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
     expect.arrayContaining(['exe', 'svg']),
   );
   expect(policy.blockedExtensions).not.toContain('html');
-  const record = (await send(lead, 'GET', '/supportSettings/uploads')).body
-    .data;
-  expect(
-    (
-      await send(lead, 'PUT', '/supportSettings/uploads', {
-        version: record.version,
-        values: { ...record.values, maxFileSizeMb: 1, maxFiles: 2 },
-      })
-    ).status,
-  ).toBe(200);
-  try {
+  // The policy is fixed (no settings page since 2026-11-30): 20 MB a file, ten to a record.
+  {
     const big = await upload(
       agent,
       'big.bin',
-      new Uint8Array(2 * 1024 * 1024),
+      new Uint8Array(20 * 1024 * 1024 + 1),
       'application/octet-stream',
     );
     expect(big.status).toBe(413);
@@ -470,7 +456,7 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
       mimeType: 'application/octet-stream',
       inline: false,
     });
-    // At most two per entry.
+    // At most ten per entry.
     const ticket = (
       await send(lead, 'POST', '/companies', {
         name: `数量${randomUUID().slice(0, 4)}`,
@@ -485,31 +471,24 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
     ).body.data;
     const created = (
       await send(agent, 'POST', '/tickets', {
-        title: '三个附件',
+        title: '十一个附件',
         companyId: ticket.id,
         contactId: contact.id,
         ownerId: agent.user.id,
       })
     ).body.data;
-    const three = await Promise.all(
-      ['a.png', 'b.png', 'c.png'].map((name) => upload(agent, name)),
+    const eleven = await Promise.all(
+      Array.from({ length: 11 }, (_, i) => upload(agent, `f${i}.png`)),
     );
     expect(
       (
         await send(agent, 'POST', `/tickets/${created.id}/entries`, {
           type: 'note',
           content: '太多了',
-          fileIds: three.map((file) => file.record.id),
+          fileIds: eleven.map((file) => file.record.id),
         })
       ).body.error.reason,
     ).toBe('TOO_MANY_ATTACHMENTS');
-  } finally {
-    const current = (await send(lead, 'GET', '/supportSettings/uploads')).body
-      .data;
-    await send(lead, 'PUT', '/supportSettings/uploads', {
-      version: current.version,
-      values: { ...current.values, maxFileSizeMb: 20, maxFiles: 10 },
-    });
   }
 });
 
@@ -703,62 +682,15 @@ test('task notes, approvals and companies keep their own files, read through the
   expect((await download(testApp, url, lead)).status).toBe(404);
 });
 
-test('administration lists metadata only; the cleanup deletes what nobody attached', async ({
+test('the cleanup deletes what nobody attached, and attached files stay', async ({
   app,
   testApp,
 }) => {
   const { agent, lead, company } = await world(testApp);
-  expect((await send(agent, 'GET', '/attachments')).status).toBe(403);
-  const waiting = await upload(agent, 'waiting.png');
   const kept = await upload(agent, 'kept.png');
   await send(lead, 'POST', `/companies/${company.id}/files`, {
     fileIds: [(await upload(lead, 'company.png')).record.id],
   });
-  const storage = (await send(lead, 'GET', '/attachments/storage')).body.data;
-  expect(storage).toMatchObject({ disk: 'local' });
-  expect(storage.files).toBeGreaterThanOrEqual(3);
-  expect(storage.unattachedFiles).toBeGreaterThanOrEqual(2);
-  expect(JSON.stringify(storage)).not.toMatch(/location|credential|secret/i);
-  const unattached = (
-    await send(lead, 'GET', '/attachments?owner=unattached&pageSize=100')
-  ).body.data as Body[];
-  expect(unattached.map((row) => row.id)).toEqual(
-    expect.arrayContaining([waiting.record.id, kept.record.id]),
-  );
-  expect(unattached.find((row) => row.id === waiting.record.id)).toMatchObject({
-    owner: null,
-    uploadedBy: { id: agent.user.id },
-  });
-  // Metadata only: nothing that opens or locates the bytes.
-  for (const row of unattached) {
-    expect(row).not.toHaveProperty('contentUrl');
-    expect(row).not.toHaveProperty('inline');
-  }
-  expect((await send(lead, 'GET', '/attachments?sort=filename')).status).toBe(
-    400,
-  );
-  expect(
-    (await send(lead, 'GET', '/attachments?sort=size&order=asc')).status,
-  ).toBe(200);
-  const companies = (await send(lead, 'GET', '/attachments?owner=company')).body
-    .data as Body[];
-  expect(companies[0]!.owner).toMatchObject({
-    type: 'company',
-    id: company.id,
-    label: company.name,
-  });
-  expect(companies[0]!.owner).not.toHaveProperty('entryId');
-  // Listing grants nothing: the administrator cannot open someone else's upload, only delete it.
-  expect(
-    (await download(testApp, waiting.record.contentUrl, lead)).status,
-  ).toBe(404);
-  expect(
-    (await send(lead, 'DELETE', `/attachments/${companies[0]!.id}`)).body.error
-      .reason,
-  ).toBe('ATTACHMENT_IN_USE');
-  expect(
-    (await send(lead, 'DELETE', `/attachments/${waiting.record.id}`)).status,
-  ).toBe(204);
 
   // Older than the retention: deleted by the cleanup task; attached files stay.
   await db(app)
@@ -782,7 +714,7 @@ test('administration lists metadata only; the cleanup deletes what nobody attach
   ).toHaveLength(1);
 });
 
-test('the seed lets supervisors administer attachments', async ({
+test('no permission set keeps the attachments settings item, gone with its page', async ({
   connection,
 }) => {
   const row = await connection.query
@@ -792,20 +724,14 @@ test('the seed lets supervisors administer attachments', async ({
     .executeTakeFirst();
   let grants: unknown = row?.grants;
   while (typeof grants === 'string') grants = JSON.parse(grants);
-  expect(JSON.stringify(grants)).toContain('support.attachments');
+  expect(JSON.stringify(grants)).not.toContain('support.attachments');
 });
 
 test('a company takes at most `maxFiles` per batch, not in total', async ({
   testApp,
 }) => {
   const { lead, company } = await world(testApp);
-  const record = (await send(lead, 'GET', '/supportSettings/uploads')).body
-    .data;
-  await send(lead, 'PUT', '/supportSettings/uploads', {
-    version: record.version,
-    values: { ...record.values, maxFiles: 2 },
-  });
-  try {
+  {
     const batch = async (count: number) =>
       send(lead, 'POST', `/companies/${company.id}/files`, {
         fileIds: (
@@ -814,19 +740,12 @@ test('a company takes at most `maxFiles` per batch, not in total', async ({
           )
         ).map((file) => file.record.id),
       });
-    expect((await batch(2)).status).toBe(201);
-    expect((await batch(2)).status).toBe(201);
-    expect((await batch(3)).body.error.reason).toBe('TOO_MANY_ATTACHMENTS');
+    expect((await batch(10)).status).toBe(201);
+    expect((await batch(10)).status).toBe(201);
+    expect((await batch(11)).body.error.reason).toBe('TOO_MANY_ATTACHMENTS');
     expect(
       (await send(lead, 'GET', `/companies/${company.id}/files`)).body.data
         .files,
-    ).toHaveLength(4);
-  } finally {
-    const current = (await send(lead, 'GET', '/supportSettings/uploads')).body
-      .data;
-    await send(lead, 'PUT', '/supportSettings/uploads', {
-      version: current.version,
-      values: { ...current.values, maxFiles: 10 },
-    });
+    ).toHaveLength(20);
   }
 });

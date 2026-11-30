@@ -11,7 +11,6 @@ import type { Readable } from 'node:stream';
 import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { readSetting, type SettingValues } from './settings.js';
 import { toDate } from './ticket-rows.js';
 
 type Row = Record<string, unknown>;
@@ -201,7 +200,53 @@ export async function companyLogos(
   return result;
 }
 
-export type UploadPolicy = SettingValues<'uploads'>;
+/**
+ * Never accepted by default: programs, scripts and active web content. A web page (`.html`) is accepted, as customers
+ * send saved pages and exported reports: it is only ever downloaded, never shown in the page.
+ */
+const BLOCKED_EXTENSIONS = [
+  'exe',
+  'msi',
+  'com',
+  'scr',
+  'bat',
+  'cmd',
+  'ps1',
+  'vbs',
+  'js',
+  'jse',
+  'wsf',
+  'sh',
+  'jar',
+  'dll',
+  'app',
+  'dmg',
+  'pkg',
+  'apk',
+  'svg',
+  'svgz',
+  'php',
+  'hta',
+];
+
+/**
+ * The upload policy every upload is held to: staff, customers in the portal, mail and the chat channels. Fixed
+ * (decided 2026-11-30): it had a settings page, which few would ever change, so it went with its page.
+ */
+export const UPLOAD_POLICY: {
+  /** The largest file accepted, in MB. */
+  readonly maxFileSizeMb: number;
+  /** The most files one record (a message, a note, a ticket, an approval, a company) holds. */
+  readonly maxFiles: number;
+  /** Lower-case extensions never accepted. */
+  readonly blockedExtensions: readonly string[];
+} = {
+  maxFileSizeMb: 20,
+  maxFiles: 10,
+  blockedExtensions: BLOCKED_EXTENSIONS,
+};
+
+export type UploadPolicy = typeof UPLOAD_POLICY;
 
 const attachmentError = (
   reason: 'FILE_NOT_ATTACHABLE' | 'TOO_MANY_ATTACHMENTS',
@@ -241,7 +286,7 @@ export async function attachFiles(
   const ids = [...new Set(input.fileIds ?? [])];
   if (!ids.length) return 0;
   const now = input.now ?? new Date();
-  const policy = (await readSetting(connection, 'uploads')).values;
+  const policy = UPLOAD_POLICY;
   const already =
     input.countHeld === false
       ? []

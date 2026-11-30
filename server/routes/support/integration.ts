@@ -43,6 +43,7 @@ import {
   servedMimeType,
   uploadRefusal,
   type FileView,
+  UPLOAD_POLICY,
 } from '../../support/files.js';
 import { readSetting } from '../../support/settings.js';
 import { toDate } from '../../support/ticket-rows.js';
@@ -1085,7 +1086,7 @@ export function integrationRoutes(
           'FILE_REQUIRED',
           'Send the file as the multipart field `file`.',
         );
-      const policy = (await readSetting(root(), 'uploads')).values;
+      const policy = UPLOAD_POLICY;
       // Refused by its size before anything is stored; the rest is told from the stored bytes.
       if (file.size > policy.maxFileSizeMb * 1024 * 1024)
         throw uploadError(

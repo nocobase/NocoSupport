@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 
 import type { UploadKind, UploadPolicy } from './types.js';
 
-// The upload policy, read once per session and shared by every upload surface (design §3.1). Saving the policy in
-// Settings invalidates this session's copy; other sessions rely on the server, which checks every upload again.
+// The upload policy, read once per session and shared by every upload surface (design §3.1). It is fixed on the
+// server (`UPLOAD_POLICY`), which checks every upload again; tests forget it between cases.
 
 const PATHS: Readonly<Record<UploadKind, string>> = {
   staff: 'uploadPolicy',
@@ -15,7 +15,7 @@ let cache: Partial<Record<UploadKind, Promise<UploadPolicy>>> = {};
 let generation = 0;
 const listeners = new Set<() => void>();
 
-/** Forgets the policy read so far; the next upload surface reads it again. */
+/** Forgets the policy read so far, so the next upload surface reads it again: for tests. */
 export function invalidateUploadPolicy(): void {
   cache = {};
   generation += 1;

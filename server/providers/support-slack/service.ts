@@ -7,9 +7,9 @@ import {
   FILES_COLLECTION,
   fileContents,
   servedMimeType,
+  UPLOAD_POLICY,
 } from '../../support/files.js';
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
-import { readSetting } from '../../support/settings.js';
 import {
   type RefusedImFile,
   type StoredImFiles,
@@ -469,7 +469,7 @@ export class SupportSlackService extends ImChannelService {
     message: Row,
     refs: readonly StoredFileRef[],
   ): Promise<number> {
-    const policy = (await readSetting(this.root(), 'uploads')).values;
+    const policy = UPLOAD_POLICY;
     const kept: File[] = [];
     const refused: RefusedImFile[] = [];
     for (const [index, ref] of refs.entries()) {

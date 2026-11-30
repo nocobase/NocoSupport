@@ -13,7 +13,6 @@ import {
   Mail,
   MessageCircle,
   MessagesSquare,
-  Paperclip,
   Shuffle,
   Github,
   Slack,
@@ -1793,35 +1792,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     auth: 'required',
     authz: 'skip',
     componentLoader: () => import('./pages/support/agent/legacy.js'),
-  },
-  {
-    // Attachments' administration (attachments design §3.9): the upload policy with the storage status, and every
-    // file's metadata. The settings item `support.attachments` its endpoints check.
-    parent: 'settingsBusiness',
-    name: 'attachmentSettings',
-    path: '/attachments',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.attachments' },
-      action: 'read',
-    },
-    navigation: {
-      title: 'navigation.attachments',
-      description: 'navigation.descriptions.attachments',
-      icon: Paperclip,
-    },
-    componentLoader: () =>
-      import('./pages/support/attachment-settings/index.js'),
-    // The page's own URL shows Upload rules; Files is its child tab.
-    children: [
-      {
-        name: 'attachmentFiles',
-        path: 'files',
-        breadcrumb: { title: 'attachmentSettings.tabs.files' },
-        componentLoader: () =>
-          import('./pages/support/attachment-settings/files.js'),
-      },
-    ],
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings

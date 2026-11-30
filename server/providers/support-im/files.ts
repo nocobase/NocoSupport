@@ -8,8 +8,8 @@ import {
   fileContents,
   filesRuntime,
   uploadRefusal,
+  UPLOAD_POLICY,
 } from '../../support/files.js';
-import { readSetting } from '../../support/settings.js';
 import { str, type Row } from './service.js';
 
 // Where a file written into a message's words stands until the file is stored, by the channel's own key for it.
@@ -93,7 +93,7 @@ export async function storeImFiles(
   const refused: RefusedImFile[] = [];
   const stored: { file: File; id: string; mimeType: string }[] = [];
   if (!files.length) return { stored, refused };
-  const policy = (await readSetting(connection, 'uploads')).values;
+  const policy = UPLOAD_POLICY;
   for (const file of files) {
     const repository = manager.repository(FILES_COLLECTION, {
       transaction: connection,
@@ -177,14 +177,15 @@ export interface ChatFileRef {
 
 /** Downloads before opening the ticket transaction, under the same count/size/type policy as uploads. */
 export async function fetchChatFiles(
-  connection: DatabaseConnection,
+  // Kept for its callers: the policy was read from it while it was a setting.
+  _connection: DatabaseConnection,
   refs: readonly ChatFileRef[],
   download: (ref: ChatFileRef, maxBytes: number) => Promise<File>,
 ): Promise<{ files: File[]; refused: RefusedImFile[] }> {
   const files: File[] = [];
   const refused: RefusedImFile[] = [];
   if (!refs.length) return { files, refused };
-  const policy = (await readSetting(connection, 'uploads')).values;
+  const policy = UPLOAD_POLICY;
   for (const [index, ref] of refs.entries()) {
     let reason =
       index >= policy.maxFiles

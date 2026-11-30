@@ -302,7 +302,6 @@ it('lists the application settings in categories, Business first and AI after it
         ['assignmentRules', '/settings/assignment-rules'],
         // Connections opens its overview.
         ['supportConnections', '/settings/connections'],
-        ['attachmentSettings', '/settings/attachments'],
       ],
     ],
     // AI follows Business. Evaluations is the application's one AI page; the Agents plugin adds Models, Skills and

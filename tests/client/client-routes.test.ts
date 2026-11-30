@@ -278,11 +278,6 @@ describe('app client routes', () => {
       // The two overviews Connections replaced: each only leads to it.
       { name: 'supportChannelsOverview', authorizedAs: null },
       { name: 'supportIntegrationsOverview', authorizedAs: null },
-      // Settings → Attachments (attachments design §3.9): the upload policy and every file's metadata.
-      ...['attachmentSettings', 'attachmentFiles'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.attachments',
-      })),
       // AI follows Business: the evaluations, in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
       // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
       // skill library's own grant.
@@ -342,8 +337,6 @@ describe('app client routes', () => {
         '/settings/tags',
         '/settings/assignment-rules',
         '/settings/workflows',
-        '/settings/attachments',
-        '/settings/attachments/files',
         '/settings/reminders',
         '/settings/database-explorer',
       ]),
