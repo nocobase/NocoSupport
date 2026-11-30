@@ -69,6 +69,8 @@ interface Setting {
     readonly nextStep: 'on' | 'off';
     /** Absent from an older server, which does not investigate. */
     readonly investigation?: 'on' | 'off';
+    /** Absent from an older server, where drafting is always on. */
+    readonly draft?: 'on' | 'off';
     readonly translate: 'on' | 'off';
     readonly workingLanguage: string;
     readonly customerTrust: Bar;
@@ -221,6 +223,7 @@ function Form({
   const [grouping, setGrouping] = useState(setting.values.grouping);
   const [insights, setInsights] = useState(setting.values.insights);
   const [nextStep, setNextStep] = useState(setting.values.nextStep);
+  const [draft, setDraft] = useState(setting.values.draft ?? 'on');
   const [investigation, setInvestigation] = useState(
     setting.values.investigation ?? 'on',
   );
@@ -293,6 +296,7 @@ function Form({
       translate,
       nextStep,
       investigation,
+      draft,
       grouping,
       customerAgent,
       customerAgentName: customerAgentName.trim(),
@@ -309,7 +313,7 @@ function Form({
             // Saved before there was a background or an investigation: none, and on, as the server reads them.
             (key === 'background' || key === 'customerAgentName'
               ? ''
-              : key === 'investigation'
+              : key === 'investigation' || key === 'draft'
                 ? 'on'
                 : undefined),
         ),
@@ -596,21 +600,15 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setNextStep(checked ? 'on' : 'off')}
             />
-            {/* Asked for on a ticket, and only then, it works whenever the agent is on, so the card has no switch of its
-              own and stands here so that the list is everything the agent does. */}
-            <CapabilityCard
+            {/* Asked for on a ticket, and only then; switched so that a team can keep from using it (2026-11-30). */}
+            <SwitchField
+              id='agent-draft'
+              label={t('agentSettings.draft')}
               capability='draft'
-              heading={
-                <h3 className='text-base leading-snug font-medium'>
-                  {t('agentSettings.draft')}
-                </h3>
-              }
-              control={
-                <span className='shrink-0 text-sm text-muted-foreground'>
-                  {t('agentSettings.alwaysOn')}
-                </span>
-              }
               facts={facts('draft', t('agentSettings.draftHint'))}
+              checked={draft === 'on'}
+              disabled={!editable}
+              onChange={(checked) => setDraft(checked ? 'on' : 'off')}
             />
             {/* The one capability that faces the customer, a card of the list's width as the others are: a level in
               place of a switch, since between off and sending by itself it can try or draft, and under its list

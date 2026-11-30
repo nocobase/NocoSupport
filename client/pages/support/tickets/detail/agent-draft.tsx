@@ -72,6 +72,8 @@ const QUIET_ACTION =
 export interface DraftInsights {
   readonly data: {
     readonly enabled: boolean;
+    /** Whether a colleague may ask for a draft: absent from an older server, where they always may. */
+    readonly draft?: boolean;
     readonly customerReply: {
       readonly runId: string;
       readonly waiting: boolean;

@@ -425,6 +425,10 @@ const GroupTask = z.object({
 const Insights = z
   .object({
     enabled: z.boolean().meta({ description: 'Whether the agents are on.' }),
+    draft: z.boolean().meta({
+      description:
+        'Whether a colleague may ask for a draft reply: the agents are on and drafting is.',
+    }),
     investigation: z
       .object({
         state: z.enum(['off', 'none', 'pending', 'ready', 'failed']).meta({
@@ -2670,6 +2674,7 @@ export function agentRunRoutes(
       return c.json({
         data: {
           enabled: values.enabled,
+          draft: values.enabled && values.draft === 'on',
           investigation: {
             ...investigation,
             on:
@@ -3836,7 +3841,10 @@ export function agentRunRoutes(
       responses: {
         '200': dataResponse(DraftView),
         ...apiErrorResponses,
-        '400': apiErrorResponse(400, 'The agents are off (`AGENT_OFF`).'),
+        '400': apiErrorResponse(
+          400,
+          'The agents are off (`AGENT_OFF`), or drafting a reply is (`AGENT_DRAFT_OFF`).',
+        ),
         '404': NotFound,
       },
     }),
@@ -3853,6 +3861,13 @@ export function agentRunRoutes(
           reason: 'AGENT_OFF',
           domain: SUPPORT_DOMAIN,
           message: 'The agents are off.',
+        });
+      if (setting.values.draft === 'off')
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'AGENT_DRAFT_OFF',
+          domain: SUPPORT_DOMAIN,
+          message: 'Drafting a reply is turned off.',
         });
       const now = new Date();
       const id = sortableId();

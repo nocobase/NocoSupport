@@ -687,14 +687,13 @@ it('says on each capability’s card how people answered its work, with no table
     `${accepted}75%${copy.facts.runs}`,
   );
   expect(linkOf('triage')).toContain('results/triage');
-  // A draft is counted by what people decided of it; pending and overtaken ones are left out. It is the one
-  // capability with no switch, working whenever the agent is on; its page has its figure and its runs.
+  // A draft is counted by what people decided of it; pending and overtaken ones are left out. It has a switch, so a
+  // team can keep from using it; its page has its figure and its runs.
   expect(rateOf('draft')).toBe(`${accepted}50%`);
   expect(linkOf('draft')).toContain('results/draft');
-  expect(screen.getByRole('heading', { name: copy.draft })).toBeTruthy();
-  expect(screen.queryByRole('switch', { name: copy.draft })).toBeNull();
-  // It and the advice on filling knowledge gaps, a card of its own, are on with the agent.
-  expect(screen.getAllByText(copy.alwaysOn)).toHaveLength(2);
+  expect(screen.getByRole('switch', { name: copy.draft })).toBeTruthy();
+  // The advice on filling knowledge gaps, a card of its own, is on with the agent.
+  expect(screen.getAllByText(copy.alwaysOn)).toHaveLength(1);
   expect(screen.getByRole('heading', { name: copy.gapAdvice })).toBeTruthy();
   // The look for the same problem says what it grouped; what it was not sure of is on its page.
   expect(rateOf('grouping')).toBe(`${accepted}75%`);

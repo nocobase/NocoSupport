@@ -110,6 +110,12 @@ export const AgentSettings = z.strictObject({
    * created, and the demo data is imported without the agents).
    */
   investigation: z.enum(['on', 'off']).default('on'),
+  /**
+   * Whether a colleague may ask for a draft reply on a ticket. It runs only when asked, so it had no switch until
+   * someone wanted to keep the team from using it (2026-11-30): off, a ticket offers no Draft reply and the route
+   * refuses one. The automatic reply's drafts are its own and stay.
+   */
+  draft: z.enum(['on', 'off']).default('on'),
   /** Whether what customers write in another language than the team's is translated into the team's as it arrives. */
   translate: z.enum(['on', 'off']).default('on'),
   /**
@@ -237,6 +243,7 @@ export const SETTINGS = {
       insights: 'on',
       nextStep: 'on',
       investigation: 'on',
+      draft: 'on',
       translate: 'on',
       workingLanguage: 'zh-CN',
       customerTrust: { sample: 30, unchangedPercent: 90 },

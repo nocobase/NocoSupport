@@ -723,7 +723,10 @@ export function Composer({
   const [draftWanted, setDraftWanted] = useState(false);
   // Whether a draft is being asked for or written, as the draft below the box says.
   const [drafting, setDrafting] = useState(false);
-  const agentsOn = Boolean(insights.data?.data.enabled);
+  // Asking for a draft is offered while the agents and drafting are on; an older server says nothing of drafting.
+  const agentsOn = Boolean(
+    insights.data?.data.enabled && insights.data.data.draft !== false,
+  );
   // The assistant's box, in place of the reply and note box while it is open.
   const asked = assistant?.open === true;
   const closeAssistant = (): void => assistant?.onOpenChange(false);
@@ -756,7 +759,7 @@ export function Composer({
     // A draft is of a reply: with none possible there is nothing to draft, and no note is opened in its place.
     if (request.draft && !canReply) return;
     const next: Mode = request.mode === 'reply' && canReply ? 'reply' : 'note';
-    if (request.draft && next === 'reply') setDraftWanted(true);
+    if (request.draft && next === 'reply' && agentsOn) setDraftWanted(true);
     changeMode(next);
     if (request.text)
       changeText(text.trim() ? `${text}\n\n${request.text}` : request.text);

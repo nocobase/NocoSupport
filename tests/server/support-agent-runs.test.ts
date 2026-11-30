@@ -1828,6 +1828,25 @@ test('drafts need the ticket in hand and the agents on', async ({
   const off = await send(lead, 'POST', `/tickets/${ticketId}/agentDrafts`);
   expect(off.status).toBe(400);
   expect(off.body.error.reason).toBe('AGENT_OFF');
+
+  // Drafting has a switch of its own: off, a ticket offers no draft and none is queued.
+  await turn(true);
+  const saved = (await send(lead, 'GET', '/supportSettings/agent')).body.data;
+  expect(saved.values.draft).toBe('on');
+  expect(
+    (
+      await send(lead, 'PUT', '/supportSettings/agent', {
+        version: saved.version,
+        values: { ...saved.values, draft: 'off' },
+      })
+    ).status,
+  ).toBe(200);
+  const refused = await send(lead, 'POST', `/tickets/${ticketId}/agentDrafts`);
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.reason).toBe('AGENT_DRAFT_OFF');
+  expect(
+    (await send(lead, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data,
+  ).toMatchObject({ enabled: true, draft: false });
 });
 
 const assistantOf = async (session: Session, ticketId: string) =>

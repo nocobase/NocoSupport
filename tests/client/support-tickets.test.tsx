@@ -4750,6 +4750,49 @@ describe('ticket page', () => {
     }
   });
 
+  it('offers no draft while drafting is turned off in Agent settings', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            draft: false,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: null,
+            suggestions: [],
+          },
+        };
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      await userEvent.click(
+        await within(composer).findByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          api.mock.calls.some(
+            ([call]) => call.path === 'tickets/t-1/agentInsights',
+          ),
+        ).toBe(true),
+      );
+      expect(
+        within(composer).queryByRole('button', {
+          name: enUS.ticketAgent.draft,
+        }),
+      ).toBeNull();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('asks the assistant beside Reply and Note, not in the side panel', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
