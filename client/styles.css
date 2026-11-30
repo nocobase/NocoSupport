@@ -829,3 +829,37 @@ label:has(> .sr-only:focus-visible),
   background-color: color-mix(in oklab, var(--primary) 15%, transparent);
   color: var(--foreground);
 }
+
+/* No zoom on a phone: iOS Safari zooms the page into a text field whose type is
+   under 16px as it takes focus, and leaves it zoomed. Below md every text field,
+   whatever utility sizes it (a primitive's text-sm, a bare input's text-xs, a
+   plugin's own), is at least 16px; one inheriting a larger heading keeps it
+   (1em is its parent's size), and one sized larger by its own class is left
+   alone. Unlayered, so it wins over the utilities. */
+@media (width < 48rem) {
+  :is(
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file'],
+      [type='button'],
+      [type='submit'],
+      [type='reset'],
+      [type='image'],
+      [type='hidden']
+    ),
+    textarea,
+    select,
+    [contenteditable='true'],
+    [contenteditable='']
+  ):not(
+    [class*='text-lg'],
+    [class*='text-xl'],
+    [class*='text-2xl'],
+    [class*='text-3xl']
+  ) {
+    font-size: max(16px, 1em);
+  }
+}
