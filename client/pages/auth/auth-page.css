@@ -1,12 +1,3 @@
-.auth-brand-panel {
-  background: var(--auth-brand-background);
-  background-image: radial-gradient(
-    ellipse at top right,
-    color-mix(in srgb, var(--auth-brand-highlight) 8%, transparent),
-    transparent 65%
-  );
-}
-
 /* Authentication surfaces have their own palette; application pages keep the selected theme. */
 .dark .auth-page {
   --background: #141923;
@@ -18,13 +9,12 @@
   --border: #30394b;
   --input: #3b475c;
   --ring: #8198ed;
-  --auth-brand-background: #192130;
-  --auth-brand-highlight: #a2b3ec;
-  --auth-brand-muted: #aab5c9;
 }
 
 .dark .auth-page > aside {
   border-color: transparent;
+  /* A shade off the form's side, in the same navy, where the layout's muted ground would be a neutral grey. */
+  background-color: #192130;
 }
 
 .dark .auth-page [data-slot='input'],

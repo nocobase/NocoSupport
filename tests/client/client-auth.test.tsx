@@ -104,19 +104,18 @@ describe('application authentication pages', () => {
     );
   });
 
-  it('puts the brand panel beside the form on wide screens', () => {
+  it('puts NocoSupport at work beside the form on wide screens, in place of the NocoBase brand panel', () => {
     renderAt('/', <LoginPage />);
     const panel = screen.getByRole('complementary', {
       name: 'About this application',
     });
     expect(panel).toHaveClass('hidden', 'xl:block');
-    expect(panel).toHaveTextContent('AI-native application platform');
     expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent(
-      /^AI \+ NocoBase\s*Build reliable business systems$/,
+      'Every ticket, caught by people and the agent together',
     );
-    expect(panel).toHaveTextContent('AI-native frontend');
-    expect(panel).toHaveTextContent('NocoBase foundation');
-    expect(panel).toHaveTextContent('Freedom above. Confidence below.');
+    // A ticket's story, starting where the customer asks.
+    expect(panel).toHaveTextContent('Excel export times out');
+    expect(panel).not.toHaveTextContent('AI-native application platform');
   });
 
   it('shows the action error', () => {

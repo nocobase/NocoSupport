@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import locales from '../../client/locales/index.js';
+import enUS from '../../client/locales/en-US.js';
 import ForgotPasswordPage from '../../client/pages/auth/forgot-password.js';
 import LoginPage from '../../client/pages/auth/login.js';
 import RegisterPage from '../../client/pages/auth/register.js';
@@ -101,7 +102,7 @@ describe('authentication translations', () => {
     }
   });
 
-  it('updates the login page, brand panel and visibility control on language change', async () => {
+  it('updates the login page, its activity panel and visibility control on language change', async () => {
     const value = await runtime();
     renderPage(value, <LoginPage />);
     await act(() => value.changeLanguage('zh-CN'));
@@ -109,9 +110,56 @@ describe('authentication translations', () => {
     expect(screen.getByLabelText('用户名或邮箱')).toBeVisible();
     expect(screen.getByRole('button', { name: '显示密码' })).toBeVisible();
     expect(screen.getByRole('link', { name: '注册' })).toBeVisible();
-    expect(screen.getByText('AI 原生应用平台')).toBeVisible();
+    // The right side tells a ticket's way, not the template's NocoBase brand.
+    expect(
+      screen.getByRole('heading', { name: '每张工单，人和 Agent 一起接住' }),
+    ).toBeVisible();
+    expect(screen.queryByText('AI 原生应用平台')).toBeNull();
     await act(() => value.changeLanguage('en-US'));
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  });
+  it('tells a ticket from a question to resolved on the sign-in page, one step at a time, then again', async () => {
+    vi.useFakeTimers();
+    try {
+      const value = await runtime();
+      renderPage(value, <LoginPage />);
+      // One step at a time: each is timed from the render of the one before.
+      const advance = async (steps: number, ms = 2200) => {
+        for (let index = 0; index < steps; index += 1)
+          await act(() => vi.advanceTimersByTimeAsync(ms));
+      };
+      expect(
+        screen.getByText(enUS.loginActivity.steps.asked),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(enUS.loginActivity.steps.triaged),
+      ).not.toBeInTheDocument();
+      // Two steps on, the agent has triaged it: its priority shows.
+      await advance(2);
+      expect(
+        screen.getByText(enUS.loginActivity.steps.triaged),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(enUS.loginActivity.ticket.priority),
+      ).toBeInTheDocument();
+      // At the end it is resolved within its SLA, held, then the story starts again.
+      await advance(5);
+      expect(
+        screen.getByText(enUS.loginActivity.steps.resolved),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(enUS.loginActivity.ticket.slaMet),
+      ).toBeInTheDocument();
+      await advance(1, 5000);
+      expect(
+        screen.queryByText(enUS.loginActivity.steps.resolved),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByText(enUS.loginActivity.steps.asked),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('retranslates an existing password mismatch', async () => {
     const value = await runtime();

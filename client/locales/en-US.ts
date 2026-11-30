@@ -9,6 +9,58 @@ const enUS = {
     simplifiedChinese: 'Chinese (Simplified)',
     traditionalChinese: 'Chinese (Traditional)',
   },
+  // The sign-in page's right side (`pages/auth/activity-panel.tsx`): one ticket from a question to resolved.
+  loginActivity: {
+    heading: 'Every ticket, caught by people and the agent together',
+    description:
+      'Customers write from any channel; the agent acknowledges, triages, investigates and drafts, and your team checks and replies until it is resolved.',
+    phases: {
+      received: 'Received',
+      handling: 'Handling',
+      resolved: 'Resolved',
+    },
+    statuses: {
+      new: 'New',
+      open: 'Open',
+      waitingCustomer: 'Waiting',
+      resolved: 'Resolved',
+    },
+    ticket: {
+      number: '#128',
+      channel: 'Discord',
+      title: 'Excel export times out since last night’s upgrade',
+      customer: 'Huaxin Telecom · Daniel Wu',
+      priority: 'High',
+      slaLeft: 'First reply in 3h',
+      slaMet: 'SLA met',
+    },
+    timeline: 'Activity',
+    participants: {
+      customer: 'Daniel Wu',
+      agent: 'Agent',
+      colleague: 'Mia Li',
+    },
+    steps: {
+      asked:
+        'asked in a Discord channel: Excel export times out since the upgrade',
+      acknowledged: 'replied that it has the request, with its number',
+      triaged: 'set it to high priority and tagged it Export',
+      investigated:
+        'found a similar ticket #97 and an article, and where to look',
+      drafted: 'drafted a reply from what it found',
+      replied: 'changed a line and sent the reply',
+      confirmed: 'replied: the export works now, thanks',
+      resolved: 'resolved it, within its SLA',
+    },
+    capabilities: {
+      channels: 'Every channel',
+      translation: 'Translation',
+      triage: 'Triage',
+      investigation: 'Investigation',
+      draft: 'Draft replies',
+      sla: 'SLA',
+    },
+  },
   landing: {
     noRole: {
       title: 'You have no role yet',

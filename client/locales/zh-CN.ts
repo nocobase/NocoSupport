@@ -8,6 +8,48 @@ const zhCN: AppResource = {
     simplifiedChinese: '简体中文',
     traditionalChinese: '繁體中文',
   },
+  // The sign-in page's right side (`pages/auth/activity-panel.tsx`): one ticket from a question to resolved.
+  loginActivity: {
+    heading: '每张工单，人和 Agent 一起接住',
+    description:
+      '客户从任何渠道来，Agent 先确认、分诊、调查、起草，客服把关后回复，直到解决。',
+    phases: { received: '收到', handling: '处理中', resolved: '已解决' },
+    statuses: {
+      new: '新建',
+      open: '待处理',
+      waitingCustomer: '等待客户',
+      resolved: '已解决',
+    },
+    ticket: {
+      number: '#128',
+      channel: 'Discord',
+      title: '昨晚升级后，导出 Excel 一直超时',
+      customer: '华信通信 · 蔡志强',
+      priority: '高',
+      slaLeft: '首次响应 剩 3 小时',
+      slaMet: 'SLA 达成',
+    },
+    timeline: '处理记录',
+    participants: { customer: '蔡志强', agent: 'Agent', colleague: '李明轩' },
+    steps: {
+      asked: '在 Discord 频道里问：升级后导出 Excel 一直超时',
+      acknowledged: '用中文回复已收到，并告诉他工单编号',
+      triaged: '定为高优先级，打上「导出」标签',
+      investigated: '查到同类工单 #97 和知识库文章，给出排查方向',
+      drafted: '按调查结果起草了回复',
+      replied: '改了一句后发出回复',
+      confirmed: '回复：调整后导出正常了，谢谢',
+      resolved: '标为已解决，SLA 达成',
+    },
+    capabilities: {
+      channels: '多渠道接入',
+      translation: '翻译',
+      triage: '分诊',
+      investigation: '调查',
+      draft: '起草回复',
+      sla: 'SLA',
+    },
+  },
   landing: {
     noRole: {
       title: '你还没有被分配角色',
