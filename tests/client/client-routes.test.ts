@@ -278,7 +278,9 @@ describe('app client routes', () => {
       // The two overviews Connections replaced: each only leads to it.
       { name: 'supportChannelsOverview', authorizedAs: null },
       { name: 'supportIntegrationsOverview', authorizedAs: null },
-      // AI follows Business: the evaluations, in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
+      // The old address of Agent settings, which redirects to it and leaves the check to it.
+      { name: 'supportAgentLegacy', authorizedAs: null },
+      // AI follows Business: the evaluations, last in the category (order 1), in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
       // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
       // skill library's own grant.
       { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
@@ -297,8 +299,6 @@ describe('app client routes', () => {
       { name: 'agentEvalSkill', authorizedAs: 'settings:agents.skills' },
       { name: 'agentEvalDrawer', authorizedAs: null },
       { name: 'agentEval', authorizedAs: null },
-      // The old address of Agent settings, which redirects to it and leaves the check to it.
-      { name: 'supportAgentLegacy', authorizedAs: null },
       // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
       // plugins; Automation, this application's workflow management and reminder rules; and System. Messages holds only the notification
       // plugin's pages. The help center has no settings page: its switch is on the knowledge base.

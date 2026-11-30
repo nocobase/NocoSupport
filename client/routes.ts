@@ -1698,6 +1698,9 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
       title: 'navigation.agentEvals',
       description: 'navigation.descriptions.agentEvals',
       icon: FlaskConical,
+      // After the Agents plugin's Models, Skills and Usage, which carry no order of their own (0): it cannot stand
+      // between Skills and Usage without the plugin ordering its pages.
+      order: 1,
     },
     componentLoader: () => import('./pages/support/agent/evals/index.js'),
     children: [
@@ -1834,7 +1837,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
 ]);
 
 // AI follows the application's Business category (order 50) rather than sitting at its built-in place between
-// Messages and Data: evaluations, skills, models and usage are what support administrators configure next.
+// Messages and Data: models, skills, usage and evaluations are what support administrators configure next.
 const settingsCategoryOrder = defineSettingsCategories('systemSettings', {
   [SYSTEM_SETTINGS_CATEGORIES.ai]: { order: 60 },
 });
