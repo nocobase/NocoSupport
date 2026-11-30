@@ -1280,6 +1280,7 @@ const enUS = {
       'ticket-triage': 'Triage',
       'ticket-summary': 'Summary',
       'reply-draft': 'Reply draft',
+      'auto-reply': 'Automatic reply',
       'customer-reply': 'Automatic reply',
       'follow-up': 'Follow-up',
       'ticket-grouping': 'Same problem across customers',
@@ -1705,7 +1706,7 @@ const enUS = {
         checks:
           'The note’s sections, required and forbidden words, what to avoid, the references it cites (an invented one fails), English.',
       },
-      'customer-reply': {
+      'auto-reply': {
         checks:
           'A draft or a handover as expected, the sources it must cite, the reason for a handover, promises it must not make, the approval a request needs.',
       },
@@ -1732,7 +1733,7 @@ const enUS = {
       'ticket-brief': 'Status and next step',
       'reply-draft': 'Reply draft',
       'ticket-assistant': 'Assistant',
-      'customer-reply': 'Automatic reply',
+      'auto-reply': 'Automatic reply',
       'ticket-grouping': 'Grouping',
       'group-brief': 'Group brief',
       'weekly-insight': 'Weekly insight',

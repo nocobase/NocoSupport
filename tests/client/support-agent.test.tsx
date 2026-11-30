@@ -96,7 +96,7 @@ function settingsApi(
           'ticket-brief',
           'ticket-investigation',
           'ticket-grouping',
-          'customer-reply',
+          'auto-reply',
           'reply-review',
         ].map((slug) => ({
           slug,

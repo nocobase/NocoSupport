@@ -103,7 +103,7 @@ export const RUN_SKILL: Readonly<Record<string, string>> = {
   translate: 'message-translation',
   translateReply: 'reply-translation',
   translateAck: 'message-translation',
-  reply: 'customer-reply',
+  reply: 'auto-reply',
   review: 'reply-review',
   insight: 'weekly-insight',
 };

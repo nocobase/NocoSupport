@@ -82,6 +82,8 @@ const SKILLS = [
   'ticket-triage',
   'ticket-summary',
   'reply-draft',
+  'auto-reply',
+  // The name `auto-reply` had until 2026-11-30: runs of then still say it.
   'customer-reply',
   // Retired into `reply-draft`: runs of then still say it.
   'follow-up',

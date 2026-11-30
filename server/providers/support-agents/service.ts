@@ -1186,7 +1186,7 @@ export class SupportAgentService {
         await readSetting(this.root(), 'agent')
       ).values;
       if (mode === 'off') return null;
-      const skill = await skillOf('customer-reply');
+      const skill = await skillOf('auto-reply');
       const subject = await customerSubject(this.root(), ticketId);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))

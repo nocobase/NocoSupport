@@ -368,7 +368,7 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'ticket-triage',
     'ticket-brief',
     'reply-draft',
-    'customer-reply',
+    'auto-reply',
     'ticket-assistant',
     'customer-voice',
     'ticket-grouping',

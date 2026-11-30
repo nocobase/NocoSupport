@@ -17,7 +17,7 @@ export const CAPABILITY_FACTS = {
   investigation: { skills: ['ticket-investigation'], mode: 'run' },
   // The second writes what a group's tickets share again when one joins or leaves it.
   grouping: { skills: ['ticket-grouping', 'group-brief'], mode: 'call' },
-  customerAgent: { skills: ['customer-reply'], mode: 'run' },
+  customerAgent: { skills: ['auto-reply'], mode: 'run' },
   review: { skills: ['reply-review'], mode: 'call' },
   insights: { skills: ['weekly-insight'], mode: 'call' },
 } as const;

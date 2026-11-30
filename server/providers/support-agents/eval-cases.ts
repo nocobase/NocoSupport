@@ -170,8 +170,8 @@ export const customerReplyEval = defineCaseEval<{
     expect: CustomerReplyExpectation;
   }[];
 }>({
-  file: 'customer-reply.json',
-  skill: 'customer-reply',
+  file: 'auto-reply.json',
+  skill: 'auto-reply',
   async attempt(item, { gateway, model, skill }, { sources }) {
     const first = item.conversation.find(
       (entry): entry is string => typeof entry === 'string',

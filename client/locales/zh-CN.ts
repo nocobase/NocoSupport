@@ -1206,6 +1206,7 @@ const zhCN: AppResource = {
       'ticket-triage': '分诊',
       'ticket-summary': '摘要',
       'reply-draft': '起草回复',
+      'auto-reply': '自动回复',
       'customer-reply': '自动回复',
       'follow-up': '跟进',
       'ticket-grouping': '找同类工单',
@@ -1615,7 +1616,7 @@ const zhCN: AppResource = {
         checks:
           '笔记的各个部分、必须和不能出现的内容、要避免的事、引用的来源（编造的引用算失败）、英文。',
       },
-      'customer-reply': {
+      'auto-reply': {
         checks:
           '按预期起草或转人工、必须引用的来源、转人工的原因、不能做的承诺、请求需要的审批项。',
       },
@@ -1640,7 +1641,7 @@ const zhCN: AppResource = {
       'ticket-brief': '现状和下一步',
       'reply-draft': '回复草稿',
       'ticket-assistant': '助手',
-      'customer-reply': '自动回复',
+      'auto-reply': '自动回复',
       'ticket-grouping': '找同类工单',
       'group-brief': '同类分组概要',
       'weekly-insight': '每周洞察',

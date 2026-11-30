@@ -1,5 +1,5 @@
 ---
-name: customer-reply
+name: auto-reply
 description: Prepare the next reply to a customer as soon as they write, or say why a person should take it, for the colleague who owns the ticket.
 ---
 

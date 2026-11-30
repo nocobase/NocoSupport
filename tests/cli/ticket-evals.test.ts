@@ -26,7 +26,7 @@ import {
   nextStepRequest,
 } from '../../server/providers/support-agents/next-step.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
-import EvalCustomerReply from '../../cli/commands/eval-customer-reply.js';
+import EvalAutoReply from '../../cli/commands/eval-auto-reply.js';
 import EvalGroupBrief from '../../cli/commands/eval-group-brief.js';
 import EvalGrouping from '../../cli/commands/eval-grouping.js';
 import EvalInsight from '../../cli/commands/eval-insight.js';
@@ -248,8 +248,8 @@ test.each([
 test('independent case evaluators reject unsupported filters instead of silently running the whole set', async () => {
   const { Bound, requests } = await fixture({
     ...definitions[0],
-    name: 'customer-reply',
-    command: EvalCustomerReply,
+    name: 'auto-reply',
+    command: EvalAutoReply,
   });
   const result = await runAppCommand(Bound, ['--cases', 'unknown', '--json']);
   expect(result.exitCode).not.toBe(0);
@@ -559,9 +559,9 @@ for (const definition of [...definitions, ...legacyDefinitions]) {
 
 const caseDefinitions: EvalDefinition[] = [
   {
-    name: 'customer-reply',
-    command: EvalCustomerReply,
-    file: 'customer-reply.json',
+    name: 'auto-reply',
+    command: EvalAutoReply,
+    file: 'auto-reply.json',
     setExtra: { sources: [] },
     item: { conversation: ['CSV export fails.'], expect: { kind: 'handoff' } },
     good: '',

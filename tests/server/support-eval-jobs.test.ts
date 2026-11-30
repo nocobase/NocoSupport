@@ -183,7 +183,7 @@ test('the sets, their cases and what is under way are read with Agent settings r
     'reply-draft',
     'message-translation',
     'ticket-assistant',
-    'customer-reply',
+    'auto-reply',
     'weekly-insight',
     'reply-review',
   ]);
@@ -348,7 +348,7 @@ test('a cancelled evaluation stops before its next model call and is not recorde
   const connection = app.container.resolve(databaseManagerToken).connection();
   const release = holdNext();
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['ticket-grouping', 'customer-reply'],
+    sets: ['ticket-grouping', 'auto-reply'],
     model: chosen,
     runs: 3,
   });
@@ -357,7 +357,7 @@ test('a cancelled evaluation stops before its next model call and is not recorde
 
   // The sets run in the order the page lists them: the second is the queued one.
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/customer-reply/cancel')).body,
+    (await send(lead, 'POST', '/supportEvalJobs/auto-reply/cancel')).body,
   ).toEqual({ data: { cancelled: true } });
   expect(
     (await send(lead, 'POST', '/supportEvalJobs/ticket-grouping/cancel'))

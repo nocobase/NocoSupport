@@ -27,7 +27,7 @@ const SKILLS_DIR = join(
 export const SHIPPED_SKILLS = [
   'ticket-triage',
   'reply-draft',
-  'customer-reply',
+  'auto-reply',
   'ticket-grouping',
   'group-brief',
   'reply-review',
@@ -54,11 +54,13 @@ export const RETIRED_SKILLS = ['ticket-summary', 'follow-up'] as const;
  * Skills that changed their name, old to new. `provisionSkills` renames the one in the library where it is, so it keeps
  * its versions, what it is attached to and whatever people changed in it, and runs go on following the same skill.
  * `next-step` became `ticket-brief` when it began to write the ticket's summary too, and `group-description` became
- * `group-brief` when it began to judge the group's name with what its tickets share.
+ * `group-brief` when it began to judge the group's name with what its tickets share. `customer-reply` became
+ * `auto-reply` to be named as its card is, Automatic reply (2026-11-30).
  */
 export const RENAMED_SKILLS: Readonly<Record<string, ShippedSkill>> = {
   'next-step': 'ticket-brief',
   'group-description': 'group-brief',
+  'customer-reply': 'auto-reply',
 };
 
 export type SkillLibrary = Pick<
@@ -126,7 +128,7 @@ export const CUSTOMER_VOICE = 'customer-voice' satisfies ShippedSkill;
  */
 export const CUSTOMER_FACING_SKILLS: ReadonlySet<string> = new Set([
   'reply-draft',
-  'customer-reply',
+  'auto-reply',
 ] satisfies ShippedSkill[]);
 
 /**

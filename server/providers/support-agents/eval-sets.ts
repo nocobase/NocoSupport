@@ -118,7 +118,7 @@ export const ticketBriefSet = ticketSet(nextStepEval);
 export const replyDraftSet = ticketSet(replyDraftEval);
 export const assistantSet = ticketSet(assistantEval);
 export const investigationSet = ticketSet(investigationEval);
-export const customerReplySet = caseSet(customerReplyEval);
+export const autoReplySet = caseSet(customerReplyEval);
 export const groupingSet = caseSet(groupingEval);
 export const groupBriefSet = caseSet(groupBriefEval);
 export const insightSet = caseSet(insightEval);
@@ -135,7 +135,7 @@ export const EVAL_SETS: readonly EvalSetEntry[] = [
   replyDraftSet,
   messageTranslationSet,
   assistantSet,
-  customerReplySet,
+  autoReplySet,
   insightSet,
   replyReviewSet,
 ];
