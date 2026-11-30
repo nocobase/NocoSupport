@@ -449,7 +449,8 @@ function PendingBody({
       <dl
         className={cn(
           GRID,
-          'gap-y-1 text-sm [&>dd]:leading-7 [&>dt]:leading-7',
+          // Short facts: label beside value on a phone too, where the form below stacks its fields.
+          'grid-cols-[6rem_minmax(0,1fr)] gap-y-1 text-sm [&>dd]:leading-7 [&>dt]:leading-7',
         )}
       >
         {/* Where the mail stands, first: the list it is in. */}
@@ -540,6 +541,23 @@ function PendingBody({
             </dd>
           </>
         )}
+        {/* Ignored mail, under why: when, and who set it aside, as the list's columns say on wide screens. */}
+        {ignored && item.ignoredAt ? (
+          <>
+            <dt className='font-medium'>{t('mail.ignoredAt')}</dt>
+            <dd>
+              {new Date(String(item.ignoredAt)).toLocaleString(locale)}
+              {item.ignoredBy?.name ||
+              item.reason === 'MAIL_FILTERED' ||
+              item.reason === 'MAIL_SENDER_IGNORED' ? (
+                <span className='text-muted-foreground'>
+                  {' · '}
+                  {item.ignoredBy?.name || t('mail.autoIgnored')}
+                </span>
+              ) : null}
+            </dd>
+          </>
+        ) : null}
         {item.tickets?.length ? (
           <>
             {/* The tickets its thread names when they disagree, one a line, each with how it is named: the claim form

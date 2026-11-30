@@ -364,10 +364,17 @@ label:has(> .sr-only:focus-visible),
   overflow-wrap: anywhere;
   text-align: center;
 }
-/* Route overlays compose the dialog primitives, so their close button sits where a dialog's does. */
+/* Route overlays compose the dialog primitives, so their close button sits where a dialog's does: centred on the
+   title's first line, which starts at the panel's top padding (6) and is a large line (text-lg at 1.4) tall; the
+   button is 7 tall. A route drawer's Open full page button sits on the same line. */
+:is([data-slot='dialog-content'], [data-slot='route-overlay-content'])
+  > :is([data-slot='dialog-close'], [data-slot='route-overlay-open-page']) {
+  top: calc(
+    var(--spacing) * 6 + (var(--text-lg) * 1.4 - var(--spacing) * 7) / 2
+  );
+}
 :is([data-slot='dialog-content'], [data-slot='route-overlay-content'])
   > [data-slot='dialog-close'] {
-  top: calc(var(--spacing) * 4);
   right: calc(var(--spacing) * 4);
 }
 [data-slot='dialog-header'] {

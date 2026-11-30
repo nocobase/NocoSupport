@@ -588,6 +588,15 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
   );
   expect(ignoredBy[String(person.id)]).toBe(w.admin.user.id);
   expect(ignoredBy[String(filtered.id)]).toBeNull();
+  // Its own page says so too: when, and the person, or nobody for the filter.
+  const detail = (id: unknown) =>
+    send(w.admin, 'GET', `/pendingMail/${String(id)}`);
+  const byPerson = (await detail(person.id)).body.data;
+  expect(byPerson.ignoredAt).toBeTruthy();
+  expect(byPerson.ignoredBy?.id).toBe(w.admin.user.id);
+  const byFilter = (await detail(filtered.id)).body.data;
+  expect(byFilter.ignoredAt).toBeTruthy();
+  expect(byFilter.ignoredBy).toBeNull();
   expect(
     (await list()).body.data.map((m: { id: string }) => m.id),
   ).not.toContain(person.id);

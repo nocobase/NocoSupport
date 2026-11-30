@@ -1157,6 +1157,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               outcome: z.enum(['created', 'added']).nullable(),
               processedAt: z.unknown(),
               processedBy: z.object({ id: Id, name: z.string() }).nullable(),
+              // Ignored mail: when, and who did it by hand (null when a filter or the ignored senders did, or it was
+              // ignored before this was kept).
+              ignoredAt: z.unknown(),
+              ignoredBy: z.object({ id: Id, name: z.string() }).nullable(),
               // The ticket it went into, or replies to but did not go into on its own: closed, or its sender not one
               // of its contacts.
               ticket: z
@@ -1319,6 +1323,15 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   str(row.processedById),
                 ) ?? {
                   id: str(row.processedById),
+                  name: '',
+                })
+              : null,
+            ignoredAt: row.ignoredAt ?? null,
+            ignoredBy: row.ignoredById
+              ? ((await userNames(database, [row.ignoredById])).get(
+                  str(row.ignoredById),
+                ) ?? {
+                  id: str(row.ignoredById),
                   name: '',
                 })
               : null,

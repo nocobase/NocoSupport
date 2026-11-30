@@ -417,9 +417,10 @@ function RouteOverlayFrame({
                 <Button
                   variant='ghost'
                   size='icon-sm'
-                  // On the close button's line (moved to top-4 right-4 in client/styles.css), one button and a gap to its
-                  // left.
-                  className='absolute top-4 right-12'
+                  // On the close button's line (placed in client/styles.css, centred on the title's first line), one
+                  // button and a gap to its left.
+                  data-slot='route-overlay-open-page'
+                  className='absolute right-12'
                   title={t('routeOverlay.openPage', {
                     defaultValue: 'Open full page',
                   })}

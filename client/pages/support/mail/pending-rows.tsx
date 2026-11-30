@@ -157,37 +157,41 @@ export function PendingMailRow({
         className={cn(
           ignored ? IGNORED_REASON_COLUMN : REASON_COLUMN,
           'min-w-0',
-          // A processed mail's ticket takes a line of its own; a reason's tag sits at the sender's right.
-          mail.state === 'processed'
-            ? 'max-md:col-span-3 max-md:row-start-4'
-            : 'max-md:col-span-2 max-md:col-start-2 max-md:row-start-3 max-md:justify-self-end',
+          // On a phone a reason's tag, or a processed mail's ticket number with how it went in, sits at the sender's
+          // right.
+          'max-md:col-span-2 max-md:col-start-2 max-md:row-start-3 max-md:justify-self-end',
         )}
       >
         {/* Processed mail names the ticket it went into instead of why it waited. */}
         {mail.state === 'processed' ? (
-          // On a phone the ticket and how the mail went in share one line.
-          <div className='flex min-w-0 flex-col gap-0.5 max-md:flex-row max-md:items-baseline max-md:gap-2'>
+          // On a phone, on the sender's line: how the mail went in, then the ticket's number alone, in one size.
+          <div className='flex min-w-0 flex-col gap-0.5 max-md:flex-row max-md:items-baseline max-md:gap-1'>
             {mail.ticket ? (
               // Its own way to the ticket, over the row's link to the mail.
               <Link
                 to={`/tickets/everything/${encodeURIComponent(mail.ticket.id)}`}
-                className='relative z-10 block truncate text-sm hover:text-primary'
+                className='relative z-10 block truncate text-sm hover:text-primary max-md:order-2 max-md:text-xs'
                 title={`#${mail.ticket.number} ${mail.ticket.title}`}
+                // Named in full where a phone shows its number alone.
+                aria-label={`#${mail.ticket.number} ${mail.ticket.title}`}
               >
                 <span className='text-muted-foreground tabular-nums'>
                   #{mail.ticket.number}
-                </span>{' '}
+                </span>
                 {/* Weighted as the mail's subject is in the first column. */}
-                <span className='font-medium'>{mail.ticket.title}</span>
+                <span className='font-medium max-md:hidden'>
+                  {' '}
+                  {mail.ticket.title}
+                </span>
               </Link>
             ) : (
-              <span className='text-sm text-muted-foreground'>
+              <span className='text-sm text-muted-foreground max-md:order-2 max-md:text-xs'>
                 {t('mail.ticketGone')}
               </span>
             )}
             {/* How it went in: on its own, as a new ticket or into one, or by someone's hand. */}
             {mail.outcome ? (
-              <span className='truncate text-xs text-muted-foreground max-md:shrink-0'>
+              <span className='truncate text-xs text-muted-foreground max-md:order-1 max-md:shrink-0'>
                 {mail.processedBy
                   ? t('mail.claimedBy', {
                       name: mail.processedBy.name || t('mail.someone'),
@@ -225,7 +229,8 @@ export function PendingMailRow({
           className={cn(
             IGNORED_AT_COLUMN,
             'flex min-w-0 flex-col justify-center text-xs whitespace-nowrap text-muted-foreground',
-            'max-md:col-span-3 max-md:row-start-4 max-md:flex-row max-md:justify-start max-md:gap-1.5',
+            // Not on a phone: the row keeps to three lines there, and the reason's tag says why it was set aside.
+            'max-md:hidden',
           )}
         >
           {mail.ignoredAt ? (

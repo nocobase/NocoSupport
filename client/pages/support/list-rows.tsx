@@ -26,7 +26,9 @@ export function RowTitles({
       // Ruled above and below: the titles parted from the page's heading as from the rows. Under a list's New row
       // (`QuickCreateRow`), which takes their place at the top with its rules, they follow it with no rule of their own
       // above; stuck to the top while scrolling, they carry one again.
-      className='sticky top-0 z-[5] hidden items-center gap-5 border-y px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background md:-mx-8 md:-mt-4 md:flex md:px-8 md:[[data-slot=quick-create]+&]:mt-0 [[data-slot=quick-create]+&:not([data-stuck])]:border-t-transparent'
+      // On a phone, where a row lays its parts out on lines of its own, the titles are not shown: only their rule above
+      // the first row stays, edge to edge as the rows' own.
+      className='sticky top-0 z-[5] -mx-4 flex items-center gap-5 border-y px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background max-md:h-0 max-md:border-b-0 max-md:py-0 max-md:[&>*]:hidden sm:-mx-6 sm:px-6 md:-mx-8 md:-mt-4 md:px-8 md:[[data-slot=quick-create]+&]:mt-0 [[data-slot=quick-create]+&:not([data-stuck])]:border-t-transparent'
     >
       {children}
     </div>
