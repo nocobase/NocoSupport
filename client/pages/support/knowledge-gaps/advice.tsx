@@ -1,13 +1,17 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CopyIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react';
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  RefreshCwIcon,
+  RotateCcw,
+  SparklesIcon,
+} from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
   useCallback,
-  useEffect,
-  useRef,
   useState,
 } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
@@ -50,7 +54,6 @@ export default function KnowledgeGapDrawer(): ReactElement {
   const [advising, setAdvising] = useState(false);
   // Why the last request for advice failed: the agents off, no model, or the model's answer.
   const [refusal, setRefusal] = useState<string | null>(null);
-  const askedRef = useRef(false);
 
   const advise = useCallback(async () => {
     setAdvising(true);
@@ -77,29 +80,13 @@ export default function KnowledgeGapDrawer(): ReactElement {
     }
   }, [api, gapId, parent]);
 
-  // Opened on a gap nobody has asked about: the advice is asked for once, by someone who may act on it.
-  useEffect(() => {
-    if (
-      !gap ||
-      gap.advice ||
-      gap.status !== 'open' ||
-      !edit.can ||
-      askedRef.current
-    )
-      return;
-    // After this render, as a request answered later would be; marked asked only once it goes, so an effect undone
-    // before then (as React's development checks do) asks on its next run.
-    const timer = setTimeout(() => {
-      askedRef.current = true;
-      void advise();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [advise, edit.can, gap]);
-
-  const resolve = async (): Promise<void> => {
+  // Resolved, or put back among the open ones once resolved.
+  const resolve = async (
+    action: 'resolve' | 'reopen' = 'resolve',
+  ): Promise<void> => {
     try {
       await api.request({
-        path: `supportKnowledgeGaps/${encodeURIComponent(gapId)}/resolve`,
+        path: `supportKnowledgeGaps/${encodeURIComponent(gapId)}/${action}`,
         method: 'POST',
       });
       parent?.reload?.();
@@ -135,6 +122,11 @@ export default function KnowledgeGapDrawer(): ReactElement {
               </Button>
             ) : null}
           </div>
+        ) : edit.can && gap?.status === 'resolved' ? (
+          <Button variant='outline' onClick={() => void resolve('reopen')}>
+            <RotateCcw />
+            {t('knowledgeGaps.reopen')}
+          </Button>
         ) : undefined
       }
     >
@@ -162,44 +154,70 @@ export default function KnowledgeGapDrawer(): ReactElement {
               {format.dateTime(gap.createdAt)}
             </p>
           </div>
-          {advising && !gap.advice ? (
-            <div className='flex items-center gap-2 text-muted-foreground'>
-              <Spinner />
-              {t('knowledgeGaps.advising')}
-            </div>
-          ) : null}
-          {refusal ? (
-            <div className='flex flex-wrap items-center gap-2 text-destructive'>
-              {t(`knowledgeGaps.refusals.${refusal}`)}
-              {refusal === 'failed' ? (
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => void advise()}
-                >
-                  {t('knowledgeGaps.retry')}
+          {/* The advice under a heading of its own, apart from the question and its ticket above. */}
+          <section
+            aria-labelledby='gap-advice-heading'
+            className='flex flex-col gap-3'
+          >
+            <h3 id='gap-advice-heading' className='text-sm font-medium'>
+              {t('knowledgeGaps.advice')}
+            </h3>
+            {advising && !gap.advice ? (
+              <div className='flex items-center gap-2 text-muted-foreground'>
+                <Spinner />
+                {t('knowledgeGaps.advising')}
+              </div>
+            ) : null}
+            {refusal ? (
+              <div className='flex flex-wrap items-center gap-2 text-destructive'>
+                {t(`knowledgeGaps.refusals.${refusal}`)}
+                {refusal === 'failed' ? (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() => void advise()}
+                  >
+                    {t('knowledgeGaps.retry')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {/* Resolved since the list was read: no advice is asked for, and the drawer says why rather than nothing. */}
+            {!gap.advice && !advising && !refusal && gap.status !== 'open' ? (
+              <p className='text-muted-foreground'>
+                {t('knowledgeGaps.refusals.KNOWLEDGE_GAP_RESOLVED')}
+              </p>
+            ) : null}
+            {/* Asked for on the button, by whoever may act on it: opening the gap asks the model for nothing (decided
+                2026-11-30), since a gap is often looked at only to be resolved. */}
+            {!gap.advice &&
+            !advising &&
+            !refusal &&
+            gap.status === 'open' &&
+            edit.can ? (
+              <div className='flex flex-col items-start gap-2'>
+                <p className='text-muted-foreground'>
+                  {t('knowledgeGaps.noAdviceYet')}
+                </p>
+                <Button variant='outline' onClick={() => void advise()}>
+                  <SparklesIcon className='text-primary' />
+                  {t('knowledgeGaps.advise')}
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
-          {/* Resolved since the list was read: no advice is asked for, and the drawer says why rather than nothing. */}
-          {!gap.advice && !advising && !refusal && gap.status !== 'open' ? (
-            <p className='text-muted-foreground'>
-              {t('knowledgeGaps.refusals.KNOWLEDGE_GAP_RESOLVED')}
-            </p>
-          ) : null}
-          {!gap.advice &&
-          !advising &&
-          !refusal &&
-          gap.status === 'open' &&
-          !edit.can ? (
-            <p className='text-muted-foreground'>
-              {t('knowledgeGaps.noAdvice')}
-            </p>
-          ) : null}
-          {gap.advice ? (
-            <AdviceView advice={gap.advice} advisedAt={gap.advisedAt} />
-          ) : null}
+              </div>
+            ) : null}
+            {!gap.advice &&
+            !advising &&
+            !refusal &&
+            gap.status === 'open' &&
+            !edit.can ? (
+              <p className='text-muted-foreground'>
+                {t('knowledgeGaps.noAdvice')}
+              </p>
+            ) : null}
+            {gap.advice ? (
+              <AdviceView advice={gap.advice} advisedAt={gap.advisedAt} />
+            ) : null}
+          </section>
         </div>
       )}
     </RouteDrawer>

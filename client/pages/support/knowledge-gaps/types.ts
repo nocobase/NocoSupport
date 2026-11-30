@@ -34,6 +34,9 @@ export interface KnowledgeGap {
   readonly createdAt: string;
   readonly advice: GapAdvice | null;
   readonly advisedAt: string | null;
+  /** When it was resolved, and by whom. Absent from an older server. */
+  readonly resolvedAt?: string | null;
+  readonly resolvedBy?: { readonly id: string; readonly name: string } | null;
 }
 
 /** Where an article of the knowledge base opens, in its space: the address the draft's citations use. */

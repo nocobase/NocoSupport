@@ -108,9 +108,13 @@ it('says in the list where each gap belongs, once asked, and opens the gap from 
   );
 });
 
-it('asks for advice when a gap without any opens for someone who may edit the knowledge base, and not for a reader', async () => {
+it('asks for advice on a gap without any only when someone who may edit the knowledge base asks, never on opening it', async () => {
   const api = page(manager, '/knowledge-gaps/g-1', false);
   const drawer = await screen.findByRole('dialog');
+  const ask = await within(drawer).findByRole('button', { name: copy.advise });
+  // Opening asked the model for nothing.
+  expect(advised(api)).toHaveLength(0);
+  await userEvent.click(ask);
   await waitFor(() => expect(advised(api)).toHaveLength(1));
   expect(
     await within(drawer).findByText('What to check first'),
@@ -119,6 +123,7 @@ it('asks for advice when a gap without any opens for someone who may edit the kn
 
   const read = page(reader, '/knowledge-gaps/g-1', false);
   expect(await screen.findByText(copy.noAdvice)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: copy.advise })).toBeNull();
   expect(advised(read)).toHaveLength(0);
 });
 
@@ -147,4 +152,81 @@ it('says when an internal article already answers it, to be written up for custo
   expect(
     screen.getByText(copy.openInternalArticle).closest('a'),
   ).toHaveAttribute('href', '/knowledge?space=internal&doc=d-9');
+});
+
+it('lists the resolved gaps on a tab of their own, saying who resolved each and when, with nothing to resolve', async () => {
+  const api = vi.fn((call: ApiCall) => {
+    if (call.method === 'GET' && call.path === 'supportKnowledgeGaps')
+      return {
+        data: [
+          {
+            ...gap(false),
+            status: 'resolved',
+            resolvedAt: '2026-11-28T02:00:00.000Z',
+            resolvedBy: { id: 'u-1', name: 'Wang Siqi' },
+          },
+        ],
+        meta: { total: 1, counts: { open: 4, resolved: 1 } },
+      };
+    if (
+      call.method === 'POST' &&
+      call.path === 'supportKnowledgeGaps/g-1/reopen'
+    )
+      return { data: { reopened: true } };
+    throw new Error(`Unexpected ${call.method} ${call.path}`);
+  });
+  renderSupport(
+    <Routes>
+      <Route path='/knowledge-gaps' element={<KnowledgeGapsPage />} />
+    </Routes>,
+    { route: '/knowledge-gaps?status=resolved', grants: manager, api },
+  );
+  expect(
+    await screen.findByRole('link', {
+      name: 'What to do when an import stops at 60%',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    api.mock.calls.some(
+      ([call]) =>
+        call.path === 'supportKnowledgeGaps' &&
+        (call.query as Record<string, unknown> | undefined)?.status ===
+          'resolved',
+    ),
+  ).toBe(true);
+  // The two tabs, each counted, this one current.
+  const resolvedTab = screen.getByRole('link', {
+    name: new RegExp(`^${copy.tabs.resolved}\\s*1$`, 'u'),
+  });
+  expect(resolvedTab).toHaveAttribute('aria-current', 'page');
+  expect(
+    screen.getByRole('link', {
+      name: new RegExp(`^${copy.tabs.open}\\s*4$`, 'u'),
+    }),
+  ).toHaveAttribute('href', '/knowledge-gaps');
+  expect(screen.getByText(/^Wang Siqi · /u)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: copy.resolve })).toBeNull();
+  // It can be put back among the open ones.
+  await userEvent.click(screen.getByRole('button', { name: copy.reopen }));
+  await waitFor(() =>
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.method === 'POST' &&
+          call.path === 'supportKnowledgeGaps/g-1/reopen',
+      ),
+    ).toBe(true),
+  );
+});
+
+it('gets a gap advice from its row for someone who may edit the knowledge base, and says only that there is none to a reader', async () => {
+  const api = page(manager, '/knowledge-gaps', false);
+  await userEvent.click(
+    await screen.findByRole('button', { name: copy.advise }),
+  );
+  await waitFor(() => expect(advised(api)).toHaveLength(1));
+  cleanup();
+  page(reader, '/knowledge-gaps', false);
+  expect(await screen.findByText(copy.noAdviceYet)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: copy.advise })).toBeNull();
 });

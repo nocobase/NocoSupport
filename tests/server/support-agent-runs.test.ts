@@ -1707,6 +1707,40 @@ test('what the knowledge base cannot answer becomes a gap for a person to fill',
     `/supportKnowledgeGaps/${row.id}/resolve`,
   );
   expect(resolved.body.data).toEqual({ resolved: true });
+  // Out of the open ones, into the resolved, saying who resolved it and when; each tab counted.
+  const open = await send(agent, 'GET', '/supportKnowledgeGaps?pageSize=50');
+  expect(open.body.data.some((item: Body) => item.id === row.id)).toBe(false);
+  const done = await send(
+    agent,
+    'GET',
+    '/supportKnowledgeGaps?status=resolved&pageSize=50',
+  );
+  expect(done.body.data.find((item: Body) => item.id === row.id)).toMatchObject(
+    {
+      status: 'resolved',
+      resolvedBy: { id: lead.user.id },
+      resolvedAt: expect.any(String),
+    },
+  );
+  expect(done.body.meta.counts).toEqual({
+    open: open.body.meta.total,
+    resolved: done.body.meta.total,
+  });
+  // Put back among the open ones, by who may edit the knowledge base, saying no more who resolved it; only once.
+  const reopen = `/supportKnowledgeGaps/${row.id}/reopen`;
+  expect((await send(agent, 'POST', reopen)).status).toBe(403);
+  expect((await send(lead, 'POST', reopen)).body.data).toEqual({
+    reopened: true,
+  });
+  expect((await send(lead, 'POST', reopen)).body.data).toEqual({
+    reopened: false,
+  });
+  const again = await send(agent, 'GET', `/supportKnowledgeGaps/${row.id}`);
+  expect(again.body.data).toMatchObject({
+    status: 'open',
+    resolvedAt: null,
+    resolvedBy: null,
+  });
 });
 
 test('the same question met again on a ticket stays one gap, brought up to the run that met it last', async ({

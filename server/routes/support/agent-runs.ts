@@ -4314,12 +4314,15 @@ export function agentRunRoutes(
       createdAt: z.iso.datetime(),
       advice: GapAdviceSchema.nullable(),
       advisedAt: z.iso.datetime().nullable(),
+      resolvedAt: z.iso.datetime().nullable(),
+      resolvedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
     })
     .meta({ ref: 'SupportKnowledgeGap' });
   // A gap as the list and its drawer show it, with the advice kept on it when someone has asked for one.
   const gapOf = (
     row: Record<string, unknown>,
     ticket: Record<string, unknown> | undefined,
+    people?: ReadonlyMap<string, { id: string; name: string }>,
   ) => ({
     id: str(row.id),
     question: str(row.question),
@@ -4334,6 +4337,10 @@ export function agentRunRoutes(
     createdAt: toDate(row.createdAt)!.toISOString(),
     advice: parseJson<GapAdvice>(row.advice) ?? null,
     advisedAt: toDate(row.advisedAt)?.toISOString() ?? null,
+    resolvedAt: toDate(row.resolvedAt)?.toISOString() ?? null,
+    resolvedBy: row.resolvedById
+      ? (people?.get(str(row.resolvedById)) ?? null)
+      : null,
   });
   const knowledgeCan =
     (level: 'read' | 'edit'): MiddlewareHandler<SupportEnv> =>
@@ -4355,33 +4362,66 @@ export function agentRunRoutes(
       summary: 'List what the knowledge base could not answer',
       operationId: 'listSupportKnowledgeGaps',
       description:
-        'Open ones, newest first. Requires `kb.knowledge` `read.all`.',
+        'The open ones newest first, or with `status=resolved` the resolved ones, latest resolved first, each saying who resolved it and when. `meta.counts` gives how many there are of each. Requires `kb.knowledge` `read.all`.',
       responses: {
-        '200': listResponse(KnowledgeGap),
+        '200': listResponse(
+          KnowledgeGap,
+          z.object({
+            total: z.number().int(),
+            page: z.number().int(),
+            pageSize: z.number().int(),
+            counts: z.object({
+              open: z.number().int(),
+              resolved: z.number().int(),
+            }),
+          }),
+        ),
         ...apiErrorResponses,
       },
     }),
-    apiValidator('query', z.object({ page: Page, pageSize: PageSize })),
+    apiValidator(
+      'query',
+      z.object({
+        page: Page,
+        pageSize: PageSize,
+        status: z.enum(['open', 'resolved']).default('open'),
+      }),
+    ),
     async (c) => {
-      const { page, pageSize } = c.req.valid('query');
+      const { page, pageSize, status } = c.req.valid('query');
       const repository = root().repository('supportKnowledgeGaps');
-      const filter = { status: 'open' };
-      const total = await repository.count({ filter });
+      const filter = { status };
+      const [total, open, resolved] = await Promise.all([
+        repository.count({ filter }),
+        repository.count({ filter: { status: 'open' } }),
+        repository.count({ filter: { status: 'resolved' } }),
+      ]);
       const rows = await repository.findMany({
         filter,
-        sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+        sort: (s) =>
+          status === 'resolved'
+            ? [s.field('resolvedAt').desc(), s.field('id').desc()]
+            : [s.field('createdAt').desc(), s.field('id').desc()],
         limit: pageSize,
         offset: (page - 1) * pageSize,
       });
-      const tickets = await byIds(
-        root(),
-        'tickets',
-        ['id', 'number', 'title'],
-        rows.map((row) => str(row.ticketId)),
-      );
+      const [tickets, people] = await Promise.all([
+        byIds(
+          root(),
+          'tickets',
+          ['id', 'number', 'title'],
+          rows.map((row) => str(row.ticketId)),
+        ),
+        userNames(
+          root(),
+          rows.map((row) => str(row.resolvedById)).filter(Boolean),
+        ),
+      ]);
       return c.json({
-        data: rows.map((row) => gapOf(row, tickets.get(str(row.ticketId)))),
-        meta: { total, page, pageSize },
+        data: rows.map((row) =>
+          gapOf(row, tickets.get(str(row.ticketId)), people),
+        ),
+        meta: { total, page, pageSize, counts: { open, resolved } },
       });
     },
   );
@@ -4511,6 +4551,34 @@ export function agentRunRoutes(
         .where('status', '=', 'open')
         .execute();
       return c.json({ data: { resolved: updatedCount === 1 } });
+    },
+  );
+
+  routes.post(
+    '/supportKnowledgeGaps/:gapId/reopen',
+    authenticate,
+    authorization,
+    knowledgeCan('edit'),
+    describeRoute({
+      tags,
+      summary: 'Put a resolved knowledge gap back among the open ones',
+      operationId: 'reopenSupportKnowledgeGap',
+      description:
+        'For a gap marked filled by mistake, or whose answer turned out not to be enough. It is open again with its advice, and no longer says who resolved it. Answers whether it was resolved and now is not. Requires `kb.knowledge` `edit.all`.',
+      responses: {
+        '200': dataResponse(z.object({ reopened: z.boolean() })),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', z.object({ gapId: Id })),
+    async (c) => {
+      const { updatedCount } = await root()
+        .query.updateTable('supportKnowledgeGaps')
+        .set({ status: 'open', resolvedById: null, resolvedAt: null })
+        .where('id', '=', c.req.valid('param').gapId)
+        .where('status', '=', 'resolved')
+        .execute();
+      return c.json({ data: { reopened: updatedCount === 1 } });
     },
   );
 
