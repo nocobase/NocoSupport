@@ -61,14 +61,6 @@ const enUS = {
       title: '{{label}}: {{timer}} is overdue',
       body: '{{title}}',
     },
-    taskDueSoon: {
-      title: 'A task is due within 24 hours',
-      body: '{{title}}',
-    },
-    serviceExpiring: {
-      title: '{{company}}: {{service}} ends on {{endDate}}',
-      body: 'The service ends within 30 days.',
-    },
     approvalRequested: {
       title: '{{actor}} asks you to decide {{label}}',
       body: '{{item}}',

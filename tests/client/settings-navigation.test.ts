@@ -314,14 +314,9 @@ it('lists the application settings in categories, Business first and AI after it
         ['permissionManagement', '/settings/roles'],
       ],
     ],
-    // The reminder rules follow the workflows; Messages holds only the notification plugin's pages.
-    [
-      'systemSettings.automation',
-      [
-        ['workflows', '/settings/workflows'],
-        ['notificationReminders', '/settings/reminders'],
-      ],
-    ],
+    // Workflow management alone (the reminder rules went on 2026-11-30); Messages holds only the notification plugin's
+    // pages.
+    ['systemSettings.automation', [['workflows', '/settings/workflows']]],
   ];
   const own = [['demoData', '/settings/demo-data']];
   expect(catalog(routes)).toEqual([
@@ -340,13 +335,7 @@ it('lists the application settings in categories, Business first and AI after it
 it('keeps the application settings URLs and grants in their categories', () => {
   const routes = applicationRoutes();
   expect(
-    [
-      'serviceCatalog',
-      'ticketTags',
-      'workflows',
-      'demoData',
-      'notificationReminders',
-    ].map((name) => {
+    ['serviceCatalog', 'ticketTags', 'workflows', 'demoData'].map((name) => {
       const route = find(routes, name);
       return [name, route.path, route.authz];
     }),
@@ -380,25 +369,13 @@ it('keeps the application settings URLs and grants in their categories', () => {
         action: 'read',
       },
     ],
-    [
-      'notificationReminders',
-      '/settings/reminders',
-      {
-        resource: { type: 'settings', id: 'support.workflows' },
-        action: 'read',
-      },
-    ],
   ]);
   expect(find(routes, 'serviceCatalog').id).toBe(`${app}:serviceCatalog`);
-  // Denying the workflow and reminder rule pages takes Automation out of the catalog.
+  // Denying the workflow page takes Automation out of the catalog.
   expect(
     catalog(
       routes,
-      new Set(
-        ['workflows', 'notificationReminders'].map((name) =>
-          routeKey(find(routes, name)),
-        ),
-      ),
+      new Set(['workflows'].map((name) => routeKey(find(routes, name)))),
     ).map(([name]) => name),
   ).not.toContain('systemSettings.automation');
 });

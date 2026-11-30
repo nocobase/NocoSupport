@@ -15,13 +15,12 @@ import { NOTIFICATION_TYPES, type NotificationType } from './inbox.js';
 export const KIND_TEXT_NAMESPACE = 'nocosupport';
 
 export type KindCategory =
-  'tickets' | 'tasks' | 'approvals' | 'customers' | 'agents' | 'sources';
+  'tickets' | 'tasks' | 'approvals' | 'agents' | 'sources';
 
 export const KIND_CATEGORIES: Readonly<Record<KindCategory, string>> = {
   tickets: 'Tickets',
   tasks: 'Tasks',
   approvals: 'Approvals',
-  customers: 'Customers and services',
   agents: 'Agents',
   sources: 'Channels and documents',
 };
@@ -91,12 +90,6 @@ export const KIND_TEXT: Readonly<Record<NotificationType, KindText>> = {
     trigger: 'When someone @-mentions you in a task comment',
     recipients: 'The colleague mentioned',
   },
-  taskDueSoon: {
-    category: 'tasks',
-    name: 'Task due soon',
-    trigger: 'When a task you own is due within 24 hours',
-    recipients: 'The task’s owner',
-  },
   taskSyncFailed: {
     category: 'tasks',
     name: 'Task lost its issue',
@@ -121,12 +114,6 @@ export const KIND_TEXT: Readonly<Record<NotificationType, KindText>> = {
     name: 'Comment on an approval',
     trigger: 'When someone comments on an approval you submitted or decide',
     recipients: 'The approval’s applicant and approvers, except who commented',
-  },
-  serviceExpiring: {
-    category: 'customers',
-    name: 'Service ending soon',
-    trigger: 'When a service of a company you own ends within 30 days',
-    recipients: 'The company’s owner',
   },
   agentRunFailed: {
     category: 'agents',

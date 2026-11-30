@@ -16,8 +16,10 @@ export const NOTICE_TYPES = [
   'ticketCustomerSilent',
   'ticketSlaWarning',
   'ticketSlaBreached',
+  // No longer sent (2026-11-30), with the Reminder rules page: kept so that one already received still reads.
   'taskDueSoon',
   'ticketTaskCompleted',
+  // No longer sent (2026-11-30), as `taskDueSoon`.
   'serviceExpiring',
   'approvalRequested',
   'approvalDecided',

@@ -314,11 +314,6 @@ describe('app client routes', () => {
         'workflowDefinition',
         'workflowExecution',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // Reminder rules, edited on the page itself: the workflow settings item, as the server checks.
-      {
-        name: 'notificationReminders',
-        authorizedAs: 'settings:support.workflows',
-      },
       // Settings → Demo data: import and remove the demo dataset.
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The template's Database Explorer, last in the System category.
@@ -340,7 +335,6 @@ describe('app client routes', () => {
         '/settings/tags',
         '/settings/assignment-rules',
         '/settings/workflows',
-        '/settings/reminders',
         '/settings/database-explorer',
       ]),
     );
@@ -366,7 +360,7 @@ describe('app client routes', () => {
       });
   });
 
-  it('keeps 收件箱 out of the sidebar, and the reminder rules a page of Automation', () => {
+  it('keeps 收件箱 out of the sidebar, and has no reminder rules page', () => {
     // The inbox opens from the header's button beside the account menu, which carries its unread count. Notifications
     // in System settings and in Personal settings are the notification plugin's pages; the application keeps only
     // its reminder rules, at their former address, behind the workflow settings item.
@@ -379,17 +373,10 @@ describe('app client routes', () => {
     expect(
       settings.routes.find((route) => route.name === 'supportNotifications'),
     ).toBeUndefined();
+    // Reminder rules went with the two reminders it set (2026-11-30).
     expect(
       settings.routes.find((route) => route.name === 'notificationReminders'),
-    ).toMatchObject({
-      parent: 'automation',
-      path: '/reminders',
-      navigation: { title: 'navigation.notificationReminders' },
-      authz: {
-        resource: { type: 'settings', id: 'support.workflows' },
-        action: 'read',
-      },
-    });
+    ).toBeUndefined();
   });
 });
 

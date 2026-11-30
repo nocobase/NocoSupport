@@ -10,7 +10,6 @@ import AssignmentRulesPage from '../../client/pages/support/assignment-rules/ind
 import type { AssignmentRule } from '../../client/pages/support/assignment-rules/types.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
 import { ParameterGroupDialog } from '../../client/pages/support/workflows/parameter-dialog.js';
-import { RemindersSection } from '../../client/pages/support/reminders/card.js';
 import {
   apiError,
   renderSupport,
@@ -18,25 +17,15 @@ import {
 } from '../helpers/support-client.js';
 
 // The preset workflows (preset workflows design) against the server contract (server/routes/support/presets.ts):
-// the Presets overview and its switches, a parameter group's Card, the reminder rules, the assignment rules list and editor,
+// the Presets overview and its switches, a parameter group's Card, the assignment rules list and editor,
 // and the new timeline sentences.
 
-const reminders = {
-  serviceExpiringDays: 30,
-  taskDueSoonHours: 24,
-};
 const waitingValues = {
   waitingCustomerEnabled: true,
   remindAfterDays: 3,
   closeAfterDays: 7,
 };
 function presets(update = true) {
-  const reminderSource = {
-    kind: 'setting',
-    key: 'reminders',
-    version: 2,
-    values: reminders,
-  };
   return [
     {
       key: 'autoAssignment',
@@ -76,20 +65,6 @@ function presets(update = true) {
       },
       can: { update },
     },
-    {
-      key: 'serviceExpiring',
-      enabled: null,
-      summary: { serviceExpiringDays: 30 },
-      source: reminderSource,
-      can: { update },
-    },
-    {
-      key: 'taskDueSoon',
-      enabled: null,
-      summary: { taskDueSoonHours: 24 },
-      source: reminderSource,
-      can: { update },
-    },
   ];
 }
 
@@ -126,16 +101,6 @@ const api = vi.fn((call: ApiCall): unknown => {
   const { method, path } = call;
   if (method === 'GET' && path === 'workflows/presets') return presetsAnswer();
   if (method === 'PUT') return putAnswer(call);
-  if (method === 'GET' && path === 'supportSettings/reminders')
-    return {
-      data: {
-        key: 'reminders',
-        values: reminders,
-        version: 2,
-        updatedAt: null,
-        updatedBy: null,
-      },
-    };
   if (method === 'GET' && path === 'supportSettings/assignment')
     return {
       data: {
@@ -188,7 +153,6 @@ const workflows: Grants = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/reminders' element={<RemindersSection />} />
       <Route
         path='/settings/assignment-rules'
         element={<AssignmentRulesPage />}
@@ -265,115 +229,6 @@ beforeEach(() => {
     ],
   });
   ruleWrite = () => apiError(500);
-});
-
-describe('提醒规则', () => {
-  it('holds both rules in fields on the page itself, with no switch, no way elsewhere to edit, and Save waiting for a change', async () => {
-    await render('/settings/reminders');
-    // The page's header names the rules (`page.tsx`); the card holds the form alone.
-    expect(await screen.findByLabelText('Service ending reminder')).toHaveValue(
-      '30',
-    );
-    expect(screen.getByLabelText('Task due reminders')).toHaveValue('24');
-    // Whether a person receives a reminder is their own choice (My notifications): the team has no switch for one,
-    // and the SLA reminders, which follow each service's targets, have nothing to set.
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByLabelText(/SLA/u)).toBeNull();
-    expect(screen.queryByText('Edit')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    // Only the reminders: every other preset is set where it acts.
-    for (const name of [
-      'Auto-assignment',
-      'Waiting for the customer',
-      'Reopening window',
-    ])
-      expect(screen.queryByRole('heading', { name })).toBeNull();
-  });
-
-  it('checks the hours as it does the days, then saves the complete record with its version and stays on the page', async () => {
-    const user = userEvent.setup();
-    const view = await render('/settings/reminders');
-    const hours = await screen.findByLabelText('Task due reminders');
-    await user.clear(hours);
-    await user.type(hours, '200');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(
-      await screen.findByText('Enter a whole number from 1 to 168'),
-    ).toBeVisible();
-    const days = screen.getByLabelText('Service ending reminder');
-    await user.clear(days);
-    await user.type(days, '200');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(
-      await screen.findByText('Enter a whole number from 1 to 180'),
-    ).toBeVisible();
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ method: 'PUT' }),
-    );
-    await user.clear(days);
-    await user.type(days, '45');
-    await user.clear(hours);
-    await user.type(hours, '12');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          method: 'PUT',
-          path: 'supportSettings/reminders',
-          json: {
-            version: 2,
-            values: { serviceExpiringDays: 45, taskDueSoonHours: 12 },
-          },
-        }),
-      ),
-    );
-    await waitFor(() =>
-      expect(view.toasts()).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ title: 'Saved the reminder settings' }),
-        ]),
-      ),
-    );
-    // Saved where it was edited: the page stays, with what was saved and nothing left to save.
-    expect(location()).toBe('/settings/reminders');
-    expect(days).toHaveValue('45');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      ),
-    );
-  });
-
-  it('takes unsaved input back with Cancel', async () => {
-    const user = userEvent.setup();
-    await render('/settings/reminders');
-    const days = await screen.findByLabelText('Service ending reminder');
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    await user.clear(days);
-    await user.type(days, '45');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(days).toHaveValue('30');
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ method: 'PUT' }),
-    );
-  });
-
-  it('shows a reader the values and no way to change them', async () => {
-    await render('/settings/reminders', {
-      'settings:support.workflows': ['read'],
-    });
-    expect(
-      await screen.findByLabelText('Service ending reminder'),
-    ).toBeDisabled();
-    expect(screen.getByLabelText('Task due reminders')).toBeDisabled();
-    expect(screen.getByText(enUS.workflowPresets.readOnly)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-  });
 });
 
 describe('parameter group Card', () => {

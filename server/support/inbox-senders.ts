@@ -29,8 +29,6 @@ import {
   WAITING_CUSTOMER_SUBSTATUS,
 } from '../lifecycles/tickets.js';
 import { ticketParametersOf } from './presets.js';
-import { readSetting } from './settings.js';
-import { addDays, localDate, serviceTermStatus } from './values.js';
 
 type Change = {
   readonly field: string;
@@ -44,11 +42,6 @@ const str = (value: unknown): string =>
     : typeof value === 'number' || typeof value === 'boolean'
       ? String(value)
       : '';
-/** A `date` column as `YYYY-MM-DD`, whichever way the dialect hands it back. */
-const dayOf = (value: unknown): string =>
-  value instanceof Date
-    ? value.toISOString().slice(0, 10)
-    : str(value).slice(0, 10);
 const person = (named: { id: string; name: string } | null): NoticeJson =>
   named ? { id: named.id, name: named.name } : null;
 
@@ -554,8 +547,6 @@ const DAY_MS = 24 * HOUR_MS;
 export interface SweepResult {
   readonly slaWarnings: number;
   readonly slaBreaches: number;
-  readonly tasksDueSoon: number;
-  readonly servicesExpiring: number;
   readonly customerSilent: number;
   /** Reminders sent earlier that no longer hold, now shown settled. */
   readonly settled: number;
@@ -563,9 +554,9 @@ export interface SweepResult {
 
 /**
  * Finds what is due and records it, once per fact: a ticket owner's SLA timer entering its warning period or going
- * past its due time (once per timer per due time, so a recomputed due time is a new fact), a task owner's open task
- * due within 24 hours (once per due time), and a company owner's service entering its last 30 days (once per term).
- * Then settles the earlier reminders that no longer hold.
+ * past its due time (once per timer per due time, so a recomputed due time is a new fact), and a ticket waiting on
+ * its customer for its days. Then settles the earlier reminders that no longer hold. Tasks due soon and services
+ * ending soon were reminded of too until 2026-11-30, when the user had both removed with their Reminder rules page.
  */
 export async function sweepReminders(
   connection: DatabaseConnection,
@@ -574,9 +565,6 @@ export async function sweepReminders(
   const facts: NoticeFact[] = [];
   let slaWarnings = 0;
   let slaBreaches = 0;
-  // The administrators' presets, read on every sweep: a change applies from the next one.
-  const settings = await readSetting(connection, 'reminders');
-  const reminders = settings.values;
 
   const tickets = await connection.query
     .selectFrom('tickets')
@@ -618,100 +606,6 @@ export async function sweepReminders(
         },
         targetPath: myTicketPath(str(row.id)),
         params: { label, title: str(row.title), timer: `@timers.${timer}` },
-      });
-    }
-  }
-
-  const tasks = await connection.query
-    .selectFrom('tasks')
-    .select(['id', 'title', 'ownerId', 'dueAt'])
-    .where('status', '=', 'todo')
-    .where('dueAt', 'is not', null)
-    .where('dueAt', '>', now)
-    .where(
-      'dueAt',
-      '<=',
-      new Date(now.getTime() + reminders.taskDueSoonHours * HOUR_MS),
-    )
-    .limit(1000)
-    .execute();
-  for (const task of tasks) {
-    const dueAt = toDate(task.dueAt)?.toISOString();
-    if (!dueAt) continue;
-    facts.push({
-      key: `taskDueSoon:${str(task.id)}:${dueAt}:${str(task.ownerId)}`,
-      userId: str(task.ownerId),
-      type: 'taskDueSoon',
-      // The card's title already names the task.
-      subject: { type: 'task', id: str(task.id), label: null },
-      data: { task: { id: str(task.id), title: str(task.title) }, dueAt },
-      targetPath: taskPath(str(task.id)),
-      params: { label: str(task.title), title: str(task.title) },
-    });
-  }
-
-  const today = localDate(now);
-  const terms = await connection.query
-    .selectFrom('companyServices')
-    .select(['id', 'companyId', 'serviceId', 'startDate', 'endDate'])
-    .where('endDate', '>=', today)
-    .where('endDate', '<=', addDays(today, reminders.serviceExpiringDays))
-    .limit(1000)
-    .execute();
-  const expiring = terms.filter(
-    (term) =>
-      serviceTermStatus(
-        { startDate: dayOf(term.startDate), endDate: dayOf(term.endDate) },
-        today,
-        reminders.serviceExpiringDays,
-      ) === 'expiring',
-  );
-  if (expiring.length) {
-    const [companies, services] = await Promise.all([
-      connection.query
-        .selectFrom('companies')
-        .select(['id', 'name', 'ownerId'])
-        .where('id', 'in', [
-          ...new Set(expiring.map((term) => str(term.companyId))),
-        ])
-        .execute(),
-      connection.query
-        .selectFrom('services')
-        .select(['id', 'name'])
-        .where('id', 'in', [
-          ...new Set(expiring.map((term) => str(term.serviceId))),
-        ])
-        .execute(),
-    ]);
-    const companyById = new Map(companies.map((row) => [str(row.id), row]));
-    const serviceById = new Map(services.map((row) => [str(row.id), row]));
-    for (const term of expiring) {
-      const company = companyById.get(str(term.companyId));
-      const service = serviceById.get(str(term.serviceId));
-      if (!company?.ownerId) continue;
-      const endsOn = dayOf(term.endDate);
-      facts.push({
-        key: `serviceExpiring:${str(term.id)}:${endsOn}:${str(company.ownerId)}`,
-        userId: str(company.ownerId),
-        type: 'serviceExpiring',
-        // The card's title already names the company.
-        subject: { type: 'company', id: str(company.id), label: null },
-        data: {
-          company: { id: str(company.id), name: str(company.name) },
-          service: service
-            ? { id: str(service.id), name: str(service.name) }
-            : null,
-          companyServiceId: str(term.id),
-          startsOn: dayOf(term.startDate),
-          endsOn,
-        },
-        targetPath: companyServicesPath(str(company.id)),
-        params: {
-          label: str(company.name),
-          company: str(company.name),
-          service: service ? str(service.name) : '',
-          endDate: endsOn,
-        },
       });
     }
   }
@@ -781,12 +675,10 @@ export async function sweepReminders(
 
   await recordNotices(connection, facts);
   await reopenReminders(connection, facts);
-  const settled = await settleReminders(connection, now, today);
+  const settled = await settleReminders(connection, now);
   return {
     slaWarnings,
     slaBreaches,
-    tasksDueSoon: tasks.length,
-    servicesExpiring: expiring.length,
     customerSilent,
     settled,
   };
@@ -825,13 +717,13 @@ async function reopenReminders(
 }
 
 /**
- * The reminders that no longer hold: the recipient no longer owns the ticket, task or company; an SLA timer met, stopped or given another due time; a task done, cancelled,
- * deleted or re-dated; a service term renewed (its end moved, a later term of the same service added) or removed.
+ * The reminders that no longer hold: the recipient no longer owns the ticket; an SLA timer met, stopped or given
+ * another due time; a ticket no longer waiting on its customer. A task due soon or a service ending soon, no longer
+ * reminded of, holds no more either: one still open is settled.
  */
 async function settleReminders(
   connection: DatabaseConnection,
   now: Date,
-  today: string,
 ): Promise<number> {
   const open = await connection.query
     .selectFrom('supportNotices')
@@ -868,33 +760,13 @@ async function settleReminders(
     ['ticketSlaWarning', 'ticketSlaBreached', 'ticketCustomerSilent'],
     (_, row) => str(row.subjectId),
   );
-  const taskIds = idsOf(['taskDueSoon'], (_, row) => str(row.subjectId));
-  const termIds = idsOf(['serviceExpiring'], (data) =>
-    str(data.companyServiceId),
-  );
-  const [tickets, tasks, terms] = await Promise.all([
-    ticketIds.length
-      ? connection.query
-          .selectFrom('tickets')
-          .selectAll()
-          .where('id', 'in', ticketIds)
-          .execute()
-      : Promise.resolve([]),
-    taskIds.length
-      ? connection.query
-          .selectFrom('tasks')
-          .select(['id', 'status', 'dueAt', 'ownerId'])
-          .where('id', 'in', taskIds)
-          .execute()
-      : Promise.resolve([]),
-    termIds.length
-      ? connection.query
-          .selectFrom('companyServices')
-          .select(['id', 'companyId', 'serviceId', 'endDate'])
-          .where('id', 'in', termIds)
-          .execute()
-      : Promise.resolve([]),
-  ]);
+  const tickets = ticketIds.length
+    ? await connection.query
+        .selectFrom('tickets')
+        .selectAll()
+        .where('id', 'in', ticketIds)
+        .execute()
+    : [];
   const ticketById = new Map(tickets.map((row) => [str(row.id), row]));
   const keyOf = new Map(
     (tickets.length
@@ -910,36 +782,6 @@ async function settleReminders(
       : []
     ).map((row) => [str(row.id), str(row.key)]),
   );
-  const taskById = new Map(tasks.map((row) => [str(row.id), row]));
-  const termById = new Map(terms.map((row) => [str(row.id), row]));
-  const later = new Set<string>();
-  const owners = new Map<string, string>();
-  if (terms.length) {
-    for (const company of await connection.query
-      .selectFrom('companies')
-      .select(['id', 'ownerId'])
-      .where('id', 'in', [...new Set(terms.map((t) => str(t.companyId)))])
-      .execute())
-      owners.set(str(company.id), str(company.ownerId));
-    const siblings = await connection.query
-      .selectFrom('companyServices')
-      .select(['companyId', 'serviceId', 'endDate'])
-      .where('companyId', 'in', [
-        ...new Set(terms.map((t) => str(t.companyId))),
-      ])
-      .execute();
-    for (const term of terms)
-      if (
-        siblings.some(
-          (other) =>
-            str(other.companyId) === str(term.companyId) &&
-            str(other.serviceId) === str(term.serviceId) &&
-            dayOf(other.endDate) > dayOf(term.endDate),
-        )
-      )
-        later.add(str(term.id));
-  }
-
   const done: { id: string; userId: string }[] = [];
   for (const row of open) {
     const data = dataOf(row);
@@ -971,21 +813,9 @@ async function settleReminders(
         keyOf.get(str(ticket!.substatusId)) === WAITING_CUSTOMER_SUBSTATUS &&
         toDate(ticket!.statusChangedAt)?.toISOString() ===
           str(data.waitingSince);
-    } else if (type === 'taskDueSoon') {
-      const task = taskById.get(str(row.subjectId));
-      holds =
-        Boolean(task) &&
-        str(task!.ownerId) === str(row.userId) &&
-        str(task!.status) === 'todo' &&
-        toDate(task!.dueAt)?.toISOString() === str(data.dueAt);
-    } else if (type === 'serviceExpiring') {
-      const term = termById.get(str(data.companyServiceId));
-      holds =
-        Boolean(term) &&
-        owners.get(str(term!.companyId)) === str(row.userId) &&
-        dayOf(term!.endDate) === str(data.endsOn) &&
-        dayOf(term!.endDate) >= today &&
-        !later.has(str(term!.id));
+    } else {
+      // A task due soon or a service ending soon, no longer reminded of.
+      holds = false;
     }
     if (!holds) done.push({ id: str(row.id), userId: str(row.userId) });
   }

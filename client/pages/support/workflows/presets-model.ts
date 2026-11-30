@@ -13,8 +13,6 @@ export const PRESET_KEYS = [
   'autoAssignment',
   'waitingCustomer',
   'reopening',
-  'serviceExpiring',
-  'taskDueSoon',
   'portalImpact',
 ] as const;
 export type PresetKey = (typeof PRESET_KEYS)[number];
@@ -29,7 +27,7 @@ export interface LifecycleGroupSource {
 
 export interface SettingSource {
   readonly kind: 'setting';
-  readonly key: 'reminders' | 'assignment' | 'portalImpact';
+  readonly key: 'assignment' | 'portalImpact';
   readonly version: number;
   readonly values: Readonly<Record<string, unknown>>;
 }
@@ -58,10 +56,6 @@ export function presetTitleKey(key: PresetKey): string {
       return 'workflowPresets.waiting.title';
     case 'reopening':
       return 'workflowPresets.reopen.title';
-    case 'serviceExpiring':
-      return 'workflowPresets.reminders.serviceTitle';
-    case 'taskDueSoon':
-      return 'workflowPresets.reminders.taskTitle';
     case 'portalImpact':
       return 'workflowPresets.portalImpact.title';
   }

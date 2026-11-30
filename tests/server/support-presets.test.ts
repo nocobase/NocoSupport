@@ -656,44 +656,19 @@ test("a completed task tells its open tickets' owners and leaves their status", 
   });
 });
 
-test('the reminder settings: one versioned record read by the sweep and by every term status', async ({
+test('no reminder rules: no setting, a fixed window for an ending service, and nobody told of a task or a service due soon', async ({
   app,
   testApp,
 }) => {
   const w = await world(testApp, app);
   const { agent, lead, company } = w;
-  expect((await send(agent, 'GET', '/supportSettings/reminders')).status).toBe(
-    403,
+  // The record went with the Reminder rules page (2026-11-30).
+  expect((await send(lead, 'GET', '/supportSettings/reminders')).status).toBe(
+    400,
   );
-  const initial = (await send(lead, 'GET', '/supportSettings/reminders')).body
-    .data;
-  expect(initial).toEqual({
-    key: 'reminders',
-    values: {
-      serviceExpiringDays: 30,
-      taskDueSoonHours: 24,
-    },
-    version: 0,
-    updatedAt: null,
-    updatedBy: null,
-  });
-  const put = (version: number, values: Body) =>
-    send(lead, 'PUT', '/supportSettings/reminders', { version, values });
-  expect(
-    (await put(0, { ...initial.values, serviceExpiringDays: 0 })).status,
-  ).toBe(400);
-  expect(
-    (
-      await put(0, {
-        ...initial.values,
-        serviceExpiringDays: 10,
-        taskDueSoonHours: 2,
-      })
-    ).body.data,
-  ).toMatchObject({ version: 1, updatedBy: { id: lead.user.id } });
-  expect((await put(0, initial.values)).status).toBe(409);
 
-  // A service ending in 20 days is active with a 10-day window, and nobody is told.
+  // A service ending in 20 days is ending soon by the fixed 30-day window, and a task due in an hour is due; neither is
+  // told any more.
   const today = localDate();
   const term = (
     await send(lead, 'POST', `/companies/${company.id}/services`, {
@@ -702,59 +677,17 @@ test('the reminder settings: one versioned record read by the sweep and by every
       endDate: addDays(today, 20),
     })
   ).body.data;
-  expect(term.status).toBe('active');
-  // A task due in 3 hours is not due soon with a 2-hour lead time.
-  const task = (
-    await send(lead, 'POST', '/tasks', {
-      title: '准备材料',
-      ownerId: agent.user.id,
-      dueAt: new Date(Date.now() + 3 * 3600_000).toISOString(),
-    })
-  ).body.data;
+  expect(term.status).toBe('expiring');
+  await send(lead, 'POST', '/tasks', {
+    title: '准备材料',
+    ownerId: agent.user.id,
+    dueAt: new Date(Date.now() + 3600_000).toISOString(),
+  });
   await inbox(app).remind();
   expect(await noticesOf(app, lead.user.id, 'serviceExpiring')).toEqual([]);
   expect(await noticesOf(app, agent.user.id, 'taskDueSoon')).toEqual([]);
 
-  // Wider windows: both are told; the term status follows the same setting.
-  await put(1, {
-    ...initial.values,
-    serviceExpiringDays: 30,
-    taskDueSoonHours: 4,
-  });
-  const services = (
-    await send(lead, 'GET', `/companies/${company.id}/services`)
-  ).body.data as Body[];
-  expect(services.find((row) => row.id === term.id)!.status).toBe('expiring');
-  await inbox(app).remind();
-  expect(await noticesOf(app, lead.user.id, 'serviceExpiring')).toHaveLength(1);
-  expect(
-    (await noticesOf(app, agent.user.id, 'taskDueSoon')).map(
-      (row) => row.subjectId,
-    ),
-  ).toEqual([task.id]);
-
-  // The team has no switch for a reminder: the retired ones are refused, and whether a person receives a reminder
-  // is their own notification preference.
-  expect(
-    (await put(2, { ...initial.values, slaRemindersEnabled: false })).status,
-  ).toBe(400);
-  expect(
-    (await put(2, { ...initial.values, taskDueSoonEnabled: false })).status,
-  ).toBe(400);
-  await put(2, { ...initial.values, taskDueSoonHours: 6 });
-  const another = (
-    await send(lead, 'POST', '/tasks', {
-      title: '又一个',
-      ownerId: agent.user.id,
-      dueAt: new Date(Date.now() + 3600_000).toISOString(),
-    })
-  ).body.data;
-  await inbox(app).remind();
-  expect(
-    (await noticesOf(app, agent.user.id, 'taskDueSoon')).map(
-      (row) => row.subjectId,
-    ),
-  ).toEqual([task.id, another.id]);
+  // The SLA reminders go on.
   const ticket = await ticketFor(lead, w, { ownerId: agent.user.id });
   const due = new Date(
     (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data.sla.timers
@@ -762,18 +695,6 @@ test('the reminder settings: one versioned record read by the sweep and by every
   ).getTime();
   const result = await inbox(app).remind(new Date(due + 60_000));
   expect(result.slaBreaches).toBeGreaterThanOrEqual(1);
-
-  // Every save is kept: who, when, what it replaced.
-  const history = (
-    await send(lead, 'GET', '/supportSettings/reminders/history')
-  ).body.data as Body[];
-  expect(history.map((row) => row.version)).toEqual([3, 2, 1]);
-  expect(history[2]).toMatchObject({
-    previous: null,
-    actor: { id: lead.user.id },
-    values: { serviceExpiringDays: 10 },
-  });
-  expect(history[1]!.previous).toMatchObject({ serviceExpiringDays: 10 });
 });
 
 test('the presets overview answers every preset in one read', async ({
@@ -789,8 +710,6 @@ test('the presets overview answers every preset in one read', async ({
     'autoAssignment',
     'waitingCustomer',
     'reopening',
-    'serviceExpiring',
-    'taskDueSoon',
     'portalImpact',
   ]);
   expect(presets.find((p) => p.key === 'portalImpact')).toMatchObject({
@@ -823,12 +742,6 @@ test('the presets overview answers every preset in one read', async ({
     summary: { ruleCount: 0 },
     source: { kind: 'setting', key: 'assignment', version: 0 },
     can: { update: true },
-  });
-  // A reminder says how long ahead and has no switch of the team's.
-  expect(presets.find((p) => p.key === 'taskDueSoon')).toMatchObject({
-    enabled: null,
-    summary: { taskDueSoonHours: 24 },
-    source: { kind: 'setting', key: 'reminders' },
   });
 });
 

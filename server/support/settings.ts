@@ -1,6 +1,6 @@
 // The support feature's own settings records: one versioned row per key in `supportSettings`, every saved version
 // kept in `supportSettingChanges` (who, when, what it was before). The values are read by the server logic they name
-// — never a form over a constant: `reminders` by the reminder sweep and every service term status, `assignment` by
+// — never a form over a constant: `assignment` by
 // the auto-assignment of new tickets, `portalImpact` by a ticket submitted in the portal, `portal` by every customer's call to it. A key never saved reads as its defaults, with version 0.
 
 import { randomUUID } from 'node:crypto';
@@ -11,18 +11,7 @@ import { z } from 'zod';
 import { AckTexts } from './acknowledgements.js';
 
 import { parseJson, toDate } from './ticket-rows.js';
-import { PRIORITIES } from './values.js';
-
-// When the reminders are sent, for the whole team. Whether a person receives one is their own choice (the notification
-// preferences), so there is no team-wide switch: `slaRemindersEnabled` and `taskDueSoonEnabled` were retired, and a
-// record that still holds them reads without them (`readSetting`).
-export const ReminderSettings = z.strictObject({
-  /** A company's service is "expiring", and its owner reminded, this many days before it ends. */
-  serviceExpiringDays: z.number().int().min(1).max(180),
-  /** A task's owner is told it is due soon this many hours ahead. */
-  taskDueSoonHours: z.number().int().min(1).max(168),
-});
-export type ReminderSettings = z.infer<typeof ReminderSettings>;
+import { EXPIRING_DAYS, PRIORITIES } from './values.js';
 
 export const AssignmentSettings = z.strictObject({
   /** Whether a ticket created without an owner is given one by the assignment rules. */
@@ -174,13 +163,6 @@ export const WebFormSettings = z.strictObject({
 export type WebFormSettings = z.infer<typeof WebFormSettings>;
 
 export const SETTINGS = {
-  reminders: {
-    schema: ReminderSettings,
-    defaults: {
-      serviceExpiringDays: 30,
-      taskDueSoonHours: 24,
-    } satisfies ReminderSettings,
-  },
   assignment: {
     schema: AssignmentSettings,
     defaults: { enabled: true } satisfies AssignmentSettings,
@@ -381,10 +363,12 @@ export async function portalEnabled(
   return (await readSetting(connection, 'portal')).values.enabled;
 }
 
-/** The service-expiring window every term status and the reminder sweep use. */
+/**
+ * The service-expiring window every term status uses: fixed (`EXPIRING_DAYS`) since its setting went with the
+ * reminders on 2026-11-30. Kept as a read so its callers need not change should it become a setting again.
+ */
 export async function serviceExpiringDays(
-  connection: DatabaseConnection,
+  _connection: DatabaseConnection,
 ): Promise<number> {
-  return (await readSetting(connection, 'reminders')).values
-    .serviceExpiringDays;
+  return EXPIRING_DAYS;
 }

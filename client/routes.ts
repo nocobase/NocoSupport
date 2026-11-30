@@ -1,5 +1,4 @@
 import {
-  AlarmClock,
   BookOpenText,
   Bot,
   Building2,
@@ -1304,7 +1303,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     // Workflow management: one page listing every workflow; a workflow's page shows its diagram, parameters and
     // executions, and a record's run opens under it. It had Definitions and Executions tabs until 2026-11-30, whose
     // addresses redirect (`workflows/legacy.tsx`, .agents/rules/workflows.md).
-    // It had a Presets tab; each preset is now set where it acts (see `pages/support/reminders/card.tsx`).
+    // It had a Presets tab; each preset is now set where it acts.
     parent: SYSTEM_SETTINGS_CATEGORIES.automation,
     name: 'workflows',
     path: '/workflows',
@@ -1835,26 +1834,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
       icon: DatabaseZap,
     },
     componentLoader: () => import('./pages/support/demo-data/index.js'),
-  },
-  {
-    // Reminder rules: the automatic reminders, the whole team's, edited on the page itself, behind the workflow settings
-    // item the server checks when they are read and saved. Every support type is a notification kind (`support.<type>`),
-    // always delivered in the inbox; the channels, the kinds and the delivery log are the notification plugin's System
-    // settings › Messages › Notifications. Name and address stay those of the former Notifications module's tab.
-    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
-    name: 'notificationReminders',
-    path: '/reminders',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.workflows' },
-      action: 'read',
-    },
-    navigation: {
-      title: 'navigation.notificationReminders',
-      description: 'navigation.descriptions.notificationReminders',
-      icon: AlarmClock,
-    },
-    componentLoader: () => import('./pages/support/reminders/page.js'),
   },
 ]);
 

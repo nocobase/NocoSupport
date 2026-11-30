@@ -416,7 +416,7 @@ test('every type is a notification kind, always delivered in the inbox', async (
     (await send(agent, 'GET', '/notifications/preferences')).body.data
       .kinds as Body[]
   ).filter((kind) => String(kind.id).startsWith('support.'));
-  expect(kinds).toHaveLength(19);
+  expect(kinds).toHaveLength(17);
   expect(
     kinds.find((kind) => kind.id === 'support.ticketAssigned'),
   ).toMatchObject({
@@ -747,76 +747,22 @@ test('the reminders tell each due fact once, a recomputed due time again, and se
   expect(rows).toHaveLength(3);
   expect(rows.every((row) => row.resolvedAt)).toBe(true);
 
-  // A task due within 24 hours, once per due time.
+  // A task due soon and a service ending soon are told nothing since the Reminder rules went (2026-11-30).
   const now = Date.now();
-  const task = (
-    await send(lead, 'POST', '/tasks', {
-      title: '寄回配件',
-      ownerId: agent.user.id,
-      dueAt: new Date(now + 2 * 3600_000).toISOString(),
-    })
-  ).body.data;
-  await inbox.remind(at(now));
-  await inbox.remind(at(now + 60_000));
-  expect(await noticesOf(app, agent.user.id, 'taskDueSoon')).toHaveLength(1);
-  const moved = await send(lead, 'PATCH', `/tasks/${task.id}`, {
-    version: task.version,
-    dueAt: new Date(now + 3 * 3600_000).toISOString(),
+  await send(lead, 'POST', '/tasks', {
+    title: '寄回配件',
+    ownerId: agent.user.id,
+    dueAt: new Date(now + 2 * 3600_000).toISOString(),
   });
-  expect(moved.status).toBe(200);
-  await inbox.remind(at(now + 120_000));
-  const dueSoon = await noticesOf(app, agent.user.id, 'taskDueSoon');
-  expect(dueSoon.map((row) => Boolean(row.resolvedAt))).toEqual([true, false]);
-  expect(parsed(dueSoon[1]!.data)).toEqual({
-    task: { id: task.id, title: '寄回配件' },
-    dueAt: new Date(now + 3 * 3600_000).toISOString(),
-  });
-  await send(agent, 'POST', `/lifecycles/tasks/${task.id}/fire`, {
-    transition: 'complete',
-    input: {},
-    requestId: randomUUID(),
-  });
-  await inbox.remind(at(now + 180_000));
-  expect(
-    (await noticesOf(app, agent.user.id, 'taskDueSoon')).every(
-      (row) => row.resolvedAt,
-    ),
-  ).toBe(true);
-
-  // A service entering its last 30 days tells the company owner once; renewing it settles that.
   const today = localDate();
-  const term = await send(lead, 'POST', `/companies/${company.id}/services`, {
+  await send(lead, 'POST', `/companies/${company.id}/services`, {
     serviceId: 'service-standard',
     startDate: addDays(today, -300),
     endDate: addDays(today, 10),
   });
-  expect(term.status).toBe(201);
-  await inbox.remind();
-  await inbox.remind();
-  const expiring = await noticesOf(app, lead.user.id, 'serviceExpiring');
-  expect(expiring).toHaveLength(1);
-  expect(expiring[0]!.targetPath).toBe(`/companies/${company.id}/services`);
-  expect(expiring[0]).toMatchObject({
-    subjectType: 'company',
-    subjectId: company.id,
-    subjectLabel: null,
-  });
-  expect(parsed(expiring[0]!.data)).toMatchObject({
-    company: { id: company.id, name: company.name },
-    service: { id: 'service-standard' },
-    companyServiceId: term.body.data.id,
-    startsOn: addDays(today, -300),
-    endsOn: addDays(today, 10),
-  });
-  await send(lead, 'PATCH', `/companyServices/${term.body.data.id}`, {
-    version: term.body.data.version,
-    endDate: addDays(today, 365),
-  });
-  const result = await inbox.remind();
-  expect(result.settled).toBeGreaterThanOrEqual(1);
-  expect(
-    (await noticesOf(app, lead.user.id, 'serviceExpiring'))[0]!.resolvedAt,
-  ).toBeTruthy();
+  const result = await inbox.remind(at(now));
+  expect(await noticesOf(app, agent.user.id, 'taskDueSoon')).toEqual([]);
+  expect(await noticesOf(app, lead.user.id, 'serviceExpiring')).toEqual([]);
   // The run reports with stable keys.
   expect(Object.keys(result).sort()).toEqual(
     [
@@ -824,13 +770,11 @@ test('the reminders tell each due fact once, a recomputed due time again, and se
       'failed',
       'retrying',
       'sent',
-      'servicesExpiring',
       'settled',
       'skippedByPreference',
       'skippedRecipient',
       'slaBreaches',
       'slaWarnings',
-      'tasksDueSoon',
     ].sort(),
   );
 });
@@ -840,7 +784,7 @@ test('a reminder follows the owner: the old one is settled, the new owner told o
   testApp,
 }) => {
   const w = await world(testApp);
-  const { agent, other, lead, company } = w;
+  const { agent, other, lead } = w;
   const inbox = inboxOf(app);
   const current = (rows: Body[]) =>
     rows.filter((row) => !row.resolvedAt).length;
@@ -880,47 +824,4 @@ test('a reminder follows the owner: the old one is settled, the new owner told o
   expect(back).toHaveLength(1);
   expect(current(back)).toBe(1);
   expect(current(await warning(other.user.id))).toBe(0);
-
-  // A task due soon.
-  const now = Date.now();
-  const task = (
-    await send(lead, 'POST', '/tasks', {
-      title: '换新',
-      ownerId: agent.user.id,
-      dueAt: new Date(now + 3600_000).toISOString(),
-    })
-  ).body.data;
-  await inbox.remind(new Date(now));
-  await reassign(`/tasks/${task.id}`, other.user.id);
-  await inbox.remind(new Date(now + 60_000));
-  await inbox.remind(new Date(now + 90_000));
-  const taskReminders = async (userId: string) =>
-    (await noticesOf(app, userId, 'taskDueSoon')).filter(
-      (row) => row.subjectId === task.id,
-    );
-  expect(current(await taskReminders(agent.user.id))).toBe(0);
-  expect(await taskReminders(other.user.id)).toMatchObject([
-    { resolvedAt: null },
-  ]);
-
-  // A company's expiring service.
-  const today = localDate();
-  await send(lead, 'POST', `/companies/${company.id}/services`, {
-    serviceId: 'service-standard',
-    startDate: addDays(today, -100),
-    endDate: addDays(today, 5),
-  });
-  await inbox.remind();
-  expect(current(await noticesOf(app, lead.user.id, 'serviceExpiring'))).toBe(
-    1,
-  );
-  await reassign(`/companies/${company.id}`, agent.user.id);
-  await inbox.remind();
-  await inbox.remind();
-  expect(current(await noticesOf(app, lead.user.id, 'serviceExpiring'))).toBe(
-    0,
-  );
-  expect(await noticesOf(app, agent.user.id, 'serviceExpiring')).toMatchObject([
-    { status: 'sent', resolvedAt: null },
-  ]);
 });

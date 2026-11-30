@@ -79,7 +79,7 @@ import {
 } from './shared.js';
 
 // The preset workflows' administration: the auto-assignment rules (settings item `support.assignmentRules`), the
-// support settings records (`reminders` and `assignment`), the overview of every preset, and the history of each
+// support settings records (`assignment`), the overview of every preset, and the history of each
 // lifecycle parameter group. The lifecycle groups themselves are saved through `PUT /workflows/:name/parameters/:key`.
 
 type Row = Record<string, unknown>;
@@ -214,7 +214,6 @@ const CandidatesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(50),
 });
 
-const ReminderValues = SETTINGS.reminders.schema;
 const AssignmentValues = SETTINGS.assignment.schema;
 const PortalImpactValues = SETTINGS.portalImpact.schema;
 const PortalValues = SETTINGS.portal.schema;
@@ -244,7 +243,6 @@ const SettingChange = z
 
 const SettingParams = z.object({
   key: z.enum([
-    'reminders',
     'assignment',
     'portalImpact',
     'portal',
@@ -264,8 +262,6 @@ const Preset = z
       'autoAssignment',
       'waitingCustomer',
       'reopening',
-      'serviceExpiring',
-      'taskDueSoon',
       'portalImpact',
     ]),
     enabled: z
@@ -283,7 +279,7 @@ const Preset = z
       }),
       z.object({
         kind: z.literal('setting'),
-        key: z.enum(['reminders', 'assignment', 'portalImpact']),
+        key: z.enum(['assignment', 'portalImpact']),
         version: z.number().int(),
         values: z.record(z.string(), z.unknown()),
       }),
@@ -800,9 +796,9 @@ export function presetRoutes(
   // Support settings records.
 
   const settingsTags = ['Support settings'];
-  /** `reminders`, `portalImpact` and `portal` belong to workflow management, `assignment` to the assignment rules. */
+  /** `portalImpact` and `portal` belong to workflow management, `assignment` to the assignment rules. */
   const settingItem = (key: SettingKey) =>
-    key === 'reminders' || key === 'portalImpact' || key === 'portal'
+    key === 'portalImpact' || key === 'portal'
       ? WORKFLOWS_SETTINGS
       : key === 'webForm'
         ? WEB_FORM_SETTINGS
@@ -867,12 +863,11 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
-      description: `\`reminders\` (\`serviceExpiringDays\`, \`taskDueSoonHours\`) requires the \`${WORKFLOWS_SETTINGS}\` settings item's \`read\`; \`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
+      description: `\`assignment\` (\`enabled\`) requires \`${ASSIGNMENT_RULES_SETTINGS}\` or \`${WORKFLOWS_SETTINGS}\` \`read\`; \`portalImpact\` (the priority per impact: \`unsure\`, \`self\`, \`team\`, \`business\`) and \`portal\` (\`enabled\`) require \`${WORKFLOWS_SETTINGS}\` \`read\`; \`webForm\` (\`enabled\`, \`mailboxId\`) requires \`${WEB_FORM_SETTINGS}\` \`read\`. \`agent\` (\`enabled\`, \`model\`) requires \`${AGENT_SETTINGS}\` \`read\`. \`helpCenter\` (\`enabled\`) requires \`${HELP_CENTER_SETTINGS}\` \`read\`. A record never saved answers its defaults with version 0.`,
       responses: {
         '200': dataResponse(
           settingView(
             z.union([
-              ReminderValues,
               AssignmentValues,
               PortalImpactValues,
               PortalValues,
@@ -899,12 +894,11 @@ export function presetRoutes(
       tags: settingsTags,
       summary: 'Save a support settings record',
       operationId: 'saveSupportSetting',
-      description: `Requires \`update\` of the record's settings item (\`reminders\`, \`portalImpact\`, \`portal\`: \`${WORKFLOWS_SETTINGS}\`; \`assignment\`: \`${ASSIGNMENT_RULES_SETTINGS}\`). Send every value with the \`version\` that was read. Applies from the next reminder sweep or the next ticket; reminders already sent stay. \`portal\` applies to the customer's next call: while it is off, the portal answers them \`PORTAL_CLOSED\` and its files are not served.`,
+      description: `Requires \`update\` of the record's settings item (\`portalImpact\`, \`portal\`: \`${WORKFLOWS_SETTINGS}\`; \`assignment\`: \`${ASSIGNMENT_RULES_SETTINGS}\`). Send every value with the \`version\` that was read. Applies from the next ticket. \`portal\` applies to the customer's next call: while it is off, the portal answers them \`PORTAL_CLOSED\` and its files are not served.`,
       responses: {
         '200': dataResponse(
           settingView(
             z.union([
-              ReminderValues,
               AssignmentValues,
               PortalImpactValues,
               PortalValues,
@@ -1066,14 +1060,12 @@ export function presetRoutes(
       const [
         workflowsUpdate,
         rulesUpdateAllowed,
-        reminders,
         assignment,
         portalImpact,
         rules,
       ] = await Promise.all([
         may(WORKFLOWS_SETTINGS),
         may(ASSIGNMENT_RULES_SETTINGS),
-        readSetting(root(), 'reminders'),
         readSetting(root(), 'assignment'),
         readSetting(root(), 'portalImpact'),
         root()
@@ -1110,12 +1102,6 @@ export function presetRoutes(
         group(TICKET_LIFECYCLE, 'waitingCustomer'),
         group(TICKET_LIFECYCLE, 'reopening'),
       ]);
-      const reminderSource = {
-        kind: 'setting' as const,
-        key: 'reminders' as const,
-        version: reminders.version,
-        values: reminders.values,
-      };
       return c.json({
         data: [
           {
@@ -1149,22 +1135,6 @@ export function presetRoutes(
             enabled: null,
             summary: { reopenWithinDays: ticket.reopenWithinDays },
             source: reopening,
-            can: { update: workflowsUpdate },
-          },
-          {
-            key: 'serviceExpiring',
-            enabled: null,
-            summary: {
-              serviceExpiringDays: reminders.values.serviceExpiringDays,
-            },
-            source: reminderSource,
-            can: { update: workflowsUpdate },
-          },
-          {
-            key: 'taskDueSoon',
-            enabled: null,
-            summary: { taskDueSoonHours: reminders.values.taskDueSoonHours },
-            source: reminderSource,
             can: { update: workflowsUpdate },
           },
           {

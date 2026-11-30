@@ -2912,11 +2912,8 @@ const enUS = {
     assignmentRules: 'Assignment rules',
     demoData: 'Demo data',
     inbox: 'Inbox',
-    notificationReminders: 'Reminder rules',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
     descriptions: {
-      notificationReminders:
-        'The automatic reminders on tickets, tasks and services, for the whole team.',
       services:
         'The support services customers buy, with their response and resolution targets.',
       tags: 'The tags that sort tickets by area, and their colours.',
@@ -5221,7 +5218,6 @@ const enUS = {
       tickets: 'Tickets',
       tasks: 'Tasks',
       approvals: 'Approvals',
-      customers: 'Customers and services',
       agents: 'Agents',
       sources: 'Channels and documents',
     },
@@ -5235,12 +5231,10 @@ const enUS = {
       ticketReplyUndelivered: 'Reply not delivered',
       taskAssigned: 'Task assigned to you',
       taskMentioned: 'Mentioned in a task',
-      taskDueSoon: 'Task due soon',
       taskSyncFailed: 'Task lost its issue',
       approvalRequested: 'Approval waiting on you',
       approvalDecided: 'Approval decided',
       approvalCommented: 'Comment on an approval',
-      serviceExpiring: 'Service ending soon',
       agentRunFailed: 'Agent could not work',
       agentHandoff: 'Agent hands over',
       knowledgeSyncFailed: 'Document sync failed',
@@ -5260,15 +5254,12 @@ const enUS = {
         'When a reply on a ticket you own could not be sent to its group or number',
       taskAssigned: 'When someone else makes you a task’s owner',
       taskMentioned: 'When someone @-mentions you in a task comment',
-      taskDueSoon: 'When a task you own is due within 24 hours',
       taskSyncFailed:
         'When a task you own can no longer read its GitHub issue or pull request',
       approvalRequested: 'When someone submits an approval you decide',
       approvalDecided: 'When an approval you submitted is approved or rejected',
       approvalCommented:
         'When someone comments on an approval you submitted or decide',
-      serviceExpiring:
-        'When a service of a company you own ends within 30 days',
       agentRunFailed:
         'When the agent could not work on a ticket you own, or cannot call its model',
       agentHandoff:
@@ -5288,13 +5279,11 @@ const enUS = {
       ticketReplyUndelivered: 'The ticket’s owner',
       taskAssigned: 'The task’s new owner',
       taskMentioned: 'The colleague mentioned',
-      taskDueSoon: 'The task’s owner',
       taskSyncFailed: 'The task’s owner',
       approvalRequested: 'The approvers',
       approvalDecided: 'Who submitted the approval',
       approvalCommented:
         'The approval’s applicant and approvers, except who commented',
-      serviceExpiring: 'The company’s owner',
       agentRunFailed: 'The ticket’s owner',
       agentHandoff: 'The ticket’s owner',
       knowledgeSyncFailed: 'Who saved the source last',
@@ -5587,30 +5576,6 @@ const enUS = {
       title: 'Reopening window',
       description:
         'A done ticket can be reopened within the window; after it, open a new ticket. A change applies to tickets created afterwards.',
-    },
-    reminders: {
-      title: 'Reminders',
-      description:
-        'How long ahead a service ending and a task due are told, for everyone. These reminders reach the inbox like any other notification.',
-      serviceTitle: 'Service ending reminder',
-      taskTitle: 'Task due reminders',
-      serviceDays: 'Service ending reminder',
-      serviceDaysHint:
-        "Within this many days before a company's service ends, remind the company owner; the service shows as Ending soon.",
-      taskDue: 'Task due reminders',
-      taskDueHint:
-        'Within this many hours before a task is due, remind its owner.',
-      hours: 'hours',
-      timing:
-        'Checked every 5 minutes; changes apply from the next check. Reminders already sent stay.',
-      daysRange: 'Enter a whole number from 1 to 180',
-      hoursRange: 'Enter a whole number from 1 to 168',
-      saved: 'Saved the reminder settings',
-      changed:
-        'Someone just changed the reminder settings. Your changes are kept.',
-      unknown: "Couldn't confirm it was saved.",
-      check: 'Check',
-      notSavedYet: 'Not saved yet; you can save again.',
     },
     offTitle: 'Turn off "{{preset}}"?',
     offButton: 'Turn off',

@@ -78,7 +78,7 @@ export type TicketImpact = (typeof TICKET_IMPACTS)[number];
 export type TargetKind = (typeof TARGET_KINDS)[number];
 export type SlaTargets = Record<Priority, Record<TargetKind, number | null>>;
 
-/** The default of the `reminders` setting's `serviceExpiringDays`: a service is "expiring" within this many days. */
+/** A service is "expiring" within this many days of its end (`serviceExpiringDays`). */
 export const EXPIRING_DAYS = 30;
 
 // ISO 3166-1 alpha-2, the 249 officially assigned codes.
@@ -113,8 +113,8 @@ export function addDays(day: string, days: number): string {
 }
 
 /**
- * Where a company's service is in its term on `today`. `expiringDays` is the administrator's window (the `reminders`
- * setting's `serviceExpiringDays`, server/support/settings.ts); every caller passes the setting it read.
+ * Where a company's service is in its term on `today`. `expiringDays` is the window `serviceExpiringDays`
+ * (server/support/settings.ts) gives; every caller passes what it read.
  */
 export function serviceTermStatus(
   term: { startDate: string; endDate: string },

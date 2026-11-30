@@ -58,14 +58,6 @@ const zhCN: AppServerResource = {
       title: '{{label}} 的{{timer}}已超时',
       body: '{{title}}',
     },
-    taskDueSoon: {
-      title: '有任务将在 24 小时内到期',
-      body: '{{title}}',
-    },
-    serviceExpiring: {
-      title: '{{company}} 的{{service}}将于 {{endDate}} 到期',
-      body: '服务将在 30 天内到期。',
-    },
     approvalRequested: {
       title: '{{actor}} 提交了 {{label}}，等你审批',
       body: '{{item}}',
