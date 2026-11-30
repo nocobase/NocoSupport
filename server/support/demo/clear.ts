@@ -107,7 +107,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
   );
   if (background === 'stale')
     context.warn(
-      'The demo Agent background was not cleared: settings changed.',
+      'The demo Agent settings were not cleared: settings changed.',
       {},
     );
   const tracked = await trackedIds(database.connection());

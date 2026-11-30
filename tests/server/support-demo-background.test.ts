@@ -4,6 +4,7 @@ import { expect } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   clearAgentBackground,
+  DEMO_AGENT_NAME,
   importAgentBackground,
 } from '../../server/support/demo/agent-background.js';
 import { demoAgentBackground } from '../../server/support/demo/content/agent-background/index.js';
@@ -45,13 +46,18 @@ for (const language of ['zh-CN', 'en-US'] as const) {
       AgentSettings.safeParse({ ...values, background: text }).success,
     ).toBe(true);
 
+    const filled = {
+      ...values,
+      background: text,
+      customerAgentName: DEMO_AGENT_NAME,
+    };
     expect(await importAgentBackground(connection, language, 'importer')).toBe(
       'saved',
     );
     expect(await readSetting(connection, 'agent')).toMatchObject({
       version: 2,
       updatedById: 'importer',
-      values: { ...values, background: text },
+      values: filled,
     });
     expect(await importAgentBackground(connection, language, 'importer')).toBe(
       'unchanged',
@@ -67,13 +73,13 @@ for (const language of ['zh-CN', 'en-US'] as const) {
     expect(history).toHaveLength(3);
     expect(history[0]).toMatchObject({
       actorId: 'remover',
-      previous: { ...values, background: text },
+      previous: filled,
       values,
     });
     expect(history[1]).toMatchObject({
       actorId: 'importer',
       previous: values,
-      values: { ...values, background: text },
+      values: filled,
     });
   });
 }
@@ -112,7 +118,7 @@ for (const background of [
     connection,
   }) => {
     const initial = await readSetting(connection, 'agent');
-    const values = { ...initial.values, background };
+    const values = { ...initial.values, background, customerAgentName: 'Ada' };
     await saveSetting(connection, 'agent', values, 0, 'administrator');
     expect(await importAgentBackground(connection, 'zh-CN', 'importer')).toBe(
       'unchanged',
@@ -126,3 +132,33 @@ for (const background of [
     expect(await settingHistory(connection, 'agent')).toHaveLength(1);
   });
 }
+
+test('fills the sender name alone where the background is another person’s, and leaves a name somebody changed', async ({
+  connection,
+}) => {
+  const initial = await readSetting(connection, 'agent');
+  const values = { ...initial.values, background: 'Our support policy' };
+  await saveSetting(connection, 'agent', values, 0, 'administrator');
+  expect(await importAgentBackground(connection, 'en-US', 'importer')).toBe(
+    'saved',
+  );
+  expect((await readSetting(connection, 'agent')).values).toMatchObject({
+    background: 'Our support policy',
+    customerAgentName: DEMO_AGENT_NAME,
+  });
+  expect(await clearAgentBackground(connection, 'remover')).toBe('saved');
+  expect((await readSetting(connection, 'agent')).values).toMatchObject({
+    background: 'Our support policy',
+    customerAgentName: '',
+  });
+  // Renamed since the import, even by a letter: it is theirs, and removing the demo leaves it.
+  const current = await readSetting(connection, 'agent');
+  await saveSetting(
+    connection,
+    'agent',
+    { ...current.values, customerAgentName: `${DEMO_AGENT_NAME}a` },
+    current.version,
+    'administrator',
+  );
+  expect(await clearAgentBackground(connection, 'remover')).toBe('unchanged');
+});

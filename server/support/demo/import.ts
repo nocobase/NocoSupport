@@ -401,7 +401,7 @@ export async function importDemo(
   );
   if (background === 'stale')
     context.warn(
-      'The demo Agent background was not saved: settings changed.',
+      'The demo Agent settings were not saved: settings changed.',
       {},
     );
   const staff = await createStaff(context);
