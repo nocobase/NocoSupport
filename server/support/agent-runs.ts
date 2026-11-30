@@ -650,6 +650,75 @@ export async function settleTriageTakenBack(
       .execute();
 }
 
+/** A gap's question as it is compared: the same words, whatever their case, spacing or closing punctuation. */
+function gapKey(question: string): string {
+  return question
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/gu, ' ')
+    .replace(/[\s?？.。!！]+$/u, '');
+}
+
+/**
+ * The questions of a ticket's gaps still open, oldest first: what a draft or an automatic reply is shown, so that one
+ * that meets the same question again writes it as it was noted (`noteGap`).
+ */
+export async function openGapQuestions(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<string[]> {
+  const rows = await connection.query
+    .selectFrom('supportKnowledgeGaps')
+    .select('question')
+    .where('ticketId', '=', ticketId)
+    .where('status', '=', 'open')
+    .orderBy('id', 'asc')
+    .execute();
+  return rows.map((row) => String(row.question));
+}
+
+/**
+ * Notes what the knowledge base could not answer on a ticket, once: a question already open on the ticket is the same
+ * gap, brought up to the run that met it last, rather than another beside it. One filled before is noted afresh, as
+ * the knowledge base still did not answer it.
+ */
+async function noteGap(
+  connection: DatabaseConnection,
+  run: { readonly id: string; readonly ticketId: string },
+  question: string,
+  now: Date,
+): Promise<void> {
+  const open = await connection.query
+    .selectFrom('supportKnowledgeGaps')
+    .select(['id', 'question'])
+    .where('ticketId', '=', run.ticketId)
+    .where('status', '=', 'open')
+    .orderBy('id', 'asc')
+    .execute();
+  const same = open.find(
+    (row) => gapKey(String(row.question)) === gapKey(question),
+  );
+  if (same) {
+    await connection.query
+      .updateTable('supportKnowledgeGaps')
+      .set({ runId: run.id, question })
+      .where('id', '=', String(same.id))
+      .execute();
+    return;
+  }
+  await connection.query
+    .insertInto('supportKnowledgeGaps')
+    .values({
+      id: sortableId(),
+      ticketId: run.ticketId,
+      runId: run.id,
+      question,
+      status: 'open',
+      createdAt: now,
+    })
+    .execute();
+}
+
 /** Records a finished draft as waiting for the person who asked, and what it could not answer as a gap to fill. */
 export async function writeDraftOutcome(
   connection: DatabaseConnection,
@@ -671,17 +740,7 @@ export async function writeDraftOutcome(
     })
     .execute();
   if (!result.answerable && result.gap)
-    await connection.query
-      .insertInto('supportKnowledgeGaps')
-      .values({
-        id: sortableId(),
-        ticketId: run.ticketId,
-        runId: run.id,
-        question: result.gap,
-        status: 'open',
-        createdAt: now,
-      })
-      .execute();
+    await noteGap(connection, run, result.gap, now);
 }
 
 /**
@@ -754,17 +813,7 @@ export async function writeCustomerReplyOutcome(
   // What the help center should have answered is noted whether it drafted or handed over: a handover because the
   // knowledge base does not say is where a gap is most often found, and it was lost while only a draft noted one.
   if (!result.answerable && result.gap)
-    await connection.query
-      .insertInto('supportKnowledgeGaps')
-      .values({
-        id: sortableId(),
-        ticketId: run.ticketId,
-        runId: run.id,
-        question: result.gap,
-        status: 'open',
-        createdAt: now,
-      })
-      .execute();
+    await noteGap(connection, run, result.gap, now);
   if (result.handoff) {
     // What it sent last did not settle it: that counts against sending.
     await connection.query
@@ -970,17 +1019,7 @@ export async function writePreparedDraftOutcome(
 ): Promise<void> {
   // What the knowledge base should have answered is noted whether or not there is a draft to show.
   if (result.answerable === false && result.gap)
-    await connection.query
-      .insertInto('supportKnowledgeGaps')
-      .values({
-        id: sortableId(),
-        ticketId: run.ticketId,
-        runId: run.id,
-        question: result.gap,
-        status: 'open',
-        createdAt: now,
-      })
-      .execute();
+    await noteGap(connection, run, result.gap, now);
   if (!result.ready) return;
   // Those prepared before and still waiting give way to it.
   await setAsidePreparedDrafts(

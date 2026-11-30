@@ -71,9 +71,9 @@ test('customer auto-reply retains the exact pre-batch system while staff draftin
     '{"title":"ticket","conversation":[]}',
     [],
   );
-  // SHA-256 of the system with this unchanged skill string, since the approval request left its answer and a refund became sensitive.
+  // SHA-256 of the system with this unchanged skill string, since the approval request left its answer, a refund became sensitive, and a question already noted as a gap on the ticket is written as it was noted.
   expect(createHash('sha256').update(customer.system!).digest('hex')).toBe(
-    'c476bf6a9262e51585d3a1961f0e835def81161fcb351e944f35bfc41765fbad',
+    '6f1f5f36edd2c41125297da6a450782dc8be7cd42425036134ad19c0cc6c4986',
   );
   expect(customer.prompt).toBe(
     '{"ticket":{"title":"ticket","conversation":[]},"sources":[]}',

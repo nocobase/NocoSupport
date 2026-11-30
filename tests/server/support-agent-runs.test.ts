@@ -215,6 +215,8 @@ test('reading runs and turning the agents on need the settings item', async ({
     nextStep: 'on',
     investigation: 'on',
     translate: 'on',
+    draft: 'on',
+    gapAdvice: 'on',
     workingLanguage: 'zh-CN',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
@@ -1704,6 +1706,64 @@ test('what the knowledge base cannot answer becomes a gap for a person to fill',
     `/supportKnowledgeGaps/${row.id}/resolve`,
   );
   expect(resolved.body.data).toEqual({ resolved: true });
+});
+
+test('the same question met again on a ticket stays one gap, brought up to the run that met it last', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  const service = app.container.resolve(supportAgentsToken);
+  model.answer = triageAnswer([]);
+  await service.drain(later(1));
+  const gap = `企业版支持多少并发${worlds}`;
+  const draft = async (said: string) => {
+    model.script = [
+      { text: JSON.stringify({ queries: ['并发'] }) },
+      { text: JSON.stringify(draftAnswer('', [], said)) },
+    ];
+    model.requests.length = 0;
+    const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
+    await vi.waitFor(async () =>
+      expect(
+        (
+          await send(
+            agent,
+            'GET',
+            `/tickets/${ticketId}/agentDrafts/${asked.body.data.id}`,
+          )
+        ).body.data.status,
+      ).toBe('succeeded'),
+    );
+    return String(asked.body.data.id);
+  };
+  const gapsOfTicket = async () =>
+    (
+      await send(agent, 'GET', '/supportKnowledgeGaps?pageSize=50')
+    ).body.data.filter((item: Body) => item.ticket.id === ticketId);
+
+  await draft(gap);
+  // The second draft is shown what was noted, and the same words, however they end, are the same gap.
+  const second = await draft(` ${gap}？`);
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
+    'notedGaps',
+  );
+  const rows = await gapsOfTicket();
+  expect(rows).toHaveLength(1);
+  const stored = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportKnowledgeGaps')
+    .select('runId')
+    .where('id', '=', rows[0].id)
+    .executeTakeFirstOrThrow();
+  expect(stored.runId).toBe(second);
+
+  // Another question is another gap.
+  await draft(`另一个问题${worlds}`);
+  expect(await gapsOfTicket()).toHaveLength(2);
 });
 
 test('a person who keeps the knowledge base asks where a gap belongs and what to write, from what was found', async ({

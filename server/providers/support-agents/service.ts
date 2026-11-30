@@ -19,6 +19,7 @@ import {
   queueReviews,
   saidOf,
   standingWith,
+  openGapQuestions,
   writeCustomerReplyOutcome,
   writeDraftOutcome,
   writePreparedDraftOutcome,
@@ -64,6 +65,7 @@ import {
   parseDraft,
   parseQueries,
   queryRequest,
+  withNotedGaps,
 } from './draft.js';
 import {
   EXTERNAL_SPACE,
@@ -1274,7 +1276,15 @@ export class SupportAgentService {
         ),
       );
       return {
-        ...customerReplyRequest(skill.text, subject.ticket, sources),
+        ...customerReplyRequest(
+          skill.text,
+          // What it already noted as missing, so the same question is noted once (`noteGap`).
+          withNotedGaps(
+            subject.ticket,
+            await openGapQuestions(this.root(), ticketId),
+          ),
+          sources,
+        ),
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: (tx, text) => finish(parseCustomerReply(text, sources))(tx),
@@ -1750,7 +1760,10 @@ export class SupportAgentService {
       return {
         ...draftRequest(
           skill.text,
-          subject.ticket,
+          withNotedGaps(
+            subject.ticket,
+            await openGapQuestions(this.root(), ticketId),
+          ),
           sources,
           undefined,
           occasion?.settled,
