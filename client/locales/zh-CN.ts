@@ -1365,7 +1365,7 @@ const zhCN: AppResource = {
     workingLanguageHint: 'Agent 输出的内容用这种语言。',
     translate: '多语言翻译',
     translateHint:
-      '客服点翻译才翻译客户消息，默认译成自己的界面语言，也可以换别的语言；客服回复可一键译成客户语言。翻译时同时识别客户用的语言，起草回复跟着用它。新工单的自动确认先在本地判断客户语言，判断不出时才调用一次模型。',
+      '客服点翻译才翻译客户消息，默认译成自己的界面语言，也可以换别的语言；客服回复可一键译成客户语言。翻译时同时识别客户用的语言，起草回复和自动回复都用它。新工单的自动确认先在本地判断客户语言，判断不出时才调用一次模型。',
     investigation: '调查工单',
     investigationHint:
       '查同公司近 7 天的工单、同类工单、知识库和关联的任务；是缺陷时，还查已授权仓库的 issue、版本改动和代码。结论、下一步和不该做的事写成一条内部备注。',
@@ -1373,7 +1373,7 @@ const zhCN: AppResource = {
     nextStepHint: '用两句话说明客户要什么、现在在等谁，以及下一步该做什么。',
     insights: '每周洞察',
     insightsHint:
-      '汇总本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。工单突增时通知这家公司的负责人。',
+      '汇总本周工单数和上周对比、工单集中在哪些主题，以及哪些客户的工单比平时多出一倍以上。',
     grouping: '找同类工单',
     groupingHint:
       '寻找最近 30 天内报同一问题的其他工单；确定的直接归为一组，不确定的列为“可能相关”。',
@@ -4985,7 +4985,6 @@ const zhCN: AppResource = {
       approvalDecided: '审批有结果',
       approvalCommented: '审批有新评论',
       serviceExpiring: '服务快到期',
-      customerSpike: '工单激增',
       agentRunFailed: 'Agent 处理失败',
       agentHandoff: 'Agent 转人工',
       knowledgeSyncFailed: '文档同步失败',
@@ -5007,7 +5006,6 @@ const zhCN: AppResource = {
       approvalDecided: '你提交的审批被通过或拒绝时',
       approvalCommented: '有人评论你提交或审批的申请时',
       serviceExpiring: '你负责的公司有服务 30 天内到期时',
-      customerSpike: '你负责的公司本周工单比平时多出一倍以上时',
       agentRunFailed: 'Agent 没能处理你负责的工单，或者调用不了模型时',
       agentHandoff: 'Agent 认为你负责的工单该由人处理时',
       knowledgeSyncFailed: '你最后保存的外部文档来源完全同步不了时',
@@ -5029,7 +5027,6 @@ const zhCN: AppResource = {
       approvalDecided: '审批的提交人',
       approvalCommented: '审批的提交人和审批人，评论人除外',
       serviceExpiring: '公司的负责人',
-      customerSpike: '公司的负责人',
       agentRunFailed: '工单的负责人',
       agentHandoff: '工单的负责人',
       knowledgeSyncFailed: '最后保存该来源的人',

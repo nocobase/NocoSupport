@@ -1707,7 +1707,7 @@ export async function queueInsight(
   return true;
 }
 
-/** Keeps the week's summary, and tells each company's owner when its tickets jumped. */
+/** Keeps the week's summary. */
 export async function writeInsightOutcome(
   connection: DatabaseConnection,
   runId: string,
@@ -1786,50 +1786,5 @@ export async function writeInsightOutcome(
       createdAt: now,
     })
     .execute();
-  if (!insight.spikes.length) return;
-  const companies = await connection.query
-    .selectFrom('companies')
-    .select(['id', 'name', 'ownerId'])
-    .where(
-      'id',
-      'in',
-      insight.spikes.map((spike) => spike.companyId),
-    )
-    .execute();
-  const week = insight.periodEnd.toISOString().slice(0, 10);
-  await noticeSafely(connection, 'customerSpike', (savepoint) =>
-    recordNotices(
-      savepoint,
-      insight.spikes.flatMap((spike) => {
-        const company = companies.find(
-          (row) => str(row.id) === spike.companyId,
-        );
-        if (!company?.ownerId) return [];
-        const name = str(company.name);
-        return [
-          {
-            key: `customerSpike:${spike.companyId}:${week}`,
-            userId: str(company.ownerId),
-            type: 'customerSpike' as const,
-            subject: {
-              type: 'company' as const,
-              id: spike.companyId,
-              label: name,
-            },
-            data: {
-              company: { id: spike.companyId, name },
-              tickets: spike.tickets,
-              usual: spike.usual,
-            },
-            targetPath: `/companies/${spike.companyId}`,
-            params: {
-              company: name,
-              tickets: spike.tickets,
-              usual: spike.usual,
-            },
-          },
-        ];
-      }),
-    ),
-  );
+  // Owners were told of a jump until 2026-11-30, when the user dropped it: the week's summary still names them.
 }

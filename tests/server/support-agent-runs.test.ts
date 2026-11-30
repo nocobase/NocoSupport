@@ -4535,7 +4535,8 @@ test('each week is summed up for the team, and a company whose tickets jumped ha
     .where('type', '=', 'customerSpike')
     .where('subjectId', '=', busy.id)
     .execute();
-  expect(notices.map((notice) => notice.userId)).toEqual([lead.user.id]);
+  // The week names it, and nobody is told: owners were until 2026-11-30.
+  expect(notices).toEqual([]);
 
   // Turned off, no week is summed up.
   await connection.query

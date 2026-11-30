@@ -44,7 +44,6 @@ export const NOTIFICATION_TYPES = [
   'taskSyncFailed',
   'agentRunFailed',
   'agentHandoff',
-  'customerSpike',
   'knowledgeSyncFailed',
   'channelGroupUnbound',
 ] as const;

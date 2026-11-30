@@ -1445,7 +1445,7 @@ const enUS = {
       'Says in two sentences what the customer needs, who it waits on now, and what to do next.',
     insights: 'Weekly insights',
     insightsHint:
-      'How many tickets came in this week against the week before, the themes they ran to, and the companies whose tickets more than doubled. When a company’s tickets jump, its owner is told.',
+      'How many tickets came in this week against the week before, the themes they ran to, and the companies whose tickets more than doubled.',
     grouping: 'Find the same problem in other tickets',
     groupingHint:
       'Looks through the last 30 days for other tickets that report the same problem; those it is sure of are grouped, and those it is not are listed as possibly related.',
@@ -1459,7 +1459,7 @@ const enUS = {
     workingLanguageHint: 'What the agent writes is in this language.',
     translate: 'Translation',
     translateHint:
-      'A customer’s message is translated only when a colleague asks, into their own interface language by default or another they choose. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
+      'A customer’s message is translated only when a colleague asks, into their own interface language by default or another they choose. A colleague’s reply can be put into the customer’s language in one step. Translating also finds the customer’s language, which drafted replies and the automatic reply are written in. A new ticket’s acknowledgement tells the customer’s language locally first and asks the model once only when it cannot.',
     save: 'Save',
     saved: 'Settings saved',
     changed: 'Someone just changed these settings. Refresh and try again.',
@@ -5262,7 +5262,6 @@ const enUS = {
       approvalDecided: 'Approval decided',
       approvalCommented: 'Comment on an approval',
       serviceExpiring: 'Service ending soon',
-      customerSpike: 'Ticket spike',
       agentRunFailed: 'Agent could not work',
       agentHandoff: 'Agent hands over',
       knowledgeSyncFailed: 'Document sync failed',
@@ -5291,8 +5290,6 @@ const enUS = {
         'When someone comments on an approval you submitted or decide',
       serviceExpiring:
         'When a service of a company you own ends within 30 days',
-      customerSpike:
-        'When a company you own sends more than twice its usual tickets in a week',
       agentRunFailed:
         'When the agent could not work on a ticket you own, or cannot call its model',
       agentHandoff:
@@ -5319,7 +5316,6 @@ const enUS = {
       approvalCommented:
         'The approval’s applicant and approvers, except who commented',
       serviceExpiring: 'The company’s owner',
-      customerSpike: 'The company’s owner',
       agentRunFailed: 'The ticket’s owner',
       agentHandoff: 'The ticket’s owner',
       knowledgeSyncFailed: 'Who saved the source last',

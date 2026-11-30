@@ -26,6 +26,7 @@ export const NOTICE_TYPES = [
   'taskSyncFailed',
   'agentRunFailed',
   'agentHandoff',
+  // No longer sent (2026-11-30): kept so that one already received still reads.
   'customerSpike',
   'knowledgeSyncFailed',
   'channelGroupUnbound',

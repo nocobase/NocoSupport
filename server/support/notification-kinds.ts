@@ -128,13 +128,6 @@ export const KIND_TEXT: Readonly<Record<NotificationType, KindText>> = {
     trigger: 'When a service of a company you own ends within 30 days',
     recipients: 'The company’s owner',
   },
-  customerSpike: {
-    category: 'customers',
-    name: 'Ticket spike',
-    trigger:
-      'When a company you own sends more than twice its usual tickets in a week',
-    recipients: 'The company’s owner',
-  },
   agentRunFailed: {
     category: 'agents',
     name: 'Agent could not work',
