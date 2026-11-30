@@ -74,7 +74,7 @@ export interface AgentRun {
     readonly renamed?: string;
     readonly mode?: 'test' | 'suggest' | 'auto';
     readonly sent?: boolean;
-    readonly held?: 'trust' | 'personReplied' | 'notGrounded';
+    readonly held?: 'trust' | 'personReplied' | 'notGrounded' | 'askedBefore';
     /** For a grouping: the problem it found the ticket to share, and how many tickets joined its group. */
     readonly groups?: readonly {
       readonly theme: string;
@@ -463,8 +463,13 @@ function Outcome({
             <p className='line-clamp-2 text-xs whitespace-normal text-muted-foreground' />
           }
         >
+          {/* On trial nothing was to be sent: what it says there is what sending would have done. */}
           {run.result.held
-            ? `${t(`agentRuns.held.${run.result.held}`)} · `
+            ? `${t(
+                run.result.mode === 'auto'
+                  ? `agentRuns.held.${run.result.held}`
+                  : `agentRuns.heldOnTrial.${run.result.held}`,
+              )} · `
             : ''}
           {run.result.text}
         </Hint>

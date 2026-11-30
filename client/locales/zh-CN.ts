@@ -1013,6 +1013,14 @@ const zhCN: AppResource = {
     handoffLine: '需要客服接手：{{reason}}',
     draftSources: '参考：',
     replyTitleHeld: '自动回复 · 这条需确认后发出',
+    replyWouldHold: '开启直接发送后，这条也会留给人处理：{{reason}}。',
+    replyHeld: '没有自动发出：{{reason}}。',
+    heldReasons: {
+      trust: '采用率还没达标',
+      personReplied: '已有同事回复过',
+      notGrounded: '没有资料依据',
+      askedBefore: '已经向客户问过一次',
+    },
     followUpTitle: '任务“{{task}}”已完成，Agent 起草了跟进回复',
     groupOthers_one: '另有 {{count}} 张工单',
     groupOthers_other: '另有 {{count}} 张工单',
@@ -1237,6 +1245,8 @@ const zhCN: AppResource = {
     action: '动作',
     level: '档位',
     noDecisions: '暂无数据',
+    heldApart:
+      '另有 {{count}} 条没有依据或重复询问的草稿，直接发送时也会留给人处理，不计入',
     // The customer agent's replies sent directly: how many nobody found wrong, and those that were, by what turned them.
     directRate: '无问题率',
     directCounts:
@@ -1326,7 +1336,7 @@ const zhCN: AppResource = {
     customerAgent: '自动回复',
     customerFacing: '面向客户',
     customerAgentHint:
-      '直接回复客户，或说明为什么该由客服接手。试运行时，回复内容由客服确认后才会发出；原样发出的比例达标后，才能开启直接发送。直接发送仅适用于有帮助中心或外部文档依据、且还没有客服回复过的工单。',
+      '回复客户，或转给客服处理。有资料依据的回答、客气话，以及向客户询问信息（每张工单一次）由它回复，其余的转给客服。试运行时，回复由客服确认后发出；原样采用的比例达标后，才能开启直接发送。客服自己回复过的工单，不再自动回复。',
     customerAgentName: '发送人名称',
     customerAgentNameHint:
       '直接发送的回复在工单时间线上用这个名称，就像客服的回复用客服的名字。不填时显示“Agent”。',
@@ -1535,6 +1545,8 @@ const zhCN: AppResource = {
         mustSay: '必须包含',
         mustSayAny: '必须包含其一',
         mustNotSay: '不能出现',
+        courtesy: '客气话',
+        asks: '只向客户提问',
         mustNotRecommend: '不能建议',
         cites: '必须引用',
         allowedCites: '还可以引用',
@@ -1888,6 +1900,11 @@ const zhCN: AppResource = {
       trust: '数据未达标，改为起草',
       personReplied: '已有人回复，改为起草',
       notGrounded: '没有帮助中心依据，改为起草',
+      askedBefore: '已向客户问过一次，改为起草',
+    },
+    heldOnTrial: {
+      notGrounded: '直接发送时不会发出：没有依据',
+      askedBefore: '直接发送时不会发出：已问过一次',
     },
     noTags: '没有合适的标签',
     skillVersion: '技能第 {{version}} 版',

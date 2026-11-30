@@ -2312,6 +2312,20 @@ test('when a customer writes, a reply is prepared from what any customer may rea
     agentEdited: false,
     agentName: null,
   });
+
+  // A reply sent from its draft leaves the conversation the customer agent's: the customer writing again gets another.
+  const replyRuns = async () =>
+    (await runsOf(app, ticketId)).filter((row) => row.capability === 'reply');
+  await customerWrites(app, ticketId, '收到邮件了，但链接打不开。');
+  expect(await replyRuns()).toHaveLength(2);
+  // A colleague's reply in their own words takes it up: nothing more is prepared unasked.
+  await app.container.resolve(supportAgentsToken).drain(later(2));
+  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: '我来帮您看一下。',
+  });
+  await customerWrites(app, ticketId, '好的，等你消息。');
+  expect(await replyRuns()).toHaveLength(2);
 });
 
 test('with the help center closed, a reply does not search its articles, which are not yet confirmed for customers', async ({
@@ -2452,7 +2466,7 @@ test('a customer asking for a person is handed over without asking a model, and 
   expect((await insightsOf(agent, ticketId)).customerReply.handoff).toBe(null);
 });
 
-test('what the model hands over drafts nothing, and from then on a customer’s message asks nothing of the agents', async ({
+test('what the model hands over drafts nothing; the customer writing again is tried again, unless they asked for a person', async ({
   app,
   testApp,
 }) => {
@@ -2499,12 +2513,21 @@ test('what the model hands over drafts nothing, and from then on a customer’s 
     { question: '多扣的续费怎么申请退回', status: 'open', runId: handed.runId },
   ]);
 
-  // Handed over, the conversation is a person's: a customer's message prepares nothing, neither the customer agent's
-  // reply nor a draft. Whoever handles it asks for a draft when they want one.
+  // It was this message the sources could not answer: the customer's next may be one they do, so it is tried.
+  const queued = async () =>
+    (await runsOf(app, ticketId))
+      .filter((row) => row.status === 'queued')
+      .map((row) => row.capability);
   await customerWrites(app, ticketId, '另外，发票怎么开？');
-  expect(
-    (await runsOf(app, ticketId)).filter((row) => row.status === 'queued'),
-  ).toEqual([]);
+  expect(await queued()).toEqual(['reply']);
+  // Asking for a person is answered by a person: a customer's message then prepares nothing until one replies.
+  await customerWrites(app, ticketId, '请转人工处理。');
+  await service.drain(later(2));
+  expect((await insightsOf(agent, ticketId)).customerReply).toMatchObject({
+    handoff: { reason: 'requestedHuman' },
+  });
+  await customerWrites(app, ticketId, '人呢？');
+  expect(await queued()).toEqual([]);
 });
 
 test('once a colleague has replied, a customer’s message asks nothing of the agents, as it does while the customer agent is off', async ({
@@ -2806,6 +2829,94 @@ test('thanks after a sent reply gets a short courtesy, sent without a source and
   expect(JSON.parse(latest!.result).held).toBe('notGrounded');
 });
 
+test('a reply that only asks is sent by itself once; on trial and when sending alike, what the rule keeps for a person is handed over with no draft', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket, turn } = await world(testApp);
+  await turn(true);
+  const ticketId = await newTicket();
+  await figures(app, ticketId, Array(30).fill('accepted'));
+  await customerAgent(app, lead, await modelOf(lead), 'auto');
+  const service = app.container.resolve(supportAgentsToken);
+  const asking = (reply: string) => [
+    { text: JSON.stringify({ queries: ['导入'] }) },
+    {
+      text: JSON.stringify({
+        reply,
+        answerable: false,
+        citations: [],
+        gap: null,
+        courtesy: false,
+        asks: true,
+        handoff: null,
+      }),
+    },
+  ];
+  const latestRun = async (id: string) =>
+    JSON.parse(
+      (await runsOf(app, id))
+        .filter((row) => row.capability === 'reply')
+        .sort((a, b) => String(b.id).localeCompare(String(a.id)))[0]!.result,
+    );
+  const agentReplies = async (id: string) =>
+    (await repliesOf(agent, id)).filter(
+      (entry: Body) => entry.actorType === 'agent',
+    );
+
+  await customerWrites(app, ticketId, '导入的时候报错了');
+  model.script = asking('请把完整的错误提示原文发给我们。');
+  await service.drain(later(1));
+  expect(await agentReplies(ticketId)).toHaveLength(1);
+  expect(await latestRun(ticketId)).toMatchObject({ asks: true, sent: true });
+
+  // It asks once on a ticket: asking again is handed over.
+  await customerWrites(app, ticketId, '提示是导入失败');
+  model.script = asking('请再发一下导入文件。');
+  await service.drain(later(2));
+  expect(await agentReplies(ticketId)).toHaveLength(1);
+  expect(await latestRun(ticketId)).toMatchObject({
+    held: 'askedBefore',
+    text: '',
+    handoff: { reason: 'noKnowledge' },
+  });
+
+  // On trial the same rule: an answer no source backs is handed over, with no draft waiting for a person.
+  await customerAgent(app, lead, await modelOf(lead), 'suggest');
+  const trial = await newTicket();
+  await customerWrites(app, trial, '怎么开发票？');
+  model.script = [
+    { text: JSON.stringify({ queries: ['发票'] }) },
+    {
+      text: JSON.stringify({
+        reply: '请在后台申请。',
+        answerable: false,
+        citations: [],
+        gap: null,
+        handoff: null,
+      }),
+    },
+  ];
+  await service.drain(later(3));
+  expect(await latestRun(trial)).toMatchObject({
+    mode: 'suggest',
+    held: 'notGrounded',
+    handoff: { reason: 'noKnowledge' },
+  });
+  const drafts = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('supportAgentSuggestions')
+    .select('id')
+    .where('ticketId', '=', trial)
+    .where('action', '=', 'customerReply')
+    .execute();
+  expect(drafts).toEqual([]);
+  expect((await insightsOf(agent, trial)).customerReply).toMatchObject({
+    handoff: { reason: 'noKnowledge' },
+  });
+});
+
 test('a customer asking for a person after a sent reply counts it as a miss', async ({
   app,
   testApp,
@@ -2832,7 +2943,7 @@ test('a customer asking for a person after a sent reply counts it as a miss', as
   });
 });
 
-test('while it may send, it drafts for a person once a person has replied, when the figures fall, or without the help center behind it', async ({
+test('while it may send, it drafts for a person once a person has replied or when the figures fall, and hands over without the help center behind it', async ({
   app,
   testApp,
 }) => {
@@ -2871,26 +2982,26 @@ test('while it may send, it drafts for a person once a person has replied, when 
     'personReplied',
   );
 
+  // An answer no source backs is no draft for a person to check: it is handed over, as it would be on trial.
   const second = await newTicket();
   await customerWrites(app, second, '怎么开发票？');
-  expect(
-    await heldOn(
-      second,
-      [
-        { text: JSON.stringify({ queries: ['发票'] }) },
-        {
-          text: JSON.stringify({
-            reply: '请在后台申请。',
-            answerable: false,
-            citations: [],
-            gap: '开发票的流程',
-            handoff: null,
-          }),
-        },
-      ],
-      2,
-    ),
-  ).toBe('notGrounded');
+  model.script = [
+    { text: JSON.stringify({ queries: ['发票'] }) },
+    {
+      text: JSON.stringify({
+        reply: '请在后台申请。',
+        answerable: false,
+        citations: [],
+        gap: '开发票的流程',
+        handoff: null,
+      }),
+    },
+  ];
+  await service.drain(later(2));
+  expect((await insightsOf(agent, second)).customerReply).toMatchObject({
+    sent: false,
+    handoff: { reason: 'noKnowledge' },
+  });
 
   // The figures fell after it was turned on: the saved level stays, and it drafts until they recover.
   await figures(app, first, [

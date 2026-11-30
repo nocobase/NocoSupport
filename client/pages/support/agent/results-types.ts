@@ -16,6 +16,11 @@ export interface ActionStats {
   readonly expired: number;
   readonly sent: number;
   /**
+   * For the customer agent's replies, the drafts decided that its words would have kept for a person even when sending
+   * (not grounded, or asking again): not in `accepted`, `edited` or `rejected`.
+   */
+  readonly held?: number;
+  /**
    * For the customer agent's replies, those it sent itself that were counted against it, by what turned them; they
    * are not in `rejected`, which is the drafts a person set aside.
    */

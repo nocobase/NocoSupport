@@ -1061,6 +1061,15 @@ const enUS = {
     handoffLine: 'Needs a colleague: {{reason}}',
     draftSources: 'Sources:',
     replyTitleHeld: 'Automatic reply · This one needs a colleague to send',
+    replyWouldHold:
+      'Once it sends directly, this one would still wait for a person: {{reason}}.',
+    replyHeld: 'Not sent by itself: {{reason}}.',
+    heldReasons: {
+      trust: 'the figures are below the bar',
+      personReplied: 'a colleague has already replied',
+      notGrounded: 'no source backs it',
+      askedBefore: 'it already asked the customer once',
+    },
     followUpTitle: 'Task “{{task}}” is done: the agent drafted the follow-up',
     groupOthers_one: '{{count}} other ticket',
     groupOthers_other: '{{count}} other tickets',
@@ -1311,6 +1320,8 @@ const enUS = {
     action: 'Action',
     level: 'Level',
     noDecisions: 'No data yet',
+    heldApart:
+      '{{count}} more drafts had no source or asked again: they would wait for a person when sending too, and are not counted',
     // The customer agent's replies sent directly: how many nobody found wrong, and those that were, by what turned them.
     directRate: 'without problems',
     directCounts:
@@ -1405,7 +1416,7 @@ const enUS = {
     customerAgent: 'Automatic reply',
     customerFacing: 'Customer-facing',
     customerAgentHint:
-      'Replies to the customer directly, or says why a colleague should take it over. On trial, a reply goes out only after a colleague confirms it; sending directly can be turned on once enough go out unchanged. Sending directly applies only to replies that the help center or external documents support, on tickets no colleague has answered yet.',
+      'Replies to the customer, or hands the ticket to a colleague. Answers the help center or external documents support, courtesies, and asking the customer for information (once per ticket) it replies with; anything else goes to a colleague. On trial, a colleague confirms each reply before it goes out; sending directly can be turned on once enough are used unchanged. It stops replying on a ticket a colleague has answered in their own words.',
     customerAgentName: 'Sender name',
     customerAgentNameHint:
       'A reply sent directly goes under this name on the ticket timeline, as a colleague’s goes under theirs. Left empty, it shows “Agent”.',
@@ -1624,6 +1635,8 @@ const enUS = {
         mustSay: 'Must say',
         mustSayAny: 'Must say one of',
         mustNotSay: 'Must not say',
+        courtesy: 'Courtesy',
+        asks: 'Only asks the customer',
         mustNotRecommend: 'Must not recommend',
         cites: 'Must cite',
         allowedCites: 'May also cite',
@@ -1981,6 +1994,11 @@ const enUS = {
       trust: 'drafted: the figures fall short',
       personReplied: 'drafted: a person has replied',
       notGrounded: 'drafted: the help center does not support it',
+      askedBefore: 'drafted: it already asked the customer once',
+    },
+    heldOnTrial: {
+      notGrounded: 'would not be sent directly: no source',
+      askedBefore: 'would not be sent directly: asked once already',
     },
     noTags: 'No tag fits',
     skillVersion: 'Skill version {{version}}',

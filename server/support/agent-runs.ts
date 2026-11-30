@@ -195,35 +195,78 @@ export const MODEL_HANDOFF_REASONS = [
 ] as const satisfies readonly (typeof HANDOFF_REASONS)[number][];
 
 /**
- * Whether a person has taken the ticket's conversation up: a colleague has replied to the customer on it, or the
- * customer agent handed it over. From then on what the customer is told is a person's to send, so a customer's next
- * message asks nothing of the agents; whoever handles it asks for a draft when they want one.
+ * Whether a person has answered the customer in their own words. A reply a colleague sent from the customer agent's
+ * draft, as written or changed, is still the customer agent's work (decided 2026-11-30): on trial every reply goes out
+ * that way, and counting it would end the trial after a ticket's first reply while sending goes on answering.
  */
-export async function takenUpByAPerson(
+export async function answeredByAPerson(
   connection: DatabaseConnection,
   ticketId: string,
 ): Promise<boolean> {
   const replied = await connection.query
     .selectFrom('ticketEntries')
-    .select('id')
-    .where('ticketId', '=', ticketId)
-    .where('type', '=', 'reply')
-    .where('actorType', '=', 'person')
+    .leftJoin(
+      'supportAgentRuns',
+      'supportAgentRuns.id',
+      'ticketEntries.agentRunId',
+    )
+    .select('ticketEntries.id')
+    .where('ticketEntries.ticketId', '=', ticketId)
+    .where('ticketEntries.type', '=', 'reply')
+    .where('ticketEntries.actorType', '=', 'person')
+    .where((eb) =>
+      eb.or([
+        eb('supportAgentRuns.capability', 'is', null),
+        eb('supportAgentRuns.capability', '!=', 'reply'),
+      ]),
+    )
     .limit(1)
     .executeTakeFirst();
-  if (replied) return true;
-  const last = await connection.query
+  return Boolean(replied);
+}
+
+/**
+ * Whether a person has taken the ticket's conversation up: a colleague has replied to the customer on it in their own
+ * words, or the customer last asked for a person. From then on what the customer is told is a person's to send, so a
+ * customer's next message asks nothing of the agents; whoever handles it asks for a draft when they want one. Any
+ * other handover does not (decided 2026-11-30): it was this message the sources could not answer, and the customer's
+ * next may be one they do.
+ */
+export async function takenUpByAPerson(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<boolean> {
+  if (await answeredByAPerson(connection, ticketId)) return true;
+  const last = await lastReplyRun(connection, ticketId);
+  return last?.handoff?.reason === 'requestedHuman';
+}
+
+/**
+ * The customer agent's latest finished reply run on a ticket, but `except`: its handover, if it made one. A run from
+ * when a reply could be only recorded (`mode: 'test'`) reached nobody, so its handover is none.
+ */
+async function lastReplyRun(
+  connection: DatabaseConnection,
+  ticketId: string,
+  except?: string,
+): Promise<{ readonly handoff: { readonly reason?: unknown } | null } | null> {
+  let query = connection.query
     .selectFrom('supportAgentRuns')
     .select('result')
     .where('ticketId', '=', ticketId)
     .where('capability', '=', 'reply' satisfies AgentCapability)
-    .where('status', '=', 'succeeded' satisfies AgentRunStatus)
-    .orderBy('id', 'desc')
-    .limit(1)
-    .executeTakeFirst();
-  const result = parseJson<{ handoff?: unknown; mode?: unknown }>(last?.result);
-  // A run from when a reply could be only recorded (`mode: 'test'`) reached nobody: a handover in it is not one.
-  return Boolean(result?.handoff) && result?.mode !== 'test';
+    .where('status', '=', 'succeeded' satisfies AgentRunStatus);
+  if (except) query = query.where('id', '!=', except);
+  const last = await query.orderBy('id', 'desc').limit(1).executeTakeFirst();
+  if (!last) return null;
+  const result = parseJson<{ handoff?: unknown; mode?: unknown }>(last.result);
+  const handoff =
+    result?.handoff &&
+    typeof result.handoff === 'object' &&
+    result.mode !== 'test'
+      ? (result.handoff as { reason?: unknown })
+      : null;
+  return { handoff };
 }
 
 /**
@@ -738,6 +781,8 @@ export async function writeCustomerReplyOutcome(
       .executeTakeFirst();
     // Nobody owns it yet: it waits in the queue, where the ticket's page says the same.
     if (!ticket?.ownerId) return;
+    // Handed over the time before too: the owner was told then, and the customer writing on is no news to them.
+    if ((await lastReplyRun(connection, run.ticketId, run.id))?.handoff) return;
     const label = ticketLabel(ticket.number);
     await noticeSafely(connection, 'agentHandoff', (savepoint) =>
       recordNotices(savepoint, [
@@ -802,6 +847,9 @@ export async function customerTrustOf(
     .select('status')
     .where('action', '=', 'customerReply' satisfies AgentAction)
     .where('status', 'in', ['accepted', 'edited', 'rejected'])
+    // Only what would have gone out by itself: drafts its words kept for a person, before such replies were handed
+    // over, are judged by nobody's sending.
+    .where('held', 'is', null)
     .orderBy('decidedAt', 'desc')
     .orderBy('id', 'desc')
     .limit(bar.sample)
@@ -819,8 +867,42 @@ export async function customerTrustOf(
 }
 
 /** Why a reply the agent could have sent waited for a person instead. */
-export const HELD_REASONS = ['trust', 'personReplied', 'notGrounded'] as const;
+export const HELD_REASONS = [
+  'trust',
+  'personReplied',
+  'notGrounded',
+  'askedBefore',
+] as const;
 export type HeldReason = (typeof HELD_REASONS)[number];
+
+/**
+ * The reasons a reply's own words give, the same on trial as when sending: a reply held by one is handed over in both.
+ * Drafts from before that, which a trial left for a person, carry the reason in their suggestion's `held`.
+ */
+export const CONTENT_HELD_REASONS = ['notGrounded', 'askedBefore'] as const;
+export type ContentHeldReason = (typeof CONTENT_HELD_REASONS)[number];
+
+/**
+ * The one rule of what the customer agent may send by itself, by its words alone, read alike on trial and when it
+ * sends: an answer every fact of which a source backs, a courtesy, or a reply that only asks the customer for what the
+ * team needs, once on a ticket. Null where it may go; otherwise why not. Whether the figures meet the bar and whether a
+ * person has answered are the sending's own checks, not the reply's.
+ */
+export function heldByItsWords(
+  result: {
+    readonly text: string;
+    readonly answerable: boolean;
+    readonly citations: readonly unknown[];
+    readonly courtesy?: boolean;
+    readonly asks?: boolean;
+    readonly handoff: unknown;
+  },
+  askedBefore: boolean,
+): ContentHeldReason | null {
+  if (result.handoff || !result.text || result.courtesy) return null;
+  if (result.asks) return askedBefore ? 'askedBefore' : null;
+  return result.answerable && result.citations.length ? null : 'notGrounded';
+}
 
 /**
  * The triggers of a draft nobody asked for: a task done for the ticket, an approval on it decided, or the customer

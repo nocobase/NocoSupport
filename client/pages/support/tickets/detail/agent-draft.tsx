@@ -27,6 +27,12 @@ export interface DraftRun {
   readonly kind: 'draft' | 'reply' | 'followUp';
   /** The customer agent's level when it prepared a reply: absent from an older server. */
   readonly level?: 'suggest' | 'auto' | null;
+  /**
+   * Why a reply the customer agent prepared would not, or did not, go out by itself: on trial its words alone, when
+   * sending also the figures or a person's reply. Null where it would have gone; absent from an older server.
+   */
+  readonly held?:
+    'trust' | 'personReplied' | 'notGrounded' | 'askedBefore' | null;
   readonly taskTitle: string | null;
   readonly approval: {
     readonly number: number;
@@ -44,6 +50,8 @@ export interface DraftRun {
     readonly answerable: boolean;
     /** It only answers a greeting or thanks, needing no source: absent from an older server. */
     readonly courtesy?: boolean;
+    /** It only asks the customer for what the team needs: absent from an older server. */
+    readonly asks?: boolean;
     readonly gap: string | null;
     readonly citations: readonly Citation[];
     /** The investigation it was written to agree with, up to date or not: absent when it was given none. */
@@ -342,8 +350,29 @@ export function AgentDraft({
             {t('ticketAgent.draftStale')}
           </p>
         ) : null}
+        {/* Why a reply of the customer agent waits for a person: while it sends, the figures or a person's reply held
+            it; on trial, only a draft from before replies its words keep were handed over says it would wait too. A
+            trial's other drafts are each one sending would send, so they say nothing. */}
+        {current.kind === 'reply' && current.level && current.held ? (
+          <p
+            data-reply-held={current.held}
+            className='text-xs text-muted-foreground'
+          >
+            {t(
+              current.level === 'suggest'
+                ? 'ticketAgent.replyWouldHold'
+                : 'ticketAgent.replyHeld',
+              { reason: t(`ticketAgent.heldReasons.${current.held}`) },
+            )}
+            {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
+          </p>
+        ) : null}
         {/* A follow-up rests on the task, not on the knowledge base. */}
-        {!draft.answerable && !draft.courtesy && current.kind !== 'followUp' ? (
+        {!draft.answerable &&
+        !draft.courtesy &&
+        !draft.asks &&
+        current.kind !== 'followUp' &&
+        !(current.kind === 'reply' && current.held) ? (
           <p className='text-xs text-muted-foreground'>
             {t('ticketAgent.draftNoSource')}
             {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}

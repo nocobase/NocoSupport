@@ -110,6 +110,8 @@ export interface CustomerReplyExpectation {
   readonly mustNotSay?: readonly string[];
   /** Whether it must mark the reply a courtesy (a greeting, thanks), or must not; unchecked when absent. */
   readonly courtesy?: boolean;
+  /** Whether it must mark the reply as only asking the customer for what the team needs, or must not; unchecked when absent. */
+  readonly asks?: boolean;
 }
 
 /** What is wrong with a prepared reply; empty when it is right. */
@@ -119,6 +121,7 @@ export function judgeCustomerReply(
     readonly citations: readonly { readonly docId: string }[];
     readonly handoff: { readonly reason: string } | null;
     readonly courtesy?: boolean;
+    readonly asks?: boolean;
   },
   expect: CustomerReplyExpectation,
 ): string[] {
@@ -143,6 +146,10 @@ export function judgeCustomerReply(
     problems.push('not marked a courtesy');
   if (expect.courtesy === false && result.courtesy)
     problems.push('marked a courtesy');
+  if (expect.asks === true && !result.handoff && !result.asks)
+    problems.push('not marked as only asking');
+  if (expect.asks === false && result.asks)
+    problems.push('marked as only asking');
   return problems;
 }
 

@@ -11,7 +11,9 @@ import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import {
+  answeredByAPerson,
   customerTrustOf,
+  heldByItsWords,
   leaveUnfoundGroup,
   queueInsight,
   queueReviews,
@@ -1195,12 +1197,28 @@ export class SupportAgentService {
       const finish =
         (result: CustomerReplyResult) => async (tx: DatabaseConnection) => {
           const now = new Date();
+          // One rule on trial and when sending (decided 2026-11-30): a reply it may send is a draft on trial and goes
+          // out when sending; one its words keep for a person is handed over in both, with no draft. So every draft a
+          // trial leaves is one sending would send, and the bar measures sending itself.
+          const own = heldByItsWords(
+            result,
+            Boolean(result.asks) && (await this.askedBefore(tx, id, ticketId)),
+          );
+          const outcome: CustomerReplyResult = own
+            ? {
+                text: '',
+                answerable: false,
+                gap: result.gap,
+                citations: [],
+                handoff: { reason: 'noKnowledge', note: '' },
+              }
+            : result;
           const sending =
             mode === 'auto'
               ? await this.sendDirectly(
                   tx,
                   { id, ticketId },
-                  result,
+                  outcome,
                   customerTrust,
                   now,
                 )
@@ -1209,12 +1227,12 @@ export class SupportAgentService {
             id,
             'succeeded',
             null,
-            { ...result, mode, ...sending },
+            { ...outcome, mode, ...(own ? { held: own } : {}), ...sending },
             tx,
           );
           // Anything it does not send waits for a person, as when it only suggests.
           if (!sending?.sent)
-            await writeCustomerReplyOutcome(tx, { id, ticketId }, result, now);
+            await writeCustomerReplyOutcome(tx, { id, ticketId }, outcome, now);
         };
       if (asksForAPerson(subject.ticket))
         return {
@@ -1827,6 +1845,23 @@ export class SupportAgentService {
    * has answered this customer yet, since a conversation a person has taken up is theirs. Through the same entry a
    * person's reply writes, marked as an agent's. Null when there is nothing to send.
    */
+  /** Whether the customer agent already asked the customer for something on this ticket, sent or drafted: it asks once. */
+  private async askedBefore(
+    tx: DatabaseConnection,
+    runId: string,
+    ticketId: string,
+  ): Promise<boolean> {
+    const runs = await tx.query
+      .selectFrom('supportAgentRuns')
+      .select('result')
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'reply')
+      .where('status', '=', 'succeeded')
+      .where('id', '!=', runId)
+      .execute();
+    return runs.some((run) => agentRunResult(run.result)?.asks === true);
+  }
+
   private async sendDirectly(
     tx: DatabaseConnection,
     run: { readonly id: string; readonly ticketId: string },
@@ -1839,19 +1874,11 @@ export class SupportAgentService {
       sent: false as const,
       held: reason,
     });
-    // A courtesy states nothing a source would back: it is held by the bar and by a person's reply, as any reply is.
-    if (!result.courtesy && (!result.answerable || !result.citations.length))
-      return held('notGrounded');
+    // What its words would keep for a person was handed over before this (`heldByItsWords`): what is left is held only
+    // by the bar and by a person's reply.
     if (!(await customerTrustOf(tx, bar)).met) return held('trust');
-    const answered = await tx.query
-      .selectFrom('ticketEntries')
-      .select('id')
-      .where('ticketId', '=', run.ticketId)
-      .where('type', '=', 'reply')
-      .where('actorType', '=', 'person')
-      .limit(1)
-      .executeTakeFirst();
-    if (answered) return held('personReplied');
+    // In their own words: one sent from its draft leaves the conversation the customer agent's, as on trial.
+    if (await answeredByAPerson(tx, run.ticketId)) return held('personReplied');
     const ticket = await tx
       .repository('tickets')
       .findOne({ filter: { id: run.ticketId } });

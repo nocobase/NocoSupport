@@ -96,6 +96,13 @@ export function AcceptanceCard({
             {t('agentSettings.noDecisions')}
           </span>
         )}
+        {/* The customer agent's drafts its words would have kept for a person even when sending: not in the rate, as
+            not in the bar for sending, and said apart so the counts above still add up. */}
+        {row.held ? (
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {t('agentSettings.heldApart', { count: row.held })}
+          </span>
+        ) : null}
       </dd>
     </div>
   );

@@ -48,6 +48,7 @@ import {
   AGENT_CAPABILITIES,
   AGENT_RUN_STATUSES,
   customerTrustOf,
+  heldByItsWords,
   HANDOFF_REASONS,
   queueInvestigationAgain,
   queueGroupBrief,
@@ -1645,6 +1646,10 @@ export function agentRunRoutes(
                 description:
                   'Customer replies the agent sent itself and nobody has marked wrong.',
               }),
+              held: z.number().int().optional().meta({
+                description:
+                  'For `customerReply`, the drafts decided whose own words would have kept them from going out by themselves (not grounded, or asking again). They are left out of `accepted`, `edited` and `rejected`, as out of the bar for sending, so the rate is of what sending would send.',
+              }),
               direct: z
                 .object({
                   flagged: z.number().int(),
@@ -1729,7 +1734,30 @@ export function agentRunRoutes(
         const direct = { flagged: 0, poorReview: 0, handedOver: 0 };
         for (const cause of causes.values()) direct[cause] += 1;
         replies.rejected -= causes.size;
-        Object.assign(replies, { direct });
+        // Drafts its words would have kept for a person are no measure of what sending sends: counted apart.
+        const kept = await root()
+          .query.selectFrom('supportAgentSuggestions')
+          .select(['status'])
+          .where(
+            'action',
+            '=',
+            'customerReply' satisfies (typeof AGENT_ACTIONS)[number],
+          )
+          .where('held', 'is not', null)
+          .execute();
+        let held = 0;
+        for (const { status } of kept) {
+          if (
+            status === 'accepted' ||
+            status === 'edited' ||
+            status === 'rejected' ||
+            status === 'pending'
+          ) {
+            replies[status] -= 1;
+            if (status !== 'pending') held += 1;
+          }
+        }
+        Object.assign(replies, { direct, held });
       }
       return c.json({ data });
     },
@@ -3240,6 +3268,27 @@ export function agentRunRoutes(
         (result?.mode === 'suggest' || result?.mode === 'auto')
           ? result.mode
           : null,
+      // A run from before it recorded the reason on trial is read by the same rule, as the migration read its draft.
+      held:
+        run.capability !== 'reply' || !result
+          ? null
+          : (HELD_REASONS as readonly unknown[]).includes(result.held)
+            ? (result.held as (typeof HELD_REASONS)[number])
+            : result.mode === 'suggest' && !('held' in result)
+              ? heldByItsWords(
+                  {
+                    text: str(result.text),
+                    answerable: result.answerable === true,
+                    citations: Array.isArray(result.citations)
+                      ? result.citations
+                      : [],
+                    courtesy: result.courtesy === true,
+                    asks: result.asks === true,
+                    handoff: result.handoff ?? null,
+                  },
+                  false,
+                )
+              : null,
       taskTitle: task ? str(task.title) : null,
       approval: approval
         ? {
@@ -3259,6 +3308,7 @@ export function agentRunRoutes(
             text: str(result.text),
             answerable: result.answerable === true,
             courtesy: result.courtesy === true,
+            asks: result.asks === true,
             gap: str(result.gap) || null,
             citations: (result.citations ?? []) as z.infer<typeof Citation>[],
             ...(result.basis &&
@@ -3292,6 +3342,10 @@ export function agentRunRoutes(
         description:
           'For a reply the customer agent prepared: its level then, on trial (`suggest`) or sending by itself (`auto`), where this one was held for a person. Null for any other draft.',
       }),
+      held: z.enum(HELD_REASONS).nullable().meta({
+        description:
+          'For a reply the customer agent prepared: why it would not, or did not, go out by itself. On trial only its words give one (`notGrounded`, `askedBefore`); sending adds the figures falling short (`trust`) and a person having answered (`personReplied`). Null where it would have gone, and for any other draft.',
+      }),
       taskTitle: z.string().nullable().meta({
         description: 'For a follow-up, the task it reports on.',
       }),
@@ -3318,6 +3372,10 @@ export function agentRunRoutes(
           courtesy: z.boolean().meta({
             description:
               'It only answers a greeting, thanks or an acknowledgement, and needs no source.',
+          }),
+          asks: z.boolean().meta({
+            description:
+              'It only asks the customer for what the team needs to answer, and needs no source.',
           }),
           gap: z.string().nullable(),
           citations: z.array(Citation),
