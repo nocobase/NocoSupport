@@ -22,7 +22,7 @@ import {
 
 import { Link, Outlet, useLocation } from 'react-router';
 
-import { DataTable } from '#components/data-table';
+import { ColumnsCard, DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -516,6 +516,20 @@ export default function TagsPage(): ReactElement {
         pagination={false}
         showSelectedCount={false}
         loading={loading}
+        // On a phone each tag is a card, its name heading it and the other columns as lines, each still edited in
+        // place: the table's Description column shrank to nothing there, its title over the next. Its order is moved
+        // from the actions menu, as there is no room to drag.
+        renderCard={(row, card) => (
+          <ColumnsCard
+            row={row}
+            card={{ actions: card.actions }}
+            omit={['handle']}
+            labels={{
+              ticketCount: t('tags.fields.ticketCount'),
+              updatedAt: t('support.fields.updatedAt'),
+            }}
+          />
+        )}
         // Only a search can empty a list that has tags: the standard "no results" line; Clear is beside the search.
         listState={rows.length === 0 ? 'no-results' : undefined}
       />
