@@ -450,7 +450,8 @@ function PendingBody({
         className={cn(
           GRID,
           // Short facts: label beside value on a phone too, where the form below stacks its fields.
-          'grid-cols-[6rem_minmax(0,1fr)] gap-y-1 text-sm [&>dd]:leading-7 [&>dt]:leading-7',
+          // A value that wraps keeps to the text's own line height; the rows are parted by the gap.
+          'grid-cols-[6rem_minmax(0,1fr)] gap-y-2 text-sm [&>dd]:leading-6 [&>dt]:leading-6',
         )}
       >
         {/* Where the mail stands, first: the list it is in. */}

@@ -523,7 +523,13 @@ export function DataTable<TData, TValue = unknown>({
             <ul
               ref={cardListRef}
               aria-busy={loading}
-              className={cn('flex flex-col gap-2', showFeedback && 'mt-2')}
+              // Ruled, the cards are rows edge to edge with a rule above the first, as the ruled-row lists are on a phone;
+              // framed, they are cards apart (application change).
+              className={cn(
+                'flex flex-col',
+                variant === 'ruled' ? '-mx-4 border-t sm:-mx-6' : 'gap-2',
+                showFeedback && 'mt-2',
+              )}
             >
               {rows.map((row) => (
                 <DataTableCard

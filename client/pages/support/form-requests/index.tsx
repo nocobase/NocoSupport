@@ -345,39 +345,48 @@ export default function FormRequestsPage(): ReactElement {
               onClearFilters={() => clearSearch()}
               // The page's own list, ruled as the mail list and a channel's groups are.
               variant='ruled'
-              // On a phone each request is a card: who wrote and when over what they asked, and in the processed view
-              // the ticket made of it, rather than a table wider than the screen.
+              // On a phone each request is a ruled row, as a mail is: what they asked with when at its right, the start of
+              // what they wrote across the row, then who wrote it with their company and address, and in the processed view the ticket made of it at
+              // their right, rather than a table wider than the screen.
               renderCard={(row) => {
                 const item = row.original;
                 return (
                   <Link
                     to={{ pathname: item.id, search: location.search }}
-                    className='flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover'
+                    className='flex flex-col gap-1 border-b px-4 py-3 text-sm transition-colors outline-none hover:bg-tint focus-visible:bg-tint sm:px-6'
                   >
-                    <span className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
-                      <span className='min-w-0 truncate'>
-                        {item.company
-                          ? `${item.name} · ${item.company}`
-                          : item.name}
+                    <span className='flex min-w-0 items-baseline gap-3'>
+                      <span className='min-w-0 flex-1 truncate leading-snug font-medium'>
+                        {item.title}
                       </span>
-                      <span className='ml-auto shrink-0'>
+                      <span className='shrink-0 text-xs text-muted-foreground'>
                         {when(item.createdAt)}
                       </span>
                     </span>
-                    <span className='truncate font-medium'>{item.title}</span>
                     {item.preview ? (
                       <span className='truncate text-xs text-muted-foreground'>
                         {item.preview}
                       </span>
                     ) : null}
-                    {view === 'converted' && item.ticket ? (
-                      <span className='truncate text-xs'>
-                        <span className='text-muted-foreground tabular-nums'>
-                          #{item.ticket.number}
-                        </span>{' '}
-                        {item.ticket.title}
+                    <span className='flex min-w-0 items-baseline gap-3'>
+                      <span className='min-w-0 flex-1 truncate'>
+                        {item.name}
+                        <span className='text-xs text-muted-foreground'>
+                          {' '}
+                          {item.company
+                            ? `${item.company} · ${item.email}`
+                            : item.email}
+                        </span>
                       </span>
-                    ) : null}
+                      {view === 'converted' && item.ticket ? (
+                        <span
+                          className='shrink-0 text-xs text-muted-foreground tabular-nums'
+                          title={`#${item.ticket.number} ${item.ticket.title}`}
+                        >
+                          #{item.ticket.number}
+                        </span>
+                      ) : null}
+                    </span>
                   </Link>
                 );
               }}

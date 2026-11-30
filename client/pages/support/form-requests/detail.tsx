@@ -212,7 +212,9 @@ function Body({
       <dl
         className={cn(
           GRID,
-          'gap-y-1 text-sm [&>dd]:leading-7 [&>dt]:leading-7',
+          // Short facts: label beside value on a phone too, where the form below stacks its fields. A value that wraps
+          // keeps to the text's own line height; the rows are parted by the gap.
+          'grid-cols-[6rem_minmax(0,1fr)] gap-y-2 text-sm [&>dd]:leading-6 [&>dt]:leading-6',
         )}
       >
         <dt className='font-medium'>{t('formRequests.state')}</dt>
@@ -280,10 +282,10 @@ function Body({
         <dt className='font-medium'>{t('formRequests.fields.subject')}</dt>
         <dd className='break-words'>{item.title}</dd>
         {/* What they need, the longest of them: its label over it, across both columns. */}
-        <dt className='font-medium sm:col-span-2'>
+        <dt className='col-span-2 font-medium'>
           {t('formRequests.fields.message')}
         </dt>
-        <dd className='sm:col-span-2'>
+        <dd className='col-span-2'>
           <div className='max-h-72 overflow-auto rounded-md border bg-muted/30 px-3 py-2 leading-relaxed break-words whitespace-pre-wrap'>
             {item.description}
           </div>
