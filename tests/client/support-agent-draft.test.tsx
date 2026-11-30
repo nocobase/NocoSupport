@@ -118,7 +118,7 @@ it('shows what the customer agent prepared without being asked', async () => {
   ).toBe(false);
 });
 
-it('names an automatic reply by its level, and says only when it was written, the time opening how', async () => {
+it('names an automatic reply by its level, and says only when it was written, the title opening how', async () => {
   const api = apiFor(
     run({
       id: 'run-9',
@@ -132,13 +132,15 @@ it('names an automatic reply by its level, and says only when it was written, th
   );
   render(api);
   expect(await screen.findByText(copy.replyTitleTrial)).toBeTruthy();
-  const time = screen.getByRole('link', {
-    name: new RegExp(`${copy.replyWrittenAt}`),
+  // The title opens how it was written; its time is a time.
+  const title = screen.getByRole('link', {
+    name: `${enUS.agentSource.view}: ${copy.replyTitleTrial}`,
   });
-  expect(time.getAttribute('href')).toContain('agent-runs/run-9');
+  expect(title.getAttribute('href')).toContain('agent-runs/run-9');
+  expect(document.querySelector('time')?.closest('a')).toBeNull();
   // Not what started it: it always starts by itself.
   expect(screen.queryByText(enUS.agentSource.ticketCreated)).toBeNull();
-  // The time is the one way to how it was written; the other link is the article it cites, under its label, opening
+  // The title is the one way to how it was written; the other link is the article it cites, under its label, opening
   // its page in the help center, as the customer reads it.
   expect(
     screen
@@ -183,7 +185,9 @@ it('shows a handover where the reply is written, with why, when and the gap it n
   expect(screen.getByText('Nothing covers QR codes.')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: new RegExp(copy.replyWrittenAt) })
+      .getByRole('link', {
+        name: `${enUS.agentSource.view}: ${copy.replyTitleTrial}`,
+      })
       .getAttribute('href'),
   ).toContain('agent-runs/run-9');
   expect(

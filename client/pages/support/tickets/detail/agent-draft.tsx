@@ -10,7 +10,8 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { Named } from '../../types.js';
 import { useTicketFormat } from '../format.js';
-import { AgentSource, ProcessTime } from './agent-source.js';
+import { RelativeTime } from '../../relative-time.js';
+import { AgentSource, ProcessName } from './agent-source.js';
 import { AgentWordsTranslation } from './agent-words-translation.js';
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import { type Citation, Citations } from './citations.js';
@@ -243,15 +244,13 @@ export function AgentDraft({
         <div className='flex items-center gap-2'>
           <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
             <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
-            {replyTitle}
+            <ProcessName runId={current.id}>{replyTitle}</ProcessName>
           </h3>
           {current.finishedAt ? (
-            <ProcessTime
+            <RelativeTime
               at={current.finishedAt}
               full={format.fullDateTime(current.finishedAt)}
-              runId={current.id}
-              what={t('ticketAgent.replyWrittenAt')}
-              className='shrink-0 whitespace-nowrap'
+              className='shrink-0 text-xs whitespace-nowrap text-muted-foreground'
             />
           ) : null}
         </div>
@@ -300,34 +299,31 @@ export function AgentDraft({
       <div className='flex items-center gap-2'>
         <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
           <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
-          {current.kind === 'reply'
-            ? replyTitle
-            : current.kind !== 'followUp'
-              ? t('ticketAgent.draftTitle')
-              : current.approval
-                ? t(`ticketAgent.followUpApproval.${current.approval.status}`, {
-                    number: current.approval.number,
-                  })
-                : t('ticketAgent.followUpTitle', {
-                    task: current.taskTitle ?? '',
-                  })}
+          {/* The title says what it is and opens how it was written, as an agent's name does on the timeline. */}
+          <ProcessName runId={current.id}>
+            {current.kind === 'reply'
+              ? replyTitle
+              : current.kind !== 'followUp'
+                ? t('ticketAgent.draftTitle')
+                : current.approval
+                  ? t(
+                      `ticketAgent.followUpApproval.${current.approval.status}`,
+                      { number: current.approval.number },
+                    )
+                  : t('ticketAgent.followUpTitle', {
+                      task: current.taskTitle ?? '',
+                    })}
+          </ProcessName>
         </h3>
-        {/* Every draft's card says when it was written on the title's line, the time opening how; the title says what
-            it is, and its process who or what started it. */}
+        {/* Every draft's card says when it was written on the title's line; with no time yet, what started it. */}
         {current.finishedAt ? (
-          <ProcessTime
+          <RelativeTime
             at={current.finishedAt}
             full={format.fullDateTime(current.finishedAt)}
-            runId={current.id}
-            what={t(
-              current.kind === 'reply'
-                ? 'ticketAgent.replyWrittenAt'
-                : 'ticketAgent.draftWrittenAt',
-            )}
-            className='shrink-0 whitespace-nowrap'
+            className='shrink-0 text-xs whitespace-nowrap text-muted-foreground'
           />
         ) : (
-          <AgentSource source={current} target={{ runId: current.id }} />
+          <AgentSource source={current} />
         )}
         {draftWords.control ? (
           // Sized to the title's line, as the title's icons are: the icon as large as the sparkles before the title,
