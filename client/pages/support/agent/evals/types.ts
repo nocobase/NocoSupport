@@ -39,6 +39,11 @@ export interface EvalSetInfo {
   readonly evalSetHash: string;
   readonly skillHash: string;
   readonly skillVersion: string;
+  /** Skills read after it and evaluated with it (`customer-voice`): absent from an older server. */
+  readonly withSkills?: readonly {
+    readonly skill: string;
+    readonly version: string;
+  }[];
 }
 
 export type EvalCaseState = 'passed' | 'failed' | 'notRun';
@@ -213,20 +218,21 @@ export function useSkillVersionLabel(): (version: string | null) => string {
   return (version) =>
     !version
       ? '—'
-      : /^v\d+$/u.test(version)
-        ? t('agentRuns.skillVersion', { version: version.slice(1) })
+      : /^v\d+(\+|$)/u.test(version)
+        ? t('agentRuns.skillVersion', {
+            version: version.split('+')[0]!.slice(1),
+          })
         : t('agentRuns.skillShipped');
 }
 
 /** A skill version as written (`v6`), the label beside it saying it is a skill's; one shipped without a number says so. */
 export function useVersionLabel(): (version: string | null) => string {
   const { t } = useTranslation();
+  const one = (part: string) =>
+    /^v\d+$/u.test(part) ? part : t('agentEvals.versionShipped');
+  // A skill evaluated with those read after it records each version, joined by `+` (`v8+v3`).
   return (version) =>
-    !version
-      ? '—'
-      : /^v\d+$/u.test(version)
-        ? version
-        : t('agentEvals.versionShipped');
+    !version ? '—' : version.split('+').map(one).join(' + ');
 }
 
 /** Where an evaluation ran, and who started it when that was this page. */

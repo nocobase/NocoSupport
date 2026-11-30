@@ -252,9 +252,12 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   // Every capability has the row, each naming the way it is carried out and no more.
   for (const capability of Object.keys(copy.facts.when)) {
     const row = factsOf(capability);
-    const run = ['investigation', 'customerAgent', 'draft'].includes(
-      capability,
-    );
+    const run = [
+      'investigation',
+      'customerAgent',
+      'draft',
+      'gapAdvice',
+    ].includes(capability);
     expect(within(row).getByText(copy.facts.labels.skill)).toBeTruthy();
     const mode = within(row).getByText(copy.facts.modes[run ? 'run' : 'call']);
     expect(mode.textContent).toBe(copy.facts.modes[run ? 'run' : 'call']);
@@ -288,6 +291,15 @@ it('says under each thing the agent does which skill it follows, by the libraryâ
   expect(setsOf('message-translation').textContent).toBe(
     `${copy.facts.labels.evalSet}${copy.facts.noEvalSet}`,
   );
+  // The rules for writing to a customer stand on both cards that write to one, checked with the reply's own skill.
+  for (const capability of ['draft', 'customerAgent'] as const) {
+    const line = factsOf(capability).querySelector(
+      '[data-skill="customer-voice"]',
+    );
+    expect(line?.textContent).toContain(
+      `${copy.facts.labels.evalSet}${copy.facts.evalWithReply}`,
+    );
+  }
   // A skill the library has no place for is named as it was shipped, without a link.
   const insights = within(factsOf('insights'));
   expect(insights.getByText('weekly-insight').closest('a')).toBeNull();
@@ -681,7 +693,9 @@ it('says on each capabilityâ€™s card how people answered its work, with no table
   expect(linkOf('draft')).toContain('results/draft');
   expect(screen.getByRole('heading', { name: copy.draft })).toBeTruthy();
   expect(screen.queryByRole('switch', { name: copy.draft })).toBeNull();
-  expect(screen.getByText(copy.alwaysOn)).toBeTruthy();
+  // It and the advice on filling knowledge gaps, a card of its own, are on with the agent.
+  expect(screen.getAllByText(copy.alwaysOn)).toHaveLength(2);
+  expect(screen.getByRole('heading', { name: copy.gapAdvice })).toBeTruthy();
   // The look for the same problem says what it grouped; what it was not sure of is on its page.
   expect(rateOf('grouping')).toBe(`${accepted}75%`);
   expect(linkOf('grouping')).toContain('results/similar');

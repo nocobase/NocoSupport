@@ -30,6 +30,10 @@ import {
   EVAL_SETS,
   evalSetNamed,
 } from '../../providers/support-agents/eval-sets.js';
+import {
+  CUSTOMER_FACING_SKILLS,
+  CUSTOMER_VOICE,
+} from '../../providers/support-agents/skills.js';
 import { AGENT_SETTINGS } from '../../support/resources.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import {
@@ -156,8 +160,14 @@ const EvalSetInfo = z
     skillHash: z.string(),
     skillVersion: z.string().meta({
       description:
-        'The skill as runs follow it now: `v<n>` from the library, else the shipped file.',
+        'The skill as runs follow it now: `v<n>` from the library, else the shipped file; with the skills read after it (`withSkills`), their versions joined by `+` (`v8+v3`), as an evaluation records it.',
     }),
+    withSkills: z
+      .array(z.object({ skill: z.string(), version: z.string() }))
+      .meta({
+        description:
+          'Skills read after it and evaluated with it, each as runs follow it now: `customer-voice`, the rules for writing to a customer, for a skill that writes to one. `skillHash` is of their texts together.',
+      }),
   })
   .meta({ ref: 'SupportEvalSet' });
 
@@ -336,6 +346,15 @@ export function evalRunRoutes(
         evalSetHash: loaded.metadata.evalSetHash,
         skillHash: loaded.metadata.skillHash,
         skillVersion: loaded.metadata.skillVersion,
+        // `skillVersion` is what an evaluation records (`v8+v3`): its parts after the first are these skills'.
+        withSkills: CUSTOMER_FACING_SKILLS.has(entry.skill)
+          ? [
+              {
+                skill: CUSTOMER_VOICE,
+                version: loaded.metadata.skillVersion.split('+')[1] ?? '',
+              },
+            ]
+          : [],
       },
     };
   };

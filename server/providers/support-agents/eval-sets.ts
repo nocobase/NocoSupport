@@ -132,10 +132,11 @@ export const EVAL_SETS: readonly EvalSetEntry[] = [
   groupBriefSet,
   investigationSet,
   ticketBriefSet,
+  // The two that write to a customer side by side, read with the same rules for doing so.
   replyDraftSet,
+  autoReplySet,
   messageTranslationSet,
   assistantSet,
-  autoReplySet,
   insightSet,
   replyReviewSet,
 ];

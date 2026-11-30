@@ -1386,6 +1386,7 @@ const enUS = {
         acceptance: 'Acceptance',
       },
       noEvalSet: 'None yet',
+      evalWithReply: 'Evaluated with the skill above',
       runs: 'Runs',
       modes: {
         // Both are a run of the one agent: neither is named as the agent's, only by what the run does.
@@ -1399,18 +1400,22 @@ const enUS = {
         nextStep:
           'When the timeline changes: at once while someone has the ticket open, otherwise when it is next opened; colleagues run it by hand',
         draft: 'When a colleague runs it by hand',
+        gapAdvice: 'When a colleague runs it on the Knowledge gaps page',
         investigation:
           'When a ticket comes in, after its triage and its look for the same problem are done; and when a colleague runs it by hand',
         grouping:
           'When a ticket comes in, after its triage is done; and when a colleague runs it by hand',
         customerAgent:
-          'Whenever the customer writes; no longer once a colleague takes it up',
+          'Whenever the customer writes; no longer once a colleague replies in their own words',
         insights: 'Weekly, when tickets came in that week',
       },
     },
     draft: 'Draft a reply',
     draftHint:
       'Drafts a reply from the knowledge base, the team’s notes and what the investigation found, for a colleague to edit and send.',
+    gapAdvice: 'Knowledge gap advice',
+    gapAdviceHint:
+      'Questions a draft or the automatic reply could not answer are noted as knowledge gaps. For each, it suggests which article it belongs in and what to write; whoever keeps the knowledge base decides.',
     alwaysOn: 'On with the agent',
     triageHint:
       'Tags a new ticket and sets its priority. What a colleague set by hand is kept, and where the customer said how far the problem reaches, the priority is only raised.',
@@ -1535,6 +1540,7 @@ const enUS = {
       'Choose Run evaluation to evaluate sets on a model from this page, or run an eval command from the command line (see ai/evals/README.md), for example:',
     run: 'Run evaluation',
     runSet: 'Run',
+    runningSet: 'Evaluating',
     capability: 'Capability',
     noCapability: 'Not part of a capability',
     latest: 'latest',

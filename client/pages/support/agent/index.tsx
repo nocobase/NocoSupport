@@ -771,6 +771,23 @@ function Form({
                 </div>
               </div>
             </div>
+            {/* What the two that write to the customer could not answer, noted as knowledge gaps, and advice on filling
+              each, asked for on the Knowledge gaps page: on with the agent, as a draft is, so no switch of its own.
+              Before translating, at the user's request (2026-11-30). */}
+            <CapabilityCard
+              capability='gapAdvice'
+              heading={
+                <h3 className='text-base leading-snug font-medium'>
+                  {t('agentSettings.gapAdvice')}
+                </h3>
+              }
+              control={
+                <span className='shrink-0 text-sm text-muted-foreground'>
+                  {t('agentSettings.alwaysOn')}
+                </span>
+              }
+              facts={facts('gapAdvice', t('agentSettings.gapAdviceHint'))}
+            />
             {/* Translating is one of the things the agents do on a ticket, so it is switched with them, after the two
               that write to the customer, a draft and the reply sent by itself, both of which it serves: they are
               written in the language it finds. One setting, `translate`, covers the

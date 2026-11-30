@@ -5,7 +5,12 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { reportOf } from './eval.js';
-import { readSkill, type Skill, type ShippedSkill } from './skills.js';
+import {
+  evaluatedVersion,
+  readSkill,
+  type Skill,
+  type ShippedSkill,
+} from './skills.js';
 import { agentRequestSystem } from './request-system.js';
 import { mostOutputTokens } from './output-limits.js';
 import { addAttempt, startCase, type EvalProgress } from './eval-record.js';
@@ -99,7 +104,7 @@ export async function loadEvaluation<T extends EvalSet>(
       file: definition.file,
       cases: set.cases.length,
       languages,
-      skillVersion: skill.version,
+      skillVersion: evaluatedVersion(skill),
       skillHash: evalHash(skill.text),
       evalSetHash: evalHash(contents),
       caseIds: set.cases.map((item) => item.id),

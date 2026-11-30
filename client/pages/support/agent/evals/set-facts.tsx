@@ -21,12 +21,15 @@ import { Hint } from '#components/hint';
 export function EvalSetFacts({
   info,
   place,
+  places,
   casesTo,
   skillRow = true,
 }: {
   readonly info: EvalSetInfo;
   /** Where the skill is in the skill library; absent when the library has no place for it. */
   readonly place: SkillPlace | undefined;
+  /** Every skill's place in the library, for the skills evaluated with it. */
+  readonly places?: readonly SkillPlace[];
   /** Where the cases are read, for the card: their number links there. */
   readonly casesTo?: string;
   /** False on a set's card, whose heading is the skill (`EvalSetSkill`), so the facts do not say it again. */
@@ -46,7 +49,7 @@ export function EvalSetFacts({
             text={info.skillHash}
             render={<dd className='flex flex-wrap items-center gap-x-2' />}
           >
-            <EvalSetSkill info={info} place={place} />
+            <EvalSetSkill info={info} place={place} places={places} />
           </Hint>
         </>
       ) : null}
@@ -117,31 +120,65 @@ function Latest(): ReactElement {
 export function EvalSetSkill({
   info,
   place,
+  places,
 }: {
   readonly info: EvalSetInfo;
   readonly place: SkillPlace | undefined;
+  /** Every skill's place in the library, for the skills evaluated with it (`withSkills`). */
+  readonly places?: readonly SkillPlace[];
 }): ReactElement {
   const version = useVersionLabel();
   return (
     <>
-      {place ? (
-        <Link
-          to={`skills/${encodeURIComponent(place.skillId)}`}
-          className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
-        >
-          {place.name}
-          <ArrowUpRightIcon
-            className='size-3 text-muted-foreground'
-            aria-hidden='true'
-          />
-        </Link>
-      ) : (
-        <span className='font-medium'>{info.skill}</span>
-      )}
+      <SkillName slug={info.skill} place={place} />
       <span className={LATEST_IDENTIFIER_TAG}>
         <Latest />
-        {version(info.skillVersion)}
+        {/* Its own: the versions of those read after it stand beside each of them. */}
+        {version(info.skillVersion.split('+')[0] ?? null)}
       </span>
+      {/* A skill read after it is evaluated with it, so the set says both: the rules for writing to a customer after
+          a skill that writes to one, each at the version an evaluation started now would use. */}
+      {(info.withSkills ?? []).map((other) => (
+        <span
+          key={other.skill}
+          data-eval-with-skill={other.skill}
+          className='inline-flex items-center gap-x-2'
+        >
+          <span className='text-muted-foreground'>+</span>
+          <SkillName
+            slug={other.skill}
+            place={places?.find((entry) => entry.slug === other.skill)}
+          />
+          <span className={LATEST_IDENTIFIER_TAG}>
+            <Latest />
+            {version(other.version)}
+          </span>
+        </span>
+      ))}
     </>
+  );
+}
+
+/** A skill by the name the library shows it under, opening there in a drawer; its shipped slug where it has no place. */
+function SkillName({
+  slug,
+  place,
+}: {
+  readonly slug: string;
+  readonly place: SkillPlace | undefined;
+}): ReactElement {
+  return place ? (
+    <Link
+      to={`skills/${encodeURIComponent(place.skillId)}`}
+      className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
+    >
+      {place.name}
+      <ArrowUpRightIcon
+        className='size-3 text-muted-foreground'
+        aria-hidden='true'
+      />
+    </Link>
+  ) : (
+    <span className='font-medium'>{slug}</span>
   );
 }

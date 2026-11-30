@@ -41,7 +41,12 @@ import { insightRequest, parseThemes } from './insight.js';
 import { parseReview, reviewRequest } from './review.js';
 import { EVAL_LANGUAGES } from './eval-context.js';
 import { agentRequestSystem } from './request-system.js';
-import { readSkill, type ShippedSkill, type Skill } from './skills.js';
+import {
+  evaluatedVersion,
+  readSkill,
+  type ShippedSkill,
+  type Skill,
+} from './skills.js';
 import { MOST_OUTPUT_TOKENS_OVER_MANY } from './triage.js';
 import { MOST_OUTPUT_TOKENS } from './output-limits.js';
 import { OPENING, parseTranslation, translationRequest } from './translate.js';
@@ -90,7 +95,7 @@ export async function loadCaseEvaluation(
     set,
     skill,
     metadata: {
-      skillVersion: skill.version,
+      skillVersion: evaluatedVersion(skill),
       skillHash: evalHash(skill.text),
       evalSetHash: evalHash(contents),
     },

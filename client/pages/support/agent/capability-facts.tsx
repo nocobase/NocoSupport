@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowUpRightIcon,
+  CircleHelpIcon,
   ClipboardCheckIcon,
   LanguagesIcon,
   LayersIcon,
@@ -15,7 +16,11 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { CAPABILITY_FACTS, type Capability } from './capabilities.js';
+import {
+  CAPABILITY_FACTS,
+  type Capability,
+  SHARED_SKILLS,
+} from './capabilities.js';
 import {
   type ActionStats,
   RESULT_PAGE_OF,
@@ -49,6 +54,8 @@ const CAPABILITY_ICONS: Record<Capability, LucideIcon> = {
   translate: LanguagesIcon,
   nextStep: ListChecksIcon,
   draft: PenLineIcon,
+  // As the Knowledge gaps page has it in the sidebar.
+  gapAdvice: CircleHelpIcon,
   customerAgent: MessagesSquareIcon,
   review: ClipboardCheckIcon,
   insights: TrendingUpIcon,
@@ -200,8 +207,15 @@ export function CapabilityFacts({
                       </Link>
                     ))
                   ) : (
-                    // A span of its own, so it stands a gap from the label as a set does.
-                    <span>{t('agentSettings.facts.noEvalSet')}</span>
+                    // A span of its own, so it stands a gap from the label as a set does. A skill read after the
+                    // reply's own is checked by that skill's sets, so it has none and says so.
+                    <span>
+                      {t(
+                        SHARED_SKILLS.has(slug)
+                          ? 'agentSettings.facts.evalWithReply'
+                          : 'agentSettings.facts.noEvalSet',
+                      )}
+                    </span>
                   )}
                 </span>
               ) : null}

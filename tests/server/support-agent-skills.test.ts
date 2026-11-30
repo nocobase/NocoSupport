@@ -13,6 +13,7 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import {
   provisionSkills,
+  evaluatedVersion,
   readSkill,
   SHIPPED_SKILLS,
 } from '../../server/providers/support-agents/skills.js';
@@ -215,6 +216,8 @@ test('a skill that writes to a customer is read with the rules for writing to on
     const own = (await library.get((await rowOf(app, slug))!.skillId)).version;
     const read = await readSkill(slug, { library, connection });
     expect(read.version).toBe(`v${own}`);
+    // An evaluation records both versions, so a change to the shared rules shows in it.
+    expect(evaluatedVersion(read)).toBe(`v${own}+${voice.version}`);
     expect(read.text.endsWith(voice.text)).toBe(true);
     expect(read.text.length).toBeGreaterThan(voice.text.length);
   }

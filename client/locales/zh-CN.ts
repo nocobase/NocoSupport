@@ -1309,6 +1309,7 @@ const zhCN: AppResource = {
         acceptance: '接受率',
       },
       noEvalSet: '暂无',
+      evalWithReply: '随上面的技能一起评测',
       runs: '运行记录',
       modes: {
         // Both are a run of the one agent: neither is named as the agent's, only by what the run does.
@@ -1322,15 +1323,19 @@ const zhCN: AppResource = {
         nextStep:
           '时间线有更新时：有人开着工单就自动运行，没人开着就等下次打开时运行；客服手动运行',
         draft: '客服手动运行',
+        gapAdvice: '在知识缺口页手动运行',
         investigation:
           '新工单进来，分诊和找同类工单完成之后自动运行；客服手动运行',
         grouping: '新工单进来，分诊完成之后自动运行；客服手动运行',
-        customerAgent: '客户每次发来消息时；客服接手后不再运行',
+        customerAgent: '客户每次发来消息时；客服自己回复后不再运行',
         insights: '每周一次，这一周有新工单才运行',
       },
     },
     draft: '起草回复',
     draftHint: '结合知识库、内部备注和调查结果起草回复，由客服修改确认后发出。',
+    gapAdvice: '知识缺口补充建议',
+    gapAdviceHint:
+      '起草回复和自动回复答不了的问题会记为知识缺口。为每个缺口建议该补到哪篇文章、写些什么，由维护知识库的同事决定是否采纳。',
     alwaysOn: '随 Agent 开启',
     triageHint:
       '给新工单加标签、设优先级。客服手动改过的不覆盖，客户选了影响范围的只调高。',
@@ -1450,6 +1455,7 @@ const zhCN: AppResource = {
       '点「运行评测」可以在这个页面选模型评测，也可以用命令行运行评测命令（详见 ai/evals/README.md），例如：',
     run: '运行评测',
     runSet: '运行',
+    runningSet: '评测运行中',
     capability: '能力',
     noCapability: '不属于某项能力',
     latest: '最新',

@@ -60,6 +60,7 @@ import {
   type EvalSetInfo,
 } from './types.js';
 import { Hint } from '#components/hint';
+import { Spinner } from '#components/ui/spinner';
 
 /** What the run dialog (`/settings/agent-evals/run`) is given by the page behind it. */
 export interface EvalsOutletContext {
@@ -189,6 +190,7 @@ export default function AgentEvalsPage(): ReactElement {
                 evalSet={set.evalSet}
                 info={set}
                 place={places.find((entry) => entry.slug === set.skill)}
+                places={places}
                 runs={history.get(set.evalSet)?.runs ?? []}
                 total={history.get(set.evalSet)?.total ?? 0}
                 canRun={canEvaluate}
@@ -460,6 +462,7 @@ function EvalSet({
   evalSet,
   info,
   place,
+  places,
   runs,
   total,
   canRun = false,
@@ -470,6 +473,8 @@ function EvalSet({
   readonly info: EvalSetInfo | null;
   /** Where the skill it evaluates is in the skill library; absent when the library has no place for it. */
   readonly place?: SkillPlace;
+  /** Every skill's place in the library, for the skills evaluated with it. */
+  readonly places?: readonly SkillPlace[];
   /** The set's latest evaluations, as `GET /supportEvalRuns` answers them. */
   readonly runs: readonly EvalRunSummary[];
   /** How many evaluations the set has in all. */
@@ -499,7 +504,7 @@ function EvalSet({
               <h2 className='flex min-w-0 flex-wrap items-center gap-x-2 text-base' />
             }
           >
-            <EvalSetSkill info={info} place={place} />
+            <EvalSetSkill info={info} place={place} places={places} />
           </Hint>
         ) : (
           <h2 className='shrink-0 text-base font-medium'>{setName(evalSet)}</h2>
@@ -538,17 +543,18 @@ function EvalSet({
           {canRun && info ? (
             <div className={cn('flex self-stretch', latest && 'border-l pl-4')}>
               {/* A set queued or running cannot be started again until it ends, as the server refuses: the button
-                  stays, dimmed, and says why. */}
+                  stays, dimmed, turning and saying it is under way. */}
               {underWay ? (
                 <Button
                   variant='outline'
                   size='sm'
                   className='self-center'
                   disabled
-                  title={t('agentEvals.runDialog.underWay')}
+                  data-eval-under-way
                 >
-                  <PlayIcon data-icon='inline-start' />
-                  {t('agentEvals.runSet')}
+                  {/* The words say it is under way: the mark is not read out as a second Loading. */}
+                  <Spinner data-icon='inline-start' aria-hidden='true' />
+                  {t('agentEvals.runningSet')}
                 </Button>
               ) : (
                 <Link

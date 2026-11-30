@@ -37,7 +37,13 @@ const setInfo = (evalSet: string, cases: number) => ({
   skillHash: 'd'.repeat(64),
   skillVersion: 'shipped',
 });
-const catalog = [setInfo('ticket-triage', 10), setInfo('auto-reply', 4)];
+const catalog = [
+  setInfo('ticket-triage', 10),
+  {
+    ...setInfo('auto-reply', 4),
+    withSkills: [{ skill: 'customer-voice', version: 'v3' }],
+  },
+];
 
 const summary = (overrides: Record<string, unknown>) => ({
   id: 'run-2',
@@ -202,6 +208,12 @@ it('says what each set checks, and offers a reader no way to start one', async (
     within(triage).getByRole('link', { name: 'Triage' }).getAttribute('href'),
   ).toBe('/agent-evals/skills/sk-1');
   expect(within(triage).getByText(copy.notEvaluated)).toBeTruthy();
+  // A skill read after it is evaluated with it, so its card names both.
+  expect(triage.querySelector('[data-eval-with-skill]')).toBeNull();
+  const reply = screen.getByRole('region', { name: copy.sets['auto-reply'] });
+  expect(
+    reply.querySelector('[data-eval-with-skill="customer-voice"]')?.textContent,
+  ).toMatch(/customer-voice.*v3/u);
   // The number of cases opens them, in a drawer.
   expect(
     within(triage).getByRole('link', { name: '10 cases' }).getAttribute('href'),
@@ -578,6 +590,15 @@ it('shows the evaluations under way with their progress, and lets only whoever m
   expect(within(panel).getByText('ticket-triage')).toBeTruthy();
   expect(within(panel).getByText(copy.jobs.running)).toBeTruthy();
   expect(within(panel).getByText(/6 of 30/u)).toBeTruthy();
+  // Its card's button says it is under way, turning, and cannot start it again.
+  const triage = screen.getByRole('region', {
+    name: copy.sets['ticket-triage'],
+  });
+  const running = within(triage).getByRole('button', {
+    name: copy.runningSet,
+  });
+  expect(running.hasAttribute('disabled')).toBe(true);
+  expect(within(triage).queryByRole('link', { name: copy.runSet })).toBeNull();
   expect(
     within(panel).getByText(
       'fake/fake-chat · 3 attempts per case · started by Ada',

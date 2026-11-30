@@ -72,6 +72,16 @@ export interface Skill {
   readonly text: string;
   /** `v<n>`, the library's version it is; else the first characters of the shipped file's hash. */
   readonly version: string;
+  /** The versions of the skills read after it (`customer-voice`), as `version` says its own. */
+  readonly withVersions?: readonly string[];
+}
+
+/**
+ * The version an evaluation records of what it followed: the skill's own, then each read after it, joined by `+`
+ * (`v8+v3`), so a change to `customer-voice` shows in the version and not in the hash alone.
+ */
+export function evaluatedVersion(skill: Skill): string {
+  return [skill.version, ...(skill.withVersions ?? [])].join('+');
 }
 
 /** A skill that should have shipped did not; asking again will not help. */
@@ -146,7 +156,11 @@ export async function readSkill(
   const skill = await readOne(name, from);
   if (!CUSTOMER_FACING_SKILLS.has(name)) return skill;
   const voice = await readOne(CUSTOMER_VOICE, from);
-  return { text: `${skill.text}\n\n${voice.text}`, version: skill.version };
+  return {
+    text: `${skill.text}\n\n${voice.text}`,
+    version: skill.version,
+    withVersions: [voice.version],
+  };
 }
 
 async function readOne(

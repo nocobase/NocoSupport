@@ -2040,8 +2040,8 @@ const RUNS_PAGE: Record<AgentCapability, string> = {
   nextStep: 'nextStep',
   summary: 'nextStep',
   draft: 'draft',
-  // The gaps a draft finds, and the advice on filling them.
-  gapAdvice: 'draft',
+  // A card of its own: the gaps are a draft's and the automatic reply's alike.
+  gapAdvice: 'gapAdvice',
   translate: 'translate',
   translateReply: 'translate',
   translateAck: 'translate',
