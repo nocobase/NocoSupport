@@ -36,7 +36,7 @@ const stats = [
       rejected: 1,
       sent: 6,
     }),
-    direct: { flagged: 1, poorReview: 2, handedOver: 1 },
+    direct: { flagged: 1, handedOver: 1 },
   },
 ];
 const person = { id: 'u-1', name: 'Wang Siqi' };
@@ -170,11 +170,6 @@ const replyRuns = [
     'Handed over reply',
     { status: 'rejected', sent: true, by: null, cause: 'handedOver' },
   ],
-  [
-    'run-26',
-    'Poorly reviewed reply',
-    { status: 'rejected', sent: true, by: null, cause: 'poorReview' },
-  ],
   ['run-25', 'Waiting draft', { status: 'pending', sent: false, by: null }],
 ].map(([id, text, outcome]) => {
   const {
@@ -233,21 +228,6 @@ function resultsApi() {
       );
       return { data: shown, meta: { total: shown.length } };
     }
-    if (path === 'supportReplyReviews')
-      return {
-        data: [
-          {
-            id: 'v-1',
-            ticket: { id: 't-5', number: 5, title: 'Refund' },
-            author: { type: 'agent', name: null },
-            excerpt: 'It will arrive tomorrow for sure.',
-            score: 2,
-            issues: [{ kind: 'promise', note: 'Nothing backs it.' }],
-            createdAt: '2026-11-23T08:00:00.000Z',
-          },
-        ],
-        meta: { total: 1, average: { person: 4.2, agent: 2 } },
-      };
     throw new Error(`Unexpected call: ${call.path}`);
   });
 }
@@ -599,17 +579,6 @@ it('takes triage apart in one list: how much of what it set stayed, and its runs
     ).toBeTruthy();
 });
 
-it('lists what the review after sending found above the automatic reply’s runs, on the page its card opens', async () => {
-  const api = resultsApi();
-  render(api, '/agent-settings/results/customerAgent');
-  expect(await screen.findByText('Nothing backs it.')).toBeTruthy();
-  const headings = screen
-    .getAllByRole('heading', { level: 2 })
-    .map((one) => one.textContent);
-  expect(headings).toEqual([copy.reviews, copy.runs]);
-  expect(asked(api, 'supportReplyReviews', { author: 'agent' })).toBe(true);
-});
-
 it('says under each reply the automatic reply drafted or sent what a person made of it, who and when', async () => {
   render(resultsApi(), '/agent-settings/results/customerAgent');
   await screen.findByText(/Rejected draft/u);
@@ -623,9 +592,6 @@ it('says under each reply the automatic reply drafted or sent what a person made
   expect(said('Used draft')).toContain(at(runs.replyOutcome.accepted));
   expect(said('Flagged reply')).toContain(at(runs.replyOutcome.flagged));
   expect(said('Handed over reply')).toContain(at(runs.replyOutcome.handedOver));
-  expect(said('Poorly reviewed reply')).toContain(
-    at(runs.replyOutcome.poorReview),
-  );
   expect(said('Waiting draft')).toBeNull();
   // Whether each was a trial or sent directly, in a column of its own, named as the automatic reply's levels are.
   expect(screen.getByRole('columnheader', { name: runs.mode })).toBeTruthy();
@@ -670,13 +636,12 @@ it('reads the automatic reply’s trial apart from its replies sent directly, ea
   // Those sent directly: how many nobody found wrong, of all it sent, and by what the others were turned.
   const direct = card('direct')!;
   expect(direct.textContent).toContain(enUS.agentSettings.customerLevels.auto);
-  expect(direct.textContent).toContain('60%');
+  expect(direct.textContent).toContain('75%');
   const counts = within(direct).getByRole('link');
   expect(counts.textContent).toBe(
     enUS.agentSettings.directCounts
-      .replace('{{total}}', '10')
+      .replace('{{total}}', '8')
       .replace('{{flagged}}', '1')
-      .replace('{{poorReview}}', '2')
       .replace('{{handedOver}}', '1'),
   );
   expect(counts.getAttribute('href')).toContain('mode=auto');

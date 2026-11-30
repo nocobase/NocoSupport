@@ -1,5 +1,5 @@
-// The six evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
-// weekly insight, reply review and translation), run alike from their command and from the Evaluations page. Each asks the model
+// The five evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
+// weekly insight and translation), run alike from their command and from the Evaluations page. Each asks the model
 // with the system its run is given (`agentRequestSystem`), in the evaluations' languages (`EVAL_LANGUAGES`, English)
 // unless a case names another. They score any failed call, whatever its cause, as a failed attempt; what they share
 // with the others is the report and its record.
@@ -19,14 +19,12 @@ import {
   judgeCustomerReply,
   judgeGroupDescription,
   judgeGrouping,
-  judgeReview,
   judgeSimilar,
   judgeTranslation,
   reportOf,
   type CustomerReplyExpectation,
   type GroupDescriptionExpectation,
   type GroupingExpectation,
-  type ReviewExpectation,
   type SimilarExpectation,
   type TranslationExpectation,
 } from './eval.js';
@@ -38,7 +36,6 @@ import {
 } from './group-brief.js';
 import { parseSimilar, similarRequest } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
-import { parseReview, reviewRequest } from './review.js';
 import { EVAL_LANGUAGES } from './eval-context.js';
 import { agentRequestSystem } from './request-system.js';
 import {
@@ -347,41 +344,6 @@ export const insightEval = defineCaseEval<{
       })),
       { groups: item.expect.themes, apart: item.expect.apart },
     );
-  },
-});
-
-export const replyReviewEval = defineCaseEval<{
-  cases: {
-    id: string;
-    conversation: string[];
-    reply: string;
-    expect: ReviewExpectation;
-  }[];
-}>({
-  file: 'reply-review.json',
-  skill: 'reply-review',
-  async attempt(item, { gateway, model, skill }) {
-    // The same shape the run gives the model: the ticket, the conversation before the reply, and the reply.
-    const subject = {
-      prompt: JSON.stringify({
-        ticket: {
-          title: item.conversation[0].slice(0, 40),
-          description: null,
-        },
-        conversation: item.conversation.map((text) => ({
-          from: 'customerMessage',
-          text,
-        })),
-        reply: item.reply,
-      }),
-    };
-    const { text } = await gateway.generate({
-      ...asRun(reviewRequest(skill.text, subject), 'review'),
-      model,
-      source: 'nocosupport.eval',
-      maxOutputTokens: 4000,
-    });
-    return judgeReview(parseReview(text), item.expect);
   },
 });
 

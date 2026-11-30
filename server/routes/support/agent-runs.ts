@@ -42,7 +42,6 @@ import {
   NEXT_STEP_KINDS,
   type NextStepKind,
 } from '../../providers/support-agents/next-step.js';
-import { REVIEW_ISSUES } from '../../providers/support-agents/review.js';
 import {
   AGENT_ACTIONS,
   AGENT_CAPABILITIES,
@@ -55,7 +54,6 @@ import {
   queueSimilar,
   APPROVAL_REQUESTS,
   HELD_REASONS,
-  POOR_REVIEW_SCORE,
   queueTranslation,
   REPLY_ACTIONS,
   SUGGESTION_STATUSES,
@@ -241,12 +239,6 @@ const AgentRun = z
           )
           .optional()
           .meta({ description: 'For a next step, the actions it proposed.' }),
-        score: z.number().int().optional().meta({
-          description: 'For a review, the score from 1 to 5, and its issues.',
-        }),
-        issues: z
-          .array(z.object({ kind: z.enum(REVIEW_ISSUES), note: z.string() }))
-          .optional(),
         sent: z.boolean().optional().meta({
           description: 'Whether the customer agent sent the reply itself.',
         }),
@@ -352,9 +344,9 @@ const AgentRun = z
         status: z.enum(SUGGESTION_STATUSES),
         decidedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
         decidedAt: z.iso.datetime().nullable(),
-        cause: z.enum(['flagged', 'poorReview', 'handedOver']).nullable().meta({
+        cause: z.enum(['flagged', 'handedOver']).nullable().meta({
           description:
-            'For a reply it sent itself that was counted against it: marked wrong by a person, scored poor by the review after sending, or followed by the customer asking for a person. Null otherwise.',
+            'For a reply it sent itself that was counted against it: marked wrong by a person, or followed by the customer asking for a person. Null otherwise.',
         }),
       })
       .nullable()
@@ -706,32 +698,18 @@ export function agentRunRoutes(
 
   /**
    * Of the customer agent's replies counted against it, those it had sent itself rather than drafted, each with what
-   * turned it: a person marked it wrong (they decided it), the review after sending scored it poor, or else the
-   * customer asked for a person. Keyed by run.
+   * turned it: a person marked it wrong (they decided it), or else the customer asked for a person. Keyed by run.
    */
   const directRejections = async (
     rows: readonly { readonly runId: unknown; readonly decidedById: unknown }[],
-  ): Promise<Map<string, 'flagged' | 'poorReview' | 'handedOver'>> => {
+  ): Promise<Map<string, 'flagged' | 'handedOver'>> => {
     const ids = [...new Set(rows.map((row) => str(row.runId)))];
     if (!ids.length) return new Map();
-    const [runs, poor] = await Promise.all([
-      root()
-        .query.selectFrom('supportAgentRuns')
-        .select(['id', 'result'])
-        .where('id', 'in', ids)
-        .execute(),
-      root()
-        .query.selectFrom('supportReplyReviews')
-        .innerJoin(
-          'ticketEntries',
-          'ticketEntries.id',
-          'supportReplyReviews.entryId',
-        )
-        .select(['ticketEntries.agentRunId as runId'])
-        .where('ticketEntries.agentRunId', 'in', ids)
-        .where('supportReplyReviews.score', '<=', POOR_REVIEW_SCORE)
-        .execute(),
-    ]);
+    const runs = await root()
+      .query.selectFrom('supportAgentRuns')
+      .select(['id', 'result'])
+      .where('id', 'in', ids)
+      .execute();
     const sent = new Set(
       runs
         .filter(
@@ -739,17 +717,12 @@ export function agentRunRoutes(
         )
         .map((run) => str(run.id)),
     );
-    const poorly = new Set(poor.map((row) => str(row.runId)));
     return new Map(
       rows
         .filter((row) => sent.has(str(row.runId)))
         .map((row) => [
           str(row.runId),
-          row.decidedById
-            ? 'flagged'
-            : poorly.has(str(row.runId))
-              ? 'poorReview'
-              : 'handedOver',
+          row.decidedById ? 'flagged' : 'handedOver',
         ]),
     );
   };
@@ -1480,14 +1453,6 @@ export function agentRunRoutes(
               }),
             ),
           };
-        if (typeof result.score === 'number')
-          return {
-            score: result.score,
-            issues: (result.issues ?? []) as {
-              kind: (typeof REVIEW_ISSUES)[number];
-              note: string;
-            }[],
-          };
         // One ticket's look for the same problem: the problem it found, with how many tickets report it, this one
         // counted, and how many of them joined its group. Shown as the groupings of before are.
         if ('added' in result)
@@ -1657,13 +1622,12 @@ export function agentRunRoutes(
               direct: z
                 .object({
                   flagged: z.number().int(),
-                  poorReview: z.number().int(),
                   handedOver: z.number().int(),
                 })
                 .optional()
                 .meta({
                   description:
-                    'For `customerReply`, the replies the agent sent itself that were counted against it: marked wrong by a person, scored poor by the review after sending, or followed by the customer asking for a person. They are left out of its `rejected`, which counts only the drafts a person set aside, so its rate is how far its drafts were used; those sent directly are read against `sent`.',
+                    'For `customerReply`, the replies the agent sent itself that were counted against it: marked wrong by a person, or followed by the customer asking for a person. They are left out of its `rejected`, which counts only the drafts a person set aside, so its rate is how far its drafts were used; those sent directly are read against `sent`.',
                 }),
             }),
           ),
@@ -1735,7 +1699,7 @@ export function agentRunRoutes(
             .where('status', '=', 'rejected' satisfies SuggestionStatus)
             .execute(),
         );
-        const direct = { flagged: 0, poorReview: 0, handedOver: 0 };
+        const direct = { flagged: 0, handedOver: 0 };
         for (const cause of causes.values()) direct[cause] += 1;
         replies.rejected -= causes.size;
         // Drafts its words would have kept for a person are no measure of what sending sends: counted apart.
@@ -2205,151 +2169,6 @@ export function agentRunRoutes(
           };
         }),
         meta: { total, page, pageSize },
-      });
-    },
-  );
-
-  const ReplyReview = z
-    .object({
-      id: z.string(),
-      ticket: z
-        .object({ id: z.string(), number: z.number(), title: z.string() })
-        .nullable(),
-      entryId: z.string(),
-      author: z.object({
-        type: z.enum(['person', 'agent']),
-        id: z.string().nullable(),
-        name: z.string().nullable().meta({
-          description: 'The colleague’s name; null for an agent.',
-        }),
-      }),
-      excerpt: z.string().meta({
-        description: 'The start of the reply, for telling which it was.',
-      }),
-      score: z.number().int(),
-      issues: z.array(
-        z.object({ kind: z.enum(REVIEW_ISSUES), note: z.string() }),
-      ),
-      createdAt: z.iso.datetime(),
-    })
-    .meta({ ref: 'SupportReplyReview' });
-
-  routes.get(
-    '/supportReplyReviews',
-    authenticate,
-    authorization,
-    readAgents,
-    describeRoute({
-      tags,
-      summary: 'List the reviews of replies customers were sent',
-      operationId: 'listSupportReplyReviews',
-      description: `Newest first, with the average score of the last 30 days by colleagues and by agents. \`poor\` keeps those at ${POOR_REVIEW_SCORE} or under, which for an agent's reply count against letting it send. Requires \`${AGENT_SETTINGS}\` \`read\`.`,
-      responses: {
-        '200': dataResponse(
-          z.object({
-            data: z.array(ReplyReview),
-            meta: z.object({
-              total: z.number().int(),
-              page: z.number().int(),
-              pageSize: z.number().int(),
-              average: z.object({
-                person: z.number().nullable(),
-                agent: z.number().nullable(),
-              }),
-            }),
-          }),
-        ),
-        ...apiErrorResponses,
-      },
-    }),
-    apiValidator(
-      'query',
-      z.object({
-        page: Page,
-        pageSize: PageSize,
-        author: z.enum(['person', 'agent']).optional(),
-        poor: z.enum(['true', 'false']).optional(),
-      }),
-    ),
-    async (c) => {
-      const { page, pageSize, author, poor } = c.req.valid('query');
-      let listQuery = root().query.selectFrom('supportReplyReviews');
-      if (author) listQuery = listQuery.where('authorType', '=', author);
-      if (poor === 'true')
-        listQuery = listQuery.where('score', '<=', POOR_REVIEW_SCORE);
-      const [{ total }] = await listQuery
-        .select((eb) => [eb.fn.countAll<number>().as('total')])
-        .execute();
-      const rows = await listQuery
-        .selectAll()
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-        .execute();
-      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const averages = await root()
-        .query.selectFrom('supportReplyReviews')
-        .select((eb) => [
-          'authorType',
-          eb.fn.avg<number>('score').as('average'),
-        ])
-        .where('createdAt', '>=', since)
-        .groupBy('authorType')
-        .execute();
-      const averageOf = (type: string) => {
-        const row = averages.find((item) => item.authorType === type);
-        return row ? Math.round(Number(row.average) * 10) / 10 : null;
-      };
-      const [tickets, people, entries] = await Promise.all([
-        byIds(
-          root(),
-          'tickets',
-          ['id', 'number', 'title'],
-          rows.map((row) => str(row.ticketId)),
-        ),
-        userNames(root(), rows.map((row) => str(row.authorId)).filter(Boolean)),
-        byIds(
-          root(),
-          'ticketEntries',
-          ['id', 'content'],
-          rows.map((row) => str(row.entryId)),
-        ),
-      ]);
-      return c.json({
-        data: rows.map((row) => {
-          const ticket = tickets.get(str(row.ticketId));
-          const authorId = str(row.authorId) || null;
-          return {
-            id: str(row.id),
-            ticket: ticket
-              ? {
-                  id: str(ticket.id),
-                  number: Number(ticket.number),
-                  title: str(ticket.title),
-                }
-              : null,
-            entryId: str(row.entryId),
-            author: {
-              type: row.authorType === 'agent' ? 'agent' : 'person',
-              id: authorId,
-              name: authorId ? (people.get(authorId)?.name ?? null) : null,
-            },
-            excerpt: str(entries.get(str(row.entryId))?.content).slice(0, 200),
-            score: Number(row.score),
-            issues:
-              parseJson<
-                { kind: (typeof REVIEW_ISSUES)[number]; note: string }[]
-              >(row.issues) ?? [],
-            createdAt: toDate(row.createdAt)!.toISOString(),
-          };
-        }),
-        meta: {
-          total: Number(total),
-          page,
-          pageSize,
-          average: { person: averageOf('person'), agent: averageOf('agent') },
-        },
       });
     },
   );

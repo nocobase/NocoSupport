@@ -21,7 +21,6 @@ export const CAPABILITY_FACTS = {
   // The second writes what a group's tickets share again when one joins or leaves it.
   grouping: { skills: ['ticket-grouping', 'group-brief'], mode: 'call' },
   customerAgent: { skills: ['auto-reply', 'customer-voice'], mode: 'run' },
-  review: { skills: ['reply-review'], mode: 'call' },
   insights: { skills: ['weekly-insight'], mode: 'call' },
 } as const;
 export type Capability = keyof typeof CAPABILITY_FACTS;

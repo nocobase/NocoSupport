@@ -136,8 +136,8 @@ function CountsLine({
 
 /**
  * The customer agent's replies sent directly, beside its trial: of those it sent itself, how many nobody found wrong,
- * and those that were, by what turned them (a person marked it wrong, the review after sending scored it poor, the
- * customer asked for a person). Read apart from the drafts, as a reply sent and left alone was judged by nobody.
+ * and those that were, by what turned them (a person marked it wrong, or the customer asked
+ * for a person). Read apart from the drafts, as a reply sent and left alone was judged by nobody.
  */
 export function DirectCard({
   row,
@@ -147,8 +147,8 @@ export function DirectCard({
   readonly to?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const direct = row.direct ?? { flagged: 0, poorReview: 0, handedOver: 0 };
-  const wrong = direct.flagged + direct.poorReview + direct.handedOver;
+  const direct = row.direct ?? { flagged: 0, handedOver: 0 };
+  const wrong = direct.flagged + direct.handedOver;
   const total = row.sent + wrong;
   return (
     <div

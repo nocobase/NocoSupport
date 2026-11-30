@@ -1003,8 +1003,9 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/support/agent/runs-legacy.js'),
   },
   {
-    // The reviews of the replies the automatic reply sent had a sidebar page of their own until they were listed
-    // on its card's page (`agentResults`, `results/customerAgent`), above its runs; its address goes there.
+    // The reviews of the replies the automatic reply sent had a sidebar page of their own, then a list on its card's
+    // page (`agentResults`, `results/customerAgent`), until replies stopped being reviewed after sending; its address
+    // goes to that card's page.
     name: 'replyReviews',
     path: '/agent-reviews',
     auth: 'required',
@@ -1012,7 +1013,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       resource: { type: 'settings', id: 'support.agent' },
       action: 'read',
     },
-    componentLoader: () => import('./pages/support/agent/reviews.js'),
+    componentLoader: () => import('./pages/support/agent/reviews-legacy.js'),
   },
   {
     // Models, Skills, Usage and Evaluations' addresses while they were in the agents' sidebar section, before they moved

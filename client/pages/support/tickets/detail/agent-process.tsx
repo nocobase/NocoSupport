@@ -88,7 +88,6 @@ const SKILLS = [
   // Retired into `reply-draft`: runs of then still say it.
   'follow-up',
   'ticket-grouping',
-  'reply-review',
   'weekly-insight',
   'ticket-assistant',
   // The name `ticket-brief` had while it wrote the next step alone: runs of then still say it.

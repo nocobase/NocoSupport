@@ -801,8 +801,7 @@ function Form({
               disabled={!editable}
               onChange={(checked) => setTranslate(checked ? 'on' : 'off')}
             />
-            {/* The one that runs on a clock and reports to the team. Reply review has no switch: it reviews the replies the
-                automatic reply sends directly, and so goes with sending directly (`queueReviews`). */}
+            {/* The one that runs on a clock and reports to the team. */}
             <SwitchField
               id='agent-insights'
               label={t('agentSettings.insights')}

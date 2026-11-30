@@ -281,8 +281,8 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
     .execute();
 
   // Deleted: an administrator removed it from the library.
-  const review = (await rowOf(app, 'reply-review'))!;
-  await library.remove(review.skillId);
+  const insight = (await rowOf(app, 'weekly-insight'))!;
+  await library.remove(insight.skillId);
 
   await provisionSkills(library, connection, warn);
 
@@ -294,12 +294,12 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
   );
   expect((await library.get(draft.skillId)).content).toBe(edited);
   expect(
-    (await library.list()).some((skill) => skill.slug === 'reply-review'),
+    (await library.list()).some((skill) => skill.slug === 'weekly-insight'),
   ).toBe(false);
   // A deleted skill's capability follows what shipped.
-  const fallback = await readSkill('reply-review', { library, connection });
+  const fallback = await readSkill('weekly-insight', { library, connection });
   expect(fallback.version).toBe(
-    sha256(await shippedOf('reply-review')).slice(0, 12),
+    sha256(await shippedOf('weekly-insight')).slice(0, 12),
   );
 });
 

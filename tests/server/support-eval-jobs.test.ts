@@ -160,10 +160,10 @@ test('the sets, their cases and what is under way are read with Agent settings r
 
   for (const [method, path] of [
     ['GET', '/supportEvalSets'],
-    ['GET', '/supportEvalSets/reply-review'],
+    ['GET', '/supportEvalSets/group-brief'],
     ['GET', '/supportEvalJobs'],
     ['POST', '/supportEvalJobs'],
-    ['POST', '/supportEvalJobs/reply-review/cancel'],
+    ['POST', '/supportEvalJobs/group-brief/cancel'],
   ] as const) {
     expect((await request(path, { method })).status).toBe(401);
     expect(
@@ -185,12 +185,11 @@ test('the sets, their cases and what is under way are read with Agent settings r
     'translation',
     'ticket-assistant',
     'weekly-insight',
-    'reply-review',
   ]);
   expect(sets.body.data.at(-1)).toMatchObject({
-    file: 'reply-review.json',
-    skill: 'reply-review',
-    cases: await casesIn('reply-review.json'),
+    file: 'weekly-insight.json',
+    skill: 'weekly-insight',
+    cases: await casesIn('weekly-insight.json'),
     evalSetHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
     skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
     skillVersion: expect.any(String),
@@ -216,12 +215,13 @@ test('the sets, their cases and what is under way are read with Agent settings r
 
   // Reading is not running: the reader is refused before anything is queued, and no model is called.
   const refused = await send(reader, 'POST', '/supportEvalJobs', {
-    sets: ['reply-review'],
+    sets: ['weekly-insight'],
     model: 'fake/fake-chat',
   });
   expect(refused.status).toBe(403);
   expect(
-    (await send(reader, 'POST', '/supportEvalJobs/reply-review/cancel')).status,
+    (await send(reader, 'POST', '/supportEvalJobs/weekly-insight/cancel'))
+      .status,
   ).toBe(403);
   expect(await jobsOf(reader)).toEqual([]);
   expect(model.requests).toHaveLength(0);
@@ -229,16 +229,16 @@ test('the sets, their cases and what is under way are read with Agent settings r
   // Malformed input is refused too.
   for (const body of [
     { sets: [], model: 'fake/fake-chat' },
-    { sets: ['reply-review', 'reply-review'], model: 'fake/fake-chat' },
+    { sets: ['weekly-insight', 'weekly-insight'], model: 'fake/fake-chat' },
     { sets: ['unknown'], model: 'fake/fake-chat' },
-    { sets: ['reply-review'], model: 'no-slash' },
-    { sets: ['reply-review'], model: 'fake/fake-chat', runs: 11 },
+    { sets: ['weekly-insight'], model: 'no-slash' },
+    { sets: ['weekly-insight'], model: 'fake/fake-chat', runs: 11 },
   ])
     expect((await send(lead, 'POST', '/supportEvalJobs', body)).status).toBe(
       400,
     );
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/reply-review/cancel')).status,
+    (await send(lead, 'POST', '/supportEvalJobs/weekly-insight/cancel')).status,
   ).toBe(404);
 });
 
@@ -250,39 +250,39 @@ test('an evaluation started from the page runs in the background, shows its prog
   const connection = app.container.resolve(databaseManagerToken).connection();
   const release = holdNext();
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['weekly-insight', 'reply-review'],
+    sets: ['translation', 'weekly-insight'],
     model: chosen,
     runs: 1,
   });
   expect(started.status).toBe(200);
+  const translation = await casesIn('translation.json');
   const insight = await casesIn('weekly-insight.json');
-  const review = await casesIn('reply-review.json');
   expect(started.body.data).toEqual([
     expect.objectContaining({
-      evalSet: 'weekly-insight',
+      evalSet: 'translation',
       model: chosen,
       runs: 1,
       done: 0,
-      total: insight,
+      total: translation,
       startedBy: { id: lead.user.id, name: lead.user.name },
     }),
     expect.objectContaining({
-      evalSet: 'reply-review',
+      evalSet: 'weekly-insight',
       state: 'queued',
-      total: review,
+      total: insight,
     }),
   ]);
   // The first model call is held: the first set runs, the second waits for it.
   await vi.waitFor(() => expect(model.requests).toHaveLength(1));
   expect((await jobsOf(reader)).map((job) => [job.evalSet, job.state])).toEqual(
     [
-      ['weekly-insight', 'running'],
-      ['reply-review', 'queued'],
+      ['translation', 'running'],
+      ['weekly-insight', 'queued'],
     ],
   );
   // The same set never runs twice at once; nothing more is queued.
   const again = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['ticket-triage', 'weekly-insight'],
+    sets: ['ticket-triage', 'translation'],
     model: chosen,
   });
   expect(again.status).toBe(409);
@@ -294,7 +294,7 @@ test('an evaluation started from the page runs in the background, shows its prog
     timeout: 20_000,
   });
   // Every case of both sets, once.
-  expect(model.requests).toHaveLength(insight + review);
+  expect(model.requests).toHaveLength(translation + insight);
   const rows = await connection.query
     .selectFrom('supportEvalRuns')
     .selectAll()
@@ -308,13 +308,13 @@ test('an evaluation started from the page runs in the background, shows its prog
   // The model answered nothing usable: below the gate, as the command would record it.
   expect(rows).toEqual([
     expect.objectContaining({
-      evalSet: 'reply-review',
+      evalSet: 'translation',
       environment: 'page',
       startedById: lead.user.id,
       model: chosen,
       status: 'belowGate',
       runs: 1,
-      cases: review,
+      cases: translation,
       minPass: 80,
     }),
     expect.objectContaining({
@@ -328,13 +328,13 @@ test('an evaluation started from the page runs in the background, shows its prog
   const list = (await send(reader, 'GET', '/supportEvalRuns')).body
     .data as Body[];
   expect(
-    list.find((set) => set.evalSet === 'reply-review')!.runs[0],
+    list.find((set) => set.evalSet === 'weekly-insight')!.runs[0],
   ).toMatchObject({
     environment: 'page',
     startedBy: { id: lead.user.id, name: lead.user.name },
   });
   // The set's page shows it among its latest evaluations, case by case.
-  const detail = (await send(reader, 'GET', '/supportEvalSets/reply-review'))
+  const detail = (await send(reader, 'GET', '/supportEvalSets/weekly-insight'))
     .body.data;
   expect(detail.recentRuns[0].id).toBe(started.body.data[1].id);
   expect(detail.items[0].results[0]).toBe('failed');
@@ -441,19 +441,19 @@ test('an evaluation whose process stopped reads as interrupted, and may be cance
   await connection.query
     .insertInto('supportEvalJobs')
     .values([
-      left('weekly-insight', 'stopped-1'),
-      left('reply-review', 'stopped-2'),
+      left('translation', 'stopped-1'),
+      left('weekly-insight', 'stopped-2'),
     ])
     .execute();
   expect((await jobsOf(lead)).map((job) => [job.evalSet, job.state])).toEqual([
+    ['translation', 'interrupted'],
     ['weekly-insight', 'interrupted'],
-    ['reply-review', 'interrupted'],
   ]);
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/reply-review/cancel')).status,
+    (await send(lead, 'POST', '/supportEvalJobs/weekly-insight/cancel')).status,
   ).toBe(200);
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['weekly-insight'],
+    sets: ['translation'],
     model: chosen,
     runs: 1,
   });
@@ -492,10 +492,10 @@ test('a cancel accepted during the last model call keeps the result out; an eval
 }) => {
   const { lead, model: chosen } = await world(testApp);
   const connection = app.container.resolve(databaseManagerToken).connection();
-  const calls = await casesIn('reply-review.json');
+  const calls = await casesIn('weekly-insight.json');
   const release = holdAfter(calls - 1);
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['reply-review'],
+    sets: ['weekly-insight'],
     model: chosen,
     runs: 1,
   });
@@ -505,7 +505,7 @@ test('a cancel accepted during the last model call keeps the result out; an eval
   });
   // Every check before a call has passed: only the record is left to write.
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/reply-review/cancel')).body,
+    (await send(lead, 'POST', '/supportEvalJobs/weekly-insight/cancel')).body,
   ).toEqual({ data: { cancelled: true } });
   release();
   await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
@@ -515,7 +515,7 @@ test('a cancel accepted during the last model call keeps the result out; an eval
 
   // The other way round: it ended and was recorded, so a cancel after it is refused rather than reported as done.
   const again = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['reply-review'],
+    sets: ['weekly-insight'],
     model: chosen,
     runs: 1,
   });
@@ -524,7 +524,7 @@ test('a cancel accepted during the last model call keeps the result out; an eval
   });
   expect(await recorded(connection, again.body.data[0].id)).toHaveLength(1);
   expect(
-    (await send(lead, 'POST', '/supportEvalJobs/reply-review/cancel')).status,
+    (await send(lead, 'POST', '/supportEvalJobs/weekly-insight/cancel')).status,
   ).toBe(404);
 });
 
@@ -558,11 +558,11 @@ test('a set that took longer than the interrupted limit hands its batch on: the 
 }) => {
   const { lead, model: chosen } = await world(testApp);
   const connection = app.container.resolve(databaseManagerToken).connection();
-  const first = await casesIn('weekly-insight.json');
+  const first = await casesIn('translation.json');
   const endFirst = holdAfter(first - 1);
   const startSecond = holdAfter(0);
   const started = await send(lead, 'POST', '/supportEvalJobs', {
-    sets: ['weekly-insight', 'reply-review'],
+    sets: ['translation', 'weekly-insight'],
     model: chosen,
     runs: 1,
   });
@@ -593,7 +593,7 @@ test('a set that took longer than the interrupted limit hands its batch on: the 
   ).toBe(200);
   expect(
     (await jobsOf(lead)).map((job) => [job.evalSet, job.state]),
-  ).toContainEqual(['reply-review', 'running']);
+  ).toContainEqual(['weekly-insight', 'running']);
   startSecond();
   await vi.waitFor(async () => expect(await jobsOf(lead)).toEqual([]), {
     timeout: 30_000,

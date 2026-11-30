@@ -1252,8 +1252,7 @@ const zhCN: AppResource = {
       '另有 {{count}} 条没有依据或重复询问的草稿，直接发送时也会留给人处理，不计入',
     // The customer agent's replies sent directly: how many nobody found wrong, and those that were, by what turned them.
     directRate: '无问题率',
-    directCounts:
-      '发出 {{total}}，标为有误 {{flagged}}，质检低分 {{poorReview}}，转人工 {{handedOver}}',
+    directCounts: '发出 {{total}}，标为有误 {{flagged}}，转人工 {{handedOver}}',
     noDirect: '还没有直接发送的回复',
     // The card of a capability's figures counted together, before the cards of each.
     overall: '整体',
@@ -1282,8 +1281,7 @@ const zhCN: AppResource = {
       unchangedValue: '{{percent}}% / {{target}}%',
       sample: '至少看多少条',
       percent: '原样发出不低于（%）',
-      barHint:
-        '直接发送时，每次回复前都会核对，不达标自动改为试运行。它发出的每条回复事后都会质检，得分低的算作回复不对。',
+      barHint: '直接发送时，每次回复前都会核对，不达标自动改为试运行。',
       invalid: '条数请填 {{min}} 到 {{max}}，比例请填 70 到 100 的整数。',
       notMet: '数据还没达标，不能开启直接发送。',
     },
@@ -1777,34 +1775,11 @@ const zhCN: AppResource = {
     emptyTitle: '还没有洞察',
     empty: 'Agent 开启后，每周会汇总一次工单。',
   },
-  replyReviews: {
-    title: '回复质检',
-    description:
-      '自动回复直接发给客户的每条回复，事后检查有没有答非所问、说错、没依据的承诺，语气是否得当；得分低会计入能否继续直接发送。只给团队看。',
-    ticket: '工单',
-    reply: '回复',
-    score: '评分',
-    scoreValue: '{{score}} 分',
-    issues: '问题',
-    noIssues: '没有发现问题',
-    createdAt: '质检时间',
-    poorOnly: '只看低分（2 分及以下）',
-    average: '近 30 天平均 {{score}} 分',
-    empty: '还没有质检记录。自动回复直接发出的回复，会在发出后质检。',
-    kinds: {
-      unanswered: '没回答',
-      wrong: '说错了',
-      promise: '没依据的承诺',
-      tone: '语气',
-    },
-  },
   agentResults: {
     title: '运行记录',
     // A capability's page, by the card's name for it.
     pageTitle: '{{name}}运行记录',
     unknown: '没有这一项的明细。',
-    // What the review after sending found, listed above the automatic reply's runs on its page.
-    reviews: '质检结果',
     // The name of the page's one list, a capability's runs.
     runs: '运行记录',
     // What came of a run, as the values of the list's Result filter: changed by a person or not.
@@ -1867,7 +1842,6 @@ const zhCN: AppResource = {
       edited: '{{name}} 修改后采用 · {{time}}',
       rejected: '{{name}} 驳回 · {{time}}',
       flagged: '{{name}} 标为有误 · {{time}}',
-      poorReview: '质检低分 · {{time}}',
       handedOver: '之后转人工 · {{time}}',
     },
     nameJoin: '、',
@@ -1928,7 +1902,6 @@ const zhCN: AppResource = {
       reply: '自动回复',
       grouping: '找同类工单',
       groupBrief: '同类分组描述',
-      review: '回复质检',
       insight: '每周洞察',
       nextStep: '工单摘要',
       translate: '多语言翻译',

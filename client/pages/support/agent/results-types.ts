@@ -26,7 +26,6 @@ export interface ActionStats {
    */
   readonly direct?: {
     readonly flagged: number;
-    readonly poorReview: number;
     readonly handedOver: number;
   };
 }
@@ -64,7 +63,6 @@ export const RESULT_PAGE_OF = {
   gapAdvice: 'gapAdvice',
   translate: 'translate',
   customerAgent: 'customerAgent',
-  review: 'review',
   insights: 'insights',
 } as const;
 
@@ -87,7 +85,6 @@ export const RESULT_RUNS: Readonly<
   gapAdvice: ['gapAdvice'],
   translate: ['translate', 'translateReply', 'translateAck'],
   customerAgent: ['reply'],
-  review: ['review'],
   insights: ['insight'],
 };
 
@@ -105,7 +102,6 @@ export const RUN_SKILL: Readonly<Record<string, string>> = {
   translateReply: 'translation',
   translateAck: 'translation',
   reply: 'auto-reply',
-  review: 'reply-review',
   insight: 'weekly-insight',
 };
 
@@ -121,7 +117,6 @@ export const RESULT_ACTIONS: Readonly<
   gapAdvice: [],
   translate: [],
   customerAgent: ['customerReply'],
-  review: [],
   insights: [],
 };
 

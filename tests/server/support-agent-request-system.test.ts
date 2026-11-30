@@ -19,7 +19,6 @@ test('team capabilities preserve the existing wording, suffix position and prece
     'nextStep',
     'grouping',
     'insight',
-    'review',
   ])
     expect(agentRequestSystem('skill\n\nrules', capability, 'en', 'de')).toBe(
       `skill\n\nrules\n\n${teamEnglish}`,

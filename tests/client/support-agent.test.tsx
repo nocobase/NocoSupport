@@ -6,7 +6,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import AgentSettingsPage from '../../client/pages/support/agent/index.js';
 import { InsightsThemes } from '../../client/pages/support/insights/themes.js';
-import { ReplyReviews } from '../../client/pages/support/agent/reviews.js';
 import { AgentRunsTable } from '../../client/pages/support/agent/runs.js';
 import {
   apiError,
@@ -96,7 +95,6 @@ function settingsApi(
           'ticket-investigation',
           'ticket-grouping',
           'auto-reply',
-          'reply-review',
         ].map((slug) => ({
           slug,
           skillId: `id-${slug}`,
@@ -725,12 +723,10 @@ it('lists everything the one agent can do in one card, replying to the customer 
     copy.translate,
     copy.nextStep,
     copy.insights,
+    copy.draft,
+    copy.gapAdvice,
   ])
     expect(list.getByRole('switch', { name })).toBeTruthy();
-  // Reply review has no card: it goes with sending directly.
-  expect(
-    list.queryByRole('switch', { name: enUS.replyReviews.title }),
-  ).toBeNull();
   // A level in place of a switch, named as the capability is, with the one mark of its kind on the page.
   expect(list.getByRole('combobox', { name: copy.customerAgent })).toBeTruthy();
   expect(list.getAllByText(copy.customerFacing).length).toBe(1);
@@ -826,51 +822,6 @@ it('says when sending was turned on but the figures have since fallen, and when 
     card(copy.sections.capabilities).getByRole('button', { name: copy.save }),
   );
   expect(await screen.findByText(copy.trust.notMet)).toBeTruthy();
-});
-
-it('lists the automatic reply’s reviews with their issues and its average, and narrows to poor ones', async () => {
-  const reviews = enUS.replyReviews;
-  const api = vi.fn((_call: ApiCall) => ({
-    data: [
-      {
-        id: 'v-1',
-        ticket: { id: 't-1', number: 1024, title: 'Refund' },
-        entryId: 'e-1',
-        author: { type: 'agent', id: null, name: null },
-        excerpt: 'It will arrive tomorrow for sure.',
-        score: 2,
-        issues: [{ kind: 'promise', note: 'Nothing backs “for sure”.' }],
-        createdAt: '2026-11-07T08:00:00.000Z',
-      },
-    ],
-    meta: {
-      total: 1,
-      page: 1,
-      pageSize: 20,
-      average: { person: null, agent: 2.5 },
-    },
-  }));
-  renderSupport(<ReplyReviews />, { api, grants: reader });
-  const user = userEvent.setup();
-
-  expect(await screen.findByText(/Refund/)).toBeTruthy();
-  expect(screen.getByText('Nothing backs “for sure”.')).toBeTruthy();
-  expect(screen.getByText(reviews.kinds.promise)).toBeTruthy();
-  expect(
-    screen.getByText(reviews.average.replace('{{score}}', '2.5')),
-  ).toBeTruthy();
-  await user.click(screen.getByRole('checkbox', { name: reviews.poorOnly }));
-  // Only its replies are asked for: a colleague's is reviewed no longer.
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) =>
-          call.path === 'supportReplyReviews' &&
-          call.query?.author === 'agent' &&
-          call.query.poor === 'true',
-      ),
-    ).toBe(true),
-  );
 });
 
 it('shows each week with its themes, linked tickets and the customers whose tickets jumped', async () => {

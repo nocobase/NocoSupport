@@ -66,10 +66,6 @@ export async function deleteTicket(
     .deleteFrom('supportKnowledgeGaps')
     .where('ticketId', '=', id)
     .execute();
-  await query
-    .deleteFrom('supportReplyReviews')
-    .where('ticketId', '=', id)
-    .execute();
   // Out of its groups first, which says what each is left with; then whatever else was suggested on it.
   await leaveGroups(connection, id, now, actorId);
   await query

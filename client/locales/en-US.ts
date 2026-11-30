@@ -1329,7 +1329,7 @@ const enUS = {
     // The customer agent's replies sent directly: how many nobody found wrong, and those that were, by what turned them.
     directRate: 'without problems',
     directCounts:
-      '{{total}} sent, {{flagged}} marked wrong, {{poorReview}} poorly reviewed, {{handedOver}} handed over',
+      '{{total}} sent, {{flagged}} marked wrong, {{handedOver}} handed over',
     noDirect: 'No replies sent directly yet',
     // The card of a capability's figures counted together, before the cards of each.
     overall: 'Overall',
@@ -1359,7 +1359,7 @@ const enUS = {
       sample: 'Replies to look at',
       percent: 'Sent as drafted, at least (%)',
       barHint:
-        'While sending directly, it checks before every reply and goes back to trial when short. Every reply it sends is reviewed afterwards, and a poor review counts as a wrong one.',
+        'While sending directly, it checks before every reply and goes back to trial when short.',
       invalid:
         'Enter {{min}} to {{max}} replies and a whole percentage from 70 to 100.',
       notMet: 'The figures are not there yet, so it cannot send directly.',
@@ -1871,35 +1871,11 @@ const enUS = {
     emptyTitle: 'No insights yet',
     empty: 'Once the agent is on, each week of tickets is summed up here.',
   },
-  replyReviews: {
-    title: 'Reply review',
-    description:
-      'The replies the automatic reply sent customers directly, each checked afterwards for answering what was asked, being right, promising nothing unbacked and its tone; a poor score counts against sending directly. Only the team sees this.',
-    ticket: 'Ticket',
-    reply: 'Reply',
-    score: 'Score',
-    scoreValue: '{{score}} / 5',
-    issues: 'Issues',
-    noIssues: 'Nothing found',
-    createdAt: 'Reviewed',
-    poorOnly: 'Poor only (2 or under)',
-    average: 'Last 30 days: average {{score}}',
-    empty:
-      'Nothing has been reviewed yet. Each reply the automatic reply sends directly is reviewed after it is sent.',
-    kinds: {
-      unanswered: 'Unanswered',
-      wrong: 'Wrong',
-      promise: 'Unbacked promise',
-      tone: 'Tone',
-    },
-  },
   agentResults: {
     title: 'Runs',
     // A capability's page, by the card's name for it.
     pageTitle: '{{name}} runs',
     unknown: 'There is no such page of results.',
-    // What the review after sending found, listed above the automatic reply's runs on its page.
-    reviews: 'Reviews',
     // The name of the page's one list, a capability's runs.
     runs: 'Runs',
     // What came of a run, as the values of the list's Result filter: changed by a person or not.
@@ -1962,7 +1938,6 @@ const enUS = {
       edited: '{{name}} used it after editing · {{time}}',
       rejected: '{{name}} rejected it · {{time}}',
       flagged: '{{name}} marked it wrong · {{time}}',
-      poorReview: 'Poorly reviewed · {{time}}',
       handedOver: 'Handed over to a person after it · {{time}}',
     },
     nameJoin: ', ',
@@ -2024,7 +1999,6 @@ const enUS = {
       reply: 'Automatic reply',
       grouping: 'Find the same problem in other tickets',
       groupBrief: 'Group description',
-      review: 'Review replies',
       insight: 'Weekly insights',
       nextStep: 'Ticket summary',
       translate: 'Translation',

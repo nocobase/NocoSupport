@@ -30,7 +30,6 @@ export interface AgentRun {
     | 'reply'
     | 'grouping'
     | 'groupBrief'
-    | 'review'
     | 'insight'
     | 'nextStep'
     | 'translate'
@@ -90,12 +89,10 @@ export interface AgentRun {
     /** For one ticket's look: how many tickets it was not sure of, and whether it took the ticket out of its group. */
     readonly doubted?: number;
     readonly left?: boolean;
-    /** For a review: its score from 1 to 5. */
     readonly steps?: readonly {
       readonly kind: string;
       readonly reason: string;
     }[];
-    readonly score?: number;
     /** For a weekly summary: its themes, and how many companies jumped. */
     readonly themes?: readonly {
       readonly theme: string;
@@ -141,7 +138,7 @@ export interface AgentRun {
     readonly decidedBy: { readonly name: string } | null;
     readonly decidedAt: string | null;
     /** For one it sent itself that was counted against it, what turned it. */
-    readonly cause?: 'flagged' | 'poorReview' | 'handedOver' | null;
+    readonly cause?: 'flagged' | 'handedOver' | null;
   } | null;
   readonly createdAt: string;
 }
@@ -223,12 +220,6 @@ function Outcome({
           themes: run.result.themes.length,
           spikes: run.result.spikes ?? 0,
         })}
-      </p>
-    );
-  if (typeof run.result?.score === 'number')
-    return (
-      <p className='text-xs text-muted-foreground'>
-        {t('replyReviews.scoreValue', { score: run.result.score })}
       </p>
     );
   if (run.result?.steps)
@@ -447,7 +438,7 @@ function Outcome({
   // clamp would cut it off after them.
   if (run.result?.text) {
     // Under it, a line of what became of it and when: used as written or after editing, or rejected, by whom; for one it
-    // sent itself, what turned it (marked wrong by a person, a poor review, a handover). Nothing while it waits or stands.
+    // sent itself, what turned it (marked wrong by a person, or a handover). Nothing while it waits or stands.
     const reply = run.reply;
     const outcome =
       reply?.status === 'accepted' || reply?.status === 'edited'

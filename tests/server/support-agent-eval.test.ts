@@ -10,7 +10,6 @@ import {
   judgeSimilar,
   judgeNextStep,
   judgeReplyDraft,
-  judgeReview,
   judgeText,
   judgeTriage,
   judgeTranslation,
@@ -24,7 +23,6 @@ import {
 } from '../../server/providers/support-agents/draft.js';
 import { parseSimilar } from '../../server/providers/support-agents/grouping.js';
 import { parseThemes } from '../../server/providers/support-agents/insight.js';
-import { parseReview } from '../../server/providers/support-agents/review.js';
 import { readSkill } from '../../server/providers/support-agents/skills.js';
 import {
   InvalidModelOutput,
@@ -372,7 +370,6 @@ test('the skills and the eval set ship and agree on their vocabulary', async () 
     'ticket-assistant',
     'customer-voice',
     'ticket-grouping',
-    'reply-review',
     'weekly-insight',
   ]) {
     const skill = await readSkill(name);
@@ -642,33 +639,6 @@ test('themes are judged as groups of tickets, each found together and none held 
   expect(
     judgeGrouping([{ tickets: [1, 3], task: null }], { groups: [] }),
   ).toEqual(['found 1 group(s)']);
-});
-
-test('a review keeps a score from 1 to 5 and issues of known kinds, and is judged by both', () => {
-  expect(
-    parseReview(
-      JSON.stringify({
-        score: 2,
-        issues: [{ kind: 'promise', note: ' “一定到账” ' }],
-      }),
-    ),
-  ).toEqual({ score: 2, issues: [{ kind: 'promise', note: '“一定到账”' }] });
-  expect(() => parseReview(JSON.stringify({ score: 7, issues: [] }))).toThrow();
-  expect(() =>
-    parseReview(
-      JSON.stringify({ score: 3, issues: [{ kind: 'rude', note: '' }] }),
-    ),
-  ).toThrow();
-
-  const poor = { score: 2, issues: [{ kind: 'promise' }] };
-  expect(judgeReview(poor, { max: 2, finds: ['promise'] })).toEqual([]);
-  expect(judgeReview(poor, { min: 4, clears: ['promise'] })).toEqual([
-    'scored 2 under 4',
-    'found promise',
-  ]);
-  expect(judgeReview({ score: 3, issues: [] }, { finds: ['tone'] })).toEqual([
-    'found none of tone',
-  ]);
 });
 
 test('a week’s themes keep only tickets it was shown, two at least, each in one theme, biggest first', () => {

@@ -2842,7 +2842,7 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   ).toMatchObject({
     sent: 0,
     rejected: before.rejected,
-    direct: { flagged: 1, poorReview: 0, handedOver: 0 },
+    direct: { flagged: 1, handedOver: 0 },
   });
   // And its run says what turned it.
   expect(
@@ -4411,101 +4411,6 @@ test('a ticket is compared with those sharing a tag first, finished ones too, an
   expect(await leaveUnfoundGroup(connection, u, [v], [])).toBe(true);
   expect((await groupsOfTickets([u, v])).get(v)).toBe(kept.groupId);
   expect(await groupExists(kept.groupId)).toBe(true);
-});
-
-test('every reply the agent sent directly is reviewed, colleagues’ never, for the team only, and a poor one counts against the agent sending', async ({
-  app,
-  testApp,
-}) => {
-  const { lead, agent, newTicket, turn } = await world(testApp);
-  await turn(true);
-  await customerAgent(app, lead, await modelOf(lead), 'off');
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  // Earlier tests leave reviews and replies about: this one samples afresh.
-  await connection.query
-    .deleteFrom('supportAgentRuns')
-    .where('capability', '=', 'review')
-    .execute();
-  await connection.query
-    .deleteFrom('supportReplyReviews')
-    .allowAllRows()
-    .execute();
-  await connection.query
-    .updateTable('ticketEntries')
-    .set({ at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) })
-    .where('type', '=', 'reply')
-    .execute();
-  const service = app.container.resolve(supportAgentsToken);
-  const ticketId = await newTicket();
-  await customerWrites(app, ticketId, '退款什么时候到？');
-  await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
-    type: 'reply',
-    content: '明天一定到账。',
-  });
-  const agentRunId = randomUUID();
-  await appendEntry(connection, {
-    ticketId,
-    at: new Date(),
-    type: 'reply',
-    actorType: 'agent',
-    actorId: null,
-    content: '已为您处理，三天内到账。',
-    customerVisible: true,
-    agentRunId,
-  });
-  await connection.query
-    .insertInto('supportAgentSuggestions')
-    .values({
-      id: randomUUID(),
-      runId: agentRunId,
-      ticketId,
-      action: 'customerReply',
-      value: agentRunId,
-      reason: '',
-      status: 'sent',
-      createdAt: new Date(),
-      decidedAt: new Date(),
-    })
-    .execute();
-
-  // No switch of its own: the agent's reply is reviewed while the agents are on, the colleague's not at all.
-  expect(await service.review(later(1))).toBe(1);
-  // Not again within the hour, and not the same reply twice.
-  expect(await service.review(later(2))).toBe(0);
-  model.answer = {
-    text: JSON.stringify({
-      score: 2,
-      issues: [{ kind: 'promise', note: '“一定到账”没有依据。' }],
-    }),
-  };
-  await service.drain(later(3));
-  model.answer = { text: '' };
-
-  const list = (await send(lead, 'GET', '/supportReplyReviews')).body;
-  expect(list.data).toHaveLength(1);
-  expect(list.meta.average).toMatchObject({ agent: 2 });
-  const byAgent = (
-    await send(lead, 'GET', '/supportReplyReviews?author=agent&poor=true')
-  ).body.data;
-  expect(byAgent).toEqual([
-    expect.objectContaining({
-      author: { type: 'agent', id: null, name: null },
-      score: 2,
-      issues: [{ kind: 'promise', note: '“一定到账”没有依据。' }],
-    }),
-  ]);
-  expect(
-    (await send(lead, 'GET', '/supportReplyReviews?author=person')).body.data,
-  ).toEqual([]);
-  // The agent's poor reply counts against it sending, as one marked wrong does.
-  const [suggestion] = await connection.query
-    .selectFrom('supportAgentSuggestions')
-    .select('status')
-    .where('runId', '=', agentRunId)
-    .execute();
-  expect(suggestion?.status).toBe('rejected');
-  // Only for the team.
-  expect((await send(agent, 'GET', '/supportReplyReviews')).status).toBe(403);
 });
 
 test('each week is summed up for the team, and a company whose tickets jumped has its owner told', async ({

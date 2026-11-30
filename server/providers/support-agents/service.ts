@@ -16,7 +16,6 @@ import {
   heldByItsWords,
   leaveUnfoundGroup,
   queueInsight,
-  queueReviews,
   saidOf,
   standingWith,
   openGapQuestions,
@@ -26,7 +25,6 @@ import {
   writeInsightOutcome,
   writeMaybeSame,
   writeSimilarOutcome,
-  writeReviewOutcome,
   writeNextSteps,
   type AgentAction,
   type AgentCapability,
@@ -113,7 +111,6 @@ import {
   INVESTIGATION_GITHUB_CALLS,
 } from '../support-github/agent-reader.js';
 import type { SupportGithubService } from '../support-github/service.js';
-import { parseReview, reviewRequest, reviewSubject } from './review.js';
 import {
   readSkill,
   type ShippedSkill,
@@ -370,11 +367,6 @@ export class SupportAgentService {
   /** Asks for the week's summary when one is due; the drain then takes it up. */
   async summarize(now: Date = new Date()): Promise<boolean> {
     return queueInsight(this.root(), now, WEEK_MS);
-  }
-
-  /** Samples replies for review when a pass is due; the drain then takes them up. */
-  async review(now: Date = new Date()): Promise<number> {
-    return queueReviews(this.root(), now);
   }
 
   /** Takes up what is due without waiting for the schedule, for someone looking at the page. */
@@ -1326,35 +1318,6 @@ export class SupportAgentService {
         finish: (tx, text) => finish(parseThemes(text, subject.shown))(tx),
       };
     }
-    if (run.capability === 'review') {
-      const entryId = str(run.sourceEntryId);
-      const skill = await skillOf('reply-review');
-      const subject = await reviewSubject(this.root(), ticketId, entryId);
-      if (!subject) return null;
-      if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
-        readEntries(
-          subject.traceEntries,
-          'traceEntryCharacters' in subject
-            ? (subject.traceEntryCharacters as Record<string, number>)
-            : {},
-        );
-      return {
-        ...reviewRequest(skill.text, subject),
-        skillVersion: skill.version,
-        sourceEntryId: entryId,
-        finish: async (tx, text) => {
-          const review = parseReview(text);
-          await this.finish(id, 'succeeded', null, review, tx);
-          await writeReviewOutcome(
-            tx,
-            { id, ticketId, entryId },
-            subject,
-            review,
-            new Date(),
-          );
-        },
-      };
-    }
     if (run.capability === 'groupBrief') {
       // What a group's tickets share, written again after the group gained or lost one. The group is the run's
       // `sourceEntryId`; gone, or down to one ticket, there is nothing to say and it settles without a call.
@@ -2060,7 +2023,6 @@ const RUNS_PAGE: Record<AgentCapability, string> = {
   translateReply: 'translate',
   translateAck: 'translate',
   reply: 'customerAgent',
-  review: 'review',
   insight: 'insights',
 };
 

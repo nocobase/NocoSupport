@@ -8,7 +8,6 @@ const FOR_THE_TEAM = new Set([
   'grouping',
   'groupBrief',
   'insight',
-  'review',
   'investigation',
   'gapAdvice',
 ]);

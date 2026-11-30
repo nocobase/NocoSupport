@@ -40,7 +40,6 @@ import {
   RUN_STATUSES,
   type RunStatus,
 } from './results-types.js';
-import { ReplyReviews } from './reviews.js';
 import { AgentRunsTable } from './runs.js';
 
 /** The card each page is opened from, whose name and description it takes where it has no words of its own. */
@@ -392,17 +391,6 @@ export default function AgentResultsPage(): ReactElement {
               {doubts ? <DoubtsCard doubts={doubts} /> : null}
             </dl>
           )}
-          {/* What the review after sending found of the replies the automatic reply sent, each one's score and its
-              issues, before its runs: a poor one counts against sending directly, which the card's figures say. The
-              sidebar had a page for them until they were listed here. Asked again when the page is come back to. */}
-          {capability === 'customerAgent' ? (
-            <section className='flex flex-col gap-3'>
-              <h2 className='text-base font-medium'>
-                {t('agentResults.reviews')}
-              </h2>
-              <ReplyReviews key={reloadKey} />
-            </section>
-          ) : null}
           {/* One list, named, with what narrows it at the line's end as the lists' Filters menu: a page of tabs
               held one kind of row to a tab, which said of a run in one place what it did and in another what a
               person made of it. */}

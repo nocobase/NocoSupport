@@ -130,15 +130,6 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
         await service.drain();
       },
     });
-    // Whether the agent's own replies are due for review; `queueReviews` decides.
-    await this.schedule.addJob({
-      name: 'review',
-      options: { every: GROUP_CHECK_EVERY_MS },
-      payload: {},
-      execute: async () => {
-        await service.review();
-      },
-    });
     // Whether the week is due to be summed up; `queueInsight` decides.
     await this.schedule.addJob({
       name: 'insight',

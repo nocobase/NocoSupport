@@ -30,7 +30,6 @@ export const SHIPPED_SKILLS = [
   'auto-reply',
   'ticket-grouping',
   'group-brief',
-  'reply-review',
   'weekly-insight',
   'ticket-assistant',
   'ticket-brief',
@@ -48,11 +47,14 @@ export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
  * or a decided approval means for the customer is written by `reply-draft`, as one more thing a draft is written on.
  * `reply-translation`: what the team writes to a customer is translated by `translation`, with what a customer wrote
  * (2026-11-30).
+ * `reply-review`: replies are no longer reviewed after sending (2026-11-30), since the same model reviewing what it sent
+ * could not check the reply against its sources and shared its blind spots.
  */
 export const RETIRED_SKILLS = [
   'ticket-summary',
   'follow-up',
   'reply-translation',
+  'reply-review',
 ] as const;
 
 /**

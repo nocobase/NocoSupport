@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowUpRightIcon,
   CircleHelpIcon,
-  ClipboardCheckIcon,
   LanguagesIcon,
   LayersIcon,
   ListChecksIcon,
@@ -31,7 +30,7 @@ export type { Capability };
 
 /**
  * The figures `GET /supportAgentStats` counts for each capability, in the order its card says them: what people made
- * of what it proposed or set. A capability nobody answers (an investigation, a translation, a review, the insights, a
+ * of what it proposed or set. A capability nobody answers (an investigation, a translation, the insights, a
  * ticket's summary, which says the next step in words) has none.
  */
 const CAPABILITY_ACTIONS: Partial<
@@ -44,8 +43,8 @@ const CAPABILITY_ACTIONS: Partial<
 };
 
 /**
- * The mark of each capability, before its name on its card: what it handles, drawn. Reply review and the weekly insights
- * have the marks of their pages in the sidebar.
+ * The mark of each capability, before its name on its card: what it handles, drawn. The weekly insights have the mark
+ * of their page in the sidebar.
  */
 const CAPABILITY_ICONS: Record<Capability, LucideIcon> = {
   triage: TagsIcon,
@@ -57,7 +56,6 @@ const CAPABILITY_ICONS: Record<Capability, LucideIcon> = {
   // As the Knowledge gaps page has it in the sidebar.
   gapAdvice: CircleHelpIcon,
   customerAgent: MessagesSquareIcon,
-  review: ClipboardCheckIcon,
   insights: TrendingUpIcon,
 };
 
