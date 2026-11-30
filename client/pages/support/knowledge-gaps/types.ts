@@ -1,7 +1,10 @@
 /** Where a gap's answer belongs, as the server's `GapAdvice` says (`server/providers/support-agents/gap-advice.ts`). */
 export interface GapAdvice {
-  readonly placement: 'existing' | 'external' | 'new';
-  /** The article or external page it belongs in; none for a new article. */
+  readonly placement: 'existing' | 'external' | 'publish' | 'new';
+  /**
+   * The article or external page it belongs in, or the internal article to write a public one from; none for a new
+   * article.
+   */
   readonly target: {
     readonly docId: string;
     readonly title: string;

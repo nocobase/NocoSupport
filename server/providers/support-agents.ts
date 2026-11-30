@@ -55,6 +55,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
           () => this.app.container.resolve(authorizationToken),
           () => this.app.publicBasePath,
           () => this.app.container.resolve(supportGithubToken),
+          () => this.app.config.get<string>('app.publicOrigin'),
         ),
     );
     this.app.container.singleton(

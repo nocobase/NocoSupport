@@ -64,6 +64,7 @@ import {
   parseQueries,
   queryRequest,
   withNotedGaps,
+  withHelpLinks,
 } from './draft.js';
 import {
   EXTERNAL_SPACE,
@@ -288,7 +289,24 @@ export class SupportAgentService {
     /** GitHub, which an investigation of a bug reads through the agents' reader; absent, it is not read. */
     private readonly github: () => SupportGithubService | undefined = () =>
       undefined,
+    /**
+     * The origin customers reach the application at (`app.publicOrigin`), for the links to help center articles an
+     * automatic reply gives; absent, it gives none.
+     */
+    private readonly publicOrigin: () => string | undefined = () => undefined,
   ) {}
+
+  /** Where the help center's articles are, for a link that opens from a mail or a chat; null without an origin. */
+  private helpAddress(): string | null {
+    const origin = this.publicOrigin();
+    if (!origin) return null;
+    try {
+      return new URL(`${this.basePath().replace(/\/$/u, '')}/help/`, origin)
+        .href;
+    } catch {
+      return null;
+    }
+  }
 
   private announcers: ((ticketId: string) => void)[] = [];
 
@@ -1208,7 +1226,16 @@ export class SupportAgentService {
                 citations: [],
                 handoff: { reason: 'noKnowledge', note: '' },
               }
-            : result;
+            : {
+                ...result,
+                // The help center's articles it rests on, for the customer to read more: on trial too, so a draft a
+                // person sends is what sending would have sent.
+                text: withHelpLinks(
+                  result.text,
+                  result.citations,
+                  this.helpAddress(),
+                ),
+              };
           const sending =
             mode === 'auto'
               ? await this.sendDirectly(

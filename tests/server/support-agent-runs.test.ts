@@ -2473,8 +2473,9 @@ test('when a customer writes, a reply is prepared from what any customer may rea
       `/tickets/${ticketId}/agentDrafts/${customerReply.runId}`,
     )
   ).body.data;
+  // With the help center article it rests on, linked where a customer opens it.
   expect(draft.draft).toMatchObject({
-    text: '请点击忘记密码。',
+    text: `请点击忘记密码。\n\n- [重置密码${worlds}](http://localhost/main/help/${open.id})`,
     citations: [{ docId: open.id }],
   });
   const timeline = await send(agent, 'GET', `/tickets/${ticketId}/entries`);
@@ -2487,7 +2488,7 @@ test('when a customer writes, a reply is prepared from what any customer may rea
     body.data.find((row: Body) => row.action === 'customerReply').accepted;
   await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'reply',
-    content: '请点击忘记密码。',
+    content: draft.draft.text,
     agentDraftRunId: customerReply.runId,
   });
   const after = await send(lead, 'GET', '/supportAgentStats');
@@ -2873,7 +2874,12 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   await turn(true);
   await customerAgent(app, lead, await modelOf(lead), 'suggest');
   const ticketId = await newTicket();
-  await article(lead, 'help', `重置密码${worlds}`, '点击忘记密码。');
+  const reset = await article(
+    lead,
+    'help',
+    `重置密码${worlds}`,
+    '点击忘记密码。',
+  );
 
   // 26 of 30 sent as drafted is under 90%: sending cannot be turned on.
   await figures(app, ticketId, [
@@ -2924,8 +2930,10 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   expect((await repliesOf(agent, ticketId))[0].agentName).toBe(
     'NocoBase 技术支持',
   );
-  // Its words alone: no note that the agent wrote them is added.
-  expect(sent.content).toBe('请点击忘记密码。');
+  // Its words alone, with the help center article it rests on: no note that the agent wrote them is added.
+  expect(sent.content).toBe(
+    `请点击忘记密码。\n\n- [重置密码${worlds}](http://localhost/main/help/${reset.id})`,
+  );
   const { customerReply } = await insightsOf(agent, ticketId);
   expect(customerReply).toMatchObject({
     sent: true,

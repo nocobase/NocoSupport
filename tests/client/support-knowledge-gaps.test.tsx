@@ -28,27 +28,32 @@ const advice = {
   content: null,
   unknowns: ['Is it always a large attachment?'],
 };
-const gap = (withAdvice: boolean) => ({
+const gap = (withAdvice: boolean, given: object = advice) => ({
   id: 'g-1',
   question: 'What to do when an import stops at 60%',
   status: 'open',
   ticket,
   createdAt: '2026-11-25T02:00:00.000Z',
-  advice: withAdvice ? advice : null,
+  advice: withAdvice ? given : null,
   advisedAt: withAdvice ? '2026-11-26T02:00:00.000Z' : null,
 });
 
-function page(grants: Grants, route: string, advised: boolean) {
+function page(
+  grants: Grants,
+  route: string,
+  advised: boolean,
+  given: object = advice,
+) {
   const api = vi.fn((call: ApiCall) => {
     if (call.method === 'GET' && call.path === 'supportKnowledgeGaps')
-      return { data: [gap(advised)], meta: { total: 1 } };
+      return { data: [gap(advised, given)], meta: { total: 1 } };
     if (call.method === 'GET' && call.path === 'supportKnowledgeGaps/g-1')
-      return { data: gap(advised) };
+      return { data: gap(advised, given) };
     if (
       call.method === 'POST' &&
       call.path === 'supportKnowledgeGaps/g-1/advice'
     )
-      return { data: gap(true) };
+      return { data: gap(true, given) };
     throw new Error(`Unexpected ${call.method} ${call.path}`);
   });
   renderSupport(
@@ -115,4 +120,31 @@ it('asks for advice when a gap without any opens for someone who may edit the kn
   const read = page(reader, '/knowledge-gaps/g-1', false);
   expect(await screen.findByText(copy.noAdvice)).toBeInTheDocument();
   expect(advised(read)).toHaveLength(0);
+});
+
+it('says when an internal article already answers it, to be written up for customers, with the way to both', async () => {
+  page(manager, '/knowledge-gaps/g-1', true, {
+    ...advice,
+    placement: 'publish',
+    target: { docId: 'd-9', title: 'Import runbook', scope: 'internal' },
+    section: null,
+    title: 'When an import stops',
+    visibility: 'public',
+    reason: 'The runbook has the answer; customers cannot read it.',
+  });
+  const drawer = await screen.findByRole('dialog');
+  expect(
+    await within(drawer).findByText(
+      copy.placements.publish
+        .replace('{{source}}', 'Import runbook')
+        .replace('{{title}}', 'When an import stops'),
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByText(copy.newArticle).closest('a')).toHaveAttribute(
+    'href',
+    '/knowledge?space=help',
+  );
+  expect(
+    screen.getByText(copy.openInternalArticle).closest('a'),
+  ).toHaveAttribute('href', '/knowledge?space=internal&doc=d-9');
 });

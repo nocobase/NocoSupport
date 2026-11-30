@@ -458,6 +458,27 @@ export function asksForAPerson(ticket: string): boolean {
   return Boolean(last && ASKS_FOR_A_PERSON.test(last.text));
 }
 
+/**
+ * The reply with the help center articles it cites, each as a link, under it: what a customer may open to read more.
+ * Only articles of the help center, which anyone may read; an external page is a source, not one of ours to send them
+ * to. `helpAddress` is where the help center's articles are, as `https://host/main/help/`; with none, the reply stays
+ * as written, since a link without the application's address does not open from a mail or a chat.
+ */
+export function withHelpLinks(
+  text: string,
+  citations: DraftResult['citations'],
+  helpAddress: string | null,
+): string {
+  if (!text || !helpAddress) return text;
+  const links = citations
+    .filter((one) => one.scope === HELP_SPACE.scope && !one.url)
+    .map(
+      (one) =>
+        `- [${one.title.replace(/[[\]]/gu, '')}](${helpAddress}${encodeURIComponent(one.docId)})`,
+    );
+  return links.length ? `${text}\n\n${links.join('\n')}` : text;
+}
+
 export function customerReplyRequest(
   skill: string,
   ticket: string,

@@ -203,6 +203,25 @@ function PrimaryAction({
   readonly advice: GapAdvice;
 }): ReactElement {
   const { t } = useTranslation();
+  // The internal article that has the answer, and the help space to write the public one in.
+  if (advice.placement === 'publish' && advice.target)
+    return (
+      <>
+        <Button
+          nativeButton={false}
+          render={<Link to={`/knowledge?space=help`} target='_blank' />}
+        >
+          {t('knowledgeGaps.newArticle')}
+        </Button>
+        <Button
+          variant='outline'
+          nativeButton={false}
+          render={<Link to={articlePath(advice.target)} target='_blank' />}
+        >
+          {t('knowledgeGaps.openInternalArticle')}
+        </Button>
+      </>
+    );
   if (advice.target?.url)
     return (
       <Button
@@ -342,7 +361,10 @@ function AdviceView({
   );
 }
 
-/** The advice in one line, as the list's column says it: add to an article or page, or write a new one. */
+/**
+ * The advice in one line, as the list's column says it: add to an article or page, write a public one from an internal
+ * article, or write a new one.
+ */
 export function AdviceSummary({
   advice,
 }: {
@@ -355,6 +377,19 @@ export function AdviceSummary({
         ? 'newInternal'
         : 'newPublic'
       : advice.placement;
+  if (advice.placement === 'publish')
+    return (
+      <>
+        {t(
+          `knowledgeGaps.placements.${advice.title ? 'publish' : 'publishUntitled'}`,
+          {
+            source: advice.target?.title ?? '',
+            title: advice.title ?? '',
+            interpolation: { escapeValue: false },
+          },
+        )}
+      </>
+    );
   const title =
     advice.placement === 'new' ? advice.title : (advice.target?.title ?? null);
   return (
