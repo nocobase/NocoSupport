@@ -574,6 +574,9 @@ export function Composer({
       }
       onPosted(result.data.entries, result.data.ticket);
       direct?.onSent();
+      // A draft that went out waits no more: read what the agents say again, so the reply button's mark goes with it
+      // rather than at the next visit.
+      if (json.agentDraftRunId) insights.reload();
       if (replyAction === 'done' || replyAction === 'close')
         toaster.show({
           type: 'success',

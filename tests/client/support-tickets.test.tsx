@@ -4483,6 +4483,109 @@ describe('ticket page', () => {
     }
   });
 
+  it('takes the mark off Reply once the waiting draft is sent, from its card or from the box it was edited in', async () => {
+    const answer = api.getMockImplementation()!;
+    let sent = false;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: { runId: 'r-1', waiting: !sent, sent: false },
+            suggestions: [],
+          },
+        };
+      if (call.path === 'tickets/t-1/agentDrafts/r-1')
+        return {
+          data: {
+            id: 'r-1',
+            kind: 'reply',
+            level: 'suggest',
+            taskTitle: null,
+            approval: null,
+            status: 'succeeded',
+            stale: false,
+            draft: {
+              text: 'Clear the cache and try again.',
+              answerable: true,
+              gap: null,
+              citations: [],
+            },
+          },
+        };
+      if (call.method === 'POST' && call.path === 'tickets/t-1/entries') {
+        const json = call.json as { content: string; agentDraftRunId?: string };
+        sent = json.agentDraftRunId === 'r-1';
+        return {
+          data: {
+            entries: [
+              {
+                id: 'e-sent',
+                ticketId: 't-1',
+                at: '2026-10-29T09:30:00.000Z',
+                type: 'reply',
+                actorType: 'person',
+                actorId: agent.id,
+                actor: agent,
+                content: json.content,
+                action: null,
+                changes: null,
+                customerVisible: true,
+              },
+            ],
+            ticket: { ...detail, version: 5 },
+          },
+        };
+      }
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      await userEvent.click(
+        await within(composer).findByRole('tab', {
+          name: `${enUS.tickets.composer.modes.reply}, ${enUS.tickets.composer.draftWaiting}`,
+        }),
+      );
+      // Taken into the box and sent from there, as Edit then Reply does.
+      await userEvent.click(
+        await within(composer).findByRole('button', {
+          name: enUS.ticketAgent.draftUse,
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          within(composer).getByRole('textbox', {
+            name: enUS.tickets.composer.modes.reply,
+          }).textContent,
+        ).toContain('Clear the cache and try again.'),
+      );
+      await userEvent.click(
+        within(composer).getByRole('button', {
+          name: enUS.tickets.composer.send.reply,
+        }),
+      );
+      await waitFor(() => expect(sent).toBe(true));
+      // Closed again, Reply waits for nothing: the mark went with the draft, not at the next visit.
+      await waitFor(() =>
+        expect(
+          within(composer).getByRole('tab', {
+            name: new RegExp(`^${enUS.tickets.composer.modes.reply}`, 'u'),
+          }),
+        ).toHaveAttribute('aria-selected', 'false'),
+      );
+      await waitFor(() =>
+        expect(composer.querySelector('[data-draft-waiting]')).toBeNull(),
+      );
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('marks Reply too while the automatic reply has handed the ticket to a person', async () => {
     const answer = api.getMockImplementation()!;
     api.mockImplementation((call: ApiCall) => {
