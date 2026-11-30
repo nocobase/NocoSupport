@@ -1214,7 +1214,6 @@ const zhCN: AppResource = {
       'follow-up': '跟进',
       'ticket-grouping': '找同类工单',
       'group-brief': '同类分组概要',
-      'reply-review': '回复质检',
       'weekly-insight': '每周洞察',
       'ticket-assistant': '工单助手',
       'next-step': '现状和下一步',
@@ -1637,9 +1636,6 @@ const zhCN: AppResource = {
       'weekly-insight': {
         checks: '每个主题包含应有的工单，没有共同点的工单不放在一起。',
       },
-      'reply-review': {
-        checks: '分数在预期范围内，应找出的问题都找到了。',
-      },
     },
     sets: {
       'ticket-triage': '分诊',
@@ -1651,7 +1647,6 @@ const zhCN: AppResource = {
       'ticket-grouping': '找同类工单',
       'group-brief': '同类分组概要',
       'weekly-insight': '每周洞察',
-      'reply-review': '回复评审',
       'ticket-investigation': '调查',
       translation: '翻译',
     },

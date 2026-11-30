@@ -1290,7 +1290,6 @@ const enUS = {
       'follow-up': 'Follow-up',
       'ticket-grouping': 'Same problem across customers',
       'group-brief': 'Group brief',
-      'reply-review': 'Reply review',
       'weekly-insight': 'Weekly insight',
       'ticket-assistant': 'Ticket assistant',
       'next-step': 'Status and next step',
@@ -1733,10 +1732,6 @@ const enUS = {
         checks:
           'Each theme holds the tickets it should, and tickets with nothing in common stay apart.',
       },
-      'reply-review': {
-        checks:
-          'The score falls in the expected range, and the issues it should find are found.',
-      },
     },
     sets: {
       'ticket-triage': 'Triage',
@@ -1748,7 +1743,6 @@ const enUS = {
       'ticket-grouping': 'Grouping',
       'group-brief': 'Group brief',
       'weekly-insight': 'Weekly insight',
-      'reply-review': 'Reply review',
       'ticket-investigation': 'Investigation',
       translation: 'Translation',
     },
