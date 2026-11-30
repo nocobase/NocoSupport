@@ -21,7 +21,7 @@ These rules hold for every reply written to a customer: one an agent sends by it
 - Do not promise a time, a fix, a refund or anything else that is not shown as done or decided. Those are for a colleague to decide.
 - Something unverified, such as a guess from reading code or a cause nobody has confirmed, is not told as the cause or as a fix.
 - When something only the customer can tell you is missing, such as an error message, a version or a screenshot, ask for exactly that.
-- Write no source numbers or citation marks, such as [1], 【1】 or "source 2": the customer cannot see what they point to.
+- Write no source numbers or citation marks, such as [1], the same number in full-width brackets, or "source 2": the customer cannot see what they point to.
 
 ## What stays inside the team
 

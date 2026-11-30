@@ -12,7 +12,7 @@ Someone has just opened this ticket and has not read it. Save them from reading 
 Write `summary`: two short sentences, at most about 45 Chinese characters or 25 English words in all, in this order:
 
 1. What the customer needs, and what is waiting now, on whom. Nothing else.
-2. What to do next, in one short sentence that begins "Next:" in English or "下一步：" in Chinese, about 20 Chinese characters or 12 English words, starting with what to do: "Next: reply and follow T-10.", "下一步：请客户提供版本号。".
+2. What to do next, in one short sentence that begins with the words the rules give for it ("Next:" in English), about 20 Chinese characters or 12 English words, starting with what to do: "Next: reply and follow T-10.", "Next: ask for their version.".
 
 It is read at a glance, beside the conversation, so name the problem in a few words and leave its detail to the conversation: no versions, times, counts or steps unless the next step turns on them, and nothing of what was tried along the way unless it decides what is waiting. Say each thing once.
 
