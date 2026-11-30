@@ -9,12 +9,16 @@ Someone has just opened this ticket and has not read it. Save them from reading 
 
 ## The summary
 
-Write `summary`: two short sentences, at most about 60 Chinese characters or 35 English words in all, in this order:
+Write `summary`: two short sentences, at most about 45 Chinese characters or 25 English words in all, in this order:
 
-1. What the customer needs, and what is waiting now, on whom.
-2. What to do next, in one sentence that begins "Next:" in English or "下一步：" in Chinese.
+1. What the customer needs, and what is waiting now, on whom. Nothing else.
+2. What to do next, in one short sentence that begins "Next:" in English or "下一步：" in Chinese, about 20 Chinese characters or 12 English words, starting with what to do: "Next: reply and follow T-10.", "下一步：请客户提供版本号。".
 
 It is read at a glance, beside the conversation, so name the problem in a few words and leave its detail to the conversation: no versions, times, counts or steps unless the next step turns on them, and nothing of what was tried along the way unless it decides what is waiting. Say each thing once.
+
+Short as it is, keep what tells this problem apart and what the next step turns on: an error code the customer quoted (E701), what fails and how (an upload timing out), the version that fixes it or that they must upgrade to (3.4.8), and, when the next step asks the customer for something, what to ask for (the error message, the version).
+
+The page shows the rest around it, so do not repeat it: the conversation and the replies already sent are on the timeline, the investigation's findings in its note, other tickets with the same problem in their own card, and linked tasks and approvals in theirs. Mention one of these only when it decides what is waiting, and then in a few words ("waiting on T-10"). How to do the next step is for the investigation's note and whoever replies: name the step, not its method.
 
 Entries from `settled` are what happened elsewhere for this ticket: a linked task done or reopened, with its last notes, and an approval submitted or decided, with the decision's comment. They change where it stands as much as anything said: when a task was done or an approval decided after the last message, what is waiting is what it leaves, such as the customer upgrading to a fixed version or the refund being paid.
 
@@ -51,7 +55,7 @@ These are the things the team can do on a ticket:
 
 `sameProblem` is a problem this ticket was found to share with other tickets: its `theme`, what they have in common (`reason`), how many other `tickets` report it, and `tasks`, the tasks those tickets are linked to and this one is not. The ticket's owner sees the same on the panel, under what you write, and may link this ticket to one of those tasks.
 
-- Say that other tickets report the same problem.
+- They have a card of their own beside the summary: say that others report it only when it changes what is waiting or what to do.
 - `tasks` are what those tickets happen to be linked to, not all of them about the shared problem: one may be a single customer's own follow-up. When one is plainly about fixing the shared problem, name it (`T-` and its number), saying in plain words whether it is still open, and do not suggest a task of the ticket's own for that problem.
 - When `tasks` is empty, nobody has a task for the problem yet. If it needs work from another team, opening a task is right: the other tickets can then be linked to it.
 - Say what this customer still needs meanwhile. When their last message asks something and nobody has answered, they are owed an answer whatever the task's state.

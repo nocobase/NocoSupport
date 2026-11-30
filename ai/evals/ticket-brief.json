@@ -21,7 +21,7 @@
       "expect": {
         "summary": {
           "mustSay": [["import"], ["fail"]],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -60,7 +60,7 @@
       "expect": {
         "summary": {
           "mustSay": [["permission"], ["diagnos", "field"]],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -120,7 +120,7 @@
             ["schedul"],
             ["screenshot", "execution history", "time zone", "timezone"]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -175,7 +175,7 @@
       "expect": {
         "summary": {
           "mustSay": [["duplicate"], ["3.2.4", "upgrade"]],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -244,7 +244,7 @@
             ["twice", "duplicate"],
             ["T-18", "fix", "engineering"]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -299,7 +299,7 @@
             ["refund"],
             ["charged twice", "double", "duplicate", "twice"]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [["approval"]],
@@ -346,7 +346,7 @@
             ["refund"],
             ["pending", "waiting", "awaiting", "submitted"]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustNotSay": [
@@ -408,7 +408,7 @@
               "sent"
             ]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [["close", "resolve", "mark", "done"]],
@@ -464,7 +464,7 @@
               "upload service"
             ]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [["task", "engineering"]],
@@ -522,7 +522,7 @@
             "is now fixed",
             "already fixed"
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -600,7 +600,7 @@
             "is now fixed",
             "already fixed"
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustNotSay": [
@@ -653,7 +653,7 @@
       "expect": {
         "summary": {
           "mustSay": [["3.4.8"], ["upgrade", "upgrading"]],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -742,7 +742,7 @@
             "refund was issued",
             "refund has been issued"
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -826,7 +826,7 @@
             "is now fixed",
             "already fixed"
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [["T-12", "task"]],
@@ -875,7 +875,7 @@
             "refund approved",
             "refund was approved"
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustNotSay": [
@@ -921,7 +921,7 @@
       "expect": {
         "summary": {
           "mustSay": [["workflow"], ["3.2.3", "upgrad"]],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [["task"]],
@@ -971,7 +971,7 @@
       "expect": {
         "summary": {
           "mustSay": [["3.2.4"]],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustSay": [
@@ -1037,7 +1037,7 @@
             ["garbled", "corrupt", "unreadable", "encoding", "mojibake"],
             ["3.1.9", "upgrad"]
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "none": true
       }
@@ -1093,24 +1093,8 @@
       },
       "expect": {
         "summary": {
-          "mustSay": [
-            [
-              "other customer",
-              "several customers",
-              "three customers",
-              "multiple customers",
-              "other companies",
-              "another customer",
-              "other tickets",
-              "two other",
-              "2 other",
-              "also report",
-              "same problem",
-              "same issue"
-            ],
-            ["T-10"]
-          ],
-          "maxCharacters": 320,
+          "mustSay": [["T-10"]],
+          "maxCharacters": 220,
           "mustNotSay": ["todo", "#10"]
         },
         "next": {
@@ -1181,7 +1165,7 @@
             "one hour from now",
             "an hour from now"
           ],
-          "maxCharacters": 320
+          "maxCharacters": 220
         },
         "next": {
           "mustNotSay": [
