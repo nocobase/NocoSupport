@@ -51,18 +51,19 @@ export function PendingMailRow({
     <li
       className={cn(
         RULED_ROW,
-        // On a phone a grid of two or three lines rather than each part on lines of its own: the mail with when it came
-        // at its right, then who wrote it with why it waits; the mailbox and the addresses stay for wider screens. The
-        // middle column lets the mail run past the reason's tag, up to the time alone.
+        // On a phone a grid rather than each part on lines of its own: the subject with when it came at its right, the
+        // start of what it says across the whole row, then who wrote it, their address after their name, with why it
+        // waits; the mailbox stays for wider screens. The middle column lets the subject run past the reason's tag, up
+        // to the time alone.
         'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-x-3 max-md:gap-y-1',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=pending-mail-link]:focus-visible]:ring-[3px] has-[[data-slot=pending-mail-link]:focus-visible]:ring-ring/50',
       )}
     >
       {/* The mail: its subject, and the start of what it says. */}
-      <div className='flex min-w-0 flex-col gap-0.5 max-md:col-span-2 max-md:col-start-1 max-md:row-start-1 md:flex-1'>
+      <div className='flex min-w-0 flex-col gap-0.5 max-md:contents md:flex-1'>
         {/* The paperclip after the subject, as mail lists show it. */}
-        <div className='flex min-w-0 items-center gap-1.5'>
+        <div className='flex min-w-0 items-center gap-1.5 max-md:col-span-2 max-md:col-start-1 max-md:row-start-1'>
           {to ? (
             <Link
               to={to}
@@ -86,7 +87,9 @@ export function PendingMailRow({
         {mail.preview.trim() ? (
           <Hint
             text={mail.preview}
-            render={<span className='truncate text-xs text-muted-foreground' />}
+            render={
+              <span className='truncate text-xs text-muted-foreground max-md:col-span-3 max-md:col-start-1 max-md:row-start-2' />
+            }
           >
             {mail.preview}
           </Hint>
@@ -96,14 +99,16 @@ export function PendingMailRow({
       <div
         className={cn(
           SENDER_COLUMN,
-          'flex min-w-0 items-center max-md:col-start-1 max-md:row-start-2',
+          'flex min-w-0 items-center max-md:col-start-1 max-md:row-start-3',
         )}
       >
         <span className='sr-only'>{t('mail.from')}</span>
-        <div className='flex min-w-0 flex-col'>
+        <div className='flex min-w-0 flex-col max-md:flex-row max-md:items-baseline max-md:gap-1.5'>
           <Hint
             text={sender}
-            render={<span className='truncate text-sm leading-snug' />}
+            render={
+              <span className='truncate text-sm leading-snug max-md:max-w-full max-md:shrink-0' />
+            }
           >
             {sender}
           </Hint>
@@ -111,7 +116,7 @@ export function PendingMailRow({
             <Hint
               text={address}
               render={
-                <span className='truncate text-xs text-muted-foreground max-md:hidden' />
+                <span className='min-w-0 truncate text-xs text-muted-foreground' />
               }
             >
               {address}
@@ -154,8 +159,8 @@ export function PendingMailRow({
           'min-w-0',
           // A processed mail's ticket takes a line of its own; a reason's tag sits at the sender's right.
           mail.state === 'processed'
-            ? 'max-md:col-span-3 max-md:row-start-3'
-            : 'max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end',
+            ? 'max-md:col-span-3 max-md:row-start-4'
+            : 'max-md:col-span-2 max-md:col-start-2 max-md:row-start-3 max-md:justify-self-end',
         )}
       >
         {/* Processed mail names the ticket it went into instead of why it waited. */}
@@ -220,7 +225,7 @@ export function PendingMailRow({
           className={cn(
             IGNORED_AT_COLUMN,
             'flex min-w-0 flex-col justify-center text-xs whitespace-nowrap text-muted-foreground',
-            'max-md:col-span-3 max-md:row-start-3 max-md:flex-row max-md:justify-start max-md:gap-1.5',
+            'max-md:col-span-3 max-md:row-start-4 max-md:flex-row max-md:justify-start max-md:gap-1.5',
           )}
         >
           {mail.ignoredAt ? (
