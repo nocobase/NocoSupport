@@ -1392,12 +1392,12 @@ export function MessageCard({
   );
 }
 
-/** An agent's avatar: its mark on a round tint of the agents' colour, where a person has their initial. */
+/** An agent's avatar: its mark on a round tint of the theme's colour, where a person has their initial. */
 function AgentAvatar(): ReactElement {
   return (
     <span
       aria-hidden
-      className='grid size-8 shrink-0 place-items-center rounded-full bg-(--ai)/10 text-(--ai)'
+      className='grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary'
     >
       <BotIcon className='size-4' />
     </span>
