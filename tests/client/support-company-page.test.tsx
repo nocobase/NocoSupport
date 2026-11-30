@@ -142,14 +142,11 @@ describe('company page', () => {
     expect(
       within(tabs).getByRole('link', { name: /Contacts\s*1/u }),
     ).toHaveAttribute('aria-current', 'page');
-    // The tab has rows: its primary action sits above its list and opens over the tab.
+    // The tab has rows: New contact heads its list and opens in place, not in a dialog over the tab.
     const create = await screen.findByRole('button', {
       name: enUS.contacts.create.action,
     });
-    expect(create).toHaveAttribute(
-      'href',
-      '/companies/c-1/contacts/new?status=active',
-    );
+    expect(create).not.toHaveAttribute('href');
     // In the tab's content, after the tab row rather than in it.
     expect(tabs).not.toContainElement(create);
     expect(tabs.compareDocumentPosition(create)).toBe(
@@ -161,7 +158,10 @@ describe('company page', () => {
       name: enUS.support.actions.moreActions,
     });
     expect(heading).not.toContainElement(more);
-    expect(heading.parentElement).toContainElement(more);
+    // Below lg (as the test renders) it is in the bar over the page, with the details toggle before it.
+    expect(document.querySelector('[data-slot="record-bar"]')).toContainElement(
+      more,
+    );
   });
 
   it('puts the Tickets tab first and 附件 last, for who may view tickets', async () => {

@@ -641,6 +641,12 @@ label:has(> .sr-only:focus-visible),
   line-height: var(--text-xs--line-height);
   font-weight: 500;
 }
+/* A sortable title is a button, which brings its own text size: the same
+   small size as the plain titles beside it. */
+[data-table-variant='ruled'] [data-slot='table-head'] button {
+  font-size: inherit;
+  line-height: inherit;
+}
 [data-table-variant='ruled'] [data-slot='table-body'] [data-slot='table-row'] {
   border-bottom-width: 1px;
 }
@@ -666,6 +672,54 @@ label:has(> .sr-only:focus-visible),
   [data-table-variant='ruled']
     :is([data-slot='table-head'], [data-slot='table-cell']):last-child {
     padding-right: calc(var(--spacing) * 8);
+  }
+}
+/* A ruled list that is not a table (a company's contacts): `data-ruled-list`
+   reaches the page's edges as a ruled table does, and each `data-ruled-pad`
+   inside it keeps its content in line with the page's heading. */
+[data-ruled-list] {
+  margin-inline: calc(var(--spacing) * -4);
+}
+[data-ruled-pad] {
+  padding-inline: calc(var(--spacing) * 4);
+}
+@media (width >= 40rem) {
+  [data-ruled-list] {
+    margin-inline: calc(var(--spacing) * -6);
+  }
+  [data-ruled-pad] {
+    padding-inline: calc(var(--spacing) * 6);
+  }
+}
+@media (width >= 48rem) {
+  [data-ruled-list] {
+    margin-inline: calc(var(--spacing) * -8);
+  }
+  [data-ruled-pad] {
+    padding-inline: calc(var(--spacing) * 8);
+  }
+  [data-slot='route-overlay-body'].px-6 [data-ruled-list] {
+    margin-inline: calc(var(--spacing) * -6);
+  }
+  [data-slot='route-overlay-body'].px-6 [data-ruled-pad] {
+    padding-inline: calc(var(--spacing) * 6);
+  }
+}
+/* In a drawer's body, whose padding is 6 rather than the page's 8, a ruled
+   table reaches that body's edges and keeps its content in line with it. */
+@media (width >= 48rem) {
+  [data-slot='route-overlay-body'].px-6 [data-table-variant='ruled'] {
+    margin-inline: calc(var(--spacing) * -6);
+  }
+  [data-slot='route-overlay-body'].px-6
+    [data-table-variant='ruled']
+    :is([data-slot='table-head'], [data-slot='table-cell']):first-child {
+    padding-left: calc(var(--spacing) * 6);
+  }
+  [data-slot='route-overlay-body'].px-6
+    [data-table-variant='ruled']
+    :is([data-slot='table-head'], [data-slot='table-cell']):last-child {
+    padding-right: calc(var(--spacing) * 6);
   }
 }
 

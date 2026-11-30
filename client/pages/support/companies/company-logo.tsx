@@ -43,8 +43,10 @@ type LogoCompany = Pick<CompanySummary, 'id' | 'logo'>;
 const SIZES = {
   // Before a name in a list row.
   sm: 'size-6 [&_svg]:size-3.5',
-  // Beside the page's title.
+  // Beside a name and the line under it in a list, and a drawer's title.
   lg: 'size-10 [&_svg]:size-5',
+  // Beside the company page's title and the line under it: as tall as the two, as the list's is beside its row's.
+  xl: 'size-14 rounded-lg [&_svg]:size-7',
 } as const;
 
 /** The logo, or a building icon in its place. Decorative: the name is always beside it. */
@@ -91,9 +93,11 @@ export function CompanyLogoControl({
   company,
   editable,
   onChange,
+  size = 'lg',
 }: {
   readonly company: LogoCompany;
   readonly editable: boolean;
+  readonly size?: 'lg' | 'xl';
   /** The company's logo after a change: the new one, or null once removed. */
   readonly onChange: (logo: Logo | null) => void;
 }): ReactElement {
@@ -108,7 +112,7 @@ export function CompanyLogoControl({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  if (!editable) return <CompanyLogo company={company} size='lg' />;
+  if (!editable) return <CompanyLogo company={company} size={size} />;
 
   const path = `companies/${encodeURIComponent(company.id)}/logo`;
   const fail = (error: unknown, fallback: string): void => {
@@ -188,7 +192,7 @@ export function CompanyLogoControl({
           aria-label={t('companies.logo.change')}
           className='relative shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default'
         >
-          <CompanyLogo company={company} size='lg' />
+          <CompanyLogo company={company} size={size} />
           {busy ? (
             <span className='absolute inset-0 flex items-center justify-center rounded-md bg-background/70'>
               <Spinner

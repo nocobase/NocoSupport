@@ -24,7 +24,6 @@ import {
   serviceSummariesOf,
   ticketStatsOf,
 } from './company-overview.js';
-import { linkedTaskCount } from './task-access.js';
 import { ticketPolicy } from './ticket-access.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
@@ -349,7 +348,6 @@ export function companyRoutes(
         portalContactCount,
         serviceCount,
         ticketCount,
-        taskCount,
         edit,
         remove,
       ] = await Promise.all([
@@ -368,7 +366,6 @@ export function companyRoutes(
           companyId,
         ),
         childCount(database, authz, TICKETS_RESOURCE, 'tickets', companyId),
-        linkedTaskCount(database, authz, { companyId }),
         canReach(database, authz, 'edit', companyId),
         canReach(database, authz, 'delete', companyId),
       ]);
@@ -379,7 +376,6 @@ export function companyRoutes(
           portalContactCount,
           serviceCount,
           ticketCount,
-          taskCount,
           can: { edit, delete: remove },
         },
       });

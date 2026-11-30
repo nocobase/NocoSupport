@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import CompanyContactsTab from '../../client/pages/support/companies/detail/contacts.js';
 import ContactCompanyDrawerPage from '../../client/pages/support/contacts/company-drawer.js';
-import ContactTasksTab from '../../client/pages/support/companies/detail/tasks.js';
 import ContactTicketsTab from '../../client/pages/support/companies/detail/tickets.js';
 import ContactPage from '../../client/pages/support/contacts/detail.js';
 import ContactsPage from '../../client/pages/support/contacts/index.js';
@@ -117,7 +116,6 @@ function Pages() {
               <Route path='tickets' element={<ContactTicketsTab />} />
             </Route>
           </Route>
-          <Route path='tasks' element={<ContactTasksTab />} />
         </Route>
       </Route>
     </Routes>

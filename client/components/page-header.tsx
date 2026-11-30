@@ -15,6 +15,11 @@ export interface PageHeaderProps {
    */
   readonly media?: ReactNode;
   /**
+   * Application addition: `center` puts the media in the middle of the title and the line under it together, as an
+   * avatar beside a name and its subtitle (a company's logo); the default hangs it from the title's first line.
+   */
+  readonly mediaAlign?: 'start' | 'center';
+  /**
    * A short line about the page. On a phone it shows at most two lines, so the first screen reaches the page's content
    * (mobile.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
    */
@@ -69,6 +74,7 @@ export function PageHeader({
   eyebrow,
   fullDescription = false,
   media,
+  mediaAlign = 'start',
   overline,
   title,
   titleActions,
@@ -150,12 +156,25 @@ export function PageHeader({
       ) : (
         h1
       )}
-      {compact ? null : describedBy}
+      {/* Centred media keeps the line under the title beside it, the compact layout too. */}
+      {compact && mediaAlign !== 'center' ? null : describedBy}
     </div>
   );
   const titledWithMedia = media ? (
-    <div className='flex min-w-48 flex-1 items-start gap-3 sm:min-w-0'>
-      <div className='-my-1 flex shrink-0 items-center'>{media}</div>
+    <div
+      className={cn(
+        'flex min-w-48 flex-1 gap-3 sm:min-w-0',
+        mediaAlign === 'center' ? 'items-center' : 'items-start',
+      )}
+    >
+      <div
+        className={cn(
+          'flex shrink-0 items-center',
+          mediaAlign === 'center' ? undefined : '-my-1',
+        )}
+      >
+        {media}
+      </div>
       {titled}
     </div>
   ) : (
@@ -164,7 +183,7 @@ export function PageHeader({
   const heading = compact ? (
     <div className='min-w-48 flex-1 sm:min-w-0'>
       {titledWithMedia}
-      {describedBy}
+      {media && mediaAlign === 'center' ? null : describedBy}
     </div>
   ) : (
     titledWithMedia

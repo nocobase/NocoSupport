@@ -535,9 +535,6 @@ test('tasks are linked to and unlinked from tickets, and a deleted task is remem
       .data,
   ).toMatchObject([{ id: leadTask.id }]);
   expect(
-    (await send(lead, 'GET', `/companies/${company.id}`)).body.data.taskCount,
-  ).toBe(2);
-  expect(
     (await send(agent, 'GET', `/taskOptions?excludeTicketId=${ticket.id}`)).body
       .data,
   ).toEqual([]);

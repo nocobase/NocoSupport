@@ -6,10 +6,14 @@ import { useLocation } from 'react-router';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { RecordLink } from '#components/record-link';
 
-import { PriorityBadge, TicketStatusBadge } from '../badges.js';
+import { PriorityBadge } from '../badges.js';
 import { TruncatedLink, TruncatedText } from '../truncated.js';
 import { useTicketFormat } from './format.js';
 import { SlaCell, TagsCell } from './cells.js';
+import { SubstatusIcon } from './substatus-icon.js';
+import { NobodyMark } from '../initial-avatar.js';
+import { personMark } from '../option-marks.js';
+import { RelativeTime } from '../relative-time.js';
 import type { TicketSummary } from './types.js';
 
 export type TicketColumn =
@@ -83,15 +87,18 @@ export function useTicketColumns({
         ),
       },
       // The title does not sort: the database does not order Chinese by pinyin (design §12, T1.8).
+      // The title takes the room the other columns leave and truncates in it, so the table fits its column and the
+      // last ones are not cut off beside a side column (`w-full max-w-0` on a table cell).
       title: {
         id: 'title',
         enableSorting: false,
         header: t('tickets.fields.title'),
+        meta: { className: 'w-full max-w-0 min-w-40' },
         cell: ({ row }) => (
           <TruncatedLink
             value={row.original.title}
             to={to(row.original)}
-            className='max-w-72'
+            className='max-w-full'
           />
         ),
       },
@@ -101,12 +108,21 @@ export function useTicketColumns({
         accessorKey: 'status',
         enableSorting: sortable.includes('status'),
         header: header('status', t('tickets.fields.status')),
+        // One status, as the tickets list and a ticket's bar show it: the sub-status's icon and name. A badge of the
+        // state beside it said the same twice ("Open Open").
         cell: ({ row }) => (
-          <div className='flex max-w-48 items-center gap-2'>
-            <TicketStatusBadge status={row.original.status} />
+          <div className='flex max-w-48 items-center gap-1.5'>
+            <SubstatusIcon
+              status={row.original.status}
+              substatusKey={row.original.substatus?.key}
+              className='size-4'
+            />
             <TruncatedText
-              className='max-w-40 text-muted-foreground'
-              value={format.substatusName(row.original.substatus)}
+              className='max-w-40'
+              value={format.statusLine(
+                row.original.status,
+                row.original.substatus,
+              )}
             />
           </div>
         ),
@@ -159,12 +175,19 @@ export function useTicketColumns({
         id: 'contact',
         enableSorting: false,
         header: t('tickets.fields.contact'),
-        cell: ({ row }) => (
-          <TruncatedText
-            className='max-w-40'
-            value={row.original.contact?.name}
-          />
-        ),
+        // With their avatar, as people are shown across the app.
+        cell: ({ row }) =>
+          row.original.contact ? (
+            <span className='flex items-center gap-1.5'>
+              {personMark(row.original.contact)}
+              <TruncatedText
+                className='max-w-40'
+                value={row.original.contact.name}
+              />
+            </span>
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          ),
       },
       owner: {
         id: 'owner',
@@ -172,12 +195,17 @@ export function useTicketColumns({
         header: t('tickets.fields.owner'),
         cell: ({ row }) =>
           row.original.owner ? (
-            <TruncatedText
-              className='max-w-32'
-              value={row.original.owner.name}
-            />
+            <span className='flex items-center gap-1.5'>
+              {personMark(row.original.owner)}
+              <TruncatedText
+                className='max-w-32'
+                value={row.original.owner.name}
+              />
+            </span>
           ) : (
-            <span className='whitespace-nowrap text-muted-foreground'>
+            // The dashed mark a ticket's owner picker shows for nobody.
+            <span className='flex items-center gap-1.5 whitespace-nowrap text-muted-foreground'>
+              <NobodyMark />
               {t('tickets.unassigned')}
             </span>
           ),
@@ -206,10 +234,14 @@ export function useTicketColumns({
         enableHiding: false,
         enableSorting: sortable.includes('updatedAt'),
         header: header('updatedAt', t('tickets.fields.updatedAt')),
+        // How long ago, as the tickets list and a ticket's timeline say it, the full time on hover: shorter, so the title
+        // keeps its room.
         cell: ({ row }) => (
-          <span className='whitespace-nowrap text-muted-foreground'>
-            {format.dateTime(row.original.updatedAt)}
-          </span>
+          <RelativeTime
+            className='whitespace-nowrap text-muted-foreground'
+            at={row.original.updatedAt}
+            full={format.fullDateTime(row.original.updatedAt)}
+          />
         ),
       },
       createdAt: {

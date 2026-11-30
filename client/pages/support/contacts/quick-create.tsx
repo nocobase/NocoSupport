@@ -57,9 +57,12 @@ interface NewContactInput {
  */
 export function QuickCreateContact({
   onChanged,
+  company: fixedCompany,
 }: {
   /** A contact may have been created: the list reads again. */
   readonly onChanged: () => void;
+  /** On a company's own page: every new contact is the company's, and the row asks no company. */
+  readonly company?: Named;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -67,7 +70,7 @@ export function QuickCreateContact({
   const [round, setRound] = useState<{
     readonly key: number;
     readonly company: Named | null;
-  }>({ key: 0, company: null });
+  }>({ key: 0, company: fixedCompany ?? null });
   if (!open)
     return (
       <QuickCreateRow
@@ -79,6 +82,7 @@ export function QuickCreateContact({
     <QuickCreateContactForm
       key={round.key}
       company={round.company}
+      companyFixed={Boolean(fixedCompany)}
       onChanged={onChanged}
       onCreated={(company) =>
         setRound((current) => ({ key: current.key + 1, company }))
@@ -90,11 +94,13 @@ export function QuickCreateContact({
 
 function QuickCreateContactForm({
   company: initialCompany,
+  companyFixed,
   onChanged,
   onCreated,
   onClose,
 }: {
   readonly company: Named | null;
+  readonly companyFixed: boolean;
   readonly onChanged: () => void;
   readonly onCreated: (company: Named | null) => void;
   readonly onClose: () => void;
@@ -283,7 +289,7 @@ function QuickCreateContactForm({
       }
       fields={
         <>
-          <div className='w-full sm:w-52'>
+          <div className={companyFixed ? 'hidden' : 'w-full sm:w-52'}>
             <label htmlFor={`${FORM_ID}-company`} className='sr-only'>
               {t('contacts.fields.company')}
             </label>

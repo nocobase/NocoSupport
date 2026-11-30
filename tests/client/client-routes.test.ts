@@ -20,11 +20,7 @@ const contactTabs = (owner: string, companyDrawer = false): string[] => [
   ...(companyDrawer
     ? [`${owner}-tickets-company`, ...companyTabs(`${owner}-tickets-company`)]
     : []),
-  `${owner}-tasks`,
-  ...taskPage(`${owner}-tasks`),
-  ...(companyDrawer
-    ? [`${owner}-tasks-company`, ...companyTabs(`${owner}-tasks-company`)]
-    : []),
+  // No Tasks tab: a task belongs to tickets, not to a contact (2026-11-30).
 ];
 
 const companyTabs = (owner: string): string[] => [
@@ -38,8 +34,7 @@ const companyTabs = (owner: string): string[] => [
   `${owner}-tickets`,
   `${owner}-tickets-new`,
   ...ticketPage(`${owner}-tickets`),
-  `${owner}-tasks`,
-  ...taskPage(`${owner}-tasks`),
+  // No Tasks tab: a task belongs to tickets, not to a company (2026-11-30).
   // A company's own files (attachments design §3.8): whoever sees the company.
   `${owner}-attachments`,
 ];

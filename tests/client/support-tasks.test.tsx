@@ -21,7 +21,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
-import CompanyTasksTab from '../../client/pages/support/companies/detail/tasks.js';
 import TaskPage from '../../client/pages/support/tasks/detail/index.js';
 import {
   dueText,
@@ -330,7 +329,6 @@ function Pages() {
             />
           }
         >
-          <Route path='/company/tasks' element={<CompanyTasksTab />} />
         </Route>
       </Routes>
     </RouteTreeProvider>
@@ -1433,52 +1431,6 @@ describe("My tickets' former Tasks tab", () => {
       expect(screen.getByTestId('location')).toHaveTextContent(
         /^\/tasks\/mine\/k-1$/u,
       ),
-    );
-  });
-});
-
-describe("a company's 任务 tab", () => {
-  it('filters by status through the Filters menu in its own row, with no text search', async () => {
-    await render('/company/tasks');
-    await screen.findByRole('link', { name: summary.title });
-
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    const filters = screen.getByRole('button', {
-      name: enUS.listToolbar.filters,
-    });
-    // The menu leads the tab's row; Refresh ends it.
-    expect(
-      filters.compareDocumentPosition(
-        screen.getByRole('button', { name: enUS.actions.refresh }),
-      ),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-
-    await userEvent.click(filters);
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: enUS.tasks.fields.status }),
-    );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', {
-        name: enUS.tasks.status.done,
-      }),
-    );
-    await waitFor(() =>
-      expect(api).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          path: 'tasks',
-          query: expect.objectContaining({
-            view: 'all',
-            companyId: 'c-1',
-            status: 'done',
-          }),
-        }),
-      ),
-    );
-    expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'tasks',
-        query: expect.objectContaining({ q: expect.anything() }),
-      }),
     );
   });
 });

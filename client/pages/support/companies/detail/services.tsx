@@ -5,13 +5,14 @@ import {
   LayersIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { cn } from 'cn';
+import { QuickCreateService } from '../../company-services/quick-create.js';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { Button } from '#components/ui/button';
 import {
@@ -24,13 +25,11 @@ import {
 } from '#components/ui/dropdown-menu';
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { ServiceTermBadge } from '../../badges.js';
@@ -226,17 +225,6 @@ export default function CompanyServicesTab(): ReactElement {
     return list;
   }, [canEdit, canDelete, formatDay, location.search, t]);
 
-  // Primary in the empty state, where it is the way forward; outline in the row above the list, a local action there.
-  const createButton = (variant?: 'outline') => (
-    <Button
-      variant={variant}
-      nativeButton={false}
-      render={<Link to={{ pathname: 'new', search: location.search }} />}
-    >
-      <PlusIcon data-icon='inline-start' />
-      {t('companyServices.add')}
-    </Button>
-  );
   let content: ReactElement;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
@@ -256,9 +244,6 @@ export default function CompanyServicesTab(): ReactElement {
               : t('support.noCreatePermission')}
           </EmptyDescription>
         </EmptyHeader>
-        {createPermission.can ? (
-          <EmptyContent>{createButton()}</EmptyContent>
-        ) : null}
       </Empty>
     );
   } else {
@@ -270,22 +255,46 @@ export default function CompanyServicesTab(): ReactElement {
         pagination={false}
         showSelectedCount={false}
         loading={loading}
+        // Ruled, as the company's tickets are; under the tabs' own rule, no second one over the titles.
+        variant='ruled'
+        // On a phone each service is a ruled row of two lines rather than a table wider than the screen: its name with
+        // its status, then its term, with its menu at the right.
+        renderCard={(row, card) => (
+          <div className='flex min-w-0 items-center gap-3 border-b px-4 py-3 text-sm sm:px-6'>
+            <div className='flex min-w-0 flex-1 flex-col gap-1'>
+              <div className='flex min-w-0 items-center gap-2'>
+                <span className='truncate font-medium'>
+                  {row.original.service?.name}
+                </span>
+                <ServiceTermBadge status={row.original.status} />
+              </div>
+              <span className='text-xs whitespace-nowrap text-muted-foreground'>
+                {formatDay(row.original.startDate)} –{' '}
+                {formatDay(row.original.endDate)}
+              </span>
+            </div>
+            {card.actions}
+          </div>
+        )}
+        // On a phone too: its cards start right under the tabs' rule, with none of their own above.
+        className={cn(
+          '[&_[data-slot=table-header]_[data-slot=table-row]]:border-t-0!',
+          'max-md:-mt-4 [&_ul:has(>[data-slot=data-table-card])]:border-t-0',
+        )}
       />
     );
   }
 
   return (
     <>
-      {/* The tab's own action, once it has rows (the empty state carries it before); the spinner beside it. */}
-      {(loading && rows !== undefined) ||
-      ((rows?.length ?? 0) > 0 && createPermission.can) ? (
-        <div className='-mb-2 flex items-center justify-end gap-2'>
-          {loading && rows !== undefined ? (
-            <Spinner className='text-muted-foreground' />
-          ) : null}
-          {(rows?.length ?? 0) > 0 && createPermission.can
-            ? createButton('outline')
-            : null}
+      {/* Add service in place at the head of the list, as New contact heads the Contacts tab, the empty one too; under
+          the tabs' own rule it draws none above it. */}
+      {rows !== undefined && !error && createPermission.can ? (
+        <div className='[&>[data-slot=quick-create]]:border-t-0 max-md:[&>[data-slot=quick-create]]:-mt-4'>
+          <QuickCreateService
+            company={{ id: company.id, name: company.name }}
+            onChanged={reloadAll}
+          />
         </div>
       ) : null}
       {content}

@@ -337,8 +337,8 @@ function skillDrawer(name: string): AppClientRoutePageDefinition {
 /**
  * A contact's page's tabs and the overlays each opens, named after `owner`: mounted under the contact page of the
  * contacts list (`contact-detail`) and under the contact drawer of a company's Contacts tab, which shows exactly what
- * the page shows. They are the company page's Tickets and Tasks tabs, which list the contact's own when the page
- * gives them the contact (`RecordTabsContext`).
+ * the page shows. It is the company page's Tickets tab, which lists the contact's own when the page gives it the
+ * contact (`RecordTabsContext`). No Tasks tab: a task belongs to tickets, not to a contact (2026-11-30).
  */
 function contactTabRoutes(
   owner: string,
@@ -377,14 +377,6 @@ function contactTabRoutes(
         ticketPageRoutes(`${owner}-tickets`),
         ...company('tickets'),
       ],
-    },
-    {
-      name: `${owner}-tasks`,
-      path: 'tasks',
-      authz: 'skip',
-      componentLoader: () =>
-        import('./pages/support/companies/detail/tasks.js'),
-      children: [taskPageRoutes(`${owner}-tasks`), ...company('tasks')],
     },
   ];
 }
@@ -464,16 +456,8 @@ function companyTabRoutes(owner: string): AppClientRouteDefinition[] {
       ],
     },
     {
-      // Tasks linked to the company's tickets, after Tickets (tasks design §3.9).
-      name: `${owner}-tasks`,
-      path: 'tasks',
-      authz: 'skip',
-      componentLoader: () =>
-        import('./pages/support/companies/detail/tasks.js'),
-      children: [taskPageRoutes(`${owner}-tasks`)],
-    },
-    {
-      // The company's own files, after Tasks (attachments design §3.8); staff who see the company.
+      // No Tasks tab: a task belongs to tickets, not to a company, and is reached from its ticket (2026-11-30).
+      // The company's own files, after Contacts and Services (attachments design §3.8); staff who see the company.
       name: `${owner}-attachments`,
       path: 'attachments',
       authz: 'skip',

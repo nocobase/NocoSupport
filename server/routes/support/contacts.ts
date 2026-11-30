@@ -132,6 +132,7 @@ function contactSummaryView(
     phone: text(row.phone),
     email: text(row.email),
     jobTitle: text(row.jobTitle),
+    gender: str(row.gender) as ContactSummaryView['gender'],
     employed: Boolean(row.employed),
     primary: Boolean(row.primary),
     portalAccess: Boolean(row.portalAccess),

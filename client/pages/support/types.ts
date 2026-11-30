@@ -113,8 +113,6 @@ export interface CompanyDetail extends Company {
   readonly serviceCount: number | null;
   /** Null when the viewer may not view tickets. */
   readonly ticketCount?: number | null;
-  /** Tasks linked to the company's tickets; null without tasks `view`. */
-  readonly taskCount?: number | null;
   readonly can: RecordAbilities;
 }
 
@@ -133,6 +131,7 @@ export interface ContactSummary {
   readonly phone: string | null;
   readonly email: string | null;
   readonly jobTitle: string | null;
+  readonly gender: Gender;
   readonly employed: boolean;
   readonly primary: boolean;
   readonly portalAccess: boolean;

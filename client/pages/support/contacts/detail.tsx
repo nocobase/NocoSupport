@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -22,12 +23,16 @@ import {
   useResolvedPath,
 } from 'react-router';
 
+import { cn } from 'cn';
+import { DetailsToggle, RecordPhoneBar } from '../record-phone-bar.js';
 import { BackButton } from '#components/back-button';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { RouteDrawer } from '#components/route-drawer';
+import { useMediaQuery } from '#hooks/use-media-query';
+import { useTitleAway } from '#hooks/use-title-away';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -54,7 +59,7 @@ import type {
 import { useListTotal } from '../use-list-total.js';
 import { ContactCard } from './contact-card.js';
 
-type TabPath = 'tickets' | 'tasks';
+type TabPath = 'tickets';
 
 /** Route `/contacts/:contactId`: the contact's page, covering the contacts list, as a company's page covers its list. */
 export default function ContactPage(): ReactElement {
@@ -95,9 +100,11 @@ const ASIDE = {
   drawer:
     'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-4 lg:pl-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[--side-gutter-end:calc(var(--spacing)*6)]',
 } as const;
+// From lg the gap to the side column is the page's own padding, so the tabs' rule and the ruled list end at its border.
 const COLUMNS = {
-  page: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]',
+  page: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-x-8',
   drawer:
+    // In a drawer its body's padding is 6, as the gap: the rules end at the side column there too.
     'grid items-start gap-6 lg:min-h-full lg:grid-cols-[minmax(0,1fr)_19rem]',
 } as const;
 
@@ -109,6 +116,12 @@ function ContactPageContent({
   readonly presentation: 'page' | 'drawer';
 }): ReactElement {
   const { t } = useTranslation();
+  // Whether the side column stands beside the tabs (lg up), and, below that, whether its details are asked for.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [detailsShown, setDetailsShown] = useState(false);
+  // Below lg its own page has the phone's record bar, which shows the name once the title has gone up under it.
+  const headRef = useRef<HTMLDivElement>(null);
+  const titleAway = useTitleAway(headRef, presentation === 'page' && !wide);
   const api = useApiClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -121,10 +134,6 @@ function ContactPageContent({
     resource: { type: 'composite', id: 'support.tickets' },
     action: 'view',
   });
-  const tasksView = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
-    action: 'view',
-  });
   const companiesView = useCan({
     resource: { type: 'composite', id: 'support.companies' },
     action: 'view',
@@ -133,7 +142,7 @@ function ContactPageContent({
     resource: { type: 'composite', id: 'support.contacts' },
     action: 'delete',
   });
-  const tabsPending = ticketsView.isPending || tasksView.isPending;
+  const tabsPending = ticketsView.isPending;
 
   const [reloadCount, setReloadCount] = useState(0);
   const requestKey = `${contactId}:${reloadCount}`;
@@ -208,30 +217,20 @@ function ContactPageContent({
       : null,
     reloadCount,
   );
-  const taskCount = useListTotal(
-    tasksView.can
-      ? `tasks?view=all&status=all&contactId=${encoded}&page=1&pageSize=1`
-      : null,
-    reloadCount,
-  );
   const tabs: { readonly path: TabPath; readonly label: string }[] = [
     // First, so the page opens on the contact's tickets.
     ...(ticketsView.can
       ? [{ path: 'tickets' as const, label: t('contacts.tabs.tickets') }]
       : []),
-    // Tasks linked to the contact's tickets.
-    ...(tasksView.can
-      ? [{ path: 'tasks' as const, label: t('contacts.tabs.tasks') }]
-      : []),
+    // No Tasks tab: a task belongs to tickets, not to the contact, and opens from its ticket.
   ];
   const counts: Record<TabPath, number | null> = {
     tickets: ticketCount,
-    tasks: taskCount,
   };
   const isParentEntry =
     matchPath({ path: pagePath.pathname, end: true }, location.pathname) !==
     null;
-  const currentTab = (['tickets', 'tasks'] as const).find(
+  const currentTab = (['tickets'] as const).find(
     (tab) =>
       matchPath(
         { path: `${pagePath.pathname}/${tab}`, end: false },
@@ -304,25 +303,21 @@ function ContactPageContent({
   // The job title under the name; the company is the first row of the contact's card beside it.
   const description: ReactNode = shown?.jobTitle || undefined;
 
-  const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
-      // The contact's initial in their own colour, as everywhere else they appear.
-      media={
-        shown ? (
-          <InitialAvatar id={shown.id} name={shown.name} size='lg' />
-        ) : undefined
-      }
-      title={
-        <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
-          {shown?.name ?? t('contacts.detail.title')}
-        </span>
-      }
-      description={description}
-      titleBadge={<OpenTicketsBadge count={openTicketCount} />}
-      titleActions={
-        canDelete ? (
+  // Below lg its own page shows the side column in the tabs' place, through the details toggle in the title line, as
+  // a company's, a ticket's and a task's page do; from lg up, and in a drawer, it stands beside them.
+  const paneToggle = presentation === 'page' && !wide;
+  const details = paneToggle && detailsShown;
+  const titleActions =
+    paneToggle || canDelete ? (
+      <>
+        {/* The details toggle before the menu, as on a ticket's page. */}
+        {paneToggle ? (
+          <DetailsToggle
+            shown={detailsShown}
+            onToggle={() => setDetailsShown((shown) => !shown)}
+          />
+        ) : null}
+        {canDelete ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -347,8 +342,44 @@ function ContactPageContent({
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : null}
+      </>
+    ) : undefined;
+  // Below lg, as a company's page: back, how many tickets are open, and the actions in a bar over the page, the name
+  // under it at the page's width; the bar names the contact once the name has gone up under it.
+  const phoneBar =
+    paneToggle && shown ? (
+      <RecordPhoneBar
+        back={<BackButton />}
+        lead={<OpenTicketsBadge count={openTicketCount} />}
+        actions={titleActions}
+        title={shown.name}
+        titleAway={titleAway}
+      />
+    ) : null;
+  const header = (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={phoneBar ? undefined : <BackButton />}
+      // Centred on the name and the line under it.
+      mediaAlign='center'
+      // The contact's initial in their own colour, as everywhere else they appear.
+      media={
+        shown ? (
+          <InitialAvatar id={shown.id} name={shown.name} size='lg' />
         ) : undefined
       }
+      title={
+        <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
+          {shown?.name ?? t('contacts.detail.title')}
+        </span>
+      }
+      description={description}
+      titleBadge={
+        phoneBar ? undefined : <OpenTicketsBadge count={openTicketCount} />
+      }
+      // In the phone's bar below lg; beside the title from lg up.
+      titleActions={paneToggle ? undefined : titleActions}
     />
   );
 
@@ -363,7 +394,7 @@ function ContactPageContent({
     );
   } else if (!shown) {
     body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]'>
+      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-x-8'>
         <div
           role='status'
           aria-label={t('status.loading')}
@@ -383,40 +414,61 @@ function ContactPageContent({
       <div className={COLUMNS[presentation]}>
         <div className='flex min-w-0 flex-col gap-4'>
           {/* In a drawer the name and its line are the drawer's title. */}
-          {presentation === 'page' ? header : null}
-          {tabsPending ? (
-            <Skeleton className='h-8 w-48' />
-          ) : tabs.length === 0 ? (
-            <p className='rounded-lg border border-dashed p-6 text-sm text-muted-foreground'>
-              {t('contacts.tabsDenied')}
-            </p>
-          ) : (
-            <div className='border-b pb-2'>
-              <nav
-                aria-label={t('contacts.tabs.label')}
-                className='flex flex-wrap gap-1'
-              >
-                {tabs.map((tab) => (
-                  <NavLink
-                    key={tab.path}
-                    className={tabLinkClassName()}
-                    to={{ pathname: tab.path, search: location.search }}
-                  >
-                    {tab.label}
-                    {typeof counts[tab.path] === 'number' ? (
-                      <span className='text-xs text-muted-foreground tabular-nums'>
-                        {counts[tab.path]}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                ))}
-              </nav>
+          {phoneBar}
+          {presentation === 'page' ? (
+            // As high under the bar as a task's title from lg up (its column's head is padded 4, not the page's 8).
+            <div ref={headRef} className='lg:-mt-4'>
+              {header}
             </div>
-          )}
-          {/* The tab on screen and the overlays it opens. */}
-          {outletContext ? <Outlet context={outletContext} /> : null}
+          ) : null}
+          <div className={cn('contents', details && 'hidden')}>
+            {tabsPending ? (
+              <Skeleton className='h-8 w-48' />
+            ) : tabs.length === 0 ? (
+              <p className='rounded-lg border border-dashed p-6 text-sm text-muted-foreground'>
+                {t('contacts.tabsDenied')}
+              </p>
+            ) : (
+              // Its rule runs to the column's edges, as the ruled list under it does; the tabs stay in line with the title.
+              <div
+                className={cn(
+                  '-mx-4 border-b px-4 pb-2 sm:-mx-6 sm:px-6',
+                  // A drawer's body is padded 6, the page 8.
+                  presentation === 'drawer' ? '' : 'md:-mx-8 md:px-8',
+                )}
+              >
+                <nav
+                  aria-label={t('contacts.tabs.label')}
+                  className='flex flex-wrap gap-1'
+                >
+                  {tabs.map((tab) => (
+                    <NavLink
+                      key={tab.path}
+                      className={tabLinkClassName()}
+                      to={{ pathname: tab.path, search: location.search }}
+                    >
+                      {tab.label}
+                      {typeof counts[tab.path] === 'number' ? (
+                        <span className='text-xs text-muted-foreground tabular-nums'>
+                          {counts[tab.path]}
+                        </span>
+                      ) : null}
+                    </NavLink>
+                  ))}
+                </nav>
+              </div>
+            )}
+            {/* The tab on screen and the overlays it opens. */}
+            {outletContext ? <Outlet context={outletContext} /> : null}
+          </div>
         </div>
-        <aside className={ASIDE[presentation]}>
+        <aside
+          className={cn(
+            ASIDE[presentation],
+            // On its own page below lg, only when the details are asked for.
+            paneToggle && !details && 'hidden',
+          )}
+        >
           <ContactCard
             contact={shown}
             companyTo={companyTo}

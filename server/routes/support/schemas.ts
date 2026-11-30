@@ -300,10 +300,6 @@ export const CompanyDetail = Company.extend({
     .int()
     .nullable()
     .meta({ description: 'Null when the caller may not view tickets.' }),
-  taskCount: z.number().int().nullable().meta({
-    description:
-      "Tasks linked to the company's tickets; null when the caller may not view tasks.",
-  }),
   can: z.object({ edit: z.boolean(), delete: z.boolean() }),
 }).meta({ ref: 'SupportCompanyDetail' });
 
@@ -389,6 +385,8 @@ export const ContactSummary = z
     phone: z.string().nullable(),
     email: z.string().nullable(),
     jobTitle: z.string().nullable(),
+    // Shown in a company's contact list beside the name.
+    gender: Gender,
     employed: z.boolean(),
     primary: z.boolean(),
     portalAccess: z.boolean(),

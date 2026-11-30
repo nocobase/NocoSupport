@@ -116,8 +116,9 @@ function ServiceMeta({
 export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
 
 // The columns' widths, shared by the rows and the titles over them: the name takes what is left.
-const TICKETS_COLUMN = 'md:w-80 md:shrink-0';
-const SERVICE_COLUMN = 'md:w-44';
+const TICKETS_COLUMN = 'md:w-64 md:shrink-0';
+// Wide enough for a service's name with how soon it ends ("企业版优先支持 · 6 天后到期").
+const SERVICE_COLUMN = 'md:w-60';
 const OWNER_COLUMN = 'md:w-20';
 const ACTIVITY_COLUMN = 'md:w-28';
 

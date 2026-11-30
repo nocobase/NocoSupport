@@ -25,6 +25,7 @@ const person = (
   phone: null,
   email: null,
   jobTitle: null,
+  gender: 'unknown',
   employed: true,
   primary: false,
   portalAccess: false,
@@ -39,6 +40,7 @@ const contacts = [
     jobTitle: 'Operations director',
     phone: '138 0000 0201',
     email: 'lilei@acme.test',
+    gender: 'male',
     portalAccess: true,
     portal: { enabled: true, lastSignInAt: '2026-10-20T08:30:00.000Z' },
   }),
@@ -143,56 +145,23 @@ describe("a company's contacts", () => {
     ).toBeInTheDocument();
   });
 
-  it('marks who can sign in to the customer portal', async () => {
+  it('says each contact’s gender, and no longer who can sign in to the portal', async () => {
     await render();
 
     const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
       'li',
     )!;
     expect(
-      within(row).getByText(enUS.contacts.portalBadge.on),
+      within(row).getByText(enUS.contacts.gender.male),
     ).toBeInTheDocument();
+    expect(
+      within(row).queryByText(enUS.contacts.portalBadge.on),
+    ).not.toBeInTheDocument();
+    // An unknown gender says nothing.
     const other = screen.getByRole('link', { name: 'Han Mei' }).closest('li')!;
     expect(
-      within(other).queryByText(enUS.contacts.portalBadge.on),
+      within(other).queryByText(enUS.contacts.gender.unknown),
     ).not.toBeInTheDocument();
-  });
-
-  it('finds a contact by name, job title, phone or email, the departed included', async () => {
-    await render();
-    const search = await screen.findByRole('searchbox', {
-      name: enUS.contacts.directory.search,
-    });
-    const names = () =>
-      screen
-        .getAllByRole('listitem')
-        .map((item) => within(item).getAllByRole('link')[0]!.textContent);
-
-    await userEvent.type(search, 'director');
-    expect(names()).toEqual(['Li Lei']);
-    // A phone number by its digits, however it is spaced.
-    await userEvent.clear(search);
-    await userEvent.type(search, '13800000201');
-    expect(names()).toEqual(['Li Lei']);
-    await userEvent.clear(search);
-    await userEvent.type(search, 'lilei@');
-    expect(names()).toEqual(['Li Lei']);
-    // A departed contact it finds shows without opening the fold.
-    await userEvent.clear(search);
-    await userEvent.type(search, 'wang');
-    expect(names()).toEqual(['Wang Fang']);
-
-    await userEvent.clear(search);
-    await userEvent.type(search, 'nobody');
-    expect(
-      screen.getByText(enUS.contacts.directory.noMatch),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.support.filters.clear }),
-    );
-    expect(search).toHaveValue('');
-    expect(search).toHaveFocus();
-    expect(names()).toEqual(['Li Lei', 'Han Mei', 'Zhou Kai']);
   });
 
   it('folds away those who have left', async () => {

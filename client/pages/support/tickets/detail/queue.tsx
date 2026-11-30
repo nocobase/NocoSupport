@@ -249,10 +249,13 @@ export function TicketRowContent({
   ticket,
   current = false,
   owner,
+  showCompany = true,
 }: {
   readonly ticket: TicketSummary;
   readonly current?: boolean;
   readonly owner?: ReactNode;
+  /** False on the company's own page, where every ticket is the company's. */
+  readonly showCompany?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -274,7 +277,7 @@ export function TicketRowContent({
             place={ticket.channelPlace}
           />
         </span>
-        {ticket.company ? (
+        {ticket.company && showCompany ? (
           <>
             <span aria-hidden className='mx-0.5 text-muted-foreground/60'>
               ·

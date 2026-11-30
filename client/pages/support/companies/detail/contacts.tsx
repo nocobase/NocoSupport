@@ -1,25 +1,17 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ContactIcon, PlusIcon, SearchIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
+import { ContactIcon } from 'lucide-react';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { Link, Outlet, useOutletContext } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { DeleteDialog, type DeleteTarget } from '../../delete-dialog.js';
@@ -32,6 +24,7 @@ import type {
   ListBody,
 } from '../../types.js';
 import { ContactDirectory } from './contact-directory.js';
+import { QuickCreateContact } from '../../contacts/quick-create.js';
 
 // A company has a handful of contacts: the tab reads them in one request, up to the list's largest page, and links
 // to the full list for a company with more.
@@ -43,7 +36,6 @@ const LIMIT = 100;
  */
 export default function CompanyContactsTab(): ReactElement {
   const { t } = useTranslation();
-  const location = useLocation();
   const pageContext = useOutletContext<CompanyPageOutletContext>();
   const { company, reloadCompany, focusTitle } = pageContext;
   const createPermission = useCan({
@@ -66,7 +58,7 @@ export default function CompanyContactsTab(): ReactElement {
   const request = useListData<ListBody<ContactSummary>>(`contacts?${query}`, {
     keepPreviousData: true,
   });
-  const { reload, loading, error } = request;
+  const { reload, error } = request;
   const rows = request.data?.data;
   const total = request.data?.meta.total;
 
@@ -102,10 +94,6 @@ export default function CompanyContactsTab(): ReactElement {
     ],
   );
 
-  // The address book is read whole, so the search filters it here, as it is typed.
-  const [search, setSearch] = useState('');
-  const searchRef = useRef<HTMLInputElement>(null);
-
   const [deletion, setDeletion] = useState<{
     readonly open: boolean;
     readonly target: DeleteTarget | null;
@@ -122,18 +110,6 @@ export default function CompanyContactsTab(): ReactElement {
     [],
   );
 
-  // Primary in the empty state, where it is the way forward; quiet in the list's head, a local action there.
-  const createButton = (variant?: 'ghost') => (
-    <Button
-      variant={variant}
-      size={variant ? 'sm' : undefined}
-      nativeButton={false}
-      render={<Link to={{ pathname: 'new', search: location.search }} />}
-    >
-      <PlusIcon data-icon='inline-start' />
-      {t('contacts.create.action')}
-    </Button>
-  );
   let content: ReactElement;
   if (error) {
     content = <LoadError error={error} onRetry={reload} />;
@@ -141,59 +117,47 @@ export default function CompanyContactsTab(): ReactElement {
     content = <TableSkeleton />;
   } else if (total === 0) {
     content = (
-      <Empty className='min-h-48 border border-dashed'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <ContactIcon />
-          </EmptyMedia>
-          <EmptyTitle>{t('contacts.companyEmpty.title')}</EmptyTitle>
-          <EmptyDescription>
-            {createPermission.can
-              ? t('contacts.companyEmpty.description')
-              : t('support.noCreatePermission')}
-          </EmptyDescription>
-        </EmptyHeader>
+      <>
+        {/* Even with none yet, a new contact is made in place, not in a dialog. */}
         {createPermission.can ? (
-          <EmptyContent>{createButton()}</EmptyContent>
+          <div className='[&>[data-slot=quick-create]]:border-t-0 max-md:[&>[data-slot=quick-create]]:-mt-4'>
+            <QuickCreateContact
+              onChanged={reloadAll}
+              company={{ id: company.id, name: company.name }}
+            />
+          </div>
         ) : null}
-      </Empty>
+        <Empty className='min-h-48 border border-dashed'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <ContactIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t('contacts.companyEmpty.title')}</EmptyTitle>
+            <EmptyDescription>
+              {createPermission.can
+                ? t('contacts.companyEmpty.description')
+                : t('support.noCreatePermission')}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </>
     );
   } else {
     content = (
       <>
+        {/* New contact in place, as on the Contacts page, the company already chosen; under the tabs' own rule it
+            draws none above it. */}
+        {createPermission.can ? (
+          <div className='[&>[data-slot=quick-create]]:border-t-0 max-md:[&>[data-slot=quick-create]]:-mt-4'>
+            <QuickCreateContact
+              onChanged={reloadAll}
+              company={{ id: company.id, name: company.name }}
+            />
+          </div>
+        ) : null}
         <ContactDirectory
           contacts={rows}
-          // The card's head: a search that reads as part of the list, and New contact beside it.
-          header={
-            <>
-              <SearchIcon
-                aria-hidden
-                className='ml-1.5 size-4 shrink-0 text-muted-foreground'
-              />
-              <input
-                ref={searchRef}
-                type='search'
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && search) {
-                    event.preventDefault();
-                    setSearch('');
-                  }
-                }}
-                placeholder={t('contacts.directory.searchPlaceholder')}
-                aria-label={t('contacts.directory.search')}
-                className='h-8 min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden'
-              />
-              {loading ? <Spinner className='text-muted-foreground' /> : null}
-              {createPermission.can ? createButton('ghost') : null}
-            </>
-          }
-          query={search}
-          onClearQuery={() => {
-            setSearch('');
-            searchRef.current?.focus();
-          }}
+          ruledAbove={createPermission.can}
           onDelete={deletePermission.can ? onDelete : undefined}
         />
         {(total ?? 0) > rows.length ? (

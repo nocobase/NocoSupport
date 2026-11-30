@@ -11,11 +11,13 @@ import {
   Link,
   Outlet,
   useLocation,
+  useNavigate,
   useOutlet,
   useOutletContext,
 } from 'react-router';
 
 import { DataTable } from '#components/data-table';
+import { cn } from 'cn';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -25,14 +27,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { LoadError } from '../../load-error.js';
 import { TableSkeleton } from '../../skeletons.js';
 import { type TicketColumn, useTicketColumns } from '../../tickets/columns.js';
 import { TicketRowContent } from '../../tickets/detail/queue.js';
-import { RefreshButton } from '../../tickets/refresh-button.js';
+import { useTicketsChanged } from '../../live.js';
 import { useFocusOnReturn } from '../../use-focus-on-return.js';
 import type {
   TicketsOutletContext,
@@ -71,6 +72,7 @@ const SORTABLE_COLUMNS: readonly TicketColumn[] = [
 export default function CompanyTicketsTab(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   // A company's page, or a contact's: then the contact's tickets, and a new one is theirs.
   const { company, contact, reloadCompany, focusTitle } =
     useOutletContext<RecordTabsContext>();
@@ -127,6 +129,8 @@ export default function CompanyTicketsTab(): ReactElement {
     reload();
     reloadCompany();
   }, [reload, reloadCompany]);
+  // As the tickets list does: read again as soon as any ticket changes, so the tab needs no Refresh of its own.
+  useTicketsChanged(() => reloadAll());
   const outletContext = useMemo<TicketsOutletContext>(
     () => ({
       reload: reloadAll,
@@ -141,7 +145,7 @@ export default function CompanyTicketsTab(): ReactElement {
     sortable: SORTABLE_COLUMNS,
   });
 
-  // Primary in the empty state, where it is the way forward; outline in the row above the list, a local action there.
+  // In the empty state, where it is the way forward.
   const createButton = (variant?: 'outline') => (
     <Button
       variant={variant}
@@ -196,6 +200,21 @@ export default function CompanyTicketsTab(): ReactElement {
         pageSizeOptions={[PAGE_SIZE]}
         showSelectedCount={false}
         loading={loading}
+        // Ruled, as the page lists are: no frame, small muted titles, a rule under each row.
+        variant='ruled'
+        // Under the tabs' own rule: no second rule over the titles.
+        // On a phone too: its cards start right under the tabs' rule, with none of their own above.
+        className={cn(
+          '[&_[data-slot=table-header]_[data-slot=table-row]]:border-t-0!',
+          'max-md:-mt-4 [&_ul:has(>[data-slot=data-table-card])]:border-t-0',
+        )}
+        // The whole row opens the ticket, as the number and title do; a link or button in it keeps its own.
+        onRowClick={(row) =>
+          void navigate({
+            pathname: encodeURIComponent(row.original.id),
+            search: location.search,
+          })
+        }
         // On a phone each ticket is a card read as the tickets list's rows are, rather than a table squeezed to two
         // columns; it opens the ticket as the table's number and title do.
         renderCard={(row) => (
@@ -204,30 +223,22 @@ export default function CompanyTicketsTab(): ReactElement {
               pathname: encodeURIComponent(row.original.id),
               search: location.search,
             }}
-            className='flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover'
+            // A ruled row edge to edge, as the table's rows are from md up.
+            className='flex flex-col gap-1 border-b px-4 py-3 text-sm transition-colors outline-none hover:bg-tint focus-visible:bg-tint sm:px-6'
           >
-            <TicketRowContent ticket={row.original} />
+            {/* Every ticket here is the company's, a contact's too: its name goes without saying. */}
+            <TicketRowContent ticket={row.original} showCompany={false} />
           </Link>
         )}
-        // The phone's Sort menu, which has no column headers to read.
-        getColumnLabel={(column) => t(`tickets.fields.${column.id}`)}
+        // No Sort menu on a phone: it would take a line of its own over the cards, which come latest update first.
       />
     );
   }
 
   return (
     <>
-      {/* The tab has no header of its own: its Refresh ends its toolbar (guideline R4). */}
-      <div className='-mb-2 flex items-center justify-end gap-2'>
-        {loading && rows !== undefined ? (
-          <Spinner className='text-muted-foreground' />
-        ) : null}
-        {/* The tab's own action, once it has rows (the empty state carries it before); Refresh stays last. */}
-        {(total ?? 0) > 0 && createPermission.can
-          ? createButton('outline')
-          : null}
-        <RefreshButton loading={loading} onRefresh={reloadAll} />
-      </div>
+      {/* No toolbar of its own: the list follows the company's tickets as they change, and a new ticket is made from
+          the empty state or the ticket pages. */}
       {content}
       {/* The create dialog and the ticket page open over this tab (I9). */}
       <Outlet context={outletContext} />

@@ -23,12 +23,16 @@ import {
   useResolvedPath,
 } from 'react-router';
 
+import { cn } from 'cn';
+import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
 import { BackButton } from '#components/back-button';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { RouteDrawer } from '#components/route-drawer';
+import { useMediaQuery } from '#hooks/use-media-query';
+import { useTitleAway } from '#hooks/use-title-away';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -56,7 +60,7 @@ import { useListTotal } from '../../use-list-total.js';
 import { CompanyLogoControl } from '../company-logo.js';
 import { CompanyCard } from './company-card.js';
 
-type TabPath = 'contacts' | 'services' | 'tickets' | 'tasks' | 'attachments';
+type TabPath = 'contacts' | 'services' | 'tickets' | 'attachments';
 
 /** Route `/companies/:companyId`: the company's page, covering the list (design §3, T2.1). */
 export default function CompanyPage(): ReactElement {
@@ -99,9 +103,12 @@ const ASIDE = {
     'lg:-mb-5 lg:self-stretch lg:border-l lg:pb-4 lg:pl-4 lg:[--side-gutter:calc(var(--spacing)*4)] lg:[--side-gutter-end:calc(var(--spacing)*6)]',
 } as const;
 // The two columns: in a drawer they fill the body's height, so the side column's rule reaches its bottom.
+// From lg the gap to the side column is the page's own padding (8), so the tabs' rule and the ruled list, which reach
+// past that padding to the column's edges, end at the side column's border rather than under it.
 const COLUMNS = {
-  page: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]',
+  page: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-x-8',
   drawer:
+    // In a drawer its body's padding is 6, as the gap: the rules end at the side column there too.
     'grid items-start gap-6 lg:min-h-full lg:grid-cols-[minmax(0,1fr)_19rem]',
 } as const;
 
@@ -113,6 +120,12 @@ function CompanyPageContent({
   readonly presentation: 'page' | 'drawer';
 }): ReactElement {
   const { t } = useTranslation();
+  // Whether the side column stands beside the tabs (lg up), and, below that, whether its details are asked for.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [detailsShown, setDetailsShown] = useState(false);
+  // Below lg its own page has the phone's record bar, which shows the name once the title has gone up under it.
+  const headRef = useRef<HTMLDivElement>(null);
+  const titleAway = useTitleAway(headRef, presentation === 'page' && !wide);
   const api = useApiClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -133,19 +146,12 @@ function CompanyPageContent({
     resource: { type: 'composite', id: 'support.tickets' },
     action: 'view',
   });
-  const tasksView = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
-    action: 'view',
-  });
   const companiesDelete = useCan({
     resource: { type: 'composite', id: 'support.companies' },
     action: 'delete',
   });
   const tabsPending =
-    contactsView.isPending ||
-    servicesView.isPending ||
-    ticketsView.isPending ||
-    tasksView.isPending;
+    contactsView.isPending || servicesView.isPending || ticketsView.isPending;
 
   const [reloadCount, setReloadCount] = useState(0);
   const requestKey = `${companyId}:${reloadCount}`;
@@ -228,10 +234,7 @@ function CompanyPageContent({
     ...(ticketsView.can
       ? [{ path: 'tickets' as const, label: t('companies.tabs.tickets') }]
       : []),
-    // After Tickets: tasks linked to the company's tickets (tasks design §3.9).
-    ...(tasksView.can
-      ? [{ path: 'tasks' as const, label: t('companies.tabs.tasks') }]
-      : []),
+    // No Tasks tab: a task belongs to tickets, not to the company, and opens from its ticket.
     ...(contactsView.can
       ? [{ path: 'contacts' as const, label: t('companies.tabs.contacts') }]
       : []),
@@ -251,14 +254,13 @@ function CompanyPageContent({
     contacts: company?.contactCount,
     services: company?.serviceCount,
     tickets: company?.ticketCount,
-    tasks: company?.taskCount,
     attachments: fileCount,
   };
   const isParentEntry =
     matchPath({ path: pagePath.pathname, end: true }, location.pathname) !==
     null;
   const currentTab = (
-    ['contacts', 'services', 'tickets', 'tasks', 'attachments'] as const
+    ['contacts', 'services', 'tickets', 'attachments'] as const
   ).find(
     (tab) =>
       matchPath(
@@ -326,43 +328,33 @@ function CompanyPageContent({
   const shown = notFound ? undefined : company;
   const canDelete = Boolean(shown?.can.delete && companiesDelete.can);
 
-  const typeLabel = shown?.type ? t(`companies.type.${shown.type}`) : null;
+  // As the companies list names it: the short name, and under it the full name (when there is a short one) and the
+  // industry. Its type, status and owner are in the side column's 资料.
+  const shownName = shown ? (shown.shortName ?? shown.name) : undefined;
   const description = shown
     ? [
-        typeLabel,
-        t(`companies.status.${shown.status}`),
-        shown.owner
-          ? t('companies.detail.ownerLine', { name: shown.owner.name })
-          : null,
+        shown.shortName ? shown.name : null,
+        shown.industry ? t(`companies.industry.${shown.industry}`) : null,
       ]
         .filter(Boolean)
-        .join(' · ')
+        .join(' · ') || undefined
     : undefined;
 
-  const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
-      // The logo before the name; who may edit the company changes it from here.
-      media={
-        shown ? (
-          <CompanyLogoControl
-            company={shown}
-            editable={shown.can.edit}
-            onChange={onLogoChange}
+  // Below lg its own page shows the side column (资料, the customer portal) in the tabs' place, through the details
+  // toggle in the title line, as a ticket's and a task's page do; from lg up, and in a drawer, it stands beside them.
+  const paneToggle = presentation === 'page' && !wide;
+  const details = paneToggle && detailsShown;
+  const titleActions =
+    paneToggle || canDelete ? (
+      <>
+        {/* The details toggle before the menu, as on a ticket's page. */}
+        {paneToggle ? (
+          <DetailsToggle
+            shown={detailsShown}
+            onToggle={() => setDetailsShown((shown) => !shown)}
           />
-        ) : undefined
-      }
-      title={
-        <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
-          {shown?.name ?? t('companies.detail.title')}
-        </span>
-      }
-      description={description}
-      titleBadge={<OpenTicketsBadge count={openTicketCount} />}
-      // The company's own menu at the title line's right end; a tab's action sits in the tab row.
-      titleActions={
-        canDelete ? (
+        ) : null}
+        {canDelete ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -387,8 +379,50 @@ function CompanyPageContent({
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : null}
+      </>
+    ) : undefined;
+  // Below lg, as a ticket's and a task's page: back, how many tickets are open, and the actions in a bar over the page,
+  // the name under it at the page's width; the bar names the company once the name has gone up under it.
+  const phoneBar =
+    paneToggle && shown ? (
+      <RecordPhoneBar
+        back={<BackButton />}
+        lead={<OpenTicketsBadge count={openTicketCount} />}
+        actions={titleActions}
+        title={shownName ?? shown.name}
+        titleAway={titleAway}
+      />
+    ) : null;
+  const header = (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={phoneBar ? undefined : <BackButton />}
+      // Centred on the name and the line under it.
+      mediaAlign='center'
+      // The logo before the name; who may edit the company changes it from here.
+      media={
+        shown ? (
+          <CompanyLogoControl
+            company={shown}
+            editable={shown.can.edit}
+            onChange={onLogoChange}
+            size='xl'
+          />
         ) : undefined
       }
+      title={
+        <span ref={setTitleElement} tabIndex={-1} className='outline-none'>
+          {shownName ?? t('companies.detail.title')}
+        </span>
+      }
+      description={description}
+      titleBadge={
+        phoneBar ? undefined : <OpenTicketsBadge count={openTicketCount} />
+      }
+      // The company's own menu at the title line's right end; a tab's action sits in the tab row.
+      // In the phone's bar below lg; beside the title from lg up.
+      titleActions={paneToggle ? undefined : titleActions}
     />
   );
   let body: ReactElement;
@@ -419,7 +453,7 @@ function CompanyPageContent({
     );
   } else if (!shown) {
     body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]'>
+      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-x-8'>
         <div
           role='status'
           aria-label={t('status.loading')}
@@ -440,44 +474,65 @@ function CompanyPageContent({
       <div className={COLUMNS[presentation]}>
         <div className='flex min-w-0 flex-col gap-4'>
           {/* In a drawer the name and its line are the drawer's title. */}
-          {presentation === 'page' ? header : null}
-          {tabsPending ? (
-            <Skeleton className='h-8 w-48' />
-          ) : tabs.length === 0 ? (
-            // Neither block may be seen: say so in its place (guideline S6).
-            <p className='rounded-lg border border-dashed p-6 text-sm text-muted-foreground'>
-              {t('companies.tabsDenied')}
-            </p>
-          ) : (
-            // A tab's own action (New contact, New ticket, Add service) is in the tab's content, above its list.
-            <div className='border-b pb-2'>
-              <nav
-                aria-label={t('companies.tabs.label')}
-                className='flex flex-wrap gap-1'
-              >
-                {tabs.map((tab) => (
-                  <NavLink
-                    key={tab.path}
-                    className={tabLinkClassName()}
-                    to={{ pathname: tab.path, search: location.search }}
-                  >
-                    {tab.label}
-                    {typeof counts[tab.path] === 'number' ? (
-                      <span className='text-xs text-muted-foreground tabular-nums'>
-                        {counts[tab.path]}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                ))}
-              </nav>
+          {phoneBar}
+          {presentation === 'page' ? (
+            // As high under the bar as a task's title from lg up (its column's head is padded 4, not the page's 8).
+            <div ref={headRef} className='lg:-mt-4'>
+              {header}
             </div>
-          )}
-          {/* The tab on screen and the overlays it opens. */}
-          {outletContext ? <Outlet context={outletContext} /> : null}
+          ) : null}
+          <div className={cn('contents', details && 'hidden')}>
+            {tabsPending ? (
+              <Skeleton className='h-8 w-48' />
+            ) : tabs.length === 0 ? (
+              // Neither block may be seen: say so in its place (guideline S6).
+              <p className='rounded-lg border border-dashed p-6 text-sm text-muted-foreground'>
+                {t('companies.tabsDenied')}
+              </p>
+            ) : (
+              // A tab's own action (New contact, New ticket, Add service) is in the tab's content, above its list.
+              // Its rule runs to the column's edges, as the ruled list under it does; the tabs stay in line with the title.
+              <div
+                className={cn(
+                  '-mx-4 border-b px-4 pb-2 sm:-mx-6 sm:px-6',
+                  // A drawer's body is padded 6, the page 8.
+                  presentation === 'drawer' ? '' : 'md:-mx-8 md:px-8',
+                )}
+              >
+                <nav
+                  aria-label={t('companies.tabs.label')}
+                  className='flex flex-wrap gap-1'
+                >
+                  {tabs.map((tab) => (
+                    <NavLink
+                      key={tab.path}
+                      className={tabLinkClassName()}
+                      to={{ pathname: tab.path, search: location.search }}
+                    >
+                      {tab.label}
+                      {typeof counts[tab.path] === 'number' ? (
+                        <span className='text-xs text-muted-foreground tabular-nums'>
+                          {counts[tab.path]}
+                        </span>
+                      ) : null}
+                    </NavLink>
+                  ))}
+                </nav>
+              </div>
+            )}
+            {/* The tab on screen and the overlays it opens. */}
+            {outletContext ? <Outlet context={outletContext} /> : null}
+          </div>
         </div>
         {/* Below the tabs on a narrow screen, beside them from lg up (design §3): there a white column from the top of
             the page to its bottom, against its right edge (the negative margins undo the page's padding). */}
-        <aside className={ASIDE[presentation]}>
+        <aside
+          className={cn(
+            ASIDE[presentation],
+            // On its own page below lg, only when the details are asked for.
+            paneToggle && !details && 'hidden',
+          )}
+        >
           <CompanyCard
             company={shown}
             onSaved={onSaved}
@@ -536,7 +591,7 @@ function CompanyPageContent({
                 editable={shown.can.edit}
                 onChange={onLogoChange}
               />
-              <span className='min-w-0'>{shown.name}</span>
+              <span className='min-w-0'>{shownName ?? shown.name}</span>
             </span>
           ) : (
             t('companies.detail.title')

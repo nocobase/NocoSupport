@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 
 /**
  * A list's New row, as New task heads the task list: above the column titles, which stay with the rows, a quiet plus and the action's name, which
@@ -52,8 +53,8 @@ export function QuickCreateFrame({
 }: {
   readonly label: string;
   readonly mark: ReactNode;
-  /** The name's bare input, and its counter after it. */
-  readonly title: ReactNode;
+  /** The name's bare input, and its counter after it. Without one (a record with no name to type), all on one line. */
+  readonly title?: ReactNode;
   readonly fields: ReactNode;
   readonly saving: boolean;
   /** Opens the full create dialog with what is written here, for the particulars this row leaves out. */
@@ -62,18 +63,31 @@ export function QuickCreateFrame({
   readonly onCreate: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const oneLine = title === undefined;
   return (
     <div
       role='group'
       aria-label={label}
       data-slot='quick-create'
-      className='-mx-4 sm:-mx-6 flex flex-col gap-2 border-y bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:-mt-4 md:px-8'
+      className={cn(
+        '-mx-4 sm:-mx-6 flex gap-2 border-y bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:-mt-4 md:px-8',
+        oneLine ? 'items-center gap-3' : 'flex-col',
+      )}
     >
-      <div className='flex min-h-7 items-center gap-3'>
-        {mark}
-        {title}
-      </div>
-      <div className='flex min-w-0 flex-wrap items-start gap-2 pl-7 [&_[data-slot=input-group]]:bg-background [&_[data-slot=input]]:bg-background [&_[data-slot=select-trigger]]:bg-background'>
+      {oneLine ? (
+        mark
+      ) : (
+        <div className='flex min-h-7 items-center gap-3'>
+          {mark}
+          {title}
+        </div>
+      )}
+      <div
+        className={cn(
+          'flex min-w-0 flex-wrap items-start gap-2 [&_[data-slot=input-group]]:bg-background [&_[data-slot=input]]:bg-background [&_[data-slot=select-trigger]]:bg-background',
+          oneLine ? 'flex-1 items-center' : 'pl-7',
+        )}
+      >
         {fields}
         <div className='ml-auto flex shrink-0 items-center gap-2 self-start'>
           {onMore ? (

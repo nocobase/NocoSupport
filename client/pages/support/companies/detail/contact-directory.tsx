@@ -18,7 +18,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { cn } from 'cn';
 
-import { ContactFlagBadge, ContactPortalBadge } from '../../badges.js';
+import { ContactFlagBadge } from '../../badges.js';
 import { ContactReach } from '../../contact-reach.js';
 import { InitialAvatar } from '../../initial-avatar.js';
 import type { ContactSummary } from '../../types.js';
@@ -52,12 +52,46 @@ function byPrimaryThenName(locale: string) {
  * contact, the job title, and the phone and email to call, write or copy. A company has a handful of contacts, so they
  * are read whole and sorted here; those who have left fold away under the rest.
  */
+// The columns from md up, shared by the rows and the titles over them: the email, the longest, takes what is left.
+const NAME_COLUMN = 'md:w-48 md:shrink-0';
+const GENDER_COLUMN = 'md:w-14 md:shrink-0';
+const TITLE_COLUMN = 'md:w-36 md:shrink-0';
+const PHONE_COLUMN = 'md:w-36 md:shrink-0';
+const EMAIL_COLUMN = 'md:min-w-0 md:flex-1';
+
+/** The titles over the rows' columns, from md up where the parts sit side by side. */
+function ContactTitles({
+  withMenu,
+}: {
+  readonly withMenu: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-ruled-pad=''
+      className='hidden items-center gap-3 border-b pt-3 pb-2 text-xs font-medium text-muted-foreground md:flex'
+    >
+      {/* Over the avatar. */}
+      <span aria-hidden className='w-8 shrink-0' />
+      <div className='flex min-w-0 flex-1 items-center gap-4'>
+        <span className={NAME_COLUMN}>{t('contacts.fields.name')}</span>
+        <span className={GENDER_COLUMN}>{t('contacts.fields.gender')}</span>
+        <span className={TITLE_COLUMN}>{t('contacts.fields.jobTitle')}</span>
+        <span className={PHONE_COLUMN}>{t('contacts.fields.phone')}</span>
+        <span className={EMAIL_COLUMN}>{t('contacts.fields.email')}</span>
+      </div>
+      {withMenu ? <span aria-hidden className='w-8 shrink-0' /> : null}
+    </div>
+  );
+}
+
 export function ContactDirectory({
   contacts,
   query = '',
   onClearQuery,
   header,
   onDelete,
+  ruledAbove = false,
 }: {
   readonly contacts: readonly ContactSummary[];
   /** What the tab's search box holds: the contacts whose name, job title, phone or email contain it. */
@@ -67,6 +101,8 @@ export function ContactDirectory({
   readonly header?: ReactNode;
   /** Given to who may delete contacts: the row's menu offers it. */
   readonly onDelete?: (contact: ContactSummary) => void;
+  /** Something ruled sits right above, such as the New contact row: the list draws no rule of its own there. */
+  readonly ruledAbove?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const [formerOpen, setFormerOpen] = useState(false);
@@ -77,12 +113,20 @@ export function ContactDirectory({
   const former = shown.filter((contact) => !contact.employed).sort(sort);
   return (
     <div className='flex flex-col gap-3'>
-      {/* One card: its head (the search and New contact), then the contacts, or why there are none to show. */}
-      <div className='overflow-hidden rounded-lg border bg-card'>
+      {/* Ruled, as the company's tickets are: its head (the search and New contact), then the contacts, or why there
+          are none to show, each a row edge to edge. */}
+      {/* Right under the tabs' rule (the column's gap taken back), as the company's tickets are. */}
+      <div data-ruled-list='' className='-mt-4'>
         {header ? (
-          <div className='flex items-center gap-2 border-b px-2 py-1.5'>
+          <div
+            data-ruled-pad=''
+            className='flex h-12 items-center gap-2 border-b'
+          >
             {header}
           </div>
+        ) : null}
+        {current.length > 0 ? (
+          <ContactTitles withMenu={Boolean(onDelete)} />
         ) : null}
         {searching && shown.length === 0 ? (
           <div className='flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-6 text-sm text-muted-foreground'>
@@ -94,7 +138,13 @@ export function ContactDirectory({
             ) : null}
           </div>
         ) : current.length > 0 ? (
-          <ul className='divide-y'>
+          // On a phone, where the titles are not shown, a rule above the first contact too, unless one is there.
+          <ul
+            className={cn(
+              'divide-y border-b',
+              !ruledAbove && 'max-md:border-t',
+            )}
+          >
             {current.map((contact) => (
               <ContactRow
                 key={contact.id}
@@ -124,7 +174,7 @@ export function ContactDirectory({
             {t('contacts.directory.former', { count: former.length })}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className='mt-2 divide-y rounded-lg border bg-card'>
+            <ul data-ruled-list='' className='mt-2 divide-y border-y'>
               {former.map((contact) => (
                 <ContactRow
                   key={contact.id}
@@ -169,15 +219,27 @@ export function ContactRow({
     // The whole row opens the contact: the name's link stretches over it (its ::after), and the controls inside the
     // row (call, write, the company, the menu) sit above that so they keep their own clicks.
     <li
+      data-ruled-pad=''
       className={cn(
-        'relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-hover',
+        // Padded to the page's heading by `data-ruled-pad` (styles.css).
+        'relative flex items-start gap-3 py-3 transition-colors hover:bg-tint md:items-center',
         !contact.employed && 'text-muted-foreground',
       )}
     >
       {/* The tint marks the circle, so it needs no ring. */}
-      <InitialAvatar id={contact.id} name={contact.name} className='mt-0.5' />
-      <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+      <InitialAvatar
+        id={contact.id}
+        name={contact.name}
+        className='mt-0.5 md:mt-0'
+      />
+      {/* From md up the name, job title, phone and email are columns under the list's titles; on a phone, lines. */}
+      <div className='flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-4'>
+        <div
+          className={cn(
+            NAME_COLUMN,
+            'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap',
+          )}
+        >
           <Link
             to={open}
             className='truncate font-medium text-foreground after:absolute after:inset-0 focus-visible:text-primary'
@@ -190,11 +252,8 @@ export function ContactRow({
           {flagLeft && !contact.employed ? (
             <ContactFlagBadge kind='left' size='sm' />
           ) : null}
-          {contact.portal.enabled ? (
-            <ContactPortalBadge portal={contact.portal} size='sm' />
-          ) : null}
           {contact.jobTitle ? (
-            <span className='truncate text-sm text-muted-foreground'>
+            <span className='truncate text-sm text-muted-foreground md:hidden'>
               {contact.jobTitle}
             </span>
           ) : null}
@@ -216,20 +275,69 @@ export function ContactRow({
             )
           ) : null}
         </div>
+        {/* From md up only, as the job title's column: an unknown gender says nothing. */}
+        <span
+          className={cn(
+            GENDER_COLUMN,
+            'hidden text-sm text-muted-foreground md:block',
+          )}
+        >
+          {/* Absent from an older answer: said as unknown. */}
+          {!contact.gender || contact.gender === 'unknown'
+            ? '—'
+            : t(`contacts.gender.${contact.gender}`)}
+        </span>
+        <span
+          className={cn(
+            TITLE_COLUMN,
+            'hidden truncate text-sm text-muted-foreground md:block',
+          )}
+        >
+          {contact.jobTitle}
+        </span>
         {contact.phone || contact.email ? (
-          <div className='flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm'>
-            {contact.phone ? (
-              <span className='relative z-10 min-w-0'>
-                <ContactReach kind='phone' value={contact.phone} />
-              </span>
-            ) : null}
-            {contact.email ? (
-              <span className='relative z-10 min-w-0'>
-                <ContactReach kind='email' value={contact.email} />
-              </span>
-            ) : null}
+          // On a phone the phone and the email each on a line of their own, named by their icons; the copy buttons, shown
+          // on hover, take no room there.
+          <div className='flex min-w-0 flex-col items-start gap-y-1 text-sm md:contents'>
+            <span
+              className={cn(
+                PHONE_COLUMN,
+                'relative z-10 min-w-0 max-md:max-w-full',
+                !contact.phone && 'max-md:hidden',
+              )}
+            >
+              {contact.phone ? (
+                <ContactReach
+                  kind='phone'
+                  value={contact.phone}
+                  // Its icon names the line on a phone, where there are no column titles.
+                  className='max-md:[&>button]:hidden md:[&>svg]:hidden'
+                />
+              ) : null}
+            </span>
+            <span
+              className={cn(
+                EMAIL_COLUMN,
+                'relative z-10 min-w-0 max-md:max-w-full',
+                !contact.email && 'max-md:hidden',
+              )}
+            >
+              {contact.email ? (
+                <ContactReach
+                  kind='email'
+                  value={contact.email}
+                  // Its icon names the line on a phone, where there are no column titles.
+                  className='max-md:[&>button]:hidden md:[&>svg]:hidden'
+                />
+              ) : null}
+            </span>
           </div>
-        ) : null}
+        ) : (
+          <span aria-hidden className='hidden md:contents'>
+            <span className={PHONE_COLUMN} />
+            <span className={EMAIL_COLUMN} />
+          </span>
+        )}
       </div>
       {/* The name opens the contact, so the menu holds only what it cannot: Delete, for who may. */}
       {onDelete ? (
