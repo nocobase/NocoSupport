@@ -57,9 +57,10 @@ export function TicketBlock({
   ] as const;
   return (
     // The count and its tags on one line, the tags close after the count.
-    <div className='flex min-h-11 items-center gap-2 py-1.5'>
+    // On a phone a smaller count with no room of its own around it, so the row stays compact.
+    <div className='flex items-center gap-2 md:min-h-11 md:py-1.5'>
       <p className='flex shrink-0 items-baseline'>
-        <span className='text-2xl leading-none font-semibold tabular-nums'>
+        <span className='text-lg leading-none font-semibold tabular-nums md:text-2xl'>
           {stats.openTickets}
         </span>
         {/* The column's title names the number; read out with it for screen readers. */}
@@ -151,6 +152,8 @@ export function CompanyListCard({
         // No frame: a rule under each row, the light blue-grey under the pointer; its content in line with the page's
         // heading, the rule and the fill reaching the page's edges.
         RULED_ROW,
+        // On a phone two lines: the company, then its tickets with its service after them on one line.
+        'max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:gap-x-3 max-md:gap-y-2',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=company-card-link]:focus-visible]:ring-[3px] has-[[data-slot=company-card-link]:focus-visible]:ring-ring/50',
         inactive && 'bg-muted/40',
@@ -158,7 +161,7 @@ export function CompanyListCard({
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-3 md:flex-1',
+          'flex min-w-0 items-center gap-3 max-md:col-span-2 md:flex-1',
           actions && 'pr-8 md:pr-0',
         )}
       >
@@ -201,14 +204,20 @@ export function CompanyListCard({
       {/* Three columns on wide screens: the service, the owner, the latest ticket activity. */}
       <div
         className={cn(
-          'flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground md:shrink-0 md:flex-nowrap',
+          'flex min-w-0 items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:shrink-0 md:gap-x-5',
           dim,
         )}
       >
-        <div className={cn(SERVICE_COLUMN, 'flex min-w-0')}>
+        <div className={cn(SERVICE_COLUMN, 'flex min-w-0 max-md:shrink')}>
           {company.service ? <ServiceMeta service={company.service} /> : null}
         </div>
-        <div className={cn(OWNER_COLUMN, 'flex min-w-0 items-center gap-1.5')}>
+        <div
+          className={cn(
+            OWNER_COLUMN,
+            // Not on a phone, as the activity: the line keeps to the tickets and the service.
+            'flex min-w-0 items-center gap-1.5 max-md:hidden',
+          )}
+        >
           {company.owner ? (
             <>
               <InitialAvatar
@@ -224,7 +233,8 @@ export function CompanyListCard({
         <div
           className={cn(
             ACTIVITY_COLUMN,
-            'flex min-w-0 items-center gap-1 whitespace-nowrap',
+            // Not on a phone, where the line keeps to the tickets and the service.
+            'flex min-w-0 items-center gap-1 whitespace-nowrap max-md:hidden',
           )}
         >
           {lastActivity ? (
