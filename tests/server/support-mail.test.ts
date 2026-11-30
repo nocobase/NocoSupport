@@ -67,6 +67,11 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     ['GET', '/supportMailboxes/serviceUsers'],
     ['POST', '/supportMailboxes/serviceUsers'],
     ['GET', '/supportMailboxes/defaults'],
+    ['GET', '/supportMailboxes/missing/syncRuns'],
+    ['GET', '/supportMailboxes/missing/submissions'],
+    ['POST', '/supportMailboxes/missing/syncRuns/missing/retry'],
+    ['POST', '/supportMailboxes/missing/syncRuns/missing/cancel'],
+    ['POST', '/supportMailboxes/missing/submissions/missing/retry'],
     ['POST', '/pendingMail/missing/retry'],
     ['POST', '/supportMailboxes/connect'],
     ['POST', '/supportMailboxes/authorize'],
@@ -94,6 +99,126 @@ test('declares APIs; anonymous and ordinary users cannot use mail administration
     );
     expect(response.status, `${method} ${path}`).toBe(403);
   }
+});
+
+test('a mailbox lists what it took in and sent, as its service user, only its own account’s, and retries or cancels a run', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const at = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+  const run = (
+    id: string,
+    status: string,
+    processed: number,
+    minutes: number,
+    accountId = w.accountId,
+  ) => ({
+    id,
+    accountId,
+    mode: 'incremental',
+    phase: 'incremental',
+    status,
+    processedMessages: processed,
+    createdAt: at(minutes),
+    updatedAt: at(minutes),
+  });
+  w.syncRuns.push(
+    run('r-latest', 'completed', 0, 1),
+    // Checks that found nothing say nothing: only the latest of them is listed.
+    run('r-empty', 'completed', 0, 2),
+    run('r-failed', 'failed', 0, 3),
+    run('r-took', 'completed', 4, 4),
+    run('r-other', 'failed', 0, 5, 'another-account'),
+  );
+  const runs = await send(
+    w.admin,
+    'GET',
+    `/supportMailboxes/${w.mailbox.id}/syncRuns`,
+  );
+  expect(runs.status).toBe(200);
+  expect(runs.body.data.map((one: any) => one.id)).toEqual([
+    'r-latest',
+    'r-failed',
+    'r-took',
+  ]);
+  expect(runs.body.data[0]).toMatchObject({ canManage: true, error: null });
+  // Read as the mailbox's service user.
+  expect((w.mock as any).listSyncRunsPage.mock.calls[0][0]).toEqual({
+    actorId: w.serviceUser.id,
+  });
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/supportMailboxes/${w.mailbox.id}/syncRuns/r-failed/retry`,
+        {},
+      )
+    ).status,
+  ).toBe(204);
+  expect(w.syncRuns.find((one) => one.id === 'r-failed').status).toBe(
+    'pending',
+  );
+  // Another account's run is not this mailbox's.
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/supportMailboxes/${w.mailbox.id}/syncRuns/r-other/cancel`,
+        {},
+      )
+    ).status,
+  ).toBe(404);
+
+  w.submissions.push({
+    id: 's-1',
+    accountId: w.accountId,
+    status: 'failed',
+    recipients: [{ address: 'a@example.test' }, { address: 'b@example.test' }],
+    subject: 'Never shown',
+    error: {
+      code: 'MAIL_PROVIDER_REQUEST_FAILED',
+      category: 'transient',
+      retryable: true,
+    },
+    canRetry: true,
+    createdAt: at(1),
+    updatedAt: at(1),
+  });
+  const sends = await send(
+    w.admin,
+    'GET',
+    `/supportMailboxes/${w.mailbox.id}/submissions`,
+  );
+  expect(sends.status).toBe(200);
+  expect(sends.body.data[0]).toEqual({
+    id: 's-1',
+    status: 'failed',
+    recipientCount: 2,
+    scheduledAt: null,
+    error: {
+      code: 'MAIL_PROVIDER_REQUEST_FAILED',
+      category: 'transient',
+      retryable: true,
+    },
+    createdAt: expect.any(String),
+    updatedAt: expect.any(String),
+    canRetry: true,
+  });
+  expect(JSON.stringify(sends.body)).not.toContain('Never shown');
+  expect(
+    (
+      await send(
+        w.admin,
+        'POST',
+        `/supportMailboxes/${w.mailbox.id}/submissions/s-1/retry`,
+        {},
+      )
+    ).status,
+  ).toBe(204);
+  expect(w.submissions[0].status).toBe('pending');
 });
 
 test('a known sender creates one email ticket; replay and an idle sweep do not write', async ({

@@ -4,7 +4,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { PlusIcon } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -38,6 +38,7 @@ export default function MailboxesPage({
 } = {}) {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const mailReason = useMailReason();
   const can = useCan({
     resource: { type: 'settings', id: 'support.mailboxes' },
@@ -142,38 +143,51 @@ export default function MailboxesPage({
             ? mailReason(row.original.syncError)
             : t('mail.pollHint'),
     },
-    ...(can.can
-      ? [
-          {
-            id: 'actions',
-            meta: { className: 'w-px whitespace-nowrap' },
-            header: () => (
-              <span className='sr-only'>{t('support.actions.label')}</span>
-            ),
-            // Above the name's link, which is stretched over the row.
-            cell: ({ row }) => (
-              <div className='relative z-10 flex justify-end'>
-                <RowActions
-                  label={t('support.actions.more', {
-                    name: row.original.displayName,
-                  })}
-                  actions={[
-                    {
-                      key: 'delete',
-                      label: t('mail.deleteMailbox'),
-                      destructive: true,
-                      onClick: () => {
-                        setDeleteError(undefined);
-                        setDeleting(row.original);
+    // Its record of taking mail in and sending it, for anyone who may see the mailboxes; removing one, for who may
+    // change them.
+    ...[
+      {
+        id: 'actions',
+        meta: { className: 'w-px whitespace-nowrap' },
+        header: () => (
+          <span className='sr-only'>{t('support.actions.label')}</span>
+        ),
+        // Above the name's link, which is stretched over the row.
+        cell: ({ row }) => (
+          <div className='relative z-10 flex justify-end'>
+            <RowActions
+              label={t('support.actions.more', {
+                name: row.original.displayName,
+              })}
+              actions={[
+                {
+                  key: 'log',
+                  label: t('mail.log.title'),
+                  onClick: () =>
+                    void navigate({
+                      pathname: `${encodeURIComponent(row.original.id)}/log`,
+                      search: location.search,
+                    }),
+                },
+                ...(can.can
+                  ? [
+                      {
+                        key: 'delete',
+                        label: t('mail.deleteMailbox'),
+                        destructive: true,
+                        onClick: () => {
+                          setDeleteError(undefined);
+                          setDeleting(row.original);
+                        },
                       },
-                    },
-                  ]}
-                />
-              </div>
-            ),
-          } satisfies ColumnDef<Mailbox>,
-        ]
-      : []),
+                    ]
+                  : []),
+              ]}
+            />
+          </div>
+        ),
+      } satisfies ColumnDef<Mailbox>,
+    ],
   ];
   return (
     <>

@@ -65,6 +65,9 @@ const appRuntime = defineAppRuntime({
     // The in-app plugin's inbox page: the application has its own at `/inbox` (`client/pages/inbox/`), which lists the
     // support notices beside the plugin's.
     '@nocobase/app-plugin-notification-in-app:inbox',
+    // The Mail plugin's System settings › Mail: only the support mailboxes have mail accounts here, so what it showed
+    // of them, their sync runs and sends, is on each mailbox's own page (2026-11-30); its address goes there.
+    '@nocobase/app-plugin-mail:mailSettings',
   ],
 });
 

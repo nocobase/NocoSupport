@@ -889,6 +889,179 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         return c.body(null, 204);
       },
     );
+    // A mailbox's own log of taking in mail and sending it, from Mail, as its service user: what System settings › Mail
+    // showed for it, on the mailbox's page since 2026-11-30, under the mailboxes' own grant rather than Mail's admin.
+    const MailLogError = z
+      .object({
+        code: z.string(),
+        category: z.string(),
+        retryable: z.boolean(),
+      })
+      .nullable();
+    const SyncRunLog = z
+      .object({
+        id: z.string(),
+        mode: z.string(),
+        phase: z.string(),
+        status: z.string(),
+        processedMessages: z.number().int(),
+        error: MailLogError,
+        createdAt: z.string(),
+        completedAt: z.string().nullable(),
+        canManage: z.boolean(),
+      })
+      .meta({ ref: 'SupportMailboxSyncRun' });
+    const SubmissionLog = z
+      .object({
+        id: z.string(),
+        status: z.string(),
+        recipientCount: z.number().int(),
+        scheduledAt: z.string().nullable(),
+        error: MailLogError,
+        createdAt: z.string(),
+        updatedAt: z.string(),
+        canRetry: z.boolean(),
+      })
+      .meta({ ref: 'SupportMailboxSubmission' });
+    const errorOf = (error: unknown) => {
+      const value = error as
+        { code?: unknown; category?: unknown; retryable?: unknown } | undefined;
+      return value?.code
+        ? {
+            code: str(value.code),
+            category: str(value.category),
+            retryable: Boolean(value.retryable),
+          }
+        : null;
+    };
+    routes.get(
+      '/supportMailboxes/:id/syncRuns',
+      requireSettings(MAILBOX_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'List a support mailbox’s latest synchronization runs',
+        operationId: 'listSupportMailboxSyncRuns',
+        description:
+          'Its latest 50, newest first, read from Mail as the mailbox’s service user. `canManage` is whether the caller may retry or cancel one (`support.mailboxes` `update`).',
+        responses: {
+          '200': listResponse(SyncRunLog),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const manage = await c.get('authz').can({
+          resource: { type: 'settings', id: MAILBOX_SETTINGS },
+          action: 'update',
+        });
+        const rows = await service().mailboxLog(id, 'syncRuns');
+        const data = rows.map((row) => ({
+          id: str(row.id),
+          mode: str(row.mode),
+          phase: str(row.phase),
+          status: str(row.status),
+          processedMessages: Number(row.processedMessages ?? 0),
+          error: errorOf(row.error),
+          createdAt: str(row.createdAt),
+          completedAt: row.completedAt ? str(row.completedAt) : null,
+          canManage: manage,
+        }));
+        return c.json({ data, meta: { total: data.length } });
+      },
+    );
+    routes.get(
+      '/supportMailboxes/:id/submissions',
+      requireSettings(MAILBOX_SETTINGS, 'read'),
+      describeRoute({
+        tags,
+        summary: 'List a support mailbox’s latest sends',
+        operationId: 'listSupportMailboxSubmissions',
+        description:
+          'Its latest 50, newest first, read from Mail as the mailbox’s service user, with how many recipients each had and never a subject, a body or the recipients themselves. `canRetry`: it failed in a way sending again may fix, and the caller may (`support.mailboxes` `update`).',
+        responses: {
+          '200': listResponse(SubmissionLog),
+          ...apiErrorResponses,
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', Params),
+      async (c) => {
+        const { id } = c.req.valid('param');
+        const manage = await c.get('authz').can({
+          resource: { type: 'settings', id: MAILBOX_SETTINGS },
+          action: 'update',
+        });
+        const rows = await service().mailboxLog(id, 'submissions');
+        const data = rows.map((row) => ({
+          id: str(row.id),
+          status: str(row.status),
+          recipientCount: Array.isArray(row.recipients)
+            ? row.recipients.length
+            : 0,
+          scheduledAt: row.scheduledAt ? str(row.scheduledAt) : null,
+          error: errorOf(row.error),
+          createdAt: str(row.createdAt),
+          updatedAt: str(row.updatedAt),
+          canRetry: manage && Boolean(row.canRetry),
+        }));
+        return c.json({ data, meta: { total: data.length } });
+      },
+    );
+    for (const action of ['retry', 'cancel'] as const)
+      routes.post(
+        `/supportMailboxes/:id/syncRuns/:runId/${action}`,
+        permission(MAILBOX_SETTINGS, 'update'),
+        describeRoute({
+          tags,
+          summary:
+            action === 'retry'
+              ? 'Retry a support mailbox’s failed synchronization run'
+              : 'Cancel a support mailbox’s pending or running synchronization run',
+          operationId:
+            action === 'retry'
+              ? 'retrySupportMailboxSyncRun'
+              : 'cancelSupportMailboxSyncRun',
+          responses: {
+            '204': emptyResponse('Done.'),
+            ...apiErrorResponses,
+            '404': apiErrorResponse(404),
+          },
+        }),
+        apiValidator('param', z.object({ id: Id, runId: z.string().min(1) })),
+        async (c) => {
+          const { id, runId } = c.req.valid('param');
+          await service().mailboxSyncRun(id, runId, action);
+          return c.body(null, 204);
+        },
+      );
+    routes.post(
+      '/supportMailboxes/:id/submissions/:submissionId/retry',
+      permission(MAILBOX_SETTINGS, 'update'),
+      describeRoute({
+        tags,
+        summary: 'Send a support mailbox’s failed send again',
+        operationId: 'retrySupportMailboxSubmission',
+        description:
+          'A ticket’s reply is sent again as its delivery on the ticket is, so the ticket says how it went (`MAIL_RETRY_NOT_ELIGIBLE` when it cannot be).',
+        responses: {
+          '204': emptyResponse('Sent again.'),
+          ...apiErrorResponses,
+          '400': apiErrorResponse(400),
+          '404': apiErrorResponse(404),
+        },
+      }),
+      apiValidator(
+        'param',
+        z.object({ id: Id, submissionId: z.string().min(1) }),
+      ),
+      async (c) => {
+        const { id, submissionId } = c.req.valid('param');
+        await service().retryMailboxSubmission(id, submissionId);
+        return c.body(null, 204);
+      },
+    );
     routes.get(
       '/pendingMail',
       permission(PENDING_MAIL_SETTINGS, 'read'),

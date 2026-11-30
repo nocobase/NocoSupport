@@ -58,6 +58,9 @@ import {
 
 type Row = Record<string, unknown>;
 /** An attachment left out of a ticket, and why: the upload policy refuses it, or the mail carries more than it allows. */
+/** How many of a mailbox's latest sync runs and sends its page lists. */
+const MOST_LOG_ROWS = 50;
+
 export type RefusedFile = {
   readonly name: string;
   readonly reason:
@@ -2174,6 +2177,83 @@ export class SupportMailService {
       };
     });
   }
+  /**
+   * A support mailbox's latest synchronization runs and sends, read from Mail as the mailbox's service user, newest
+   * first, only this mailbox's account's: what System settings › Mail showed for it, never a subject, a body or the
+   * recipients (moved to the mailbox's own page on 2026-11-30). At most `MOST_LOG_ROWS` of each, read a page at a
+   * time, since the service user may hold other accounts; of the runs, those that found nothing only the latest.
+   */
+  async mailboxLog(
+    id: string,
+    kind: 'syncRuns' | 'submissions',
+  ): Promise<Row[]> {
+    const mailbox = await this.mailbox(id);
+    const ctx = { actorId: str(mailbox.serviceUserId) };
+    const accountId = str(mailbox.accountId);
+    const rows: Row[] = [];
+    for (let offset = 0; offset < 1000 && rows.length < MOST_LOG_ROWS;) {
+      const page =
+        kind === 'syncRuns'
+          ? await this.mail.listSyncRunsPage(ctx, offset, 100)
+          : await this.mail.listSubmissionsPage(ctx, false, offset, false, 100);
+      for (const item of page.items) {
+        if (item.accountId !== accountId || rows.length >= MOST_LOG_ROWS)
+          continue;
+        // A check every few seconds that found nothing says nothing: only the latest of them is kept, for where it
+        // stands now, with every run that took mail in or did not finish well.
+        const run = item as unknown as Row;
+        if (
+          kind === 'syncRuns' &&
+          rows.length > 0 &&
+          run.status === 'completed' &&
+          !Number(run.processedMessages)
+        )
+          continue;
+        rows.push(item as unknown as Row);
+      }
+      offset += page.items.length;
+      if (!page.items.length || offset >= page.total) break;
+    }
+    return rows;
+  }
+
+  /** Retries or cancels one of a support mailbox's synchronization runs, as its service user. */
+  async mailboxSyncRun(
+    id: string,
+    runId: string,
+    action: 'retry' | 'cancel',
+  ): Promise<Row> {
+    const mailbox = await this.mailbox(id);
+    const ctx = { actorId: str(mailbox.serviceUserId) };
+    const run = await this.mail.getSyncRun(ctx, runId).catch(() => null);
+    if (!run || run.accountId !== str(mailbox.accountId))
+      throw mailError('MAIL_SYNC_RUN_NOT_FOUND', 'NOT_FOUND');
+    return (action === 'retry'
+      ? await this.mail.retrySyncRun(ctx, runId)
+      : await this.mail.cancelSyncRun(ctx, runId)) as unknown as Row;
+  }
+
+  /**
+   * Sends one of a support mailbox's failed sends again. A ticket's reply goes through `retry`, so its delivery on the
+   * ticket says how it went; any other send of the mailbox (an acknowledgement sent outside a ticket) through Mail.
+   */
+  async retryMailboxSubmission(
+    id: string,
+    submissionId: string,
+  ): Promise<void> {
+    const mailbox = await this.mailbox(id);
+    const delivery = await this.root()
+      .repository('supportMailDeliveries')
+      .findOne({ filter: { mailboxId: id, submissionId } });
+    if (delivery) return this.retry(str(delivery.id));
+    const ctx = { actorId: str(mailbox.serviceUserId) };
+    const own = await this.mailboxLog(id, 'submissions');
+    const entry = own.find((row) => str(row.id) === submissionId);
+    if (!entry) throw mailError('MAIL_SUBMISSION_NOT_FOUND', 'NOT_FOUND');
+    if (!entry.canRetry) throw mailError('MAIL_RETRY_NOT_ELIGIBLE');
+    await this.mail.retrySubmission(ctx, submissionId);
+  }
+
   async retry(id: string): Promise<void> {
     const row = await this.root()
       .repository('supportMailDeliveries')

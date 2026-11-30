@@ -1591,6 +1591,18 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
               import('./pages/support/mail/mailbox-editor.js'),
           },
           {
+            // What the mailbox took in and sent, from Mail: System settings › Mail's logs until 2026-11-30.
+            name: 'supportMailboxLog',
+            path: ':mailboxId/log',
+            authz: {
+              resource: { type: 'settings', id: 'support.mailboxes' },
+              action: 'read',
+            },
+            breadcrumb: { title: 'mail.log.title' },
+            componentLoader: () =>
+              import('./pages/support/mail/mailbox-log.js'),
+          },
+          {
             name: 'supportMailboxEdit',
             path: ':mailboxId/edit',
             authz: {
@@ -1800,6 +1812,17 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     auth: 'required',
     authz: 'skip',
     componentLoader: () => import('./pages/support/agent/legacy.js'),
+  },
+  {
+    // System settings › Mail's address, the Mail plugin's page this application leaves out (`excludedRouteIds` in
+    // `client/runtime.ts`): it goes to the support mailboxes, whose own page shows what it showed of them. The page
+    // there checks the grant.
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    name: 'mailSettingsLegacy',
+    path: '/mail',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/mail/settings-legacy.js'),
   },
   {
     // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings

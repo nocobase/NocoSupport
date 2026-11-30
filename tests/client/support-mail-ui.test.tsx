@@ -18,6 +18,7 @@ import {
 import MailboxesPage from '../../client/pages/support/mail/mailboxes.js';
 import MailboxEditor from '../../client/pages/support/mail/mailbox-editor.js';
 import MailServerDialog from '../../client/pages/support/mail/mail-server-dialog.js';
+import MailboxLog from '../../client/pages/support/mail/mailbox-log.js';
 import PendingMailPage from '../../client/pages/support/mail/pending.js';
 import PendingMailDetail from '../../client/pages/support/mail/pending-detail.js';
 import {
@@ -87,6 +88,7 @@ function Pages() {
     <Routes>
       <Route path='/mailboxes' element={<MailboxesPage />}>
         <Route path='new' element={<MailboxEditor />} />
+        <Route path=':mailboxId/log' element={<MailboxLog />} />
         <Route path=':mailboxId/edit' element={<MailboxEditor />}>
           <Route path='server/:serverId' element={<MailServerDialog />} />
         </Route>
@@ -161,6 +163,81 @@ it('lists mailbox status and hides configuration actions without update permissi
     screen.queryByRole('link', { name: mailbox.displayName }),
   ).not.toBeInTheDocument();
 });
+it('shows a mailbox’s incoming and outgoing mail from its row, to whoever may see the mailboxes, retrying only for who may change them', async () => {
+  const log = (call: ApiCall): unknown =>
+    call.path === 'supportMailboxes/box-1/syncRuns'
+      ? {
+          data: [
+            {
+              id: 'run-1',
+              mode: 'incremental',
+              phase: 'incremental',
+              status: 'failed',
+              processedMessages: 0,
+              error: {
+                code: 'MAIL_SYNC_FAILED',
+                category: 'transient',
+                retryable: true,
+              },
+              createdAt: '2026-11-30T09:00:00.000Z',
+              completedAt: null,
+              canManage: false,
+            },
+          ],
+        }
+      : call.path === 'supportMailboxes/box-1/submissions'
+        ? {
+            data: [
+              {
+                id: 'sub-1',
+                status: 'accepted',
+                recipientCount: 2,
+                scheduledAt: null,
+                error: null,
+                createdAt: '2026-11-30T09:00:00.000Z',
+                updatedAt: '2026-11-30T09:00:00.000Z',
+                canRetry: false,
+              },
+            ],
+          }
+        : answers(call);
+  await renderSupport(<Pages />, {
+    route: '/mailboxes',
+    grants: { 'settings:support.mailboxes': ['read'] },
+    api: log,
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', {
+      name: enUS.support.actions.more.replace('{{name}}', mailbox.displayName),
+    }),
+  );
+  // A reader has the log and nothing else in the menu.
+  expect(
+    screen.queryByRole('menuitem', { name: enUS.mail.deleteMailbox }),
+  ).toBeNull();
+  await user.click(
+    await screen.findByRole('menuitem', { name: enUS.mail.log.title }),
+  );
+  const drawer = await screen.findByRole('dialog');
+  expect(within(drawer).getByText(mailbox.address)).toBeInTheDocument();
+  expect(
+    await within(drawer).findByText(enUS.mail.log.runStatus.failed),
+  ).toBeInTheDocument();
+  expect(
+    within(drawer).getByText(enUS.mail.reasons.MAIL_SYNC_FAILED),
+  ).toBeInTheDocument();
+  expect(
+    within(drawer).queryByRole('button', { name: enUS.mail.log.retry }),
+  ).toBeNull();
+  await user.click(
+    within(drawer).getByRole('tab', { name: enUS.mail.log.submissions }),
+  );
+  expect(
+    await within(drawer).findByText(enUS.mail.log.sendStatus.accepted),
+  ).toBeInTheDocument();
+});
+
 it('opens a mailbox from anywhere on its row to change its settings', async () => {
   await renderSupport(<Pages />, {
     route: '/mailboxes',

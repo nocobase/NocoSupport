@@ -262,6 +262,7 @@ describe('app client routes', () => {
       ...[
         'supportMailboxes',
         'supportMailboxNew',
+        'supportMailboxLog',
         'supportMailboxEdit',
         'supportMailboxServerEdit',
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
@@ -310,6 +311,8 @@ describe('app client routes', () => {
         'workflowExecution',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
       // Settings → Demo data: import and remove the demo dataset.
+      // System settings › Mail's old address, which goes to the support mailboxes, whose page checks the grant.
+      { name: 'mailSettingsLegacy', authorizedAs: null },
       { name: 'demoData', authorizedAs: 'settings:support.demoData' },
       // The template's Database Explorer, last in the System category.
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },

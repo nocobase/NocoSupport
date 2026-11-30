@@ -80,12 +80,31 @@ export async function world(
   const loads = new Map<string, Partial<MailMessage>>();
   const sent: MailComposeInput[] = [];
   const submissions: any[] = [];
+  const syncRuns: any[] = [];
   let failSend = false;
   const mock = {
     listProviders: vi.fn(async () => []),
     // A synchronization that is over at once; a test that needs one under way says so.
     startSync: vi.fn(async () => ({ id: 'sync', status: 'completed' })),
-    getSyncRun: vi.fn(async () => ({ id: 'sync', status: 'completed' })),
+    getSyncRun: vi.fn(async (_ctx, id) => {
+      const run = syncRuns.find((one) => one.id === id);
+      return run ?? { id: 'sync', status: 'completed' };
+    }),
+    // The mailbox's runs as the mailbox's page reads them, newest first; a test adds what it needs to `syncRuns`.
+    listSyncRunsPage: vi.fn(async () => ({
+      items: syncRuns,
+      total: syncRuns.length,
+    })),
+    retrySyncRun: vi.fn(async (_ctx, id) => {
+      const run = syncRuns.find((one) => one.id === id);
+      run.status = 'pending';
+      return run;
+    }),
+    cancelSyncRun: vi.fn(async (_ctx, id) => {
+      const run = syncRuns.find((one) => one.id === id);
+      run.status = 'cancelled';
+      return run;
+    }),
     listMessages: vi.fn(async (_ctx, input) => {
       const ordered = [
         ...new Map(
@@ -304,6 +323,7 @@ export async function world(
     loads,
     sent,
     submissions,
+    syncRuns,
     message,
     poll,
     rows,
