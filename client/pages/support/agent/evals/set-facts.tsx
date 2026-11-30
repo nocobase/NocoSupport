@@ -131,7 +131,9 @@ export function EvalSetSkill({
   return (
     <>
       <SkillName slug={info.skill} place={place} />
-      <span className={LATEST_IDENTIFIER_TAG}>
+      {/* The skills' latest versions are left to wider screens (2026-11-30): on a phone they took a line of their own
+          under the name, and the set's facts and its runs say which version was evaluated. */}
+      <span className={`${LATEST_IDENTIFIER_TAG} max-sm:hidden`}>
         <Latest />
         {/* Its own: the versions of those read after it stand beside each of them. */}
         {version(info.skillVersion.split('+')[0] ?? null)}
@@ -142,14 +144,14 @@ export function EvalSetSkill({
         <span
           key={other.skill}
           data-eval-with-skill={other.skill}
-          className='inline-flex items-center gap-x-2'
+          className='inline-flex flex-wrap items-center gap-x-2 gap-y-1'
         >
           <span className='text-muted-foreground'>+</span>
           <SkillName
             slug={other.skill}
             place={places?.find((entry) => entry.slug === other.skill)}
           />
-          <span className={LATEST_IDENTIFIER_TAG}>
+          <span className={`${LATEST_IDENTIFIER_TAG} max-sm:hidden`}>
             <Latest />
             {version(other.version)}
           </span>
@@ -170,7 +172,8 @@ function SkillName({
   return place ? (
     <Link
       to={`skills/${encodeURIComponent(place.skillId)}`}
-      className='inline-flex items-center gap-0.5 font-medium hover:text-primary'
+      // A skill's name is never broken at its hyphen; a narrow card moves what follows it to the next line instead.
+      className='inline-flex items-center gap-0.5 font-medium whitespace-nowrap hover:text-primary'
     >
       {place.name}
       <ArrowUpRightIcon
@@ -179,6 +182,6 @@ function SkillName({
       />
     </Link>
   ) : (
-    <span className='font-medium'>{slug}</span>
+    <span className='font-medium whitespace-nowrap'>{slug}</span>
   );
 }

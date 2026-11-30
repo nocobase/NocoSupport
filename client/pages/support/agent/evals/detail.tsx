@@ -156,7 +156,7 @@ function EvalRun({
           version and set hash drawn as the tags a set's table draws them as. */}
       <section className='flex flex-col gap-2'>
         <h2 className='font-medium'>{t('agentEvals.overview')}</h2>
-        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg bg-muted/50 px-3 py-2.5 text-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]'>
+        <dl className='grid grid-cols-1 gap-x-6 gap-y-2 rounded-lg bg-muted/50 px-3 py-2.5 text-sm sm:grid-cols-2 sm:gap-y-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]'>
           <Fact
             label={t('agentEvals.passRate')}
             hint={t('agentEvals.passAllHint', { minPass: run.minPass })}
@@ -272,8 +272,9 @@ function Fact({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <div className='flex flex-col gap-0.5'>
-      <dt className='text-xs text-muted-foreground'>
+    // On a phone the name beside its value, a row each, as a card's facts read elsewhere; above it from sm up.
+    <div className='grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-3 sm:flex sm:flex-col sm:gap-0.5'>
+      <dt className='text-sm text-muted-foreground sm:text-xs'>
         {/* What the name means, behind a mark beside it. The name and the mark together are what is pointed at, and
             it opens at once: the mark alone was a small target behind the default delay. */}
         {hint ? (
@@ -379,7 +380,7 @@ function Comparison({ run }: { readonly run: EvalRunDetail }): ReactElement {
             </span>
           </p>
         )}
-        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 px-3 py-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]'>
+        <dl className='grid grid-cols-1 gap-x-6 gap-y-2 px-3 py-2.5 sm:grid-cols-2 sm:gap-y-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,4fr)_minmax(0,5fr)]'>
           <Fact label={t('agentEvals.passRate')}>
             {rates.change(comparison.passAllChange)}
           </Fact>

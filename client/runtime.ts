@@ -56,6 +56,11 @@ const appRuntime = defineAppRuntime({
       routeId: '@nocobase/app-plugin-agents:models',
       componentLoader: () => import('./pages/support/agent/models.js'),
     },
+    {
+      // The Agents plugin's skill page, with the application's back button before its title.
+      routeId: '@nocobase/app-plugin-agents:skills-detail',
+      componentLoader: () => import('./pages/support/agent/skill-page.js'),
+    },
   ],
   // The Agents plugin's System settings › AI pages: Models, Skills and Usage are used there, beside the application's
   // Evaluations; the application runs no runners, so Agents and Runtimes are not.

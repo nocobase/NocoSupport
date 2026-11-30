@@ -494,22 +494,26 @@ function EvalSet({
       aria-label={setName(evalSet)}
       className='flex flex-col gap-4 rounded-xl bg-card p-4 text-sm ring-1 ring-foreground/10'
     >
-      <header className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
+      {/* The skill on the left and the score with Run on the right, on one row at any width: wrapping put them under
+          the skill on a phone, a row of their own. */}
+      <header className='flex items-start justify-between gap-3 sm:gap-6'>
         {/* A set is one skill's: the skill is the card's heading, where the set's own name stood, which said the
             capability's over again. A set no longer shipped has only that name left. */}
         {info ? (
           <Hint
             text={info.skillHash}
             render={
-              <h2 className='flex min-w-0 flex-wrap items-center gap-x-2 text-base' />
+              <h2 className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-1 text-base' />
             }
           >
             <EvalSetSkill info={info} place={place} places={places} />
           </Hint>
         ) : (
-          <h2 className='shrink-0 text-base font-medium'>{setName(evalSet)}</h2>
+          <h2 className='min-w-0 flex-1 py-1 text-base font-medium'>
+            {setName(evalSet)}
+          </h2>
         )}
-        <div className='flex items-center gap-4'>
+        <div className='flex shrink-0 items-center gap-3 sm:gap-4'>
           {latest ? (
             // What the number is, is its tooltip: no line under it, at the user's request.
             <Tooltip>
@@ -518,7 +522,8 @@ function EvalSet({
                   <button
                     type='button'
                     className={cn(
-                      'text-xl leading-none font-semibold tabular-nums',
+                      // Smaller on a phone, where it shares the row with the skill's name.
+                      'text-base leading-none font-semibold tabular-nums sm:text-xl',
                       LATEST_TONES[latest.status],
                     )}
                   />
@@ -541,7 +546,12 @@ function EvalSet({
             </Tooltip>
           ) : null}
           {canRun && info ? (
-            <div className={cn('flex self-stretch', latest && 'border-l pl-4')}>
+            <div
+              className={cn(
+                'flex self-stretch',
+                latest && 'border-l pl-3 sm:pl-4',
+              )}
+            >
               {/* A set queued or running cannot be started again until it ends, as the server refuses: the button
                   stays, dimmed, turning and saying it is under way. */}
               {underWay ? (
