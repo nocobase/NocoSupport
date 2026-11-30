@@ -920,7 +920,7 @@ const zhCN: AppResource = {
     summary: '摘要',
     summarizing: '正在生成摘要…',
     summaryUpdating: '正在更新',
-    summaryAgain: '重新生成',
+    summaryAgain: '重新生成摘要',
     summaryNone: '内容较短，暂不需要摘要',
     nextStep: {
       nothing: '暂无需要处理的事',

@@ -968,7 +968,7 @@ const enUS = {
     summary: 'Summary',
     summarizing: 'Writing a summary…',
     summaryUpdating: 'updating',
-    summaryAgain: 'Write it again',
+    summaryAgain: 'Regenerate summary',
     summaryNone: 'Too short to need a summary yet',
     nextStep: {
       nothing: 'Nothing needs doing now',
