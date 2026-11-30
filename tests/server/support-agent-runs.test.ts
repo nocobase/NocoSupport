@@ -2475,7 +2475,7 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   ).body.data;
   // With the help center article it rests on, linked where a customer opens it.
   expect(draft.draft).toMatchObject({
-    text: `请点击忘记密码。\n\n- [重置密码${worlds}](http://localhost/main/help/${open.id})`,
+    text: `请点击忘记密码。\n\n参考：[重置密码${worlds}](http://localhost/main/help/${open.id})`,
     citations: [{ docId: open.id }],
   });
   const timeline = await send(agent, 'GET', `/tickets/${ticketId}/entries`);
@@ -2932,7 +2932,7 @@ test('the customer agent sends only once its figures meet the bar, as an AI, thr
   );
   // Its words alone, with the help center article it rests on: no note that the agent wrote them is added.
   expect(sent.content).toBe(
-    `请点击忘记密码。\n\n- [重置密码${worlds}](http://localhost/main/help/${reset.id})`,
+    `请点击忘记密码。\n\n参考：[重置密码${worlds}](http://localhost/main/help/${reset.id})`,
   );
   const { customerReply } = await insightsOf(agent, ticketId);
   expect(customerReply).toMatchObject({

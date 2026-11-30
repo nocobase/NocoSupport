@@ -5,10 +5,16 @@ import { parseGapAdvice } from '../../server/providers/support-agents/gap-advice
 
 const help = 'https://support.example.com/main/help/';
 
-test('an automatic reply links the help center articles it cites, and nothing else', () => {
-  const citations = [
-    { docId: 'a 1', title: 'Sign-in [spins]', version: 1, scope: 'help' },
-    { docId: 'b', title: 'Runbook', version: 1, scope: 'internal' },
+test("an automatic reply ends with the help center articles it cites, after a label in the customer's language", () => {
+  const help1 = {
+    docId: 'a 1',
+    title: 'Sign-in [spins]',
+    version: 1,
+    scope: 'help',
+  };
+  const help2 = { docId: 'b', title: '重置密码', version: 1, scope: 'help' };
+  const others = [
+    { docId: 'i', title: 'Runbook', version: 1, scope: 'internal' },
     {
       docId: 'c',
       title: 'Vendor page',
@@ -17,15 +23,26 @@ test('an automatic reply links the help center articles it cites, and nothing el
       url: 'https://vendor.example.com/x',
     },
   ];
-  expect(withHelpLinks('Clear the cache.', citations, help)).toBe(
-    'Clear the cache.\n\n- [Sign-in spins](https://support.example.com/main/help/a%201)',
+  // One follows the label on its line; an internal article or an external page is never linked.
+  expect(
+    withHelpLinks('Clear the cache.', [help1, ...others], help, 'en-US'),
+  ).toBe(
+    'Clear the cache.\n\nReference: [Sign-in spins](https://support.example.com/main/help/a%201)',
+  );
+  // Several are a list under it.
+  expect(withHelpLinks('请清除缓存。', [help1, help2], help, 'zh-CN')).toBe(
+    '请清除缓存。\n\n参考：\n- [Sign-in spins](https://support.example.com/main/help/a%201)\n- [重置密码](https://support.example.com/main/help/b)',
+  );
+  // With no customer language known, the reply's own language says which label.
+  expect(withHelpLinks('请清除浏览器缓存后重新登录。', [help2], help)).toBe(
+    '请清除浏览器缓存后重新登录。\n\n参考：[重置密码](https://support.example.com/main/help/b)',
   );
   // Without the application's address, or with nothing of the help center cited, it stays as written.
-  expect(withHelpLinks('Clear the cache.', citations, null)).toBe(
+  expect(withHelpLinks('Clear the cache.', [help1], null)).toBe(
     'Clear the cache.',
   );
-  expect(withHelpLinks('Hi.', citations.slice(1), help)).toBe('Hi.');
-  expect(withHelpLinks('', citations, help)).toBe('');
+  expect(withHelpLinks('Hi.', others, help)).toBe('Hi.');
+  expect(withHelpLinks('', [help1], help)).toBe('');
 });
 
 test('gap advice writes a public article from an internal one only when an internal one answers it', () => {

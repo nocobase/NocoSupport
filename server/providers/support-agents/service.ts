@@ -1234,6 +1234,16 @@ export class SupportAgentService {
                   result.text,
                   result.citations,
                   this.helpAddress(),
+                  // Read in the run's own transaction: another connection would wait on it.
+                  str(
+                    (
+                      await tx.query
+                        .selectFrom('tickets')
+                        .select('customerLanguage')
+                        .where('id', '=', ticketId)
+                        .executeTakeFirst()
+                    )?.customerLanguage,
+                  ) || null,
                 ),
               };
           const sending =

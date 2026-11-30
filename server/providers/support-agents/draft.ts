@@ -12,7 +12,12 @@ type SpaceRef = Parameters<Knowledge['docs']['searchMany']>[1][number];
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
+import {
+  type AckLanguage,
+  ackLanguageOf,
+} from '../../support/acknowledgements.js';
 import { MODEL_HANDOFF_REASONS } from '../../support/agent-runs.js';
+import { wordsLanguage } from '../../support/im-auto-replies.js';
 import {
   EXTERNAL_SPACE,
   HELP_SPACE,
@@ -459,24 +464,52 @@ export function asksForAPerson(ticket: string): boolean {
 }
 
 /**
- * The reply with the help center articles it cites, each as a link, under it: what a customer may open to read more.
- * Only articles of the help center, which anyone may read; an external page is a source, not one of ours to send them
- * to. `helpAddress` is where the help center's articles are, as `https://host/main/help/`; with none, the reply stays
- * as written, since a link without the application's address does not open from a mail or a chat.
+ * What the articles a reply cites are introduced with, in the customer's language: one when there is one, another
+ * when there are several, where a language tells them apart. Written here as an acknowledgement's shipped texts are,
+ * for the twelve languages a reply is kept in; any other reads the English.
+ */
+const REFERENCE_LABELS: Record<AckLanguage, readonly [string, string]> = {
+  'zh-CN': ['参考：', '参考：'],
+  'zh-TW': ['參考：', '參考：'],
+  'ja-JP': ['参考：', '参考：'],
+  'ko-KR': ['참고: ', '참고: '],
+  'en-US': ['Reference: ', 'References: '],
+  'es-ES': ['Referencia: ', 'Referencias: '],
+  'pt-BR': ['Referência: ', 'Referências: '],
+  'fr-FR': ['Référence : ', 'Références : '],
+  'de-DE': ['Quelle: ', 'Quellen: '],
+  'vi-VN': ['Tham khảo: ', 'Tham khảo: '],
+  'id-ID': ['Referensi: ', 'Referensi: '],
+  'ru-RU': ['Источник: ', 'Источники: '],
+};
+
+/**
+ * The reply with the help center articles it cites, as links at its end: what a customer may open to read more. One
+ * follows its label on the same line ("参考：[title](address)"); several are a list under it. Only articles of the help
+ * center, which anyone may read; an external page is a source, not one of ours to send them to. `helpAddress` is where
+ * the help center's articles are, as `https://host/main/help/`; with none, the reply stays as written, since a link
+ * without the application's address does not open from a mail or a chat. The label is in `language`, the ticket's
+ * customer language, or else in the language the reply itself is written in.
  */
 export function withHelpLinks(
   text: string,
   citations: DraftResult['citations'],
   helpAddress: string | null,
+  language: string | null = null,
 ): string {
   if (!text || !helpAddress) return text;
   const links = citations
     .filter((one) => one.scope === HELP_SPACE.scope && !one.url)
     .map(
       (one) =>
-        `- [${one.title.replace(/[[\]]/gu, '')}](${helpAddress}${encodeURIComponent(one.docId)})`,
+        `[${one.title.replace(/[[\]]/gu, '')}](${helpAddress}${encodeURIComponent(one.docId)})`,
     );
-  return links.length ? `${text}\n\n${links.join('\n')}` : text;
+  if (!links.length) return text;
+  const [one, many] =
+    REFERENCE_LABELS[ackLanguageOf(language) ?? wordsLanguage(text) ?? 'en-US'];
+  return links.length === 1
+    ? `${text}\n\n${one}${links[0]}`
+    : `${text}\n\n${many.trimEnd()}\n${links.map((link) => `- ${link}`).join('\n')}`;
 }
 
 export function customerReplyRequest(
