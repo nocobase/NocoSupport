@@ -951,6 +951,7 @@ const enUS = {
     assistantPlaceholderHint:
       'Ask about this ticket, or have it write a note. Type / to choose a method',
     investigateTicket: 'Investigate ticket',
+    investigateAgain: 'Investigate again; the result is a new note',
     investigateFailed: 'Could not start the investigation. Try again.',
     skillClear: 'Remove the method',
     skills: {
@@ -1023,7 +1024,6 @@ const enUS = {
     staleHint: 'Written before the latest timeline entries',
     viaAssistant: '(by the ticket assistant)',
     rejectFailed: 'Could not reject it. Try again.',
-    source: 'Written by AI. Check it before relying on it.',
     ask: 'Ticket assistant',
     assistantTitle: 'Ticket assistant',
     suggested: {

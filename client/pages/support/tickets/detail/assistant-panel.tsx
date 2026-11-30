@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { RefreshCwIcon, ScanSearchIcon } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import {
   type ReactElement,
   useCallback,
@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
+
+import { createPortal } from 'react-dom';
 
 import { cn } from 'cn';
 
@@ -38,7 +40,6 @@ import {
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 import { usePublishInvestigationFreshness } from './investigation-freshness.js';
 import type { NextStepView } from './next-steps.js';
-import { Hint } from '#components/hint';
 
 /** A source an investigation accounts for, checked or not, and why not. */
 /** One source an investigation read, or left and why (`agentInsights.investigation.sources`). */
@@ -64,6 +65,8 @@ interface InvestigationView {
   readonly waiting?: 'afterOthers' | 'queued' | null;
   /** Whether one can be asked for now. Absent from an older server. */
   readonly on?: boolean;
+  /** The internal note it wrote on the timeline. Absent from an older server. */
+  readonly noteEntryId?: string | null;
 }
 
 /** `GET tickets/:id/agentInsights`. */
@@ -153,8 +156,15 @@ export function TicketAssistantPanel({
   revision,
   onSettled,
   onAssistantChange,
+  summaryTarget,
 }: {
   readonly ticket: TicketDetail;
+  /**
+   * Where the summary goes: the foot of the timeline, after the newest entry and over the reply box, where the next
+   * step it ends with is acted on (moved there from the head of the side column on 2026-11-30). Without one, it stays
+   * here, as the first card of the column.
+   */
+  readonly summaryTarget?: HTMLElement | null;
   /** Its first read answered, or failed: the page shows its side column whole from then on, nothing pushed down. */
   readonly onSettled?: () => void;
   /** The ticket's reads (Refresh, polling, a write) move it, and the panel reads again. */
@@ -198,10 +208,35 @@ export function TicketAssistantPanel({
   const summaryState = insights?.summary.state;
   const stepState = insights?.nextStep?.state;
   const investigation = insights?.investigation ?? null;
+  // Looked into again on the asker's word, as a new ticket is as it comes in: a run that writes its note on the
+  // timeline. Asked from that note, or from the ticket's More menu where there is none yet.
+  const investigate = useCallback(async (): Promise<void> => {
+    try {
+      await api.request({
+        path: `${path}/agentInvestigation`,
+        method: 'POST',
+      });
+    } catch {
+      toaster.show({
+        type: 'error',
+        title: t('ticketAgent.investigateFailed'),
+      });
+    } finally {
+      reload();
+    }
+  }, [api, path, toaster, t, reload]);
   usePublishInvestigationFreshness(
     ticket.id,
-    investigation?.runId ?? null,
-    investigation?.stale ?? false,
+    investigation
+      ? {
+          runId: investigation.runId,
+          stale: investigation.stale,
+          noteEntryId: investigation.noteEntryId ?? null,
+          on: Boolean(investigation.on) && !ticket.mergedIntoId,
+          pending: investigation.state === 'pending',
+        }
+      : null,
+    () => void investigate(),
   );
   const waiting =
     summaryState === 'pending' ||
@@ -255,10 +290,6 @@ export function TicketAssistantPanel({
   const maybeSame = insights.maybeSame?.tickets.length
     ? insights.maybeSame
     : null;
-  const investigated =
-    investigation?.state === 'ready' ||
-    investigation?.state === 'pending' ||
-    investigation?.state === 'failed';
   // Being written, or about to be: an out-of-date summary is asked for the moment the page reads it, by every page that
   // has the ticket open, so it shows turning rather than saying it is out of date.
   const updating = summaryState === 'pending' || summaryState === 'needed';
@@ -269,14 +300,11 @@ export function TicketAssistantPanel({
     summaryState === 'failed';
   // Nothing waits on people here: a handover shows above the reply box (`AgentDraft`), where it is acted on, and a reply
   // the automatic reply sent by itself is marked wrong from its More menu on the timeline (decided 2026-11-30).
-  const saysWhereItStands =
-    hasSummary || investigated || insights.triagePending;
-  // The next step is the summary's last sentence: nothing of it shows apart from the summary.
-  const hasStatus = saysWhereItStands;
-  // With the agents off, only what they said before is left to show. The tickets reporting the same problem have a
-  // card of their own after the panel, and may be all there is.
-  const showsPanel = insights.enabled || saysWhereItStands;
-  if (!showsPanel && !groups.length) return null;
+  // The summary, with the next step it ends with, and what is on its way to the ticket (a triage). Switched off (the
+  // ticket summary's switch, or the agents'), nothing of it shows, not even one written before (decided 2026-11-30).
+  const showsSummary =
+    summaryState !== 'off' &&
+    (hasSummary || Boolean(insights.triagePending) || insights.enabled);
 
   // Said of one of the tickets listed: it leaves the grouping for everyone, and counts against what the agent found.
   const excludeFromGroup = async (
@@ -338,22 +366,7 @@ export function TicketAssistantPanel({
       reload();
     }
   };
-  // Looked into again on the asker's word, as a new ticket is as it comes in: a run that writes its note on the timeline.
-  const investigate = async (): Promise<void> => {
-    try {
-      await api.request({
-        path: `${path}/agentInvestigation`,
-        method: 'POST',
-      });
-    } catch {
-      toaster.show({
-        type: 'error',
-        title: t('ticketAgent.investigateFailed'),
-      });
-    } finally {
-      reload();
-    }
-  };
+
   // Asked from the ticket, for one whose problem became clear only after it came in.
   const findSimilar = async (): Promise<void> => {
     try {
@@ -378,199 +391,174 @@ export function TicketAssistantPanel({
       ? 'ticketAgent.similarAgain'
       : 'ticketAgent.actions.findSimilar';
 
-  return (
-    <>
-      {showsPanel ? (
-        <section
-          aria-label={t('ticketAgent.panelTitle')}
-          // An unframed card of the side column, as the property cards are: the rule under it runs the column's full width
-          // (styles.css), not stopping at the column's padding.
-          data-framed='false'
-          className='flex flex-col gap-3'
-        >
-          {/* Headed by the summary, as the side column's other cards are by what they hold: when it was written beside
-              the title, a link to how, and the way to write it again, as the same-problem card has them. No mark of
-              its own: the panel is plainly the assistant's. */}
-          <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
-            <h2 className='text-[0.8125rem] font-semibold text-muted-foreground'>
-              {/* The heading names what the agent wrote, and opens how it wrote it, as an agent's name does on the
-                  timeline. */}
-              <ProcessName
-                runId={insights.summary.text ? insights.summary.runId : null}
-              >
-                {t('ticketAgent.summary')}
-              </ProcessName>
-            </h2>
-            {/* The icon buttons touch, so their glyphs sit as far apart as the time does from the first. */}
-            <div className='-mr-2 flex items-center'>
-              {insights.summary.text && insights.summary.at ? (
-                <span className='mr-1.5 inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
-                  <RelativeTime
-                    at={insights.summary.at}
-                    full={format.fullDateTime(insights.summary.at)}
-                  />
-                </span>
-              ) : null}
-              {insights.summary.text ? summaryWords.control : null}
-              {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
-                  the same button turns, as the same-problem card's does, in place of words saying so. */}
-              {insights.summary.text &&
-              !merged &&
-              (summaryState === 'ready' ||
-                summaryState === 'failed' ||
-                updating ||
-                insights.summary.stale) ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon-xs'
-                        // On its way it answers no press and still the pointer, as the same-problem card's does.
-                        className={cn(
-                          'text-muted-foreground',
-                          updating &&
-                            'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
-                        )}
-                        aria-label={t(
-                          updating
-                            ? 'ticketAgent.summaryUpdating'
-                            : 'ticketAgent.summaryAgain',
-                        )}
-                        aria-disabled={updating || undefined}
-                        onClick={() => {
-                          if (!updating) void request(true);
-                        }}
-                      />
-                    }
-                  >
-                    {updating ? <Spinner /> : <RefreshCwIcon />}
-                  </TooltipTrigger>
-                  <TooltipContent side='left'>
-                    {t(
+  // A look into the ticket on its way, or the last that did not finish, said at the timeline's foot over the summary,
+  // where its note will come: what it found is that note, which offers looking again. Not while it is switched off.
+  const investigationLine =
+    investigation?.on !== false && (investigating || investigation?.failure) ? (
+      <div
+        data-investigation-status=''
+        className='flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground'
+      >
+        {investigating && investigation ? (
+          <span
+            role='status'
+            aria-label={t(investigationPendingKey(investigation))}
+            className='flex items-center gap-1.5'
+          >
+            <Spinner className='size-3' />
+            {t(investigationPendingKey(investigation))}
+          </span>
+        ) : investigation?.failure ? (
+          <>
+            {t('ticketAgent.investigation.failed')}
+            <SentenceGap />
+            {t(`agentRuns.failure.${investigation.failure.code}`, {
+              defaultValue: t('agentRuns.failure.unknown'),
+            })}
+            <AgentSource
+              source={{}}
+              target={{ runId: investigation.failure.runId }}
+            />
+          </>
+        ) : null}
+      </div>
+    ) : null;
+  const summaryCard = showsSummary ? (
+    <section
+      aria-label={t('ticketAgent.summary')}
+      data-ticket-summary=''
+      // At the timeline's foot a card of its own, set apart from the messages above it; in the side column, unframed as
+      // the column's other cards are.
+      className={cn(
+        'flex flex-col gap-3',
+        summaryTarget && 'rounded-lg border bg-card p-3',
+      )}
+    >
+      <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+        <h2 className='text-[0.8125rem] font-semibold text-muted-foreground'>
+          {/* The heading names what the agent wrote, and opens how it wrote it, as an agent's name does on the
+                    timeline. */}
+          <ProcessName
+            runId={insights.summary.text ? insights.summary.runId : null}
+          >
+            {t('ticketAgent.summary')}
+          </ProcessName>
+        </h2>
+        {/* The icon buttons touch, so their glyphs sit as far apart as the time does from the first. */}
+        <div className='-mr-2 flex items-center'>
+          {insights.summary.text && insights.summary.at ? (
+            <span className='mr-1.5 inline-flex shrink-0 items-baseline gap-x-1 text-xs text-muted-foreground'>
+              <RelativeTime
+                at={insights.summary.at}
+                full={format.fullDateTime(insights.summary.at)}
+              />
+            </span>
+          ) : null}
+          {insights.summary.text ? summaryWords.control : null}
+          {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
+                    the same button turns, as the same-problem card's does, in place of words saying so. */}
+          {insights.summary.text &&
+          !merged &&
+          (summaryState === 'ready' ||
+            summaryState === 'failed' ||
+            updating ||
+            insights.summary.stale) ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    // On its way it answers no press and still the pointer, as the same-problem card's does.
+                    className={cn(
+                      'text-muted-foreground',
+                      updating &&
+                        'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                    )}
+                    aria-label={t(
                       updating
                         ? 'ticketAgent.summaryUpdating'
                         : 'ticketAgent.summaryAgain',
                     )}
-                  </TooltipContent>
-                </Tooltip>
-              ) : null}
-              {/* Looking into the ticket again, beside writing the summary again: queued as a new ticket's is, and
-                  written up as an internal note on the timeline. While one is on its way the button turns, as the
-                  summary's does. Only while investigating is on and a model is chosen (`investigation.on`). */}
-              {investigation?.on && !merged ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon-xs'
-                        className={cn(
-                          'text-muted-foreground',
-                          investigating &&
-                            'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
-                        )}
-                        aria-label={t(
-                          investigating
-                            ? investigationPendingKey(investigation)
-                            : 'ticketAgent.investigateTicket',
-                        )}
-                        aria-disabled={investigating || undefined}
-                        onClick={() => {
-                          if (!investigating) void investigate();
-                        }}
-                      />
-                    }
-                  >
-                    {investigating ? <Spinner /> : <ScanSearchIcon />}
-                  </TooltipTrigger>
-                  <TooltipContent side='left'>
-                    {t(
-                      investigating
-                        ? investigationPendingKey(investigation)
-                        : 'ticketAgent.investigateTicket',
-                    )}
-                  </TooltipContent>
-                </Tooltip>
-              ) : null}
-            </div>
-          </div>
-
-          {hasStatus ? (
-            <div className='flex flex-col gap-2'>
-              {insights.summary.text ? (
-                <div className='flex flex-col gap-1'>
-                  {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
-                      under it. */}
-                  <Hint
-                    text={t('ticketAgent.source')}
-                    render={<p className='text-sm' />}
-                  >
-                    {insights.summary.text}
-                  </Hint>
-                  {summaryWords.block}
-                </div>
-              ) : investigation?.state === 'pending' ? (
-                <div
-                  role='status'
-                  aria-label={t(investigationPendingKey(investigation))}
-                  className='flex flex-col gap-1.5'
-                >
-                  <p className='text-xs text-muted-foreground'>
-                    {t(investigationPendingKey(investigation))}
-                  </p>
-                  <Skeleton className='h-3.5 w-full' />
-                  <Skeleton className='h-3.5 w-4/5' />
-                </div>
-              ) : summaryState === 'none' ? (
-                <p className='text-xs text-muted-foreground'>
-                  {t('ticketAgent.summaryNone')}
-                </p>
-              ) : summaryState === 'pending' ? (
-                <div
-                  role='status'
-                  aria-label={t('ticketAgent.summarizing')}
-                  className='flex flex-col gap-1.5'
-                >
-                  <Skeleton className='h-3.5 w-full' />
-                  <Skeleton className='h-3.5 w-4/5' />
-                </div>
-              ) : null}
-              {investigation?.failure ? (
-                <div className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-                  {t('ticketAgent.investigation.failed')}
-                  <SentenceGap />
-                  {t(`agentRuns.failure.${investigation.failure.code}`, {
-                    defaultValue: t('agentRuns.failure.unknown'),
-                  })}
-                  <AgentSource
-                    source={{}}
-                    target={{ runId: investigation.failure.runId }}
+                    aria-disabled={updating || undefined}
+                    onClick={() => {
+                      if (!updating) void request(true);
+                    }}
                   />
-                </div>
-              ) : null}
-              {summaryState === 'failed' ? (
-                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  {t('ticketAgent.summaryFailed')}
-                  <Button
-                    variant='link'
-                    size='xs'
-                    onClick={() => void request()}
-                  >
-                    {t('ticketAgent.retry')}
-                  </Button>
-                </div>
-              ) : null}
-              {/* A triage on its way: what it sets shows on the timeline and in the properties. */}
-              {insights.triagePending ? (
-                <p role='status' className='text-xs text-muted-foreground'>
-                  {t('ticketAgent.thinking')}
-                </p>
-              ) : null}
+                }
+              >
+                {updating ? <Spinner /> : <RefreshCwIcon />}
+              </TooltipTrigger>
+              <TooltipContent side='left'>
+                {t(
+                  updating
+                    ? 'ticketAgent.summaryUpdating'
+                    : 'ticketAgent.summaryAgain',
+                )}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
+      </div>
+      {hasSummary || insights.triagePending || summaryState === 'none' ? (
+        <div className='flex flex-col gap-2'>
+          {insights.summary.text ? (
+            <div className='flex flex-col gap-1'>
+              {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
+                        under it. */}
+              <p className='text-sm'>{insights.summary.text}</p>
+              {summaryWords.block}
+            </div>
+          ) : summaryState === 'none' ? (
+            <p className='text-xs text-muted-foreground'>
+              {t('ticketAgent.summaryNone')}
+            </p>
+          ) : summaryState === 'pending' ? (
+            <div
+              role='status'
+              aria-label={t('ticketAgent.summarizing')}
+              className='flex flex-col gap-1.5'
+            >
+              <Skeleton className='h-3.5 w-full' />
+              <Skeleton className='h-3.5 w-4/5' />
             </div>
           ) : null}
-        </section>
+          {summaryState === 'failed' ? (
+            <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+              {t('ticketAgent.summaryFailed')}
+              <Button variant='link' size='xs' onClick={() => void request()}>
+                {t('ticketAgent.retry')}
+              </Button>
+            </div>
+          ) : null}
+          {/* A triage on its way: what it sets shows on the timeline and in the properties. */}
+          {insights.triagePending ? (
+            <p role='status' className='text-xs text-muted-foreground'>
+              {t('ticketAgent.thinking')}
+            </p>
+          ) : null}
+        </div>
       ) : null}
+    </section>
+  ) : null;
+
+  return (
+    <>
+      {summaryTarget ? (
+        (investigationLine || summaryCard) &&
+        createPortal(
+          <div className='flex flex-col gap-3'>
+            {investigationLine}
+            {summaryCard}
+          </div>,
+          summaryTarget,
+        )
+      ) : (
+        <>
+          {investigationLine}
+          {summaryCard}
+        </>
+      )}
       {/* Who else reports the problem is a fact about the ticket, as its tasks are, not something the assistant asks:
         a card of the column in its own right, after the assistant's, read from what the assistant read. It stands
         while the look is on even with nothing found, as the ticket's tasks do with none linked: that is where to

@@ -313,7 +313,17 @@ it('keeps the basis of a draft whose investigation went out of date, saying so, 
   );
   function Panel(): ReactElement {
     const [shown, setShown] = useState({ runId: 'inv-1', stale: false });
-    usePublishInvestigationFreshness('t-1', shown.runId, shown.stale);
+    usePublishInvestigationFreshness(
+      't-1',
+      {
+        runId: shown.runId,
+        stale: shown.stale,
+        noteEntryId: null,
+        on: true,
+        pending: false,
+      },
+      () => undefined,
+    );
     return (
       <>
         <button

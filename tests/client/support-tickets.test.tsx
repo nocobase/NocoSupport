@@ -1804,6 +1804,144 @@ describe('ticket page', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the summary at the timeline’s foot, and looking into the ticket again on the investigation’s note, or in the ticket’s menu before there is one', async () => {
+    const investigationOf = (noteEntryId: string | null) => ({
+      state: noteEntryId ? 'ready' : 'none',
+      runId: noteEntryId ? 'run-i' : null,
+      at: noteEntryId ? '2026-10-29T09:30:00.000Z' : null,
+      sources: [],
+      stale: false,
+      failure: null,
+      on: true,
+      noteEntryId,
+    });
+    let investigation = investigationOf('e-note');
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: {
+              state: 'ready',
+              text: 'The customer cannot sign in. Next: ask for the error.',
+              at: '2026-10-29T09:40:00.000Z',
+              runId: 'run-s',
+            },
+            triagePending: false,
+            customerReply: null,
+            investigation,
+          },
+        };
+      if (
+        call.method === 'POST' &&
+        call.path === 'tickets/t-1/agentInvestigation'
+      )
+        return { data: { queued: true } };
+      return answer(call);
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          ...entries.data[0],
+          id: 'e-note',
+          type: 'note',
+          actorType: 'agent',
+          actorId: null,
+          actor: null,
+          content: '### Conclusion\nCookies are blocked inside the frame.',
+          action: null,
+          changes: null,
+          customerVisible: false,
+          viaAgent: true,
+          agentRunId: 'run-i',
+          agentCapability: 'investigation',
+        },
+      ],
+    });
+    try {
+      await render('/tickets/all/t-1');
+      const timeline = await screen.findByRole('region', {
+        name: enUS.tickets.timeline.label,
+      });
+      const summary = await within(timeline).findByRole('region', {
+        name: enUS.ticketAgent.summary,
+      });
+      // After the newest entry.
+      expect(
+        timeline.querySelector('ol')!.compareDocumentPosition(summary) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // Looking into the ticket again is not the summary's, nor a card's of the side column: it is on the note.
+      expect(
+        within(summary).queryByRole('button', {
+          name: enUS.ticketAgent.investigateTicket,
+        }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('region', {
+          name: enUS.ticketAgent.investigation.name,
+        }),
+      ).toBeNull();
+      const note = (
+        await screen.findByText('Cookies are blocked inside the frame.')
+      ).closest('article')!;
+      // After the note's time, as a summary is written again.
+      const again = await within(note).findByRole('button', {
+        name: enUS.ticketAgent.investigateAgain,
+      });
+      expect(again.closest('header')).not.toBeNull();
+      await userEvent.click(again);
+      await waitFor(() =>
+        expect(
+          api.mock.calls.some(
+            ([call]) =>
+              call.method === 'POST' &&
+              call.path === 'tickets/t-1/agentInvestigation',
+          ),
+        ).toBe(true),
+      );
+    } finally {
+      api.mockImplementation(answer);
+    }
+    cleanup();
+
+    // Nobody looked into it yet: the ticket's More menu offers it.
+    investigation = investigationOf(null);
+    entriesAnswer = () => entries;
+    api.mockImplementation((call: ApiCall) =>
+      call.path === 'tickets/t-1/agentInsights'
+        ? {
+            data: {
+              enabled: true,
+              summary: { state: 'none', text: null, at: null },
+              triagePending: false,
+              customerReply: null,
+              investigation,
+            },
+          }
+        : answer(call),
+    );
+    try {
+      await render('/tickets/all/t-1');
+      await screen.findByRole('region', { name: enUS.ticketAgent.summary });
+      await userEvent.click(
+        screen.getAllByRole('button', {
+          name: enUS.support.actions.moreActions,
+        })[0]!,
+      );
+      expect(
+        await screen.findByRole('menuitem', {
+          name: enUS.ticketAgent.investigateTicket,
+        }),
+      ).toBeTruthy();
+    } finally {
+      api.mockImplementation(answer);
+    }
+  });
+
   it('offers translating the summary and a group of the same problem, as a message, the translation under each', async () => {
     translationsAnswer = () => ({
       data: [],
@@ -1869,7 +2007,7 @@ describe('ticket page', () => {
         );
       };
       const panel = await screen.findByRole('region', {
-        name: enUS.ticketAgent.panelTitle,
+        name: enUS.ticketAgent.summary,
       });
       await within(panel).findByText('客户无法登录。');
       await choose(panel);
@@ -5023,7 +5161,7 @@ describe('ticket page', () => {
     try {
       await render('/tickets/all/t-1');
       const panel = await screen.findByRole('region', {
-        name: enUS.ticketAgent.panelTitle,
+        name: enUS.ticketAgent.summary,
       });
       const composer = await screen.findByRole('region', {
         name: enUS.tickets.composer.label,

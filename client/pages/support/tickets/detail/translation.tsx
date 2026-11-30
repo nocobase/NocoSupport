@@ -5,13 +5,7 @@ import {
   RefreshCwIcon,
   RotateCwIcon,
 } from 'lucide-react';
-import {
-  createContext,
-  type ReactElement,
-  type ReactNode,
-  useContext,
-  useState,
-} from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
@@ -35,6 +29,11 @@ import type { AttachedFile } from '../../attachments/types.js';
 import { TEAM_LANGUAGES, useLanguageName } from '../../languages.js';
 import type { Translation } from './translation-data.js';
 import { Hint } from '#components/hint';
+import {
+  type TranslatePlace,
+  TranslatePlaceContext,
+  useTranslatePlace,
+} from './translate-place.js';
 
 /**
  * Under what a customer wrote: its translation into the viewer's language, marked as one and from which language, which
@@ -316,14 +315,6 @@ function LanguageItems({
   );
 }
 
-/**
- * Where a translate control stands on a phone, where a message or a title keeps one More menu rather than a row of
- * icons: in that menu as its Translate submenu (`menu`), or outside it saying only that a first translation is on its
- * way (`status`), as it is said beside the More button.
- */
-type TranslatePlace = 'menu' | 'status';
-const TranslatePlaceContext = createContext<TranslatePlace | null>(null);
-
 export function TranslateIn({
   place,
   children,
@@ -359,7 +350,7 @@ export function TranslateControl({
   readonly onTranslate: (language?: string) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
-  const place = useContext(TranslatePlaceContext);
+  const place = useTranslatePlace();
   if (place === 'menu')
     return (
       <DropdownMenuSub>

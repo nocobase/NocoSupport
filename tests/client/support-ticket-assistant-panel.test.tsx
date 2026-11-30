@@ -84,12 +84,27 @@ it('shows nothing while the agents are off and have nothing to say', async () =>
   const api = apiFor({ enabled: false });
   render(api);
   await waitFor(() => expect(api).toHaveBeenCalled());
-  expect(screen.queryByRole('region', { name: copy.panelTitle })).toBeNull();
+  expect(screen.queryByRole('region', { name: copy.summary })).toBeNull();
+});
+
+it('shows no summary, not even one written before, while the summary is switched off', async () => {
+  const api = apiFor({
+    summary: {
+      state: 'off',
+      text: 'Written before it was switched off.',
+      at: '2026-11-25T09:00:00.000Z',
+    },
+  });
+  render(api);
+  await waitFor(() => expect(api).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByText('Written before it was switched off.')).toBeNull();
+  expect(screen.queryByRole('region', { name: copy.summary })).toBeNull();
 });
 
 it('with nothing said yet, offers no links to elsewhere, the conversation being at the composer', async () => {
   render(apiFor({}));
-  const panel = await screen.findByRole('region', { name: copy.panelTitle });
+  const panel = await screen.findByRole('region', { name: copy.summary });
   // The knowledge base and the company's tickets are reached from the sidebar and the customer card.
   expect(
     screen.queryByRole('button', { name: copy.actions.searchKnowledge }),
@@ -440,7 +455,7 @@ it('shows the whole group of tickets that report the same problem, this one firs
   ).toHaveAttribute('data-slot', 'company-logo');
   expect(card.querySelectorAll('[data-slot="company-logo"]')).toHaveLength(1);
   expect(
-    within(screen.getByRole('region', { name: copy.panelTitle })).queryByText(
+    within(screen.getByRole('region', { name: copy.summary })).queryByText(
       group.theme,
     ),
   ).toBeNull();
@@ -778,7 +793,7 @@ it('lets a colleague look for the same problem from the ticket’s own card of i
   render(
     apiFor({ similar: { on: false, pending: false, at: null, found: null } }),
   );
-  await screen.findByRole('region', { name: copy.panelTitle });
+  await screen.findByRole('region', { name: copy.summary });
   expect(
     screen.queryByRole('button', { name: copy.actions.findSimilar }),
   ).toBeNull();
@@ -1053,53 +1068,31 @@ it('links the summary’s time to its process, and shows one being written again
   ).toBeTruthy();
 });
 
-it('looks into the ticket again from the summary, as a new ticket is looked into, only while investigating is on', async () => {
+it('offers looking into the ticket again nowhere in the panel: it is on the investigation note', async () => {
   const at = new Date(Date.now() - 60 * 60_000).toISOString();
-  const summary = { state: 'ready', text: 'A summary.', at };
-  const investigation = (on: boolean) => ({
-    state: 'ready',
-    runId: 'run-i',
-    at,
-    sources: [],
-    stale: false,
-    failure: null,
-    on,
-  });
-  const api = apiFor({ summary, investigation: investigation(true) });
-  const view = await renderSupport(
-    <TicketAssistantPanel ticket={ticket()} revision={0} />,
-    { api, grants: {} },
+  render(
+    apiFor({
+      summary: { state: 'ready', text: 'A summary.', at },
+      investigation: {
+        state: 'ready',
+        runId: 'run-i',
+        at,
+        sources: [],
+        stale: false,
+        failure: null,
+        on: true,
+        noteEntryId: 'e-note',
+      },
+    }),
   );
-  const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole('button', { name: copy.investigateTicket }),
-  );
-  // Queued as a run that writes its note on the timeline: the assistant's box is not asked.
-  await waitFor(() =>
-    expect(
-      api.mock.calls.some(
-        ([call]) =>
-          call.method === 'POST' &&
-          call.path.endsWith('/t-1/agentInvestigation'),
-      ),
-    ).toBe(true),
-  );
-  expect(
-    api.mock.calls.some(([call]) => call.path.includes('/assistant')),
-  ).toBe(false);
-  view.unmount();
-
-  // Investigating off, or no model: nothing offers it.
-  await renderSupport(<TicketAssistantPanel ticket={ticket()} revision={0} />, {
-    api: apiFor({ summary, investigation: investigation(false) }),
-    grants: {},
-  });
   await screen.findByText('A summary.');
   expect(
     screen.queryByRole('button', { name: copy.investigateTicket }),
   ).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: copy.investigation.name }),
+  ).toBeNull();
 });
-
 it('tells the page whether the assistant may be asked', async () => {
   for (const assistant of [true, false]) {
     const onAssistantChange = vi.fn();

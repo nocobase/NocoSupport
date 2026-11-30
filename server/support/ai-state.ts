@@ -146,6 +146,24 @@ export async function summaryOf(
   return { state: 'needed' as const, ...shown };
 }
 
+/**
+ * What a note's first section says, without its heading and as plain words: an investigation's conclusion, read in a
+ * list's cell, where a link's Markdown would show as it is written. A link keeps its words; the run's process has it.
+ */
+export function firstSection(note: string): string {
+  const lines = note.trim().split('\n');
+  const start = lines[0]?.startsWith('#') ? 1 : 0;
+  const end = lines.findIndex(
+    (line, at) => at >= start && line.startsWith('#'),
+  );
+  return lines
+    .slice(start, end < 0 ? undefined : end)
+    .join(' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/\*\*|`/gu, '')
+    .trim();
+}
+
 /** Whether anything was said or settled on the ticket after an investigation's note. */
 function investigationStale(
   result: Record<string, unknown> | null,

@@ -11,6 +11,7 @@ import {
   MoreHorizontalIcon,
   NotebookPenIcon,
   PencilIcon,
+  RefreshCwIcon,
   ReplyIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -69,6 +70,11 @@ import {
   TranslationBlock,
 } from './translation.js';
 import {
+  type InvestigationFreshness,
+  useInvestigationFreshness,
+} from './investigation-freshness.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
+import {
   OPENING,
   type Translation,
   useTicketTranslationState,
@@ -118,11 +124,14 @@ export function Timeline({
   ticket,
   timeline,
   customerOnly = false,
+  footer,
 }: {
   readonly ticket: TicketDetail;
   readonly timeline: TimelineState;
   /** Only what passed between the team and the customer. */
   readonly customerOnly?: boolean;
+  /** After the newest entry, whatever is shown: the place the ticket's summary is put (`TicketAssistantPanel`). */
+  readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -441,6 +450,7 @@ export function Timeline({
           ),
         )}
       </ol>
+      {footer}
     </section>
   );
 }
@@ -941,6 +951,15 @@ function NoteEntry({
   // person's has its pen, told apart at a glance in the same colour.
   const byAgent =
     entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
+  // The latest investigation's note: looking into the ticket again stands on it, beside translating it, while
+  // investigating is on (what the panel read of it).
+  const investigation = useInvestigationFreshness(ticketId);
+  const latestLook =
+    investigation?.on === true &&
+    investigation.noteEntryId === entry.id &&
+    !entry.deletedAt
+      ? investigation
+      : null;
   // A note, an agent's or a colleague's, for a colleague to read in their own language.
   const agentWords = useAgentWordsTranslation(
     entry.deletedAt ? '' : (entry.content ?? ''),
@@ -960,6 +979,8 @@ function NoteEntry({
         editedAt={entry.editedAt}
         agentMark={entry.agentExecutionId ? 'assistant' : undefined}
         actions={editing ? undefined : agentWords.control}
+        // Looked into again from the latest investigation's note, after its time, as a summary is written again.
+        status={latestLook ? <InvestigateAgain look={latestLook} /> : undefined}
         footer={editing ? undefined : (agentWords.block ?? undefined)}
         agentSource={
           processTarget(entry) ? (
@@ -1103,6 +1124,49 @@ export function OlderEntriesButton({
           : (labels?.older ?? t('tickets.timeline.older'))}
       </Button>
     </div>
+  );
+}
+
+/**
+ * Looking into the ticket again, after the time of the latest investigation's note, as a summary is written again:
+ * queued as a new ticket's look is, writing a new note under the conversation. Turning while one is on its way.
+ */
+function InvestigateAgain({
+  look,
+}: {
+  readonly look: InvestigationFreshness;
+}): ReactElement {
+  const { t } = useTranslation();
+  const label = t(
+    look.pending
+      ? 'ticketAgent.investigation.pending'
+      : 'ticketAgent.investigateAgain',
+  );
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-xs'
+            // As tall as the line it stands in: the header is no taller for it.
+            className={cn(
+              '-my-1 text-muted-foreground',
+              look.pending &&
+                'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+            )}
+            aria-label={label}
+            aria-disabled={look.pending || undefined}
+            onClick={() => {
+              if (!look.pending) look.investigate();
+            }}
+          />
+        }
+      >
+        {look.pending ? <Spinner /> : <RefreshCwIcon />}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

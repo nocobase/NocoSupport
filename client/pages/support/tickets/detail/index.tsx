@@ -19,6 +19,7 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   MoreHorizontalIcon,
+  ScanSearchIcon,
   LanguagesIcon,
   PencilIcon,
   RefreshCwIcon,
@@ -136,6 +137,7 @@ import { TranslateControl, TranslateIn } from './translation.js';
 import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
 import { Hint } from '#components/hint';
+import { useInvestigationFreshness } from './investigation-freshness.js';
 
 /** How often the open ticket is read again, so the SLA's remaining times keep up (design §3.4). */
 const DETAIL_REFRESH_MS = 60_000;
@@ -339,6 +341,8 @@ function TicketPageContent({
       if (document.activeElement === document.body) focus();
     }, 400);
   }, []);
+  // What the panel read of the investigation: the More menu offers the first look.
+  const investigation = useInvestigationFreshness(ticketId);
   // The side column waits for the assistant panel's first read (or a moment at most), so nothing in it jumps.
   const [asideReady, setAsideReady] = useState(false);
   const showAside = useCallback(() => setAsideReady(true), []);
@@ -357,6 +361,25 @@ function TicketPageContent({
     const timer = window.setTimeout(showAside, 1500);
     return () => window.clearTimeout(timer);
   }, [ticketLoaded, asideReady, showAside]);
+  // A ticket opens at its newest entry, with the summary and its next step under it over the reply box, as a
+  // conversation does (since 2026-11-30, when the summary moved to the timeline's foot): once its timeline and the
+  // panel that puts the summary there have been read. One opened at a message's link goes to that message instead.
+  const openedAtEndRef = useRef<string | null>(null);
+  const timelineLoaded = timeline.entries !== undefined;
+  useEffect(() => {
+    if (
+      !ticketLoaded ||
+      !timelineLoaded ||
+      !asideReady ||
+      openedAtEndRef.current === ticketId
+    )
+      return;
+    openedAtEndRef.current = ticketId;
+    if (location.hash.startsWith('#entry-')) return;
+    requestAnimationFrame(() => {
+      conversationEndRef.current?.scrollIntoView?.({ block: 'end' });
+    });
+  }, [ticketLoaded, timelineLoaded, asideReady, ticketId, location.hash]);
 
   const onSaved = useCallback(
     (saved: TicketDetail) => {
@@ -437,6 +460,8 @@ function TicketPageContent({
   const titleAway = useTitleAway(headRef, !wide && ticket !== undefined);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // Where the panel puts the ticket's summary, at the timeline's foot.
+  const [summarySlot, setSummarySlot] = useState<HTMLDivElement | null>(null);
   const onPosted = useCallback(
     (entries: readonly Entry[], saved: TicketDetail) => {
       replaceData({ data: saved });
@@ -629,6 +654,15 @@ function TicketPageContent({
                 <LinkIcon />
                 {t('tickets.copyLink')}
               </DropdownMenuItem>
+              {/* Looking into a ticket nobody looked into yet: once one has, looking again is on its note. */}
+              {investigation?.on &&
+              !investigation.noteEntryId &&
+              !investigation.pending ? (
+                <DropdownMenuItem onClick={investigation.investigate}>
+                  <ScanSearchIcon />
+                  {t('ticketAgent.investigateTicket')}
+                </DropdownMenuItem>
+              ) : null}
               {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
                     changed in place, by a double-click or the pencil after it. */}
               {canEdit ? (
@@ -1077,6 +1111,8 @@ function TicketPageContent({
                   ticket={ticket}
                   timeline={timeline}
                   customerOnly={customerOnly}
+                  // The summary's place, after the newest entry and over the reply box: the panel puts it there.
+                  footer={<div ref={setSummarySlot} className='empty:hidden' />}
                 />
               </TicketMailContext>
             </div>
@@ -1193,12 +1229,6 @@ function TicketPageContent({
               meanwhile, so that read is under way. */}
           {asideReady ? null : <DetailSkeleton />}
           <div className={asideReady ? 'contents' : 'hidden'}>
-            <TicketAssistantPanel
-              ticket={ticket}
-              revision={request.revision}
-              onSettled={showAside}
-              onAssistantChange={setAssistantOn}
-            />
             <PropertiesCard
               ticket={ticket}
               onSaved={onSaved}
@@ -1213,6 +1243,15 @@ function TicketPageContent({
               onSaved={onSaved}
               onNotFound={onNotFound}
               drawers={customerDrawers}
+            />
+            {/* The tickets reporting the same problem, after the customer's card (decided 2026-11-30): the summary it
+                read is at the timeline's foot, which this panel puts there too. */}
+            <TicketAssistantPanel
+              ticket={ticket}
+              revision={request.revision}
+              onSettled={showAside}
+              onAssistantChange={setAssistantOn}
+              summaryTarget={summarySlot}
             />
             <TicketTasksCard
               ticketId={ticket.id}

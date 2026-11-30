@@ -901,6 +901,7 @@ const zhCN: AppResource = {
     assistantPlaceholderHint:
       '问问这张工单的情况，或让它记一条备注。输入 / 选择技能',
     investigateTicket: '调查工单',
+    investigateAgain: '重新调查，结果写成一条新备注',
     investigateFailed: '没能开始调查，请重试。',
     skillClear: '去掉技能',
     skills: {
@@ -972,7 +973,6 @@ const zhCN: AppResource = {
     staleHint: '生成后时间线又有新记录',
     viaAssistant: '（由工单助手完成）',
     rejectFailed: '驳回失败，请重试。',
-    source: 'AI 生成，请核对后再采用。',
     ask: '工单助手',
     assistantTitle: '工单助手',
     suggested: {

@@ -2,6 +2,7 @@ import {
   summaryOf,
   nextStepOf,
   investigationOf,
+  firstSection,
 } from '../../support/ai-state.js';
 import {
   INVESTIGATION_SOURCES,
@@ -143,23 +144,6 @@ const Citation = z.object({
  * What a run sets by itself, so that what a person takes back of it is a suggestion `rejected`: the tags and the
  * priority of triage, and a ticket's place in the group a look for the same problem put it in.
  */
-/**
- * What a note's first section says, without its heading and as plain words: an investigation's conclusion, read in a
- * list's cell, where a link's Markdown would show as it is written. A link keeps its words; the run's process has it.
- */
-function firstSection(note: string): string {
-  const lines = note.trim().split('\n');
-  const start = lines[0]?.startsWith('#') ? 1 : 0;
-  const end = lines.findIndex(
-    (line, at) => at >= start && line.startsWith('#'),
-  );
-  return lines
-    .slice(start, end < 0 ? undefined : end)
-    .join(' ')
-    .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
-    .replace(/\*\*|`/gu, '')
-    .trim();
-}
 
 const SET_BY_ITSELF = [
   'addTag',
