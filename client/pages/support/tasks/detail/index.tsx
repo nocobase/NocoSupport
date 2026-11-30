@@ -606,12 +606,15 @@ function TaskPageContent({
   ) : undefined;
   const headerTitle = task ? (
     <span className={cn(editingTitle && 'flex items-start')}>
-      <span
-        aria-hidden='true'
-        className='mr-2 shrink-0 font-normal text-muted-foreground tabular-nums'
-      >
-        {t('tasks.numberLabel', { number: task.number })}
-      </span>
+      {/* Not on its page below lg, where the bar above it already says the number. */}
+      {nested || wide ? (
+        <span
+          aria-hidden='true'
+          className='mr-2 shrink-0 font-normal text-muted-foreground tabular-nums'
+        >
+          {t('tasks.numberLabel', { number: task.number })}
+        </span>
+      ) : null}
       {/* Edited in place, through the pencil after it. */}
       <TaskTitleText
         ref={setTitleElement}
