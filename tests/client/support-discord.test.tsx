@@ -140,9 +140,7 @@ it('says with what code Discord refused the token', async () => {
 
 it('a reader changes nothing; the channels are on the group chats page', async () => {
   await setup(reader, connected, [channel]);
-  expect(
-    await screen.findByRole('button', { name: 'Manage' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Manage' })).toBeTruthy();
   expect(screen.getByText('Channels')).toBeTruthy();
   expect(screen.queryByText('Acme #support')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
