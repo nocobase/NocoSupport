@@ -212,7 +212,10 @@
     "jose": "6.2.13",
     "jsdom": "^30.0.1",
     "marked": "17.0.6",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "@nocobase/app-plugin-connections": "workspace:*",
+    "@nocobase/app-plugin-messaging": "workspace:*",
+    "@nocobase/app-plugin-discord": "workspace:*"
   },
   "imports": {
     "#components/*": "./client/components/*.js",

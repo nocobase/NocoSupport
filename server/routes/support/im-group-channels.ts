@@ -7,6 +7,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
+import { supportDiscordApp } from '../../support/discord-connection.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { requireSettings, str, type SupportEnv } from './shared.js';
 
@@ -18,7 +19,8 @@ import { requireSettings, str, type SupportEnv } from './shared.js';
 const GROUP_CHANNELS = [
   { provider: 'feishu', table: 'supportFeishuApps' },
   { provider: 'slack', table: 'supportSlackApps' },
-  { provider: 'discord', table: 'supportDiscordApps' },
+  // Discord's connection is read from `connections` (`supportDiscordApp`).
+  { provider: 'discord', table: null },
   { provider: 'teams', table: 'supportTeamsApps' },
 ] as const;
 
@@ -58,26 +60,25 @@ export function imGroupChannelRoutes(deps: {
       const query = deps.database.connection().query;
       // A bounded configuration list, as each channel's own group list is.
       const groups = await query
-        .selectFrom('supportImGroups')
-        .select(['provider', 'chatId', 'companyId'])
+        .selectFrom('messagingChats')
+        .select(['platform as provider', 'chatId', 'subjectId'])
         .execute();
       const pending = await query
-        .selectFrom('supportImMessages')
-        .select(['provider', 'chatId'])
+        .selectFrom('messagingInbound')
+        .select(['platform as provider', 'chatId'])
         .where('state', 'in', ['waiting', 'failed'])
         .execute();
       // The groups to deal with, each once: unbound, or holding messages that wait or failed.
       const needing = new Set(
-        [...groups.filter((row) => !row.companyId), ...pending].map(
+        [...groups.filter((row) => !row.subjectId), ...pending].map(
           (row) => `${str(row.provider)}:${str(row.chatId)}`,
         ),
       );
       const data = await Promise.all(
         GROUP_CHANNELS.map(async ({ provider, table }) => {
-          const app = await query
-            .selectFrom(table)
-            .select('enabled')
-            .executeTakeFirst();
+          const app = table
+            ? await query.selectFrom(table).select('enabled').executeTakeFirst()
+            : await supportDiscordApp(deps.database.connection());
           return {
             provider,
             connected: Boolean(app?.enabled),

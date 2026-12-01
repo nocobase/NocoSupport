@@ -609,9 +609,10 @@ export function companyRoutes(
               .where('revokedAt', 'is', null)
               .executeTakeFirst(),
             connection.query
-              .selectFrom('supportImGroups')
+              .selectFrom('messagingChats')
               .select('id')
-              .where('companyId', '=', companyId)
+              .where('subjectType', '=', 'company')
+              .where('subjectId', '=', companyId)
               .executeTakeFirst(),
           ]);
         if (contact || service || ticket || apiClient || feishuGroup)

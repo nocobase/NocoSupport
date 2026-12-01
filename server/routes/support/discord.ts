@@ -7,21 +7,23 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import { Hono, type MiddlewareHandler } from 'hono';
-import { z } from 'zod';
-
+import type {
+  ConnectionRecord,
+  ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
 import {
   DISCORD_UNREACHABLE,
   DiscordApiError,
   inviteUrl,
-} from '../../providers/support-discord/gateway.js';
-import {
-  DISCORD_APP_ID,
-  type SupportDiscordService,
-} from '../../providers/support-discord/service.js';
+  type DiscordBotIdentity,
+  type DiscordService,
+} from '@nocobase/app-plugin-discord/server';
+import type { DatabaseManager } from '@nocobase/db';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+import type { SupportDiscord } from '../../providers/support-discord.js';
 import { DISCORD_SETTINGS } from '../../support/resources.js';
-import { parseJson } from '../../support/ticket-rows.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -31,9 +33,8 @@ import {
 } from './shared.js';
 
 // Discord in settings: connecting the bot and saying which channel is which company. Its token goes in here and never
-// comes back out.
-
-type Row = Record<string, unknown>;
+// comes back out. The connection is support's row of `connections` (`@nocobase/app-plugin-discord`), so the same
+// connection shows on System settings › Integrations › Connections too; the service account stays support's.
 
 const tags = ['Discord channel'];
 
@@ -72,22 +73,28 @@ export interface DiscordRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   accounts: UserAdministrationService;
-  discord: () => SupportDiscordService;
+  discord: () => SupportDiscord;
+  plugin: () => DiscordService;
+  connections: () => ConnectionsService;
 }
 
 export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, discord } = deps;
-  const root = (): DatabaseConnection => database.connection();
+  const { authenticate, authorization, accounts, discord } = deps;
   const routes = new Hono<SupportEnv>();
 
-  const appView = (app: Row | undefined) => ({
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    botName: app?.botName ? str(app.botName) : null,
-    staffRoleIds: parseJson<string[]>(app?.staffRoleIds) ?? [],
-    inviteUrl: app ? inviteUrl(str(app.applicationId)) : null,
-    connection: discord().connectionStatus,
-  });
+  const appView = (record: ConnectionRecord | undefined) => {
+    const identity = record?.identity ?? {};
+    const roles = record?.settings.staffRoleIds;
+    const applicationId = str(identity.applicationId);
+    return {
+      configured: Boolean(record),
+      enabled: Boolean(record?.enabled),
+      botName: record ? str(identity.name) || record.name : null,
+      staffRoleIds: Array.isArray(roles) ? roles.map(str) : [],
+      inviteUrl: applicationId ? inviteUrl(applicationId) : null,
+      connection: discord().channel().connectionStatus,
+    };
+  };
 
   const refused = (error: unknown) => {
     if (!(error instanceof DiscordApiError)) return error;
@@ -120,7 +127,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
         'The token is never answered. Requires `support.discord` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await discord().app()) }),
+    async (c) => c.json({ data: appView(await discord().record()) }),
   );
 
   routes.put(
@@ -146,15 +153,17 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
     apiValidator('json', AppInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = discord();
-      if (!service.canSeal)
+      const support = discord();
+      const connections = deps.connections();
+      if (!connections.canSeal)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'DISCORD_SECRETS_NOT_CONFIGURED',
           domain: SUPPORT_DOMAIN,
           message: 'The application has no master keys to keep the token with.',
         });
-      const existing = await service.app();
+      const id = support.connectionId;
+      const existing = await support.record();
       if (!input.botToken && !existing)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
@@ -165,14 +174,13 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
             { field: 'botToken', description: 'Enter this token.' },
           ],
         });
-      const botToken = input.botToken ?? service.open(str(existing?.botToken));
-      let bot: Awaited<
-        ReturnType<ReturnType<typeof service.gatewayFor>['bot']>
-      >;
+      const botToken =
+        input.botToken ?? (await connections.open(id))?.secrets.botToken ?? '';
+      let bot: DiscordBotIdentity;
       try {
-        bot = await service
-          .gatewayFor(botToken, str(existing?.botName) || undefined)
-          .bot();
+        bot = await deps.plugin().inspect(botToken, {
+          name: existing ? str(existing.identity?.name) || existing.name : null,
+        });
       } catch (error) {
         throw refused(error);
       }
@@ -184,34 +192,29 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
           domain: SUPPORT_DOMAIN,
           message: 'Turn on the Message Content intent for this bot.',
         });
-      const now = new Date();
-      // Tickets need someone to have created them: the channel's own account, made once.
-      const serviceUserId = existing
-        ? str(existing.serviceUserId)
-        : (await accounts.createServiceAccount({ name: 'Discord' })).id;
+      // Tickets need someone to have created them: the channel's own account, made once per connection.
+      if (!(await support.serviceUserId()))
+        await support.setServiceUserId(
+          (await accounts.createServiceAccount({ name: 'Discord' })).id,
+        );
       const values = {
-        botToken: service.seal(botToken),
+        name: bot.name,
         enabled: input.enabled,
-        applicationId: bot.applicationId,
-        botUserId: bot.userId,
-        botName: bot.name,
-        staffRoleIds: input.staffRoleIds,
-        serviceUserId,
-        updatedAt: now,
+        settings: { staffRoleIds: input.staffRoleIds },
+        ...(input.botToken ? { secrets: { botToken: input.botToken } } : {}),
       };
-      if (existing)
-        await root()
-          .query.updateTable('supportDiscordApps')
-          .set(values)
-          .where('id', '=', DISCORD_APP_ID)
-          .execute();
+      // Saving opens the Gateway connection (the connection's `start`).
+      if (existing) await connections.update(id, values);
       else
-        await root()
-          .query.insertInto('supportDiscordApps')
-          .values({ id: DISCORD_APP_ID, createdAt: now, ...values })
-          .execute();
-      await service.connect();
-      return c.json({ data: appView(await service.app()) });
+        await connections.create({
+          id,
+          platform: 'discord',
+          ...values,
+          secrets: { botToken },
+        });
+      // The bot as it was just checked: who mentions it, and its invite link.
+      await connections.test(id);
+      return c.json({ data: appView(await support.record()) });
     },
   );
 
@@ -229,13 +232,11 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
-      await root().transaction(async (connection) => {
-        await connection.query
-          .deleteFrom('supportDiscordApps')
-          .where('id', '=', DISCORD_APP_ID)
-          .execute();
-      });
-      discord().disconnect();
+      const support = discord();
+      // Removing it closes the Gateway connection (the connection's `stop`); support keeps its id for the next one.
+      await deps.connections().remove(support.connectionId);
+      support.channel().disconnect();
+      await support.setServiceUserId(null);
       return c.json({ data: appView(undefined) });
     },
   );
@@ -248,7 +249,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
       groupChats: true,
       operation: 'SupportDiscord',
       settings: DISCORD_SETTINGS,
-      service: discord,
+      service: () => discord().channel(),
       tag: tags[0],
     }),
   );

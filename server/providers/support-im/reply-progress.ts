@@ -1,6 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { str } from './service.js';
+import { str } from './values.js';
 
 interface ReplyProgress {
   textDone: boolean;
@@ -35,7 +35,7 @@ export function replyProgress(
   );
   const save = async () => {
     await connection.query
-      .updateTable('supportImDeliveries')
+      .updateTable('messagingOutbound')
       .set({ payload: JSON.stringify({ ...payload, [key]: state }) })
       .where('id', '=', deliveryId)
       .execute();

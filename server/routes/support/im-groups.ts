@@ -23,12 +23,18 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import type { ImChannelService } from '../../providers/support-im/service.js';
+import type { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import {
+  IM_CHAT_SUBJECT,
+  setChatContact,
+} from '../../providers/support-im/ticket-handler.js';
+import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 import type { SupportWechatService } from '../../providers/support-wechat/service.js';
 import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
 import { toDate } from '../../support/ticket-rows.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { imThreadClosed } from '../../support/im-outbox.js';
+import { supportDiscordApp } from '../../support/discord-connection.js';
 import {
   requireAnySettings,
   requireSettings,
@@ -215,7 +221,7 @@ export interface ImGroupRouteDeps {
   operation: string;
   /** Its settings item, such as `support.feishu`. */
   settings: string;
-  service: () => ImChannelService;
+  service: () => MessagingChannel;
   tag: string;
   /** Whether its groups are group chats, managed on the group chats page under `support.imGroups` as well. */
   groupChats?: boolean;
@@ -227,7 +233,8 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<SupportEnv>();
   const tags = [deps.tag];
-  const provider = () => deps.service().provider;
+  const provider = () => deps.service().platform;
+  const connectionId = () => deps.service().connectionId;
   // The groups themselves are daily work: the channel's settings item or the group chats item admits it. A channel whose
   // "groups" are people (WhatsApp, WeChat) keeps them under its settings item alone, as their page does.
   const requireGroups = (action: 'read' | 'update') =>
@@ -240,35 +247,42 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
       : `Requires \`${settings}\` \`${action}\`.`;
 
   const groupView = async (row: Row) => {
+    const companyId =
+      row.subjectType === IM_CHAT_SUBJECT && row.subjectId
+        ? str(row.subjectId)
+        : null;
     const [company, contact, counts, tickets] = await Promise.all([
-      row.companyId
+      companyId
         ? root()
             .query.selectFrom('companies')
             .select(['id', 'name', 'logoFileId'])
-            .where('id', '=', str(row.companyId))
+            .where('id', '=', companyId)
             .executeTakeFirst()
         : undefined,
-      row.contactId
-        ? root()
-            .query.selectFrom('contacts')
-            .select(['id', 'name'])
-            .where('id', '=', str(row.contactId))
-            .executeTakeFirst()
-        : undefined,
+      // Its default contact, kept by support beside the chat.
       root()
-        .query.selectFrom('supportImMessages')
+        .query.selectFrom(`${IM_CHAT_CONTACTS} as d`)
+        .innerJoin('contacts', 'contacts.id', 'd.contactId')
+        .select(['contacts.id', 'contacts.name'])
+        .where('d.id', '=', str(row.id))
+        .executeTakeFirst(),
+      root()
+        .query.selectFrom('messagingInbound')
         .select('state')
-        .where('provider', '=', provider())
+        .where('platform', '=', provider())
+        .where('connectionId', '=', connectionId())
         .where('chatId', '=', str(row.chatId))
         .where('state', 'in', ['waiting', 'failed'])
         .execute(),
       // The tickets its threads opened, each once however many threads it has.
       root()
-        .query.selectFrom('supportImThreads')
-        .innerJoin('tickets', 'tickets.id', 'supportImThreads.ticketId')
+        .query.selectFrom('messagingThreads')
+        .innerJoin('tickets', 'tickets.id', 'messagingThreads.subjectId')
         .select(['tickets.id', 'tickets.status'])
-        .where('supportImThreads.provider', '=', provider())
-        .where('supportImThreads.chatId', '=', str(row.chatId))
+        .where('messagingThreads.subjectType', '=', 'ticket')
+        .where('messagingThreads.platform', '=', provider())
+        .where('messagingThreads.connectionId', '=', connectionId())
+        .where('messagingThreads.chatId', '=', str(row.chatId))
         .execute(),
     ]);
     const ticketStatus = new Map(
@@ -298,10 +312,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
 
   const readGroup = async (groupId: string): Promise<Row> => {
     const row = await root()
-      .query.selectFrom('supportImGroups')
+      .query.selectFrom('messagingChats')
       .selectAll()
       .where('id', '=', groupId)
-      .where('provider', '=', provider())
+      .where('platform', '=', provider())
+      .where('connectionId', '=', connectionId())
       .executeTakeFirst();
     if (!row) throw groupNotFound();
     return row;
@@ -324,9 +339,10 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     }),
     async (c) => {
       const rows = await root()
-        .query.selectFrom('supportImGroups')
+        .query.selectFrom('messagingChats')
         .selectAll()
-        .where('provider', '=', provider())
+        .where('platform', '=', provider())
+        .where('connectionId', '=', connectionId())
         .orderBy('createdAt', 'desc')
         .orderBy('id', 'asc')
         .limit(500)
@@ -459,16 +475,14 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
         (contact?.companyId !== input.companyId || !contact.employed)
       )
         throw bindRefused('contactId', 'Choose a contact of this company.');
-      await root()
-        .query.updateTable('supportImGroups')
-        .set({
-          companyId: input.companyId,
-          contactId: input.contactId ?? null,
-          updatedAt: new Date(),
-        })
-        .where('id', '=', groupId)
-        .execute();
-      await deps.service().requeueGroup(str(group.chatId));
+      await root().transaction(async (connection) => {
+        await deps.service().bindChat(connection, str(group.chatId), {
+          type: IM_CHAT_SUBJECT,
+          id: input.companyId,
+        });
+        await setChatContact(connection, groupId, input.contactId ?? null);
+      });
+      await deps.service().requeueChat(str(group.chatId));
       return c.json({ data: await groupView(await readGroup(groupId)) });
     },
   );
@@ -556,7 +570,7 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const { groupId } = c.req.valid('param');
       const group = await readGroup(groupId);
-      await deps.service().removeGroup(str(group.chatId));
+      await deps.service().removeChat(str(group.chatId));
       return c.body(null, 204);
     },
   );
@@ -580,12 +594,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     apiValidator('param', GroupParams),
     async (c) => {
       const { groupId } = c.req.valid('param');
-      await readGroup(groupId);
-      await root()
-        .query.updateTable('supportImGroups')
-        .set({ companyId: null, contactId: null, updatedAt: new Date() })
-        .where('id', '=', groupId)
-        .execute();
+      const group = await readGroup(groupId);
+      await root().transaction(async (connection) => {
+        await deps.service().bindChat(connection, str(group.chatId), null);
+        await setChatContact(connection, groupId, null);
+      });
       return c.body(null, 204);
     },
   );
@@ -610,7 +623,7 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const { groupId } = c.req.valid('param');
       const group = await readGroup(groupId);
-      await deps.service().requeueGroup(str(group.chatId));
+      await deps.service().requeueChat(str(group.chatId));
       return c.json({ data: await groupView(await readGroup(groupId)) });
     },
   );
@@ -618,11 +631,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   return routes;
 }
 
-// Where each channel keeps the name its bot or business account shows to customers; Teams and WeChat keep none.
+// Where each channel keeps the name its bot or business account shows to customers; Teams and WeChat keep none, and
+// Discord's is its connection's (`supportDiscordApp`).
 const BOT_NAMES = {
   feishu: { table: 'supportFeishuApps', column: 'botName' },
   slack: { table: 'supportSlackApps', column: 'botName' },
-  discord: { table: 'supportDiscordApps', column: 'botName' },
   whatsapp: { table: 'supportWhatsappApps', column: 'displayName' },
 } as const;
 
@@ -656,7 +669,7 @@ export interface ImTicketRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   /** The channels by their ticket source. */
-  services: () => Readonly<Record<string, ImChannelService>>;
+  services: () => Readonly<Record<string, MessagingChannel>>;
   whatsapp: () => SupportWhatsappService;
   wechat: () => SupportWechatService;
 }
@@ -701,32 +714,34 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const { ticketId } = c.req.valid('param');
       const thread = await root()
-        .query.selectFrom('supportImThreads')
-        .select(['provider', 'chatId'])
-        .where('ticketId', '=', ticketId)
+        .query.selectFrom('messagingThreads')
+        .select(['platform as provider', 'connectionId', 'chatId'])
+        .where('subjectType', '=', 'ticket')
+        .where('subjectId', '=', ticketId)
         .executeTakeFirst();
       // The group's name as the channel says it now, read now and then: a renamed group reads as renamed here even
       // where its events do not say so. Not reaching the channel leaves the name it had.
       if (thread)
         await deps
           .services()
-          [str(thread.provider)]?.refreshGroup(str(thread.chatId))
+          [str(thread.provider)]?.refreshChat(str(thread.chatId))
           .catch(() => undefined);
       const [group, deliveries] = await Promise.all([
         thread
           ? root()
-              .query.selectFrom('supportImGroups')
+              .query.selectFrom('messagingChats')
               .select('name')
-              .where('provider', '=', str(thread.provider))
+              .where('platform', '=', str(thread.provider))
+              .where('connectionId', '=', str(thread.connectionId))
               .where('chatId', '=', str(thread.chatId))
               .executeTakeFirst()
           : undefined,
         root()
-          .query.selectFrom('supportImDeliveries')
+          .query.selectFrom('messagingOutbound')
           .select([
             'id',
             'kind',
-            'entryId',
+            'resultId as entryId',
             'state',
             'attempts',
             'lastError',
@@ -734,7 +749,8 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             'sentAt',
             'content',
           ])
-          .where('ticketId', '=', ticketId)
+          .where('subjectType', '=', 'ticket')
+          .where('subjectId', '=', ticketId)
           // The ticket's replies and the confirmation its creation was sent.
           .where('kind', 'in', ['reply', 'ack'])
           .orderBy('createdAt', 'desc')
@@ -744,11 +760,17 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
       // Who wrote what in the group, for the messages that say more than their words: a colleague's reply, and files left
       // out.
       const said = await root()
-        .query.selectFrom('supportImMessages as m')
-        .leftJoin('ticketEntries as e', 'e.id', 'm.entryId')
-        .select(['m.entryId', 'm.senderName', 'm.refusedFiles', 'e.type'])
-        .where('m.ticketId', '=', ticketId)
-        .where('m.state', '=', 'processed')
+        .query.selectFrom('messagingInbound as m')
+        .leftJoin('ticketEntries as e', 'e.id', 'm.resultId')
+        .select([
+          'm.resultId as entryId',
+          'm.senderName',
+          'm.refusedFiles',
+          'e.type',
+        ])
+        .where('m.subjectType', '=', 'ticket')
+        .where('m.subjectId', '=', ticketId)
+        .where('m.state', '=', 'handled')
         .where((w) =>
           w.or([
             w('e.type', '=', 'reply'),
@@ -766,16 +788,21 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
             .select(named.column)
             .executeTakeFirst()
         : undefined;
-      const botName = botRow
-        ? (botRow as Record<string, unknown>)[named.column]
-        : null;
+      // Discord's bot is named by its connection.
+      const botName =
+        str(thread?.provider) === 'discord'
+          ? ((await supportDiscordApp(root()))?.botName ?? null)
+          : botRow
+            ? (botRow as Record<string, unknown>)[named.column]
+            : null;
       const windowHours = REPLY_WINDOW_HOURS[str(thread?.provider)] ?? null;
       const lastInbound =
         windowHours !== null
           ? await root()
-              .query.selectFrom('supportImMessages')
+              .query.selectFrom('messagingInbound')
               .select('createdAt')
-              .where('provider', '=', str(thread?.provider))
+              .where('platform', '=', str(thread?.provider))
+              .where('connectionId', '=', str(thread?.connectionId))
               .where('chatId', '=', str(thread?.chatId))
               .orderBy('createdAt', 'desc')
               .limit(1)
@@ -885,15 +912,19 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const { ticketId, deliveryId } = c.req.valid('param');
       const delivery = await root()
-        .query.selectFrom('supportImDeliveries')
-        .select('provider')
+        .query.selectFrom('messagingOutbound')
+        .select('platform')
         .where('id', '=', deliveryId)
-        .where('ticketId', '=', ticketId)
+        .where('subjectType', '=', 'ticket')
+        .where('subjectId', '=', ticketId)
         .executeTakeFirst();
       const service = delivery
-        ? deps.services()[str(delivery.provider)]
+        ? deps.services()[str(delivery.platform)]
         : undefined;
-      if (!service || !(await service.retryDelivery(ticketId, deliveryId)))
+      if (
+        !service ||
+        !(await service.retry(deliveryId, { type: 'ticket', id: ticketId }))
+      )
         throw new ApiError({
           status: 'ABORTED',
           reason: 'IM_DELIVERY_NOT_FAILED',

@@ -1,0 +1,98 @@
+import type { ConnectionsResource } from './en-US.js';
+
+const zhCN: ConnectionsResource = {
+  navigation: {
+    integrations: '集成',
+    connections: '连接',
+    connectionsDescription: '对接外部平台的每个连接的凭据、状态和运行记录',
+  },
+  page: {
+    title: '连接',
+    description: '对接外部平台的每个连接：是否可用、最近的错误和运行记录。',
+    add: '添加连接',
+    loading: '正在加载连接…',
+    loadFailed: '无法加载连接。',
+    empty: '还没有连接。',
+    platformMissing: '平台插件未注册',
+  },
+  actions: {
+    retry: '重试',
+    test: '测试',
+    runs: '运行记录',
+    edit: '编辑',
+    delete: '删除',
+    cancel: '取消',
+    save: '保存',
+    close: '关闭',
+  },
+  columns: {
+    name: '名称',
+    platform: '平台',
+    state: '状态',
+    lastError: '最近错误',
+    checkedAt: '检查时间',
+    actions: '操作',
+  },
+  state: {
+    disabled: '已停用',
+    ok: '正常',
+    error: '出错',
+    off: '未检查',
+    pausedUntil: '暂停至 {{time}}',
+  },
+  test: {
+    succeeded: '连接正常。',
+    failed: '连接测试失败。',
+    skipped: '另一次运行正在进行，请稍后再试。',
+  },
+  form: {
+    createTitle: '添加连接',
+    editTitle: '编辑连接',
+    platform: '平台',
+    choosePlatform: '选择平台',
+    platformRequired: '请选择平台。',
+    name: '名称',
+    nameRequired: '请输入名称。',
+    enabled: '启用',
+    noForm: '该平台的插件没有在此提供设置表单，只能修改名称和是否启用。',
+    saved: '连接已保存。',
+    saveFailed: '无法保存连接。',
+    forbidden: '你没有修改连接的权限。',
+    invalidSettings: '部分设置无效。',
+    secretsNotConfigured: '服务器未配置密钥（SECRETS_KEYS），无法保存凭据。',
+    secretUnavailable: '已保存的凭据无法用当前密钥解开，请重新填写。',
+  },
+  secret: {
+    set: '已设置',
+    notSet: '未设置',
+    cleared: '将被清除',
+    keepPlaceholder: '已保存，留空则保持不变。',
+    clear: '清除',
+    undoClear: '保留',
+  },
+  runs: {
+    title: '{{name}} 的运行记录',
+    description: '最近的测试、同步和拉取，保留 30 天。',
+    loadFailed: '无法加载运行记录。',
+    empty: '还没有运行过。',
+    kind: '类型',
+    state: '状态',
+    startedAt: '开始时间',
+    detail: '结果',
+    states: {
+      running: '运行中',
+      succeeded: '成功',
+      failed: '失败',
+      skipped: '已跳过',
+    },
+  },
+  delete: {
+    title: '删除 {{name}}？',
+    description:
+      '将删除该连接及其保存的凭据、运行记录和 Webhook 收件箱，且无法恢复。',
+    done: '连接已删除。',
+    failed: '无法删除连接。',
+  },
+};
+
+export default zhCN;

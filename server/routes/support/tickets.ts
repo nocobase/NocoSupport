@@ -413,20 +413,27 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         ? await (async () => {
             const connection = database.connection();
             const group = await connection.query
-              .selectFrom('supportImGroups')
-              .select(['provider', 'chatId', 'name'])
+              .selectFrom('messagingChats')
+              .select([
+                'platform as provider',
+                'connectionId',
+                'chatId',
+                'name',
+              ])
               .where('id', '=', query.imGroupId!)
               .executeTakeFirst();
             if (!group) return [];
             groupName = group.name ? str(group.name) : null;
             groupProvider = str(group.provider);
             const threads = await connection.query
-              .selectFrom('supportImThreads')
-              .select('ticketId')
-              .where('provider', '=', str(group.provider))
+              .selectFrom('messagingThreads')
+              .select('subjectId')
+              .where('subjectType', '=', 'ticket')
+              .where('platform', '=', str(group.provider))
+              .where('connectionId', '=', str(group.connectionId))
               .where('chatId', '=', str(group.chatId))
               .execute();
-            return [...new Set(threads.map((row) => str(row.ticketId)))];
+            return [...new Set(threads.map((row) => str(row.subjectId)))];
           })()
         : undefined;
       // The tickets whose mail goes through one support mailbox, each once.

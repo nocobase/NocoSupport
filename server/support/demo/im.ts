@@ -1,7 +1,7 @@
 // The demo dataset's chat groups: what a group channel stores when its bot is in a group, a customer opens a topic
 // there and the team answers, written on the story's clock. None of the groups is a real chat: each is tracked
-// (`supportImGroups` in `supportDemoRecords`), so the channel asks nothing about it and records what is owed to it as
-// sent (`ImChannelService.isDemoChat`).
+// (`messagingChats` in `supportDemoRecords`), so the channel asks nothing about it and records what is owed to it as
+// sent (the ticket handler's `offline`, `providers/support-im/ticket-handler.ts`).
 
 import { randomUUID } from 'node:crypto';
 
@@ -14,6 +14,8 @@ import type { AckLanguage } from '../acknowledgements.js';
 import { imReply, readImAutoReplies } from '../im-auto-replies.js';
 import { chatText } from '../im-outbox.js';
 import type { DemoContent, DemoImGroup } from './content/index.js';
+import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
+import { imConnectionId } from '../discord-connection.js';
 import { track } from './records.js';
 
 type Row = Record<string, unknown>;
@@ -120,21 +122,27 @@ export async function createDemoGroups(
       .find((contact) => contact?.primary);
     const id = randomUUID();
     await connection.query
-      .insertInto('supportImGroups')
+      .insertInto('messagingChats')
       .values({
         id,
-        provider: group.provider,
+        platform: group.provider,
+        connectionId: await imConnectionId(connection, group.provider),
         chatId,
         name: group.name,
         external: group.external,
-        companyId: company ? str(company.id) : null,
-        contactId: company && primary ? str(primary.id) : null,
+        subjectType: company ? 'company' : null,
+        subjectId: company ? str(company.id) : null,
         locale: content.language,
         createdAt: added,
         updatedAt: added,
       })
       .execute();
-    await track(connection, 'supportImGroups', [id]);
+    if (company && primary)
+      await connection.query
+        .insertInto(IM_CHAT_CONTACTS)
+        .values({ id, contactId: str(primary.id), updatedAt: added })
+        .execute();
+    await track(connection, 'messagingChats', [id]);
     const senders = new Map<string, string>();
     for (const key of group.members) {
       const contact = input.contacts.get(key);
@@ -190,10 +198,11 @@ async function keptUnbound(
   const messageId = messageIdFor(group);
   const mention = group.mention;
   await connection.query
-    .insertInto('supportImMessages')
+    .insertInto('messagingInbound')
     .values({
       id: randomUUID(),
-      provider: group.provider,
+      platform: group.provider,
+      connectionId: await imConnectionId(connection, group.provider),
       messageId:
         group.provider === 'discord'
           ? `${group.chatId}:${messageId}`
@@ -255,11 +264,13 @@ export async function openedInChat(
   const { group, ticketId, at } = input;
   const rootMessageId = messageIdFor(group);
   await connection.query
-    .insertInto('supportImThreads')
+    .insertInto('messagingThreads')
     .values({
       id: randomUUID(),
-      provider: group.provider,
-      ticketId,
+      platform: group.provider,
+      connectionId: await imConnectionId(connection, group.provider),
+      subjectType: 'ticket',
+      subjectId: ticketId,
       chatId: group.chatId,
       rootMessageId,
       createdAt: at,
@@ -407,10 +418,11 @@ async function processedMessage(
   },
 ): Promise<void> {
   await connection.query
-    .insertInto('supportImMessages')
+    .insertInto('messagingInbound')
     .values({
       id: randomUUID(),
-      provider: group.provider,
+      platform: group.provider,
+      connectionId: await imConnectionId(connection, group.provider),
       messageId:
         group.provider === 'discord'
           ? `${message.entryId ? message.rootMessageId : group.chatId}:${message.messageId}`
@@ -447,10 +459,11 @@ async function processedMessage(
         group.provider === 'feishu' && message.mention
           ? [message.mention]
           : null,
-      state: 'processed',
+      state: 'handled',
       attempts: 0,
-      ticketId: message.ticketId,
-      entryId: message.entryId,
+      subjectType: 'ticket',
+      subjectId: message.ticketId,
+      resultId: message.entryId,
       createdAt: message.at,
     })
     .execute();
@@ -472,13 +485,17 @@ async function sentDelivery(
   },
 ): Promise<void> {
   const failed = Boolean(delivery.failed);
+  const id = randomUUID();
   await connection.query
-    .insertInto('supportImDeliveries')
+    .insertInto('messagingOutbound')
     .values({
-      id: randomUUID(),
-      provider: group.provider,
-      ticketId: delivery.ticketId ?? null,
-      entryId: delivery.entryId ?? null,
+      id,
+      platform: group.provider,
+      connectionId: await imConnectionId(connection, group.provider),
+      key: id,
+      subjectType: delivery.ticketId ? 'ticket' : null,
+      subjectId: delivery.ticketId ?? null,
+      resultId: delivery.entryId ?? null,
       kind: delivery.kind,
       chatId: group.chatId,
       targetMessageId: delivery.targetMessageId,

@@ -1,11 +1,13 @@
 // What a support reply owes a customer's group, written in the transaction of the reply; the channel's service sends it.
 // Kept apart from the services so writing a reply needs no connection to anything.
 
-import { randomUUID } from 'node:crypto';
-
+import type { MessagingService } from '@nocobase/app-plugin-messaging/server';
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { imConnectionId } from './discord-connection.js';
+
 import { imReply, scriptLanguage, ticketLanguage } from './im-auto-replies.js';
+import { ticketLabel } from './inbox.js';
 import { repliedVia } from './tickets.js';
 
 /**
@@ -68,6 +70,14 @@ export function imCopy(
   );
 }
 
+/** The messaging service queues what is owed; set as the application boots (`providers/support-messaging.ts`). */
+let messaging: MessagingService | null = null;
+
+export function queueImDeliveriesWith(service: MessagingService): void {
+  messaging = service;
+}
+
+/** Queues a message into a chat, in the caller's transaction, through the messaging engine. */
 export async function queueImDelivery(
   connection: DatabaseConnection,
   delivery: {
@@ -82,25 +92,35 @@ export async function queueImDelivery(
     readonly payload?: unknown;
   },
 ): Promise<void> {
-  const now = new Date();
-  await connection.query
-    .insertInto('supportImDeliveries')
-    .values({
-      id: randomUUID(),
-      provider: delivery.provider,
-      ticketId: delivery.ticketId ?? null,
-      entryId: delivery.entryId ?? null,
-      kind: delivery.kind,
-      chatId: delivery.chatId,
-      targetMessageId: delivery.targetMessageId,
-      content: delivery.content,
-      payload: delivery.payload ?? null,
-      state: 'pending',
-      attempts: 0,
-      nextAttemptAt: now,
-      createdAt: now,
-    })
-    .execute();
+  if (!messaging) throw new Error('Messaging is not ready.');
+  let payload = delivery.payload ?? null;
+  // A Discord thread is opened by the first message sent into it, and is called by the ticket's number and title, which
+  // is all a customer needs to tell threads apart.
+  if (delivery.provider === 'discord' && delivery.ticketId) {
+    const ticket = await connection.query
+      .selectFrom('tickets')
+      .select(['number', 'title'])
+      .where('id', '=', delivery.ticketId)
+      .executeTakeFirst();
+    if (ticket)
+      payload = {
+        ...(typeof payload === 'object' && payload !== null ? payload : {}),
+        threadName: `${ticketLabel(ticket.number)} ${typeof ticket.title === 'string' ? ticket.title : ''}`,
+      };
+  }
+  await messaging.send(connection, {
+    platform: delivery.provider,
+    connectionId: await imConnectionId(connection, delivery.provider),
+    kind: delivery.kind,
+    chatId: delivery.chatId,
+    targetMessageId: delivery.targetMessageId,
+    text: delivery.content,
+    subject: delivery.ticketId
+      ? { type: 'ticket', id: delivery.ticketId }
+      : null,
+    resultId: delivery.entryId ?? null,
+    payload,
+  });
 }
 
 /** Why a reply did not go: its thread was closed in the chat, as a Feishu topic can be, so no retry helps. */
@@ -115,9 +135,10 @@ export async function imThreadClosed(
   ticketId: string,
 ): Promise<boolean> {
   const reply = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['state', 'lastError', 'createdAt'])
-    .where('ticketId', '=', ticketId)
+    .where('subjectType', '=', 'ticket')
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .orderBy('createdAt', 'desc')
     .limit(1)
@@ -125,9 +146,10 @@ export async function imThreadClosed(
   if (reply?.state !== 'failed' || reply.lastError !== IM_TOPIC_CLOSED)
     return false;
   const since = await connection.query
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .select('id')
-    .where('ticketId', '=', ticketId)
+    .where('subjectType', '=', 'ticket')
+    .where('subjectId', '=', ticketId)
     .where('createdAt', '>', reply.createdAt as Date)
     .limit(1)
     .executeTakeFirst();
@@ -170,9 +192,10 @@ export async function queueImReply(
 ): Promise<void> {
   const threadOf = (ticketId: string) =>
     connection.query
-      .selectFrom('supportImThreads')
-      .select(['provider', 'chatId', 'rootMessageId'])
-      .where('ticketId', '=', ticketId)
+      .selectFrom('messagingThreads')
+      .select(['platform as provider', 'chatId', 'rootMessageId'])
+      .where('subjectType', '=', 'ticket')
+      .where('subjectId', '=', ticketId)
       .orderBy('createdAt', 'asc')
       .limit(1)
       .executeTakeFirst();

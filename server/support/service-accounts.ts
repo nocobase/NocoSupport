@@ -6,7 +6,8 @@ export const SERVICE_ACCOUNT_TABLES = [
   'supportMailboxes',
   'supportFeishuApps',
   'supportSlackApps',
-  'supportDiscordApps',
+  // Support's Discord connection; its bot lives in `connections`.
+  'supportDiscordConnections',
   'supportTeamsApps',
   'supportWechatApps',
   'supportWhatsappApps',

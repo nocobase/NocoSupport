@@ -3,16 +3,16 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { supportDiscordApp } from './discord-connection.js';
 import { portalEnabled } from './settings.js';
 
 type Row = Record<string, unknown>;
 
-/** Each chat channel's app, one per channel: turned off, or never saved, it sends nothing. */
+/** Each chat channel's app, one per channel: turned off, or never saved, it sends nothing. Discord's is a connection. */
 const CHANNEL_APPS: Readonly<Record<string, string>> = {
   feishu: 'supportFeishuApps',
   slack: 'supportSlackApps',
   whatsapp: 'supportWhatsappApps',
-  discord: 'supportDiscordApps',
   teams: 'supportTeamsApps',
   wechat: 'supportWechatApps',
 };
@@ -42,7 +42,9 @@ export async function replyChannelOff(
   const ticketId = String(row.id);
   let off: boolean;
   const table = CHANNEL_APPS[source];
-  if (table) {
+  if (source === 'discord') {
+    off = !(await supportDiscordApp(connection))?.enabled;
+  } else if (table) {
     const app = await connection.query
       .selectFrom(table)
       .select('enabled')

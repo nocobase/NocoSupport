@@ -52,6 +52,8 @@ import { supportLinearToken } from '../../providers/support-linear.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
 import { supportDiscordToken } from '../../providers/support-discord.js';
+import { connectionsToken } from '@nocobase/app-plugin-connections/server';
+import { discordToken } from '@nocobase/app-plugin-discord/server';
 import { supportTeamsToken } from '../../providers/support-teams.js';
 import { supportWechatToken } from '../../providers/support-wechat.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
@@ -104,7 +106,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         channels: () => [
           app.container.resolve(supportFeishuToken),
           app.container.resolve(supportSlackToken),
-          app.container.resolve(supportDiscordToken),
+          app.container.resolve(supportDiscordToken).channel(),
           app.container.resolve(supportTeamsToken),
         ],
         audit: (message, details) => logger.info(details, message),
@@ -244,6 +246,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         accounts,
         discord: () => app.container.resolve(supportDiscordToken),
+        plugin: () => app.container.resolve(discordToken),
+        connections: () => app.container.resolve(connectionsToken),
       }),
     );
     router.route(
@@ -267,7 +271,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
           feishu: app.container.resolve(supportFeishuToken),
           slack: app.container.resolve(supportSlackToken),
           whatsapp: app.container.resolve(supportWhatsappToken),
-          discord: app.container.resolve(supportDiscordToken),
+          discord: app.container.resolve(supportDiscordToken).channel(),
           teams: app.container.resolve(supportTeamsToken),
           wechat: app.container.resolve(supportWechatToken),
         }),

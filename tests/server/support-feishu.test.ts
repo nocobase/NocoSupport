@@ -366,8 +366,8 @@ async function world(testApp: TestApp, app: { container: any }) {
 
 const ticketOfMessage = async (connection: any, messageId: string) => {
   const row = await connection.query
-    .selectFrom('supportImMessages')
-    .select(['ticketId', 'state', 'reason'])
+    .selectFrom('messagingInbound')
+    .select(['subjectId as ticketId', 'state', 'reason'])
     .where('messageId', '=', messageId)
     .executeTakeFirstOrThrow();
   return row as { ticketId: string; state: string; reason: string | null };
@@ -478,7 +478,7 @@ test('what is not about a ticket is not stored, and a message from before the bi
   const w = await world(testApp, app);
   const stored = () =>
     connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('messageId')
       .where('chatId', '=', w.chatId)
       .execute();
@@ -520,7 +520,7 @@ test('what is not about a ticket is not stored, and a message from before the bi
 
   await w.bind();
   const done = await ticketOfMessage(connection, first);
-  expect(done.state).toBe('processed');
+  expect(done.state).toBe('handled');
   expect(done.ticketId).toBeTruthy();
   const ticket = await send(w.lead, 'GET', `/tickets/${done.ticketId}`);
   expect(ticket.body.data).toMatchObject({
@@ -852,7 +852,7 @@ test('a thread continues its ticket both ways, and a finished ticket reopens whe
   const quiet = sent.length;
   const late = await w.say('一年后', { rootId: root });
   expect(await ticketOfMessage(connection, late)).toMatchObject({
-    state: 'processed',
+    state: 'handled',
     ticketId,
   });
   state = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
@@ -1076,9 +1076,9 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
   await w.service.drain();
   const row = () =>
     connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .selectAll()
-      .where('ticketId', '=', ticketId)
+      .where('subjectId', '=', ticketId)
       .where('kind', '=', 'reply')
       .executeTakeFirstOrThrow();
   let delivery = await row();
@@ -1089,7 +1089,7 @@ test('a reply that cannot be sent is retried, then tells the owner and can be se
   });
   for (let attempt = 2; attempt <= 5; attempt += 1) {
     await connection.query
-      .updateTable('supportImDeliveries')
+      .updateTable('messagingOutbound')
       .set({ nextAttemptAt: new Date(Date.now() - 1000) })
       .where('id', '=', delivery.id as string)
       .execute();
@@ -1198,7 +1198,7 @@ test('a group without threads is answered plainly, rich text and files read sens
   // Only a mention says nothing: no ticket from it.
   const empty = await w.say('', { mention: true });
   expect(await ticketOfMessage(connection, empty)).toMatchObject({
-    state: 'processed',
+    state: 'ignored',
     reason: 'EMPTY',
     ticketId: null,
   });
@@ -1233,8 +1233,8 @@ test('a group without threads is answered plainly, rich text and files read sens
 
   // A company with a bound group cannot go; unbound, new messages wait again and the old tickets stand.
   await connection.query
-    .updateTable('supportImGroups')
-    .set({ companyId: otherCompany.id as string })
+    .updateTable('messagingChats')
+    .set({ subjectType: 'company', subjectId: otherCompany.id as string })
     .where('id', '=', group.id as string)
     .execute();
   const inUse = await send(w.lead, 'DELETE', `/companies/${otherCompany.id}`);
@@ -1302,8 +1302,8 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   const entryOf = async (messageId: string) =>
     (
       (await connection.query
-        .selectFrom('supportImMessages')
-        .select(['entryId', 'state'])
+        .selectFrom('messagingInbound')
+        .select(['resultId as entryId', 'state'])
         .where('messageId', '=', messageId)
         .executeTakeFirstOrThrow()) as { entryId: string; state: string }
     ).entryId;
@@ -1475,9 +1475,9 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   ]);
   expect(refused[1].body.content).toContain('1 个附件未随消息发送');
   const delivery = (await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['state', 'content'])
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .orderBy('createdAt', 'desc')
     .limit(1)
@@ -1496,8 +1496,8 @@ test('in a bound topic group a customer’s new topic opens a ticket without a m
     Promise.all(
       ids.map(async (id) =>
         connection.query
-          .selectFrom('supportImMessages')
-          .select('ticketId')
+          .selectFrom('messagingInbound')
+          .select('subjectId as ticketId')
           .where('messageId', '=', id)
           .executeTakeFirst(),
       ),
@@ -1536,8 +1536,8 @@ test('a group the bot is added to appears at once, and as a topic group needs no
 }) => {
   const w = await world(testApp, app);
   chats.set(w.chatId, { name: '新话题群', external: true, topic: true });
-  await w.service.addGroup(w.chatId);
-  await w.service.addGroup(w.chatId);
+  await w.service.addChat(w.chatId);
+  await w.service.addChat(w.chatId);
   const groups = (await send(w.lead, 'GET', '/supportFeishu/groups')).body
     .data as Body[];
   expect(groups.filter(({ chatId }) => chatId === w.chatId)).toEqual([
@@ -1549,8 +1549,8 @@ test('a group the bot is added to appears at once, and as a topic group needs no
   expect(await w.groupOf()).toMatchObject({ company: null, waiting: 1 });
   await w.bind();
   const row = await connection.query
-    .selectFrom('supportImMessages')
-    .select('ticketId')
+    .selectFrom('messagingInbound')
+    .select('subjectId as ticketId')
     .where('messageId', '=', topic)
     .executeTakeFirst();
   expect(row?.ticketId).toBeTruthy();
@@ -1626,12 +1626,15 @@ test('a group that is gone is removed by hand or when Feishu says it was disband
 
   // A reply that has not gone yet is dropped with the group.
   await connection.query
-    .insertInto('supportImDeliveries')
+    .insertInto('messagingOutbound')
     .values({
       id: randomUUID(),
-      provider: 'feishu',
-      ticketId,
-      entryId: null,
+      key: randomUUID(),
+      platform: 'feishu',
+      connectionId: 'default',
+      subjectType: 'ticket',
+      subjectId: ticketId,
+      resultId: null,
       kind: 'reply',
       chatId: w.chatId,
       targetMessageId: root,
@@ -1644,7 +1647,7 @@ test('a group that is gone is removed by hand or when Feishu says it was disband
   expect((await send(w.lead, 'DELETE', path)).status).toBe(204);
   expect(await w.groupOf()).toBeUndefined();
   const left = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select('state')
     .where('chatId', '=', w.chatId)
     .execute();
@@ -1707,7 +1710,7 @@ test('handled messages go after a month; what still needs a person stays', async
   await w.service.prune(new Date(Date.now() + 40 * 86_400_000));
   expect(
     await connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('messageId', '=', waiting)
       .execute(),
@@ -1793,11 +1796,14 @@ test('removing the bot forgets its group, keeps tickets, and cancels queued repl
   chats.set(other, { name: 'Other group', external: true });
   await w.say('hello', { mention: true, chat: other });
   await connection.query
-    .insertInto('supportImDeliveries')
+    .insertInto('messagingOutbound')
     .values({
       id: randomUUID(),
-      provider: 'feishu',
-      ticketId,
+      key: randomUUID(),
+      platform: 'feishu',
+      connectionId: 'default',
+      subjectType: 'ticket',
+      subjectId: ticketId,
       kind: 'reply',
       chatId: w.chatId,
       targetMessageId: root,
@@ -1823,7 +1829,7 @@ test('removing the bot forgets its group, keeps tickets, and cancels queued repl
   expect(sent.length).toBe(before);
   expect(
     await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('id')
       .where('chatId', '=', w.chatId)
       .where('state', '!=', 'sent')

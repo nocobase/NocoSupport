@@ -1159,9 +1159,10 @@ async function channelPlaces(
   if (!ids.length) return new Map();
   const [chats, mails] = await Promise.all([
     connection.query
-      .selectFrom('supportImThreads')
-      .select(['ticketId', 'provider', 'chatId'])
-      .where('ticketId', 'in', [...ids])
+      .selectFrom('messagingThreads')
+      .select(['subjectId as ticketId', 'platform as provider', 'chatId'])
+      .where('subjectType', '=', 'ticket')
+      .where('subjectId', 'in', [...ids])
       .execute(),
     connection.query
       .selectFrom('supportMailThreads')
@@ -1180,8 +1181,8 @@ async function channelPlaces(
   const chatIds = [...new Set(chats.map((row) => str(row.chatId)))];
   const groups = chatIds.length
     ? await connection.query
-        .selectFrom('supportImGroups')
-        .select(['provider', 'chatId', 'name'])
+        .selectFrom('messagingChats')
+        .select(['platform as provider', 'chatId', 'name'])
         .where('chatId', 'in', chatIds)
         .execute()
     : [];
@@ -1494,7 +1495,7 @@ export interface EntryView {
   channel: string | null;
 }
 
-/** The chat channels whose messages are matched to entries in `supportImMessages`. */
+/** The chat channels whose messages are matched to entries in `messagingInbound`. */
 const ENTRY_CHAT_PROVIDERS: ReadonlySet<string> = new Set([
   'feishu',
   'slack',
@@ -1525,9 +1526,10 @@ async function customerMessageChannels(
       .where('entryId', 'in', entryIds)
       .execute(),
     connection.query
-      .selectFrom('supportImMessages')
-      .select(['entryId', 'provider'])
-      .where('entryId', 'in', entryIds)
+      .selectFrom('messagingInbound')
+      .select(['resultId as entryId', 'platform as provider'])
+      .where('subjectType', '=', 'ticket')
+      .where('resultId', 'in', entryIds)
       .execute(),
     connection.query
       .selectFrom('tickets')

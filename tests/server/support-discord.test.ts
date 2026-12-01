@@ -11,16 +11,15 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { WebSocketServer } from 'ws';
 
+import { connectionsToken } from '@nocobase/app-plugin-connections/server';
+import type { DiscordMessageEvent } from '@nocobase/app-plugin-discord/server';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
+
 import { supportDiscordToken } from '../../server/providers/support-discord.js';
-import {
-  DiscordGateway,
-  type DiscordMessageEvent,
-  type DiscordLifecycleEvent,
-} from '../../server/providers/support-discord/gateway.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
-// Discord is played by a local server, so the official libraries' real requests are what is tested, the Gateway
-// connection included.
+// Discord is played by a local server, so the official libraries' real requests are what is tested. The plugin
+// `@nocobase/app-plugin-discord` tests the Gateway connection itself; this file tests support's tickets over it.
 const BOT = '100000000000000001';
 const APPLICATION = '100000000000000002';
 const CUSTOMER = '100000000000000003';
@@ -271,7 +270,7 @@ const test = createAppTest({
     },
     supportFeishu: { longConnection: false },
     supportSlack: { socketMode: false },
-    supportDiscord: { gateway: false, apiUrl: api },
+    discord: { gateway: false, apiUrl: api },
   },
 });
 
@@ -349,7 +348,7 @@ async function world(testApp: TestApp, app: { container: any }) {
     enabled: true,
   });
   expect(saved.status).toBe(200);
-  const service = app.container.resolve(supportDiscordToken);
+  const service = app.container.resolve(supportDiscordToken).channel();
   const channel = nextId();
   channels.set(channel, {
     name: `support-${n}`,
@@ -399,8 +398,14 @@ async function world(testApp: TestApp, app: { container: any }) {
   };
   const row = async (connection: any, where: string, id: string) =>
     (await connection.query
-      .selectFrom('supportImMessages')
-      .select(['provider', 'ticketId', 'state', 'reason', 'chatId'])
+      .selectFrom('messagingInbound')
+      .select([
+        'platform as provider',
+        'subjectId as ticketId',
+        'state',
+        'reason',
+        'chatId',
+      ])
       .where('messageId', '=', `${where}:${id}`)
       .executeTakeFirstOrThrow()) as Body;
   return {
@@ -448,11 +453,38 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
   expect(invite.searchParams.get('client_id')).toBe(APPLICATION);
   expect(invite.searchParams.get('scope')).toBe('bot');
   expect(JSON.stringify(view.body)).not.toContain(GOOD_TOKEN);
+  // The connection is support's row of `connections`, sealed there, and the same one the Connections page shows.
+  const support = app.container.resolve(supportDiscordToken);
   const stored = await connection.query
-    .selectFrom('supportDiscordApps')
-    .select('botToken')
+    .selectFrom('connections')
+    .select(['id', 'platform', 'secrets'])
     .executeTakeFirstOrThrow();
-  expect(String(stored.botToken)).not.toContain(GOOD_TOKEN);
+  expect(stored).toMatchObject({
+    id: support.connectionId,
+    platform: 'discord',
+  });
+  expect(String(stored.secrets)).not.toContain(GOOD_TOKEN);
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const listed = await send(admin, 'GET', '/connections');
+  expect(listed.status).toBe(200);
+  expect(listed.body.data).toEqual([
+    expect.objectContaining({
+      id: support.connectionId,
+      platform: 'discord',
+      enabled: true,
+      settings: { staffRoleIds: [STAFF_ROLE] },
+      secretsSet: ['botToken'],
+    }),
+  ]);
+  expect(JSON.stringify(listed.body)).not.toContain(GOOD_TOKEN);
+  const tested = await send(
+    admin,
+    'POST',
+    `/connections/${support.connectionId}/test`,
+  );
+  expect(tested.status).toBe(200);
+  expect(tested.body.data).toMatchObject({ state: 'succeeded' });
+  expect(await support.serviceUserId()).toEqual(expect.any(String));
 
   const bad = await send(w.lead, 'PUT', '/supportDiscord', {
     botToken: 'discord-bad',
@@ -499,6 +531,11 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
   ).toMatchObject({
     configured: false,
   });
+  // Support keeps its id for the next connection; the bot and its service account go.
+  expect(
+    await connection.query.selectFrom('connections').select('id').execute(),
+  ).toEqual([]);
+  expect(await support.serviceUserId()).toBeNull();
 });
 
 test('a mention waits for a binding, then opens a ticket and a thread on that message; chatter is not stored', async ({
@@ -509,7 +546,7 @@ test('a mention waits for a binding, then opens a ticket and a thread on that me
   const w = await world(testApp, app);
   const stored = async () =>
     connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('chatId', '=', w.channel)
       .execute();
@@ -562,7 +599,7 @@ test('a mention waits for a binding, then opens a ticket and a thread on that me
 
   await w.bind();
   const { ticketId, state } = await w.row(connection, w.channel, first);
-  expect(state).toBe('processed');
+  expect(state).toBe('handled');
   const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
   expect(ticket).toMatchObject({
     title: 'the printer is down',
@@ -610,7 +647,7 @@ test('a mention inside an existing thread makes that thread the ticket’s, unde
   });
   expect(await w.row(connection, thread, id)).toMatchObject({
     chatId: w.channel,
-    state: 'processed',
+    state: 'handled',
   });
   expect(started.length).toBe(threadsBefore);
   expect(posted.at(-1)?.channel).toBe(thread);
@@ -712,9 +749,9 @@ test('a long reply goes out in pieces Discord takes, and a failure is retried or
 
   const delivery = async () =>
     (await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select(['id', 'state', 'attempts', 'lastError'])
-      .where('ticketId', '=', ticketId)
+      .where('subjectId', '=', ticketId)
       .where('kind', '=', 'reply')
       .orderBy('createdAt', 'desc')
       .executeTakeFirstOrThrow()) as Body;
@@ -735,9 +772,9 @@ test('a long reply goes out in pieces Discord takes, and a failure is retried or
   // No permission will not mend itself: failed now, and it can be sent again from the ticket.
   postError = { status: 403, code: 50013 };
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date() })
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('state', '=', 'pending')
     .execute();
   await w.service.drain();
@@ -752,46 +789,6 @@ test('a long reply goes out in pieces Discord takes, and a failure is retried or
   expect(retried.status).toBe(204);
   await w.service.drain();
   expect((await delivery()).state).toBe('sent');
-});
-
-test('the Gateway connection comes up, hands over messages and lifecycle events, and says when Discord refuses the intents', async () => {
-  const events: DiscordMessageEvent[] = [];
-  const lifecycle: DiscordLifecycleEvent[] = [];
-  const ready = Promise.withResolvers<void>();
-  const close = new DiscordGateway(GOOD_TOKEN, api).connect({
-    onLifecycle: (event) => {
-      lifecycle.push(event);
-      return Promise.resolve();
-    },
-    onEvent: (event) => {
-      events.push(event);
-      return Promise.resolve();
-    },
-    onReady: () => ready.resolve(),
-    onError: (error) => ready.reject(error),
-  });
-  await ready.promise;
-  await expect.poll(() => events.length).toBe(1);
-  expect(events[0].content).toBe('delivered');
-  await expect.poll(() => lifecycle.length).toBe(5);
-  expect(lifecycle.map(({ type }) => type)).toEqual([
-    'CHANNEL_UPDATE',
-    'CHANNEL_DELETE',
-    'GUILD_UPDATE',
-    'GUILD_DELETE',
-    'GUILD_CREATE',
-  ]);
-  close();
-
-  const refused = Promise.withResolvers<Error>();
-  const closeRefused = new DiscordGateway(DISALLOWED_TOKEN, api).connect({
-    onLifecycle: () => Promise.resolve(),
-    onEvent: () => Promise.resolve(),
-    onReady: () => undefined,
-    onError: (error) => refused.resolve(error),
-  });
-  expect((await refused.promise).message).toContain('disallowed intents');
-  closeRefused();
 });
 
 test('channel and server lifecycle changes keep tickets and stop replies to removed channels', async ({
@@ -886,8 +883,8 @@ test('Discord stores incoming files and sends replies with attachments, counting
     ],
   });
   const message = await connection.query
-    .selectFrom('supportImMessages')
-    .select(['entryId', 'refusedFiles'])
+    .selectFrom('messagingInbound')
+    .select(['resultId as entryId', 'refusedFiles'])
     .where('messageId', '=', `${root}:${incoming}`)
     .executeTakeFirstOrThrow();
   expect(
@@ -947,4 +944,43 @@ test('Discord stores incoming files and sends replies with attachments, counting
   await w.service.drain();
   expect(posted.at(-1)?.rawFiles).toBeUndefined();
   expect(posted.at(-1)?.content).toContain('1');
+});
+
+test('a token kept from before connections is resealed into the connection at start, once', async ({
+  app,
+  connection,
+}) => {
+  const support = app.container.resolve(supportDiscordToken);
+  const connections = app.container.resolve(connectionsToken);
+  const id = support.connectionId;
+  await connections.remove(id);
+  // As `202612010300_move_support_discord_to_connections` leaves it: no secrets, the old sealed token beside it.
+  await connections.create({
+    id,
+    platform: 'discord',
+    name: 'Support',
+    enabled: false,
+    settings: { staffRoleIds: [] },
+  });
+  await connection.query
+    .updateTable('supportDiscordConnections')
+    .set({
+      legacyBotToken: app.container
+        .resolve(secretsServiceToken)
+        .seal(GOOD_TOKEN, { purpose: 'support.discord', aad: ['default'] }),
+    })
+    .where('id', '=', id)
+    .execute();
+  await support.reconcile();
+  expect((await connections.open(id))?.secrets).toEqual({
+    botToken: GOOD_TOKEN,
+  });
+  const row = await connection.query
+    .selectFrom('supportDiscordConnections')
+    .select(['id', 'legacyBotToken'])
+    .execute();
+  expect(row).toEqual([{ id, legacyBotToken: null }]);
+  await support.reconcile();
+  expect(support.connectionId).toBe(id);
+  await connections.remove(id);
 });

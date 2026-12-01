@@ -106,17 +106,15 @@ export default class DemoProvider extends ServiceProvider<Application> {
         },
         discordAccount: async () => {
           const discord = container.resolve(supportDiscordToken);
-          if (!discord.canSeal || (await discord.app())) return null;
+          if (!discord.canSeal || (await discord.record())) return null;
           return (
             await container
               .resolve(userAdministrationServiceToken)
               .createServiceAccount({ name: 'Discord' })
           ).id;
         },
-        discordConnection: (connection, input) =>
-          container
-            .resolve(supportDiscordToken)
-            .createDemoConnection(connection, input),
+        discordConnection: (_connection, input) =>
+          container.resolve(supportDiscordToken).createDemoConnection(input),
         slackAccount: async () => {
           const slack = container.resolve(supportSlackToken);
           if (!slack.canSeal || (await slack.app())) return null;
@@ -133,13 +131,12 @@ export default class DemoProvider extends ServiceProvider<Application> {
         // Only the demo's own connection is opened or closed: a real one is left as it is.
         reconnect: async () => {
           const discord = container.resolve(supportDiscordToken);
-          const discordApp = await discord.app();
           if (
-            discordApp
-              ? discord.isDemoApp(discordApp)
-              : discord.connectionStatus.state !== 'off'
+            (await discord.record())
+              ? await discord.isDemo()
+              : discord.channel().connectionStatus.state !== 'off'
           )
-            await discord.connect();
+            await discord.channel().connect();
           const slack = container.resolve(supportSlackToken);
           const slackApp = await slack.app();
           if (

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
-import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
+import type { MessagingChatDetails } from '@nocobase/app-plugin-messaging/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
@@ -11,12 +11,7 @@ import { replyProgress } from '../support-im/reply-progress.js';
 import { imCopy } from '../../support/im-outbox.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { PersonChannelService } from '../support-im/person-channel.js';
-import {
-  str,
-  type ImGroupDetails,
-  type ImLogger,
-  type Row,
-} from '../support-im/service.js';
+import { str, type ImLogger, type Row } from '../support-im/values.js';
 import {
   ChannelError,
   cloudApiChannel,
@@ -76,18 +71,18 @@ interface StoredContent {
 }
 
 export class SupportWhatsappService extends PersonChannelService {
-  readonly provider = 'whatsapp';
+  readonly platform = 'whatsapp';
+  readonly connectionId = WHATSAPP_APP_ID;
   private channel: { key: string; value: WhatsAppChannel } | null = null;
 
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     lifecycle: () => LifecycleRuntime,
-    files: ServerFileRepositoryManager,
     private readonly options: WhatsappOptions,
     logger: ImLogger,
   ) {
-    super(database, lifecycle, files, logger);
+    super(database, lifecycle, logger);
   }
 
   get canSeal(): boolean {
@@ -229,11 +224,11 @@ export class SupportWhatsappService extends PersonChannelService {
   }
 
   /** A number with exactly one contact is that contact; none or several wait for a person to say. */
-  protected override async groupDetails(
+  protected async chatDetails(
     _app: Row,
     chatId: string,
     message: Row,
-  ): Promise<ImGroupDetails> {
+  ): Promise<MessagingChatDetails> {
     const { profileName } = this.contentOf(message);
     const waId = phoneDigits(chatId.startsWith('user:') ? '' : chatId);
     const name =
@@ -252,13 +247,14 @@ export class SupportWhatsappService extends PersonChannelService {
       ? {
           name,
           external: false,
-          companyId: str(matches[0].companyId),
-          contactId: str(matches[0].id),
+          // Bound to the contact's company, and the contact made the conversation's (`chatRegistered`).
+          subject: { type: 'company', id: str(matches[0].companyId) },
+          data: { contactId: str(matches[0].id) },
         }
       : { name, external: false };
   }
 
-  protected wordsOf(_app: Row, message: Row, locale: unknown): Promise<string> {
+  protected read(_app: Row, message: Row, locale: unknown): Promise<string> {
     const { type, text, caption, media } = this.contentOf(message);
     const words = (text ?? caption ?? '').trim();
     if (words) return Promise.resolve(words);
@@ -357,7 +353,7 @@ export class SupportWhatsappService extends PersonChannelService {
           to: target.chatId,
           text: await imReply(
             this.root(),
-            this.provider,
+            this.platform,
             'filesNotSent',
             scriptLanguage(target.text),
             { count: state.refused.length },

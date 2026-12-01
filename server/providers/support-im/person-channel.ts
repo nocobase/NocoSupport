@@ -1,39 +1,38 @@
-import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import type { DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { reopenUntil } from '../../lifecycles/tickets.js';
 import { reopenWithinDays } from '../../support/tickets.js';
-import { type StoredImFiles, storeImFiles } from './files.js';
-import { ImChannelService, str, type ImLogger, type Row } from './service.js';
+import { str, type ImLogger, type Row } from './values.js';
 
 // A channel where one customer talks to you alone, with no group and no thread: the customer stands as the group. A message
 // continues their open ticket, reopens a finished one within the reopen period, and past that opens a new one. These
 // services do not keep files for long, so a customer's are stored as they arrive.
 
-export abstract class PersonChannelService extends ImChannelService {
+export abstract class PersonChannelService extends MessagingChannel {
   constructor(
     database: DatabaseManager,
     protected readonly lifecycle: () => LifecycleRuntime,
-    private readonly files: ServerFileRepositoryManager,
     logger: ImLogger,
   ) {
-    super(database, lifecycle, logger);
+    super(database, logger);
   }
 
   // The customer is the conversation: their tickets go under the contact it is bound to.
   override readonly byPerson: boolean = false;
 
-  protected override defaultLocale(app: Row): string {
+  protected defaultLocale(app: Row): string {
     return str(app.locale) || 'en-US';
   }
 
   /** The customer's current ticket, when there is one to continue; otherwise this message starts a new one. */
   protected override async rootOf(_app: Row, message: Row): Promise<string> {
     const thread = await this.root()
-      .query.selectFrom('supportImThreads')
-      .select(['ticketId', 'rootMessageId'])
-      .where('provider', '=', this.provider)
+      .query.selectFrom('messagingThreads')
+      .select(['subjectId', 'rootMessageId'])
+      .where('platform', '=', this.platform)
+      .where('connectionId', '=', this.connectionId)
       .where('chatId', '=', str(message.chatId))
       .orderBy('createdAt', 'desc')
       .limit(1)
@@ -42,7 +41,7 @@ export abstract class PersonChannelService extends ImChannelService {
     const ticket = await this.root()
       .query.selectFrom('tickets')
       .selectAll()
-      .where('id', '=', str(thread.ticketId))
+      .where('id', '=', str(thread.subjectId))
       .executeTakeFirst();
     if (!ticket || ticket.mergedIntoId) return str(message.messageId);
     if (ticket.status !== 'done') return str(thread.rootMessageId);
@@ -58,14 +57,5 @@ export abstract class PersonChannelService extends ImChannelService {
   /** The contact is the sender here, so there is nobody else to name. */
   protected senderName(): Promise<string | null> {
     return Promise.resolve(null);
-  }
-
-  protected override storeFiles(
-    connection: DatabaseConnection,
-    app: Row,
-    files: readonly File[],
-    owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<StoredImFiles> {
-    return storeImFiles(this.files, connection, app, files, owner);
   }
 }

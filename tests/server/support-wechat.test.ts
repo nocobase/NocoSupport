@@ -193,7 +193,7 @@ const test = createAppTest({
     },
     supportFeishu: { longConnection: false },
     supportSlack: { socketMode: false },
-    supportDiscord: { gateway: false },
+    discord: { gateway: false },
     supportWechat: { apiBase: base },
   },
 });
@@ -338,8 +338,14 @@ async function world(testApp: TestApp, app: { container: any }) {
   };
   const row = async (connection: any, msgid: string) =>
     (await connection.query
-      .selectFrom('supportImMessages')
-      .select(['provider', 'ticketId', 'state', 'reason', 'chatId'])
+      .selectFrom('messagingInbound')
+      .select([
+        'platform as provider',
+        'subjectId as ticketId',
+        'state',
+        'reason',
+        'chatId',
+      ])
       .where('messageId', '=', msgid)
       .executeTakeFirstOrThrow()) as Body;
   const open = async (connection: any) => {
@@ -525,7 +531,7 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
   for (const skipped of [old, fromClient])
     expect(
       await connection.query
-        .selectFrom('supportImMessages')
+        .selectFrom('messagingInbound')
         .select('id')
         .where('messageId', '=', skipped.msgid)
         .executeTakeFirst(),
@@ -543,7 +549,7 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
   await w.deliver(first);
   expect(
     await connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('chatId', '=', w.chatId)
       .execute(),
@@ -551,7 +557,7 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
 
   await w.bind();
   const { ticketId, state } = await w.row(connection, first.msgid);
-  expect(state).toBe('processed');
+  expect(state).toBe('handled');
   const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId as string}`))
     .body.data;
   expect(ticket).toMatchObject({
@@ -591,7 +597,8 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
     file: { media_id: 'gone' },
   });
   await w.deliver(gone);
-  expect((await w.row(connection, gone.msgid)).state).toBe('processed');
+  // Nothing came of it, so nothing is recorded but that it said nothing.
+  expect((await w.row(connection, gone.msgid)).state).toBe('ignored');
   await send(w.lead, 'POST', `/tickets/${ticketId as string}/entries`, {
     type: 'reply',
     content: '**please** see [the guide](https://e.test)',
@@ -632,9 +639,9 @@ test('WeChat’s rules are kept: five messages, 48 hours, a long reply counts as
   };
   const latest = async () =>
     (await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select(['id', 'state', 'lastError', 'sentMessageId'])
-      .where('ticketId', '=', ticketId)
+      .where('subjectId', '=', ticketId)
       .where('kind', '=', 'reply')
       .orderBy('createdAt', 'desc')
       .executeTakeFirstOrThrow()) as Body;
@@ -694,9 +701,9 @@ test('WeChat’s rules are kept: five messages, 48 hours, a long reply counts as
   await reply('five');
   expect((await latest()).state).toBe('pending');
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ state: 'sent', nextAttemptAt: null })
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('state', '=', 'pending')
     .execute();
   sendError = 95018;
@@ -706,7 +713,7 @@ test('WeChat’s rules are kept: five messages, 48 hours, a long reply counts as
 
   // Past 48 hours it is not tried.
   await connection.query
-    .updateTable('supportImMessages')
+    .updateTable('messagingInbound')
     .set({ createdAt: new Date(Date.now() - 49 * 60 * 60_000) })
     .where('chatId', '=', w.chatId)
     .execute();
@@ -863,9 +870,9 @@ test('WeChat retries an unsent body without repeating its already sent image or 
       .replyMessagesLeft,
   ).toBe(4);
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date(0) })
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('state', '=', 'pending')
     .execute();
   await w.service.drain();

@@ -258,9 +258,9 @@ for (const configured of [false, true]) {
         }
         if (['slack', 'feishu', 'discord'].includes(story.source)) {
           const ack = await query
-            .selectFrom('supportImDeliveries')
+            .selectFrom('messagingOutbound')
             .select('content')
-            .where('ticketId', '=', id)
+            .where('subjectId', '=', id)
             .where('kind', '=', 'ack')
             .executeTakeFirstOrThrow();
           expect(ack.content).toBe(
@@ -306,7 +306,7 @@ for (const configured of [false, true]) {
         'ticketEntries',
         'supportTranslations',
         'supportAgentRuns',
-        'supportImThreads',
+        'messagingThreads',
         'supportMailThreads',
       ] as const)
         expect(await query.selectFrom(table).select('id').execute()).toEqual(

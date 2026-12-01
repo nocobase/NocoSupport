@@ -35,7 +35,7 @@ A self-hosted deployment needs no public address for this: the connection is out
 - **Automatic replies.** What the bot says by itself is set under Automatic replies on this page: a new ticket's confirmation, which can be turned off, and the note under a reply whose attachments did not go. Each is kept in twelve languages, as a mailbox's acknowledgement is, and the customer gets the one in their language: the ticket's, else the agents' reading of it while translating is on, else the script it is plainly written in; English when none of these says. What the channel itself writes onto a ticket, such as "(sent a file)", is in the team's working language.
 - **Failures.** A message that cannot be handled is retried over about an hour and a half, then shows under Service > Channels > Discord with a way to try again. A reply that cannot be sent is retried the same way, then tells the ticket's owner and can be sent again from the ticket; one Discord will not take because of permissions or a locked thread tells them at once. Discord drops a repeated send only within a few minutes, so a retry after a lost answer can occasionally repeat a reply.
 - **Downtime.** Discord does not keep events for a bot that is away beyond a short resume. What is written while the application is down is not picked up afterwards; the customer has to write again.
-- **Several processes.** Each opens a connection and each receives every event; a repeated message is dropped by its ID. `SUPPORT_DISCORD_GATEWAY=false` keeps a process off the connection.
+- **Several processes.** Each opens a connection and each receives every event; a repeated message is dropped by its ID. `DISCORD_GATEWAY=false` keeps a process off the connection.
 
 ## Channel and server changes
 

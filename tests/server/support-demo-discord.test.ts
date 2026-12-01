@@ -8,6 +8,10 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 
+import { secretPurpose } from '@nocobase/app-plugin-connections/server';
+import { discordToken } from '@nocobase/app-plugin-discord/server';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
+
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { supportDiscordToken } from '../../server/providers/support-discord.js';
 import {
@@ -156,7 +160,12 @@ test('imports Discord connection, channel counts, thread conversations and files
       connection: { state: 'connected' },
     },
   );
-  const gateway = discord.gatewayFor(DEMO_DISCORD_TOKEN, zhCN.discord.botName);
+  // The demo's token never reaches Discord: support's gateway hook answers it with the demo's gateway.
+  const gateway = app.container.resolve(discordToken).gatewayFor({
+    connectionId: null,
+    botToken: DEMO_DISCORD_TOKEN,
+    name: zhCN.discord.botName,
+  });
   expect(gateway).toBeInstanceOf(DemoDiscordGateway);
   expect(await gateway.bot()).toMatchObject({
     userId: DEMO_DISCORD_BOT_ID,
@@ -210,9 +219,9 @@ test('imports Discord connection, channel counts, thread conversations and files
     ),
   ).toMatchObject({ connected: true, groups: 4, pending: 1 });
   const waiting = await query
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .selectAll()
-    .where('provider', '=', 'discord')
+    .where('platform', '=', 'discord')
     .where('state', '=', 'waiting')
     .executeTakeFirstOrThrow();
   expect(waiting).toMatchObject({
@@ -256,9 +265,9 @@ test('imports Discord connection, channel counts, thread conversations and files
     state: 'sent',
   });
   const incoming = await query
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .selectAll()
-    .where('ticketId', '=', String(migration.id))
+    .where('subjectId', '=', String(migration.id))
     .execute();
   const opening = incoming.find((m) => m.mentionsBot)!;
   expect(String(opening.messageId)).toBe(
@@ -270,7 +279,7 @@ test('imports Discord connection, channel counts, thread conversations and files
     await query
       .selectFrom('ticketEntries')
       .select('type')
-      .where('id', '=', String(staff.entryId))
+      .where('id', '=', String(staff.resultId))
       .executeTakeFirstOrThrow(),
   ).toEqual({ type: 'reply' });
   expect(String(staff.messageId)).toMatch(
@@ -282,7 +291,7 @@ test('imports Discord connection, channel counts, thread conversations and files
   const attachmentEntry = await query
     .selectFrom('ticketEntries')
     .select('content')
-    .where('id', '=', String(attachmentMessage.entryId))
+    .where('id', '=', String(attachmentMessage.resultId))
     .executeTakeFirstOrThrow();
   expect(String(attachmentEntry.content)).toContain(
     `${zhCN.contacts.find((c) => c.key === 'fangjunjie')!.name}：`,
@@ -290,7 +299,7 @@ test('imports Discord connection, channel counts, thread conversations and files
   const files = await query
     .selectFrom('supportFiles')
     .select(['id', 'mimeType'])
-    .where('ownerId', '=', String(attachmentMessage.entryId))
+    .where('ownerId', '=', String(attachmentMessage.resultId))
     .execute();
   expect(files.map((f) => f.mimeType).sort()).toEqual([
     'text/csv',
@@ -307,10 +316,10 @@ test('imports Discord connection, channel counts, thread conversations and files
   expect(notes.length).toBeGreaterThan(0);
   expect(
     await query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('id')
       .where(
-        'entryId',
+        'resultId',
         'in',
         notes.map((n) => String(n.id)),
       )
@@ -335,9 +344,9 @@ test('imports Discord connection, channel counts, thread conversations and files
     ]),
   );
   const englishAck = await query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select('content')
-    .where('ticketId', '=', String(english.id))
+    .where('subjectId', '=', String(english.id))
     .where('kind', '=', 'ack')
     .executeTakeFirstOrThrow();
   expect(String(englishAck.content)).toMatch(/Ticket #\d+ is open/u);
@@ -354,10 +363,10 @@ test('imports Discord connection, channel counts, thread conversations and files
       )
     ).status,
   ).toBe(204);
-  await discord.drain();
+  await discord.channel().drain();
   expect(
     await query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('state')
       .where('id', '=', failed.id)
       .executeTakeFirstOrThrow(),
@@ -371,7 +380,7 @@ test('imports Discord connection, channel counts, thread conversations and files
       })
     ).status,
   ).toBe(200);
-  await discord.drain();
+  await discord.channel().drain();
   expect(
     (await send(admin, 'GET', '/supportDiscord/groups')).body.data.find(
       (g: Body) => g.id === pending.id,
@@ -387,11 +396,12 @@ test('imports Discord connection, channel counts, thread conversations and files
     { configured: false, connection: { state: 'off' } },
   );
   for (const table of [
-    'supportDiscordApps',
-    'supportImGroups',
-    'supportImThreads',
-    'supportImMessages',
-    'supportImDeliveries',
+    'connections',
+    'messagingChats',
+    'supportImChatContacts',
+    'messagingThreads',
+    'messagingInbound',
+    'messagingOutbound',
     'supportImPeople',
     'supportTranslations',
     'supportAgentRuns',
@@ -433,35 +443,44 @@ test('preserves a replacement and preexisting real Discord connection', async ({
     });
   };
   await imported();
-  discord.disconnect();
+  // A bot of one's own saved over the demo's, without opening its connection here.
+  const channel = discord.channel();
+  channel.disconnect();
+  const id = discord.connectionId;
   await query
-    .updateTable('supportDiscordApps')
+    .updateTable('connections')
     .set({
-      botUserId: '200000000000000001',
-      applicationId: '200000000000000001',
-      botName: 'Our real bot',
-      botToken: discord.seal('test-real-bot'),
-      staffRoleIds: ['200000000000000002'],
+      name: 'Our real bot',
+      identity: JSON.stringify({
+        userId: '200000000000000001',
+        applicationId: '200000000000000001',
+        name: 'Our real bot',
+        readsMessages: true,
+      }),
+      settings: JSON.stringify({ staffRoleIds: ['200000000000000002'] }),
+      secrets: app.container
+        .resolve(secretsServiceToken)
+        .seal(JSON.stringify({ botToken: 'test-real-bot' }), {
+          purpose: secretPurpose('discord'),
+          aad: [id],
+        }),
     })
-    .where('id', '=', 'default')
+    .where('id', '=', id)
     .execute();
-  const real = await query
-    .selectFrom('supportDiscordApps')
-    .selectAll()
-    .execute();
-  const connect = vi.spyOn(discord, 'connect');
+  const real = await query.selectFrom('connections').selectAll().execute();
+  const connect = vi.spyOn(channel, 'connect');
   await cleared();
-  expect(
-    await query.selectFrom('supportDiscordApps').selectAll().execute(),
-  ).toEqual(real);
+  expect(await query.selectFrom('connections').selectAll().execute()).toEqual(
+    real,
+  );
   await imported();
-  expect(
-    await query.selectFrom('supportDiscordApps').selectAll().execute(),
-  ).toEqual(real);
+  expect(await query.selectFrom('connections').selectAll().execute()).toEqual(
+    real,
+  );
   const failed = await query
-    .selectFrom('supportImDeliveries')
-    .select(['id', 'ticketId'])
-    .where('provider', '=', 'discord')
+    .selectFrom('messagingOutbound')
+    .select(['id', 'subjectId as ticketId'])
+    .where('platform', '=', 'discord')
     .where('state', '=', 'failed')
     .executeTakeFirstOrThrow();
   expect(
@@ -473,18 +492,18 @@ test('preserves a replacement and preexisting real Discord connection', async ({
       )
     ).status,
   ).toBe(204);
-  await discord.drain();
+  await discord.channel().drain();
   expect(
     await query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('state')
       .where('id', '=', String(failed.id))
       .executeTakeFirstOrThrow(),
   ).toEqual({ state: 'sent' });
   await cleared();
-  expect(
-    await query.selectFrom('supportDiscordApps').selectAll().execute(),
-  ).toEqual(real);
+  expect(await query.selectFrom('connections').selectAll().execute()).toEqual(
+    real,
+  );
   expect(connect).not.toHaveBeenCalled();
   connect.mockRestore();
 });

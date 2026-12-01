@@ -10,7 +10,7 @@ import {
   uploadRefusal,
   UPLOAD_POLICY,
 } from '../../support/files.js';
-import { str, type Row } from './service.js';
+import { str, type Row } from './values.js';
 
 // Where a file written into a message's words stands until the file is stored, by the channel's own key for it.
 const MARKER = /\u2063file:([^\u2063]*)\u2063/gu;

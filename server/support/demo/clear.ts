@@ -35,9 +35,14 @@ import { DEMO_JIRA_LOGIN } from '../../providers/support-jira/demo-gateway.js';
 import { DEMO_STUDIO_LOGIN } from '../../providers/support-studio/demo-gateway.js';
 import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
 import { DEMO_DISCORD_BOT_ID } from '../../providers/support-discord/demo-gateway.js';
+import {
+  SUPPORT_DISCORD_CONNECTIONS,
+  supportDiscordApp,
+} from '../discord-connection.js';
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { FEISHU_DISCONNECTED } from '../../providers/support-feishu/service.js';
+import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 import { readSetting, saveSetting } from '../settings.js';
 import { clearAgentBackground } from './agent-background.js';
 
@@ -424,34 +429,44 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     // A group someone bound to a demo company goes back to unbound, and what hung off its tickets goes.
     if (tickets.length) {
       for (const table of [
-        'supportImThreads',
-        'supportImMessages',
-        'supportImDeliveries',
+        'messagingThreads',
+        'messagingInbound',
+        'messagingOutbound',
       ])
-        await deleteWhere(connection, table, 'ticketId', tickets);
+        for (const part of chunks(tickets))
+          await connection.query
+            .deleteFrom(table)
+            .where('subjectType', '=', 'ticket')
+            .where('subjectId', 'in', part)
+            .execute();
     }
     await deleteWhere(connection, 'supportImPeople', 'contactId', contacts);
+    await deleteWhere(connection, IM_CHAT_CONTACTS, 'contactId', contacts);
     // The demo's own groups, with everything said in them and owed to them, whatever ticket it went to.
-    const groups = tracked.supportImGroups.length
+    const groups = tracked.messagingChats.length
       ? await connection.query
-          .selectFrom('supportImGroups')
-          .select(['provider', 'chatId'])
-          .where('id', 'in', [...tracked.supportImGroups])
+          .selectFrom('messagingChats')
+          .select(['platform', 'connectionId', 'chatId'])
+          .where('id', 'in', [...tracked.messagingChats])
           .execute()
       : [];
     for (const group of groups)
       for (const table of [
-        'supportImThreads',
-        'supportImMessages',
-        'supportImDeliveries',
+        'messagingThreads',
+        'messagingInbound',
+        'messagingOutbound',
       ])
         await connection.query
           .deleteFrom(table)
-          .where('provider', '=', str(group.provider))
+          .where('platform', '=', str(group.platform))
+          .where('connectionId', '=', str(group.connectionId))
           .where('chatId', '=', str(group.chatId))
           .execute();
-    await deleteWhere(connection, 'supportImGroups', 'id', [
-      ...tracked.supportImGroups,
+    await deleteWhere(connection, IM_CHAT_CONTACTS, 'id', [
+      ...tracked.messagingChats,
+    ]);
+    await deleteWhere(connection, 'messagingChats', 'id', [
+      ...tracked.messagingChats,
     ]);
     // The demo's Feishu connection is disconnected, as by hand, unless an app of one's own was saved over it (which
     // names its own bot): its service account stays for the next connection.
@@ -462,24 +477,57 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         .where('id', 'in', [...tracked.supportFeishuApps])
         .where('botOpenId', '=', DEMO_FEISHU_BOT_OPEN_ID)
         .execute();
-    if (tracked.supportDiscordApps.length)
-      await connection.query
-        .deleteFrom('supportDiscordApps')
-        .where('id', 'in', [...tracked.supportDiscordApps])
-        .where('botUserId', '=', DEMO_DISCORD_BOT_ID)
-        .execute();
+    // The demo's Discord connection goes, as Disconnect does, unless a bot of one's own was saved over it; support
+    // keeps its id for the next connection.
+    if (tracked.connections.length) {
+      const demoDiscord = await supportDiscordApp(connection);
+      if (
+        demoDiscord &&
+        tracked.connections.includes(demoDiscord.id) &&
+        demoDiscord.botUserId === DEMO_DISCORD_BOT_ID
+      ) {
+        for (const table of ['connectionRuns', 'connectionWebhookEvents'])
+          await connection.query
+            .deleteFrom(table)
+            .where('connectionId', '=', demoDiscord.id)
+            .execute();
+        await connection.query
+          .deleteFrom('connections')
+          .where('id', '=', demoDiscord.id)
+          .execute();
+        await connection.query
+          .updateTable(SUPPORT_DISCORD_CONNECTIONS)
+          .set({ serviceUserId: null, updatedAt: new Date() })
+          .where('id', '=', demoDiscord.id)
+          .execute();
+      }
+    }
     if (tracked.supportSlackApps.length)
       await connection.query
         .deleteFrom('supportSlackApps')
         .where('id', 'in', [...tracked.supportSlackApps])
         .where('botUserId', '=', DEMO_SLACK_BOT_ID)
         .execute();
-    if (companies.length)
-      await connection.query
-        .updateTable('supportImGroups')
-        .set({ companyId: null, contactId: null })
-        .where('companyId', 'in', companies)
+    if (companies.length) {
+      const bound = await connection.query
+        .selectFrom('messagingChats')
+        .select('id')
+        .where('subjectType', '=', 'company')
+        .where('subjectId', 'in', companies)
         .execute();
+      await deleteWhere(
+        connection,
+        IM_CHAT_CONTACTS,
+        'id',
+        bound.map((row) => str(row.id)),
+      );
+      await connection.query
+        .updateTable('messagingChats')
+        .set({ subjectType: null, subjectId: null })
+        .where('subjectType', '=', 'company')
+        .where('subjectId', 'in', companies)
+        .execute();
+    }
     // API access someone gave a demo company goes with it, its keys first.
     const apiClients = companies.length
       ? await connection.query

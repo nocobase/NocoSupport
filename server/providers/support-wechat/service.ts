@@ -1,4 +1,4 @@
-import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
+import type { MessagingChatDetails } from '@nocobase/app-plugin-messaging/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
@@ -8,12 +8,7 @@ import { replyFiles } from '../support-im/files.js';
 import { imCopy } from '../../support/im-outbox.js';
 import { toDate, parseJson } from '../../support/ticket-rows.js';
 import { PersonChannelService } from '../support-im/person-channel.js';
-import {
-  str,
-  type ImGroupDetails,
-  type ImLogger,
-  type Row,
-} from '../support-im/service.js';
+import { str, type ImLogger, type Row } from '../support-im/values.js';
 import { splitMessage, wechatText } from './content.js';
 import { decrypt, signature, signatureMatches, xmlField } from './crypto.js';
 import {
@@ -78,7 +73,8 @@ const chatOf = (openKfId: string, externalUserId: string) =>
   `${openKfId}:${externalUserId}`;
 
 export class SupportWechatService extends PersonChannelService {
-  readonly provider = 'wechat';
+  readonly platform = 'wechat';
+  readonly connectionId = WECHAT_APP_ID;
   private gateway: { key: string; value: WechatGateway } | null = null;
   private lastMarkedAt = 0;
   private readonly syncing = new Map<
@@ -90,11 +86,10 @@ export class SupportWechatService extends PersonChannelService {
     database: DatabaseManager,
     private readonly secrets: SecretsService,
     lifecycle: () => LifecycleRuntime,
-    files: ServerFileRepositoryManager,
     private readonly options: WechatOptions,
     logger: ImLogger,
   ) {
-    super(database, lifecycle, files, logger);
+    super(database, lifecycle, logger);
   }
 
   get canSeal(): boolean {
@@ -367,10 +362,10 @@ export class SupportWechatService extends PersonChannelService {
   }
 
   /** Nothing WeChat says about a customer matches a contact, so a person always says who this is. */
-  protected override async groupDetails(
+  protected async chatDetails(
     app: Row,
     chatId: string,
-  ): Promise<ImGroupDetails> {
+  ): Promise<MessagingChatDetails> {
     const externalUserId = chatId.slice(chatId.indexOf(':') + 1);
     const name = await this.gatewayOf(app)
       .customerName(externalUserId)
@@ -378,7 +373,7 @@ export class SupportWechatService extends PersonChannelService {
     return { name: name ?? externalUserId, external: false };
   }
 
-  protected wordsOf(_app: Row, message: Row, locale: unknown): Promise<string> {
+  protected read(_app: Row, message: Row, locale: unknown): Promise<string> {
     const { type, text, mediaId } = this.contentOf(message);
     const words = (text ?? '').trim();
     if (words) return Promise.resolve(words);
@@ -389,9 +384,10 @@ export class SupportWechatService extends PersonChannelService {
   /** The customer's last message, from which the window and the count run. */
   private async lastInbound(chatId: string): Promise<Date | null> {
     const row = await this.root()
-      .query.selectFrom('supportImMessages')
+      .query.selectFrom('messagingInbound')
       .select('createdAt')
-      .where('provider', '=', this.provider)
+      .where('platform', '=', this.platform)
+      .where('connectionId', '=', this.connectionId)
       .where('chatId', '=', chatId)
       .orderBy('createdAt', 'desc')
       .limit(1)
@@ -404,9 +400,10 @@ export class SupportWechatService extends PersonChannelService {
     const since = await this.lastInbound(chatId);
     if (!since) return 0;
     const sent = await this.root()
-      .query.selectFrom('supportImDeliveries')
+      .query.selectFrom('messagingOutbound')
       .select(['content', 'payload'])
-      .where('provider', '=', this.provider)
+      .where('platform', '=', this.platform)
+      .where('connectionId', '=', this.connectionId)
       .where('chatId', '=', chatId)
       .where('sentAt', '>=', since)
       .limit(MOST_MESSAGES + 1)
@@ -461,7 +458,7 @@ export class SupportWechatService extends PersonChannelService {
     const note = (count: number) =>
       imReply(
         this.root(),
-        this.provider,
+        this.platform,
         'filesNotSent',
         scriptLanguage(target.text),
         { count },
@@ -502,7 +499,7 @@ export class SupportWechatService extends PersonChannelService {
     const state = progress;
     const save = async (content?: string) => {
       await this.root()
-        .query.updateTable('supportImDeliveries')
+        .query.updateTable('messagingOutbound')
         .set({
           payload: JSON.stringify({ ...payload, wechatProgress: state }),
           ...(state.times.length

@@ -81,9 +81,10 @@ async function replyChatGone(
   const ticketId = String(row.id);
   if (!IM_SOURCES.has(String(row.source))) return null;
   const thread = await connection.query
-    .selectFrom('supportImThreads')
+    .selectFrom('messagingThreads')
     .select('id')
-    .where('ticketId', '=', ticketId)
+    .where('subjectType', '=', 'ticket')
+    .where('subjectId', '=', ticketId)
     .executeTakeFirst();
   const gone = !thread
     ? 'IM_GROUP_REMOVED'

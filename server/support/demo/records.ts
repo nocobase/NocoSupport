@@ -50,9 +50,10 @@ export const DEMO_COLLECTIONS = [
   // The demo's Feishu connection, made only when there was none; removal leaves it if an app of one's own replaced it.
   'supportFeishuApps',
   'supportSlackApps',
-  'supportDiscordApps',
+  // The demo's Discord connection (a row of `connections`), made only when support's was not connected.
+  'connections',
   // The demo's chat groups, with what was said in them and sent to them, found by their chat ids.
-  'supportImGroups',
+  'messagingChats',
   'approvals',
   // Knowledge articles: the plugin keeps them, so removal archives them rather than deleting.
   'knowledgeDocs',

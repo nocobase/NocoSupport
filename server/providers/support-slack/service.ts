@@ -1,7 +1,5 @@
-import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import {
   FILES_COLLECTION,
@@ -10,18 +8,10 @@ import {
   UPLOAD_POLICY,
 } from '../../support/files.js';
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
-import {
-  type RefusedImFile,
-  type StoredImFiles,
-  storeImFiles,
-} from '../support-im/files.js';
+import { type RefusedImFile } from '../support-im/files.js';
 
-import {
-  ImChannelService,
-  str,
-  type ImLogger,
-  type Row,
-} from '../support-im/service.js';
+import { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import { str, type ImLogger, type Row } from '../support-im/values.js';
 import { mentionedUsers, slackWords } from './content.js';
 import {
   DEMO_SLACK_APP_TOKEN,
@@ -89,8 +79,14 @@ const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
 /** An image written into a reply's words, which Slack shows as a file of the reply's rather than in its text. */
 const INLINE_IMAGE = /!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu;
 
-export class SupportSlackService extends ImChannelService {
-  readonly provider = 'slack';
+export class SupportSlackService extends MessagingChannel {
+  readonly platform = 'slack';
+  readonly connectionId = SLACK_APP_ID;
+
+  /** Kept on a chat for its column; what the bot says goes in the customer's language instead. */
+  protected defaultLocale(): string {
+    return 'zh-CN';
+  }
   private gateway: { key: string; value: SlackGateway } | null = null;
   private closeConnection: (() => void) | null = null;
   private readonly names = new Map<
@@ -105,12 +101,10 @@ export class SupportSlackService extends ImChannelService {
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
-    runtime: () => LifecycleRuntime,
-    private readonly files: ServerFileRepositoryManager,
     private readonly options: SlackOptions,
     logger: ImLogger,
   ) {
-    super(database, runtime, logger);
+    super(database, logger);
   }
 
   get canSeal(): boolean {
@@ -258,7 +252,7 @@ export class SupportSlackService extends ImChannelService {
       const app = await this.app();
       if (!app?.enabled) return;
       const joined = event.user_team ?? event.team;
-      if (event.user === str(app.botUserId)) await this.addGroup(event.channel);
+      if (event.user === str(app.botUserId)) await this.addChat(event.channel);
       // Someone from another workspace joining: the channel is shared now (Slack Connect).
       else if (joined && joined !== str(app.teamId))
         await this.markExternal(event.channel);
@@ -283,7 +277,7 @@ export class SupportSlackService extends ImChannelService {
     const root = event.thread_ts
       ? messageId(event.channel, event.thread_ts)
       : null;
-    const inTicket = root !== null && (await this.isTicketThread(root));
+    const inTicket = root !== null && (await this.isBoundThread(root));
     if (!mentionsBot && !inTicket) return;
     const team = event.user_team ?? event.team;
     // Someone from another workspace: the channel is shared now, though it was not when it first appeared.
@@ -326,10 +320,10 @@ export class SupportSlackService extends ImChannelService {
     if (event.type === 'channel_rename' || event.type === 'group_rename') {
       const name =
         typeof event.channel === 'object' ? event.channel.name : undefined;
-      if (name) await this.renameGroup(chatId, name);
+      if (name) await this.renameChat(chatId, name);
       return;
     }
-    await this.removeGroup(chatId);
+    await this.removeChat(chatId);
   }
 
   /**
@@ -399,7 +393,7 @@ export class SupportSlackService extends ImChannelService {
       // In the language the reply is plainly written in, which is the customer's.
       const note = await imReply(
         this.root(),
-        this.provider,
+        this.platform,
         'filesNotSent',
         scriptLanguage(target.text),
         { count: refused },
@@ -411,7 +405,7 @@ export class SupportSlackService extends ImChannelService {
     return sent[0] ?? '';
   }
 
-  protected groupDetails(app: Row, chatId: string) {
+  protected chatDetails(app: Row, chatId: string) {
     return this.gatewayOf(app).channel(chatId);
   }
 
@@ -436,7 +430,7 @@ export class SupportSlackService extends ImChannelService {
     return this.nameFor(app, senderId);
   }
 
-  protected async wordsOf(
+  protected async read(
     app: Row,
     message: Row,
     locale: unknown,
@@ -535,15 +529,6 @@ export class SupportSlackService extends ImChannelService {
 
   protected override refusedOf(message: Row): readonly RefusedImFile[] {
     return this.notDownloaded.get(message) ?? [];
-  }
-
-  protected override storeFiles(
-    connection: DatabaseConnection,
-    app: Row,
-    files: readonly File[],
-    owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<StoredImFiles> {
-    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected errorCode(error: unknown): string {

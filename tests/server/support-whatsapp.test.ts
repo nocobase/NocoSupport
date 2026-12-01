@@ -384,8 +384,8 @@ async function world(testApp: TestApp, app: { container: any }) {
 
 const messageRow = async (connection: any, messageId: string) =>
   (await connection.query
-    .selectFrom('supportImMessages')
-    .select(['ticketId', 'entryId', 'state', 'reason'])
+    .selectFrom('messagingInbound')
+    .select(['subjectId as ticketId', 'resultId as entryId', 'state', 'reason'])
     .where('messageId', '=', messageId)
     .executeTakeFirstOrThrow()) as Body;
 
@@ -447,7 +447,7 @@ test('only who may manage it connects WhatsApp; Meta checks the token, and the t
   expect((await w.deliver(payload, 'sha256=00')).status).toBe(401);
   expect(
     await connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('chatId', '=', w.waId)
       .execute(),
@@ -481,7 +481,7 @@ test('a known number opens a ticket for its contact, and what follows continues 
     (await w.deliver(delivery([first, second], { name: '王先生' }))).status,
   ).toBe(200);
   const { ticketId, state } = await messageRow(connection, first.id);
-  expect(state).toBe('processed');
+  expect(state).toBe('handled');
   const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
   expect(ticket).toMatchObject({
     title: '打印机坏了',
@@ -639,7 +639,7 @@ test('writing again resumes, reopens within the period, and past it opens a new 
   const later = textMessage(w.waId, '一年后的新问题');
   await w.deliver(delivery([later]));
   const row = await messageRow(connection, later.id);
-  expect(row.state).toBe('processed');
+  expect(row.state).toBe('handled');
   expect(row.ticketId).not.toBe(ticketId);
   expect(
     (await send(w.lead, 'GET', `/tickets/${row.ticketId as string}`)).body.data
@@ -692,7 +692,7 @@ test('a customer’s file is stored from Meta, as it may not be there later', as
   };
   await w.deliver(delivery([alone]));
   const row = await messageRow(connection, alone.id);
-  expect(row.state).toBe('processed');
+  expect(row.state).toBe('handled');
   const files = await connection.query
     .selectFrom('supportFiles')
     .select('ownerType')
@@ -735,7 +735,7 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
   expect(open.body.data.group.name).toContain(w.waId);
 
   await connection.query
-    .updateTable('supportImMessages')
+    .updateTable('messagingInbound')
     .set({ createdAt: new Date(Date.now() - 25 * 3_600_000) })
     .where('messageId', '=', opening.id)
     .execute();
@@ -746,9 +746,9 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
   });
   await w.service.drain();
   const row = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .selectAll()
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .executeTakeFirstOrThrow();
   expect(row).toMatchObject({
@@ -784,9 +784,9 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
   });
   await w.service.drain();
   const retrying = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['state', 'attempts'])
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('content', '=', '服务器出错')
     .executeTakeFirstOrThrow();
   expect(retrying).toMatchObject({ state: 'pending', attempts: 1 });
@@ -798,16 +798,16 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
     content: '之后失败',
   });
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date(Date.now() - 1000) })
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('state', '=', 'pending')
     .execute();
   await w.service.drain();
   const later = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['id', 'state', 'sentMessageId'])
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('content', '=', '之后失败')
     .executeTakeFirstOrThrow();
   expect(later.state).toBe('sent');
@@ -835,7 +835,7 @@ test('past the 24-hour window a reply fails at once, the owner is told, and the 
     ],
   });
   const failed = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['state', 'lastError'])
     .where('id', '=', later.id as string)
     .executeTakeFirstOrThrow();
@@ -881,7 +881,7 @@ test('templates come from Meta; only approved utility ones go out from a ticket,
   await w.deliver(delivery([opening]));
   const { ticketId } = await messageRow(connection, opening.id);
   await connection.query
-    .updateTable('supportImMessages')
+    .updateTable('messagingInbound')
     .set({ createdAt: new Date(Date.now() - 25 * 3_600_000) })
     .where('messageId', '=', opening.id)
     .execute();
@@ -978,9 +978,9 @@ test('templates come from Meta; only approved utility ones go out from a ticket,
   });
   await w.service.drain();
   const rows = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['state', 'lastError', 'content'])
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('lastError', 'is not', null)
     .execute();
   expect(rows.map(({ state, lastError }) => [state, lastError]).sort()).toEqual(
@@ -1071,9 +1071,9 @@ test('WhatsApp sends images and documents, reports refused and oversized files, 
   ]);
   await w.service.drain();
   const failed = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select(['state', 'lastError'])
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .orderBy('createdAt', 'desc')
     .executeTakeFirstOrThrow();
@@ -1112,9 +1112,9 @@ test('WhatsApp retries the second attachment without repeating confirmed text or
   failMediaFilename = 'second.txt';
   await w.service.drain();
   const pending = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .selectAll()
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .executeTakeFirstOrThrow();
   expect(pending).toMatchObject({
@@ -1131,7 +1131,7 @@ test('WhatsApp retries the second attachment without repeating confirmed text or
     'image',
   ]);
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date(0) })
     .where('id', '=', pending.id as string)
     .execute();
@@ -1155,7 +1155,7 @@ test('WhatsApp retries the second attachment without repeating confirmed text or
   ).toHaveLength(2);
   expect(
     await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select(['state', 'attempts'])
       .where('id', '=', pending.id as string)
       .executeTakeFirstOrThrow(),

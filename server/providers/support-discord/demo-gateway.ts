@@ -2,7 +2,7 @@ import {
   DiscordApiError,
   DiscordGateway,
   type DiscordConnectionCallbacks,
-} from './gateway.js';
+} from '@nocobase/app-plugin-discord/server';
 
 /** Sealed like a real token, but never sent to Discord. */
 export const DEMO_DISCORD_TOKEN = 'nocobase-demo-discord-bot';

@@ -11,6 +11,7 @@ import SupportLinearProvider from './support-linear.js';
 import SupportJiraProvider from './support-jira.js';
 import SupportStudioProvider from './support-studio.js';
 import SupportSlackProvider from './support-slack.js';
+import SupportMessagingProvider from './support-messaging.js';
 import SupportWebhooksProvider from './support-webhooks.js';
 import SupportWhatsappProvider from './support-whatsapp.js';
 import SupportDiscordProvider from './support-discord.js';
@@ -32,6 +33,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   FilesProvider,
   SupportMailProvider,
   SupportWebhooksProvider,
+  SupportMessagingProvider,
   SupportFeishuProvider,
   SupportSlackProvider,
   SupportWhatsappProvider,

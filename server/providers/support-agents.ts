@@ -20,7 +20,7 @@ import { supportJiraToken } from './support-jira.js';
 import { supportLinearToken } from './support-linear.js';
 import { supportStudioToken } from './support-studio.js';
 import { supportMailToken } from './support-mail.js';
-import { ImChannelService } from './support-im/service.js';
+import { languageImAcknowledgementsWith } from './support-im/ticket-handler.js';
 import { SupportAgentService } from './support-agents/service.js';
 import { EvalJobs } from './support-agents/eval-jobs.js';
 import { provisionSkills } from './support-agents/skills.js';
@@ -98,7 +98,7 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
         container.resolve(supportAgentsToken).acknowledgementLanguage(ticketId),
       );
     // So does a group channel's, as it is sent.
-    ImChannelService.languageAcknowledgementsWith((ticketId) =>
+    languageImAcknowledgementsWith((ticketId) =>
       container.resolve(supportAgentsToken).acknowledgementLanguage(ticketId),
     );
     return Promise.resolve();

@@ -320,11 +320,11 @@ async function world(testApp: TestApp, app: { container: any }) {
   };
   const row = async (connection: any, ts: string) =>
     (await connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select([
-        'provider',
-        'ticketId',
-        'entryId',
+        'platform as provider',
+        'subjectId as ticketId',
+        'resultId as entryId',
         'state',
         'reason',
         'senderId',
@@ -411,7 +411,7 @@ test('a mention opens a ticket once, however it arrives; chatter, bots and edits
   const w = await world(testApp, app);
   const stored = async () =>
     connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('chatId', '=', w.channel)
       .execute();
@@ -455,7 +455,7 @@ test('a mention opens a ticket once, however it arrives; chatter, bots and edits
 
   await w.bind();
   const { ticketId, state } = await w.row(connection, first);
-  expect(state).toBe('processed');
+  expect(state).toBe('handled');
   const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
   expect(ticket).toMatchObject({
     title: 'the printer is down',
@@ -504,7 +504,7 @@ test('a channel shows as soon as the bot joins it, to be bound before anyone men
   });
   expect(
     await connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('chatId', '=', w.channel)
       .execute(),
@@ -525,7 +525,7 @@ test('a channel shows as soon as the bot joins it, to be bound before anyone men
   expect(await w.group()).toMatchObject({ external: true });
   // The first mention opens its ticket at once.
   const first = await w.say(`<@${BOT}> the printer is down`);
-  expect(await w.row(connection, first)).toMatchObject({ state: 'processed' });
+  expect(await w.row(connection, first)).toMatchObject({ state: 'handled' });
 });
 
 test('a channel renamed takes its new name; the bot removed, or the channel archived or deleted, takes it off the list', async ({
@@ -821,21 +821,21 @@ test('a reply Slack refuses is retried, tells the owner, and shows on the ticket
   await w.service.drain();
   const row = () =>
     connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .selectAll()
-      .where('ticketId', '=', ticketId)
+      .where('subjectId', '=', ticketId)
       .where('kind', '=', 'reply')
       .executeTakeFirstOrThrow();
   let delivery = await row();
   expect(delivery).toMatchObject({
-    provider: 'slack',
+    platform: 'slack',
     state: 'pending',
     attempts: 1,
     lastError: 'not_in_channel',
   });
   for (let attempt = 2; attempt <= 5; attempt += 1) {
     await connection.query
-      .updateTable('supportImDeliveries')
+      .updateTable('messagingOutbound')
       .set({ nextAttemptAt: new Date(Date.now() - 1000) })
       .where('id', '=', delivery.id as string)
       .execute();

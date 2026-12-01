@@ -714,11 +714,14 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   await feishu.drain();
   expect(
     await query()
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select(['state', 'sentMessageId'])
       .where('id', '=', String(failedReply.id))
       .executeTakeFirstOrThrow(),
-  ).toEqual({ state: 'sent', sentMessageId: `demo:${String(failedReply.id)}` });
+  ).toEqual({
+    state: 'sent',
+    sentMessageId: `offline:${String(failedReply.id)}`,
+  });
   // A group not yet bound keeps what was asked in it; bound, it becomes a ticket under the contact who asked.
   const groupsListed = (await send(admin, 'GET', '/supportFeishu/groups')).body
     .data as Body[];
@@ -754,9 +757,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ]);
   expect(
     await query()
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('state')
-      .where('ticketId', '=', String(askedThere[0]!.id))
+      .where('subjectId', '=', String(askedThere[0]!.id))
       .execute(),
   ).toEqual([{ state: 'sent' }]);
   const transitions = await query()
@@ -1635,10 +1638,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     await query().selectFrom('supportStudioApps').select('id').execute(),
   ).toEqual([]);
   for (const table of [
-    'supportImGroups',
-    'supportImThreads',
-    'supportImMessages',
-    'supportImDeliveries',
+    'messagingChats',
+    'supportImChatContacts',
+    'messagingThreads',
+    'messagingInbound',
+    'messagingOutbound',
     'supportImPeople',
   ] as const)
     expect({

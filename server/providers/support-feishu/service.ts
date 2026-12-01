@@ -1,7 +1,5 @@
-import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
 import {
   FILES_COLLECTION,
@@ -13,17 +11,9 @@ import {
 import { imReply, scriptLanguage } from '../../support/im-auto-replies.js';
 import { IM_TOPIC_CLOSED } from '../../support/im-outbox.js';
 import { parseJson } from '../../support/ticket-rows.js';
-import {
-  type RefusedImFile,
-  type StoredImFiles,
-  storeImFiles,
-} from '../support-im/files.js';
-import {
-  ImChannelService,
-  str,
-  type ImLogger,
-  type Row,
-} from '../support-im/service.js';
+import { type RefusedImFile } from '../support-im/files.js';
+import { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import { str, type ImLogger, type Row } from '../support-im/values.js';
 import {
   messageFiles,
   messageWords,
@@ -87,8 +77,14 @@ export interface FeishuOptions {
   readonly longConnection: boolean;
 }
 
-export class SupportFeishuService extends ImChannelService {
-  readonly provider = 'feishu';
+export class SupportFeishuService extends MessagingChannel {
+  readonly platform = 'feishu';
+  readonly connectionId = FEISHU_APP_ID;
+
+  /** Kept on a chat for its column; what the bot says goes in the customer's language instead. */
+  protected defaultLocale(): string {
+    return 'zh-CN';
+  }
   private gateway: { key: string; value: FeishuGateway } | null = null;
   private closeConnection: (() => void) | null = null;
   private readonly names = new Map<
@@ -107,12 +103,10 @@ export class SupportFeishuService extends ImChannelService {
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
-    runtime: () => LifecycleRuntime,
-    private readonly files: ServerFileRepositoryManager,
     private readonly options: FeishuOptions,
     logger: ImLogger,
   ) {
-    super(database, runtime, logger);
+    super(database, logger);
   }
 
   get canSeal(): boolean {
@@ -251,7 +245,7 @@ export class SupportFeishuService extends ImChannelService {
     this.connection = { state: 'connecting', error: null };
     this.closeConnection = gateway.connect({
       onMessage: (event) => this.receive(event),
-      onBotAdded: (chatId) => this.addGroup(chatId),
+      onBotAdded: (chatId) => this.addChat(chatId),
       onBotRemoved: (chatId) => this.botRemoved(chatId),
       onDisbanded: (chatId) => this.disbanded(chatId),
       onChatUpdated: (chatId, name) => this.chatUpdated(chatId, name),
@@ -286,7 +280,7 @@ export class SupportFeishuService extends ImChannelService {
   async disbanded(chatId: string): Promise<void> {
     const app = await this.app();
     if (!app?.enabled) return;
-    await this.removeGroup(chatId);
+    await this.removeChat(chatId);
   }
 
   /**
@@ -297,16 +291,16 @@ export class SupportFeishuService extends ImChannelService {
     const app = await this.app();
     if (!app?.enabled) return;
     if (name !== null) {
-      await this.renameGroup(chatId, name);
+      await this.renameChat(chatId, name);
       return;
     }
     await this.chatInfo(app, chatId, true).catch(() => undefined);
   }
 
   /** The group's name as Feishu says it, read at most every ten minutes; as a ticket of it is opened, say. */
-  override async refreshGroup(chatId: string): Promise<void> {
+  override async refreshChat(chatId: string): Promise<void> {
     const app = await this.app();
-    if (!app?.enabled || (await this.isDemoChat(chatId))) return;
+    if (!app?.enabled || (await this.isOffline(chatId))) return;
     await this.chatInfo(app, chatId);
   }
 
@@ -324,7 +318,7 @@ export class SupportFeishuService extends ImChannelService {
       return cached;
     const chat = await this.gatewayOf(app).chat(chatId);
     this.topics.set(chatId, { at: Date.now(), topic: chat.topic });
-    await this.renameGroup(chatId, chat.name);
+    await this.renameChat(chatId, chat.name);
     return { topic: chat.topic };
   }
 
@@ -342,7 +336,7 @@ export class SupportFeishuService extends ImChannelService {
       (mention) => mention.openId === botOpenId,
     );
     const inTicket =
-      event.rootId !== null && (await this.isTicketThread(event.rootId));
+      event.rootId !== null && (await this.isBoundThread(event.rootId));
     const fromOwnTenant =
       Boolean(event.tenantKey) && event.senderTenantKey === event.tenantKey;
     if (
@@ -378,9 +372,10 @@ export class SupportFeishuService extends ImChannelService {
     fromOwnTenant: boolean,
   ): Promise<boolean> {
     const group = await this.root()
-      .query.selectFrom('supportImGroups')
+      .query.selectFrom('messagingChats')
       .select('external')
-      .where('provider', '=', this.provider)
+      .where('platform', '=', this.platform)
+      .where('connectionId', '=', this.connectionId)
       .where('chatId', '=', chatId)
       .executeTakeFirst();
     if (!group || (group.external && fromOwnTenant)) return false;
@@ -500,7 +495,7 @@ export class SupportFeishuService extends ImChannelService {
       // In the language the reply is plainly written in, which is the customer's.
       const note = await imReply(
         this.root(),
-        this.provider,
+        this.platform,
         'filesNotSent',
         scriptLanguage(target.text),
         { count: refused },
@@ -516,7 +511,7 @@ export class SupportFeishuService extends ImChannelService {
     return sent[0] ?? '';
   }
 
-  protected groupDetails(app: Row, chatId: string) {
+  protected chatDetails(app: Row, chatId: string) {
     return this.gatewayOf(app).chat(chatId);
   }
 
@@ -545,7 +540,7 @@ export class SupportFeishuService extends ImChannelService {
    * external group's, or without the `im:message:readonly` scope). Those stay in the group; the message goes on
    * without them.
    */
-  protected async wordsOf(
+  protected async read(
     app: Row,
     message: Row,
     locale: unknown,
@@ -637,15 +632,6 @@ export class SupportFeishuService extends ImChannelService {
 
   protected override refusedOf(message: Row): readonly RefusedImFile[] {
     return this.notDownloaded.get(message) ?? [];
-  }
-
-  protected override storeFiles(
-    connection: DatabaseConnection,
-    app: Row,
-    files: readonly File[],
-    owner: { readonly type: 'ticket' | 'ticketEntry'; readonly id: string },
-  ): Promise<StoredImFiles> {
-    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   /** A topic closed in Feishu takes no reply however often it is tried. */

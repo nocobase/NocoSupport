@@ -363,7 +363,7 @@ const test = createAppTest({
     },
     supportFeishu: { longConnection: false },
     supportSlack: { socketMode: false },
-    supportDiscord: { gateway: false },
+    discord: { gateway: false },
     supportTeams: {
       loginUrl: origin,
       keysUrl: `${origin}/keys`,
@@ -542,8 +542,14 @@ async function world(testApp: TestApp, app: { container: any }, teamId = TEAM) {
   };
   const row = async (connection: any, thread: string, id: string) =>
     (await connection.query
-      .selectFrom('supportImMessages')
-      .select(['provider', 'ticketId', 'state', 'reason', 'chatId'])
+      .selectFrom('messagingInbound')
+      .select([
+        'platform as provider',
+        'subjectId as ticketId',
+        'state',
+        'reason',
+        'chatId',
+      ])
       .where('messageId', '=', `${channel};messageid=${thread}|${id}`)
       .executeTakeFirstOrThrow()) as Body;
   return {
@@ -706,7 +712,7 @@ test('the public address keeps nothing without Microsoft’s token for this bot 
       .status,
   ).toBe(401);
   const stored = await connection.query
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .select('id')
     .where('chatId', '=', w.channel)
     .execute();
@@ -733,7 +739,7 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
   const w = await world(testApp, app);
   const stored = async () =>
     connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .select('id')
       .where('chatId', '=', w.channel)
       .execute();
@@ -779,7 +785,7 @@ test('a mention waits for a binding, then opens a ticket in its thread; chatter 
 
   await w.bind();
   const { ticketId, state } = await w.row(connection, first, first);
-  expect(state).toBe('processed');
+  expect(state).toBe('handled');
   const ticket = (await send(w.lead, 'GET', `/tickets/${ticketId}`)).body.data;
   expect(ticket).toMatchObject({
     title: 'the printer is down',
@@ -879,9 +885,9 @@ test('what Microsoft asks to retry is retried, and the rest tells a person at on
   const { ticketId } = await w.row(connection, root, root);
   const delivery = async () =>
     (await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select(['id', 'state', 'attempts', 'lastError'])
-      .where('ticketId', '=', ticketId)
+      .where('subjectId', '=', ticketId)
       .where('kind', '=', 'reply')
       .orderBy('createdAt', 'desc')
       .executeTakeFirstOrThrow()) as Body;
@@ -900,9 +906,9 @@ test('what Microsoft asks to retry is retried, and the rest tells a person at on
 
   postError = { status: 403, code: 'BotNotInConversationRoster' };
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date() })
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('state', '=', 'pending')
     .execute();
   await w.service().drain();
@@ -1018,9 +1024,9 @@ for (const action of [
     );
     expect(
       await connection.query
-        .selectFrom('supportImThreads')
-        .select('ticketId')
-        .where('provider', '=', 'teams')
+        .selectFrom('messagingThreads')
+        .select('subjectId as ticketId')
+        .where('platform', '=', 'teams')
         .where('chatId', '=', w.channel)
         .execute(),
     ).toEqual([]);
@@ -1069,8 +1075,8 @@ test('Teams stores authenticated inline images, applies upload limits and never 
   ];
   const id = await w.say('pictures', { thread: root, attachments });
   const message = await connection.query
-    .selectFrom('supportImMessages')
-    .select(['entryId', 'refusedFiles'])
+    .selectFrom('messagingInbound')
+    .select(['resultId as entryId', 'refusedFiles'])
     .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
     .executeTakeFirstOrThrow();
   expect(
@@ -1129,9 +1135,9 @@ test('installation registers only the selected team channel before a message and
   ).toEqual({ teamId: TEAM, serviceUrl });
   expect(
     await connection.query
-      .selectFrom('supportImGroups')
+      .selectFrom('messagingChats')
       .select('id')
-      .where('provider', '=', 'teams')
+      .where('platform', '=', 'teams')
       .where('chatId', '=', TEAM)
       .execute(),
   ).toEqual([]);
@@ -1143,7 +1149,7 @@ test('installation registers only the selected team channel before a message and
     company: { id: w.company.id },
   });
   const root = await w.say('<at>Bot</at> ready', w.mention);
-  expect((await w.row(connection, root, root)).state).toBe('processed');
+  expect((await w.row(connection, root, root)).state).toBe('handled');
   // Disabled apps acknowledge but do not register installations.
   expect(
     (
@@ -1307,14 +1313,14 @@ test('Teams retries a later image without repeating confirmed body or earlier im
   };
   await w.service().drain();
   const pending = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .selectAll()
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .executeTakeFirstOrThrow();
   expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date(0) })
     .where('id', '=', pending.id as string)
     .execute();
@@ -1326,7 +1332,7 @@ test('Teams retries a later image without repeating confirmed body or earlier im
   ).toEqual(['retry body', 'first.png', 'second.png']);
   expect(
     await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select(['state', 'attempts'])
       .where('id', '=', pending.id as string)
       .executeTakeFirstOrThrow(),
@@ -1352,27 +1358,27 @@ test('Teams receives channel documents with selected-site access and rejects ina
     graphMessages.set(id, [reference]);
     await w.say('a document', { id, thread: root, attachments: [reference] });
     const row = await connection.query
-      .selectFrom('supportImMessages')
+      .selectFrom('messagingInbound')
       .selectAll()
       .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
       .executeTakeFirstOrThrow();
-    expect(row).toMatchObject({ state: 'processed' });
+    expect(row).toMatchObject({ state: 'handled' });
     return row;
   };
   const beforeLeaks = graphTokenLeaks;
   const row = await receive('ok');
-  expect(row.state).toBe('processed');
+  expect(row.state).toBe('handled');
   expect(
     await connection.query
       .selectFrom('supportFiles')
       .select(['filename', 'mimeType'])
-      .where('ownerId', '=', row.entryId)
+      .where('ownerId', '=', row.resultId)
       .execute(),
   ).toEqual([{ filename: 'customer.txt', mimeType: 'text/plain' }]);
   expect(graphTokenLeaks).toBe(beforeLeaks);
   // Selected scopes may deny shares resolution; use only the authorized channel folder as a fallback.
   sharesDenied = true;
-  expect((await receive('fallback')).state).toBe('processed');
+  expect((await receive('fallback')).state).toBe('handled');
   sharesDenied = false;
   graphDenied = true;
   expect(JSON.parse(String((await receive('denied')).refusedFiles))).toEqual([
@@ -1479,9 +1485,9 @@ for (const stage of ['upload-response', 'link']) {
     failLink = stage === 'link';
     await w.service().drain();
     const pending = await connection.query
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .selectAll()
-      .where('ticketId', '=', ticketId)
+      .where('subjectId', '=', ticketId)
       .where('kind', '=', 'reply')
       .executeTakeFirstOrThrow();
     expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
@@ -1495,7 +1501,7 @@ for (const stage of ['upload-response', 'link']) {
     expect(uploadAttempts).toHaveLength(1);
     const callsBefore = graphCalls;
     await connection.query
-      .updateTable('supportImDeliveries')
+      .updateTable('messagingOutbound')
       .set({ nextAttemptAt: new Date(0) })
       .where('id', '=', pending.id)
       .execute();
@@ -1509,7 +1515,7 @@ for (const stage of ['upload-response', 'link']) {
     ]);
     expect(
       await connection.query
-        .selectFrom('supportImDeliveries')
+        .selectFrom('messagingOutbound')
         .select(['state', 'attempts'])
         .where('id', '=', pending.id)
         .executeTakeFirstOrThrow(),
@@ -1582,9 +1588,9 @@ test('Teams retries a temporary Graph sign-in failure instead of counting the do
   const before = posted.length;
   await w.service().drain();
   const pending = await connection.query
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .selectAll()
-    .where('ticketId', '=', ticketId)
+    .where('subjectId', '=', ticketId)
     .where('kind', '=', 'reply')
     .executeTakeFirstOrThrow();
   expect(pending).toMatchObject({
@@ -1594,7 +1600,7 @@ test('Teams retries a temporary Graph sign-in failure instead of counting the do
   expect(JSON.parse(String(pending.payload)).teamsProgress.refused).toEqual([]);
   graphTokenError = false;
   await connection.query
-    .updateTable('supportImDeliveries')
+    .updateTable('messagingOutbound')
     .set({ nextAttemptAt: new Date(0) })
     .where('id', '=', pending.id)
     .execute();
@@ -1640,17 +1646,17 @@ for (const failure of ['sign-in 503', 'non-JSON sign-in 503', 'download 503']) {
           : [reference],
       });
       const message = await connection.query
-        .selectFrom('supportImMessages')
+        .selectFrom('messagingInbound')
         .selectAll()
         .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
         .executeTakeFirstOrThrow();
       expect(message).toMatchObject({
-        state: 'processed',
-        ticketId,
+        state: 'handled',
+        subjectId: ticketId,
         reason: null,
       });
-      expect(message.entryId).toBeTruthy();
-      entries.push(String(message.entryId));
+      expect(message.resultId).toBeTruthy();
+      entries.push(String(message.resultId));
       expect(JSON.parse(String(message.refusedFiles))).toEqual([
         {
           name: markerOnly ? 'file' : 'customer.txt',
@@ -1661,14 +1667,14 @@ for (const failure of ['sign-in 503', 'non-JSON sign-in 503', 'download 503']) {
         await connection.query
           .selectFrom('ticketEntries')
           .select(['type', 'content'])
-          .where('id', '=', message.entryId)
+          .where('id', '=', message.resultId)
           .executeTakeFirstOrThrow(),
       ).toEqual({ type: 'customerMessage', content: body });
       expect(
         await connection.query
           .selectFrom('supportFiles')
           .select('id')
-          .where('ownerId', '=', message.entryId)
+          .where('ownerId', '=', message.resultId)
           .execute(),
       ).toEqual([]);
     }
@@ -1722,16 +1728,16 @@ test('Teams recognizes document markers in HTML attachments without querying Gra
     ],
   });
   const message = await connection.query
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .selectAll()
     .where('messageId', '=', `${w.channel};messageid=${root}|${id}`)
     .executeTakeFirstOrThrow();
-  expect(message).toMatchObject({ state: 'processed', refusedFiles: null });
+  expect(message).toMatchObject({ state: 'handled', refusedFiles: null });
   expect(
     await connection.query
       .selectFrom('supportFiles')
       .select('filename')
-      .where('ownerId', '=', message.entryId)
+      .where('ownerId', '=', message.resultId)
       .execute(),
   ).toEqual([{ filename: 'customer.txt' }]);
   expect(
@@ -1739,7 +1745,7 @@ test('Teams recognizes document markers in HTML attachments without querying Gra
       await connection.query
         .selectFrom('ticketEntries')
         .select('content')
-        .where('id', '=', message.entryId)
+        .where('id', '=', message.resultId)
         .executeTakeFirstOrThrow()
     ).content,
   ).toBe('The document marker is only in HTML');
@@ -1758,17 +1764,17 @@ test('Teams opens a new ticket from customer text even when Graph sign-in is una
   const body = 'A new customer issue with a document during a Graph outage';
   const id = await w.say(body, { ...w.mention, attachments: [reference] });
   const message = await connection.query
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .selectAll()
     .where('messageId', '=', `${w.channel};messageid=${id}|${id}`)
     .executeTakeFirstOrThrow();
-  expect(message.state).toBe('processed');
-  expect(message.ticketId).toBeTruthy();
-  expect(message.ticketId).not.toBe(previous.ticketId);
+  expect(message.state).toBe('handled');
+  expect(message.subjectId).toBeTruthy();
+  expect(message.subjectId).not.toBe(previous.ticketId);
   expect(JSON.parse(String(message.refusedFiles))).toEqual([
     { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
   ]);
-  const ticket = (await send(w.lead, 'GET', `/tickets/${message.ticketId}`))
+  const ticket = (await send(w.lead, 'GET', `/tickets/${message.subjectId}`))
     .body.data;
   expect(ticket.description).toBe(body);
 });

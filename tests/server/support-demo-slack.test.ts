@@ -262,9 +262,9 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     invoiceThread.deliveries.find((d: Body) => d.kind === 'ack'),
   ).toMatchObject({ state: 'sent' });
   const ack = await query()
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select('content')
-    .where('ticketId', '=', String(invoice.id))
+    .where('subjectId', '=', String(invoice.id))
     .where('kind', '=', 'ack')
     .executeTakeFirstOrThrow();
   expect(String(ack.content)).toMatch(/Ticket #\d+ is open/u);
@@ -296,9 +296,9 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
   // As Slack brings them: listed under the words, never written into them.
   expect(String(attachmentEntry.content)).not.toContain('attachment://');
   const incomingFiles = await query()
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .select('content')
-    .where('entryId', '=', String(attachmentEntry.id))
+    .where('resultId', '=', String(attachmentEntry.id))
     .executeTakeFirstOrThrow();
   expect(JSON.parse(String(incomingFiles.content))).toMatchObject({
     fileCount: 2,
@@ -318,9 +318,9 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     }),
   ]);
   const slackMention = await query()
-    .selectFrom('supportImMessages')
+    .selectFrom('messagingInbound')
     .select(['content', 'messageId', 'chatId'])
-    .where('ticketId', '=', String(invoice.id))
+    .where('subjectId', '=', String(invoice.id))
     .where('mentionsBot', '=', true)
     .executeTakeFirstOrThrow();
   expect(JSON.parse(String(slackMention.content)).text).toMatch(
@@ -332,19 +332,19 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
   expect(notes.length).toBeGreaterThan(0);
   expect(
     await query()
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('id')
       .where(
-        'entryId',
+        'resultId',
         'in',
         notes.map((e) => String(e.id)),
       )
       .execute(),
   ).toEqual([]);
   const slackFailed = await query()
-    .selectFrom('supportImDeliveries')
+    .selectFrom('messagingOutbound')
     .select('id')
-    .where('ticketId', '=', String(price.id))
+    .where('subjectId', '=', String(price.id))
     .where('state', '=', 'failed')
     .executeTakeFirstOrThrow();
   expect(
@@ -359,7 +359,7 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
   await slack.drain();
   expect(
     await query()
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('state')
       .where('id', '=', String(slackFailed.id))
       .executeTakeFirstOrThrow(),
@@ -377,10 +377,11 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
   });
   for (const table of [
     'supportSlackApps',
-    'supportImGroups',
-    'supportImThreads',
-    'supportImMessages',
-    'supportImDeliveries',
+    'messagingChats',
+    'supportImChatContacts',
+    'messagingThreads',
+    'messagingInbound',
+    'messagingOutbound',
     'supportImPeople',
     'supportTranslations',
     'supportAgentRuns',
@@ -450,9 +451,9 @@ test('preserves a replacement Slack connection and an existing connection on the
     await query().selectFrom('supportSlackApps').selectAll().execute(),
   ).toEqual(real);
   const delivery = await query()
-    .selectFrom('supportImDeliveries')
-    .select(['id', 'ticketId'])
-    .where('provider', '=', 'slack')
+    .selectFrom('messagingOutbound')
+    .select(['id', 'subjectId as ticketId'])
+    .where('platform', '=', 'slack')
     .where('state', '=', 'failed')
     .executeTakeFirstOrThrow();
   expect(
@@ -467,7 +468,7 @@ test('preserves a replacement Slack connection and an existing connection on the
   await slack.drain();
   expect(
     await query()
-      .selectFrom('supportImDeliveries')
+      .selectFrom('messagingOutbound')
       .select('state')
       .where('id', '=', String(delivery.id))
       .executeTakeFirstOrThrow(),

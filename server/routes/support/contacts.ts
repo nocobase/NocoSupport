@@ -17,7 +17,13 @@ import type {
 } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import type { ImChannelService } from '../../providers/support-im/service.js';
+import type { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import {
+  isPeopleChannelOn,
+  linkPerson,
+  peopleOf,
+} from '../../providers/support-im/ticket-handler.js';
+import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 
 import { companyLogos, type CompanyLogoView } from '../../support/files.js';
 import { normalizePhone } from '../../support/values.js';
@@ -238,7 +244,7 @@ export interface ContactAccounts {
     userId: string,
   ) => Promise<void>;
   /** The group channels, whose people a contact's page matches to the contact by hand. */
-  readonly channels?: () => readonly ImChannelService[];
+  readonly channels?: () => readonly MessagingChannel[];
 }
 
 export function contactRoutes(
@@ -251,12 +257,14 @@ export function contactRoutes(
   /** The group channels connected and on: a contact's page offers each, matched or not. */
   const channelsOn = async () => {
     const all = channels?.() ?? [];
-    const on = await Promise.all(all.map((service) => service.isOn()));
+    const on = await Promise.all(
+      all.map((service) => isPeopleChannelOn(service)),
+    );
     return all.filter((_, index) => on[index]);
   };
   const channelOf = async (provider: string) => {
     const service = (await channelsOn()).find(
-      (candidate) => candidate.provider === provider,
+      (candidate) => candidate.platform === provider,
     );
     if (!service)
       throw notFound('CHANNEL_NOT_FOUND', 'That channel is not on.');
@@ -426,7 +434,7 @@ export function contactRoutes(
         data: {
           ...view,
           can: { edit, delete: remove },
-          channelsOn: on.map((service) => service.provider),
+          channelsOn: on.map((service) => service.platform),
           channelPeople: people.map((person) => ({
             id: str(person.id),
             provider: str(person.provider),
@@ -472,9 +480,11 @@ export function contactRoutes(
         .withPolicy(policyOf(c, 'contacts'))
         .findOne({ filter: { id: contactId } });
       if (!row) throw contactNotFound(contactId);
-      const people = await (
-        await channelOf(provider)
-      ).peopleOf(str(row.companyId));
+      const people = await peopleOf(
+        database.connection(),
+        await channelOf(provider),
+        str(row.companyId),
+      );
       const contactIds = [
         ...new Set(people.flatMap((p) => (p.contactId ? [p.contactId] : []))),
       ];
@@ -558,16 +568,16 @@ export function contactRoutes(
         .findOne({ filter: { id: contactId } });
       if (!row || !row.employed) throw contactNotFound(contactId);
       const service = await channelOf(input.provider);
-      const person = (await service.peopleOf(str(row.companyId))).find(
-        (candidate) => candidate.senderId === input.senderId,
-      );
+      const person = (
+        await peopleOf(database.connection(), service, str(row.companyId))
+      ).find((candidate) => candidate.senderId === input.senderId);
       if (!person)
         throw notFound(
           'CHANNEL_PERSON_NOT_FOUND',
           'They have not written in this company’s groups.',
         );
       const linked = await database.transaction((connection) =>
-        service.linkPerson(connection, {
+        linkPerson(connection, service, {
           senderId: input.senderId,
           contactId,
           name: person.name,
@@ -1067,6 +1077,11 @@ export function contactRoutes(
         // Whoever in a group channel they were stands unmatched: their next message finds or makes their contact.
         await connection.query
           .deleteFrom('supportImPeople')
+          .where('contactId', '=', contactId)
+          .execute();
+        // A chat they were the default contact of has none now.
+        await connection.query
+          .deleteFrom(IM_CHAT_CONTACTS)
           .where('contactId', '=', contactId)
           .execute();
         await contacts.deleteOne({ filter: { id: contactId } });

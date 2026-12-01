@@ -5,7 +5,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { DEMO_DISCORD_BOT_ID } from '../../providers/support-discord/demo-gateway.js';
-import { DISCORD_APP_ID } from '../../providers/support-discord/service.js';
+import { supportDiscordApp } from '../discord-connection.js';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
@@ -453,20 +453,18 @@ export async function importDemo(
     .where('id', '=', FEISHU_APP_ID)
     .executeTakeFirst();
   const discordAccount = await context.discordAccount?.();
-  if (discordAccount && context.discordConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.discordConnection!(connection, {
-        serviceUserId: discordAccount,
-        ...content.discord,
-      });
-      if (id) await track(connection, 'supportDiscordApps', [id]);
+  if (discordAccount && context.discordConnection) {
+    // Made through the connections service, which writes outside any transaction of the import's.
+    const id = await context.discordConnection(database.connection(), {
+      serviceUserId: discordAccount,
+      ...content.discord,
     });
-  const discordApp = await database
-    .connection()
-    .query.selectFrom('supportDiscordApps')
-    .select(['serviceUserId', 'botUserId', 'botName'])
-    .where('id', '=', DISCORD_APP_ID)
-    .executeTakeFirst();
+    if (id)
+      await database.transaction((connection) =>
+        track(connection, 'connections', [id]),
+      );
+  }
+  const discordApp = await supportDiscordApp(database.connection());
   const slackAccount = await context.slackAccount?.();
   if (slackAccount && context.slackConnection)
     await database.transaction(async (connection) => {

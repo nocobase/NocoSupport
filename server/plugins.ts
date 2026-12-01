@@ -21,6 +21,9 @@ import scheduler from '@nocobase/app-plugin-scheduler/server';
 import file from '@nocobase/app-plugin-file/server';
 import mail from '@nocobase/app-plugin-mail/server';
 import knowledge from '@nocobase/app-plugin-knowledge/server';
+import messaging from '@nocobase/app-plugin-messaging/server';
+import connections from '@nocobase/app-plugin-connections/server';
+import discord from '@nocobase/app-plugin-discord/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
@@ -42,6 +45,9 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   agents,
   knowledge,
   foundation,
+  messaging,
+  connections,
+  discord,
 ]);
 
 export default serverPlugins;

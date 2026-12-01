@@ -175,14 +175,14 @@ export function ticketOptionRoutes(
     async (c) => {
       const [groups, threads] = await Promise.all([
         query()
-          .selectFrom('supportImGroups')
-          .select(['id', 'provider', 'chatId', 'name'])
-          .orderBy('provider', 'asc')
+          .selectFrom('messagingChats')
+          .select(['id', 'platform as provider', 'chatId', 'name'])
+          .orderBy('platform', 'asc')
           .orderBy('name', 'asc')
           .execute(),
         query()
-          .selectFrom('supportImThreads')
-          .select(['provider', 'chatId'])
+          .selectFrom('messagingThreads')
+          .select(['platform as provider', 'chatId'])
           .distinct()
           .execute(),
       ]);

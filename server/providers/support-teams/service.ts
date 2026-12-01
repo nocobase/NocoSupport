@@ -1,20 +1,12 @@
-import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
+import type { DatabaseManager } from '@nocobase/db';
 
-import {
-  ImChannelService,
-  str,
-  type ImLogger,
-  type Row,
-} from '../support-im/service.js';
+import { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import { str, type ImLogger, type Row } from '../support-im/values.js';
 import {
   fetchChatFiles,
   replyFiles,
-  storeImFiles,
   type RefusedImFile,
-  type StoredImFiles,
   type ChatFileRef,
 } from '../support-im/files.js';
 import { teamsWords, withoutMentions } from './content.js';
@@ -74,8 +66,14 @@ export interface TeamsActivity {
 const messageKey = (conversationId: string, id: string) =>
   `${conversationId}|${id}`;
 
-export class SupportTeamsService extends ImChannelService {
-  readonly provider = 'teams';
+export class SupportTeamsService extends MessagingChannel {
+  readonly platform = 'teams';
+  readonly connectionId = TEAMS_APP_ID;
+
+  /** Kept on a chat for its column; what the bot says goes in the customer's language instead. */
+  protected defaultLocale(): string {
+    return 'zh-CN';
+  }
   private gateway: { key: string; value: TeamsGateway } | null = null;
   private graph: { key: string; value: TeamsGraph } | null = null;
   private readonly verifier: TeamsInboundVerifier;
@@ -92,12 +90,10 @@ export class SupportTeamsService extends ImChannelService {
   constructor(
     database: DatabaseManager,
     private readonly secrets: SecretsService,
-    runtime: () => LifecycleRuntime,
-    private readonly files: ServerFileRepositoryManager,
     private readonly endpoints: TeamsEndpoints,
     logger: ImLogger,
   ) {
-    super(database, runtime, logger);
+    super(database, logger);
     this.verifier = new TeamsInboundVerifier(endpoints);
   }
 
@@ -285,7 +281,7 @@ export class SupportTeamsService extends ImChannelService {
       const selected = activity.conversation?.id;
       if (teamId && selected && activity.serviceUrl) {
         await this.rememberChannel(selected, activity.serviceUrl, teamId);
-        await this.addGroup(selected);
+        await this.addChat(selected);
       }
       return;
     }
@@ -297,7 +293,7 @@ export class SupportTeamsService extends ImChannelService {
       // The channel id, not the event's conversation id (often General), identifies the removed channel.
       const known = await this.channelRow(channelId);
       if (known && (!teamId || known.teamId === teamId))
-        await this.removeGroup(channelId);
+        await this.removeChat(channelId);
       return;
     }
     const botRemoved =
@@ -320,11 +316,11 @@ export class SupportTeamsService extends ImChannelService {
       .execute();
     for (const channel of channels) {
       const chatId = str(channel.chatId);
-      if (removeTeam) await this.removeGroup(chatId);
+      if (removeTeam) await this.removeChat(chatId);
       else if (event === 'teamRenamed' || chatId === channelId)
-        await this.renameGroup(
+        await this.renameChat(
           chatId,
-          (await this.groupDetails(app, chatId)).name,
+          (await this.chatDetails(app, chatId)).name,
         );
     }
   }
@@ -366,7 +362,7 @@ export class SupportTeamsService extends ImChannelService {
     const root = conversationId.includes(THREAD_MARK)
       ? conversationId
       : `${conversationId}${THREAD_MARK}${id}`;
-    const inTicket = await this.isTicketThread(root);
+    const inTicket = await this.isBoundThread(root);
     if (!mentionsBot && !inTicket) return;
     const teamId = activity.channelData.team?.id;
     await this.rememberChannel(chatId, serviceUrl, teamId);
@@ -556,7 +552,7 @@ export class SupportTeamsService extends ImChannelService {
         ...destination,
         text: await imReply(
           this.root(),
-          this.provider,
+          this.platform,
           'filesNotSent',
           scriptLanguage(target.text),
           { count: notSent },
@@ -569,7 +565,7 @@ export class SupportTeamsService extends ImChannelService {
   }
 
   /** Whether a channel is shared cannot be read from what Teams sends, so all are external and the sender's tenant decides. */
-  protected async groupDetails(app: Row, chatId: string) {
+  protected async chatDetails(app: Row, chatId: string) {
     const channel = await this.channelRow(chatId);
     const name =
       channel?.teamId && channel.serviceUrl
@@ -598,7 +594,7 @@ export class SupportTeamsService extends ImChannelService {
     return member?.name ?? null;
   }
 
-  protected async wordsOf(
+  protected async read(
     app: Row,
     message: Row,
     locale: unknown,
@@ -688,14 +684,6 @@ export class SupportTeamsService extends ImChannelService {
   }
   protected override refusedOf(message: Row): readonly RefusedImFile[] {
     return this.downloaded.get(message)?.refused ?? [];
-  }
-  protected override storeFiles(
-    connection: DatabaseConnection,
-    app: Row,
-    files: readonly File[],
-    owner: { type: 'ticket' | 'ticketEntry'; id: string },
-  ): Promise<StoredImFiles> {
-    return storeImFiles(this.files, connection, app, files, owner);
   }
 
   protected override isPermanent(error: unknown): boolean {

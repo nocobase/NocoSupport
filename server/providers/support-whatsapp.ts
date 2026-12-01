@@ -1,4 +1,3 @@
-import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -6,6 +5,7 @@ import {
   createSecretsTableStore,
   secretsServiceToken,
 } from '@nocobase/app-server/secrets';
+import { messagingToken } from '@nocobase/app-plugin-messaging/server';
 import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import {
@@ -23,10 +23,9 @@ export const supportWhatsappToken = createServiceToken<SupportWhatsappService>(
   'app/support-whatsapp',
 );
 
-const DRAIN_EVERY_MS = 5_000;
-const PRUNE_EVERY_MS = 60 * 60_000;
+const SYNC_TEMPLATES_EVERY_MS = 60 * 60_000;
 
-/** The WhatsApp channel: Meta calls in through a webhook, and a short schedule drains what arrived and what is owed. */
+/** The WhatsApp channel: Meta calls in through a webhook; the messaging engine handles and sends its messages, and its templates are copied hourly. */
 export default class SupportWhatsappProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-whatsapp';
   private schedule?: ScheduleExecutor;
@@ -39,7 +38,6 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
           this.app.container.resolve(databaseManagerToken),
           this.app.container.resolve(secretsServiceToken),
           () => this.app.container.resolve(lifecycleRuntimeToken),
-          this.app.container.resolve(serverFileRepositoryManagerToken),
           {
             graphBase: this.app.config.get<string>('supportWhatsapp.graphBase'),
           },
@@ -65,6 +63,10 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
         connection: () => database.connection(),
       }),
     );
+    // Its messages are stored, handled and sent by the messaging engine, which drains and prunes every channel.
+    this.app.container
+      .resolve(messagingToken)
+      .addChannel(this.app.container.resolve(supportWhatsappToken));
     return Promise.resolve();
   }
 
@@ -74,25 +76,15 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
       .resolve(jobExecutorServiceToken)
       .getScheduleExecutor('app.support-whatsapp');
     await this.schedule.addJob({
-      name: 'drain',
-      options: { every: DRAIN_EVERY_MS },
+      name: 'syncTemplates',
+      options: { every: SYNC_TEMPLATES_EVERY_MS },
       payload: {},
-      execute: () => service.drain(),
-    });
-    await this.schedule.addJob({
-      name: 'prune',
-      options: { every: PRUNE_EVERY_MS },
-      payload: {},
-      execute: async () => {
-        await service.prune();
-        await service.syncTemplatesQuietly();
-      },
+      execute: () => service.syncTemplatesQuietly(),
     });
     await this.schedule.setup();
   }
 
   override async shutdown(): Promise<void> {
     await this.schedule?.shutdown();
-    await this.app.container.resolve(supportWhatsappToken).drain();
   }
 }

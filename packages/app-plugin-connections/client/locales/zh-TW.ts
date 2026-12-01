@@ -1,0 +1,98 @@
+import type { ConnectionsResource } from './en-US.js';
+
+const zhTW: ConnectionsResource = {
+  navigation: {
+    integrations: '整合',
+    connections: '連線',
+    connectionsDescription: '對接外部平台的每個連線的憑證、狀態與執行紀錄',
+  },
+  page: {
+    title: '連線',
+    description: '對接外部平台的每個連線：是否可用、最近的錯誤與執行紀錄。',
+    add: '新增連線',
+    loading: '正在載入連線…',
+    loadFailed: '無法載入連線。',
+    empty: '尚無連線。',
+    platformMissing: '平台外掛未註冊',
+  },
+  actions: {
+    retry: '重試',
+    test: '測試',
+    runs: '執行紀錄',
+    edit: '編輯',
+    delete: '刪除',
+    cancel: '取消',
+    save: '儲存',
+    close: '關閉',
+  },
+  columns: {
+    name: '名稱',
+    platform: '平台',
+    state: '狀態',
+    lastError: '最近錯誤',
+    checkedAt: '檢查時間',
+    actions: '操作',
+  },
+  state: {
+    disabled: '已停用',
+    ok: '正常',
+    error: '發生錯誤',
+    off: '未檢查',
+    pausedUntil: '暫停至 {{time}}',
+  },
+  test: {
+    succeeded: '連線正常。',
+    failed: '連線測試失敗。',
+    skipped: '另一次執行正在進行，請稍後再試。',
+  },
+  form: {
+    createTitle: '新增連線',
+    editTitle: '編輯連線',
+    platform: '平台',
+    choosePlatform: '選擇平台',
+    platformRequired: '請選擇平台。',
+    name: '名稱',
+    nameRequired: '請輸入名稱。',
+    enabled: '啟用',
+    noForm: '此平台的外掛未在此提供設定表單，只能修改名稱與是否啟用。',
+    saved: '連線已儲存。',
+    saveFailed: '無法儲存連線。',
+    forbidden: '您沒有修改連線的權限。',
+    invalidSettings: '部分設定無效。',
+    secretsNotConfigured: '伺服器未設定金鑰（SECRETS_KEYS），無法儲存憑證。',
+    secretUnavailable: '已儲存的憑證無法以目前金鑰解開，請重新輸入。',
+  },
+  secret: {
+    set: '已設定',
+    notSet: '未設定',
+    cleared: '將被清除',
+    keepPlaceholder: '已儲存，留空則維持不變。',
+    clear: '清除',
+    undoClear: '保留',
+  },
+  runs: {
+    title: '{{name}} 的執行紀錄',
+    description: '最近的測試、同步與拉取，保留 30 天。',
+    loadFailed: '無法載入執行紀錄。',
+    empty: '尚未執行過。',
+    kind: '類型',
+    state: '狀態',
+    startedAt: '開始時間',
+    detail: '結果',
+    states: {
+      running: '執行中',
+      succeeded: '成功',
+      failed: '失敗',
+      skipped: '已略過',
+    },
+  },
+  delete: {
+    title: '刪除 {{name}}？',
+    description:
+      '將刪除此連線及其儲存的憑證、執行紀錄與 Webhook 收件匣，且無法復原。',
+    done: '連線已刪除。',
+    failed: '無法刪除連線。',
+  },
+};
+
+export default zhTW;
