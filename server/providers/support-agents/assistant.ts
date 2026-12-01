@@ -35,7 +35,7 @@ import {
   githubToolsContext,
   registerGithubTools,
 } from './assistant-github.js';
-import type { SupportGithubService } from '../support-github/service.js';
+import type { SupportGithub } from '../support-github.js';
 import type { Tracker } from '../../routes/support/task-external.js';
 import { DRAFT_TOOL, registerDraftTool } from './assistant-drafts.js';
 
@@ -113,7 +113,7 @@ export function configureAssistant(
   /** Where people edit its method; absent, it follows the skill as shipped. */
   skills: () => SkillLibrary | undefined = () => undefined,
   /** GitHub, read-only, in the repositories the agents may read; absent, the assistant has no GitHub tools. */
-  github: () => SupportGithubService | undefined = () => undefined,
+  github: () => SupportGithub | undefined = () => undefined,
   /** Every platform a task can follow an issue on, for drafting an issue; absent, only a task can be drafted. */
   trackers: () => readonly Tracker[] = () => [],
 ): void {

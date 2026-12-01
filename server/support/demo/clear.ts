@@ -31,6 +31,7 @@ import { restartEmptyNumbering } from '../tickets.js';
 import { parseJson } from '../ticket-rows.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
 import { DEMO_GITHUB_LOGIN } from '../../providers/support-github/demo-gateway.js';
+import { removeDemoTracker } from './clear-trackers.js';
 import { DEMO_JIRA_LOGIN } from '../../providers/support-jira/demo-gateway.js';
 import { DEMO_STUDIO_LOGIN } from '../../providers/support-studio/demo-gateway.js';
 import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
@@ -328,31 +329,21 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'id',
       tracked.supportMailboxes,
     );
-    // The demo's GitHub connection, unless a real token was saved over it (which names its own account).
-    if (tracked.supportGithubApps.length > 0)
-      await connection.query
-        .deleteFrom('supportGithubApps')
-        .where('id', 'in', [...tracked.supportGithubApps])
-        .where('login', '=', DEMO_GITHUB_LOGIN)
-        .execute();
-    if (tracked.supportLinearApps.length > 0)
-      await connection.query
-        .deleteFrom('supportLinearApps')
-        .where('id', 'in', [...tracked.supportLinearApps])
-        .where('login', '=', DEMO_LINEAR_LOGIN)
-        .execute();
-    if (tracked.supportJiraApps.length > 0)
-      await connection.query
-        .deleteFrom('supportJiraApps')
-        .where('id', 'in', [...tracked.supportJiraApps])
-        .where('login', '=', DEMO_JIRA_LOGIN)
-        .execute();
-    if (tracked.supportStudioApps.length > 0)
-      await connection.query
-        .deleteFrom('supportStudioApps')
-        .where('id', 'in', [...tracked.supportStudioApps])
-        .where('login', '=', DEMO_STUDIO_LOGIN)
-        .execute();
+    // The demo's GitHub, Linear, Jira and NocoBase Studio connections go, as Disconnect does, unless credentials of
+    // one's own were saved over them (which name their own account); support keeps each id for the next connection.
+    for (const [platform, table, login] of [
+      ['github', 'supportGithubConnections', DEMO_GITHUB_LOGIN],
+      ['linear', 'supportLinearConnections', DEMO_LINEAR_LOGIN],
+      ['jira', 'supportJiraConnections', DEMO_JIRA_LOGIN],
+      ['studio', 'supportStudioConnections', DEMO_STUDIO_LOGIN],
+    ] as const)
+      await removeDemoTracker(
+        connection,
+        tracked.connections,
+        platform,
+        table,
+        login,
+      );
     // An approval's comments and edits go with it.
     await deleteWhere(connection, 'approvalComments', 'approvalId', approvals);
     await deleteWhere(

@@ -112,7 +112,7 @@ import {
   GithubAgentRefusal,
   INVESTIGATION_GITHUB_CALLS,
 } from '../support-github/agent-reader.js';
-import type { SupportGithubService } from '../support-github/service.js';
+import type { SupportGithub } from '../support-github.js';
 import {
   readSkill,
   type ShippedSkill,
@@ -287,8 +287,7 @@ export class SupportAgentService {
     /** The application's base path, for the links an investigation's note gives to tickets and tasks. */
     private readonly basePath: () => string = () => '',
     /** GitHub, which an investigation of a bug reads through the agents' reader; absent, it is not read. */
-    private readonly github: () => SupportGithubService | undefined = () =>
-      undefined,
+    private readonly github: () => SupportGithub | undefined = () => undefined,
     /**
      * The origin customers reach the application at (`app.publicOrigin`), for the links to help center articles an
      * automatic reply gives; absent, it gives none.

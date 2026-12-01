@@ -29,6 +29,11 @@ import slack from '@nocobase/app-plugin-slack/server';
 import teams from '@nocobase/app-plugin-teams/server';
 import wechat from '@nocobase/app-plugin-wechat/server';
 import whatsapp from '@nocobase/app-plugin-whatsapp/server';
+import issueTracking from '@nocobase/app-plugin-issue-tracking/server';
+import github from '@nocobase/app-plugin-github/server';
+import linear from '@nocobase/app-plugin-linear/server';
+import jira from '@nocobase/app-plugin-jira/server';
+import nocobaseStudio from '@nocobase/app-plugin-nocobase-studio/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
@@ -58,6 +63,11 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   teams,
   wechat,
   whatsapp,
+  issueTracking,
+  github,
+  linear,
+  jira,
+  nocobaseStudio,
 ]);
 
 export default serverPlugins;

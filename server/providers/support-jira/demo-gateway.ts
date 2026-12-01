@@ -3,13 +3,17 @@ import {
   demoAssigneeName,
 } from '../support-external/demo-assignees.js';
 import type {
-  ExternalAssignee,
-  ExternalContainer,
-  ExternalGateway,
-  ExternalIssue,
-  NewIssueWords,
-} from '../support-external/types.js';
-import { JIRA_NOT_FOUND, JiraApiError, type JiraRef } from './gateway.js';
+  IssueAssignee,
+  IssueContainer,
+  NewIssue,
+  TrackedIssue,
+} from '@nocobase/app-plugin-issue-tracking/server';
+import {
+  JIRA_NOT_FOUND,
+  JiraApiError,
+  type JiraRef,
+  type JiraClient,
+} from '@nocobase/app-plugin-jira/server';
 
 /**
  * The demo dataset's Jira connection: its credential is this placeholder, sealed as any other, and a gateway opened
@@ -30,7 +34,7 @@ const notFound = (): JiraApiError => new JiraApiError(JIRA_NOT_FOUND, 404);
  * Jira as the demo connection plays it: the one made-up project, which takes new issues numbered after the last one the
  * demo knows and answers any of its keys as an open issue. Every other project is one the account cannot see.
  */
-export class DemoJiraGateway implements ExternalGateway<JiraRef> {
+export class DemoJiraGateway implements JiraClient {
   constructor(private readonly nextNumber: () => Promise<number>) {}
 
   viewer(): Promise<{ login: string }> {
@@ -45,13 +49,13 @@ export class DemoJiraGateway implements ExternalGateway<JiraRef> {
     return Promise.resolve({ fullName: DEMO_JIRA_PROJECT, hasIssues: true });
   }
 
-  repositories(): Promise<readonly ExternalContainer[]> {
+  repositories(): Promise<readonly IssueContainer[]> {
     return Promise.resolve([
       { fullName: DEMO_JIRA_PROJECT, name: DEMO_PROJECT_NAME, private: false },
     ]);
   }
 
-  issue({ key }: JiraRef): Promise<ExternalIssue> {
+  issue({ key }: JiraRef): Promise<TrackedIssue> {
     const number = new RegExp(`^${DEMO_JIRA_PROJECT}-(\\d+)$`, 'iu').exec(
       key,
     )?.[1];
@@ -64,18 +68,15 @@ export class DemoJiraGateway implements ExternalGateway<JiraRef> {
     );
   }
 
-  async createIssue(
-    container: string,
-    input: NewIssueWords,
-  ): Promise<ExternalIssue> {
+  async createIssue(container: string, input: NewIssue): Promise<TrackedIssue> {
     await this.repository(container);
     return {
       ...demoJiraIssue(await this.nextNumber(), input),
-      assignee: demoAssigneeName(input.assignee),
+      assignee: demoAssigneeName(input.assignee ?? undefined),
     };
   }
 
-  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+  async assignees(container: string): Promise<readonly IssueAssignee[]> {
     await this.repository(container);
     return DEMO_ASSIGNEES;
   }
@@ -97,12 +98,12 @@ export function demoJiraIssue(
   number: number,
   input: { readonly title: string; readonly body: string | null },
   options: { readonly updatedAt?: Date } = {},
-): ExternalIssue {
+): TrackedIssue {
   const label = `${DEMO_JIRA_PROJECT}-${number}`;
   return {
     key: label.toLowerCase(),
     label,
-    pull: false,
+    kind: 'issue',
     title: input.title,
     body: input.body,
     closed: false,

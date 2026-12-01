@@ -11,13 +11,11 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect } from 'vitest';
 
 import { supportJiraToken } from '../../server/providers/support-jira.js';
-import {
-  adfToMarkdown,
-  markdownToAdf,
-} from '../../server/providers/support-jira/adf.js';
-import { parseJiraRef } from '../../server/providers/support-jira/gateway.js';
+import { adfToMarkdown, markdownToAdf } from '@nocobase/app-plugin-jira/server';
+import { parseJiraRef } from '@nocobase/app-plugin-jira/server';
 import { jiraWebhookRoutes } from '../../server/routes/support/jira.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { drainInbox, syncNow } from '../helpers/issue-tracking.js';
 
 // Jira Cloud is played by a local server, so the gateway's real requests are what is tested.
 const EMAIL = 'bot@noco.test';
@@ -278,7 +276,7 @@ async function webhook(app: unknown, secret: string, payload: unknown) {
   const routes = await jiraWebhookRoutes.createRouter(
     app as unknown as Application,
   );
-  return routes.request('/webhooks/jira', {
+  const response = await routes.request('/webhooks/jira', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -288,6 +286,8 @@ async function webhook(app: unknown, secret: string, payload: unknown) {
     },
     body,
   });
+  await drainInbox(app as { container: any });
+  return response;
 }
 
 test('reads a Jira link or SUP-12, with the site a link names, and writes descriptions both ways', () => {
@@ -464,9 +464,7 @@ test('a task follows a Jira issue, opens one, and follows it as it is done, move
       status: { statusCategory: { key: 'done' } },
     },
   });
-  const secret = service(app).open(
-    String((await service(app).app()).webhookSecret),
-  );
+  const secret = String((await service(app).open())?.secrets.webhookSecret);
   expect(
     (
       await webhook(app, secret, {
@@ -502,7 +500,7 @@ test('a task follows a Jira issue, opens one, and follows it as it is done, move
 
   // The schedule reads the others again.
   issue('OPS-301', { status: { statusCategory: { key: 'done' } } });
-  await service(app).reconcile(new Date(Date.now() + 10 * 60_000));
+  await syncNow(app, service(app).connectionId);
   expect(
     (await send(lead, 'GET', `/tasks/${String(opened.body.data.id)}`)).body.data
       .status,
@@ -546,12 +544,9 @@ test("the demo's Jira connection plays Jira with its made-up project", async ({
 }) => {
   const { lead, agent } = await world(testApp);
   await send(lead, 'DELETE', '/supportJira');
-  const database = app.container.resolve(databaseManagerToken);
-  expect(
-    await database.transaction((connection: any) =>
-      service(app).createDemoConnection(connection),
-    ),
-  ).toBe('jira');
+  expect(await service(app).createDemoConnection()).toBe(
+    service(app).connectionId,
+  );
   expect((await send(lead, 'GET', '/supportJira')).body.data).toMatchObject({
     demo: true,
     site: 'https://nocobase-demo.atlassian.net',
@@ -663,9 +658,9 @@ test('opening a task reads its Jira issue again at once, unless it was just read
   await app.container
     .resolve(databaseManagerToken)
     .connection()
-    .query.updateTable('tasks')
+    .query.updateTable('issueLinks')
     .set({ syncedAt: new Date(Date.now() - 60_000) })
-    .where('id', '=', taskId)
+    .where('subjectId', '=', taskId)
     .execute();
   const refreshed = await send(
     lead,

@@ -3,18 +3,18 @@ import {
   demoAssigneeName,
 } from '../support-external/demo-assignees.js';
 import type {
-  ExternalAssignee,
-  ExternalContainer,
-  ExternalGateway,
-  ExternalIssue,
-  NewIssueWords,
-} from '../support-external/types.js';
+  IssueAssignee,
+  IssueContainer,
+  NewIssue,
+  TrackedIssue,
+} from '@nocobase/app-plugin-issue-tracking/server';
 import {
   DEFAULT_LINEAR_WEB_URL,
   LINEAR_NOT_FOUND,
   LinearApiError,
   type LinearRef,
-} from './gateway.js';
+  type LinearClient,
+} from '@nocobase/app-plugin-linear/server';
 
 /**
  * The demo dataset's Linear connection: its key is this placeholder, sealed as any other, and a gateway opened with it
@@ -36,7 +36,7 @@ const notFound = (): LinearApiError =>
  * takes new issues numbered after the last one the demo knows and answers any of its identifiers as an open issue.
  * Every other team is one the key cannot see.
  */
-export class DemoLinearGateway implements ExternalGateway<LinearRef> {
+export class DemoLinearGateway implements LinearClient {
   constructor(private readonly nextNumber: () => Promise<number>) {}
 
   viewer(): Promise<{ login: string }> {
@@ -51,13 +51,13 @@ export class DemoLinearGateway implements ExternalGateway<LinearRef> {
     return Promise.resolve({ fullName: DEMO_LINEAR_TEAM, hasIssues: true });
   }
 
-  repositories(): Promise<readonly ExternalContainer[]> {
+  repositories(): Promise<readonly IssueContainer[]> {
     return Promise.resolve([
       { fullName: DEMO_LINEAR_TEAM, name: DEMO_TEAM_NAME, private: false },
     ]);
   }
 
-  issue({ id }: LinearRef): Promise<ExternalIssue> {
+  issue({ id }: LinearRef): Promise<TrackedIssue> {
     const number = new RegExp(`^${DEMO_LINEAR_TEAM}-(\\d+)$`, 'iu').exec(
       id,
     )?.[1];
@@ -77,18 +77,15 @@ export class DemoLinearGateway implements ExternalGateway<LinearRef> {
     );
   }
 
-  async createIssue(
-    container: string,
-    input: NewIssueWords,
-  ): Promise<ExternalIssue> {
+  async createIssue(container: string, input: NewIssue): Promise<TrackedIssue> {
     await this.repository(container);
     return {
       ...demoLinearIssue(await this.nextNumber(), input),
-      assignee: demoAssigneeName(input.assignee),
+      assignee: demoAssigneeName(input.assignee ?? undefined),
     };
   }
 
-  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+  async assignees(container: string): Promise<readonly IssueAssignee[]> {
     await this.repository(container);
     return DEMO_ASSIGNEES;
   }
@@ -99,12 +96,12 @@ export function demoLinearIssue(
   number: number,
   input: { readonly title: string; readonly body: string | null },
   options: { readonly updatedAt?: Date } = {},
-): ExternalIssue {
+): TrackedIssue {
   const label = `${DEMO_LINEAR_TEAM}-${number}`;
   return {
     key: label.toLowerCase(),
     label,
-    pull: false,
+    kind: 'issue',
     title: input.title,
     body: input.body,
     closed: false,

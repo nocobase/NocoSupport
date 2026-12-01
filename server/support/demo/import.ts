@@ -24,19 +24,23 @@ import {
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { supportChannelApp } from '../channel-connection.js';
-import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
 import { demoIssue } from '../../providers/support-github/demo-gateway.js';
-import { GITHUB_PLATFORM } from '../../providers/support-github/service.js';
-import { writeFollowing as writeFollowingOn } from '../../providers/support-external/service.js';
+import {
+  writeDemoLink,
+  writeFollowing as writeFollowingOn,
+} from '../../providers/support-external/service.js';
 import { demoJiraIssue } from '../../providers/support-jira/demo-gateway.js';
-import { JIRA_NOT_FOUND } from '../../providers/support-jira/gateway.js';
-import { JIRA_PLATFORM } from '../../providers/support-jira/service.js';
 import { demoStudioIssue } from '../../providers/support-studio/demo-gateway.js';
-import { STUDIO_NOT_FOUND } from '../../providers/support-studio/gateway.js';
-import { STUDIO_PLATFORM } from '../../providers/support-studio/service.js';
 import { demoLinearIssue } from '../../providers/support-linear/demo-gateway.js';
-import { LINEAR_NOT_FOUND } from '../../providers/support-linear/gateway.js';
-import { LINEAR_PLATFORM } from '../../providers/support-linear/service.js';
+
+const GITHUB_PLATFORM = 'github';
+const LINEAR_PLATFORM = 'linear';
+const JIRA_PLATFORM = 'jira';
+const STUDIO_PLATFORM = 'studio';
+const GITHUB_NOT_FOUND = 'GITHUB_NOT_FOUND';
+const LINEAR_NOT_FOUND = 'LINEAR_NOT_FOUND';
+const JIRA_NOT_FOUND = 'JIRA_NOT_FOUND';
+const STUDIO_NOT_FOUND = 'STUDIO_NOT_FOUND';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { createApproval, submitApproval } from '../approvals.js';
@@ -284,9 +288,12 @@ export interface DemoImportContext {
   readonly knowledge: Knowledge;
   /** Starts a source's first sync in the background; absent, its schedule takes it up. */
   readonly startSource?: (sourceId: string) => Promise<unknown>;
+  /** Support's connection on an issue tracker, which the demo's tasks follow issues through; absent, they follow none. */
+  readonly issueConnectionId?: (platform: string) => string | null;
   /**
-   * Makes the demo's GitHub connection when the installation has none, inside the import's transaction; its id, or
-   * nothing when one is there or none can be made. Absent, the demo's GitHub tasks stand without a connection.
+   * Makes the demo's GitHub connection when the installation has none, through the connections service, outside the
+   * import's transactions; its id, or nothing when one is there or none can be made. Absent, the demo's GitHub tasks
+   * stand without a connection.
    */
   readonly githubConnection?: (
     connection: DatabaseConnection,
@@ -550,26 +557,19 @@ export async function importDemo(
     }),
   );
 
-  if (context.githubConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.githubConnection!(connection);
-      if (id) await track(connection, 'supportGithubApps', [id]);
-    });
-  if (context.linearConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.linearConnection!(connection);
-      if (id) await track(connection, 'supportLinearApps', [id]);
-    });
-  if (context.jiraConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.jiraConnection!(connection);
-      if (id) await track(connection, 'supportJiraApps', [id]);
-    });
-  if (context.studioConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.studioConnection!(connection);
-      if (id) await track(connection, 'supportStudioApps', [id]);
-    });
+  // Made through the connections service, which writes outside any transaction of the import's.
+  for (const make of [
+    context.githubConnection,
+    context.linearConnection,
+    context.jiraConnection,
+    context.studioConnection,
+  ]) {
+    const id = make ? await make(database.connection()) : null;
+    if (id)
+      await database.transaction((connection) =>
+        track(connection, 'connections', [id]),
+      );
+  }
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -621,10 +621,12 @@ export async function importDemo(
             : { actor: { id: ownerId }, manual: true, transaction: connection },
         );
         if (external)
-          await connection.repository('tasks').updateMany({
-            filter: { id },
-            values: { externalUpdatedAt: done, syncedAt: done },
-          });
+          await connection.query
+            .updateTable('issueLinks')
+            .set({ closed: true, externalUpdatedAt: done, syncedAt: done })
+            .where('subjectType', '=', 'task')
+            .where('subjectId', '=', id)
+            .execute();
       }
     });
   // After the tickets and the tasks with their links, which the card shows beside each ticket of the group.
@@ -873,23 +875,25 @@ async function followDemoIssue(
           ] as const);
   const assignee = (task.studio ?? task.jira ?? task.linear ?? task.github)
     ?.assignee;
+  const connectionId = context.issueConnectionId?.(platform);
+  if (!connectionId) return;
+  const following = { ...issue, assignee: assignee ?? null };
+  await writeDemoLink(connection, {
+    platform,
+    connectionId,
+    taskId,
+    issue: following,
+    at: created,
+    ...(lost ? { lost: notFound, lostAt: context.now } : {}),
+  });
   await writeFollowingOn(
     connection,
     platform,
     row!,
-    { ...issue, assignee: assignee ?? null },
+    following,
     created,
     ownerId,
   );
-  if (lost)
-    await connection.repository('tasks').updateMany({
-      filter: { id: taskId },
-      values: {
-        syncStatus: 'failed',
-        syncError: notFound,
-        syncedAt: context.now,
-      },
-    });
 }
 
 function hoursAgo(context: DemoImportContext, hours: number): Date {

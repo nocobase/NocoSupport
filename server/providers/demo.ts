@@ -58,20 +58,24 @@ export default class DemoProvider extends ServiceProvider<Application> {
         knowledge: () => container.resolve(knowledgeToken),
         startSource: (sourceId) =>
           container.resolve(supportKnowledgeSourcesToken).start(sourceId),
-        jiraConnection: (connection) =>
-          container.resolve(supportJiraToken).createDemoConnection(connection),
-        studioConnection: (connection) =>
-          container
-            .resolve(supportStudioToken)
-            .createDemoConnection(connection),
-        linearConnection: (connection) =>
-          container
-            .resolve(supportLinearToken)
-            .createDemoConnection(connection),
-        githubConnection: (connection) =>
-          container
-            .resolve(supportGithubToken)
-            .createDemoConnection(connection),
+        issueConnectionId: (platform) =>
+          (
+            [
+              container.resolve(supportGithubToken),
+              container.resolve(supportLinearToken),
+              container.resolve(supportJiraToken),
+              container.resolve(supportStudioToken),
+            ] as const
+          ).find((tracker) => tracker.platform === platform)?.connectionId ??
+          null,
+        jiraConnection: () =>
+          container.resolve(supportJiraToken).createDemoConnection(),
+        studioConnection: () =>
+          container.resolve(supportStudioToken).createDemoConnection(),
+        linearConnection: () =>
+          container.resolve(supportLinearToken).createDemoConnection(),
+        githubConnection: () =>
+          container.resolve(supportGithubToken).createDemoConnection(),
         // The channel's own account, as connecting an app makes it: a disconnected app's is used again.
         feishuAccount: async () => {
           const feishu = container.resolve(supportFeishuToken);

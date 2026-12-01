@@ -442,14 +442,6 @@ const taskFields = [
   'createdAt',
   'updatedAt',
   'source',
-  'externalPlatform',
-  'externalKey',
-  'externalUrl',
-  'syncStatus',
-  'syncError',
-  'syncedAt',
-  'externalUpdatedAt',
-  'externalAssignee',
 ] as const;
 
 /**

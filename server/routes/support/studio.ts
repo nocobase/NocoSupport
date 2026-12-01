@@ -1,4 +1,12 @@
 import {
+  isStudioProjectId,
+  normalizeServer,
+  STUDIO_UNREACHABLE,
+  StudioApiError,
+  type StudioCredential,
+  type StudioService,
+} from '@nocobase/app-plugin-nocobase-studio/server';
+import {
   ApiError,
   apiErrorResponse,
   apiErrorResponses,
@@ -9,31 +17,20 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { ExternalApiError } from '../../providers/support-external/types.js';
-import {
-  isStudioProjectId,
-  normalizeServer,
-  parseStudioCredential,
-  STUDIO_UNREACHABLE,
-  studioCredentialText,
-} from '../../providers/support-studio/gateway.js';
-import {
-  STUDIO_APP_ID,
-  type SupportStudioService,
-} from '../../providers/support-studio/service.js';
+import type { SupportStudio } from '../../providers/support-studio.js';
 import { STUDIO_SETTINGS } from '../../support/resources.js';
 import { externalApiError } from './task-external.js';
+import { requireSettings, SUPPORT_DOMAIN, type SupportEnv } from './shared.js';
 import {
-  requireSettings,
-  str,
-  SUPPORT_DOMAIN,
-  type SupportEnv,
-} from './shared.js';
+  requireSealing,
+  saveTrackerConnection,
+  trackerView,
+} from './tracker-settings.js';
 
-// NocoBase Studio in settings. The server's address and an API key go in here, sealed as one credential. Studio sends
-// no webhooks, so there is no webhook to set up: what changes there is read on the schedule and as a task is opened.
-
-type Row = Record<string, unknown>;
+// NocoBase Studio in settings. The connection is support's row of `connections` (`@nocobase/app-plugin-nocobase-studio`):
+// the server's address and the default owner are its settings, the API key its secret. Studio sends no webhooks, so
+// there is no webhook to set up: what changes there is read on the schedule and as a task is opened. The default
+// project stays support's.
 
 const tags = ['NocoBase Studio tasks'];
 
@@ -117,42 +114,60 @@ const MemberView = z
   })
   .meta({ ref: 'SupportStudioMember' });
 
-const isoOf = (value: unknown): string | null =>
-  value ? new Date(value as string).toISOString() : null;
-
-function appView(service: SupportStudioService, app: Row | undefined) {
+async function appView(studio: SupportStudio) {
+  const {
+    record,
+    lastWebhookAt: _lastWebhookAt,
+    ...view
+  } = await trackerView(studio);
+  const text = (value: unknown) =>
+    typeof value === 'string' && value ? value : null;
   return {
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    server: app?.server ? str(app.server) : null,
-    login: app?.login ? str(app.login) : null,
-    defaultRepo: app?.defaultRepo ? str(app.defaultRepo) : null,
-    defaultOwner: app?.defaultOwner ? str(app.defaultOwner) : null,
-    lastSyncAt: isoOf(app?.lastSyncAt),
-    lastError: app?.lastError ? str(app.lastError) : null,
-    demo: Boolean(app) && service.isDemoApp(app!),
+    ...view,
+    server: text(record?.settings.server),
+    defaultOwner: text(record?.settings.defaultOwner),
   };
 }
 
-/** The saved credential's parts, for what a request leaves out; nothing for the demo's or none. */
-function savedCredential(service: SupportStudioService, app: Row | undefined) {
-  if (!app) return null;
-  try {
-    return parseStudioCredential(service.open(str(app.token)));
-  } catch {
-    return null;
-  }
+/** The saved credential's parts, for what a request leaves out; nothing when there is none. */
+async function savedCredential(
+  studio: SupportStudio,
+): Promise<StudioCredential | null> {
+  if (!(await studio.record())) return null;
+  const open = await studio.open();
+  if (!open) return null;
+  const server = open.settings.server;
+  return {
+    server: typeof server === 'string' ? server : '',
+    token: open.secrets.token ?? '',
+  };
 }
 
 export interface StudioRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
-  studio: () => SupportStudioService;
+  studio: () => SupportStudio;
+  plugin: () => StudioService;
 }
 
 export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
-  const { authenticate, authorization, studio } = deps;
+  const { authenticate, authorization, studio, plugin } = deps;
   const routes = new Hono<SupportEnv>();
+  const gateway = (credential: StudioCredential) =>
+    plugin().gatewayFor({ connectionId: studio().connectionId, credential });
+
+  /** A key typed with its server (the saved one where left out), or the saved credential. */
+  const credentialOf = async (input: {
+    readonly server?: string | undefined;
+    readonly key?: string | undefined;
+  }): Promise<StudioCredential | null> => {
+    const saved = await savedCredential(studio());
+    if (!input.key) return saved;
+    const server = input.server ?? saved?.server;
+    return server
+      ? { server: normalizeServer(server), token: input.key }
+      : null;
+  };
 
   routes.get(
     '/supportStudio',
@@ -167,10 +182,7 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
         'The API key is never answered. Requires `support.studio` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => {
-      const service = studio();
-      return c.json({ data: appView(service, await service.app()) });
-    },
+    async (c) => c.json({ data: await appView(studio()) }),
   );
 
   const projectRefusal = (message: string): ApiError =>
@@ -206,19 +218,13 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const input = c.req.valid('json');
       const service = studio();
-      if (!service.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'STUDIO_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message: 'The application has no master keys to keep the key with.',
-        });
-      const existing = await service.app();
-      const demo = Boolean(existing) && service.isDemoApp(existing!);
+      requireSealing(service, 'key');
+      const existing = await savedCredential(service);
+      const demo = Boolean(existing) && (await service.isDemo());
       // What is left out is the saved credential's, unless that is the demo's, which has none to give.
-      const saved = demo ? null : savedCredential(service, existing);
+      const saved = demo ? null : existing;
       const server = input.server ?? saved?.server;
-      const key = input.key ?? saved?.key;
+      const key = input.key ?? saved?.token;
       const keepDemo = demo && !input.key;
       if (!keepDemo && (!server || !key))
         throw new ApiError({
@@ -240,15 +246,14 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
               : [{ field: 'key', description: 'Enter an API key.' }]),
           ],
         });
-      const credential = keepDemo
-        ? service.open(str(existing!.token))
-        : studioCredentialText({ server: server!, key: key! });
-      let login: string;
+      const credential: StudioCredential = keepDemo
+        ? existing!
+        : { server: normalizeServer(server!), token: key! };
       try {
-        ({ login } = await service.gatewayFor(credential).viewer());
+        await gateway(credential).viewer();
       } catch (error) {
         if (
-          error instanceof ExternalApiError &&
+          error instanceof StudioApiError &&
           error.code !== STUDIO_UNREACHABLE
         )
           throw new ApiError({
@@ -264,12 +269,11 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
       let defaultRepo = input.defaultRepo ?? null;
       if (defaultRepo) {
         try {
-          defaultRepo = (
-            await service.gatewayFor(credential).repository(defaultRepo)
-          ).fullName;
+          defaultRepo = (await gateway(credential).repository(defaultRepo))
+            .fullName;
         } catch (error) {
           if (
-            error instanceof ExternalApiError &&
+            error instanceof StudioApiError &&
             error.code !== STUDIO_UNREACHABLE
           )
             throw projectRefusal(
@@ -279,15 +283,17 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
         }
       }
       // The default owner has to be one of Studio's people; left out, the saved one stays.
+      const record = await service.record();
+      const savedOwner = record?.settings.defaultOwner;
       let defaultOwner: string | null =
         input.defaultOwner === undefined
-          ? existing?.defaultOwner
-            ? str(existing.defaultOwner)
+          ? typeof savedOwner === 'string' && savedOwner
+            ? savedOwner
             : null
           : input.defaultOwner;
       if (input.defaultOwner) {
         try {
-          const people = await service.membersFor(credential);
+          const people = await plugin().membersFor(credential);
           if (!people.some((person) => person.id === input.defaultOwner))
             throw new ApiError({
               status: 'INVALID_ARGUMENT',
@@ -306,22 +312,12 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
           throw externalApiError(error);
         }
       } else if (input.defaultOwner === null) defaultOwner = null;
-      const now = new Date();
-      const values = {
-        token: service.seal(credential),
-        server: keepDemo ? str(existing!.server) : normalizeServer(server!),
-        login,
-        defaultRepo,
-        defaultOwner,
-        enabled: true,
-        lastError: null,
-        updatedAt: now,
-      };
-      await service.save(
-        existing ? values : { ...values, id: STUDIO_APP_ID, createdAt: now },
-        Boolean(existing),
-      );
-      return c.json({ data: appView(service, await service.app()) });
+      await service.updateRow({ defaultRepo });
+      await saveTrackerConnection(service, {
+        settings: { server: credential.server, defaultOwner },
+        secrets: { token: credential.token },
+      });
+      return c.json({ data: await appView(service) });
     },
   );
 
@@ -344,22 +340,13 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
     }),
     apiValidator('json', RepositoriesInput),
     async (c) => {
-      const input = c.req.valid('json');
-      const service = studio();
-      const existing = await service.app();
+      const credential = await credentialOf(c.req.valid('json'));
+      if (!credential) return c.json({ data: [] });
       try {
-        let credential: string | null = null;
-        if (input.key) {
-          const server =
-            input.server ?? savedCredential(service, existing)?.server;
-          if (server)
-            credential = studioCredentialText({ server, key: input.key });
-        } else if (existing) credential = service.open(str(existing.token));
-        if (!credential) return c.json({ data: [] });
-        return c.json({ data: await service.repositoriesFor(credential) });
+        return c.json({ data: await gateway(credential).repositories() });
       } catch (error) {
         // A key Studio refuses is told on saving; here it only offers nothing.
-        if (error instanceof ExternalApiError) return c.json({ data: [] });
+        if (error instanceof StudioApiError) return c.json({ data: [] });
         throw error;
       }
     },
@@ -384,24 +371,15 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
     }),
     apiValidator('json', RepositoriesInput),
     async (c) => {
-      const input = c.req.valid('json');
-      const service = studio();
-      const existing = await service.app();
+      const credential = await credentialOf(c.req.valid('json'));
+      if (!credential) return c.json({ data: [] });
       try {
-        let credential: string | null = null;
-        if (input.key) {
-          const server =
-            input.server ?? savedCredential(service, existing)?.server;
-          if (server)
-            credential = studioCredentialText({ server, key: input.key });
-        } else if (existing) credential = service.open(str(existing.token));
-        if (!credential) return c.json({ data: [] });
-        const people = await service.membersFor(credential);
+        const people = await plugin().membersFor(credential);
         return c.json({
           data: [...people].sort((a, b) => a.name.localeCompare(b.name)),
         });
       } catch (error) {
-        if (error instanceof ExternalApiError) return c.json({ data: [] });
+        if (error instanceof StudioApiError) return c.json({ data: [] });
         throw error;
       }
     },
@@ -423,7 +401,7 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const service = studio();
       await service.disconnect();
-      return c.json({ data: appView(service, undefined) });
+      return c.json({ data: await appView(service) });
     },
   );
 

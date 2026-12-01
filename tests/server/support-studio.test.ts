@@ -10,7 +10,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect } from 'vitest';
 
 import { supportStudioToken } from '../../server/providers/support-studio.js';
-import { parseStudioRef } from '../../server/providers/support-studio/gateway.js';
+import { parseStudioRef } from '@nocobase/app-plugin-nocobase-studio/server';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 // NocoBase Studio is played by a local server under its application path, so the gateway's real requests are what is
@@ -427,9 +427,9 @@ test('a task follows a Studio issue, opens one with its files, and is done when 
   const database = app.container.resolve(databaseManagerToken).connection();
   const stale = () =>
     database.query
-      .updateTable('tasks')
+      .updateTable('issueLinks')
       .set({ syncedAt: new Date(Date.now() - 60_000) })
-      .where('id', '=', taskId)
+      .where('subjectId', '=', taskId)
       .execute();
   issues.set(followed.id, {
     ...followed,
@@ -458,9 +458,11 @@ test('a task follows a Studio issue, opens one with its files, and is done when 
   expect(lost.body.data.external).toMatchObject({
     syncStatus: 'failed',
   });
-  expect(await app.container.resolve(supportStudioToken).app()).toMatchObject({
-    server: SERVER,
-    login: OWNER,
+  expect(
+    await app.container.resolve(supportStudioToken).record(),
+  ).toMatchObject({
+    settings: { server: SERVER },
+    identity: { login: OWNER },
   });
 });
 

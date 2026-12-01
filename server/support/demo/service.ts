@@ -74,7 +74,9 @@ export interface SupportDemoDependencies {
   readonly knowledge: () => Knowledge;
   /** Starts a document source's sync in the background, for the sources the dataset adds. */
   readonly startSource?: (sourceId: string) => Promise<unknown>;
-  /** Makes the demo's GitHub connection when there is none (`SupportGithubService.createDemoConnection`). */
+  /** Support's connection on an issue tracker (`github`, `linear`, `jira`, `studio`), which the demo's tasks follow issues through. */
+  readonly issueConnectionId?: (platform: string) => string | null;
+  /** Makes the demo's GitHub connection when there is none (`SupportGithub.createDemoConnection`). */
   readonly githubConnection?: (
     connection: DatabaseConnection,
   ) => Promise<string | null>;
@@ -395,6 +397,7 @@ export class SupportDemo {
         withoutRoles: this.deps.withoutRoles,
         knowledge: this.deps.knowledge(),
         startSource: this.deps.startSource,
+        issueConnectionId: this.deps.issueConnectionId,
         githubConnection: this.deps.githubConnection,
         linearConnection: this.deps.linearConnection,
         jiraConnection: this.deps.jiraConnection,

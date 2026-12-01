@@ -15,7 +15,7 @@ import {
   GithubAgentRefusal,
   type GithubAgentSession,
 } from '../support-github/agent-reader.js';
-import type { SupportGithubService } from '../support-github/service.js';
+import type { SupportGithub } from '../support-github.js';
 
 /** The tools, in the order the scope offers them. */
 export const GITHUB_TOOLS = [
@@ -75,7 +75,7 @@ const Repo = z
 
 export function registerGithubTools(
   online: OnlineAgentService,
-  github: () => SupportGithubService | undefined,
+  github: () => SupportGithub | undefined,
 ): void {
   const { configurator } = online;
 

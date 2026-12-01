@@ -848,7 +848,7 @@ export function agentRunRoutes(
           'tasks.number as number',
           'tasks.title as title',
           'tasks.status as status',
-          'tasks.externalPlatform as externalPlatform',
+          'tasks.source as source',
         ])
         .where('ticketTaskLinks.ticketId', 'in', [...visible.keys(), ticketId])
         .orderBy('tasks.number')
@@ -866,7 +866,7 @@ export function agentRunRoutes(
       number: Number(row.number),
       title: str(row.title),
       done: row.status === 'done',
-      external: Boolean(row.externalPlatform),
+      external: row.source === 'external',
     });
     const tasksOf = (id: string) =>
       links.filter((row) => row.ticketId === id).map(taskOf);

@@ -1,0 +1,29 @@
+import type { LinearResource } from './en-US.js';
+
+const esES: LinearResource = {
+  connection: {
+    title: 'Linear',
+    description:
+      'Linear issues that records can follow: each one’s title, description and state are read from Linear.',
+  },
+  setup: {
+    token:
+      'Create a personal API key in Linear under Settings › Account › Security & access:',
+    settingsPage: 'Linear security settings',
+    webhook:
+      'In Linear under Settings › API › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, for Issue events.',
+    secret:
+      'Copy the signing secret Linear shows for the webhook. The webhook is optional: without it, issues are read again every few minutes.',
+    endpointLater: 'the address shown after saving',
+    save: 'Enter the key and the signing secret here and save; Test checks the key with Linear.',
+  },
+  form: {
+    token: 'API key',
+    tokenHint: 'Kept sealed; it is never shown again.',
+    webhookSecret: 'Webhook signing secret',
+    webhookSecretHint:
+      'The secret Linear made for the webhook and signs each delivery with.',
+  },
+};
+
+export default esES;

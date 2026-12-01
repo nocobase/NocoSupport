@@ -3,18 +3,18 @@ import {
   demoAssigneeName,
 } from '../support-external/demo-assignees.js';
 import type {
-  ExternalAssignee,
-  ExternalContainer,
-  ExternalGateway,
-  ExternalIssue,
-  NewIssueWords,
-} from '../support-external/types.js';
+  IssueAssignee,
+  IssueContainer,
+  NewIssue,
+  TrackedIssue,
+} from '@nocobase/app-plugin-issue-tracking/server';
 import {
   STUDIO_NOT_FOUND,
   StudioApiError,
   type StudioMember,
   type StudioRef,
-} from './gateway.js';
+  type StudioClient,
+} from '@nocobase/app-plugin-nocobase-studio/server';
 
 /**
  * The demo dataset's NocoBase Studio connection: its credential is this placeholder, sealed as any other, and a gateway
@@ -38,7 +38,7 @@ const notFound = (): StudioApiError =>
  * Studio as the demo connection plays it: the one made-up project, which takes new issues numbered after the last one
  * the demo knows and answers any of its identifiers as an open issue. Every other project is one the key cannot see.
  */
-export class DemoStudioGateway implements ExternalGateway<StudioRef> {
+export class DemoStudioGateway implements StudioClient {
   constructor(private readonly nextNumber: () => Promise<number>) {}
 
   viewer(): Promise<{ login: string }> {
@@ -53,7 +53,7 @@ export class DemoStudioGateway implements ExternalGateway<StudioRef> {
     return Promise.resolve({ fullName: DEMO_STUDIO_PROJECT, hasIssues: true });
   }
 
-  repositories(): Promise<readonly ExternalContainer[]> {
+  repositories(): Promise<readonly IssueContainer[]> {
     return Promise.resolve([
       {
         fullName: DEMO_STUDIO_PROJECT,
@@ -63,7 +63,7 @@ export class DemoStudioGateway implements ExternalGateway<StudioRef> {
     ]);
   }
 
-  issue({ key }: StudioRef): Promise<ExternalIssue> {
+  issue({ key }: StudioRef): Promise<TrackedIssue> {
     const number = new RegExp(`^${DEMO_STUDIO_PREFIX}-(\\d+)$`, 'iu').exec(
       key,
     )?.[1];
@@ -78,16 +78,18 @@ export class DemoStudioGateway implements ExternalGateway<StudioRef> {
 
   async createIssue(
     container: string,
-    input: NewIssueWords & { readonly ownerUserId?: string },
-  ): Promise<ExternalIssue> {
+    input: NewIssue & { readonly ownerUserId?: string },
+  ): Promise<TrackedIssue> {
     await this.repository(container);
     return {
       ...demoStudioIssue(await this.nextNumber(), input),
-      assignee: demoAssigneeName(input.ownerUserId ?? input.assignee),
+      assignee: demoAssigneeName(
+        input.ownerUserId ?? input.assignee ?? undefined,
+      ),
     };
   }
 
-  async assignees(container: string): Promise<readonly ExternalAssignee[]> {
+  async assignees(container: string): Promise<readonly IssueAssignee[]> {
     await this.repository(container);
     return DEMO_ASSIGNEES;
   }
@@ -114,12 +116,12 @@ export function demoStudioIssue(
   number: number,
   input: { readonly title: string; readonly body: string | null },
   options: { readonly updatedAt?: Date } = {},
-): ExternalIssue {
+): TrackedIssue {
   const label = `${DEMO_STUDIO_PREFIX}-${number}`;
   return {
     key: label.toLowerCase(),
     label,
-    pull: false,
+    kind: 'issue',
     title: input.title,
     body: input.body,
     closed: false,

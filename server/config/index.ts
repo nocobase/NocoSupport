@@ -28,8 +28,8 @@ import snowflake from './snowflake.js';
 import users from './users.js';
 import knowledge from './knowledge.js';
 import feishu from './feishu.js';
-import supportGithub from './support-github.js';
-import supportLinear from './support-linear.js';
+import github from './github.js';
+import linear from './linear.js';
 import slack from './slack.js';
 import supportWebhooks from './support-webhooks.js';
 import supportApi from './support-api.js';
@@ -66,8 +66,8 @@ const defaultConfigs: AppConfigFactory<{
   users: ReturnType<typeof users>;
   knowledge: ReturnType<typeof knowledge>;
   feishu: ReturnType<typeof feishu>;
-  supportGithub: ReturnType<typeof supportGithub>;
-  supportLinear: ReturnType<typeof supportLinear>;
+  github: ReturnType<typeof github>;
+  linear: ReturnType<typeof linear>;
   slack: ReturnType<typeof slack>;
   whatsapp: ReturnType<typeof whatsapp>;
   discord: ReturnType<typeof discord>;
@@ -103,8 +103,8 @@ const defaultConfigs: AppConfigFactory<{
   users,
   knowledge,
   feishu,
-  supportGithub,
-  supportLinear,
+  github,
+  linear,
   slack,
   whatsapp,
   discord,

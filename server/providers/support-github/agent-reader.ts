@@ -9,7 +9,6 @@ import type { DatabaseManager } from '@nocobase/db';
 
 import { taskPolicy } from '../../routes/support/task-access.js';
 import { reachesTicket } from '../../routes/support/ticket-access.js';
-import type { ExternalLogger } from '../support-external/service.js';
 import {
   GITHUB_FORBIDDEN,
   GITHUB_INVALID_QUERY,
@@ -25,11 +24,27 @@ import {
   type GithubIssueHit,
   type GithubRelease,
   type GithubThread,
+  type GithubGatewayOptions,
   isGithubRepo,
-} from './gateway.js';
-import type { SupportGithubService } from './service.js';
+} from '@nocobase/app-plugin-github/server';
 
 type Row = Record<string, unknown>;
+
+interface ReaderLogger {
+  warn(context: Record<string, unknown>, message: string): void;
+}
+
+/** Where the reader finds the connection: support's GitHub (`SupportGithub`). */
+export interface GithubAgentSource {
+  /** The agent-readable repositories and a version of the connection, when GitHub is connected; undefined otherwise. */
+  agentSource(): Promise<
+    { readonly repos: AgentRepo[]; readonly version: string } | undefined
+  >;
+  /** The connection's read client, calling `beforeRequest` before each request. */
+  agentGateway(
+    beforeRequest: NonNullable<GithubGatewayOptions['beforeRequest']>,
+  ): Promise<GithubGateway>;
+}
 
 /** The most repositories the agents may be given. */
 export const MOST_AGENT_REPOS = 10;
@@ -168,7 +183,7 @@ const errorOf = (error: unknown): GithubAgentRefusal => {
 };
 
 /**
- * The one way the agents read GitHub. One per process, as `SupportGithubService` is, so its answers are shared by every
+ * The one way the agents read GitHub. One per process, as `SupportGithub` is, so its answers are shared by every
  * run in it: a run on another process asks again, which the limits bound.
  */
 export class GithubAgentReader {
@@ -183,9 +198,9 @@ export class GithubAgentReader {
   >();
 
   constructor(
-    private readonly github: SupportGithubService,
+    private readonly github: GithubAgentSource,
     private readonly database: DatabaseManager,
-    private readonly logger: ExternalLogger,
+    private readonly logger: ReaderLogger,
     private readonly clock: () => number = () => Date.now(),
   ) {}
 
@@ -206,7 +221,7 @@ export class GithubAgentReader {
 
   /** The agent-readable repositories, when GitHub is connected; empty otherwise. */
   async repos(): Promise<AgentRepo[]> {
-    return agentReposOf(await this.github.enabledApp());
+    return (await this.github.agentSource())?.repos ?? [];
   }
 
   /**
@@ -234,9 +249,9 @@ export class GithubAgentReader {
     ticketId: string,
     budget: CallBudget,
   ): Promise<GithubAgentSession> {
-    const app = await this.github.enabledApp();
-    const repos = agentReposOf(app);
-    if (!app || !repos.length)
+    const source = await this.github.agentSource();
+    const repos = source?.repos ?? [];
+    if (!source || !repos.length)
       throw new GithubAgentRefusal('GITHUB_NOT_CONNECTED');
     if (!(await reachesTicket(this.database, authz, 'view', ticketId)))
       throw new GithubAgentRefusal('NO_TICKET_ACCESS');
@@ -244,8 +259,8 @@ export class GithubAgentReader {
       throw new GithubAgentRefusal('NO_TASK_ACCESS');
     return new GithubAgentSession(
       this,
-      this.github.agentGateway(app, (kind) => budget.spend(kind)),
-      `${String(app.updatedAt)}`,
+      await this.github.agentGateway((kind) => budget.spend(kind)),
+      source.version,
       repos,
     );
   }

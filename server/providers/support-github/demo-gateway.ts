@@ -12,15 +12,16 @@ import {
   type GithubRelease,
   type GithubRepository,
   type GithubThread,
-} from './gateway.js';
+} from '@nocobase/app-plugin-github/server';
+import type {
+  IssueAssignee,
+  NewIssue,
+} from '@nocobase/app-plugin-issue-tracking/server';
+
 import {
   DEMO_ASSIGNEES,
   demoAssigneeName,
 } from '../support-external/demo-assignees.js';
-import type {
-  ExternalAssignee,
-  NewIssueWords,
-} from '../support-external/types.js';
 
 /**
  * The demo dataset's connection: its token is this placeholder, sealed as any other, and a gateway opened with it is
@@ -165,16 +166,16 @@ export class DemoGithubGateway extends GithubGateway {
 
   override async createIssue(
     repo: string,
-    input: NewIssueWords,
+    input: NewIssue,
   ): Promise<GithubIssue> {
     if (!isDemoRepo(repo)) throw notFound();
     return {
       ...demoIssue(await this.nextNumber(), input),
-      assignee: demoAssigneeName(input.assignee),
+      assignee: demoAssigneeName(input.assignee ?? undefined),
     };
   }
 
-  override assignees(repo: string): Promise<readonly ExternalAssignee[]> {
+  override assignees(repo: string): Promise<readonly IssueAssignee[]> {
     if (!isDemoRepo(repo)) return Promise.reject(notFound());
     return Promise.resolve(DEMO_ASSIGNEES);
   }
@@ -190,7 +191,7 @@ export function demoIssue(
   return {
     key: label.toLowerCase(),
     label,
-    pull: options.pull === true,
+    kind: options.pull === true ? 'pull' : 'issue',
     title: input.title,
     body: input.body,
     closed: false,

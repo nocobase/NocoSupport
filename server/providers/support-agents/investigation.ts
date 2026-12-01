@@ -18,6 +18,7 @@ import {
   type AgentRunStatus,
 } from '../../support/agent-runs.js';
 import { isPublicScope } from '../../support/knowledge-spaces.js';
+import { taskExternals } from '../../support/tasks.js';
 import { toDate } from '../../support/ticket-rows.js';
 import type { DraftSource } from './draft.js';
 import {
@@ -328,21 +329,26 @@ export async function investigationMaterial(
         sort: (sort) => sort.field('number').desc(),
         limit: MOST_TASKS,
       });
+    // The issues they follow, as their last read left them.
+    const externals = await taskExternals(
+      connection,
+      rows.map((row) => str(row.id)),
+    );
     tasks = rows.map((row, index) => {
       const external =
-        str(row.source) === 'external' || Boolean(row.externalUrl);
+        str(row.source) === 'external'
+          ? (externals.get(str(row.id)) ?? null)
+          : null;
       return {
         ref: `K${index + 1}`,
         id: str(row.id),
         number: Number(row.number),
         title: str(row.title),
         status: str(row.status),
-        platform: external ? str(row.externalPlatform) || null : null,
-        url: external ? str(row.externalUrl) || null : null,
-        syncStatus: external ? str(row.syncStatus) || null : null,
-        syncedAt: external
-          ? (toDate(row.syncedAt)?.toISOString() ?? null)
-          : null,
+        platform: external?.platform ?? null,
+        url: external?.url ?? null,
+        syncStatus: external?.syncStatus ?? null,
+        syncedAt: external?.syncedAt ?? null,
       };
     });
     checks.push(
@@ -505,6 +511,11 @@ async function sameProblemOf(
             sort: (sort) => sort.field('number').desc(),
           })) as readonly Record<string, unknown>[])
       : [];
+  // The issues they follow, as their last read left them.
+  const sameExternals = await taskExternals(
+    connection,
+    readable.map((task) => str(task.id)),
+  );
   let ticketRef = 0;
   let taskRef = 0;
   const groups = places.flatMap((place) => {
@@ -519,26 +530,28 @@ async function sameProblemOf(
       .filter((one) => inGroup.has(str(one.id)))
       .slice(0, MOST_SAME_TICKETS);
     const shownIds = new Set(shown.map((one) => str(one.id)));
-    const tasks = readable
+    const sameTasks = readable
       .filter((task) =>
         links.some(
           (link) => link.taskId === task.id && shownIds.has(str(link.ticketId)),
         ),
       )
-      .slice(0, MOST_SAME_TASKS)
-      .map((task) => {
-        const external =
-          str(task.source) === 'external' || Boolean(task.externalUrl);
-        return {
-          ref: `P${(taskRef += 1)}`,
-          id: str(task.id),
-          number: Number(task.number),
-          title: str(task.title),
-          status: str(task.status),
-          platform: external ? str(task.externalPlatform) || null : null,
-          url: external ? str(task.externalUrl) || null : null,
-        };
-      });
+      .slice(0, MOST_SAME_TASKS);
+    const tasks = sameTasks.map((task) => {
+      const external =
+        str(task.source) === 'external'
+          ? (sameExternals.get(str(task.id)) ?? null)
+          : null;
+      return {
+        ref: `P${(taskRef += 1)}`,
+        id: str(task.id),
+        number: Number(task.number),
+        title: str(task.title),
+        status: str(task.status),
+        platform: external?.platform ?? null,
+        url: external?.url ?? null,
+      };
+    });
     return [
       {
         theme: str(place.theme),

@@ -1,0 +1,33 @@
+import type { JiraResource } from './en-US.js';
+
+const idID: JiraResource = {
+  connection: {
+    title: 'Jira',
+    description:
+      'Jira Cloud work items that records can follow: each one’s summary, description and status are read from Jira.',
+  },
+  setup: {
+    token:
+      'Sign in to Atlassian as the account the connection acts for and create an API token:',
+    tokensPage: 'Atlassian API tokens',
+    webhook:
+      'In Jira, under Settings › System › WebHooks, create a webhook to this application’s address followed by {{endpoint}}, with a secret of your own.',
+    events:
+      'Tick the Issue events created, updated and deleted. The webhook is optional: without it, work items are read again every few minutes.',
+    endpointLater: 'the address shown after saving',
+    save: 'Enter the site, the account’s email, the token and the same secret here and save; Test signs in to Jira.',
+  },
+  form: {
+    site: 'Site',
+    siteHint: 'Your Jira Cloud site, such as acme.atlassian.net.',
+    email: 'Account email',
+    emailHint: 'The email of the account the API token belongs to.',
+    token: 'API token',
+    tokenHint: 'Kept sealed; it is never shown again.',
+    webhookSecret: 'Webhook secret',
+    webhookSecretHint:
+      'The secret Jira signs each delivery with; any long random text, entered in both places.',
+  },
+};
+
+export default idID;

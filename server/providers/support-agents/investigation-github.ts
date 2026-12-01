@@ -18,7 +18,7 @@ import type {
   GithubFile,
   GithubIssueHit,
   GithubThread,
-} from '../support-github/gateway.js';
+} from '@nocobase/app-plugin-github/server';
 import { backgroundContext } from './request-system.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
@@ -464,7 +464,7 @@ export async function gatherGithub(
 
   const readable = reads.repos.filter((repo) => repo.contents);
   let changes: ChangesSince | null = null;
-  let code: GithubCodeHit[] = [];
+  const code: GithubCodeHit[] = [];
   let contentsFailed: unknown = null;
   if (readable.length) {
     try {

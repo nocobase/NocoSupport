@@ -287,7 +287,7 @@ export function registerDraftTool(
         const tracker = trackers().find(
           (service) => service.platform === where,
         );
-        if (!tracker || !(await tracker.enabledApp()))
+        if (!tracker || !(await tracker.connected()))
           return asJson({ ticketId, error: 'NOT_CONNECTED' });
         const connection = database.connection();
         const ticket = await connection.query

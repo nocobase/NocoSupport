@@ -11,10 +11,6 @@ import type {
 } from '@nocobase/lifecycle';
 
 import { TASK_LIFECYCLE, type TaskState } from '../lifecycles/tasks.js';
-import { githubLabelOf } from '../providers/support-github/gateway.js';
-import { jiraLabelOf } from '../providers/support-jira/gateway.js';
-import { studioLabelOf } from '../providers/support-studio/gateway.js';
-import { linearLabelOf } from '../providers/support-linear/gateway.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import {
   attachFiles,
@@ -444,6 +440,12 @@ export async function deleteTask(
     .deleteFrom('taskEntries')
     .where('taskId', '=', taskId)
     .execute();
+  // The issue it followed goes on without it.
+  await connection.query
+    .deleteFrom('issueLinks')
+    .where('subjectType', '=', 'task')
+    .where('subjectId', '=', taskId)
+    .execute();
   // Its description's files go back to their uploaders, to expire: nothing is left to reach them through.
   await detachFiles(connection, 'task', taskId, []);
   await connection.repository('tasks').deleteOne({ filter: { id: taskId } });
@@ -487,28 +489,39 @@ export interface TaskExternalView {
   assignee: string | null;
 }
 
-/** A task row's external record, or null for a task of our own. */
-export function taskExternal(row: Row): TaskExternalView | null {
-  if (row.source !== 'external') return null;
-  const url = str(row.externalUrl);
-  const shown =
-    row.externalPlatform === 'linear'
-      ? { label: linearLabelOf(url, str(row.externalKey)), pull: false }
-      : row.externalPlatform === 'jira'
-        ? { label: jiraLabelOf(url, str(row.externalKey)), pull: false }
-        : row.externalPlatform === 'studio'
-          ? { label: studioLabelOf(url, str(row.externalKey)), pull: false }
-          : githubLabelOf(url, str(row.externalKey));
-  return {
-    platform: str(row.externalPlatform),
-    key: shown.label,
-    kind: shown.pull ? 'pull' : 'issue',
-    url,
-    syncStatus: row.syncStatus === 'failed' ? 'failed' : 'synced',
-    syncError: row.syncError ? str(row.syncError) : null,
-    syncedAt: iso(row.syncedAt),
-    assignee: row.externalAssignee ? str(row.externalAssignee) : null,
-  };
+/**
+ * Each external task's record, by task id, from the issue it follows (`issueLinks`, which
+ * `@nocobase/app-plugin-issue-tracking` keeps): the issue as last read, and how that read went. Support keeps one link
+ * per task; a task of our own has none.
+ */
+export async function taskExternals(
+  connection: DatabaseConnection,
+  taskIds: readonly string[],
+): Promise<Map<string, TaskExternalView>> {
+  const result = new Map<string, TaskExternalView>();
+  if (!taskIds.length) return result;
+  const rows = await connection.query
+    .selectFrom('issueLinks')
+    .selectAll()
+    .where('subjectType', '=', 'task')
+    .where('subjectId', 'in', [...new Set(taskIds)])
+    .orderBy('createdAt', 'asc')
+    .execute();
+  for (const row of rows as Row[]) {
+    const taskId = str(row.subjectId);
+    if (result.has(taskId)) continue;
+    result.set(taskId, {
+      platform: str(row.platform),
+      key: str(row.label),
+      kind: row.kind === 'pull' ? 'pull' : 'issue',
+      url: str(row.url),
+      syncStatus: row.syncStatus === 'failed' ? 'failed' : 'synced',
+      syncError: row.syncError ? str(row.syncError) : null,
+      syncedAt: iso(row.syncedAt),
+      assignee: row.assignee ? str(row.assignee) : null,
+    });
+  }
+  return result;
 }
 
 /** Each task's links, by task id, in link order. */
@@ -544,12 +557,16 @@ export async function taskSummaries(
   const shown = [...links.values()].flatMap((list) =>
     list.slice(0, TICKETS_PER_ROW),
   );
-  const [owners, tickets] = await Promise.all([
+  const [owners, tickets, externals] = await Promise.all([
     userNames(
       connection,
       rows.map((row) => row.ownerId),
     ),
     byIds(connection, 'tickets', ['id', 'number', 'title'], shown),
+    taskExternals(
+      connection,
+      rows.filter((row) => row.source === 'external').map((row) => str(row.id)),
+    ),
   ]);
   return rows.map((row) => {
     const id = str(row.id);
@@ -573,7 +590,7 @@ export async function taskSummaries(
       completedAt: iso(row.completedAt),
       createdAt: iso(row.createdAt) ?? '',
       updatedAt: iso(row.updatedAt) ?? '',
-      external: taskExternal(row),
+      external: row.source === 'external' ? (externals.get(id) ?? null) : null,
     };
   });
 }

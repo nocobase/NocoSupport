@@ -29,6 +29,10 @@ import slack from '@nocobase/app-plugin-slack/client';
 import teams from '@nocobase/app-plugin-teams/client';
 import wechat from '@nocobase/app-plugin-wechat/client';
 import whatsapp from '@nocobase/app-plugin-whatsapp/client';
+import github from '@nocobase/app-plugin-github/client';
+import linear from '@nocobase/app-plugin-linear/client';
+import jira from '@nocobase/app-plugin-jira/client';
+import nocobaseStudio from '@nocobase/app-plugin-nocobase-studio/client';
 
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
@@ -66,6 +70,10 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   teams(),
   wechat(),
   whatsapp(),
+  github(),
+  linear(),
+  jira(),
+  nocobaseStudio(),
 ]);
 
 export default clientPlugins;

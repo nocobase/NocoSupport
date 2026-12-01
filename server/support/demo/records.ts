@@ -41,14 +41,8 @@ export const DEMO_COLLECTIONS = [
   // What the web form brought in: the requests behind its tickets and those waiting or set aside.
   'supportFormRequests',
   'tasks',
-  // The demo's GitHub connection, made only when there was none; removal leaves it if a real token replaced the demo's.
-  'supportGithubApps',
-  // The same for Linear, Jira and NocoBase Studio.
-  'supportLinearApps',
-  'supportJiraApps',
-  'supportStudioApps',
-  // The demo's Discord, Feishu and Slack connections (rows of `connections`), made only when support's was not connected;
-  // removal leaves one if credentials of one's own replaced the demo's.
+  // The demo's Discord, Feishu, Slack, GitHub, Linear, Jira and NocoBase Studio connections (rows of `connections`), made
+  // only when support's was not connected; removal leaves one if credentials of one's own replaced the demo's.
   'connections',
   // The demo's chat groups, with what was said in them and sent to them, found by their chat ids.
   'messagingChats',

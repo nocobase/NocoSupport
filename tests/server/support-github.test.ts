@@ -11,8 +11,11 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 
+import { connectionsToken } from '@nocobase/app-plugin-connections/server';
+import { parseGithubRef } from '@nocobase/app-plugin-github/server';
+import { issueTrackingToken } from '@nocobase/app-plugin-issue-tracking/server';
+
 import { supportGithubToken } from '../../server/providers/support-github.js';
-import { parseGithubRef } from '../../server/providers/support-github/gateway.js';
 import { githubWebhookRoutes } from '../../server/routes/support/github.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
@@ -158,7 +161,7 @@ const test = createAppTest({
     },
     supportFeishu: { longConnection: false },
     slack: { socketMode: false },
-    supportGithub: { apiUrl: `http://127.0.0.1:${PORT}`, webUrl: WEB },
+    github: { apiUrl: `http://127.0.0.1:${PORT}`, webUrl: WEB },
   },
 });
 
@@ -250,8 +253,29 @@ async function world(testApp: TestApp) {
 const appService = (app: { container: any }) =>
   app.container.resolve(supportGithubToken);
 
-/** Makes every linked task due for the next read. */
-const later = () => new Date(Date.now() + 10 * 60_000);
+/**
+ * One pass of the schedule over support's GitHub connection, with every linked task due for it and the connection's
+ * backoff from an earlier failure set aside.
+ */
+async function reconcile(app: { container: any }): Promise<void> {
+  const root = app.container.resolve(databaseManagerToken).connection();
+  const id = appService(app).connectionId as string;
+  await root.query
+    .updateTable('issueLinks')
+    .set({ syncedAt: new Date(Date.now() - 60 * 60_000) })
+    .where('connectionId', '=', id)
+    .execute();
+  await root.query
+    .updateTable('connections')
+    .set({ pausedUntil: null })
+    .where('id', '=', id)
+    .execute();
+  await app.container.resolve(issueTrackingToken).sync(id);
+}
+
+/** The webhook's secret, as GitHub was given it. */
+const webhookSecret = async (app: { container: any }): Promise<string> =>
+  String((await appService(app).open())?.secrets.webhookSecret);
 
 async function webhook(
   app: unknown,
@@ -264,17 +288,25 @@ async function webhook(
   const routes = await githubWebhookRoutes.createRouter(
     app as unknown as Application,
   );
-  return routes.request('/webhooks/github', {
+  const response = await routes.request('/webhooks/github', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       'x-github-event': event,
+      'x-github-delivery': randomUUID(),
       'x-hub-signature-256':
         signature ??
         `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`,
     },
     body,
   });
+  // What the connection's inbox keeps is handled at once, as its job would within seconds.
+  await (
+    (app as { container: any }).container.resolve(connectionsToken) as {
+      drain(): Promise<unknown>;
+    }
+  ).drain();
+  return response;
 }
 
 test('reads a pasted link or owner/repo#12, and only from GitHub', () => {
@@ -387,8 +419,14 @@ test('settings: checks the token, never answers it, and only supervisors reach i
     defaultRepo: 'noco/app',
   });
   expect(JSON.stringify(read.body)).not.toContain(GOOD_TOKEN);
-  const row = await appService(app).app();
-  expect(String(row.token)).not.toContain(GOOD_TOKEN);
+  const row = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('connections')
+    .select('secrets')
+    .where('id', '=', appService(app).connectionId)
+    .executeTakeFirstOrThrow();
+  expect(String(row.secrets)).not.toContain(GOOD_TOKEN);
 
   const setup = await send(lead, 'GET', '/supportGithub/webhookSetup');
   expect(setup.body.data.path).toContain('/webhooks/github');
@@ -597,7 +635,7 @@ test('the schedule follows the issue: title, closing with the tickets told, reop
     (await send(lead, 'GET', `/tasks/${mine.id}`)).body.data as Body;
 
   issue(repo, 20, { title: 'Renamed there', state: 'closed', body: null });
-  await appService(app).reconcile(later());
+  await reconcile(app);
   let now = await read();
   expect(now).toMatchObject({
     title: 'Renamed there',
@@ -612,7 +650,7 @@ test('the schedule follows the issue: title, closing with the tickets told, reop
   expect(status?.actorType).toBe('system');
 
   issue(repo, 20, { title: 'Renamed there', state: 'open', body: null });
-  await appService(app).reconcile(later());
+  await reconcile(app);
   now = await read();
   expect(now.status).toBe('todo');
 
@@ -621,7 +659,7 @@ test('the schedule follows the issue: title, closing with the tickets told, reop
     title: 'Stale',
     updated_at: '2020-01-01T00:00:00.000Z',
   });
-  await appService(app).reconcile(later());
+  await reconcile(app);
   expect((await read()).title).toBe('Renamed there');
 });
 
@@ -637,7 +675,7 @@ test('a task losing its issue says so and tells the owner once; the connection f
 
   // GitHub being away is the connection's trouble, not the task's.
   answer = 502;
-  await appService(app).reconcile(later());
+  await reconcile(app);
   expect((await read()).external.syncStatus).toBe('synced');
   expect((await send(lead, 'GET', '/supportGithub')).body.data.lastError).toBe(
     'GITHUB_UNREACHABLE',
@@ -645,13 +683,13 @@ test('a task losing its issue says so and tells the owner once; the connection f
   answer = null;
 
   issues.delete(`${repo}#30`.toLowerCase());
-  await appService(app).reconcile(later());
+  await reconcile(app);
   const failed = await read();
   expect(failed.external).toMatchObject({
     syncStatus: 'failed',
     syncError: 'GITHUB_NOT_FOUND',
   });
-  await appService(app).reconcile(new Date(Date.now() + 20 * 60_000));
+  await reconcile(app);
   const told = await app.container
     .resolve(databaseManagerToken)
     .connection()
@@ -664,7 +702,7 @@ test('a task losing its issue says so and tells the owner once; the connection f
 
   // It comes back when the issue does.
   issue(repo, 30, { title: 'Back' });
-  await appService(app).reconcile(new Date(Date.now() + 30 * 60_000));
+  await reconcile(app);
   expect((await read()).external.syncStatus).toBe('synced');
 });
 
@@ -675,9 +713,7 @@ test('the webhook takes only what is signed, and applies issues', async ({
   const { lead, follow, repo } = await world(testApp);
   issue(repo, 40);
   const mine = await follow(`${repo}#40`);
-  const secret = appService(app).open(
-    String((await appService(app).app()).webhookSecret),
-  );
+  const secret = await webhookSecret(app);
   const payload = (action: string, values: Partial<Issue> = {}) => ({
     action,
     repository: { full_name: repo },
@@ -878,7 +914,7 @@ test('disconnecting forgets the token and the secret, while followed tasks keep 
   const gone = await send(lead, 'DELETE', '/supportGithub');
   expect(gone.status).toBe(200);
   expect(gone.body.data).toMatchObject({ configured: false, login: null });
-  expect(await appService(app).app()).toBeUndefined();
+  expect(await appService(app).record()).toBeUndefined();
   expect(
     (await send(lead, 'GET', '/supportGithub/webhookSetup')).body.data,
   ).toBeNull();
@@ -926,15 +962,13 @@ test("the demo's tasks are never read from GitHub, nor changed by its webhook", 
     (await send(lead, 'GET', `/tasks/${mine.id}`)).body.data as Body;
 
   issue(repo, 50, { title: 'Renamed there', state: 'closed' });
-  await appService(app).reconcile(later());
+  await reconcile(app);
   expect(await read()).toMatchObject({
     title: 'As the story says',
     status: 'todo',
   });
 
-  const secret = appService(app).open(
-    String((await appService(app).app()).webhookSecret),
-  );
+  const secret = await webhookSecret(app);
   expect(
     (
       await webhook(app, secret, 'issues', {
@@ -963,19 +997,10 @@ test("the demo's connection plays GitHub with its made-up repository, and reads 
 }) => {
   const { lead, agent } = await world(testApp);
   const service = appService(app);
-  const database = app.container.resolve(databaseManagerToken);
   // Only where there is none.
-  expect(
-    await database.transaction((connection) =>
-      service.createDemoConnection(connection),
-    ),
-  ).toBeNull();
+  expect(await service.createDemoConnection()).toBeNull();
   await send(lead, 'DELETE', '/supportGithub');
-  expect(
-    await database.transaction((connection) =>
-      service.createDemoConnection(connection),
-    ),
-  ).toBe('github');
+  expect(await service.createDemoConnection()).toBe(service.connectionId);
 
   expect((await send(lead, 'GET', '/supportGithub')).body.data).toMatchObject({
     configured: true,

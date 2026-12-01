@@ -1,3 +1,12 @@
+import {
+  GITHUB_FORBIDDEN,
+  GITHUB_NOT_FOUND,
+  GITHUB_RATE_LIMITED,
+  GITHUB_UNREACHABLE,
+  GithubApiError,
+  type GithubService,
+  isGithubRepo,
+} from '@nocobase/app-plugin-github/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -6,71 +15,43 @@ import {
   apiValidator,
   type AppRootRouteContribution,
   dataResponse,
-  defineRootRoutes,
   describeRoute,
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { supportGithubToken } from '../../providers/support-github.js';
 import {
-  GITHUB_FORBIDDEN,
-  GITHUB_NOT_FOUND,
-  GITHUB_RATE_LIMITED,
-  GITHUB_UNREACHABLE,
-  GithubApiError,
-  isGithubRepo,
-} from '../../providers/support-github/gateway.js';
-import {
-  agentReposOf,
-  MOST_AGENT_REPOS,
-} from '../../providers/support-github/agent-reader.js';
-import {
-  GITHUB_APP_ID,
-  type SupportGithubService,
-} from '../../providers/support-github/service.js';
+  newWebhookSecret,
+  type SupportGithub,
+  supportGithubToken,
+} from '../../providers/support-github.js';
+import { MOST_AGENT_REPOS } from '../../providers/support-github/agent-reader.js';
 import { GITHUB_SETTINGS } from '../../support/resources.js';
+import { requireSettings, SUPPORT_DOMAIN, type SupportEnv } from './shared.js';
 import {
-  requireSettings,
-  str,
-  SUPPORT_DOMAIN,
-  type SupportEnv,
-} from './shared.js';
+  requireSealing,
+  saveTrackerConnection,
+  trackerView,
+  trackerWebhookRoutes,
+} from './tracker-settings.js';
 
-// GitHub in settings, and its webhook. The token and the secret go in here; only someone who may change the connection
-// reads the secret back, as GitHub needs it pasted once.
-
-type Row = Record<string, unknown>;
+// GitHub in settings, and its webhook. The connection is support's row of `connections` (`@nocobase/app-plugin-github`);
+// the token and the secret go in here, and only someone who may change the connection reads the secret back, as GitHub
+// needs it pasted once. Where new issues go and which repositories the agents may read stay support's.
 
 const tags = ['GitHub tasks'];
 const WEBHOOK_PATH = '/webhooks/github';
 
-/** Signed with the secret this connection made; public because GitHub has no session. */
+/**
+ * Where GitHub delivers, as every repository's webhook already says: kept as it was when GitHub became a connection, and
+ * handed to support's connection, whose plugin checks the signature. GitHub caps a delivery at 25 MB.
+ */
 export const githubWebhookRoutes: AppRootRouteContribution<Application> =
-  defineRootRoutes((app) => {
-    const router = new Hono();
-    router.post(
-      WEBHOOK_PATH,
-      // GitHub caps a delivery at 25 MB; an issue's event is far smaller.
-      bodyLimit({
-        maxSize: 25 * 1024 * 1024,
-        onError: (c) => c.text('Payload Too Large', 413),
-      }),
-      async (c) => {
-        const body = new Uint8Array(await c.req.raw.arrayBuffer());
-        const kept = await app.container
-          .resolve(supportGithubToken)
-          .accept(
-            body,
-            c.req.header('x-hub-signature-256'),
-            c.req.header('x-github-event'),
-          );
-        return kept ? c.text('OK', 200) : c.text('Unauthorized', 401);
-      },
-    );
-    return router;
-  });
+  trackerWebhookRoutes(
+    WEBHOOK_PATH,
+    (app) => app.container.resolve(supportGithubToken),
+    25 * 1024 * 1024,
+  );
 
 const Repo = z.string().trim().max(255).refine(isGithubRepo, {
   message: 'Write it as owner/repository.',
@@ -139,20 +120,10 @@ const WebhookSetup = z
   })
   .meta({ ref: 'SupportGithubWebhookSetup' });
 
-const isoOf = (value: unknown): string | null =>
-  value ? new Date(value as string).toISOString() : null;
-
-const appView = (app: Row | undefined, demo = false) => ({
-  configured: Boolean(app),
-  enabled: Boolean(app?.enabled),
-  login: app?.login ? str(app.login) : null,
-  defaultRepo: app?.defaultRepo ? str(app.defaultRepo) : null,
-  lastWebhookAt: isoOf(app?.lastWebhookAt),
-  lastSyncAt: isoOf(app?.lastSyncAt),
-  lastError: app?.lastError ? str(app.lastError) : null,
-  agentRepos: agentReposOf(app),
-  demo,
-});
+async function appView(github: SupportGithub) {
+  const { record, ...view } = await trackerView(github);
+  return { ...view, agentRepos: record ? await github.agentRepos() : [] };
+}
 
 /** What GitHub answered, as this application says it. */
 export function githubApiError(error: unknown): unknown {
@@ -184,11 +155,14 @@ export interface GithubRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   publicBasePath: () => string;
-  github: () => SupportGithubService;
+  github: () => SupportGithub;
+  plugin: () => GithubService;
 }
 
 export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
-  const { authenticate, authorization, publicBasePath, github } = deps;
+  const { authenticate, authorization, publicBasePath, github, plugin } = deps;
+  const gateway = (token: string) =>
+    plugin().gatewayFor({ connectionId: github().connectionId, token });
   const routes = new Hono<SupportEnv>();
 
   routes.get(
@@ -204,13 +178,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         'The token is never answered. Requires `support.github` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => {
-      const service = github();
-      const app = await service.app();
-      return c.json({
-        data: appView(app, Boolean(app) && service.isDemoApp(app!)),
-      });
-    },
+    async (c) => c.json({ data: await appView(github()) }),
   );
 
   routes.get(
@@ -229,13 +197,12 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const service = github();
-      const app = await service.app();
+      const open = await github().open();
       return c.json({
-        data: app
+        data: open
           ? {
               path: `${publicBasePath()}${WEBHOOK_PATH}`,
-              secret: service.open(str(app.webhookSecret)),
+              secret: open.secrets.webhookSecret ?? '',
             }
           : null,
       });
@@ -323,15 +290,10 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const input = c.req.valid('json');
       const service = github();
-      if (!service.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'GITHUB_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message: 'The application has no master keys to keep the token with.',
-        });
-      const existing = await service.app();
-      if (!input.token && !existing)
+      requireSealing(service, 'token');
+      const existing = await service.record();
+      const saved = existing ? await service.open() : undefined;
+      if (!input.token && !saved?.secrets.token)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
           reason: 'INVALID_INPUT',
@@ -341,10 +303,9 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
             { field: 'token', description: 'Enter this token.' },
           ],
         });
-      const token = input.token ?? service.open(str(existing?.token));
-      let login: string;
+      const token = input.token ?? saved?.secrets.token ?? '';
       try {
-        ({ login } = await service.gatewayFor(token).viewer());
+        await gateway(token).viewer();
       } catch (error) {
         if (
           error instanceof GithubApiError &&
@@ -364,7 +325,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       if (defaultRepo) {
         let found: { readonly fullName: string; readonly hasIssues: boolean };
         try {
-          found = await service.gatewayFor(token).repository(defaultRepo);
+          found = await gateway(token).repository(defaultRepo);
         } catch (error) {
           throw repoProblem(error, 'defaultRepo', defaultRepo);
         }
@@ -377,14 +338,14 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       }
       // Each repository the agents may read, as GitHub spells it, with whether the token reads its contents. Without
       // that it is still kept: issues and pull requests can be read, and the page says what cannot.
-      let agentRepos = input.agentRepos ? [] : agentReposOf(existing);
+      let agentRepos = input.agentRepos ? [] : await service.agentRepos();
       for (const repo of input.agentRepos ?? []) {
-        const gateway = service.gatewayFor(token);
+        const reader = gateway(token);
         let fullName: string;
         let contents: boolean;
         try {
-          ({ fullName } = await gateway.repository(repo));
-          contents = await gateway.readsContents(fullName);
+          ({ fullName } = await reader.repository(repo));
+          contents = await reader.readsContents(fullName);
         } catch (error) {
           throw repoProblem(error, 'agentRepos', repo);
         }
@@ -395,31 +356,22 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
         )
           agentRepos = [...agentRepos, { fullName, contents }];
       }
-      const now = new Date();
-      const values = {
-        token: service.seal(token),
-        login,
+      await service.updateRow({
         defaultRepo,
-        agentRepos,
-        enabled: input.enabled ?? true,
-        lastError: null,
-        updatedAt: now,
-      };
-      await service.save(
-        existing
-          ? values
-          : {
-              ...values,
-              id: GITHUB_APP_ID,
-              webhookSecret: service.seal(service.newWebhookSecret()),
-              createdAt: now,
-            },
-        Boolean(existing),
-      );
-      const saved = await service.app();
-      return c.json({
-        data: appView(saved, Boolean(saved) && service.isDemoApp(saved!)),
+        agentRepos: JSON.stringify(agentRepos),
       });
+      await saveTrackerConnection(service, {
+        settings: {},
+        secrets: {
+          token,
+          // Made when the connection is first saved, for GitHub's webhook; kept after.
+          ...(saved?.secrets.webhookSecret
+            ? {}
+            : { webhookSecret: newWebhookSecret() }),
+        },
+        enabled: input.enabled ?? true,
+      });
+      return c.json({ data: await appView(service) });
     },
   );
 
@@ -446,14 +398,10 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     apiValidator('json', RepositoriesInput),
     async (c) => {
       const { token: typed } = c.req.valid('json');
-      const service = github();
-      const saved = typed ? undefined : await service.app();
-      if (!typed && !saved) return c.json({ data: [] });
+      const token = typed ?? (await github().open())?.secrets.token;
+      if (!token) return c.json({ data: [] });
       try {
-        const token = typed ?? service.open(str(saved?.token));
-        return c.json({
-          data: await service.repositoriesFor(token),
-        });
+        return c.json({ data: await gateway(token).repositories() });
       } catch (error) {
         // A token GitHub refuses is told on saving; here it only offers nothing.
         if (error instanceof GithubApiError) return c.json({ data: [] });
@@ -478,7 +426,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const service = github();
       await service.disconnect();
-      return c.json({ data: appView(undefined) });
+      return c.json({ data: await appView(service) });
     },
   );
 

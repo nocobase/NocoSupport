@@ -7,13 +7,13 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect } from 'vitest';
 
 import { supportLinearToken } from '../../server/providers/support-linear.js';
-import { parseLinearRef } from '../../server/providers/support-linear/gateway.js';
+import { parseLinearRef } from '@nocobase/app-plugin-linear/server';
 import { linearWebhookRoutes } from '../../server/routes/support/linear.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { drainInbox, syncNow } from '../helpers/issue-tracking.js';
 
 // Linear is played by a local GraphQL server, so the gateway's real requests are what is tested.
 const GOOD_KEY = 'lin_api_good';
@@ -236,7 +236,7 @@ const test = createAppTest({
     },
     supportFeishu: { longConnection: false },
     slack: { socketMode: false },
-    supportLinear: {
+    linear: {
       apiUrl: `http://127.0.0.1:${PORT}/graphql`,
       webUrl: WEB,
     },
@@ -299,7 +299,7 @@ async function webhook(app: unknown, secret: string, payload: unknown) {
   const routes = await linearWebhookRoutes.createRouter(
     app as unknown as Application,
   );
-  return routes.request('/webhooks/linear', {
+  const response = await routes.request('/webhooks/linear', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -309,6 +309,8 @@ async function webhook(app: unknown, secret: string, payload: unknown) {
     },
     body,
   });
+  await drainInbox(app as { container: any });
+  return response;
 }
 
 test('reads a pasted Linear link or ENG-123, and only from Linear', () => {
@@ -484,7 +486,7 @@ test('a task follows a Linear issue, opens one, and follows it as it is done, mo
   // The schedule reads the others again.
   const other = issue('OPS-201', { state: { type: 'canceled' } });
   expect(other.identifier).toBe('OPS-201');
-  await service(app).reconcile(new Date(Date.now() + 10 * 60_000));
+  await syncNow(app, service(app).connectionId);
   expect(
     (await send(lead, 'GET', `/tasks/${String(opened.body.data.id)}`)).body.data
       .status,
@@ -539,7 +541,7 @@ test('a new Linear issue can be given to one of the team’s members, who need n
     ),
     { assignee: { name: 'Grace Hopper' } },
   );
-  await service(app).reconcile(new Date(Date.now() + 10 * 60_000));
+  await syncNow(app, service(app).connectionId);
   expect(await read()).toBe('Grace Hopper');
   // Left out, Linear is asked for no assignee.
   const nobody = await send(lead, 'POST', '/tasks', {
@@ -570,13 +572,10 @@ test("the demo's Linear connection plays Linear with its made-up team, and reads
   testApp,
 }) => {
   const { lead, agent } = await world(testApp);
-  const database = app.container.resolve(databaseManagerToken);
   await send(lead, 'DELETE', '/supportLinear');
-  expect(
-    await database.transaction((connection: any) =>
-      service(app).createDemoConnection(connection),
-    ),
-  ).toBe('linear');
+  expect(await service(app).createDemoConnection()).toBe(
+    service(app).connectionId,
+  );
   expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
     demo: true,
     login: 'demo@nocobase.demo.example',

@@ -97,11 +97,17 @@ import {
   type Tracker,
   taskExternalRoutes,
 } from './task-external.js';
+import type {
+  PreparedTracker,
+  TrackedIssue,
+} from '@nocobase/app-plugin-issue-tracking/server';
 import { z } from 'zod';
 
-import { TaskExternalError } from '../../providers/support-external/service.js';
+import {
+  type SupportTaskTracking,
+  TaskExternalError,
+} from '../../providers/support-external/service.js';
 import { attachableFiles, fileContents } from '../../support/files.js';
-import type { ExternalIssue } from '../../providers/support-external/types.js';
 import { TicketParams } from './ticket-schemas.js';
 import { decodeCursor, encodeCursor } from './tickets.js';
 
@@ -131,8 +137,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export interface TaskRouteDeps {
   database: DatabaseManager;
   runtime: () => LifecycleRuntime;
-  /** Every platform's tasks, GitHub's first. */
-  trackers: () => readonly Tracker[];
+  /** Tasks that follow issues, on every platform (GitHub's first). */
+  tracking: () => SupportTaskTracking;
   appName: string;
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
@@ -150,14 +156,11 @@ const externalReadOnly = (): ApiError =>
 
 /** Where a new issue can go on a platform; nothing when it is not connected. */
 async function containersOf(
-  trackers: readonly Tracker[],
+  tracking: SupportTaskTracking,
   platform: string,
 ): Promise<unknown[]> {
-  const service = trackers.find((tracker) => tracker.platform === platform);
-  const app = service ? await service.enabledApp() : undefined;
-  if (!service || !app) return [];
   try {
-    return [...(await service.repositories(app))];
+    return [...(await tracking.containers(platform))];
   } catch (error) {
     throw externalApiError(error);
   }
@@ -165,41 +168,20 @@ async function containersOf(
 
 /** Who a new issue in the container can be given to; nothing when the platform is not connected or the container is no container. */
 async function assigneesOf(
-  trackers: readonly Tracker[],
+  tracking: SupportTaskTracking,
   platform: string,
   container: string,
 ): Promise<unknown[]> {
-  const service = trackers.find((tracker) => tracker.platform === platform);
-  const app = service ? await service.enabledApp() : undefined;
-  if (!service || !app || !service.validContainer(container)) return [];
   try {
-    return [...(await service.assignees(app, container))];
+    return [...(await tracking.assignees(platform, container))];
   } catch (error) {
     throw externalApiError(error);
   }
 }
 
-/** The connected platforms, in order, with where a new issue would go on each. */
-async function connectedPlatforms(
-  trackers: readonly Tracker[],
-): Promise<{ platform: string; defaultRepo: string | null }[]> {
-  const found = await Promise.all(
-    trackers.map(async (service) => {
-      const app = await service.enabledApp();
-      return app
-        ? {
-            platform: service.platform,
-            defaultRepo: app.defaultRepo ? str(app.defaultRepo) : null,
-          }
-        : null;
-    }),
-  );
-  return found.filter((entry) => entry !== null);
-}
-
 /** The task as its page shows it to this caller. */
 async function detailFor(
-  deps: Pick<TaskRouteDeps, 'database' | 'runtime' | 'trackers'>,
+  deps: Pick<TaskRouteDeps, 'database' | 'runtime' | 'tracking'>,
   authz: AuthorizationContext,
   userId: string,
   row: Row,
@@ -333,6 +315,11 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       const query = c.req.valid('query');
       const me = userIdOf(c);
       const now = new Date();
+      // The tasks that follow an issue on the platform asked for, as their links say.
+      const onPlatform =
+        query.platform && query.platform !== 'internal'
+          ? await deps.tracking().taskIdsOn(query.platform)
+          : [];
       const where = allOf([
         query.status !== 'all' && ((f) => f.string('status').eq(query.status)),
         query.view === 'mine' && ((f) => f.string('ownerId').eq(me)),
@@ -388,7 +375,9 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           ((f) =>
             f.and([
               f.string('source').eq('external'),
-              f.string('externalPlatform').eq(query.platform!),
+              onPlatform.length
+                ? f.or(onPlatform.map((id) => f.string('id').eq(id)))
+                : f.string('id').eq(''),
             ])),
         query.q && matchesTask(query.q),
       ]);
@@ -507,21 +496,23 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         }
       }
       // An issue to follow is read before anything is written: GitHub is not called inside the transaction.
-      let issue: ExternalIssue | null = null;
+      let issue: TrackedIssue | null = null;
       // The platform the task follows an issue on, found from the link or named with the container.
       let platform: Tracker | null = null;
       // An issue to open is opened once the operation is claimed, so a repeated request answers the first task
       // instead of opening a second issue. If the task then cannot be written, the issue stays on the platform.
       const openIn = input.externalRepo ?? null;
-      let openApp: Record<string, unknown> | null = null;
+      const tracking = deps.tracking();
+      // Support's connection, opened before the transaction: the connections service reads outside it.
+      let opener: PreparedTracker | null = null;
       if (openIn) {
         const target = await platformTarget(
-          deps.trackers(),
+          tracking.list(),
           input.externalPlatform,
         );
-        if (!target.service.validContainer(openIn))
+        if (!target.service.tracker.validContainer(openIn))
           throw invalidContainer('externalRepo');
-        if (input.fileIds?.length && !target.service.supportsFiles)
+        if (input.fileIds?.length && !target.service.tracker.supportsFiles)
           throw new ApiError({
             status: 'INVALID_ARGUMENT',
             reason: 'INVALID_INPUT',
@@ -535,18 +526,22 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
             ],
           });
         platform = target.service;
-        openApp = target.app;
+        try {
+          opener = await tracking.prepare(target.service);
+        } catch (error) {
+          throw externalApiError(error);
+        }
       }
       if (input.externalUrl) {
         const target = await linkTarget(
-          deps.trackers(),
+          tracking.list(),
           input.externalUrl,
           'externalUrl',
           input.externalPlatform,
         );
         platform = target.service;
         try {
-          issue = await target.service.read(target.app, target.ref);
+          issue = await tracking.read(target.service, input.externalUrl);
         } catch (error) {
           throw externalError(error);
         }
@@ -564,30 +559,34 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
           execute: async (transaction) => {
             // The files go first, as the task will keep them: each the caller's own upload, still unattached.
             const files =
-              openIn && platform?.supportsFiles && input.fileIds?.length
+              openIn && platform?.tracker.supportsFiles && input.fileIds?.length
                 ? await fileContents(
                     await attachableFiles(transaction, input.fileIds, me),
                   )
                 : [];
-            if (openIn && openApp && platform) {
+            if (openIn && platform && opener) {
               // Whose task it is, for a platform that names a new issue's owner by email (NocoBase Studio).
               const owner = await transaction.query
                 .selectFrom('user')
                 .select('email')
                 .where('id', '=', input.ownerId)
                 .executeTakeFirst();
-              issue = await platform.openIssue(
-                openApp,
-                openIn,
+              issue = await opener.create(
                 {
+                  container: openIn,
                   title: input.title ?? '',
-                  description: input.description || null,
+                  body: input.description || null,
                   ownerEmail:
                     typeof owner?.email === 'string' ? owner.email : null,
                   assignee: input.externalAssignee ?? null,
+                  files: files.map((file) => ({
+                    id: file.id,
+                    filename: file.filename,
+                    contentType: file.mimeType,
+                    bytes: file.bytes,
+                  })),
                 },
                 transaction,
-                files,
               );
             }
             const created = await createTask(
@@ -605,7 +604,13 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               me,
             );
             if (issue && platform)
-              await platform.follow(transaction, created.id, issue, me);
+              await tracking.follow(
+                transaction,
+                created.id,
+                platform,
+                issue,
+                me,
+              );
             return created;
           },
         });
@@ -640,7 +645,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         ...apiErrorResponses,
       },
     }),
-    async (c) => c.json({ data: await connectedPlatforms(deps.trackers()) }),
+    async (c) => c.json({ data: await deps.tracking().connected() }),
   );
 
   routes.get(
@@ -667,7 +672,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) =>
-      c.json({ data: await containersOf(deps.trackers(), 'github') }),
+      c.json({ data: await containersOf(deps.tracking(), 'github') }),
   );
 
   routes.get(
@@ -694,7 +699,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     async (c) =>
       c.json({
         data: await containersOf(
-          deps.trackers(),
+          deps.tracking(),
           c.req.valid('query').platform,
         ),
       }),
@@ -724,7 +729,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const query = c.req.valid('query');
       return c.json({
-        data: await assigneesOf(deps.trackers(), query.platform, query.repo),
+        data: await assigneesOf(deps.tracking(), query.platform, query.repo),
       });
     },
   );
@@ -783,11 +788,10 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const { taskId } = c.req.valid('param');
       const row = await visibleTask(c, database, taskId);
-      const platform = str(row.externalPlatform);
-      const service = platform
-        ? deps.trackers().find((tracker) => tracker.platform === platform)
-        : undefined;
-      const read = service ? await service.refresh(taskId) : false;
+      const read =
+        row.source === 'external'
+          ? await deps.tracking().refresh(taskId)
+          : false;
       return c.json({
         data: await detailFor(
           deps,
@@ -1420,7 +1424,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       authorization,
       handling,
       onTask: onTask('handle'),
-      trackers: deps.trackers,
+      tracking: deps.tracking,
       view: async (c, taskId) =>
         detailFor(
           deps,

@@ -1,3 +1,11 @@
+import {
+  isJiraProjectKey,
+  JIRA_UNREACHABLE,
+  JiraApiError,
+  type JiraCredential,
+  type JiraService,
+  normalizeSite,
+} from '@nocobase/app-plugin-jira/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -6,63 +14,41 @@ import {
   apiValidator,
   type AppRootRouteContribution,
   dataResponse,
-  defineRootRoutes,
   describeRoute,
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { ExternalApiError } from '../../providers/support-external/types.js';
-import { supportJiraToken } from '../../providers/support-jira.js';
 import {
-  isJiraProjectKey,
-  JIRA_UNREACHABLE,
-  jiraCredentialText,
-  normalizeSite,
-  parseJiraCredential,
-} from '../../providers/support-jira/gateway.js';
-import {
-  JIRA_APP_ID,
-  type SupportJiraService,
-} from '../../providers/support-jira/service.js';
+  newWebhookSecret,
+  type SupportJira,
+  supportJiraToken,
+} from '../../providers/support-jira.js';
 import { JIRA_SETTINGS } from '../../support/resources.js';
 import { externalApiError } from './task-external.js';
+import { requireSettings, SUPPORT_DOMAIN, type SupportEnv } from './shared.js';
 import {
-  requireSettings,
-  str,
-  SUPPORT_DOMAIN,
-  type SupportEnv,
-} from './shared.js';
+  requireSealing,
+  saveTrackerConnection,
+  trackerView,
+  trackerWebhookRoutes,
+} from './tracker-settings.js';
 
-// Jira in settings, and its webhook. The site, an account's email and its API token go in here, sealed as one
-// credential; only someone who may change the connection reads the webhook's secret back, as Jira needs it pasted once.
-
-type Row = Record<string, unknown>;
+// Jira in settings, and its webhook. The connection is support's row of `connections` (`@nocobase/app-plugin-jira`): the
+// site and an account's email are its settings, the API token and the webhook's secret its secrets. Only someone who may
+// change the connection reads the webhook's secret back, as Jira needs it pasted once. The default project stays
+// support's.
 
 const tags = ['Jira tasks'];
 const WEBHOOK_PATH = '/webhooks/jira';
 
-/** Signed with the secret this connection made; public because Jira has no session. */
+/** Where Jira delivers, as its webhook already says; handed to support's connection, whose plugin checks the signature. */
 export const jiraWebhookRoutes: AppRootRouteContribution<Application> =
-  defineRootRoutes((app) => {
-    const router = new Hono();
-    router.post(
-      WEBHOOK_PATH,
-      bodyLimit({
-        maxSize: 5 * 1024 * 1024,
-        onError: (c) => c.text('Payload Too Large', 413),
-      }),
-      async (c) => {
-        const body = new Uint8Array(await c.req.raw.arrayBuffer());
-        const kept = await app.container
-          .resolve(supportJiraToken)
-          .accept(body, c.req.header('x-hub-signature'));
-        return kept ? c.text('OK', 200) : c.text('Unauthorized', 401);
-      },
-    );
-    return router;
-  });
+  trackerWebhookRoutes(
+    WEBHOOK_PATH,
+    (app) => app.container.resolve(supportJiraToken),
+    5 * 1024 * 1024,
+  );
 
 const Site = z
   .string()
@@ -146,43 +132,41 @@ const WebhookSetup = z
   })
   .meta({ ref: 'SupportJiraWebhookSetup' });
 
-const isoOf = (value: unknown): string | null =>
-  value ? new Date(value as string).toISOString() : null;
-
-function appView(service: SupportJiraService, app: Row | undefined) {
-  return {
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    site: app?.site ? str(app.site) : null,
-    login: app?.login ? str(app.login) : null,
-    defaultRepo: app?.defaultRepo ? str(app.defaultRepo) : null,
-    lastWebhookAt: isoOf(app?.lastWebhookAt),
-    lastSyncAt: isoOf(app?.lastSyncAt),
-    lastError: app?.lastError ? str(app.lastError) : null,
-    demo: Boolean(app) && service.isDemoApp(app!),
-  };
+async function appView(jira: SupportJira) {
+  const { record, ...view } = await trackerView(jira);
+  const site = record?.settings.site;
+  return { ...view, site: typeof site === 'string' && site ? site : null };
 }
 
 /** The saved credential's parts, for what a request leaves out; nothing for the demo's or none. */
-function savedCredential(service: SupportJiraService, app: Row | undefined) {
-  if (!app) return null;
-  try {
-    return parseJiraCredential(service.open(str(app.token)));
-  } catch {
-    return null;
-  }
+async function savedCredential(
+  jira: SupportJira,
+): Promise<JiraCredential | null> {
+  if (!(await jira.record())) return null;
+  const open = await jira.open();
+  if (!open) return null;
+  const site = open.settings.site;
+  const email = open.settings.email;
+  return {
+    site: typeof site === 'string' ? site : '',
+    email: typeof email === 'string' ? email : '',
+    token: open.secrets.token ?? '',
+  };
 }
 
 export interface JiraRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   publicBasePath: () => string;
-  jira: () => SupportJiraService;
+  jira: () => SupportJira;
+  plugin: () => JiraService;
 }
 
 export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
-  const { authenticate, authorization, publicBasePath, jira } = deps;
+  const { authenticate, authorization, publicBasePath, jira, plugin } = deps;
   const routes = new Hono<SupportEnv>();
+  const gateway = (credential: JiraCredential) =>
+    plugin().gatewayFor({ connectionId: jira().connectionId, credential });
 
   routes.get(
     '/supportJira',
@@ -197,10 +181,7 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
         'The API token is never answered. Requires `support.jira` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => {
-      const service = jira();
-      return c.json({ data: appView(service, await service.app()) });
-    },
+    async (c) => c.json({ data: await appView(jira()) }),
   );
 
   routes.get(
@@ -219,13 +200,12 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const service = jira();
-      const app = await service.app();
+      const open = (await jira().record()) ? await jira().open() : undefined;
       return c.json({
-        data: app
+        data: open
           ? {
               path: `${publicBasePath()}${WEBHOOK_PATH}`,
-              secret: service.open(str(app.webhookSecret)),
+              secret: open.secrets.webhookSecret ?? '',
             }
           : null,
       });
@@ -265,17 +245,11 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const input = c.req.valid('json');
       const service = jira();
-      if (!service.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'JIRA_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message: 'The application has no master keys to keep the token with.',
-        });
-      const existing = await service.app();
-      const demo = Boolean(existing) && service.isDemoApp(existing!);
+      requireSealing(service, 'token');
+      const existing = await savedCredential(service);
+      const demo = Boolean(existing) && (await service.isDemo());
       // What is left out is the saved credential's, unless that is the demo's, which has none to give.
-      const saved = demo ? null : savedCredential(service, existing);
+      const saved = demo ? null : existing;
       const site = input.site ?? saved?.site;
       const email = input.email ?? saved?.email;
       const token = input.token ?? saved?.token;
@@ -298,17 +272,13 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
               : [{ field: 'token', description: 'Enter the API token.' }]),
           ],
         });
-      const credential = keepDemo
-        ? service.open(str(existing!.token))
-        : jiraCredentialText({ site: site!, email: email!, token: token! });
-      let login: string;
+      const credential: JiraCredential = keepDemo
+        ? existing!
+        : { site: normalizeSite(site!), email: email!.trim(), token: token! };
       try {
-        ({ login } = await service.gatewayFor(credential).viewer());
+        await gateway(credential).viewer();
       } catch (error) {
-        if (
-          error instanceof ExternalApiError &&
-          error.code !== JIRA_UNREACHABLE
-        )
+        if (error instanceof JiraApiError && error.code !== JIRA_UNREACHABLE)
           throw new ApiError({
             status: 'INVALID_ARGUMENT',
             reason: 'JIRA_CREDENTIALS_REFUSED',
@@ -322,42 +292,27 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
       let defaultRepo = input.defaultRepo ?? null;
       if (defaultRepo) {
         try {
-          defaultRepo = (
-            await service.gatewayFor(credential).repository(defaultRepo)
-          ).fullName;
+          defaultRepo = (await gateway(credential).repository(defaultRepo))
+            .fullName;
         } catch (error) {
-          if (
-            error instanceof ExternalApiError &&
-            error.code !== JIRA_UNREACHABLE
-          )
+          if (error instanceof JiraApiError && error.code !== JIRA_UNREACHABLE)
             throw projectRefusal(
               'Jira has no such project that this account can see.',
             );
           throw externalApiError(error);
         }
       }
-      const now = new Date();
-      const values = {
-        token: service.seal(credential),
-        site: keepDemo ? str(existing!.site) : normalizeSite(site!),
-        login,
-        defaultRepo,
-        enabled: true,
-        lastError: null,
-        updatedAt: now,
-      };
-      await service.save(
-        existing
-          ? values
-          : {
-              ...values,
-              id: JIRA_APP_ID,
-              webhookSecret: service.seal(service.newWebhookSecret()),
-              createdAt: now,
-            },
-        Boolean(existing),
-      );
-      return c.json({ data: appView(service, await service.app()) });
+      const webhookSecret = (await service.open())?.secrets.webhookSecret;
+      await service.updateRow({ defaultRepo });
+      await saveTrackerConnection(service, {
+        settings: { site: credential.site, email: credential.email },
+        secrets: {
+          token: credential.token,
+          // Made when the connection is first saved, for Jira's webhook; kept after.
+          ...(webhookSecret ? {} : { webhookSecret: newWebhookSecret() }),
+        },
+      });
+      return c.json({ data: await appView(service) });
     },
   );
 
@@ -381,26 +336,24 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
     apiValidator('json', RepositoriesInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = jira();
-      const existing = await service.app();
+      const saved = await savedCredential(jira());
+      let credential: JiraCredential | null = null;
+      if (input.token) {
+        const site = input.site ?? saved?.site;
+        const email = input.email ?? saved?.email;
+        if (site && email)
+          credential = {
+            site: normalizeSite(site),
+            email,
+            token: input.token,
+          };
+      } else credential = saved;
+      if (!credential) return c.json({ data: [] });
       try {
-        let credential: string | null = null;
-        if (input.token) {
-          const saved = savedCredential(service, existing);
-          const site = input.site ?? saved?.site;
-          const email = input.email ?? saved?.email;
-          if (site && email)
-            credential = jiraCredentialText({
-              site,
-              email,
-              token: input.token,
-            });
-        } else if (existing) credential = service.open(str(existing.token));
-        if (!credential) return c.json({ data: [] });
-        return c.json({ data: await service.repositoriesFor(credential) });
+        return c.json({ data: await gateway(credential).repositories() });
       } catch (error) {
         // A credential Jira refuses is told on saving; here it only offers nothing.
-        if (error instanceof ExternalApiError) return c.json({ data: [] });
+        if (error instanceof JiraApiError) return c.json({ data: [] });
         throw error;
       }
     },
@@ -422,7 +375,7 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const service = jira();
       await service.disconnect();
-      return c.json({ data: appView(service, undefined) });
+      return c.json({ data: await appView(service) });
     },
   );
 

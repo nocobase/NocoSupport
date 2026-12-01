@@ -17,8 +17,15 @@ import { IN_GROUP } from '../../support/agent-runs.js';
 import { AGENT_SETTINGS } from '../../support/resources.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { companyLogos } from '../../support/files.js';
+import { taskExternals, type TaskExternalView } from '../../support/tasks.js';
 import { byIds, userNames } from '../../support/tickets.js';
 import { str, type SupportEnv } from './shared.js';
+
+/** The issue a task follows, as the insights name it. */
+const externalOf = (external: TaskExternalView | undefined) =>
+  external
+    ? { platform: external.platform, key: external.key, url: external.url }
+    : null;
 
 const tags = ['Support'];
 
@@ -346,15 +353,7 @@ export function reportRoutes(
           .execute(),
         root()
           .query.selectFrom('tasks')
-          .select([
-            'id',
-            'number',
-            'title',
-            'status',
-            'externalPlatform',
-            'externalKey',
-            'externalUrl',
-          ])
+          .select(['id', 'number', 'title', 'status', 'source'])
           .execute(),
         root()
           .query.selectFrom('supportAgentGroups')
@@ -411,6 +410,12 @@ export function reportRoutes(
           })),
         };
       };
+      const externals = await taskExternals(
+        root(),
+        tasks
+          .filter((task) => task.source === 'external')
+          .map((task) => str(task.id)),
+      );
       const issues = [
         ...tasks.map((task) => ({
           kind: 'task' as const,
@@ -418,13 +423,7 @@ export function reportRoutes(
           title: str(task.title),
           number: Number(task.number),
           status: str(task.status) || null,
-          external: str(task.externalPlatform)
-            ? {
-                platform: str(task.externalPlatform),
-                key: str(task.externalKey) || null,
-                url: str(task.externalUrl) || null,
-              }
-            : null,
+          external: externalOf(externals.get(str(task.id))),
           ...figures(ofTask.get(str(task.id))),
         })),
         ...groups.map((group) => ({

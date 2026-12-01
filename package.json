@@ -220,7 +220,12 @@
     "@nocobase/app-plugin-slack": "workspace:*",
     "@nocobase/app-plugin-teams": "workspace:*",
     "@nocobase/app-plugin-wechat": "workspace:*",
-    "@nocobase/app-plugin-whatsapp": "workspace:*"
+    "@nocobase/app-plugin-whatsapp": "workspace:*",
+    "@nocobase/app-plugin-issue-tracking": "workspace:*",
+    "@nocobase/app-plugin-github": "workspace:*",
+    "@nocobase/app-plugin-linear": "workspace:*",
+    "@nocobase/app-plugin-jira": "workspace:*",
+    "@nocobase/app-plugin-nocobase-studio": "workspace:*"
   },
   "imports": {
     "#components/*": "./client/components/*.js",

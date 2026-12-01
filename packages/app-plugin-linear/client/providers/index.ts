@@ -1,0 +1,29 @@
+import type { ClientApplication } from '@nocobase/app-client';
+import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
+import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import { LinearConnectionForm } from '../components/connection-form.js';
+import { LINEAR_NS, LINEAR_PLATFORM } from '../constants.js';
+
+/** Adds the Linear connection form to the Connections page. */
+export class LinearFormProvider extends ServiceProvider<ClientApplication> {
+  public readonly name: string = '@nocobase/app-plugin-linear/client';
+
+  public override boot(): Promise<void> {
+    this.app.container.resolve(connectionFormsToken).register({
+      id: LINEAR_PLATFORM,
+      title: { key: 'connection.title', ns: LINEAR_NS },
+      description: { key: 'connection.description', ns: LINEAR_NS },
+      Form: LinearConnectionForm,
+      defaultSettings: {},
+    });
+    return Promise.resolve();
+  }
+}
+
+const serviceProviders: readonly ClientServiceProviderConstructor[] = [
+  LinearFormProvider,
+];
+
+export default serviceProviders;

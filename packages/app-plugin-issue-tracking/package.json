@@ -1,0 +1,74 @@
+{
+  "name": "@nocobase/app-plugin-issue-tracking",
+  "private": true,
+  "displayName": "Issue tracking",
+  "description": "Links business records to issues on GitHub, Linear, Jira and other trackers, and keeps each link's snapshot current through webhooks and a schedule.",
+  "version": "0.0.1",
+  "type": "module",
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./server/tokens": {
+      "types": "./server/tokens.ts",
+      "import": "./server/tokens.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "skills"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./server/tokens": {
+        "types": "./dist/server/tokens.d.ts",
+        "import": "./dist/server/tokens.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
+  "peerDependencies": {
+    "@nocobase/app-plugin-connections": "workspace:*",
+    "@nocobase/app-server": "5.0.0-beta.11",
+    "@nocobase/db": "1.0.0-beta.30",
+    "@nocobase/i18n": "2.0.0-beta.2",
+    "@nocobase/service-provider": "0.0.2-beta.2"
+  },
+  "devDependencies": {
+    "@nocobase/app-testing": "0.1.0-beta.11",
+    "@nocobase/dev-config": "0.1.0-beta.27",
+    "@types/node": "24.19.2",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "prettier": "3.9.10",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.12"
+  }
+}

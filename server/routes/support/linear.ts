@@ -1,3 +1,9 @@
+import {
+  isLinearTeamKey,
+  LINEAR_UNREACHABLE,
+  LinearApiError,
+  type LinearService,
+} from '@nocobase/app-plugin-linear/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -6,60 +12,39 @@ import {
   apiValidator,
   type AppRootRouteContribution,
   dataResponse,
-  defineRootRoutes,
   describeRoute,
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { ExternalApiError } from '../../providers/support-external/types.js';
-import { supportLinearToken } from '../../providers/support-linear.js';
 import {
-  isLinearTeamKey,
-  LINEAR_UNREACHABLE,
-} from '../../providers/support-linear/gateway.js';
-import {
-  LINEAR_APP_ID,
-  type SupportLinearService,
-} from '../../providers/support-linear/service.js';
+  type SupportLinear,
+  supportLinearToken,
+} from '../../providers/support-linear.js';
 import { LINEAR_SETTINGS } from '../../support/resources.js';
 import { externalApiError } from './task-external.js';
+import { requireSettings, SUPPORT_DOMAIN, type SupportEnv } from './shared.js';
 import {
-  requireSettings,
-  str,
-  SUPPORT_DOMAIN,
-  type SupportEnv,
-} from './shared.js';
+  requireSealing,
+  saveTrackerConnection,
+  trackerView,
+  trackerWebhookRoutes,
+} from './tracker-settings.js';
 
-// Linear in settings, and its webhook. The API key and the webhook's signing secret go in here; Linear makes the secret
-// when the webhook is added there, so it is pasted here rather than read back.
-
-type Row = Record<string, unknown>;
+// Linear in settings, and its webhook. The connection is support's row of `connections` (`@nocobase/app-plugin-linear`);
+// the API key and the webhook's signing secret go in here. Linear makes the secret when the webhook is added there, so
+// it is pasted here rather than read back. The default team stays support's.
 
 const tags = ['Linear tasks'];
 const WEBHOOK_PATH = '/webhooks/linear';
 
-/** Signed with the secret Linear made for the webhook; public because Linear has no session. */
+/** Where Linear delivers, as its webhook already says; handed to support's connection, whose plugin checks the signature. */
 export const linearWebhookRoutes: AppRootRouteContribution<Application> =
-  defineRootRoutes((app) => {
-    const router = new Hono();
-    router.post(
-      WEBHOOK_PATH,
-      bodyLimit({
-        maxSize: 5 * 1024 * 1024,
-        onError: (c) => c.text('Payload Too Large', 413),
-      }),
-      async (c) => {
-        const body = new Uint8Array(await c.req.raw.arrayBuffer());
-        const kept = await app.container
-          .resolve(supportLinearToken)
-          .accept(body, c.req.header('linear-signature'));
-        return kept ? c.text('OK', 200) : c.text('Unauthorized', 401);
-      },
-    );
-    return router;
-  });
+  trackerWebhookRoutes(
+    WEBHOOK_PATH,
+    (app) => app.container.resolve(supportLinearToken),
+    5 * 1024 * 1024,
+  );
 
 const Team = z.string().trim().max(32).refine(isLinearTeamKey, {
   message: 'Write the team’s key, such as ENG.',
@@ -114,26 +99,11 @@ const TeamView = z
   })
   .meta({ ref: 'SupportLinearTeam' });
 
-const isoOf = (value: unknown): string | null =>
-  value ? new Date(value as string).toISOString() : null;
-
-function appView(service: SupportLinearService, app: Row | undefined) {
-  let signed: boolean;
-  try {
-    signed = Boolean(app && service.open(str(app.webhookSecret)));
-  } catch {
-    signed = false;
-  }
+async function appView(linear: SupportLinear) {
+  const { record: _record, ...view } = await trackerView(linear);
   return {
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    login: app?.login ? str(app.login) : null,
-    defaultRepo: app?.defaultRepo ? str(app.defaultRepo) : null,
-    lastWebhookAt: isoOf(app?.lastWebhookAt),
-    lastSyncAt: isoOf(app?.lastSyncAt),
-    lastError: app?.lastError ? str(app.lastError) : null,
-    webhookSigned: signed,
-    demo: Boolean(app) && service.isDemoApp(app!),
+    ...view,
+    webhookSigned: Boolean((await linear.open())?.secrets.webhookSecret),
   };
 }
 
@@ -141,12 +111,15 @@ export interface LinearRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   publicBasePath: () => string;
-  linear: () => SupportLinearService;
+  linear: () => SupportLinear;
+  plugin: () => LinearService;
 }
 
 export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
-  const { authenticate, authorization, publicBasePath, linear } = deps;
+  const { authenticate, authorization, publicBasePath, linear, plugin } = deps;
   const routes = new Hono<SupportEnv>();
+  const gateway = (token: string) =>
+    plugin().gatewayFor({ connectionId: linear().connectionId, token });
 
   routes.get(
     '/supportLinear',
@@ -161,10 +134,7 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
         'The key and the signing secret are never answered. Requires `support.linear` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => {
-      const service = linear();
-      return c.json({ data: appView(service, await service.app()) });
-    },
+    async (c) => c.json({ data: await appView(linear()) }),
   );
 
   routes.get(
@@ -191,9 +161,9 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const app = await linear().app();
+      const record = await linear().record();
       return c.json({
-        data: app ? { path: `${publicBasePath()}${WEBHOOK_PATH}` } : null,
+        data: record ? { path: `${publicBasePath()}${WEBHOOK_PATH}` } : null,
       });
     },
   );
@@ -231,15 +201,9 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const input = c.req.valid('json');
       const service = linear();
-      if (!service.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'LINEAR_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message: 'The application has no master keys to keep the key with.',
-        });
-      const existing = await service.app();
-      if (!input.token && !existing)
+      requireSealing(service, 'key');
+      const saved = (await service.record()) ? await service.open() : undefined;
+      if (!input.token && !saved?.secrets.token)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
           reason: 'INVALID_INPUT',
@@ -247,13 +211,12 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
           message: 'Enter the API key.',
           fieldViolations: [{ field: 'token', description: 'Enter this key.' }],
         });
-      const token = input.token ?? service.open(str(existing?.token));
-      let login: string;
+      const token = input.token ?? saved?.secrets.token ?? '';
       try {
-        ({ login } = await service.gatewayFor(token).viewer());
+        await gateway(token).viewer();
       } catch (error) {
         if (
-          error instanceof ExternalApiError &&
+          error instanceof LinearApiError &&
           error.code !== LINEAR_UNREACHABLE
         )
           throw new ApiError({
@@ -269,12 +232,10 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
       let defaultRepo = input.defaultRepo ?? null;
       if (defaultRepo) {
         try {
-          defaultRepo = (
-            await service.gatewayFor(token).repository(defaultRepo)
-          ).fullName;
+          defaultRepo = (await gateway(token).repository(defaultRepo)).fullName;
         } catch (error) {
           if (
-            error instanceof ExternalApiError &&
+            error instanceof LinearApiError &&
             error.code !== LINEAR_UNREACHABLE
           )
             throw teamRefusal(
@@ -283,31 +244,18 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
           throw externalApiError(error);
         }
       }
-      const now = new Date();
-      const values = {
-        token: service.seal(token),
-        login,
-        defaultRepo,
-        enabled: true,
-        lastError: null,
-        updatedAt: now,
-        ...(input.webhookSecret
-          ? { webhookSecret: service.seal(input.webhookSecret) }
-          : {}),
-      };
-      await service.save(
-        existing
-          ? values
-          : {
-              // No signing secret yet: no delivery is taken until Linear's is pasted.
-              webhookSecret: service.seal(''),
-              ...values,
-              id: LINEAR_APP_ID,
-              createdAt: now,
-            },
-        Boolean(existing),
-      );
-      return c.json({ data: appView(service, await service.app()) });
+      await service.updateRow({ defaultRepo });
+      // No signing secret yet: no delivery is taken until Linear's is pasted.
+      await saveTrackerConnection(service, {
+        settings: {},
+        secrets: {
+          token,
+          ...(input.webhookSecret
+            ? { webhookSecret: input.webhookSecret }
+            : {}),
+        },
+      });
+      return c.json({ data: await appView(service) });
     },
   );
 
@@ -331,15 +279,13 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
     apiValidator('json', RepositoriesInput),
     async (c) => {
       const { token: typed } = c.req.valid('json');
-      const service = linear();
-      const saved = typed ? undefined : await service.app();
-      if (!typed && !saved) return c.json({ data: [] });
+      const token = typed ?? (await linear().open())?.secrets.token;
+      if (!token) return c.json({ data: [] });
       try {
-        const token = typed ?? service.open(str(saved?.token));
-        return c.json({ data: await service.repositoriesFor(token) });
+        return c.json({ data: await gateway(token).repositories() });
       } catch (error) {
         // A key Linear refuses is told on saving; here it only offers nothing.
-        if (error instanceof ExternalApiError) return c.json({ data: [] });
+        if (error instanceof LinearApiError) return c.json({ data: [] });
         throw error;
       }
     },
@@ -361,7 +307,7 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const service = linear();
       await service.disconnect();
-      return c.json({ data: appView(service, undefined) });
+      return c.json({ data: await appView(service) });
     },
   );
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { issueOf } from '../../server/providers/support-github/gateway.js';
-import { jiraIssueOf } from '../../server/providers/support-jira/gateway.js';
-import { linearIssueOf } from '../../server/providers/support-linear/gateway.js';
-import { studioIssueOf } from '../../server/providers/support-studio/gateway.js';
+import { issueOf } from '@nocobase/app-plugin-github/server';
+import { jiraIssueOf } from '@nocobase/app-plugin-jira/server';
+import { linearIssueOf } from '@nocobase/app-plugin-linear/server';
+import { studioIssueOf } from '@nocobase/app-plugin-nocobase-studio/server';
 
 // Who an issue is assigned to, as each platform's answer says it: a name, nobody (null), or nothing said (left out),
 // which keeps what the task holds.

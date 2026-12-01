@@ -151,6 +151,21 @@ export interface SupportChannelSpec {
   readonly table: string;
   /** Each legacy column by the connection secret field it is resealed into. */
   readonly legacySecrets: Readonly<Record<string, string>>;
+  /** What the legacy secrets were sealed for; `support.<platform>` when left out. */
+  readonly legacyPurpose?: string;
+  /** What the legacy secrets were bound to; the row id `default` when left out. */
+  readonly legacyAad?: readonly string[];
+  /**
+   * What the opened legacy secrets become, for a platform whose old secret held more than one field (such as Jira's
+   * site, email and token sealed as one): the connection's secrets, and settings to merge into its own. Left out, each
+   * opened value is the secret field it is keyed by.
+   */
+  readonly reseal?: (opened: Readonly<Record<string, string>>) => {
+    readonly secrets: Readonly<Record<string, string>>;
+    readonly settings?: Readonly<Record<string, unknown>>;
+  };
+  /** The other columns of a new support row; `{ serviceUserId: null }` when left out. */
+  readonly rowDefaults?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -227,6 +242,14 @@ export class SupportChannelConnection {
     await this.connections().remove(this.connectionId);
   }
 
+  private get legacyPurpose(): string {
+    return this.spec.legacyPurpose ?? legacySecretPurpose(this.platform);
+  }
+
+  private get legacyAad(): readonly string[] {
+    return this.spec.legacyAad ?? LEGACY_SECRET_AAD;
+  }
+
   /** So `secrets rotate` reseals secrets waiting to be moved into the connection along with everything else. */
   legacyStore(): Parameters<SecretsService['registerStore']>[0] | null {
     const columns = Object.values(this.spec.legacySecrets);
@@ -236,8 +259,8 @@ export class SupportChannelConnection {
       table: this.spec.table,
       columns: columns.map((column) => ({
         column,
-        purpose: legacySecretPurpose(this.platform),
-        aad: () => [...LEGACY_SECRET_AAD],
+        purpose: this.legacyPurpose,
+        aad: () => [...this.legacyAad],
       })),
       connection: () => this.database.connection(),
     });
@@ -250,14 +273,21 @@ export class SupportChannelConnection {
    */
   async reconcile(): Promise<void> {
     const root = this.database.connection();
-    let row = await supportChannelRow(root, this.platform);
+    const ownRow = () =>
+      root.query
+        .selectFrom(this.spec.table)
+        .selectAll()
+        .orderBy('createdAt', 'asc')
+        .limit(1)
+        .executeTakeFirst();
+    let row: Row | undefined = await ownRow();
     if (!row) {
       const now = new Date();
       await root.query
         .insertInto(this.spec.table)
         .values({
           id: randomUUID(),
-          serviceUserId: null,
+          ...(this.spec.rowDefaults ?? { serviceUserId: null }),
           ...Object.fromEntries(
             Object.values(this.spec.legacySecrets).map((column) => [
               column,
@@ -268,7 +298,7 @@ export class SupportChannelConnection {
           updatedAt: now,
         })
         .execute();
-      row = await supportChannelRow(root, this.platform);
+      row = await ownRow();
     }
     this.id = String(row!.id);
     const waiting = Object.entries(this.spec.legacySecrets).filter(
@@ -279,8 +309,8 @@ export class SupportChannelConnection {
     try {
       for (const [field, column] of waiting)
         opened[field] = this.secrets.open(String(row![column]), {
-          purpose: legacySecretPurpose(this.platform),
-          aad: [...LEGACY_SECRET_AAD],
+          purpose: this.legacyPurpose,
+          aad: [...this.legacyAad],
         });
     } catch (error) {
       this.logger.warn(
@@ -289,8 +319,16 @@ export class SupportChannelConnection {
       );
       return;
     }
-    if (await this.connections().get(this.id))
-      await this.connections().update(this.id, { secrets: opened });
+    const record = await this.connections().get(this.id);
+    if (record) {
+      const resealed = this.spec.reseal?.(opened) ?? { secrets: opened };
+      await this.connections().update(this.id, {
+        secrets: resealed.secrets,
+        ...(resealed.settings
+          ? { settings: { ...record.settings, ...resealed.settings } }
+          : {}),
+      });
+    }
     await root.query
       .updateTable(this.spec.table)
       .set({

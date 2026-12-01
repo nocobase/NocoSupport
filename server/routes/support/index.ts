@@ -49,6 +49,11 @@ import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportGithubToken } from '../../providers/support-github.js';
 import { supportJiraToken } from '../../providers/support-jira.js';
 import { supportStudioToken } from '../../providers/support-studio.js';
+import { supportTaskTrackingToken } from '../../providers/support-external.js';
+import { githubToken } from '@nocobase/app-plugin-github/server';
+import { linearToken } from '@nocobase/app-plugin-linear/server';
+import { jiraToken } from '@nocobase/app-plugin-jira/server';
+import { studioToken } from '@nocobase/app-plugin-nocobase-studio/server';
 import { supportLinearToken } from '../../providers/support-linear.js';
 import { supportSlackToken } from '../../providers/support-slack.js';
 import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
@@ -184,6 +189,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         publicBasePath: () => app.publicBasePath,
         github: () => app.container.resolve(supportGithubToken),
+        plugin: () => app.container.resolve(githubToken),
       }),
     );
     router.route(
@@ -193,6 +199,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         publicBasePath: () => app.publicBasePath,
         linear: () => app.container.resolve(supportLinearToken),
+        plugin: () => app.container.resolve(linearToken),
       }),
     );
     router.route(
@@ -202,6 +209,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         publicBasePath: () => app.publicBasePath,
         jira: () => app.container.resolve(supportJiraToken),
+        plugin: () => app.container.resolve(jiraToken),
       }),
     );
     router.route(
@@ -210,6 +218,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authenticate,
         authorization,
         studio: () => app.container.resolve(supportStudioToken),
+        plugin: () => app.container.resolve(studioToken),
       }),
     );
     router.route(
@@ -329,13 +338,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         database,
         runtime,
         appName: app.appName,
-        // Every platform a task can follow an issue on, GitHub's first.
-        trackers: () => [
-          app.container.resolve(supportGithubToken),
-          app.container.resolve(supportLinearToken),
-          app.container.resolve(supportJiraToken),
-          app.container.resolve(supportStudioToken),
-        ],
+        tracking: () => app.container.resolve(supportTaskTrackingToken),
         authenticate,
         authorization,
       }),

@@ -479,10 +479,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
 
   // Tasks on GitHub, in a made-up repository: issues followed, a pull request merged, an issue closed, one lost.
   const onGithub = await query()
-    .selectFrom('tasks')
-    .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
-    .where('externalPlatform', '=', 'github')
-    .orderBy('externalKey', 'asc')
+    .selectFrom('issueLinks')
+    .innerJoin('tasks', 'tasks.id', 'issueLinks.subjectId')
+    .select([
+      'tasks.status as status',
+      'issueLinks.key as externalKey',
+      'issueLinks.url as externalUrl',
+      'issueLinks.syncStatus as syncStatus',
+    ])
+    .where('issueLinks.platform', '=', 'github')
+    .orderBy('issueLinks.key', 'asc')
     .execute();
   expect(onGithub).toEqual([
     {
@@ -519,10 +525,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   // And on Linear, in a made-up team: one lost, one completed, one followed.
   expect(
     await query()
-      .selectFrom('tasks')
-      .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
-      .where('externalPlatform', '=', 'linear')
-      .orderBy('externalKey', 'asc')
+      .selectFrom('issueLinks')
+      .innerJoin('tasks', 'tasks.id', 'issueLinks.subjectId')
+      .select([
+        'tasks.status as status',
+        'issueLinks.key as externalKey',
+        'issueLinks.url as externalUrl',
+        'issueLinks.syncStatus as syncStatus',
+      ])
+      .where('issueLinks.platform', '=', 'linear')
+      .orderBy('issueLinks.key', 'asc')
       .execute(),
   ).toEqual([
     {
@@ -547,10 +559,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   // And on Jira, in a made-up project: one lost, one done, one followed.
   expect(
     await query()
-      .selectFrom('tasks')
-      .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
-      .where('externalPlatform', '=', 'jira')
-      .orderBy('externalKey', 'asc')
+      .selectFrom('issueLinks')
+      .innerJoin('tasks', 'tasks.id', 'issueLinks.subjectId')
+      .select([
+        'tasks.status as status',
+        'issueLinks.key as externalKey',
+        'issueLinks.url as externalUrl',
+        'issueLinks.syncStatus as syncStatus',
+      ])
+      .where('issueLinks.platform', '=', 'jira')
+      .orderBy('issueLinks.key', 'asc')
       .execute(),
   ).toEqual([
     {
@@ -580,10 +598,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   // And on NocoBase Studio, in a made-up project: one lost, one done, one followed.
   expect(
     await query()
-      .selectFrom('tasks')
-      .select(['status', 'externalKey', 'externalUrl', 'syncStatus'])
-      .where('externalPlatform', '=', 'studio')
-      .orderBy('externalKey', 'asc')
+      .selectFrom('issueLinks')
+      .innerJoin('tasks', 'tasks.id', 'issueLinks.subjectId')
+      .select([
+        'tasks.status as status',
+        'issueLinks.key as externalKey',
+        'issueLinks.url as externalUrl',
+        'issueLinks.syncStatus as syncStatus',
+      ])
+      .where('issueLinks.platform', '=', 'studio')
+      .orderBy('issueLinks.key', 'asc')
       .execute(),
   ).toEqual([
     {
@@ -1625,18 +1649,17 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
+  // The demo's connections on the issue trackers went with it, and the links of its tasks.
   expect(
-    await query().selectFrom('supportGithubApps').select('id').execute(),
+    await query()
+      .selectFrom('connections')
+      .select('id')
+      .where('platform', 'in', ['github', 'linear', 'jira', 'studio'])
+      .execute(),
   ).toEqual([]);
-  expect(
-    await query().selectFrom('supportLinearApps').select('id').execute(),
-  ).toEqual([]);
-  expect(
-    await query().selectFrom('supportJiraApps').select('id').execute(),
-  ).toEqual([]);
-  expect(
-    await query().selectFrom('supportStudioApps').select('id').execute(),
-  ).toEqual([]);
+  expect(await query().selectFrom('issueLinks').select('id').execute()).toEqual(
+    [],
+  );
   for (const table of [
     'messagingChats',
     'supportImChatContacts',

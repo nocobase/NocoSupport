@@ -32,10 +32,7 @@ import {
   INVESTIGATION_GITHUB_CALLS,
   tagCandidates,
 } from '../../server/providers/support-github/agent-reader.js';
-import {
-  isSourcePath,
-  scopedQuery,
-} from '../../server/providers/support-github/gateway.js';
+import { isSourcePath, scopedQuery } from '@nocobase/app-plugin-github/server';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { readerAuthorization } from '../../server/support/reader-authorization.js';
 import { createTicket } from '../../server/support/tickets.js';
@@ -384,7 +381,7 @@ const test = createAppTest({
     },
     supportFeishu: { longConnection: false },
     slack: { socketMode: false },
-    supportGithub: { apiUrl: API, webUrl: WEB },
+    github: { apiUrl: API, webUrl: WEB },
   },
 });
 

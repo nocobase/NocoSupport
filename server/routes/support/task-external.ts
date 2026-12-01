@@ -9,9 +9,16 @@ import {
 import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import type { ExternalTaskService } from '../../providers/support-external/service.js';
-import { TaskExternalError } from '../../providers/support-external/service.js';
-import { ExternalApiError } from '../../providers/support-external/types.js';
+import {
+  IssueTrackerError,
+  isIssueTrackingError,
+} from '@nocobase/app-plugin-issue-tracking/server';
+
+import {
+  type SupportTaskTracking,
+  TaskExternalError,
+} from '../../providers/support-external/service.js';
+import type { SupportTracker } from '../../providers/support-external/tracker.js';
 import { SUPPORT_DOMAIN, type SupportEnv, userIdOf } from './shared.js';
 import { TaskDetail } from './task-schemas.js';
 
@@ -20,8 +27,8 @@ import { TaskDetail } from './task-schemas.js';
 
 const tags = ['External tasks'];
 
-/** One platform's tasks: GitHub's, Linear's… */
-export type Tracker = ExternalTaskService<unknown>;
+/** Support's connection on one platform: GitHub's, Linear's… */
+export type Tracker = SupportTracker;
 
 /** How each platform is named to people, in messages the API writes. */
 const PLATFORM_NAMES: Readonly<Record<string, string>> = {
@@ -41,8 +48,8 @@ export interface TaskExternalRouteDeps {
   handling: MiddlewareHandler<SupportEnv>;
   /** Permission on the task the URL names, ahead of the declaration and the validators. */
   onTask: MiddlewareHandler<SupportEnv>;
-  /** Every platform's tasks, GitHub's first. */
-  trackers: () => readonly Tracker[];
+  /** Tasks that follow issues, on every platform. */
+  tracking: () => SupportTaskTracking;
   /** The task as its page shows it to this caller. */
   view: (c: Context<SupportEnv>, taskId: string) => Promise<unknown>;
 }
@@ -60,7 +67,11 @@ export const notConnected = (platform = 'github'): ApiError =>
  * `<PLATFORM>_UNREACHABLE` as they are, anything else as `<PLATFORM>_REFUSED`.
  */
 export function externalApiError(error: unknown): unknown {
-  if (!(error instanceof ExternalApiError)) return error;
+  if (isIssueTrackingError(error, 'CONNECTION_NOT_FOUND'))
+    return notConnected(error.details?.platform);
+  if (isIssueTrackingError(error, 'INVALID_CONTAINER'))
+    return invalidContainer('externalRepo');
+  if (!(error instanceof IssueTrackerError)) return error;
   const prefix = error.code.split('_')[0] ?? 'EXTERNAL';
   if (error.code.endsWith('_NOT_FOUND'))
     return new ApiError({
@@ -118,15 +129,15 @@ export function externalError(error: unknown): unknown {
 }
 
 /**
- * The platform, its connection and the issue a pasted link names: the first platform whose links it reads as one. A
- * link no platform reads is refused on the field it came in; one whose platform is not connected says so.
+ * The platform a pasted link names an issue on: the first platform whose links it reads as one. A link no platform
+ * reads is refused on the field it came in; one whose platform is not connected says so.
  */
 export async function linkTarget(
   trackers: readonly Tracker[],
   url: string,
   field: string,
   platform?: string,
-): Promise<{ service: Tracker; app: Record<string, unknown>; ref: unknown }> {
+): Promise<{ service: Tracker }> {
   // Named, only that platform reads it: `ENG-123` is Linear's and Jira's alike.
   const readers = platform
     ? trackers.filter((tracker) => tracker.platform === platform)
@@ -134,14 +145,12 @@ export async function linkTarget(
   // The first connected platform that reads it; none connected, the first that reads it says it is not.
   let unconnected: Tracker | null = null;
   for (const service of readers) {
-    const ref = service.parseRef(url);
-    if (ref === null) continue;
-    const app = await service.enabledApp();
-    if (!app) {
+    if (service.tracker.parseRef(url) === null) continue;
+    if (!(await service.connected())) {
       unconnected ??= service;
       continue;
     }
-    return { service, app, ref };
+    return { service };
   }
   if (unconnected) throw notConnected(unconnected.platform);
   throw new ApiError({
@@ -153,16 +162,15 @@ export async function linkTarget(
   });
 }
 
-/** A platform by name, `github` unless said, and its connection; refused when it is not connected. */
+/** A platform by name, `github` unless said; refused when it is not connected. */
 export async function platformTarget(
   trackers: readonly Tracker[],
   platform: string | undefined,
-): Promise<{ service: Tracker; app: Record<string, unknown> }> {
+): Promise<{ service: Tracker }> {
   const name = platform ?? 'github';
   const service = trackers.find((tracker) => tracker.platform === name);
-  const app = service ? await service.enabledApp() : undefined;
-  if (!service || !app) throw notConnected(name);
-  return { service, app };
+  if (!service || !(await service.connected())) throw notConnected(name);
+  return { service };
 }
 
 /** A container this platform would not take, refused on the field it came in. */
@@ -179,7 +187,7 @@ export function invalidContainer(field: string): ApiError {
 export function taskExternalRoutes(
   deps: TaskExternalRouteDeps,
 ): Hono<SupportEnv> {
-  const { authenticate, authorization, handling, onTask, trackers, view } =
+  const { authenticate, authorization, handling, onTask, tracking, view } =
     deps;
   const routes = new Hono<SupportEnv>();
   const refusals = {
@@ -213,10 +221,9 @@ export function taskExternalRoutes(
     apiValidator('param', TaskParams),
     async (c) => {
       const { taskId } = c.req.valid('param');
-      // Unlinking asks nothing of the platform: any service clears the task's link.
-      const [service] = trackers();
+      // Unlinking asks nothing of the platform.
       try {
-        await service.unlink(taskId, userIdOf(c));
+        await tracking().unlink(taskId, userIdOf(c));
       } catch (error) {
         throw externalError(error);
       }
