@@ -22,6 +22,7 @@ import { useListData } from '#hooks/use-list-data';
 import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf } from '../errors.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
+import { ConnectionsNote } from '../im-channel/connections-note.js';
 import { SetupGuide } from '../setup-guide.js';
 import { slackSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
@@ -255,6 +256,7 @@ function AppForm({
         }}
         onUncertain={onSaved}
       />
+      {app.configured ? <ConnectionsNote /> : null}
     </section>
   );
 }

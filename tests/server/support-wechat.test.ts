@@ -11,11 +11,10 @@ import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 
+import { encrypt, signature } from '@nocobase/app-plugin-wechat/server';
+
+import { connectionsInternalToken } from '../../packages/app-plugin-connections/server/providers/connections.js';
 import { supportWechatToken } from '../../server/providers/support-wechat.js';
-import {
-  encrypt,
-  signature,
-} from '../../server/providers/support-wechat/crypto.js';
 import { wechatWebhookRoutes } from '../../server/routes/support/wechat.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { FILES_COLLECTION } from '../../server/support/files.js';
@@ -191,10 +190,10 @@ const test = createAppTest({
         },
       ],
     },
-    supportFeishu: { longConnection: false },
-    supportSlack: { socketMode: false },
+    feishu: { longConnection: false },
+    slack: { socketMode: false },
     discord: { gateway: false },
-    supportWechat: { apiBase: base },
+    wechat: { apiBase: base, schedule: false },
   },
 });
 
@@ -276,7 +275,7 @@ async function world(testApp: TestApp, app: { container: any }) {
   expect(saved.status).toBe(200);
   const setup = (await send(lead, 'GET', '/supportWechat/callbackSetup')).body
     .data as { path: string; token: string; encodingAesKey: string };
-  const service = app.container.resolve(supportWechatToken);
+  const service = app.container.resolve(supportWechatToken).channel();
   const routes = await wechatWebhookRoutes.createRouter(
     app as unknown as Application,
   );
@@ -404,13 +403,16 @@ test('only who may manage it connects WeChat; the sign-in is checked and the sec
     locale: 'en-US',
   });
   expect(JSON.stringify(view.body)).not.toContain(SECRET);
+  // The connection is a row of `connections`, its secrets sealed together.
   const stored = await connection.query
-    .selectFrom('supportWechatApps')
-    .select(['appSecret', 'callbackToken', 'encodingAesKey'])
+    .selectFrom('connections')
+    .select(['platform', 'secrets', 'settings'])
+    .where('platform', '=', 'wechat')
     .executeTakeFirstOrThrow();
-  expect(String(stored.appSecret)).not.toContain(SECRET);
-  expect(String(stored.callbackToken)).not.toBe(w.setup.token);
-  expect(String(stored.encodingAesKey)).not.toBe(w.setup.encodingAesKey);
+  expect(String(stored.secrets)).not.toContain(SECRET);
+  expect(String(stored.secrets)).not.toContain(w.setup.token);
+  expect(String(stored.secrets)).not.toContain(w.setup.encodingAesKey);
+  expect(String(stored.settings)).toContain(CORP);
   expect(w.setup.path).toMatch(/\/webhooks\/wechat$/);
   expect(w.setup.encodingAesKey).toHaveLength(43);
 
@@ -498,11 +500,11 @@ test('the public address answers WeCom’s check and keeps nothing it cannot pro
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(syncCalls.length).toBe(before);
 
-  // The genuine one sets off a fetch with its token, and answers without waiting for it.
+  // The genuine one is kept in the connection's inbox and answered at once; handling it fetches with its token.
   expect((await w.callback(event)).status).toBe(200);
-  await expect
-    .poll(() => syncCalls.slice(before).map(({ token }) => token))
-    .toContain('tk');
+  expect(syncCalls.length).toBe(before);
+  await app.container.resolve(connectionsInternalToken).drain();
+  expect(syncCalls.slice(before).map(({ token }) => token)).toContain('tk');
   expect(
     (await send(w.lead, 'GET', '/supportWechat')).body.data.lastCallbackAt,
   ).not.toBeNull();
@@ -611,7 +613,7 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
   });
   // The cursor is kept, and asked for next time.
   const cursor = await connection.query
-    .selectFrom('supportWechatCursors')
+    .selectFrom('wechatCursors')
     .select('cursor')
     .where('openKfId', '=', OPEN_KF)
     .executeTakeFirstOrThrow();

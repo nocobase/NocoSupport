@@ -22,9 +22,8 @@ import {
   SubmitRefused,
 } from '../../lifecycles/approvals.js';
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
-import { SLACK_APP_ID } from '../../providers/support-slack/service.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
-import { FEISHU_APP_ID } from '../../providers/support-feishu/service.js';
+import { supportChannelApp } from '../channel-connection.js';
 import { GITHUB_NOT_FOUND } from '../../providers/support-github/gateway.js';
 import { demoIssue } from '../../providers/support-github/demo-gateway.js';
 import { GITHUB_PLATFORM } from '../../providers/support-github/service.js';
@@ -325,7 +324,7 @@ export interface DemoImportContext {
   ) => Promise<string | null>;
   /** The corresponding Feishu service account, reused after disconnect. */
   readonly feishuAccount?: () => Promise<string | null>;
-  /** Makes the demo's Feishu connection with that account, inside the import's transaction; its id, or nothing. */
+  /** Makes the demo's Feishu connection with that account, outside any transaction of the import's; its id, or nothing. */
   readonly feishuConnection?: (
     connection: DatabaseConnection,
     input: { readonly serviceUserId: string; readonly botName: string },
@@ -438,20 +437,18 @@ export async function importDemo(
   const feishuAccount = context.feishuAccount
     ? await context.feishuAccount()
     : null;
-  if (feishuAccount && context.feishuConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.feishuConnection!(connection, {
-        serviceUserId: feishuAccount,
-        botName: content.feishu.botName,
-      });
-      if (id) await track(connection, 'supportFeishuApps', [id]);
+  if (feishuAccount && context.feishuConnection) {
+    // Made through the connections service, which writes outside any transaction of the import's.
+    const id = await context.feishuConnection(database.connection(), {
+      serviceUserId: feishuAccount,
+      botName: content.feishu.botName,
     });
-  const feishuApp = await database
-    .connection()
-    .query.selectFrom('supportFeishuApps')
-    .select(['serviceUserId', 'botOpenId', 'botName'])
-    .where('id', '=', FEISHU_APP_ID)
-    .executeTakeFirst();
+    if (id)
+      await database.transaction((connection) =>
+        track(connection, 'connections', [id]),
+      );
+  }
+  const feishuApp = await supportChannelApp(database.connection(), 'feishu');
   const discordAccount = await context.discordAccount?.();
   if (discordAccount && context.discordConnection) {
     // Made through the connections service, which writes outside any transaction of the import's.
@@ -466,20 +463,18 @@ export async function importDemo(
   }
   const discordApp = await supportDiscordApp(database.connection());
   const slackAccount = await context.slackAccount?.();
-  if (slackAccount && context.slackConnection)
-    await database.transaction(async (connection) => {
-      const id = await context.slackConnection!(connection, {
-        serviceUserId: slackAccount,
-        ...content.slack,
-      });
-      if (id) await track(connection, 'supportSlackApps', [id]);
+  if (slackAccount && context.slackConnection) {
+    // Made through the connections service, which writes outside any transaction of the import's.
+    const id = await context.slackConnection(database.connection(), {
+      serviceUserId: slackAccount,
+      ...content.slack,
     });
-  const slackApp = await database
-    .connection()
-    .query.selectFrom('supportSlackApps')
-    .select(['serviceUserId', 'botUserId', 'botName'])
-    .where('id', '=', SLACK_APP_ID)
-    .executeTakeFirst();
+    if (id)
+      await database.transaction((connection) =>
+        track(connection, 'connections', [id]),
+      );
+  }
+  const slackApp = await supportChannelApp(database.connection(), 'slack');
   const groups = await database.transaction((connection) =>
     createDemoGroups(connection, {
       content,
@@ -496,7 +491,7 @@ export async function importDemo(
           name: str(slackApp?.botName) || content.slack.botName,
         },
         feishu: {
-          openId: str(feishuApp?.botOpenId) || DEMO_FEISHU_BOT_OPEN_ID,
+          openId: str(feishuApp?.botUserId) || DEMO_FEISHU_BOT_OPEN_ID,
           name: str(feishuApp?.botName) || content.feishu.botName,
         },
       },

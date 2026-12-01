@@ -34,6 +34,7 @@ import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
 import { ConnectionBadge } from '../im-channel/connection-badge.js';
+import { ConnectionsNote } from '../im-channel/connections-note.js';
 import { SetupGuide } from '../setup-guide.js';
 import { feishuSteps } from '../setup-guides.js';
 import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
@@ -310,6 +311,7 @@ function AppForm({
         }}
         onUncertain={onSaved}
       />
+      {app.configured ? <ConnectionsNote /> : null}
     </section>
   );
 }

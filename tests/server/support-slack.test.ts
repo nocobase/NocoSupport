@@ -10,9 +10,12 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
 
+import {
+  SlackGateway,
+  type SlackMessageEvent,
+} from '@nocobase/app-plugin-slack/server';
+
 import { supportSlackToken } from '../../server/providers/support-slack.js';
-import { SlackGateway } from '../../server/providers/support-slack/gateway.js';
-import type { SlackMessageEvent } from '../../server/providers/support-slack/gateway.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 // Slack is played by a local server, so the official SDKs' real requests are what is tested, the Socket Mode connection
@@ -195,8 +198,8 @@ const test = createAppTest({
         },
       ],
     },
-    supportFeishu: { longConnection: false },
-    supportSlack: { socketMode: false, apiUrl: base },
+    feishu: { longConnection: false },
+    slack: { socketMode: false, apiUrl: base },
   },
 });
 
@@ -275,7 +278,7 @@ async function world(testApp: TestApp, app: { container: any }) {
     enabled: true,
   });
   expect(saved.status).toBe(200);
-  const service = app.container.resolve(supportSlackToken);
+  const service = app.container.resolve(supportSlackToken).channel();
   const channel = `C${n}`;
   channels.set(channel, { name: `support-${n}`, external: true });
   const say = async (
@@ -364,12 +367,22 @@ test('only who may manage it connects Slack; each token is checked and neither c
     teamName: 'Our team',
   });
   expect(JSON.stringify(view.body)).not.toContain('xoxb');
+  // Kept sealed in support's row of `connections`, never as given.
   const stored = await connection.query
-    .selectFrom('supportSlackApps')
-    .select(['botToken', 'appToken'])
+    .selectFrom('connections')
+    .select(['secrets', 'identity'])
+    .where('platform', '=', 'slack')
     .executeTakeFirstOrThrow();
-  expect(String(stored.botToken)).not.toContain(GOOD_BOT);
-  expect(String(stored.appToken)).not.toContain(GOOD_APP);
+  expect(String(stored.secrets)).not.toContain(GOOD_BOT);
+  expect(String(stored.secrets)).not.toContain(GOOD_APP);
+  expect(
+    typeof stored.identity === 'string'
+      ? JSON.parse(stored.identity)
+      : stored.identity,
+  ).toMatchObject({
+    userId: BOT,
+    teamId: OWN_TEAM,
+  });
 
   const badBot = await send(w.lead, 'PUT', '/supportSlack', {
     botToken: 'xoxb-bad',

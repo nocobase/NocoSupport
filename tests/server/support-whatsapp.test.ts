@@ -6,11 +6,14 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { connectionsToken } from '@nocobase/app-plugin-connections/server';
 import type { Application } from '@nocobase/app-server/application';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 
+import { connectionsInternalToken } from '../../packages/app-plugin-connections/server/providers/connections.js';
 import { supportWhatsappToken } from '../../server/providers/support-whatsapp.js';
 import { whatsappWebhookRoutes } from '../../server/routes/support/whatsapp.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -228,9 +231,9 @@ const test = createAppTest({
         },
       ],
     },
-    supportFeishu: { longConnection: false },
-    supportSlack: { socketMode: false },
-    supportWhatsapp: { graphBase: graph },
+    feishu: { longConnection: false },
+    slack: { socketMode: false },
+    whatsapp: { graphBase: graph, templateSyncMinutes: 0 },
   },
 });
 
@@ -350,7 +353,8 @@ async function world(testApp: TestApp, app: { container: any }) {
     enabled: true,
   });
   expect(saved.status).toBe(200);
-  const service = app.container.resolve(supportWhatsappToken);
+  const support = app.container.resolve(supportWhatsappToken);
+  const service = support.channel();
   const routes = await whatsappWebhookRoutes.createRouter(
     app as unknown as Application,
   );
@@ -366,6 +370,8 @@ async function world(testApp: TestApp, app: { container: any }) {
       },
       body: text,
     });
+    // What the old address took waits in the connection's webhook inbox until the next drain.
+    await app.container.resolve(connectionsInternalToken).drain();
     await service.drain();
     return response;
   };
@@ -376,6 +382,7 @@ async function world(testApp: TestApp, app: { container: any }) {
     company,
     contact,
     waId,
+    support,
     service,
     routes,
     deliver,
@@ -411,12 +418,15 @@ test('only who may manage it connects WhatsApp; Meta checks the token, and the t
     locale: 'zh-CN',
   });
   expect(JSON.stringify(view.body)).not.toContain(TOKEN);
+  // The number is support's row of `connections`, its secrets sealed there.
   const stored = await connection.query
-    .selectFrom('supportWhatsappApps')
-    .select(['accessToken', 'appSecret', 'verifyToken'])
+    .selectFrom('connections')
+    .select(['platform', 'secrets'])
+    .where('id', '=', w.support.connectionId)
     .executeTakeFirstOrThrow();
-  expect(String(stored.accessToken)).not.toContain(TOKEN);
-  expect(String(stored.appSecret)).not.toContain(SECRET);
+  expect(stored.platform).toBe('whatsapp');
+  expect(String(stored.secrets)).not.toContain(TOKEN);
+  expect(String(stored.secrets)).not.toContain(SECRET);
 
   const refused = await send(w.lead, 'PUT', '/supportWhatsapp', {
     phoneNumberId: NUMBER,
@@ -1160,4 +1170,66 @@ test('WhatsApp retries the second attachment without repeating confirmed text or
       .where('id', '=', pending.id as string)
       .executeTakeFirstOrThrow(),
   ).toEqual({ state: 'sent', attempts: 2 });
+});
+
+test('secrets kept from before connections are resealed into the connection at start, once, and Meta is answered again', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const connections = app.container.resolve(connectionsToken);
+  const secrets = app.container.resolve(secretsServiceToken);
+  const id = w.support.connectionId;
+  const verifyToken = (await w.support.open())!.secrets.verifyToken!;
+  await connections.remove(id);
+  // As `202612010800_move_support_whatsapp_to_connections` leaves it: no secrets, the old sealed ones beside it.
+  await connections.create({
+    id,
+    platform: 'whatsapp',
+    name: 'Acme Support',
+    enabled: true,
+    settings: { phoneNumberId: NUMBER, wabaId: null },
+  });
+  const sealed = (value: string) =>
+    secrets.seal(value, { purpose: 'support.whatsapp', aad: ['default'] });
+  await connection.query
+    .updateTable('supportWhatsappConnections')
+    .set({
+      legacyAccessToken: sealed(TOKEN),
+      legacyAppSecret: sealed(SECRET),
+      legacyVerifyToken: sealed(verifyToken),
+    })
+    .where('id', '=', id)
+    .execute();
+  // Before it is resealed, a delivery cannot be proved Meta's.
+  const early = delivery([textMessage(w.waId, '早到的')]);
+  expect((await w.deliver(early)).status).toBe(401);
+  await w.support.reconcile();
+  expect((await connections.open(id))?.secrets).toEqual({
+    accessToken: TOKEN,
+    appSecret: SECRET,
+    verifyToken,
+  });
+  const row = await connection.query
+    .selectFrom('supportWhatsappConnections')
+    .select(['id', 'legacyAccessToken', 'legacyAppSecret', 'legacyVerifyToken'])
+    .execute();
+  expect(row).toEqual([
+    {
+      id,
+      legacyAccessToken: null,
+      legacyAppSecret: null,
+      legacyVerifyToken: null,
+    },
+  ]);
+  await w.support.reconcile();
+  expect(w.support.connectionId).toBe(id);
+  const check = await w.routes.request(
+    `/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=7&hub.verify_token=${encodeURIComponent(verifyToken)}`,
+  );
+  expect(await check.text()).toBe('7');
+  const later = textMessage(w.waId, '重新连上了');
+  expect((await w.deliver(delivery([later]))).status).toBe(200);
+  expect((await messageRow(connection, later.id)).state).toBe('handled');
 });

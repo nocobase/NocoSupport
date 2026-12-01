@@ -176,6 +176,7 @@ This plugin keeps one record per connection to an external platform and everythi
   - `list(platform)`, `get(id)`, `open(id)` (settings with secrets unsealed, server only);
   - `run(id, kind, work)`: records a run. Only one run per connection at a time; a second one is recorded as `skipped`. After consecutive failures the connection is paused with backoff (1, 5, 15, 60 minutes) and the error shows on its settings page. A success resets the count.
   - `onChange(listener)`.
+  - `receive(connectionId, request)`: verifies and stores a webhook request exactly as the public route does, for an application that keeps an older address a platform was already configured with and forwards it here.
 - Webhook route: `POST /api/connections/{connectionId}/webhook`, public, verified by the platform. It stores the event and answers at once; a job drains the inbox with the same backoff, so nothing received is lost when handling fails.
 - Settings routes: list, create, update, delete, `POST /api/connections/{id}/test` and the runs of a connection, all behind the `connections.manage` settings permission.
 

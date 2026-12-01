@@ -41,7 +41,7 @@ import {
 } from '../discord-connection.js';
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
-import { FEISHU_DISCONNECTED } from '../../providers/support-feishu/service.js';
+import { supportChannelApp } from '../channel-connection.js';
 import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 import { readSetting, saveSetting } from '../settings.js';
 import { clearAgentBackground } from './agent-background.js';
@@ -468,15 +468,26 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     await deleteWhere(connection, 'messagingChats', 'id', [
       ...tracked.messagingChats,
     ]);
-    // The demo's Feishu connection is disconnected, as by hand, unless an app of one's own was saved over it (which
-    // names its own bot): its service account stays for the next connection.
-    if (tracked.supportFeishuApps.length > 0)
-      await connection.query
-        .updateTable('supportFeishuApps')
-        .set({ ...FEISHU_DISCONNECTED, updatedAt: new Date() })
-        .where('id', 'in', [...tracked.supportFeishuApps])
-        .where('botOpenId', '=', DEMO_FEISHU_BOT_OPEN_ID)
-        .execute();
+    // The demo's Feishu connection goes, as Disconnect does, unless an app of one's own was saved over it (which names
+    // its own bot): its service account stays for the next connection, and support keeps its id.
+    if (tracked.connections.length) {
+      const demoFeishu = await supportChannelApp(connection, 'feishu');
+      if (
+        demoFeishu &&
+        tracked.connections.includes(demoFeishu.id) &&
+        demoFeishu.botUserId === DEMO_FEISHU_BOT_OPEN_ID
+      ) {
+        for (const table of ['connectionRuns', 'connectionWebhookEvents'])
+          await connection.query
+            .deleteFrom(table)
+            .where('connectionId', '=', demoFeishu.id)
+            .execute();
+        await connection.query
+          .deleteFrom('connections')
+          .where('id', '=', demoFeishu.id)
+          .execute();
+      }
+    }
     // The demo's Discord connection goes, as Disconnect does, unless a bot of one's own was saved over it; support
     // keeps its id for the next connection.
     if (tracked.connections.length) {
@@ -502,12 +513,31 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           .execute();
       }
     }
-    if (tracked.supportSlackApps.length)
-      await connection.query
-        .deleteFrom('supportSlackApps')
-        .where('id', 'in', [...tracked.supportSlackApps])
-        .where('botUserId', '=', DEMO_SLACK_BOT_ID)
-        .execute();
+    // The demo's Slack connection goes the same way, unless tokens of one's own were saved over it (which name their own
+    // bot); support keeps its id for the next connection.
+    if (tracked.connections.length) {
+      const demoSlack = await supportChannelApp(connection, 'slack');
+      if (
+        demoSlack &&
+        tracked.connections.includes(demoSlack.id) &&
+        demoSlack.botUserId === DEMO_SLACK_BOT_ID
+      ) {
+        for (const table of ['connectionRuns', 'connectionWebhookEvents'])
+          await connection.query
+            .deleteFrom(table)
+            .where('connectionId', '=', demoSlack.id)
+            .execute();
+        await connection.query
+          .deleteFrom('connections')
+          .where('id', '=', demoSlack.id)
+          .execute();
+        await connection.query
+          .updateTable('supportSlackConnections')
+          .set({ serviceUserId: null, updatedAt: new Date() })
+          .where('id', '=', demoSlack.id)
+          .execute();
+      }
+    }
     if (companies.length) {
       const bound = await connection.query
         .selectFrom('messagingChats')

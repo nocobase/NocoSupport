@@ -270,6 +270,9 @@ const enUS = {
       discord: 'Discord channels',
       teams: 'Teams channels',
     },
+    connectionsNote:
+      'This connection, its credentials, its test and its recent runs are also on',
+    connectionsLink: 'System settings › Integrations › Connections',
     ackLine: 'Confirmation {{status}}',
     ackStatus: {
       pending: 'being sent',

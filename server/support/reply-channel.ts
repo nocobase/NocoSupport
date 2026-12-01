@@ -3,19 +3,13 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { supportDiscordApp } from './discord-connection.js';
+import {
+  SUPPORT_CHANNEL_CONNECTIONS,
+  supportChannelApp,
+} from './channel-connection.js';
 import { portalEnabled } from './settings.js';
 
 type Row = Record<string, unknown>;
-
-/** Each chat channel's app, one per channel: turned off, or never saved, it sends nothing. Discord's is a connection. */
-const CHANNEL_APPS: Readonly<Record<string, string>> = {
-  feishu: 'supportFeishuApps',
-  slack: 'supportSlackApps',
-  whatsapp: 'supportWhatsappApps',
-  teams: 'supportTeamsApps',
-  wechat: 'supportWechatApps',
-};
 
 /** The channels whose being turned off leaves a ticket without a way to answer. */
 export type ReplyChannel =
@@ -41,15 +35,9 @@ export async function replyChannelOff(
   const source = String(row.source);
   const ticketId = String(row.id);
   let off: boolean;
-  const table = CHANNEL_APPS[source];
-  if (source === 'discord') {
-    off = !(await supportDiscordApp(connection))?.enabled;
-  } else if (table) {
-    const app = await connection.query
-      .selectFrom(table)
-      .select('enabled')
-      .executeTakeFirst();
-    off = !app?.enabled;
+  // A chat channel is a row of `connections`: turned off, or never saved, it sends nothing.
+  if (SUPPORT_CHANNEL_CONNECTIONS[source]) {
+    off = !(await supportChannelApp(connection, source))?.enabled;
   } else if (source === 'portal') {
     off = !(await portalEnabled(connection));
   } else if (source === 'api') {

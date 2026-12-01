@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import type { Application } from '@nocobase/app-server/application';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { teamsWebhookRoutes } from '../../server/routes/support/teams.js';
+import { drainConnectionWebhooks } from '../helpers/connection-webhooks.js';
 
 // Microsoft is played by a local server, and each activity is signed with a key it publishes, so the real checks on the
 // public address are what is tested.
@@ -362,9 +363,9 @@ const test = createAppTest({
       ],
     },
     supportFeishu: { longConnection: false },
-    supportSlack: { socketMode: false },
+    slack: { socketMode: false },
     discord: { gateway: false },
-    supportTeams: {
+    teams: {
       loginUrl: origin,
       keysUrl: `${origin}/keys`,
       graphUrl: `${origin}/graph`,
@@ -475,22 +476,23 @@ async function world(testApp: TestApp, app: { container: any }, teamId = TEAM) {
   const routes = await teamsWebhookRoutes.createRouter(
     app as unknown as Application,
   );
-  const deliver = (activity: Body, token?: string | null) =>
-    sign().then((good) =>
-      routes.request('/webhooks/teams', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(token === null
-            ? {}
-            : { authorization: `Bearer ${token ?? good}` }),
-        },
-        body: JSON.stringify(activity),
-      }),
-    ) as Promise<Response>;
+  // The address keeps what it proves in the connection's inbox; the inbox hands it on at once here.
+  const deliver = async (activity: Body, token?: string | null) => {
+    const good = await sign();
+    const response = (await routes.request('/webhooks/teams', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token === null ? {} : { authorization: `Bearer ${token ?? good}` }),
+      },
+      body: JSON.stringify(activity),
+    })) as Response;
+    await drainConnectionWebhooks(app as unknown as Application);
+    return response;
+  };
   const service = () => {
     const { supportTeamsToken } = tokens;
-    return app.container.resolve(supportTeamsToken);
+    return app.container.resolve(supportTeamsToken).channel();
   };
   const say = async (text: string, options: Body = {}) => {
     const id = options.id ?? String(++activityId);
@@ -592,10 +594,12 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
   expect(view.body.data.messagingPath).toMatch(/\/webhooks\/teams$/);
   expect(JSON.stringify(view.body)).not.toContain(SECRET);
   const stored = await connection.query
-    .selectFrom('supportTeamsApps')
-    .select('appSecret')
+    .selectFrom('connections')
+    .select(['secrets', 'settings'])
+    .where('platform', '=', 'teams')
     .executeTakeFirstOrThrow();
-  expect(String(stored.appSecret)).not.toContain(SECRET);
+  expect(String(stored.secrets)).not.toContain(SECRET);
+  expect(String(stored.settings)).toContain(APP_ID);
 
   // A single-tenant bot signs in through its own tenant, a multi-tenant one through Microsoft's.
   expect(signIns.at(-1)?.url).toBe(`/${TENANT}/oauth2/v2.0/token`);
@@ -719,7 +723,7 @@ test('the public address keeps nothing without Microsoft’s token for this bot 
   expect(stored).toEqual([]);
   expect(
     await connection.query
-      .selectFrom('supportTeamsChannels')
+      .selectFrom('teamsChannels')
       .select('chatId')
       .where('chatId', '=', w.channel)
       .execute(),
@@ -1128,7 +1132,7 @@ test('installation registers only the selected team channel before a message and
   expect(group).toMatchObject({ name: 'Acme team / support', company: null });
   expect(
     await connection.query
-      .selectFrom('supportTeamsChannels')
+      .selectFrom('teamsChannels')
       .select(['teamId', 'serviceUrl'])
       .where('chatId', '=', w.channel)
       .executeTakeFirstOrThrow(),
@@ -1164,7 +1168,7 @@ test('installation registers only the selected team channel before a message and
   await w.deliver({ ...install, conversation: { id: '19:disabled' } });
   expect(
     await connection.query
-      .selectFrom('supportTeamsChannels')
+      .selectFrom('teamsChannels')
       .select('chatId')
       .where('chatId', '=', '19:disabled')
       .execute(),

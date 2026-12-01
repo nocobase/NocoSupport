@@ -1,6 +1,6 @@
 import { OPENING } from '../../providers/support-agents/translate.js';
 import type { SupportMailService } from '../../providers/support-mail/service.js';
-import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
+import type { SupportWhatsapp } from '../../providers/support-whatsapp.js';
 import { randomUUID } from 'node:crypto';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
@@ -173,7 +173,7 @@ export interface TicketRouteDeps {
   database: DatabaseManager;
   runtime: () => LifecycleRuntime;
   mail?: () => SupportMailService;
-  whatsapp?: () => SupportWhatsappService;
+  whatsapp?: () => SupportWhatsapp;
   appName: string;
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;

@@ -1,88 +1,201 @@
+import {
+  connectionsToken,
+  type ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
+import {
+  wechatToken,
+  type WechatChannel,
+  type WechatService,
+} from '@nocobase/app-plugin-wechat/server';
 import type { Application } from '@nocobase/app-server/application';
-import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
-  createSecretsTableStore,
   secretsServiceToken,
+  type SecretsService,
 } from '@nocobase/app-server/secrets';
-import { messagingToken } from '@nocobase/app-plugin-messaging/server';
-import { databaseManagerToken } from '@nocobase/db';
-import type { ScheduleExecutor } from '@nocobase/jobs';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
+import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import {
   createServiceToken,
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { lifecycleRuntimeToken } from './lifecycles.js';
+import { reopenUntil } from '../lifecycles/tickets.js';
 import {
-  SupportWechatService,
-  WECHAT_SECRET_PURPOSE,
-} from './support-wechat/service.js';
+  SUPPORT_CHANNEL_CONNECTIONS,
+  SupportChannelConnection,
+} from '../support/channel-connection.js';
+import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
+import { reopenWithinDays } from '../support/tickets.js';
+import { lifecycleRuntimeToken } from './lifecycles.js';
+import { replyFiles } from './support-im/files.js';
+import { str, type ImLogger } from './support-im/values.js';
+
+// Support's WeChat customer service: the plugin `@nocobase/app-plugin-wechat` holds the connection, the callback, the
+// message fetching and the channel; support says which connection is its own, which account its tickets are created by,
+// which ticket a customer's message continues, what a reply's files are and what is said when they could not be sent.
+
+export const SUPPORT_WECHAT_CONNECTIONS: string = 'supportWechatConnections';
+
+/** Support's WeCom connection and its messaging channel. */
+export class SupportWechat extends SupportChannelConnection {
+  constructor(
+    database: DatabaseManager,
+    private readonly wechat: () => WechatService,
+    connections: () => ConnectionsService,
+    secrets: SecretsService,
+    logger: ImLogger,
+  ) {
+    super(database, connections, secrets, logger, {
+      platform: 'wechat',
+      table: SUPPORT_CHANNEL_CONNECTIONS.wechat ?? SUPPORT_WECHAT_CONNECTIONS,
+      // Sealed by `supportWechatApps`, moved by `202612010700_move_support_wechat_to_connections`.
+      legacySecrets: {
+        appSecret: 'legacyAppSecret',
+        callbackToken: 'legacyCallbackToken',
+        encodingAesKey: 'legacyEncodingAesKey',
+      },
+    });
+  }
+
+  /** The messaging channel of support's connection. */
+  channel(): WechatChannel {
+    return this.wechat().channel(this.connectionId);
+  }
+
+  /** The locale new chats are kept with: what was chosen when connecting, `zh-CN` otherwise. */
+  async locale(): Promise<'zh-CN' | 'en-US'> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(this.spec.table)
+      .select('locale')
+      .where('id', '=', this.connectionId)
+      .executeTakeFirst();
+    return row?.locale === 'en-US' ? 'en-US' : 'zh-CN';
+  }
+
+  async setLocale(locale: 'zh-CN' | 'en-US'): Promise<void> {
+    await this.database
+      .connection()
+      .query.updateTable(this.spec.table)
+      .set({ locale, updatedAt: new Date() })
+      .where('id', '=', this.connectionId)
+      .execute();
+  }
+
+  /** When WeCom last called the address with something it could prove: the latest callback in the connection's inbox. */
+  async lastCallbackAt(): Promise<Date | null> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom('connectionWebhookEvents')
+      .select('receivedAt')
+      .where('connectionId', '=', this.connectionId)
+      .orderBy('receivedAt', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const at = row?.receivedAt;
+    if (at instanceof Date) return at;
+    return typeof at === 'string' || typeof at === 'number'
+      ? new Date(at)
+      : null;
+  }
+}
 
 export const supportWechatToken =
-  createServiceToken<SupportWechatService>('app/support-wechat');
+  createServiceToken<SupportWechat>('app/support-wechat');
 
-/** WeCom says not to rely on its callbacks, and limits fetching without one strictly. */
-const FETCH_EVERY_MS = 10 * 60_000;
+/**
+ * The customer's current ticket, when there is one to continue: an open one, or a finished one within the reopen
+ * period. Otherwise this message starts a new one.
+ */
+async function ticketRoot(
+  database: DatabaseManager,
+  lifecycle: () => LifecycleRuntime,
+  input: {
+    readonly connectionId: string;
+    readonly chatId: string;
+    readonly messageId: string;
+  },
+): Promise<string> {
+  const root = database.connection();
+  const thread = await root.query
+    .selectFrom('messagingThreads')
+    .select(['subjectId', 'rootMessageId'])
+    .where('platform', '=', 'wechat')
+    .where('connectionId', '=', input.connectionId)
+    .where('chatId', '=', input.chatId)
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  if (!thread) return input.messageId;
+  const ticket = await root.query
+    .selectFrom('tickets')
+    .selectAll()
+    .where('id', '=', str(thread.subjectId))
+    .executeTakeFirst();
+  if (!ticket || ticket.mergedIntoId) return input.messageId;
+  if (ticket.status !== 'done') return str(thread.rootMessageId);
+  const until = reopenUntil(
+    ticket.completedAt,
+    await reopenWithinDays(lifecycle(), ticket),
+  );
+  return until !== null && new Date() <= until
+    ? str(thread.rootMessageId)
+    : input.messageId;
+}
 
-/** The WeChat channel: WeCom calls in, and a short schedule fetches what a lost callback left behind; the messaging engine handles and sends its messages. */
+/** Support's part in WeChat: its own connection, and what the plugin asks of the business. */
 export default class SupportWechatProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-wechat';
-  private schedule?: ScheduleExecutor;
 
   override register(): void {
-    this.app.container.singleton(
+    const { container } = this.app;
+    container.singleton(
       supportWechatToken,
       () =>
-        new SupportWechatService(
-          this.app.container.resolve(databaseManagerToken),
-          this.app.container.resolve(secretsServiceToken),
-          () => this.app.container.resolve(lifecycleRuntimeToken),
-          { apiBase: this.app.config.get<string>('supportWechat.apiBase') },
-          this.app.container.resolve(loggingToken).getLogger('support-wechat'),
+        new SupportWechat(
+          container.resolve(databaseManagerToken),
+          () => container.resolve(wechatToken),
+          () => container.resolve(connectionsToken),
+          container.resolve(secretsServiceToken),
+          container.resolve(loggingToken).getLogger('support-wechat'),
         ),
     );
   }
 
   override boot(): Promise<void> {
-    // So `secrets rotate` reseals these along with everything else.
-    const database = this.app.container.resolve(databaseManagerToken);
-    this.app.container.resolve(secretsServiceToken).registerStore(
-      createSecretsTableStore({
-        name: 'support-wechat',
-        table: 'supportWechatApps',
-        columns: ['appSecret', 'callbackToken', 'encodingAesKey'].map(
-          (column) => ({
-            column,
-            purpose: WECHAT_SECRET_PURPOSE,
-            aad: (row: Record<string, unknown>) => [String(row.id)],
-          }),
+    const { container } = this.app;
+    const database = container.resolve(databaseManagerToken);
+    const root = () => database.connection();
+    const support = container.resolve(supportWechatToken);
+    // So `secrets rotate` reseals secrets waiting to be moved into the connection along with everything else.
+    const legacy = support.legacyStore();
+    if (legacy) container.resolve(secretsServiceToken).registerStore(legacy);
+    container.resolve(wechatToken).use({
+      // Kept on a chat for its column; what the bot says goes in the customer's language instead.
+      chatLocale: (connectionId) =>
+        connectionId === support.connectionId
+          ? support.locale()
+          : Promise.resolve('zh-CN'),
+      rootOf: (input) =>
+        ticketRoot(
+          database,
+          () => container.resolve(lifecycleRuntimeToken),
+          input,
         ),
-        connection: () => database.connection(),
-      }),
-    );
-    // Its messages are stored, handled and sent by the messaging engine, which drains and prunes every channel.
-    this.app.container
-      .resolve(messagingToken)
-      .addChannel(this.app.container.resolve(supportWechatToken));
+      outboundFiles: (payload) => replyFiles(root(), payload),
+      filesNotSent: ({ text, count }) =>
+        imReply(root(), 'wechat', 'filesNotSent', scriptLanguage(text), {
+          count,
+        }),
+    });
     return Promise.resolve();
   }
 
   override async start(): Promise<void> {
-    const service = this.app.container.resolve(supportWechatToken);
-    this.schedule = this.app.container
-      .resolve(jobExecutorServiceToken)
-      .getScheduleExecutor('app.support-wechat');
-    await this.schedule.addJob({
-      name: 'fetch',
-      options: { every: FETCH_EVERY_MS },
-      payload: {},
-      execute: () => service.syncAll(),
-    });
-    await this.schedule.setup();
-  }
-
-  override async shutdown(): Promise<void> {
-    await this.schedule?.shutdown();
+    const support = this.app.container.resolve(supportWechatToken);
+    await support.reconcile();
+    // Added to the messaging service now, so what waits for it is drained whether it is connected or not.
+    support.channel();
   }
 }

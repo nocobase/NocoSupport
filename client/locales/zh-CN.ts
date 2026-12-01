@@ -247,6 +247,8 @@ const zhCN: AppResource = {
       discord: 'Discord 频道',
       teams: 'Teams 频道',
     },
+    connectionsNote: '这个连接及其凭据、测试和最近的运行记录也可以在这里查看：',
+    connectionsLink: '系统设置 › 集成 › 连接',
     ackLine: '确认消息{{status}}',
     ackStatus: {
       pending: '发送中',

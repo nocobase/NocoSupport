@@ -1,4 +1,15 @@
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import {
+  connectionsToken,
+  isConnectionsError,
+  type ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
+import {
+  ChannelError,
+  whatsappToken,
+  type NumberStanding,
+  type WhatsappService,
+} from '@nocobase/app-plugin-whatsapp/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -10,17 +21,15 @@ import {
   describeRoute,
   type AppRootRouteContribution,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
-import { ChannelError } from '../../providers/support-whatsapp/channel.js';
 import {
-  WHATSAPP_APP_ID,
-  type SupportWhatsappService,
-} from '../../providers/support-whatsapp/service.js';
+  supportWhatsappToken,
+  type SupportWhatsapp,
+} from '../../providers/support-whatsapp.js';
 import { toDate } from '../../support/ticket-rows.js';
 import { WHATSAPP_SETTINGS } from '../../support/resources.js';
 import { imGroupRoutes } from './im-groups.js';
@@ -32,29 +41,35 @@ import {
 } from './shared.js';
 
 // WhatsApp in settings, and Meta's webhook. The tokens go in here and never come back out, but for the verify token, which
-// whoever may change the settings needs in order to paste it into Meta's dashboard.
-
-type Row = Record<string, unknown>;
+// whoever may change the settings needs in order to paste it into Meta's dashboard. The connection is support's row of
+// `connections` (`@nocobase/app-plugin-whatsapp`), so the same connection shows on System settings › Integrations ›
+// Connections too; the service account and the locale stay support's.
 
 const tags = ['WhatsApp channel'];
 const WEBHOOK_PATH = '/webhooks/whatsapp';
 
 /**
- * Meta's webhook, at the application's root because it answers in Meta's protocol. It is public because Meta presents no
- * session: a GET is the subscription check, answered with the challenge only for the verify token made here; a POST is kept
- * only when its signature is the app secret's HMAC of the raw body.
+ * Meta's webhook, at the application's root because it answers in Meta's protocol, and at the address administrators
+ * already gave Meta before WhatsApp was a connection. It is public because Meta presents no session: a GET is the
+ * subscription check, answered with the challenge only for the connection's verify token (`whatsappToken`, as the
+ * connections webhook route takes only POST); a POST goes into the connection's webhook inbox
+ * (`connectionsToken.receive`), which keeps it only when its signature is the app secret's HMAC of the raw body and
+ * hands it to the channel shortly after.
  */
 export const whatsappWebhookRoutes: AppRootRouteContribution<Application> =
   defineRootRoutes((app) => {
     const router = new Hono();
-    const whatsapp = () => app.container.resolve(supportWhatsappToken);
+    const support = () => app.container.resolve(supportWhatsappToken);
     router.get(WEBHOOK_PATH, async (c) => {
-      const ok = await whatsapp().challenge(
-        c.req.query('hub.mode'),
-        c.req.query('hub.verify_token'),
-      );
-      if (!ok) return c.text('Forbidden', 403);
-      return c.text(c.req.query('hub.challenge') ?? '', 200);
+      const challenge = await app.container
+        .resolve(whatsappToken)
+        .verifySubscription(support().connectionId, {
+          mode: c.req.query('hub.mode'),
+          verifyToken: c.req.query('hub.verify_token'),
+          challenge: c.req.query('hub.challenge'),
+        });
+      if (challenge === null) return c.text('Forbidden', 403);
+      return c.text(challenge, 200);
     });
     router.post(
       WEBHOOK_PATH,
@@ -64,12 +79,25 @@ export const whatsappWebhookRoutes: AppRootRouteContribution<Application> =
         onError: (c) => c.text('Payload Too Large', 413),
       }),
       async (c) => {
-        const body = new Uint8Array(await c.req.raw.arrayBuffer());
-        const kept = await whatsapp().accept(
-          body,
-          c.req.header('x-hub-signature-256'),
-        );
-        return kept ? c.text('OK', 200) : c.text('Unauthorized', 401);
+        try {
+          await app.container
+            .resolve(connectionsToken)
+            .receive(support().connectionId, {
+              headers: c.req.header(),
+              body: await c.req.text(),
+              url: c.req.url,
+            });
+        } catch (error) {
+          // Turned off, it is taken and dropped, as Meta would otherwise send it again; never connected, it is refused.
+          if (isConnectionsError(error, 'CONNECTION_NOT_FOUND'))
+            return (await support().record())
+              ? c.text('OK', 200)
+              : c.text('Unauthorized', 401);
+          if (isConnectionsError(error, 'WEBHOOK_REFUSED'))
+            return c.text('Unauthorized', 401);
+          throw error;
+        }
+        return c.text('OK', 200);
       },
     );
     return router;
@@ -136,33 +164,60 @@ export interface WhatsappRouteDeps {
   authorization: MiddlewareHandler;
   accounts: UserAdministrationService;
   publicBasePath: () => string;
-  whatsapp: () => SupportWhatsappService;
+  whatsapp: () => SupportWhatsapp;
+  plugin: () => WhatsappService;
+  connections: () => ConnectionsService;
 }
 
 export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, whatsapp } = deps;
-  const root = (): DatabaseConnection => database.connection();
+  const { authenticate, authorization, accounts, whatsapp } = deps;
   const routes = new Hono<SupportEnv>();
 
-  const appView = (app: Row | undefined) => ({
-    configured: Boolean(app),
-    phoneNumberId: app ? str(app.phoneNumberId) : null,
-    wabaId: app?.wabaId ? str(app.wabaId) : null,
-    templatesSyncedAt: toDate(app?.templatesSyncedAt)?.toISOString() ?? null,
-    templatesSyncError: app?.templatesSyncError
-      ? str(app.templatesSyncError)
-      : null,
-    displayPhone: app?.displayPhone ? str(app.displayPhone) : null,
-    displayName: app?.displayName ? str(app.displayName) : null,
-    locale: app?.locale === 'zh-CN' ? 'zh-CN' : 'en-US',
-    enabled: Boolean(app?.enabled),
-    lastWebhookAt: toDate(app?.lastWebhookAt)?.toISOString() ?? null,
-    // Meta calls in, so there is no connection to report beyond whether it is on.
-    connection: {
-      state: app?.enabled ? 'connected' : 'off',
-      error: null,
-    },
-  });
+  const appView = async (support: SupportWhatsapp) => {
+    const record = await support.record();
+    if (!record)
+      return {
+        configured: false,
+        phoneNumberId: null,
+        wabaId: null,
+        templatesSyncedAt: null,
+        templatesSyncError: null,
+        displayPhone: null,
+        displayName: null,
+        locale: (await support.supportRow()).locale as 'zh-CN' | 'en-US',
+        enabled: false,
+        lastWebhookAt: null,
+        connection: { state: 'off' as const, error: null },
+      };
+    const plugin = deps.plugin();
+    const identity = record.identity ?? {};
+    const sync = await plugin.templateSync(record.id);
+    const kept = await support.supportRow();
+    // The inbox keeps when Meta last called; what support kept before the inbox did still counts until then.
+    const received = [
+      await plugin.lastWebhookAt(record.id),
+      toDate(kept.lastWebhookAt),
+    ]
+      .filter((date): date is Date => date instanceof Date)
+      .sort((a, b) => b.getTime() - a.getTime())[0];
+    return {
+      configured: true,
+      phoneNumberId: str(record.settings.phoneNumberId) || null,
+      wabaId: str(record.settings.wabaId) || null,
+      templatesSyncedAt: sync.syncedAt?.toISOString() ?? null,
+      templatesSyncError: sync.error ? sync.error.slice(0, 64) : null,
+      displayPhone: str(identity.displayPhone) || null,
+      displayName: str(identity.name) || null,
+      locale: kept.locale as 'zh-CN' | 'en-US',
+      enabled: record.enabled,
+      lastWebhookAt: received?.toISOString() ?? null,
+      // Meta calls in, so there is no connection to report beyond whether it is on.
+      connection: {
+        state: record.enabled ? ('connected' as const) : ('off' as const),
+        error: null,
+      },
+    };
+  };
 
   routes.get(
     '/supportWhatsapp',
@@ -177,7 +232,7 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
         'The tokens are never answered. Requires `support.whatsapp` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await whatsapp().app()) }),
+    async (c) => c.json({ data: await appView(whatsapp()) }),
   );
 
   routes.get(
@@ -197,12 +252,12 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const app = await whatsapp().app();
+      const verifyToken = (await whatsapp().open())?.secrets.verifyToken;
       return c.json({
-        data: app
+        data: verifyToken
           ? {
               path: `${deps.publicBasePath().replace(/\/$/u, '')}${WEBHOOK_PATH}`,
-              verifyToken: whatsapp().open(str(app.verifyToken)),
+              verifyToken,
             }
           : null,
       });
@@ -232,8 +287,9 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
     apiValidator('json', AppInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = whatsapp();
-      if (!service.canSeal)
+      const support = whatsapp();
+      const connections = deps.connections();
+      if (!connections.canSeal)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'WHATSAPP_SECRETS_NOT_CONFIGURED',
@@ -241,7 +297,8 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
           message:
             'The application has no master keys to keep the tokens with.',
         });
-      const existing = await service.app();
+      const id = support.connectionId;
+      const existing = await support.record();
       for (const field of ['accessToken', 'appSecret'] as const)
         if (!input[field] && !existing)
           throw new ApiError({
@@ -251,17 +308,14 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
             message: 'Enter both the access token and the app secret.',
             fieldViolations: [{ field, description: 'Enter this.' }],
           });
-      const accessToken =
-        input.accessToken ?? service.open(str(existing?.accessToken));
-      const appSecret =
-        input.appSecret ?? service.open(str(existing?.appSecret));
-      let standing: Awaited<
-        ReturnType<ReturnType<typeof service.channelFor>['standing']>
-      >;
+      const saved = existing ? (await support.open())?.secrets : undefined;
+      const accessToken = input.accessToken ?? saved?.accessToken ?? '';
+      const appSecret = input.appSecret ?? saved?.appSecret ?? '';
+      let standing: NumberStanding;
       try {
-        standing = await service
-          .channelFor({ accessToken, appSecret })
-          .standing(input.phoneNumberId);
+        standing = await deps
+          .plugin()
+          .inspect({ accessToken, appSecret }, input.phoneNumberId);
       } catch (error) {
         if (!(error instanceof ChannelError)) throw error;
         if (error.reason === 'network')
@@ -279,43 +333,41 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
           metadata: { code: error.reason },
         });
       }
-      const now = new Date();
+      // Tickets need someone to have created them: the channel's own account, made once per connection.
+      if (!(await support.serviceUserId()))
+        await support.setServiceUserId(
+          (await accounts.createServiceAccount({ name: 'WhatsApp' })).id,
+        );
       const values = {
-        phoneNumberId: input.phoneNumberId,
-        wabaId: input.wabaId || null,
-        accessToken: service.seal(accessToken),
-        appSecret: service.seal(appSecret),
+        name: standing.displayName || existing?.name || 'WhatsApp',
         enabled: input.enabled,
-        ...(input.locale ? { locale: input.locale } : {}),
-        displayPhone: standing.displayPhone ?? null,
-        displayName: standing.displayName ?? null,
-        updatedAt: now,
+        settings: {
+          phoneNumberId: input.phoneNumberId,
+          wabaId: input.wabaId || null,
+        },
+        secrets: {
+          ...(input.accessToken ? { accessToken: input.accessToken } : {}),
+          ...(input.appSecret ? { appSecret: input.appSecret } : {}),
+          // The token Meta's subscription check must present, made here once.
+          ...(saved?.verifyToken
+            ? {}
+            : { verifyToken: deps.plugin().newVerifyToken() }),
+        },
       };
-      if (existing)
-        await root()
-          .query.updateTable('supportWhatsappApps')
-          .set(values)
-          .where('id', '=', WHATSAPP_APP_ID)
-          .execute();
-      else {
-        // Tickets need someone to have created them: the channel's own account, made once.
-        const account = await accounts.createServiceAccount({
-          name: 'WhatsApp',
+      if (existing) await connections.update(id, values);
+      else
+        await connections.create({
+          id,
+          platform: 'whatsapp',
+          ...values,
+          secrets: { ...values.secrets, accessToken, appSecret },
         });
-        await root()
-          .query.insertInto('supportWhatsappApps')
-          .values({
-            id: WHATSAPP_APP_ID,
-            verifyToken: service.seal(service.newVerifyToken()),
-            serviceUserId: account.id,
-            createdAt: now,
-            ...values,
-          })
-          .execute();
-      }
+      if (input.locale) await support.setLocale(input.locale);
+      // The number as it was just read, kept as the connection's identity.
+      await connections.test(id);
       // A first look at the templates; a failure shows beside them, and does not undo the save.
-      await service.syncTemplatesQuietly();
-      return c.json({ data: appView(await service.app()) });
+      await deps.plugin().syncTemplates(id);
+      return c.json({ data: await appView(support) });
     },
   );
 
@@ -363,7 +415,7 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       summary: 'Read the templates from Meta now',
       operationId: 'syncSupportWhatsappTemplates',
       description:
-        'They are also read hourly. Requires `support.whatsapp` `update`.',
+        'Recorded as a `templates` run of the connection; they are also read hourly. Requires `support.whatsapp` `update`.',
       responses: {
         '200': dataResponse(AppView),
         ...apiErrorResponses,
@@ -374,28 +426,25 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const service = whatsapp();
-      const app = await service.app();
-      if (!app?.wabaId)
+      const support = whatsapp();
+      const record = await support.record();
+      if (!str(record?.settings.wabaId))
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'WHATSAPP_WABA_NOT_SET',
           domain: SUPPORT_DOMAIN,
           message: 'Enter the WhatsApp business account ID first.',
         });
-      try {
-        await service.syncTemplates();
-      } catch (error) {
-        if (!(error instanceof ChannelError)) throw error;
+      const outcome = await deps.plugin().syncTemplates(support.connectionId);
+      if (outcome?.state === 'failed')
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
           reason: 'WHATSAPP_TEMPLATES_REFUSED',
           domain: SUPPORT_DOMAIN,
           message: 'Meta would not give the templates.',
-          metadata: { code: error.reason },
+          metadata: { code: (outcome.error ?? 'SYNC_FAILED').slice(0, 64) },
         });
-      }
-      return c.json({ data: appView(await service.app()) });
+      return c.json({ data: await appView(support) });
     },
   );
 
@@ -413,17 +462,11 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
-      await root().transaction(async (connection) => {
-        await connection.query
-          .deleteFrom('supportWhatsappTemplates')
-          .allowAllRows()
-          .execute();
-        await connection.query
-          .deleteFrom('supportWhatsappApps')
-          .where('id', '=', WHATSAPP_APP_ID)
-          .execute();
-      });
-      return c.json({ data: appView(undefined) });
+      const support = whatsapp();
+      // Removing it drops its templates (`@nocobase/app-plugin-whatsapp`); support keeps its id for the next one.
+      await support.remove();
+      await support.setServiceUserId(null);
+      return c.json({ data: await appView(support) });
     },
   );
 
@@ -434,7 +477,7 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       base: 'supportWhatsapp',
       operation: 'SupportWhatsapp',
       settings: WHATSAPP_SETTINGS,
-      service: whatsapp,
+      service: () => whatsapp().channel(),
       tag: tags[0],
     }),
   );

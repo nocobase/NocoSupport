@@ -1,0 +1,29 @@
+import type { ClientApplication } from '@nocobase/app-client';
+import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
+import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import { WechatConnectionForm } from '../components/connection-form.js';
+import { WECHAT_NS, WECHAT_PLATFORM } from '../constants.js';
+
+/** Adds the WeCom connection form to the Connections page. */
+export class WechatFormProvider extends ServiceProvider<ClientApplication> {
+  public readonly name: string = '@nocobase/app-plugin-wechat/client';
+
+  public override boot(): Promise<void> {
+    this.app.container.resolve(connectionFormsToken).register({
+      id: WECHAT_PLATFORM,
+      title: { key: 'connection.title', ns: WECHAT_NS },
+      description: { key: 'connection.description', ns: WECHAT_NS },
+      Form: WechatConnectionForm,
+      defaultSettings: { corpId: '' },
+    });
+    return Promise.resolve();
+  }
+}
+
+const serviceProviders: readonly ClientServiceProviderConstructor[] = [
+  WechatFormProvider,
+];
+
+export default serviceProviders;

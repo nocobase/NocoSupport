@@ -7,7 +7,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import { supportDiscordApp } from '../../support/discord-connection.js';
+import { supportChannelApp } from '../../support/channel-connection.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { requireSettings, str, type SupportEnv } from './shared.js';
 
@@ -16,13 +16,8 @@ import { requireSettings, str, type SupportEnv } from './shared.js';
 // with: a group not yet bound to a company, or one whose messages wait or failed. Answers no settings, so a holder of
 // the group chats item learns nothing of a connection beyond whether it is on.
 
-const GROUP_CHANNELS = [
-  { provider: 'feishu', table: 'supportFeishuApps' },
-  { provider: 'slack', table: 'supportSlackApps' },
-  // Discord's connection is read from `connections` (`supportDiscordApp`).
-  { provider: 'discord', table: null },
-  { provider: 'teams', table: 'supportTeamsApps' },
-] as const;
+// Each is read from its connection (`supportChannelApp`).
+const GROUP_CHANNELS = ['feishu', 'slack', 'discord', 'teams'] as const;
 
 const ChannelView = z.object({
   provider: z.enum(['feishu', 'slack', 'discord', 'teams']),
@@ -75,10 +70,11 @@ export function imGroupChannelRoutes(deps: {
         ),
       );
       const data = await Promise.all(
-        GROUP_CHANNELS.map(async ({ provider, table }) => {
-          const app = table
-            ? await query.selectFrom(table).select('enabled').executeTakeFirst()
-            : await supportDiscordApp(deps.database.connection());
+        GROUP_CHANNELS.map(async (provider) => {
+          const app = await supportChannelApp(
+            deps.database.connection(),
+            provider,
+          );
           return {
             provider,
             connected: Boolean(app?.enabled),

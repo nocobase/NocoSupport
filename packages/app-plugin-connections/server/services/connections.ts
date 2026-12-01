@@ -20,6 +20,7 @@ import type {
   IncomingWebhook,
   OpenConnection,
   StoredWebhookEvent,
+  WebhookReceipt,
 } from '../tokens.js';
 import {
   boolValue,
@@ -69,13 +70,7 @@ export interface ConnectionRunRecord {
   readonly counts: Readonly<Record<string, number>> | null;
 }
 
-/** What the webhook route answers a request the platform accepted. */
-export interface WebhookReceipt {
-  readonly stored: boolean;
-  readonly duplicate: boolean;
-  readonly eventId: string | null;
-  readonly respond?: { readonly status?: number; readonly body: unknown };
-}
+export type { WebhookReceipt } from '../tokens.js';
 
 export interface DrainResult {
   readonly handled: number;

@@ -1,0 +1,29 @@
+import type { ClientApplication } from '@nocobase/app-client';
+import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
+import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import { FeishuConnectionForm } from '../components/connection-form.js';
+import { FEISHU_NS, FEISHU_PLATFORM } from '../constants.js';
+
+/** Adds the Feishu connection form to the Connections page. */
+export class FeishuFormProvider extends ServiceProvider<ClientApplication> {
+  public readonly name: string = '@nocobase/app-plugin-feishu/client';
+
+  public override boot(): Promise<void> {
+    this.app.container.resolve(connectionFormsToken).register({
+      id: FEISHU_PLATFORM,
+      title: { key: 'connection.title', ns: FEISHU_NS },
+      description: { key: 'connection.description', ns: FEISHU_NS },
+      Form: FeishuConnectionForm,
+      defaultSettings: { appId: '', domain: 'feishu' },
+    });
+    return Promise.resolve();
+  }
+}
+
+const serviceProviders: readonly ClientServiceProviderConstructor[] = [
+  FeishuFormProvider,
+];
+
+export default serviceProviders;

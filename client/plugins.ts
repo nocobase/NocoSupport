@@ -24,6 +24,11 @@ import mail from '@nocobase/app-plugin-mail/client';
 import knowledge from '@nocobase/app-plugin-knowledge/client';
 import connections from '@nocobase/app-plugin-connections/client';
 import discord from '@nocobase/app-plugin-discord/client';
+import feishu from '@nocobase/app-plugin-feishu/client';
+import slack from '@nocobase/app-plugin-slack/client';
+import teams from '@nocobase/app-plugin-teams/client';
+import wechat from '@nocobase/app-plugin-wechat/client';
+import whatsapp from '@nocobase/app-plugin-whatsapp/client';
 
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
@@ -56,6 +61,11 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   foundation(),
   connections(),
   discord(),
+  feishu(),
+  slack(),
+  teams(),
+  wechat(),
+  whatsapp(),
 ]);
 
 export default clientPlugins;

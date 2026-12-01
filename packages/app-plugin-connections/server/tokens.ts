@@ -64,6 +64,14 @@ export interface WebhookAcceptance {
   readonly skip?: boolean;
 }
 
+/** What receiving a webhook request came to: stored once, a redelivery, or answered only. */
+export interface WebhookReceipt {
+  readonly stored: boolean;
+  readonly duplicate: boolean;
+  readonly eventId: string | null;
+  readonly respond?: { readonly status?: number; readonly body: unknown };
+}
+
 export interface ConnectionWebhookHandler {
   /** Checks the signature, timestamp or one-time state; throws to refuse the request. */
   verify(
@@ -148,6 +156,13 @@ export interface ConnectionsService {
     kind: ConnectionRunKind,
     work: (connection: OpenConnection) => Promise<ConnectionRunResult | void>,
   ): Promise<ConnectionRunOutcome>;
+  /**
+   * Verifies a webhook request with the connection's platform and stores it in the inbox, as the public webhook route
+   * does; a redelivery is stored once. For an application that keeps an older address a platform was configured with and
+   * forwards it here. Throws `ConnectionsError` `CONNECTION_NOT_FOUND` (no enabled connection), `WEBHOOK_NOT_SUPPORTED` or
+   * `WEBHOOK_REFUSED`.
+   */
+  receive(connectionId: string, request: IncomingWebhook): Promise<WebhookReceipt>;
   /** Whether the secrets service can seal and open now. */
   readonly canSeal: boolean;
   onChange(listener: (change: ConnectionChange) => void): () => void;

@@ -1,0 +1,35 @@
+import type { FeishuResource } from './en-US.js';
+
+const deDE: FeishuResource = {
+  connection: {
+    title: 'Lark / Feishu',
+    description:
+      'Der Bot einer Feishu- oder Lark-App: Kunden erwähnen ihn in einer Gruppe oder eröffnen ein Thema in einer Themengruppe und schreiben im Thread weiter.',
+  },
+  setup: {
+    create:
+      'Lege in der Entwicklerkonsole eine eigene App an und füge die Bot-Funktion hinzu:',
+    console: 'Entwicklerkonsole',
+    permissions:
+      'Füge unter Berechtigungen im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource und im:message:readonly hinzu.',
+    credentials:
+      'Kopiere unter Zugangsdaten und Basisinformationen die App ID und das App Secret.',
+    events:
+      'Empfange unter Ereignisse und Callbacks die Ereignisse über eine dauerhafte Verbindung und füge im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 und im.chat.updated_v1 hinzu; veröffentliche dann eine Version.',
+    save: 'Gib hier App ID und App Secret ein und speichere; Testen prüft sie bei Feishu.',
+  },
+  form: {
+    domain: 'Edition',
+    domains: {
+      feishu: 'Feishu',
+      lark: 'Lark (international)',
+    },
+    appId: 'App ID',
+    appSecret: 'App Secret',
+    appSecretHint: 'Verschlüsselt gespeichert und nie wieder angezeigt.',
+    longConnectionHint:
+      'Ereignisse kommen über eine dauerhafte Verbindung, die dieser Server öffnet; eine öffentliche Adresse ist nicht nötig.',
+  },
+};
+
+export default deDE;

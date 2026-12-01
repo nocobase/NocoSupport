@@ -4,13 +4,18 @@ import type { DatabaseConnection } from '@nocobase/db';
 export const SERVICE_ACCOUNT_TABLES = [
   'supportApiClients',
   'supportMailboxes',
-  'supportFeishuApps',
-  'supportSlackApps',
+  // Support's Feishu connection; its app lives in `connections`.
+  'supportFeishuConnections',
+  // Support's Slack connection; its app lives in `connections`.
+  'supportSlackConnections',
   // Support's Discord connection; its bot lives in `connections`.
   'supportDiscordConnections',
-  'supportTeamsApps',
-  'supportWechatApps',
-  'supportWhatsappApps',
+  // Support's Teams connection; its bot lives in `connections`.
+  'supportTeamsConnections',
+  // Support's WeChat connection; its WeCom app lives in `connections`.
+  'supportWechatConnections',
+  // Support's WhatsApp connection; its number lives in `connections`.
+  'supportWhatsappConnections',
 ] as const;
 
 /** Whether a user is how a connected integration acts, rather than a colleague. */

@@ -1,4 +1,18 @@
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import {
+  connectionsToken,
+  isConnectionsError,
+  type ConnectionRecord,
+  type ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
+import {
+  newCallbackToken,
+  newEncodingAesKey,
+  WECHAT_UNREACHABLE,
+  WechatApiError,
+  wechatToken,
+  type WechatService,
+} from '@nocobase/app-plugin-wechat/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -10,26 +24,16 @@ import {
   describeRoute,
   type AppRootRouteContribution,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { supportWechatToken } from '../../providers/support-wechat.js';
 import {
-  newCallbackToken,
-  newEncodingAesKey,
-} from '../../providers/support-wechat/crypto.js';
-import {
-  WECHAT_UNREACHABLE,
-  WechatApiError,
-} from '../../providers/support-wechat/gateway.js';
-import {
-  WECHAT_APP_ID,
-  type SupportWechatService,
-} from '../../providers/support-wechat/service.js';
+  supportWechatToken,
+  type SupportWechat,
+} from '../../providers/support-wechat.js';
 import { WECHAT_SETTINGS } from '../../support/resources.js';
-import { toDate } from '../../support/ticket-rows.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -39,31 +43,32 @@ import {
 } from './shared.js';
 
 // WeChat in settings, and the address WeCom calls. The secret goes in here and never comes back out; the callback's token
-// and key are made here, and only whoever may change the settings can read them, to paste them into WeCom's console.
-
-type Row = Record<string, unknown>;
+// and key are made here, and only whoever may change the settings can read them, to paste them into WeCom's console. The
+// connection is support's row of `connections` (`@nocobase/app-plugin-wechat`), so the same connection shows on System
+// settings › Integrations › Connections too; the service account and the locale stay support's.
 
 const tags = ['WeChat channel'];
 const CALLBACK_PATH = '/webhooks/wechat';
 
 /**
- * WeCom's callback, at the application's root because it answers in WeCom's protocol. It is public because WeCom presents
- * no session: a GET is the check of the address, a POST is kept only when its signature and encryption are right.
+ * WeCom's callback, at the application's root because it answers in WeCom's protocol, and at the address WeCom's console
+ * already holds. It is public because WeCom presents no session: a GET is the check of the address, answered with the
+ * plugin's check for support's connection; a POST goes into the connection's webhook inbox
+ * (`connectionsToken.receive`), which keeps it only when its signature and encryption are right and fetches later.
  */
 export const wechatWebhookRoutes: AppRootRouteContribution<Application> =
   defineRootRoutes((app) => {
     const router = new Hono();
-    const wechat = () => app.container.resolve(supportWechatToken);
-    const signed = (query: (name: string) => string | undefined) => ({
-      signature: query('msg_signature'),
-      timestamp: query('timestamp'),
-      nonce: query('nonce'),
-    });
+    const support = () => app.container.resolve(supportWechatToken);
     router.get(CALLBACK_PATH, async (c) => {
-      const answer = await wechat().verifyCallback({
-        ...signed((name) => c.req.query(name)),
-        echostr: c.req.query('echostr'),
-      });
+      const answer = await app.container
+        .resolve(wechatToken)
+        .verifyAddress(support().connectionId, {
+          signature: c.req.query('msg_signature'),
+          timestamp: c.req.query('timestamp'),
+          nonce: c.req.query('nonce'),
+          echostr: c.req.query('echostr'),
+        });
       return answer === null ? c.text('Forbidden', 403) : c.text(answer, 200);
     });
     router.post(
@@ -74,11 +79,19 @@ export const wechatWebhookRoutes: AppRootRouteContribution<Application> =
         onError: (c) => c.text('Payload Too Large', 413),
       }),
       async (c) => {
-        const kept = await wechat().accept(
-          await c.req.text(),
-          signed((name) => c.req.query(name)),
-        );
-        return kept ? c.text('', 200) : c.text('Unauthorized', 401);
+        try {
+          await app.container
+            .resolve(connectionsToken)
+            .receive(support().connectionId, {
+              headers: c.req.header(),
+              body: await c.req.text(),
+              url: c.req.url,
+            });
+        } catch (error) {
+          if (isConnectionsError(error)) return c.text('Unauthorized', 401);
+          throw error;
+        }
+        return c.text('', 200);
       },
     );
     return router;
@@ -126,7 +139,9 @@ export interface WechatRouteDeps {
   authorization: MiddlewareHandler;
   accounts: UserAdministrationService;
   publicBasePath: () => string;
-  wechat: () => SupportWechatService;
+  wechat: () => SupportWechat;
+  plugin: () => WechatService;
+  connections: () => ConnectionsService;
 }
 
 const refused = (error: unknown) => {
@@ -148,19 +163,25 @@ const refused = (error: unknown) => {
 };
 
 export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, wechat } = deps;
-  const root = (): DatabaseConnection => database.connection();
+  const { authenticate, authorization, accounts, wechat } = deps;
   const routes = new Hono<SupportEnv>();
 
-  const appView = (app: Row | undefined) => ({
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    corpId: app ? str(app.corpId) : null,
-    locale: app?.locale === 'en-US' ? 'en-US' : 'zh-CN',
-    lastCallbackAt: toDate(app?.lastCallbackAt)?.toISOString() ?? null,
-    // WeCom calls in, so there is no connection to report beyond whether it is on.
-    connection: { state: app?.enabled ? 'connected' : 'off', error: null },
-  });
+  const appView = async (record: ConnectionRecord | undefined) => {
+    const support = wechat();
+    const lastCallbackAt = record ? await support.lastCallbackAt() : null;
+    return {
+      configured: Boolean(record),
+      enabled: Boolean(record?.enabled),
+      corpId: record ? str(record.settings.corpId) : null,
+      locale: await support.locale(),
+      lastCallbackAt: lastCallbackAt?.toISOString() ?? null,
+      // WeCom calls in, so there is no connection to report beyond whether it is on.
+      connection: {
+        state: record?.enabled ? ('connected' as const) : ('off' as const),
+        error: null,
+      },
+    };
+  };
 
   routes.get(
     '/supportWechat',
@@ -175,7 +196,7 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
         'The secret is never answered. Requires `support.wechat` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await wechat().app()) }),
+    async (c) => c.json({ data: await appView(await wechat().record()) }),
   );
 
   routes.get(
@@ -195,14 +216,13 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const service = wechat();
-      const app = await service.app();
+      const open = await wechat().open();
       return c.json({
-        data: app
+        data: open
           ? {
               path: `${deps.publicBasePath().replace(/\/$/u, '')}${CALLBACK_PATH}`,
-              token: service.open(str(app.callbackToken)),
-              encodingAesKey: service.open(str(app.encodingAesKey)),
+              token: open.secrets.callbackToken ?? '',
+              encodingAesKey: open.secrets.encodingAesKey ?? '',
             }
           : null,
       });
@@ -232,8 +252,9 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
     apiValidator('json', AppInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = wechat();
-      if (!service.canSeal)
+      const support = wechat();
+      const connections = deps.connections();
+      if (!connections.canSeal)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'WECHAT_SECRETS_NOT_CONFIGURED',
@@ -241,7 +262,8 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
           message:
             'The application has no master keys to keep the secret with.',
         });
-      const existing = await service.app();
+      const id = support.connectionId;
+      const existing = await support.record();
       if (!input.appSecret && !existing)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
@@ -252,45 +274,49 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
             { field: 'appSecret', description: 'Enter this secret.' },
           ],
         });
-      const appSecret =
-        input.appSecret ?? service.open(str(existing?.appSecret));
+      const saved = existing ? await support.open() : undefined;
+      const appSecret = input.appSecret ?? saved?.secrets.appSecret ?? '';
       try {
-        await service
-          .gatewayFor({ corpId: input.corpId, appSecret })
-          .signIn(true);
+        await deps.plugin().inspect({ corpId: input.corpId, appSecret });
       } catch (error) {
         throw refused(error);
       }
-      const now = new Date();
+      // Tickets need someone to have created them: the channel's own account, made once per connection.
+      if (!(await support.serviceUserId()))
+        await support.setServiceUserId(
+          (await accounts.createServiceAccount({ name: 'WeChat' })).id,
+        );
+      if (input.locale) await support.setLocale(input.locale);
+      // The callback's token and key are made once and kept, so what was pasted into WeCom's console stays right.
+      const secrets = {
+        ...(input.appSecret ? { appSecret: input.appSecret } : {}),
+        ...(saved?.secrets.callbackToken
+          ? {}
+          : { callbackToken: newCallbackToken() }),
+        ...(saved?.secrets.encodingAesKey
+          ? {}
+          : { encodingAesKey: newEncodingAesKey() }),
+      };
       const values = {
-        corpId: input.corpId,
-        appSecret: service.seal(appSecret),
-        ...(input.locale ? { locale: input.locale } : {}),
+        name: 'WeCom',
         enabled: input.enabled,
-        updatedAt: now,
+        settings: { corpId: input.corpId },
       };
       if (existing)
-        await root()
-          .query.updateTable('supportWechatApps')
-          .set(values)
-          .where('id', '=', WECHAT_APP_ID)
-          .execute();
+        await connections.update(id, {
+          ...values,
+          ...(Object.keys(secrets).length ? { secrets } : {}),
+        });
       else
-        await root()
-          .query.insertInto('supportWechatApps')
-          .values({
-            id: WECHAT_APP_ID,
-            callbackToken: service.seal(newCallbackToken()),
-            encodingAesKey: service.seal(newEncodingAesKey()),
-            // Tickets need someone to have created them: the channel's own account, made once.
-            serviceUserId: (
-              await accounts.createServiceAccount({ name: 'WeChat' })
-            ).id,
-            createdAt: now,
-            ...values,
-          })
-          .execute();
-      return c.json({ data: appView(await service.app()) });
+        await connections.create({
+          id,
+          platform: 'wechat',
+          ...values,
+          secrets: { appSecret, ...secrets },
+        });
+      // What signing in proved, as the connection's identity.
+      await connections.test(id);
+      return c.json({ data: await appView(await support.record()) });
     },
   );
 
@@ -322,11 +348,14 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const service = wechat();
-      const app = await service.app();
-      if (!app) throw notConnected();
+      const support = wechat();
+      if (!(await support.record())) throw notConnected();
       try {
-        return c.json({ data: await service.accounts(app) });
+        return c.json({
+          data: await (
+            await deps.plugin().client(support.connectionId)
+          ).accounts(),
+        });
       } catch (error) {
         throw refused(error);
       }
@@ -351,15 +380,14 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
     }),
     apiValidator('param', AccountParams),
     async (c) => {
-      const service = wechat();
-      const app = await service.app();
-      if (!app) throw notConnected();
+      const support = wechat();
+      if (!(await support.record())) throw notConnected();
       try {
         return c.json({
           data: {
-            url: await service
-              .gatewayOf(app)
-              .contactLink(c.req.valid('param').openKfId),
+            url: await (
+              await deps.plugin().client(support.connectionId)
+            ).contactLink(c.req.valid('param').openKfId),
           },
         });
       } catch (error) {
@@ -382,13 +410,11 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
-      await root().transaction(async (connection) => {
-        await connection.query
-          .deleteFrom('supportWechatApps')
-          .where('id', '=', WECHAT_APP_ID)
-          .execute();
-      });
-      return c.json({ data: appView(undefined) });
+      const support = wechat();
+      // Support keeps its id for the next connection.
+      await support.remove();
+      await support.setServiceUserId(null);
+      return c.json({ data: await appView(undefined) });
     },
   );
 
@@ -399,7 +425,7 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       base: 'supportWechat',
       operation: 'SupportWechat',
       settings: WECHAT_SETTINGS,
-      service: wechat,
+      service: () => wechat().channel(),
       tag: tags[0],
     }),
   );

@@ -2,7 +2,7 @@ import {
   SlackApiError,
   SlackGateway,
   type SlackConnectionCallbacks,
-} from './gateway.js';
+} from '@nocobase/app-plugin-slack/server';
 
 /** Sealed like real tokens, but never sent to Slack. */
 export const DEMO_SLACK_BOT_TOKEN = 'nocobase-demo-slack-bot';

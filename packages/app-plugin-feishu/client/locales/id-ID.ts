@@ -1,0 +1,34 @@
+import type { FeishuResource } from './en-US.js';
+
+const idID: FeishuResource = {
+  connection: {
+    title: 'Lark / Feishu',
+    description:
+      'Bot aplikasi Feishu atau Lark: pelanggan menyebutnya di grup, atau membuka topik di grup topik, lalu berbicara di utasnya.',
+  },
+  setup: {
+    create:
+      'Buat aplikasi kustom di konsol pengembang dan tambahkan kemampuan bot:',
+    console: 'konsol pengembang',
+    permissions:
+      'Di Izin, tambahkan im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource, dan im:message:readonly.',
+    credentials: 'Di Kredensial & Info Dasar, salin App ID dan App Secret.',
+    events:
+      'Di Peristiwa & Callback, terima peristiwa melalui koneksi panjang dan tambahkan im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1, dan im.chat.updated_v1; lalu terbitkan versi.',
+    save: 'Masukkan App ID dan App Secret di sini lalu simpan; Uji memeriksanya ke Feishu.',
+  },
+  form: {
+    domain: 'Edisi',
+    domains: {
+      feishu: 'Feishu',
+      lark: 'Lark (internasional)',
+    },
+    appId: 'App ID',
+    appSecret: 'App Secret',
+    appSecretHint: 'Disimpan terenkripsi; tidak akan ditampilkan lagi.',
+    longConnectionHint:
+      'Peristiwa datang melalui koneksi panjang yang dibuka server ini, jadi tidak perlu alamat publik.',
+  },
+};
+
+export default idID;

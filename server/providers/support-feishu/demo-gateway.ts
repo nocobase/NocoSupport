@@ -4,7 +4,7 @@ import {
   FeishuApiError,
   type FeishuConnectionCallbacks,
   FeishuGateway,
-} from './gateway.js';
+} from '@nocobase/app-plugin-feishu/server';
 
 /**
  * The demo dataset's connection: its secret is this placeholder, sealed as any other, and a gateway opened with it is

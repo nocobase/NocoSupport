@@ -10,23 +10,28 @@ import {
   describeRoute,
   type AppRootRouteContribution,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  connectionsToken,
+  isConnectionsError,
+  type ConnectionRecord,
+  type ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
+import {
+  TEAMS_UNREACHABLE,
+  TeamsApiError,
+  teamsToken,
+  type TeamsService,
+} from '@nocobase/app-plugin-teams/server';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { supportTeamsToken } from '../../providers/support-teams.js';
-import { teamsAppPackage } from '../../providers/support-teams/app-package.js';
 import {
-  TEAMS_UNREACHABLE,
-  TeamsApiError,
-} from '../../providers/support-teams/gateway.js';
-import {
-  TEAMS_APP_ID,
-  type SupportTeamsService,
-} from '../../providers/support-teams/service.js';
+  supportTeamsToken,
+  type SupportTeams,
+} from '../../providers/support-teams.js';
 import { TEAMS_SETTINGS } from '../../support/resources.js';
-import { toDate } from '../../support/ticket-rows.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -35,17 +40,21 @@ import {
   type SupportEnv,
 } from './shared.js';
 
-// Teams in settings, and the address Microsoft delivers to. The secret goes in here and never comes back out.
-
-type Row = Record<string, unknown>;
+// Teams in settings, and the address Microsoft delivers to. The secret goes in here and never comes back out. The
+// connection is support's row of `connections` (`@nocobase/app-plugin-teams`), so the same connection shows on System
+// settings › Integrations › Connections too; the service account stays support's.
 
 const tags = ['Teams channel'];
 const MESSAGING_PATH = '/webhooks/teams';
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /**
- * Where Microsoft delivers, at the application's root because it speaks the Bot Framework's protocol. It is public because
- * Microsoft presents no session: an activity is kept only when its token is the Bot Framework's, for this bot.
+ * Where Microsoft delivers, at the application's root because it speaks the Bot Framework's protocol, and where every
+ * Azure Bot already points: kept as it was when Teams became a connection. It is public because Microsoft presents no
+ * session. It hands the request to support's connection as `POST /api/connections/{id}/webhook` would: the plugin keeps
+ * it only when its token is the Bot Framework's, for this bot and the activity's service address, stores it in the
+ * connection's inbox and answers at once; the inbox hands it to the channel. A disabled connection's activity is still
+ * proved and answered, and kept nowhere.
  */
 export const teamsWebhookRoutes: AppRootRouteContribution<Application> =
   defineRootRoutes((app) => {
@@ -57,13 +66,31 @@ export const teamsWebhookRoutes: AppRootRouteContribution<Application> =
         onError: (c) => c.text('Payload Too Large', 413),
       }),
       async (c) => {
-        const kept = await app.container
-          .resolve(supportTeamsToken)
-          .accept(
-            c.req.header('authorization'),
-            new Uint8Array(await c.req.raw.arrayBuffer()),
-          );
-        return kept ? c.text('OK', 200) : c.text('Unauthorized', 401);
+        const support = app.container.resolve(supportTeamsToken);
+        const connections = app.container.resolve(connectionsToken);
+        const body = await c.req.text();
+        try {
+          await connections.receive(support.connectionId, {
+            headers: c.req.header(),
+            body,
+            url: c.req.url,
+          });
+          return c.text('OK', 200);
+        } catch (error) {
+          if (isConnectionsError(error, 'WEBHOOK_REFUSED'))
+            return c.text('Unauthorized', 401);
+          if (!isConnectionsError(error, 'CONNECTION_NOT_FOUND')) throw error;
+        }
+        // Not connected, or turned off: an activity Microsoft proves is answered, so it does not keep retrying.
+        const proved =
+          Boolean(await support.record()) &&
+          (await app.container
+            .resolve(teamsToken)
+            .verify(support.connectionId, {
+              authorization: c.req.header('authorization'),
+              body,
+            }));
+        return proved ? c.text('OK', 200) : c.text('Unauthorized', 401);
       },
     );
     return router;
@@ -119,26 +146,34 @@ export interface TeamsRouteDeps {
   accounts: UserAdministrationService;
   publicBasePath: () => string;
   publicOrigin: () => string | undefined;
-  teams: () => SupportTeamsService;
+  teams: () => SupportTeams;
+  plugin: () => TeamsService;
+  connections: () => ConnectionsService;
 }
 
 export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, teams } = deps;
-  const root = (): DatabaseConnection => database.connection();
+  const { authenticate, authorization, accounts, teams } = deps;
   const routes = new Hono<SupportEnv>();
 
-  const appView = async (app: Row | undefined) => ({
-    fileConsent: await teams().fileConsent(app),
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    appId: app ? str(app.appId) : null,
-    tenantId: app ? str(app.tenantId) : null,
-    multiTenant: Boolean(app?.multiTenant),
-    lastActivityAt: toDate(app?.lastActivityAt)?.toISOString() ?? null,
+  const appView = async (record: ConnectionRecord | undefined) => ({
+    fileConsent: record
+      ? await deps.plugin().fileConsent(record.id)
+      : ('notGranted' as const),
+    configured: Boolean(record),
+    enabled: Boolean(record?.enabled),
+    appId: record ? str(record.settings.appId) : null,
+    tenantId: record ? str(record.settings.tenantId) : null,
+    multiTenant: record?.settings.multiTenant === true,
+    lastActivityAt: record
+      ? ((await teams().lastActivityAt())?.toISOString() ?? null)
+      : null,
     messagingPath: `${deps.publicBasePath().replace(/\/$/u, '')}${MESSAGING_PATH}`,
     packagePath: `${deps.publicBasePath().replace(/\/$/u, '')}/api/supportTeams/appPackage`,
     // Microsoft calls in, so there is no connection to report beyond whether it is on.
-    connection: { state: app?.enabled ? 'connected' : 'off', error: null },
+    connection: {
+      state: record?.enabled ? ('connected' as const) : ('off' as const),
+      error: null,
+    },
   });
 
   routes.get(
@@ -154,7 +189,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
         'The secret is never answered. Requires `support.teams` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: await appView(await teams().app()) }),
+    async (c) => c.json({ data: await appView(await teams().record()) }),
   );
 
   routes.put(
@@ -180,8 +215,9 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
     apiValidator('json', AppInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = teams();
-      if (!service.canSeal)
+      const support = teams();
+      const connections = deps.connections();
+      if (!connections.canSeal)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'TEAMS_SECRETS_NOT_CONFIGURED',
@@ -189,7 +225,8 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
           message:
             'The application has no master keys to keep the secret with.',
         });
-      const existing = await service.app();
+      const id = support.connectionId;
+      const existing = await support.record();
       if (!input.appSecret && !existing)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
@@ -201,16 +238,16 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
           ],
         });
       const appSecret =
-        input.appSecret ?? service.open(str(existing?.appSecret));
+        input.appSecret ??
+        (await connections.open(id))?.secrets.appSecret ??
+        '';
       try {
-        await service
-          .gatewayFor({
-            appId: input.appId,
-            appSecret,
-            tenantId: input.tenantId,
-            multiTenant: input.multiTenant,
-          })
-          .signIn();
+        await deps.plugin().inspect({
+          appId: input.appId,
+          appSecret,
+          tenantId: input.tenantId,
+          multiTenant: input.multiTenant,
+        });
       } catch (error) {
         if (!(error instanceof TeamsApiError)) throw error;
         throw error.code === TEAMS_UNREACHABLE
@@ -228,32 +265,32 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
               metadata: { code: error.code },
             });
       }
-      const now = new Date();
-      // Tickets need someone to have created them: the channel's own account, made once.
-      const serviceUserId = existing
-        ? str(existing.serviceUserId)
-        : (await accounts.createServiceAccount({ name: 'Teams' })).id;
+      // Tickets need someone to have created them: the channel's own account, made once per connection.
+      if (!(await support.serviceUserId()))
+        await support.setServiceUserId(
+          (await accounts.createServiceAccount({ name: 'Teams' })).id,
+        );
       const values = {
-        appId: input.appId,
-        appSecret: service.seal(appSecret),
-        tenantId: input.tenantId,
-        multiTenant: input.multiTenant,
+        name: existing?.name ?? 'Microsoft Teams',
         enabled: input.enabled,
-        serviceUserId,
-        updatedAt: now,
+        settings: {
+          appId: input.appId,
+          tenantId: input.tenantId,
+          multiTenant: input.multiTenant,
+        },
+        ...(input.appSecret ? { secrets: { appSecret: input.appSecret } } : {}),
       };
-      if (existing)
-        await root()
-          .query.updateTable('supportTeamsApps')
-          .set(values)
-          .where('id', '=', TEAMS_APP_ID)
-          .execute();
+      if (existing) await connections.update(id, values);
       else
-        await root()
-          .query.insertInto('supportTeamsApps')
-          .values({ id: TEAMS_APP_ID, createdAt: now, ...values })
-          .execute();
-      return c.json({ data: await appView(await service.app()) });
+        await connections.create({
+          id,
+          platform: 'teams',
+          ...values,
+          secrets: { appSecret },
+        });
+      // The bot as it was just checked: its identity and file consent on the Connections page.
+      await connections.test(id);
+      return c.json({ data: await appView(await support.record()) });
     },
   );
 
@@ -281,8 +318,8 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
       },
     }),
     async (c) => {
-      const app = await teams().app();
-      if (!app)
+      const record = await teams().record();
+      if (!record)
         throw new ApiError({
           status: 'NOT_FOUND',
           reason: 'TEAMS_NOT_CONFIGURED',
@@ -291,7 +328,12 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
         });
       const origin = deps.publicOrigin() ?? new URL(c.req.url).origin;
       return c.body(
-        new Uint8Array(teamsAppPackage({ appId: str(app.appId), origin })),
+        new Uint8Array(
+          deps.plugin().appPackage({
+            appId: str(record.settings.appId),
+            origin,
+          }),
+        ),
         200,
         {
           'content-type': 'application/zip',
@@ -315,12 +357,10 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
-      await root().transaction(async (connection) => {
-        await connection.query
-          .deleteFrom('supportTeamsApps')
-          .where('id', '=', TEAMS_APP_ID)
-          .execute();
-      });
+      const support = teams();
+      // Support keeps its id for the next connection, and the inbox's events go with the connection.
+      await support.remove();
+      await support.setServiceUserId(null);
       return c.json({ data: await appView(undefined) });
     },
   );
@@ -333,7 +373,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
       groupChats: true,
       operation: 'SupportTeams',
       settings: TEAMS_SETTINGS,
-      service: teams,
+      service: () => teams().channel(),
       tag: tags[0],
     }),
   );

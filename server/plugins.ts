@@ -24,6 +24,11 @@ import knowledge from '@nocobase/app-plugin-knowledge/server';
 import messaging from '@nocobase/app-plugin-messaging/server';
 import connections from '@nocobase/app-plugin-connections/server';
 import discord from '@nocobase/app-plugin-discord/server';
+import feishu from '@nocobase/app-plugin-feishu/server';
+import slack from '@nocobase/app-plugin-slack/server';
+import teams from '@nocobase/app-plugin-teams/server';
+import wechat from '@nocobase/app-plugin-wechat/server';
+import whatsapp from '@nocobase/app-plugin-whatsapp/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
@@ -48,6 +53,11 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   messaging,
   connections,
   discord,
+  feishu,
+  slack,
+  teams,
+  wechat,
+  whatsapp,
 ]);
 
 export default serverPlugins;

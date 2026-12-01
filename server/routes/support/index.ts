@@ -44,6 +44,7 @@ import {
   supportAgentsToken,
   supportEvalJobsToken,
 } from '../../providers/support-agents.js';
+import { feishuToken } from '@nocobase/app-plugin-feishu/server';
 import { supportFeishuToken } from '../../providers/support-feishu.js';
 import { supportGithubToken } from '../../providers/support-github.js';
 import { supportJiraToken } from '../../providers/support-jira.js';
@@ -54,7 +55,11 @@ import { supportWhatsappToken } from '../../providers/support-whatsapp.js';
 import { supportDiscordToken } from '../../providers/support-discord.js';
 import { connectionsToken } from '@nocobase/app-plugin-connections/server';
 import { discordToken } from '@nocobase/app-plugin-discord/server';
+import { whatsappToken } from '@nocobase/app-plugin-whatsapp/server';
+import { slackToken } from '@nocobase/app-plugin-slack/server';
+import { wechatToken } from '@nocobase/app-plugin-wechat/server';
 import { supportTeamsToken } from '../../providers/support-teams.js';
+import { teamsToken } from '@nocobase/app-plugin-teams/server';
 import { supportWechatToken } from '../../providers/support-wechat.js';
 import { supportWebhooksToken } from '../../providers/support-webhooks.js';
 import { serviceRoutes } from './services.js';
@@ -104,10 +109,10 @@ export const supportRoutes: AppApiRouteContribution<Application> =
       contactRoutes(database, authenticate, authorization, {
         accounts,
         channels: () => [
-          app.container.resolve(supportFeishuToken),
-          app.container.resolve(supportSlackToken),
+          app.container.resolve(supportFeishuToken).channel(),
+          app.container.resolve(supportSlackToken).channel(),
           app.container.resolve(supportDiscordToken).channel(),
-          app.container.resolve(supportTeamsToken),
+          app.container.resolve(supportTeamsToken).channel(),
         ],
         audit: (message, details) => logger.info(details, message),
         withoutRoles: async (connection, userId) => {
@@ -168,6 +173,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         accounts,
         feishu: () => app.container.resolve(supportFeishuToken),
+        plugin: () => app.container.resolve(feishuToken),
+        connections: () => app.container.resolve(connectionsToken),
       }),
     );
     router.route(
@@ -213,6 +220,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         accounts,
         slack: () => app.container.resolve(supportSlackToken),
+        plugin: () => app.container.resolve(slackToken),
+        connections: () => app.container.resolve(connectionsToken),
       }),
     );
     router.route(
@@ -224,6 +233,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         accounts,
         publicBasePath: () => app.publicBasePath,
         wechat: () => app.container.resolve(supportWechatToken),
+        plugin: () => app.container.resolve(wechatToken),
+        connections: () => app.container.resolve(connectionsToken),
       }),
     );
     router.route(
@@ -236,6 +247,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         publicBasePath: () => app.publicBasePath,
         publicOrigin: () => app.config.get<string>('app.publicOrigin'),
         teams: () => app.container.resolve(supportTeamsToken),
+        plugin: () => app.container.resolve(teamsToken),
+        connections: () => app.container.resolve(connectionsToken),
       }),
     );
     router.route(
@@ -259,6 +272,8 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         accounts,
         publicBasePath: () => app.publicBasePath,
         whatsapp: () => app.container.resolve(supportWhatsappToken),
+        plugin: () => app.container.resolve(whatsappToken),
+        connections: () => app.container.resolve(connectionsToken),
       }),
     );
     router.route(
@@ -268,15 +283,15 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authenticate,
         authorization,
         services: () => ({
-          feishu: app.container.resolve(supportFeishuToken),
-          slack: app.container.resolve(supportSlackToken),
-          whatsapp: app.container.resolve(supportWhatsappToken),
+          feishu: app.container.resolve(supportFeishuToken).channel(),
+          slack: app.container.resolve(supportSlackToken).channel(),
+          whatsapp: app.container.resolve(supportWhatsappToken).channel(),
           discord: app.container.resolve(supportDiscordToken).channel(),
-          teams: app.container.resolve(supportTeamsToken),
-          wechat: app.container.resolve(supportWechatToken),
+          teams: app.container.resolve(supportTeamsToken).channel(),
+          wechat: app.container.resolve(supportWechatToken).channel(),
         }),
         whatsapp: () => app.container.resolve(supportWhatsappToken),
-        wechat: () => app.container.resolve(supportWechatToken),
+        wechat: () => app.container.resolve(supportWechatToken).channel(),
       }),
     );
     // The API channel authorizes by the key's company, not by business permissions.

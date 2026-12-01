@@ -1,0 +1,35 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
+const enUS = {
+  connection: {
+    title: 'Slack',
+    description:
+      'A Slack app in Socket Mode: customers mention the bot in a channel and talk in the thread of their message.',
+  },
+  setup: {
+    create: 'Create an app from a manifest, pasting this one:',
+    apps: 'Slack apps',
+    appToken:
+      'Under Basic Information, generate an app-level token with the connections:write scope (it starts with xapp-).',
+    install:
+      'Install the app to your workspace and copy the Bot User OAuth Token (it starts with xoxb-).',
+    save: 'Enter both tokens here and save; Test checks them with Slack.',
+    invite: 'Invite the bot to each channel where customers should reach you.',
+  },
+  form: {
+    botToken: 'Bot token',
+    botTokenHint:
+      'The Bot User OAuth Token, xoxb-. Kept sealed; it is never shown again.',
+    appToken: 'App-level token',
+    appTokenHint:
+      'With connections:write, xapp-. Kept sealed; it is never shown again.',
+    workspace: 'Workspace: {{name}}',
+  },
+};
+
+/**
+ * English is the source of truth for this plugin's locale shape.
+ */
+export type SlackResource = LocaleResource<typeof enUS>;
+
+export default enUS;

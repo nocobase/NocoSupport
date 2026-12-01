@@ -218,7 +218,7 @@ const test = createAppTest({
       ],
     },
     supportFeishu: { longConnection: false },
-    supportSlack: { socketMode: false },
+    slack: { socketMode: false },
   },
 });
 

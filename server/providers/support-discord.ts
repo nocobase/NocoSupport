@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
-
 import {
   connectionsToken,
-  type ConnectionRecord,
   type ConnectionsService,
 } from '@nocobase/app-plugin-connections/server';
 import {
@@ -13,7 +10,6 @@ import {
 import type { Application } from '@nocobase/app-server/application';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
-  createSecretsTableStore,
   secretsServiceToken,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
@@ -24,11 +20,9 @@ import {
 } from '@nocobase/service-provider';
 
 import {
-  LEGACY_DISCORD_AAD,
-  LEGACY_DISCORD_PURPOSE,
-  SUPPORT_DISCORD_CONNECTIONS,
-  supportDiscordRow,
-} from '../support/discord-connection.js';
+  SUPPORT_CHANNEL_CONNECTIONS,
+  SupportChannelConnection,
+} from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { fetchChatFiles, replyFiles } from './support-im/files.js';
 import type { ImLogger } from './support-im/values.js';
@@ -43,21 +37,20 @@ import {
 // sent, which files may be kept, and that the demo's token never reaches Discord.
 
 /** Support's Discord connection and its messaging channel. */
-export class SupportDiscord {
-  private id: string | null = null;
-
+export class SupportDiscord extends SupportChannelConnection {
   constructor(
-    private readonly database: DatabaseManager,
+    database: DatabaseManager,
     private readonly discord: () => DiscordService,
-    private readonly connections: () => ConnectionsService,
-    private readonly secrets: SecretsService,
-    private readonly logger: ImLogger,
-  ) {}
-
-  /** The id of support's Discord connection, known once the application has started. */
-  get connectionId(): string {
-    if (!this.id) throw new Error('Support’s Discord connection is not ready.');
-    return this.id;
+    connections: () => ConnectionsService,
+    secrets: SecretsService,
+    logger: ImLogger,
+  ) {
+    super(database, connections, secrets, logger, {
+      platform: 'discord',
+      table: SUPPORT_CHANNEL_CONNECTIONS.discord,
+      // Sealed by `supportDiscordApps`, moved by `202612010300_move_support_discord_to_connections`.
+      legacySecrets: { botToken: 'legacyBotToken' },
+    });
   }
 
   /** The messaging channel of support's connection. */
@@ -65,44 +58,9 @@ export class SupportDiscord {
     return this.discord().channel(this.connectionId);
   }
 
-  get canSeal(): boolean {
-    return this.connections().canSeal;
-  }
-
-  /** The connection, when Discord is connected. */
-  async record(): Promise<ConnectionRecord | undefined> {
-    const record = await this.connections().get(this.connectionId);
-    return record?.platform === 'discord' ? record : undefined;
-  }
-
-  /** The service account support's Discord tickets are created by; null while disconnected. */
-  async serviceUserId(): Promise<string | null> {
-    const row = await this.database
-      .connection()
-      .query.selectFrom(SUPPORT_DISCORD_CONNECTIONS)
-      .select('serviceUserId')
-      .where('id', '=', this.connectionId)
-      .executeTakeFirst();
-    return typeof row?.serviceUserId === 'string' ? row.serviceUserId : null;
-  }
-
-  async setServiceUserId(serviceUserId: string | null): Promise<void> {
-    await this.database
-      .connection()
-      .query.updateTable(SUPPORT_DISCORD_CONNECTIONS)
-      .set({ serviceUserId, updatedAt: new Date() })
-      .where('id', '=', this.connectionId)
-      .execute();
-  }
-
   /** Whether the saved connection is the demo's, whose gateway never reaches Discord. */
   async isDemo(): Promise<boolean> {
-    try {
-      const open = await this.connections().open(this.connectionId);
-      return open?.secrets.botToken === DEMO_DISCORD_TOKEN;
-    } catch {
-      return false;
-    }
+    return (await this.open())?.secrets.botToken === DEMO_DISCORD_TOKEN;
   }
 
   /**
@@ -127,54 +85,6 @@ export class SupportDiscord {
     // Its bot, as the demo's gateway says, without asking Discord.
     await this.connections().test(id);
     return id;
-  }
-
-  /**
-   * Run at every start, and safe to: makes support's row when there is none, and reseals a token kept from
-   * `supportDiscordApps` (`202612010300_move_support_discord_to_connections`) into the connection, which a migration
-   * cannot do, then clears it. A token that cannot be opened now is kept for the next start.
-   */
-  async reconcile(): Promise<void> {
-    const root = this.database.connection();
-    let row = await supportDiscordRow(root);
-    if (!row) {
-      const now = new Date();
-      const id = randomUUID();
-      await root.query
-        .insertInto(SUPPORT_DISCORD_CONNECTIONS)
-        .values({
-          id,
-          serviceUserId: null,
-          legacyBotToken: null,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .execute();
-      row = await supportDiscordRow(root);
-    }
-    this.id = String(row!.id);
-    const legacy = row!.legacyBotToken;
-    if (typeof legacy !== 'string' || !legacy || !this.secrets.ready) return;
-    let botToken: string;
-    try {
-      botToken = this.secrets.open(legacy, {
-        purpose: LEGACY_DISCORD_PURPOSE,
-        aad: [...LEGACY_DISCORD_AAD],
-      });
-    } catch (error) {
-      this.logger.warn(
-        { error: String(error) },
-        'The saved Discord token could not be opened; it is tried again at the next start.',
-      );
-      return;
-    }
-    if (await this.connections().get(this.id))
-      await this.connections().update(this.id, { secrets: { botToken } });
-    await root.query
-      .updateTable(SUPPORT_DISCORD_CONNECTIONS)
-      .set({ legacyBotToken: null, updatedAt: new Date() })
-      .where('id', '=', this.id)
-      .execute();
   }
 }
 
@@ -206,20 +116,8 @@ export default class SupportDiscordProvider extends ServiceProvider<Application>
     const database = container.resolve(databaseManagerToken);
     const root = () => database.connection();
     // So `secrets rotate` reseals a token waiting to be moved into its connection along with everything else.
-    container.resolve(secretsServiceToken).registerStore(
-      createSecretsTableStore({
-        name: 'support-discord-legacy',
-        table: SUPPORT_DISCORD_CONNECTIONS,
-        columns: [
-          {
-            column: 'legacyBotToken',
-            purpose: LEGACY_DISCORD_PURPOSE,
-            aad: () => [...LEGACY_DISCORD_AAD],
-          },
-        ],
-        connection: root,
-      }),
-    );
+    const legacy = container.resolve(supportDiscordToken).legacyStore();
+    if (legacy) container.resolve(secretsServiceToken).registerStore(legacy);
     container.resolve(discordToken).use({
       // Kept on a chat for its column; what the bot says goes in the customer's language instead.
       chatLocale: () => 'zh-CN',

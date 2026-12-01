@@ -1,4 +1,15 @@
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type {
+  ConnectionRecord,
+  ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
+import {
+  FEISHU_UNREACHABLE,
+  FeishuApiError,
+  type FeishuBotIdentity,
+  type FeishuDomain,
+  type FeishuService,
+} from '@nocobase/app-plugin-feishu/server';
 import {
   ApiError,
   apiErrorResponse,
@@ -7,20 +18,11 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import {
-  FEISHU_UNREACHABLE,
-  FeishuApiError,
-  type FeishuDomain,
-} from '../../providers/support-feishu/gateway.js';
-import {
-  FEISHU_APP_ID,
-  FEISHU_DISCONNECTED,
-  type SupportFeishuService,
-} from '../../providers/support-feishu/service.js';
+import type { SupportFeishu } from '../../providers/support-feishu.js';
 import { FEISHU_SETTINGS } from '../../support/resources.js';
 import {
   requireSettings,
@@ -31,9 +33,8 @@ import {
 import { imGroupRoutes } from './im-groups.js';
 
 // Feishu in settings: connecting the app and saying which group is which company. The app secret goes in here and never
-// comes back out.
-
-type Row = Record<string, unknown>;
+// comes back out. The connection is support's row of `connections` (`@nocobase/app-plugin-feishu`), so the same
+// connection shows on System settings › Integrations › Connections too; the service account stays support's.
 
 const tags = ['Feishu channel'];
 const AppInput = z.strictObject({
@@ -66,23 +67,26 @@ export interface FeishuRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   accounts: UserAdministrationService;
-  feishu: () => SupportFeishuService;
+  feishu: () => SupportFeishu;
+  plugin: () => FeishuService;
+  connections: () => ConnectionsService;
 }
 
 export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, feishu } = deps;
-  const root = (): DatabaseConnection => database.connection();
+  const { authenticate, authorization, accounts, feishu } = deps;
   const routes = new Hono<SupportEnv>();
 
-  // Disconnected, the app keeps only its service account: connecting again asks for the id and the secret.
-  const appView = (app: Row | undefined) => ({
-    configured: Boolean(app?.appSecret),
-    appId: app?.appId ? str(app.appId) : null,
-    domain: (app ? str(app.domain) : 'feishu') as FeishuDomain,
-    enabled: Boolean(app?.enabled),
-    botName: app?.botName ? str(app.botName) : null,
-    demo: Boolean(app?.appSecret) && feishu().isDemoApp(app!),
-    connection: feishu().connectionStatus,
+  // Disconnected, there is no connection: connecting again asks for the id and the secret.
+  const appView = async (record: ConnectionRecord | undefined) => ({
+    configured: Boolean(record),
+    appId: record ? str(record.settings.appId) || null : null,
+    domain: (record?.settings.domain === 'lark'
+      ? 'lark'
+      : 'feishu') satisfies FeishuDomain,
+    enabled: Boolean(record?.enabled),
+    botName: record ? str(record.identity?.name) || record.name : null,
+    demo: record ? await feishu().isDemo() : false,
+    connection: feishu().channel().connectionStatus,
   });
 
   routes.get(
@@ -98,7 +102,7 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
         'The secret is never answered. Requires `support.feishu` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await feishu().app()) }),
+    async (c) => c.json({ data: await appView(await feishu().record()) }),
   );
 
   routes.put(
@@ -124,8 +128,9 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
     apiValidator('json', AppInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = feishu();
-      if (!service.canSeal)
+      const support = feishu();
+      const connections = deps.connections();
+      if (!connections.canSeal)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'FEISHU_SECRETS_NOT_CONFIGURED',
@@ -133,8 +138,9 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
           message:
             'The application has no master keys to keep the secret with.',
         });
-      const existing = await service.app();
-      if (!input.appSecret && !existing?.appSecret)
+      const id = support.connectionId;
+      const existing = await support.record();
+      if (!input.appSecret && !existing)
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
           reason: 'INVALID_INPUT',
@@ -144,28 +150,20 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
             { field: 'appSecret', description: 'Enter the app secret.' },
           ],
         });
-      const sealed = input.appSecret
-        ? service.seal(input.appSecret)
-        : str(existing?.appSecret);
-      let bot: { openId: string; name: string };
+      const appSecret =
+        input.appSecret ??
+        (await connections.open(id))?.secrets.appSecret ??
+        '';
+      let bot: FeishuBotIdentity;
       try {
-        const credentials = input.appSecret
-          ? {
-              appId: input.appId,
-              appSecret: input.appSecret,
-              domain: input.domain,
-            }
-          : null;
-        bot = await (
-          credentials
-            ? service.gatewayFor(credentials)
-            : service.savedGateway(
-                sealed,
-                input.appId,
-                input.domain,
-                existing?.botName ? str(existing.botName) : null,
-              )
-        ).bot();
+        bot = await deps.plugin().inspect(
+          { appId: input.appId, appSecret, domain: input.domain },
+          {
+            name: existing
+              ? str(existing.identity?.name) || existing.name
+              : null,
+          },
+        );
       } catch (error) {
         if (!(error instanceof FeishuApiError)) throw error;
         if (error.code === FEISHU_UNREACHABLE)
@@ -183,34 +181,29 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
           metadata: { code: error.code },
         });
       }
-      const now = new Date();
-      // Tickets need someone to have created them: the channel's own account, made once.
-      const serviceUserId = existing
-        ? str(existing.serviceUserId)
-        : (await accounts.createServiceAccount({ name: 'Feishu' })).id;
+      // Tickets need someone to have created them: the channel's own account, made once and kept across disconnecting.
+      if (!(await support.serviceUserId()))
+        await support.setServiceUserId(
+          (await accounts.createServiceAccount({ name: 'Feishu' })).id,
+        );
       const values = {
-        appId: input.appId,
-        appSecret: sealed,
-        domain: input.domain,
+        name: bot.name,
         enabled: input.enabled,
-        botOpenId: bot.openId,
-        botName: bot.name,
-        serviceUserId,
-        updatedAt: now,
+        settings: { appId: input.appId, domain: input.domain },
+        ...(input.appSecret ? { secrets: { appSecret: input.appSecret } } : {}),
       };
-      if (existing)
-        await root()
-          .query.updateTable('supportFeishuApps')
-          .set(values)
-          .where('id', '=', FEISHU_APP_ID)
-          .execute();
+      // Saving opens the long connection (the connection's `start`).
+      if (existing) await connections.update(id, values);
       else
-        await root()
-          .query.insertInto('supportFeishuApps')
-          .values({ id: FEISHU_APP_ID, createdAt: now, ...values })
-          .execute();
-      await service.connect();
-      return c.json({ data: appView(await service.app()) });
+        await connections.create({
+          id,
+          platform: 'feishu',
+          ...values,
+          secrets: { appSecret },
+        });
+      // The bot as it was just checked: who mentions it.
+      await connections.test(id);
+      return c.json({ data: await appView(await support.record()) });
     },
   );
 
@@ -224,18 +217,15 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
       summary: 'Disconnect the Feishu app',
       operationId: 'deleteSupportFeishu',
       description:
-        'Closes the connection and clears what it was connected with: the App ID, the secret, the domain and the bot. The groups and their tickets stay, and so does the channel’s service account, which a later connection reuses. Nothing is received or sent until an app is connected again. Requires `support.feishu` `update`.',
+        'Closes the connection and deletes it: the App ID, the secret, the domain and the bot. The groups and their tickets stay, and so does the channel’s service account, which a later connection reuses. Nothing is received or sent until an app is connected again. Requires `support.feishu` `update`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
-      const service = feishu();
-      await root()
-        .query.updateTable('supportFeishuApps')
-        .set(FEISHU_DISCONNECTED)
-        .where('id', '=', FEISHU_APP_ID)
-        .execute();
-      service.disconnect();
-      return c.json({ data: appView(await service.app()) });
+      const support = feishu();
+      // Removing it closes the long connection (the connection's `stop`); support keeps its id for the next one.
+      await support.remove();
+      support.channel().disconnect();
+      return c.json({ data: await appView(undefined) });
     },
   );
 
@@ -247,7 +237,7 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
       groupChats: true,
       operation: 'SupportFeishu',
       settings: FEISHU_SETTINGS,
-      service: feishu,
+      service: () => feishu().channel(),
       tag: tags[0],
     }),
   );

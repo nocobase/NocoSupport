@@ -75,19 +75,16 @@ export default class DemoProvider extends ServiceProvider<Application> {
         // The channel's own account, as connecting an app makes it: a disconnected app's is used again.
         feishuAccount: async () => {
           const feishu = container.resolve(supportFeishuToken);
-          const app = await feishu.app();
-          if (!feishu.canSeal || app?.appSecret) return null;
-          if (typeof app?.serviceUserId === 'string' && app.serviceUserId)
-            return app.serviceUserId;
+          if (!feishu.canSeal || (await feishu.record())) return null;
+          const kept = await feishu.serviceUserId();
+          if (kept) return kept;
           const account = await container
             .resolve(userAdministrationServiceToken)
             .createServiceAccount({ name: 'Feishu' });
           return account.id;
         },
-        feishuConnection: (connection, input) =>
-          container
-            .resolve(supportFeishuToken)
-            .createDemoConnection(connection, input),
+        feishuConnection: (_connection, input) =>
+          container.resolve(supportFeishuToken).createDemoConnection(input),
         // A demo API access's key, issued as Settings → API access issues one; its secret is dropped here.
         apiKey: async ({ serviceUserId, name, actorId }) => {
           const keys = container.resolve(scopedApiKeysToken);
@@ -117,17 +114,15 @@ export default class DemoProvider extends ServiceProvider<Application> {
           container.resolve(supportDiscordToken).createDemoConnection(input),
         slackAccount: async () => {
           const slack = container.resolve(supportSlackToken);
-          if (!slack.canSeal || (await slack.app())) return null;
+          if (!slack.canSeal || (await slack.record())) return null;
           return (
             await container
               .resolve(userAdministrationServiceToken)
               .createServiceAccount({ name: 'Slack' })
           ).id;
         },
-        slackConnection: (connection, input) =>
-          container
-            .resolve(supportSlackToken)
-            .createDemoConnection(connection, input),
+        slackConnection: (_connection, input) =>
+          container.resolve(supportSlackToken).createDemoConnection(input),
         // Only the demo's own connection is opened or closed: a real one is left as it is.
         reconnect: async () => {
           const discord = container.resolve(supportDiscordToken);
@@ -138,21 +133,19 @@ export default class DemoProvider extends ServiceProvider<Application> {
           )
             await discord.channel().connect();
           const slack = container.resolve(supportSlackToken);
-          const slackApp = await slack.app();
           if (
-            slackApp
-              ? slack.isDemoApp(slackApp)
-              : slack.connectionStatus.state !== 'off'
+            (await slack.record())
+              ? await slack.isDemo()
+              : slack.channel().connectionStatus.state !== 'off'
           )
-            await slack.connect();
+            await slack.channel().connect();
           const feishu = container.resolve(supportFeishuToken);
-          const app = await feishu.app();
           if (
-            app?.appSecret
-              ? feishu.isDemoApp(app)
-              : feishu.connectionStatus.state !== 'off'
+            (await feishu.record())
+              ? await feishu.isDemo()
+              : feishu.channel().connectionStatus.state !== 'off'
           )
-            await feishu.connect();
+            await feishu.channel().connect();
         },
         inApp: () =>
           container.has(inAppNotificationStoreToken)

@@ -9,6 +9,8 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
+import { slackToken } from '@nocobase/app-plugin-slack/server';
+
 import { supportSlackToken } from '../../server/providers/support-slack.js';
 import {
   DEMO_SLACK_BOT_TOKEN,
@@ -159,11 +161,13 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     connection: { state: 'connected' },
   });
   // Every demo gateway method is local; even its download refusal never asks Slack.
-  const gateway = slack.gatewayFor(
-    { botToken: DEMO_SLACK_BOT_TOKEN, appToken: 'unused' },
-    zhCN.slack.botName,
-    zhCN.slack.teamName,
-  );
+  const gateway = app.container.resolve(slackToken).gatewayFor({
+    connectionId: null,
+    botToken: DEMO_SLACK_BOT_TOKEN,
+    appToken: 'unused',
+    name: zhCN.slack.botName,
+    teamName: zhCN.slack.teamName,
+  });
   expect(gateway).toBeInstanceOf(DemoSlackGateway);
   expect(await gateway.bot()).toMatchObject({
     name: zhCN.slack.botName,
@@ -356,7 +360,7 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
       )
     ).status,
   ).toBe(204);
-  await slack.drain();
+  await slack.channel().drain();
   expect(
     await query()
       .selectFrom('messagingOutbound')
@@ -375,8 +379,21 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     configured: false,
     connection: { state: 'off' },
   });
+  // The demo's connection is gone; support keeps its own row for the next one, without an account.
+  expect(
+    await query()
+      .selectFrom('connections')
+      .select('id')
+      .where('platform', '=', 'slack')
+      .execute(),
+  ).toEqual([]);
+  expect(
+    await query()
+      .selectFrom('supportSlackConnections')
+      .select('serviceUserId')
+      .execute(),
+  ).toEqual([{ serviceUserId: null }]);
   for (const table of [
-    'supportSlackApps',
     'messagingChats',
     'supportImChatContacts',
     'messagingThreads',
@@ -424,32 +441,34 @@ test('preserves a replacement Slack connection and an existing connection on the
     });
   };
   await imported();
-  // A user has saved their own connection over the imported demo's row.
+  // A user has saved their own app over the imported demo's connection: its last test names their own bot. (Saved
+  // here without its tokens, which would open a real Socket Mode connection.)
   await query()
-    .updateTable('supportSlackApps')
+    .updateTable('connections')
     .set({
-      botUserId: 'UREALTEST',
-      botName: 'Our support bot',
-      teamId: 'TREALTEST',
-      teamName: 'Our workspace',
-      botToken: slack.seal('test-real-bot'),
-      appToken: slack.seal('test-real-app'),
+      name: 'Our support bot',
+      identity: JSON.stringify({
+        userId: 'UREALTEST',
+        name: 'Our support bot',
+        teamId: 'TREALTEST',
+        teamName: 'Our workspace',
+      }),
     })
-    .where('id', '=', 'default')
+    .where('id', '=', slack.connectionId)
     .execute();
-  const real = await query()
-    .selectFrom('supportSlackApps')
-    .selectAll()
-    .execute();
+  const saved = () =>
+    query()
+      .selectFrom('connections')
+      .selectAll()
+      .where('platform', '=', 'slack')
+      .execute();
+  const real = await saved();
+  expect(real).toHaveLength(1);
   await cleared();
-  expect(
-    await query().selectFrom('supportSlackApps').selectAll().execute(),
-  ).toEqual(real);
+  expect(await saved()).toEqual(real);
   // Now it is a real connection that existed before import.
   await imported();
-  expect(
-    await query().selectFrom('supportSlackApps').selectAll().execute(),
-  ).toEqual(real);
+  expect(await saved()).toEqual(real);
   const delivery = await query()
     .selectFrom('messagingOutbound')
     .select(['id', 'subjectId as ticketId'])
@@ -465,7 +484,7 @@ test('preserves a replacement Slack connection and an existing connection on the
       )
     ).status,
   ).toBe(204);
-  await slack.drain();
+  await slack.channel().drain();
   expect(
     await query()
       .selectFrom('messagingOutbound')
@@ -474,7 +493,5 @@ test('preserves a replacement Slack connection and an existing connection on the
       .executeTakeFirstOrThrow(),
   ).toEqual({ state: 'sent' });
   await cleared();
-  expect(
-    await query().selectFrom('supportSlackApps').selectAll().execute(),
-  ).toEqual(real);
+  expect(await saved()).toEqual(real);
 });

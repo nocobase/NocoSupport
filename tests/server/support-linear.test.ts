@@ -235,7 +235,7 @@ const test = createAppTest({
       ],
     },
     supportFeishu: { longConnection: false },
-    supportSlack: { socketMode: false },
+    slack: { socketMode: false },
     supportLinear: {
       apiUrl: `http://127.0.0.1:${PORT}/graphql`,
       webUrl: WEB,

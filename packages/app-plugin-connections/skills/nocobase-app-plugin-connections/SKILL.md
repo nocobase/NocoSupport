@@ -42,6 +42,7 @@ Resolve `connectionsToken`:
 - `create`, `update`, `remove`: an App migrating its own credentials table passes `id` to keep it. In `secrets`, a field left out keeps its value and `null` clears it.
 - `run(id, kind, work)`: records a run of `kind` (such as `sync` or `pull`). It is recorded `skipped` with error `DISABLED`, `PAUSED` or `BUSY` when the connection is disabled, paused, or already running. Consecutive failures pause it for 1, 5, 15, then 60 minutes and show the error on the settings page; a success resets the count. Return `{ counts }` to show what it did.
 - `test(id)`, `onChange(listener)` (created, updated, deleted), `canSeal`.
+- `receive(connectionId, { headers, body, url })`: verifies and stores a webhook request as `POST /api/connections/{id}/webhook` does, answering `{ stored, duplicate, eventId, respond }`. Use it from an App route that keeps an address a platform console already points at.
 
 Runs and handled inbox events are pruned after 30 days.
 

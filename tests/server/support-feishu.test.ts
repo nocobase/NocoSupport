@@ -15,7 +15,7 @@ import { supportFeishuToken } from '../../server/providers/support-feishu.js';
 import {
   FeishuGateway,
   type FeishuMessageEvent,
-} from '../../server/providers/support-feishu/gateway.js';
+} from '@nocobase/app-plugin-feishu/server';
 
 // Feishu is played by a local server, so the official SDK's real requests are what is tested; only the long connection,
 // which needs Feishu itself, is left out and hands its events to `receive` directly.
@@ -187,7 +187,7 @@ const test = createAppTest({
         },
       ],
     },
-    supportFeishu: { longConnection: false, baseUrl: base },
+    feishu: { longConnection: false, baseUrl: base },
   },
 });
 
@@ -284,7 +284,7 @@ async function world(testApp: TestApp, app: { container: any }) {
     enabled: true,
   });
   expect(saved.status).toBe(200);
-  const service = app.container.resolve(supportFeishuToken);
+  const service = app.container.resolve(supportFeishuToken).channel();
   const chatId = `oc_${n}`;
   chats.set(chatId, { name: `群${n}`, external: false });
   const say = async (
@@ -402,11 +402,14 @@ test('only who may manage it connects Feishu; credentials are checked and the se
     botName: 'Support Bot',
   });
   expect(JSON.stringify(view.body)).not.toContain('good-secret');
+  // The connection is a row of `connections`, its secret sealed there.
   const stored = await connection.query
-    .selectFrom('supportFeishuApps')
-    .select('appSecret')
+    .selectFrom('connections')
+    .select(['secrets', 'settings'])
+    .where('platform', '=', 'feishu')
     .executeTakeFirstOrThrow();
-  expect(String(stored.appSecret)).not.toContain('good-secret');
+  expect(String(stored.secrets)).not.toContain('good-secret');
+  expect(String(stored.settings)).toContain('cli_test');
 
   // A wrong secret is refused and changes nothing; leaving it out keeps the saved one.
   const refused = await send(w.lead, 'PUT', '/supportFeishu', {
@@ -428,10 +431,11 @@ test('only who may manage it connects Feishu; credentials are checked and the se
     ).status,
   ).toBe(200);
   const after = await connection.query
-    .selectFrom('supportFeishuApps')
-    .select('appSecret')
+    .selectFrom('connections')
+    .select('secrets')
+    .where('platform', '=', 'feishu')
     .executeTakeFirstOrThrow();
-  expect(after.appSecret).not.toBeNull();
+  expect(after.secrets).toBe(stored.secrets);
 
   // Disconnecting clears the connection: connecting again asks for the App ID and the secret.
   expect((await send(w.agent, 'DELETE', '/supportFeishu')).status).toBe(403);
@@ -445,12 +449,18 @@ test('only who may manage it connects Feishu; credentials are checked and the se
     botName: null,
     connection: { state: 'off' },
   });
-  const cleared = await connection.query
-    .selectFrom('supportFeishuApps')
-    .select(['appSecret', 'appId', 'botName', 'serviceUserId'])
-    .executeTakeFirstOrThrow();
-  expect(cleared).toMatchObject({ appSecret: '', appId: '', botName: null });
+  await expect(
+    connection.query
+      .selectFrom('connections')
+      .select('id')
+      .where('platform', '=', 'feishu')
+      .execute(),
+  ).resolves.toEqual([]);
   // The channel's account stays, for the next connection to create tickets as.
+  const cleared = await connection.query
+    .selectFrom('supportFeishuConnections')
+    .select('serviceUserId')
+    .executeTakeFirstOrThrow();
   expect(cleared.serviceUserId).toBeTruthy();
   const withoutSecret = await send(w.lead, 'PUT', '/supportFeishu', {
     appId: 'cli_test',
@@ -1631,7 +1641,7 @@ test('a group that is gone is removed by hand or when Feishu says it was disband
       id: randomUUID(),
       key: randomUUID(),
       platform: 'feishu',
-      connectionId: 'default',
+      connectionId: w.service.connectionId,
       subjectType: 'ticket',
       subjectId: ticketId,
       resultId: null,
@@ -1801,7 +1811,7 @@ test('removing the bot forgets its group, keeps tickets, and cancels queued repl
       id: randomUUID(),
       key: randomUUID(),
       platform: 'feishu',
-      connectionId: 'default',
+      connectionId: w.service.connectionId,
       subjectType: 'ticket',
       subjectId: ticketId,
       kind: 'reply',

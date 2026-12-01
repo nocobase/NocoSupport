@@ -636,7 +636,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     botName: zhCN.feishu.botName,
     connection: { state: 'connected' },
   });
-  const feishu = app.container.resolve(supportFeishuToken);
+  const feishu = app.container.resolve(supportFeishuToken).channel();
   const fromChat = await query()
     .selectFrom('tickets')
     .select(['id', 'title'])

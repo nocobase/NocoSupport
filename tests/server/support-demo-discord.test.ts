@@ -467,16 +467,19 @@ test('preserves a replacement and preexisting real Discord connection', async ({
     })
     .where('id', '=', id)
     .execute();
-  const real = await query.selectFrom('connections').selectAll().execute();
+  // Discord's: the demo's other connections (Feishu, Slack) come and go with it.
+  const discordConnections = () =>
+    query
+      .selectFrom('connections')
+      .selectAll()
+      .where('platform', '=', 'discord')
+      .execute();
+  const real = await discordConnections();
   const connect = vi.spyOn(channel, 'connect');
   await cleared();
-  expect(await query.selectFrom('connections').selectAll().execute()).toEqual(
-    real,
-  );
+  expect(await discordConnections()).toEqual(real);
   await imported();
-  expect(await query.selectFrom('connections').selectAll().execute()).toEqual(
-    real,
-  );
+  expect(await discordConnections()).toEqual(real);
   const failed = await query
     .selectFrom('messagingOutbound')
     .select(['id', 'subjectId as ticketId'])
@@ -501,9 +504,7 @@ test('preserves a replacement and preexisting real Discord connection', async ({
       .executeTakeFirstOrThrow(),
   ).toEqual({ state: 'sent' });
   await cleared();
-  expect(await query.selectFrom('connections').selectAll().execute()).toEqual(
-    real,
-  );
+  expect(await discordConnections()).toEqual(real);
   expect(connect).not.toHaveBeenCalled();
   connect.mockRestore();
 });

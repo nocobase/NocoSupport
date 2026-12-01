@@ -24,17 +24,20 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import type { MessagingChannel } from '@nocobase/app-plugin-messaging/server';
+import type { WechatChannel } from '@nocobase/app-plugin-wechat/server';
 import {
   IM_CHAT_SUBJECT,
   setChatContact,
 } from '../../providers/support-im/ticket-handler.js';
 import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
-import type { SupportWechatService } from '../../providers/support-wechat/service.js';
-import type { SupportWhatsappService } from '../../providers/support-whatsapp/service.js';
+import type { SupportWhatsapp } from '../../providers/support-whatsapp.js';
 import { toDate } from '../../support/ticket-rows.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { imThreadClosed } from '../../support/im-outbox.js';
-import { supportDiscordApp } from '../../support/discord-connection.js';
+import {
+  SUPPORT_CHANNEL_CONNECTIONS,
+  supportChannelApp,
+} from '../../support/channel-connection.js';
 import {
   requireAnySettings,
   requireSettings,
@@ -631,14 +634,6 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   return routes;
 }
 
-// Where each channel keeps the name its bot or business account shows to customers; Teams and WeChat keep none, and
-// Discord's is its connection's (`supportDiscordApp`).
-const BOT_NAMES = {
-  feishu: { table: 'supportFeishuApps', column: 'botName' },
-  slack: { table: 'supportSlackApps', column: 'botName' },
-  whatsapp: { table: 'supportWhatsappApps', column: 'displayName' },
-} as const;
-
 const REPLY_WINDOW_HOURS: Readonly<Record<string, number>> = {
   whatsapp: 24,
   wechat: 48,
@@ -670,8 +665,8 @@ export interface ImTicketRouteDeps {
   authorization: MiddlewareHandler;
   /** The channels by their ticket source. */
   services: () => Readonly<Record<string, MessagingChannel>>;
-  whatsapp: () => SupportWhatsappService;
-  wechat: () => SupportWechatService;
+  whatsapp: () => SupportWhatsapp;
+  wechat: () => WechatChannel;
 }
 
 /** A ticket's group, and how its replies fared, whichever channel it came through. */
@@ -781,20 +776,11 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
         .limit(200)
         .execute();
       // These let a business answer freely only for a while after the customer's last message.
-      const named = BOT_NAMES[str(thread?.provider) as keyof typeof BOT_NAMES];
-      const botRow = named
-        ? await root()
-            .query.selectFrom(named.table)
-            .select(named.column)
-            .executeTakeFirst()
-        : undefined;
-      // Discord's bot is named by its connection.
-      const botName =
-        str(thread?.provider) === 'discord'
-          ? ((await supportDiscordApp(root()))?.botName ?? null)
-          : botRow
-            ? (botRow as Record<string, unknown>)[named.column]
-            : null;
+      // A connection names its bot by what its last test found.
+      const botName = SUPPORT_CHANNEL_CONNECTIONS[str(thread?.provider)]
+        ? ((await supportChannelApp(root(), str(thread?.provider)))?.botName ??
+          null)
+        : null;
       const windowHours = REPLY_WINDOW_HOURS[str(thread?.provider)] ?? null;
       const lastInbound =
         windowHours !== null

@@ -1,4 +1,14 @@
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type {
+  ConnectionRecord,
+  ConnectionsService,
+} from '@nocobase/app-plugin-connections/server';
+import {
+  SLACK_UNREACHABLE,
+  SlackApiError,
+  type SlackBotIdentity,
+  type SlackService,
+} from '@nocobase/app-plugin-slack/server';
 import {
   ApiError,
   apiErrorResponse,
@@ -7,18 +17,11 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import {
-  SLACK_UNREACHABLE,
-  SlackApiError,
-} from '../../providers/support-slack/gateway.js';
-import {
-  SLACK_APP_ID,
-  type SupportSlackService,
-} from '../../providers/support-slack/service.js';
+import type { SupportSlack } from '../../providers/support-slack.js';
 import { SLACK_SETTINGS } from '../../support/resources.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
@@ -29,9 +32,8 @@ import {
 } from './shared.js';
 
 // Slack in settings: connecting the app and saying which channel is which company. Its tokens go in here and never come
-// back out.
-
-type Row = Record<string, unknown>;
+// back out. The connection is support's row of `connections` (`@nocobase/app-plugin-slack`), so the same connection
+// shows on System settings › Integrations › Connections too; the service account stays support's.
 
 const tags = ['Slack channel'];
 
@@ -64,23 +66,27 @@ export interface SlackRouteDeps {
   authenticate: MiddlewareHandler;
   authorization: MiddlewareHandler;
   accounts: UserAdministrationService;
-  slack: () => SupportSlackService;
+  slack: () => SupportSlack;
+  plugin: () => SlackService;
+  connections: () => ConnectionsService;
 }
 
 export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
-  const { database, authenticate, authorization, accounts, slack } = deps;
-  const root = (): DatabaseConnection => database.connection();
+  const { authenticate, authorization, accounts, slack } = deps;
   const routes = new Hono<SupportEnv>();
 
-  const appView = (app: Row | undefined) => ({
-    configured: Boolean(app),
-    enabled: Boolean(app?.enabled),
-    botName: app?.botName ? str(app.botName) : null,
-    teamName: app?.teamName ? str(app.teamName) : null,
-    connection: slack().connectionStatus,
-  });
+  const appView = (record: ConnectionRecord | undefined) => {
+    const identity = record?.identity ?? {};
+    return {
+      configured: Boolean(record),
+      enabled: Boolean(record?.enabled),
+      botName: record ? str(identity.name) || record.name : null,
+      teamName: str(identity.teamName) || null,
+      connection: slack().channel().connectionStatus,
+    };
+  };
 
-  const refused = (error: unknown, field: 'botToken' | 'appToken') => {
+  const refused = (error: unknown) => {
     if (!(error instanceof SlackApiError)) return error;
     if (error.code === SLACK_UNREACHABLE)
       return new ApiError({
@@ -94,7 +100,7 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
       reason: 'SLACK_CREDENTIALS_REFUSED',
       domain: SUPPORT_DOMAIN,
       message: 'Slack refused this token.',
-      metadata: { code: error.code, field },
+      metadata: { code: error.code, field: error.field ?? 'botToken' },
     });
   };
 
@@ -111,7 +117,7 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
         'The tokens are never answered. Requires `support.slack` `read`.',
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
-    async (c) => c.json({ data: appView(await slack().app()) }),
+    async (c) => c.json({ data: appView(await slack().record()) }),
   );
 
   routes.put(
@@ -137,8 +143,9 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
     apiValidator('json', AppInput),
     async (c) => {
       const input = c.req.valid('json');
-      const service = slack();
-      if (!service.canSeal)
+      const support = slack();
+      const connections = deps.connections();
+      if (!connections.canSeal)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'SLACK_SECRETS_NOT_CONFIGURED',
@@ -146,7 +153,8 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
           message:
             'The application has no master keys to keep the tokens with.',
         });
-      const existing = await service.app();
+      const id = support.connectionId;
+      const existing = await support.record();
       for (const field of ['botToken', 'appToken'] as const)
         if (!input[field] && !existing)
           throw new ApiError({
@@ -156,53 +164,48 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
             message: 'Enter both tokens.',
             fieldViolations: [{ field, description: 'Enter this token.' }],
           });
-      const botToken = input.botToken ?? service.open(str(existing?.botToken));
-      const appToken = input.appToken ?? service.open(str(existing?.appToken));
-      const gateway = service.gatewayFor(
-        { botToken, appToken },
-        existing?.botName ? str(existing.botName) : undefined,
-        existing?.teamName ? str(existing.teamName) : undefined,
-      );
-      let bot: Awaited<ReturnType<typeof gateway.bot>>;
+      const saved = existing ? (await connections.open(id))?.secrets : {};
+      const botToken = input.botToken ?? saved?.botToken ?? '';
+      const appToken = input.appToken ?? saved?.appToken ?? '';
+      const identity = existing?.identity ?? {};
+      let bot: SlackBotIdentity;
       try {
-        bot = await gateway.bot();
+        bot = await deps.plugin().inspect(
+          { botToken, appToken },
+          {
+            name: existing ? str(identity.name) || existing.name : null,
+            teamName: str(identity.teamName) || null,
+          },
+        );
       } catch (error) {
-        throw refused(error, 'botToken');
+        throw refused(error);
       }
-      try {
-        await gateway.checkAppToken();
-      } catch (error) {
-        throw refused(error, 'appToken');
-      }
-      const now = new Date();
-      // Tickets need someone to have created them: the channel's own account, made once.
-      const serviceUserId = existing
-        ? str(existing.serviceUserId)
-        : (await accounts.createServiceAccount({ name: 'Slack' })).id;
-      const values = {
-        botToken: service.seal(botToken),
-        appToken: service.seal(appToken),
-        enabled: input.enabled,
-        botUserId: bot.userId,
-        botName: bot.name,
-        teamId: bot.teamId,
-        teamName: bot.teamName,
-        serviceUserId,
-        updatedAt: now,
+      // Tickets need someone to have created them: the channel's own account, made once per connection.
+      if (!(await support.serviceUserId()))
+        await support.setServiceUserId(
+          (await accounts.createServiceAccount({ name: 'Slack' })).id,
+        );
+      const secrets = {
+        ...(input.botToken ? { botToken: input.botToken } : {}),
+        ...(input.appToken ? { appToken: input.appToken } : {}),
       };
+      const values = { name: bot.name, enabled: input.enabled, settings: {} };
+      // Saving opens the Socket Mode connection (the connection's `start`).
       if (existing)
-        await root()
-          .query.updateTable('supportSlackApps')
-          .set(values)
-          .where('id', '=', SLACK_APP_ID)
-          .execute();
+        await connections.update(id, {
+          ...values,
+          ...(Object.keys(secrets).length ? { secrets } : {}),
+        });
       else
-        await root()
-          .query.insertInto('supportSlackApps')
-          .values({ id: SLACK_APP_ID, createdAt: now, ...values })
-          .execute();
-      await service.connect();
-      return c.json({ data: appView(await service.app()) });
+        await connections.create({
+          id,
+          platform: 'slack',
+          ...values,
+          secrets: { botToken, appToken },
+        });
+      // The bot and workspace as they were just checked: whose mentions count, and who is a colleague.
+      await connections.test(id);
+      return c.json({ data: appView(await support.record()) });
     },
   );
 
@@ -220,13 +223,11 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
       responses: { '200': dataResponse(AppView), ...apiErrorResponses },
     }),
     async (c) => {
-      await root().transaction(async (connection) => {
-        await connection.query
-          .deleteFrom('supportSlackApps')
-          .where('id', '=', SLACK_APP_ID)
-          .execute();
-      });
-      slack().disconnect();
+      const support = slack();
+      // Removing it closes the Socket Mode connection (the connection's `stop`); support keeps its id for the next one.
+      await support.remove();
+      support.channel().disconnect();
+      await support.setServiceUserId(null);
       return c.json({ data: appView(undefined) });
     },
   );
@@ -239,7 +240,7 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
       groupChats: true,
       operation: 'SupportSlack',
       settings: SLACK_SETTINGS,
-      service: slack,
+      service: () => slack().channel(),
       tag: tags[0],
     }),
   );

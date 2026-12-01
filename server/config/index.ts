@@ -27,16 +27,16 @@ import database from './database.js';
 import snowflake from './snowflake.js';
 import users from './users.js';
 import knowledge from './knowledge.js';
-import supportFeishu from './support-feishu.js';
+import feishu from './feishu.js';
 import supportGithub from './support-github.js';
 import supportLinear from './support-linear.js';
-import supportSlack from './support-slack.js';
+import slack from './slack.js';
 import supportWebhooks from './support-webhooks.js';
 import supportApi from './support-api.js';
-import supportWhatsapp from './support-whatsapp.js';
+import whatsapp from './whatsapp.js';
 import discord from './discord.js';
-import supportTeams from './support-teams.js';
-import supportWechat from './support-wechat.js';
+import teams from './teams.js';
+import wechat from './wechat.js';
 import supportEvals from './support-evals.js';
 
 const defaultConfigs: AppConfigFactory<{
@@ -65,14 +65,14 @@ const defaultConfigs: AppConfigFactory<{
   snowflake: ReturnType<typeof snowflake>;
   users: ReturnType<typeof users>;
   knowledge: ReturnType<typeof knowledge>;
-  supportFeishu: ReturnType<typeof supportFeishu>;
+  feishu: ReturnType<typeof feishu>;
   supportGithub: ReturnType<typeof supportGithub>;
   supportLinear: ReturnType<typeof supportLinear>;
-  supportSlack: ReturnType<typeof supportSlack>;
-  supportWhatsapp: ReturnType<typeof supportWhatsapp>;
+  slack: ReturnType<typeof slack>;
+  whatsapp: ReturnType<typeof whatsapp>;
   discord: ReturnType<typeof discord>;
-  supportTeams: ReturnType<typeof supportTeams>;
-  supportWechat: ReturnType<typeof supportWechat>;
+  teams: ReturnType<typeof teams>;
+  wechat: ReturnType<typeof wechat>;
   supportWebhooks: ReturnType<typeof supportWebhooks>;
   supportApi: ReturnType<typeof supportApi>;
   supportEvals: ReturnType<typeof supportEvals>;
@@ -102,14 +102,14 @@ const defaultConfigs: AppConfigFactory<{
   snowflake,
   users,
   knowledge,
-  supportFeishu,
+  feishu,
   supportGithub,
   supportLinear,
-  supportSlack,
-  supportWhatsapp,
+  slack,
+  whatsapp,
   discord,
-  supportTeams,
-  supportWechat,
+  teams,
+  wechat,
   supportWebhooks,
   supportApi,
   supportEvals,
