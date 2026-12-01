@@ -333,7 +333,7 @@ describe('app server', () => {
     const resolvedRuntime = await resolveAppRuntime(
       {
         ...appRuntime,
-        plugins: defineServerPlugins<AppConfig>([]),
+        plugins: serverPlugins,
         routes: [
           defineApiRoutes(() =>
             new Hono().get('/test-runtime', (c) => c.json({ ok: true })),
@@ -348,13 +348,21 @@ describe('app server', () => {
     );
     const application = createApp({
       ...resolvedRuntime,
-      plugins: createResolvedTestServerPlugins([
-        defineServerPlugin<AppConfig>({
-          baseDir: import.meta.dirname,
-          packageName: '@nocobase/app-plugin-runtime-test',
-          serviceProviders: [TestRuntimePluginProvider],
-        }),
-      ]),
+      // The application's plugins, resolved as the runtime resolves them, stay beside the test's: its migrations move
+      // data into their tables (messaging, connections, issue tracking).
+      plugins: {
+        ...resolvedRuntime.plugins,
+        plugins: [
+          ...resolvedRuntime.plugins.plugins,
+          ...createResolvedTestServerPlugins([
+            defineServerPlugin<AppConfig>({
+              baseDir: import.meta.dirname,
+              packageName: '@nocobase/app-plugin-runtime-test',
+              serviceProviders: [TestRuntimePluginProvider],
+            }),
+          ]).plugins,
+        ],
+      },
     });
     const app = trackCloseable(
       Object.assign(application, {
@@ -1448,6 +1456,15 @@ function createEmbeddedPluginFixture(rootDir: string): void {
         ),
       },
     }),
+  );
+
+  // The application's own migrations, where a built root has them (`dist/database`): its providers read their tables
+  // as soon as it starts.
+  mkdirSync(path.join(rootDir, 'dist'), { recursive: true });
+  symlinkSync(
+    path.resolve(import.meta.dirname, '../../database'),
+    path.join(rootDir, 'dist', 'database'),
+    'junction',
   );
 
   for (const packageName of pluginPackages) {
