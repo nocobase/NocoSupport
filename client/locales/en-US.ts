@@ -272,7 +272,7 @@ const enUS = {
     },
     connectionsNote:
       'This connection, its credentials, its test and its recent runs are also on',
-    connectionsLink: 'System settings › Integrations › Connections',
+    connectionsLink: 'System settings › Connections › All connections',
     ackLine: 'Confirmation {{status}}',
     ackStatus: {
       pending: 'being sent',
@@ -2966,6 +2966,7 @@ const enUS = {
     changePassword: 'Change password',
     channels: 'Channels',
     connections: 'Connections',
+    allConnections: 'All connections',
     feishuGroups: 'Feishu / Lark',
     slackGroups: 'Slack',
     discordGroups: 'Discord',
@@ -5931,6 +5932,13 @@ const enUS = {
       approvals: 'Approvals',
       companies: 'Companies',
       contacts: 'Contacts',
+    },
+  },
+  // The Connections plugin's page sits in the Connections module beside its overview (`client/routes.ts`), which already
+  // has the plain name.
+  overrides: {
+    '@nocobase/app-plugin-connections': {
+      page: { title: 'All connections' },
     },
   },
 };

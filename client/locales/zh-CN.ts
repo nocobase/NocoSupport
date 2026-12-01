@@ -248,7 +248,7 @@ const zhCN: AppResource = {
       teams: 'Teams 频道',
     },
     connectionsNote: '这个连接及其凭据、测试和最近的运行记录也可以在这里查看：',
-    connectionsLink: '系统设置 › 集成 › 连接',
+    connectionsLink: '系统设置 › 连接 › 全部连接',
     ackLine: '确认消息{{status}}',
     ackStatus: {
       pending: '发送中',
@@ -2785,6 +2785,7 @@ const zhCN: AppResource = {
     changePassword: '修改密码',
     channels: '渠道',
     connections: '连接',
+    allConnections: '全部连接',
     feishuGroups: '飞书 / Lark',
     slackGroups: 'Slack',
     discordGroups: 'Discord',
@@ -5603,6 +5604,13 @@ const zhCN: AppResource = {
       approvals: '审批',
       companies: '公司',
       contacts: '联系人',
+    },
+  },
+  // The Connections plugin's page sits in the Connections module beside its overview (`client/routes.ts`), which already
+  // has the plain name.
+  overrides: {
+    '@nocobase/app-plugin-connections': {
+      page: { title: '全部连接' },
     },
   },
 };

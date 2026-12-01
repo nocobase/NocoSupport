@@ -33,7 +33,7 @@ import {
 
 // Slack in settings: connecting the app and saying which channel is which company. Its tokens go in here and never come
 // back out. The connection is support's row of `connections` (`@nocobase/app-plugin-slack`), so the same connection
-// shows on System settings › Integrations › Connections too; the service account stays support's.
+// shows on System settings › Connections › All connections too; the service account stays support's.
 
 const tags = ['Slack channel'];
 

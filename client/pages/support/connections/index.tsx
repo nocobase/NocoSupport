@@ -1,9 +1,12 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { Button } from '#components/ui/button';
 
 import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 import { settingsPage } from '../settings-layout.js';
@@ -67,11 +70,17 @@ export default function ConnectionsPage(): ReactElement {
   const channels = useChannelAccess();
   const tasks = useTaskIntegrationAccess();
   const agentRead = useAgentSourceAccess();
-  const pending = channels.pending || tasks.pending || agentRead.pending;
+  // Every connection in one list, whatever it is for (`connectionsSettings`), under its own settings item.
+  const all = useCan({
+    resource: { type: 'settings', id: 'connections' },
+    action: 'read',
+  });
+  const pending =
+    channels.pending || tasks.pending || agentRead.pending || all.isPending;
   // An old overview's address lands on its group (`legacy.tsx`), and a card elsewhere may name one.
   useScrollToHash(!pending);
   if (pending) return <PageContainer />;
-  if (!channels.any && !tasks.any && !agentRead.any)
+  if (!channels.any && !tasks.any && !agentRead.any && !all.can)
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
         <section className='w-full max-w-lg space-y-3 text-center'>
@@ -87,6 +96,17 @@ export default function ConnectionsPage(): ReactElement {
       <PageHeader
         title={t('navigation.connections')}
         description={t('connections.description')}
+        titleActions={
+          all.can ? (
+            <Button
+              variant='outline'
+              nativeButton={false}
+              render={<Link to='/settings/platform-connections' />}
+            >
+              {t('navigation.allConnections')}
+            </Button>
+          ) : null
+        }
       />
       <div className='flex flex-col gap-10'>
         {channels.any ? (

@@ -49,7 +49,7 @@ import {
   TableRow,
 } from '../components/ui/table.js';
 
-import { CONNECTIONS_SETTINGS } from '../constants.js';
+import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
 import {
   connectionFormsToken,
   type ConnectionFormDefinition,
@@ -106,7 +106,7 @@ function useLoad<TData>(load: () => Promise<TData>) {
 
 /** Route `/settings/platform-connections`: every connection to an external platform, its state, runs and test. */
 export default function ConnectionsPage(): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const forms = useService(connectionFormsToken);
   const manage = useCan({
@@ -306,7 +306,7 @@ function ConnectionRow({
   readonly onRuns: () => void;
   readonly onDelete: () => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
   const [testing, setTesting] = useState(false);
@@ -452,7 +452,7 @@ function ConnectionDialog({
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
   const [platform, setPlatform] = useState<string | null>(
@@ -693,7 +693,7 @@ function RunsDialog({
   readonly connection: ConnectionView;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const load = useCallback(
     () =>
@@ -782,7 +782,7 @@ function DeleteDialog({
   readonly onClose: () => void;
   readonly onDeleted: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);

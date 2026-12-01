@@ -34,7 +34,7 @@ import { imGroupRoutes } from './im-groups.js';
 
 // Feishu in settings: connecting the app and saying which group is which company. The app secret goes in here and never
 // comes back out. The connection is support's row of `connections` (`@nocobase/app-plugin-feishu`), so the same
-// connection shows on System settings › Integrations › Connections too; the service account stays support's.
+// connection shows on System settings › Connections › All connections too; the service account stays support's.
 
 const tags = ['Feishu channel'];
 const AppInput = z.strictObject({

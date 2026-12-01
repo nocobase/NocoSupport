@@ -63,7 +63,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // The application routes its page itself, over its two spaces.
   knowledge({ routes: false }),
   foundation(),
-  connections(),
+  // The application routes its page itself, inside Connections, so System settings has one Connections entry.
+  connections({ routes: false }),
   discord(),
   feishu(),
   slack(),

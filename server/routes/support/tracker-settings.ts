@@ -1,5 +1,5 @@
 // What the settings of every issue tracker share (GitHub, Linear, Jira, NocoBase Studio): support's connection is a row
-// of `connections`, owned by the platform's plugin, so it shows on System settings › Integrations › Connections too;
+// of `connections`, owned by the platform's plugin, so it shows on System settings › Connections › All connections too;
 // where new issues go and when the platform last called in are support's own.
 
 import {

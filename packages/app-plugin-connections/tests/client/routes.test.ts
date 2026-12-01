@@ -4,8 +4,9 @@ import routes from '../../client/routes.js';
 
 describe('@nocobase/app-plugin-connections client routes', () => {
   it('declares the Integrations category and the Connections settings page behind its settings item', () => {
-    expect(JSON.stringify(routes)).toContain('platform-connections');
-    const [contribution] = routes;
+    const declared = routes(undefined);
+    expect(JSON.stringify(declared)).toContain('platform-connections');
+    const [contribution] = declared;
     expect(contribution).toMatchObject({
       routes: expect.arrayContaining([
         expect.objectContaining({ name: 'integrations', category: true }),
@@ -20,5 +21,9 @@ describe('@nocobase/app-plugin-connections client routes', () => {
         }),
       ]),
     });
+  });
+
+  it('declares nothing for an application that routes the page itself', () => {
+    expect(routes({ routes: false })).toEqual([]);
   });
 });

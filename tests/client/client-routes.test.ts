@@ -229,6 +229,8 @@ describe('app client routes', () => {
       ),
       // Settings → Connections: the overview shows what each connection's own grant allows, and asks for none itself.
       { name: 'supportConnectionsOverview', authorizedAs: null },
+      // The Connections plugin's page, routed by the application (`connections({ routes: false })`).
+      { name: 'connectionsSettings', authorizedAs: 'settings:connections' },
       { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
       { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
       ...['supportWhatsapp', 'supportWhatsappGroupBinding'].map((name) => ({

@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  Cable,
   Bot,
   Building2,
   CircleHelp,
@@ -1387,6 +1388,25 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         authz: 'skip',
         navigation: { title: 'navigation.connections', icon: Waypoints },
         componentLoader: () => import('./pages/support/connections/index.js'),
+      },
+      {
+        // Every connection to an external platform, whatever it is for: its state, last error, runs and test. The
+        // Connections plugin's page, routed here rather than in the plugin's own Integrations category
+        // (`connections({ routes: false })` in client/plugins.ts), so System settings has one Connections entry. It keeps
+        // the plugin's route name, address and settings item.
+        name: 'connectionsSettings',
+        path: '/platform-connections',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'connections' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.allConnections', icon: Cable },
+        breadcrumb: { title: 'navigation.allConnections' },
+        componentLoader: () =>
+          import('@nocobase/app-plugin-connections/client').then((module) => ({
+            default: module.ConnectionsPage,
+          })),
       },
       {
         // The Feishu connection, and which group is which company: /settings/feishu.

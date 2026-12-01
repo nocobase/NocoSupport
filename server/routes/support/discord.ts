@@ -34,7 +34,7 @@ import {
 
 // Discord in settings: connecting the bot and saying which channel is which company. Its token goes in here and never
 // comes back out. The connection is support's row of `connections` (`@nocobase/app-plugin-discord`), so the same
-// connection shows on System settings › Integrations › Connections too; the service account stays support's.
+// connection shows on System settings › Connections › All connections too; the service account stays support's.
 
 const tags = ['Discord channel'];
 

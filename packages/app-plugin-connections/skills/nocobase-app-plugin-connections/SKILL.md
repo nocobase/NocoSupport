@@ -48,7 +48,7 @@ Runs and handled inbox events are pruned after 30 days.
 
 ## Contribute the settings form (client)
 
-The page is System settings › Integrations › Connections at `/settings/platform-connections`; Integrations is this plugin's own settings category (`parent: 'integrations'`), which an App renames or hides with `defineSettingsCategories()`. A platform appears in Add connection once its server side is registered and a form is registered for it. In the platform plugin's client ServiceProvider `boot()`:
+The page is System settings › Integrations › Connections at `/settings/platform-connections`; Integrations is this plugin's own settings category (`parent: 'integrations'`), which an App renames or hides with `defineSettingsCategories()`. An App that wants the page elsewhere, such as inside a settings module of its own, registers `connections({ routes: false })` and declares the route itself with the exported `ConnectionsPage`, keeping the name `connectionsSettings`, the path and the `connections` `read` authz. A platform appears in Add connection once its server side is registered and a form is registered for it. In the platform plugin's client ServiceProvider `boot()`:
 
 ```ts
 app.container.resolve(connectionFormsToken).register({

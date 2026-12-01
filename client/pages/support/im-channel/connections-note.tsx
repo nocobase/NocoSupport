@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 /**
- * Under a chat channel's connection form: the connection is a row of System settings › Integrations › Connections
+ * Under a chat channel's connection form: the connection is a row of System settings › Connections › All connections
  * (`@nocobase/app-plugin-connections`), where its credentials, test and runs are too. Shown to whoever may read that page.
  */
 export function ConnectionsNote(): ReactElement | null {

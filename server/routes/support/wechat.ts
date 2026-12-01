@@ -45,7 +45,7 @@ import {
 // WeChat in settings, and the address WeCom calls. The secret goes in here and never comes back out; the callback's token
 // and key are made here, and only whoever may change the settings can read them, to paste them into WeCom's console. The
 // connection is support's row of `connections` (`@nocobase/app-plugin-wechat`), so the same connection shows on System
-// settings › Integrations › Connections too; the service account and the locale stay support's.
+// settings › Connections › All connections too; the service account and the locale stay support's.
 
 const tags = ['WeChat channel'];
 const CALLBACK_PATH = '/webhooks/wechat';

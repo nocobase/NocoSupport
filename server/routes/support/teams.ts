@@ -42,7 +42,7 @@ import {
 
 // Teams in settings, and the address Microsoft delivers to. The secret goes in here and never comes back out. The
 // connection is support's row of `connections` (`@nocobase/app-plugin-teams`), so the same connection shows on System
-// settings › Integrations › Connections too; the service account stays support's.
+// settings › Connections › All connections too; the service account stays support's.
 
 const tags = ['Teams channel'];
 const MESSAGING_PATH = '/webhooks/teams';

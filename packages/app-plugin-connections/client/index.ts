@@ -2,6 +2,9 @@
 // client/plugins.ts; platform plugins register their connection forms through `connectionFormsToken`.
 export { default } from './plugin.js';
 export type { ConnectionsClientOptions } from './options.js';
+/** The settings page, for an application that routes it itself (`routes: false`). */
+// It reads its own namespace, so it translates wherever the application routes it.
+export { default as ConnectionsPage } from './pages/connections.js';
 export {
   connectionFormsToken,
   DefaultConnectionFormRegistry,
