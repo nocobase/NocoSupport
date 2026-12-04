@@ -198,14 +198,9 @@ function settingsFixture(): AppClientRegisteredRoute[] {
   ];
 }
 
-it('unfolds System settings in the application’s menu, its categories over their pages, keeping the menu on a settings page', async () => {
+it('opens the settings navigation from the Settings entry and leads back', async () => {
   const routes = settingsFixture();
-  const runtime = await setup(
-    <>
-      <AppLayout routes={routes} />
-      <Link to='/settings/users'>Open users</Link>
-    </>,
-  );
+  const runtime = await setup(<AppLayout routes={routes} />);
   const navigation = screen.getByRole('navigation', {
     name: 'Application navigation',
   });
@@ -215,72 +210,76 @@ it('unfolds System settings in the application’s menu, its categories over the
       within(navigation).getByRole('link', { name: 'Projects' }),
     ).toHaveAttribute('aria-current', 'page'),
   );
-  // Application change: the Settings entry is in the application's menu, after its sections, scrolling with it,
-  // rather than pinned apart at the bottom of the sidebar; since 2026-11-30 it unfolds there rather than replacing the
-  // menu with a settings menu of its own.
-  // It opens and closes the group, leading nowhere itself.
-  const entry = within(navigation).getByRole('button', {
-    name: 'System settings',
-  });
-  expect(entry.closest('[data-slot="sidebar-content"]')).not.toBeNull();
-  expect(
-    within(navigation).queryByRole('link', { name: 'System settings' }),
-  ).toBeNull();
+  // The Settings entry stands apart from the application's menu, pinned below it outside the scrolling content.
+  const entries = within(
+    screen.getByRole('complementary', { name: 'Application navigation' }),
+  ).getAllByRole('link');
+  const entry = entries.find((link) => link.textContent === 'System settings');
+  expect(entry).toHaveAttribute('href', '/settings');
+  expect(entry?.closest('[data-slot="sidebar-content"]')).toBeNull();
+  expect(entry?.closest('[data-sidebar="sidebar"]')).not.toBeNull();
+  expect(within(navigation).queryByText('System settings')).toBeNull();
   expect(
     screen.queryByRole('navigation', { name: 'Resources' }),
   ).not.toBeInTheDocument();
-  expect(within(navigation).queryByRole('link', { name: 'Users' })).toBeNull();
-  fireEvent.click(entry);
-  expect(
-    await within(navigation).findByRole('link', { name: 'Users' }),
-  ).toBeVisible();
-  expect(
-    within(navigation).getByRole('link', { name: 'Projects' }),
-  ).toHaveAttribute('aria-current', 'page');
-  fireEvent.click(entry);
+
+  fireEvent.click(entry!);
+  const menu = await screen.findByRole('navigation', {
+    name: 'Settings navigation',
+  });
+  // Categories head their modules; the application's own menu is gone.
+  expect(within(menu).getByText('Accounts and permissions')).toBeVisible();
+  const users = within(menu).getByRole('link', { name: 'Users' });
+  expect(users).toHaveAttribute('href', '/settings/users');
+  expect(screen.queryByRole('link', { name: 'Projects' })).toBeNull();
+  const back = screen.getByRole('link', { name: 'Back' });
+  expect(back).toHaveAttribute('href', '/projects');
+
+  fireEvent.click(users);
   await waitFor(() =>
     expect(
-      within(navigation).queryByRole('link', { name: 'Users' }),
-    ).toBeNull(),
+      within(
+        screen.getByRole('navigation', { name: 'Settings navigation' }),
+      ).getByRole('link', { name: 'Users' }),
+    ).toHaveAttribute('aria-current', 'page'),
   );
-
-  // On a settings page the entry is unfolded, the page selected in it.
-  fireEvent.click(screen.getByRole('link', { name: 'Open users' }));
-  const users = await within(navigation).findByRole('link', { name: 'Users' });
-  // Categories head their pages, inside the application's own menu, which stays, with no way back to show.
-  expect(
-    within(navigation).getByText('Accounts and permissions'),
-  ).toBeVisible();
-  expect(users).toHaveAttribute('href', '/settings/users');
-  expect(
-    within(navigation).getByRole('link', { name: 'Projects' }),
-  ).toBeVisible();
-  expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
-  expect(
-    screen.queryByRole('navigation', { name: 'Settings navigation' }),
-  ).toBeNull();
-
-  await waitFor(() => expect(users).toHaveAttribute('aria-current', 'page'));
   await act(() => runtime.changeLanguage('zh-CN'));
   expect(
-    within(screen.getByRole('navigation', { name: '应用导航' })).getByRole(
+    within(screen.getByRole('navigation', { name: '设置导航' })).getByRole(
       'link',
       { name: '用户管理' },
     ),
   ).toHaveAttribute('href', '/settings/users');
-});
-it('unfolds System settings in the mobile drawer’s menu', async () => {
-  vi.stubGlobal('innerWidth', 375);
-  await setup(<AppLayout routes={settingsFixture()} />, '/settings/users');
-  // On a settings page, the drawer's menu holds the settings pages beside the application's.
-  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-  const again = await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('link', { name: '返回' }));
   expect(
-    await within(again).findByRole('link', { name: 'Users' }),
-  ).toHaveAttribute('href', '/settings/users');
-  expect(within(again).getByRole('link', { name: 'Projects' })).toBeVisible();
-  expect(within(again).queryByRole('link', { name: 'Back' })).toBeNull();
+    await screen.findByRole('navigation', { name: '应用导航' }),
+  ).toBeVisible();
 });
+
+it('shows the settings navigation in the mobile drawer', async () => {
+  vi.stubGlobal('innerWidth', 375);
+  await setup(<AppLayout routes={settingsFixture()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+  const drawer = await screen.findByRole('dialog');
+  fireEvent.click(
+    within(drawer).getByRole('link', { name: 'System settings' }),
+  );
+  // Opening a page closes the drawer; opened again, it holds the settings menu.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+  const menu = await screen.findByRole('navigation', {
+    name: 'Settings navigation',
+  });
+  expect(within(menu).getByRole('link', { name: 'Users' })).toHaveAttribute(
+    'href',
+    '/settings/users',
+  );
+  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+    'href',
+    '/',
+  );
+});
+
 /** The Settings fixture plus a personal settings area holding one category with one page. */
 function personalSettingsFixture(): AppClientRegisteredRoute[] {
   const page = async () => ({ default: () => null });
@@ -361,13 +360,14 @@ it('shows personal settings in their own navigation and keeps the way back acros
     '/projects',
   );
 
-  // Moving on to system settings shows the application's menu again, System settings unfolded in it.
+  // Moving on to system settings still leads back to the page left before either.
   fireEvent.click(screen.getByRole('link', { name: 'Open system settings' }));
-  expect(
-    await screen.findByRole('navigation', { name: 'Application navigation' }),
-  ).toBeVisible();
+  await screen.findByRole('navigation', { name: 'Settings navigation' });
   expect(screen.queryByText('Ada Lovelace')).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+    'href',
+    '/projects',
+  );
 });
 
 it('returns to an application page under /settings when system settings are off', async () => {
@@ -426,18 +426,16 @@ it('links the first breadcrumb level of personal settings back to /me', async ()
   expect(trail).not.toHaveTextContent('Account');
 });
 
-it('leads back home from a personal settings page opened directly in a tab that showed application pages before', async () => {
-  // An earlier visit in this tab remembered a business page; this document starts on a personal settings page.
+it('leads back home from a settings page opened directly in a tab that showed application pages before', async () => {
+  // An earlier visit in this tab remembered a business page; this document starts on a settings page.
   sessionStorage.setItem('nocobase:settings-return-to', '/projects');
-  await setup(
-    <AppLayout routes={personalSettingsFixture()} />,
-    '/me/preferences',
-  );
+  await setup(<AppLayout routes={settingsFixture()} />, '/settings/users');
   expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
     'href',
     '/',
   );
 });
+
 it('returns only to paths inside the application', () => {
   expect(inApplication('/projects?tab=open#top')).toBe(
     '/projects?tab=open#top',
