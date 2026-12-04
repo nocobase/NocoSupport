@@ -272,7 +272,7 @@ function SettingsColumn({
       // Notification plugin's at `text-xl` without the heading face (2.0.0-beta.10). Remove each once its plugin's own
       // title matches.
       className={cn(
-        'mx-auto h-full w-full max-w-5xl',
+        'mx-auto h-full w-full max-w-page',
         '[&_h1.text-3xl]:text-2xl',
         '[&_h1.text-xl:not(.font-heading)]:font-heading [&_h1.text-xl:not(.font-heading)]:text-2xl [&_h1.text-xl:not(.font-heading)]:tracking-[-0.035em]',
         // And a plugin page framed at `sm:p-6` alone (the Notification plugin's) takes every page's `md:p-8`, so its

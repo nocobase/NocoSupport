@@ -138,7 +138,7 @@ export default function PortalTicketListPage(): ReactElement {
   const { active } = useListLocation();
   if (meError && !isAccessDenied(meError))
     return (
-      <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
+      <PageContainer className={PORTAL_PAGE}>
         <PortalLoadError error={meError} onRetry={reloadMe} />
       </PageContainer>
     );
@@ -190,7 +190,7 @@ function SideCard({
 function ListSkeleton(): ReactElement {
   const { t } = useTranslation();
   return (
-    <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
+    <PageContainer className={PORTAL_PAGE}>
       <div
         role='status'
         aria-label={t('status.loading')}
@@ -503,7 +503,7 @@ function TicketList({
   };
 
   return (
-    <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
+    <PageContainer className={PORTAL_PAGE}>
       {/* The welcome, on the page's corner gradient. */}
       <div className='[&_header]:sm:items-center [&_p]:mt-1'>
         <PageHeader

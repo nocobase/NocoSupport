@@ -584,9 +584,7 @@ function PortalTicketContent({
           would scroll away with a long list and leave blank page below its own full height. */}
       <RouteChildPage className='fixed top-16'>
         {/* Centred as the portal's home is, wider by the column of particulars beside the conversation. */}
-        <PageContainer className={cn(PORTAL_PAGE, 'max-w-6xl')}>
-          {body}
-        </PageContainer>
+        <PageContainer className={PORTAL_PAGE}>{body}</PageContainer>
       </RouteChildPage>
       {ticket ? (
         <AlertDialog

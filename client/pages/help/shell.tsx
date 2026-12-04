@@ -54,7 +54,7 @@ export function HelpShell({
       </LayoutHeader>
       <main className='app-brand-surface relative isolate min-w-0 flex-1'>
         <BrandWatermark className='-z-10' />
-        <div className='mx-auto flex w-full max-w-7xl gap-10 px-4 py-6 sm:px-6 sm:py-8 lg:py-0'>
+        <div className='mx-auto flex w-full max-w-page gap-10 px-4 py-6 sm:px-6 sm:py-8 lg:py-0'>
           {/* From lg up the page's padding is the column's own, not the row's, so the contents beside it run from just
               under the header (`h-16`, on the spacing scale like the paddings, not in rem) to the screen's foot, their rule the whole height, held there as the page
               scrolls; no taller, or the row's end would push them up as the page reaches it. Their list scrolls

@@ -25,6 +25,8 @@
 
 @theme {
   --font-heading: var(--font-sans);
+  /* The widest a page reads, every page alike (`max-w-page`): business pages, System settings, the portal, the help center. */
+  --container-page: 1440px;
   /* These names are implemented below as runtime-variable utilities. */
   --shadow-2xs: initial;
   --shadow-xs: initial;

@@ -9,7 +9,7 @@
  * `AppLayout`), lists included; Agent settings, in the sidebar, passes it itself. Elsewhere a list or a table keeps
  * the full width. In a drawer the drawer sets the width (`SETTINGS_IN_DRAWER`).
  */
-export const settingsPage = 'mx-auto max-w-5xl';
+export const settingsPage = 'mx-auto max-w-page';
 
 /** One part of a channel's settings page, as a card across the page. */
 export const settingsCard =
