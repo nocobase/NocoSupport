@@ -202,6 +202,70 @@ describe('issue tracking service', () => {
     expect(links.get('t2')?.[0]?.syncStatus).toBe('failed');
   });
 
+  test('keeps comments, telling only those written after the link', async ({
+    connection,
+  }) => {
+    const { service, tracker, clock } = createService(connection);
+    const told: { subjectId: string; id: string }[] = [];
+    service.handle({
+      subjectType: 'task',
+      onChanged: () => Promise.resolve(),
+      onComment: (_t, link, comment) => {
+        told.push({ subjectId: link.subjectId, id: comment.id });
+        return Promise.resolve();
+      },
+    });
+    tracker.put(1);
+    const comment = (id: string, at: string, body = `Comment ${id}`) => ({
+      id,
+      author: 'dev',
+      body,
+      url: `https://fake.test/issues/1#${id}`,
+      createdAt: new Date(at),
+      updatedAt: new Date(at),
+    });
+    tracker.commentsOf.set('fake-1', [comment('old', '2026-11-30T00:00:00Z')]);
+    const { link } = await service.follow(
+      { type: 'task', id: 't1' },
+      { platform: 'fake', connectionId: 'c1', text: 'FAKE-1' },
+    );
+    // Following reads no comments; the first read keeps what was said before, without telling it.
+    later(clock, 20_000);
+    await service.refresh(link.id);
+    expect(tracker.commentReads).toEqual([null]);
+    expect((await service.comments(link.id)).map((c) => c.id)).toEqual(['old']);
+    expect(told).toEqual([]);
+    // A comment after the link is told once; the next read asks only for what changed since the latest kept.
+    tracker.commentsOf
+      .get('fake-1')!
+      .push(comment('new', '2026-12-01T00:01:00Z'));
+    later(clock, 20_000);
+    await service.refresh(link.id);
+    expect(tracker.commentReads[1]).toEqual(new Date('2026-11-30T00:00:00Z'));
+    expect(told).toEqual([{ subjectId: 't1', id: 'new' }]);
+    // A webhook brings an edit and a deletion; an edit is kept, never told again.
+    await service.received('c1', [
+      {
+        key: 'fake-1',
+        issue: tracker.issues.get('fake-1')!,
+        comments: [
+          {
+            ...comment('new', '2026-12-01T00:01:00Z', 'Edited'),
+            updatedAt: new Date('2026-12-01T00:02:00Z'),
+          },
+        ],
+        deletedComments: ['old'],
+      },
+    ]);
+    expect(await service.comments(link.id)).toMatchObject([
+      { id: 'new', body: 'Edited', linkId: link.id },
+    ]);
+    expect(told).toHaveLength(1);
+    // Unlinking takes the link's comments with it.
+    await service.unlink(link.id);
+    expect(await service.comments(link.id)).toEqual([]);
+  });
+
   test('refreshes a link on demand unless it was read just now', async ({
     connection,
   }) => {

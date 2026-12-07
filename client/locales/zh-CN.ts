@@ -484,7 +484,7 @@ const zhCN: AppResource = {
     state: { off: '未开启', connected: '已连接', error: '异常' },
     webhook: 'Webhook（可选）',
     webhookHint:
-      '任务每隔几分钟都会重新读取一次。在仓库上配置 Webhook（JSON 格式，勾选 Issues 和 Pull requests），变化会立即同步。',
+      '任务每隔几分钟都会重新读取一次。在仓库上配置 Webhook（JSON 格式，勾选 Issues、Pull requests 和 Issue comments），变化和评论会立即同步。',
     webhookUrl: 'Payload URL',
     webhookSecret: 'Secret',
     lastWebhook: '上次收到 {{time}}',
@@ -2786,6 +2786,8 @@ const zhCN: AppResource = {
     channels: '渠道',
     connections: '连接',
     allConnections: '全部连接',
+    connectionDetail: '连接详情',
+    connectPlatform: '连接平台',
     feishuGroups: '飞书 / Lark',
     slackGroups: 'Slack',
     discordGroups: 'Discord',
@@ -3870,6 +3872,8 @@ const zhCN: AppResource = {
     },
     timeline: {
       label: '时间线',
+      issueComment: '{{label}} 上的评论',
+      issueCommenter: '{{platform}} 上的成员',
       customerOnly: '只看与客户的沟通',
       showAll: '显示全部消息',
       more: '消息操作',
@@ -4192,6 +4196,13 @@ const zhCN: AppResource = {
       },
     },
     external: {
+      comments: {
+        title: '{{platform}} 上的评论',
+        titleCount: '{{platform}} 上的评论（{{count}}）',
+        empty: '{{platform}} 上还没有评论。',
+        loadFailed: '评论没能加载出来。',
+        someone: '某人',
+      },
       statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
       linkLabel: 'Issue 或 PR 链接',
       linkPlaceholder: '粘贴 GitHub Issue 或 PR 链接或编号（如 owner/repo#12）',

@@ -13,7 +13,7 @@ const sources = [
 
 describe('@nocobase/app-plugin-issue-tracking migrations', () => {
   it('loads its migrations', async () => {
-    await expect(validateMigrations(directory)).resolves.toHaveLength(1);
+    await expect(validateMigrations(directory)).resolves.toHaveLength(2);
   });
 });
 
@@ -32,5 +32,23 @@ describeMigration('202612010900_issue_tracking_create_tables', {
   },
   down: async ({ expectCollection }) => {
     await expectCollection('issueLinks').not.toExist();
+  },
+});
+
+describeMigration('202612070100_issue_tracking_create_comments', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('issueComments').toHaveField('externalId', {
+      type: 'string',
+      nullable: false,
+      length: 64,
+    });
+    await expectCollection('issueComments').toHaveField('body', {
+      type: 'text',
+      nullable: false,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('issueComments').not.toExist();
   },
 });

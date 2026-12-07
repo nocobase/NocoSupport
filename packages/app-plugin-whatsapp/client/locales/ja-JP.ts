@@ -4,7 +4,7 @@ const jaJP: WhatsappResource = {
   connection: {
     title: 'WhatsApp',
     description:
-      'Meta の Cloud API 上の WhatsApp Business 番号：顧客がメッセージを送り、同じ番号で返信を受け取ります。',
+      'Meta の Cloud API 上の WhatsApp Business 番号：ユーザーがメッセージを送り、同じ番号で返信を受け取ります。',
   },
   setup: {
     create:

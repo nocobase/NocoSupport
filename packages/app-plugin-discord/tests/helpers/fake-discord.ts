@@ -165,6 +165,10 @@ export async function startFakeDiscord(): Promise<FakeDiscord> {
         });
         return;
       }
+      if (path === 'users/@me/guilds') {
+        answer([{ id: GUILD, name: 'Acme server', icon: 'a1b2c3' }]);
+        return;
+      }
       if (parts[0] === 'users') {
         answer({ id: parts[1], username: `name-${parts[1]}` });
         return;

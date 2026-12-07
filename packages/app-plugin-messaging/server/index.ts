@@ -5,7 +5,12 @@ export {
   type MessagingRegistry,
 } from './channel.js';
 export { messagingToken } from './tokens.js';
-export type { MessagingChatRef, MessagingService } from './tokens.js';
+export type {
+  MessagingChatRef,
+  MessagingChatSummary,
+  MessagingService,
+} from './tokens.js';
+export type { MessagingChatView } from './routes/schemas.js';
 export { MessagingIgnored } from './types.js';
 export type {
   MessagingAdmitContext,

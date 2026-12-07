@@ -18,6 +18,8 @@ const zhCN: LinearResource = {
     save: '在这里填入 API 密钥和签名密钥并保存；“测试”会用 Linear 检查密钥。',
   },
   form: {
+    webhook:
+      '配置后，Issue 的变化几秒内就会同步过来；不配置时，已关联的 Issue 每隔几分钟定时重新读取一次。',
     token: 'API 密钥',
     tokenHint: '加密保存，不会再次显示。',
     webhookSecret: 'Webhook 签名密钥',

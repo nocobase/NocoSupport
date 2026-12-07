@@ -4,25 +4,27 @@ const ptBR: LinearResource = {
   connection: {
     title: 'Linear',
     description:
-      'Linear issues that records can follow: each one’s title, description and state are read from Linear.',
+      'Issues do Linear que os registros podem acompanhar: o título, a descrição e o estado de cada uma são lidos do Linear.',
   },
   setup: {
     token:
-      'Create a personal API key in Linear under Settings › Account › Security & access:',
-    settingsPage: 'Linear security settings',
+      'Crie uma chave de API pessoal no Linear em Settings › Account › Security & access:',
+    settingsPage: 'Configurações de segurança do Linear',
     webhook:
-      'In Linear under Settings › API › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, for Issue events.',
+      'No Linear, em Settings › API › Webhooks, adicione um webhook para o endereço desta aplicação seguido de {{endpoint}}, para eventos de Issue.',
     secret:
-      'Copy the signing secret Linear shows for the webhook. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the key and the signing secret here and save; Test checks the key with Linear.',
+      'Copie o segredo de assinatura que o Linear mostra para o webhook. O webhook é opcional: sem ele, as issues são lidas novamente a cada poucos minutos.',
+    endpointLater: 'o endereço exibido após salvar',
+    save: 'Informe aqui a chave e o segredo de assinatura e salve; Testar verifica a chave com o Linear.',
   },
   form: {
-    token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook signing secret',
+    webhook:
+      'Com ele, as mudanças nas issues chegam em segundos; sem ele, as vinculadas são lidas de novo a cada poucos minutos.',
+    token: 'Chave de API',
+    tokenHint: 'Guardada criptografada; nunca é exibida novamente.',
+    webhookSecret: 'Segredo de assinatura do webhook',
     webhookSecretHint:
-      'The secret Linear made for the webhook and signs each delivery with.',
+      'O segredo que o Linear gerou para o webhook e com que assina cada entrega.',
   },
 };
 

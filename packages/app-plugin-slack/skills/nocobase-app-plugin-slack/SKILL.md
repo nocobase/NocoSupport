@@ -31,7 +31,7 @@ Server, from `@nocobase/app-plugin-slack/server`:
 - `SlackChannel` (platform `slack`): `connect()`, `disconnect()`, `receive(event)`, `channelChanged(event)`, `connectionStatus`, and everything `MessagingChannel` offers.
 - `SlackGateway`, `SlackApiError`, `slackWords`, `mentionedUsers`, `slackSettingsSchema`, `SLACK_CHANNEL_EVENTS`.
 
-Client, from `@nocobase/app-plugin-slack/client`: the default plugin factory registers `SlackConnectionForm` in `connectionFormsToken`.
+Client, from `@nocobase/app-plugin-slack/client`: the default plugin factory registers `SlackConnectionForm` in `connectionFormsToken`, naming its identity Bot, showing the channels the last test found the bot in (the identity's `channels`), and with no Runs tab (`runs: false`: events arrive over Socket Mode and nothing is scheduled); it tells `messagingPlatformsToken` what Slack calls a thread, so register `messaging()` in `client/plugins.ts` alongside it.
 
 ## App workflow
 

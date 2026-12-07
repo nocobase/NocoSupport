@@ -4,25 +4,47 @@ const frFR: GithubResource = {
   connection: {
     title: 'GitHub',
     description:
-      'GitHub issues and pull requests that records can follow: each one’s title, description and state are read from GitHub.',
+      'L’accès d’un compte GitHub, par un jeton : les enregistrements peuvent suivre ses issues et pull requests, et l’application peut lire le code, les versions et les fichiers de ses dépôts.',
+  },
+  capabilities: {
+    issues:
+      'Suivre les issues et leurs commentaires, et en ouvrir de nouvelles dans un dépôt.',
+    pullRequests: 'Suivre les pull requests et leurs commentaires.',
+    code: 'Lire le code, les fichiers, les commits et les versions des dépôts, par exemple pour les agents.',
   },
   setup: {
     token:
-      'Create a fine-grained personal access token with Issues read and write (and Contents read for reading code) on the repositories it should reach:',
-    tokensPage: 'GitHub token settings',
+      'Créez pour les dépôts voulus un jeton d’accès personnel à granularité fine avec {{permissions}} :',
+    tokensPage: 'Paramètres des jetons GitHub',
     webhook:
-      'In each repository’s Settings › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, content type application/json, with a secret of your own.',
+      'Dans Settings › Webhooks de chaque dépôt, ajoutez un webhook vers l’adresse de cette application suivie de {{endpoint}}, avec le type de contenu application/json et le secret généré ci-dessous sous Secret du webhook.',
     events:
-      'Choose “Let me select individual events” and tick Issues and Pull requests. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the token and the same secret here and save; Test checks the token with GitHub.',
+      'Choisissez « Let me select individual events » et cochez {{events}}. Le webhook est facultatif : sans lui, les éléments liés sont relus toutes les quelques minutes.',
+    endpointLater: 'l’adresse affichée après l’enregistrement',
+    save: 'Saisissez ici le jeton et le même secret, puis enregistrez ; l’enregistrement vérifie le jeton auprès de GitHub.',
+    saveToken:
+      'Saisissez ici le jeton et enregistrez ; l’enregistrement vérifie auprès de GitHub le jeton et ce dont chaque fonction a besoin.',
+    permissions: {
+      issues: 'Issues en lecture et écriture',
+      pullRequests: 'Pull requests en lecture seule',
+      code: 'Contents en lecture seule',
+      metadata: 'Metadata en lecture seule',
+    },
+    permissionsSeparator: ', ',
   },
   form: {
-    token: 'Token',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook secret',
+    webhook:
+      'Avec lui, les changements des issues et pull requests arrivent en quelques secondes ; sans lui, celles qui sont liées sont relues toutes les quelques minutes.',
+    token: 'Jeton',
+    tokenHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
+    webhookSecret: 'Secret du webhook',
     webhookSecretHint:
-      'The secret GitHub signs each delivery with; any long random text, entered in both places.',
+      'Le secret avec lequel GitHub signe chaque livraison, identique aux deux endroits : générez-le ici et copiez-le dans GitHub.',
+    repositories: 'Dépôts',
+    repositoriesNone:
+      'Le jeton n’atteint encore aucun dépôt. Choisissez des dépôts dans les paramètres du jeton, puis enregistrez ou testez la connexion.',
+    repositoriesHint:
+      'Les dépôts que le jeton atteint, 100 au plus, mis à jour à l’enregistrement ou au test de la connexion.',
   },
 };
 

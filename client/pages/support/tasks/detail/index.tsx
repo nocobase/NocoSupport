@@ -64,6 +64,7 @@ import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard, UnlinkTaskButton } from './external-card.js';
+import { TaskExternalComments } from './external-comments.js';
 import { ExternalStatusText, TaskSource } from '../task-source.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import { TASK_CHECKBOX, TaskMark } from '../task-mark.js';
@@ -865,6 +866,7 @@ function TaskPageContent({
                 </section>
               ) : null}
               <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
+              <TaskExternalComments task={task} />
               <Separator />
               <TaskPropertiesCard
                 task={task}

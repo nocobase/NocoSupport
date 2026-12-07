@@ -4,6 +4,7 @@
 import {
   IssueTrackerError,
   type IssueAssignee,
+  type IssueComment,
   type NewIssue,
   type TrackedIssue,
 } from '@nocobase/app-plugin-issue-tracking/server';
@@ -162,6 +163,31 @@ export function issueOf(repo: string, payload: Payload): GithubIssue {
     url,
     updatedAt: new Date(text(payload.updated_at)),
     ...assigneeOf(payload),
+  };
+}
+
+/** A comment's id, which GitHub answers as a number; empty where there is none. */
+export function commentIdOf(payload: Payload): string {
+  return typeof payload.id === 'number' || typeof payload.id === 'string'
+    ? String(payload.id)
+    : '';
+}
+
+/**
+ * A comment on an issue or pull request's conversation, as the issue comments API and the `issue_comment` webhook answer
+ * it; null for a bot's (a CI report, a dependency update), which is no one's word on the issue.
+ */
+export function commentOf(payload: Payload): IssueComment | null {
+  const user = payload.user as Payload | undefined;
+  const id = commentIdOf(payload);
+  if (user?.type === 'Bot' || !id) return null;
+  return {
+    id,
+    author: text(user?.login) || null,
+    body: text(payload.body),
+    url: text(payload.html_url) || null,
+    createdAt: new Date(text(payload.created_at)),
+    updatedAt: new Date(text(payload.updated_at) || text(payload.created_at)),
   };
 }
 
@@ -494,8 +520,23 @@ export class GithubGateway {
    * Contents read is refused there while the repository itself still answers.
    */
   async readsContents(repo: string): Promise<boolean> {
+    return this.reads(`/repos/${repo}/commits?per_page=1`);
+  }
+
+  /** Whether the token reads the repository's issues; a fine-grained token without Issues is refused there. */
+  async readsIssues(repo: string): Promise<boolean> {
+    return this.reads(`/repos/${repo}/issues?per_page=1`);
+  }
+
+  /** Whether the token reads the repository's pull requests; a fine-grained token without Pull requests is refused there. */
+  async readsPullRequests(repo: string): Promise<boolean> {
+    return this.reads(`/repos/${repo}/pulls?per_page=1`);
+  }
+
+  /** Whether a listing of the repository answers: false when GitHub refuses it or hides it, which it does for a token lacking the permission. */
+  private async reads(path: string): Promise<boolean> {
     try {
-      await this.request(`/repos/${repo}/commits?per_page=1`);
+      await this.request(path);
       return true;
     } catch (error) {
       // An empty repository has no commits to list, which is not a refusal.
@@ -510,11 +551,14 @@ export class GithubGateway {
   }
 
   /**
-   * The repositories the account behind the token works in that the token can read and that take issues, most recently
-   * changed first, at most a hundred. Read is all it says: a fine-grained token reads every public repository, so some
-   * listed may refuse a new issue, which only opening one tells.
+   * The repositories the account behind the token works in that the token can read, most recently changed first, at
+   * most a hundred; with `issuesOnly`, only those that take issues, the ones a new issue may go to. Read is all it says:
+   * a fine-grained token reads every public repository, so some listed may refuse a new issue, which only opening one
+   * tells.
    */
-  async repositories(): Promise<
+  async repositories(
+    options: { readonly issuesOnly?: boolean } = {},
+  ): Promise<
     readonly { readonly fullName: string; readonly private: boolean }[]
   > {
     const body = (await this.request(
@@ -522,7 +566,11 @@ export class GithubGateway {
     )) as unknown;
     const rows = Array.isArray(body) ? (body as Payload[]) : [];
     return rows
-      .filter((row) => row.has_issues !== false && text(row.full_name))
+      .filter(
+        (row) =>
+          text(row.full_name) &&
+          !(options.issuesOnly && row.has_issues === false),
+      )
       .map((row) => ({
         fullName: text(row.full_name),
         private: row.private === true,
@@ -532,6 +580,19 @@ export class GithubGateway {
   async issue({ repo, number }: GithubRef): Promise<GithubIssue> {
     const body = await this.request(`/repos/${repo}/issues/${number}`);
     return issueOf(repoOf(body, repo), body);
+  }
+
+  /** An issue's or pull request's conversation comments changed at or after `since`, oldest first, at most a hundred. */
+  async issueComments(
+    { repo, number }: GithubRef,
+    since: Date | null,
+  ): Promise<readonly IssueComment[]> {
+    const body = (await this.request(
+      `/repos/${repo}/issues/${number}/comments?per_page=100${since ? `&since=${encodeURIComponent(since.toISOString())}` : ''}`,
+    )) as unknown;
+    return ((Array.isArray(body) ? body : []) as Payload[])
+      .map(commentOf)
+      .filter((comment): comment is IssueComment => comment !== null);
   }
 
   async createIssue(repo: string, input: NewIssue): Promise<GithubIssue> {

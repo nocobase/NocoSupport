@@ -64,6 +64,8 @@ function connectionOf(id: string): OpenConnection {
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
+    capabilities: [],
+    capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
     secrets: { botToken: GOOD_BOT, appToken: GOOD_APP },
@@ -330,6 +332,7 @@ test('the platform checks both tokens and keeps the bot and workspace as identit
       name: 'support-bot',
       teamId: OWN_TEAM,
       teamName: 'Our team',
+      channels: [{ id: 'CSUPPORT', name: 'support', private: false }],
     },
   });
   await expect(

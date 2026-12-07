@@ -92,6 +92,8 @@ function setup(database: DatabaseManager, handler: MessagingHandler) {
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
+    capabilities: [],
+    capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
     secrets: { appSecret: SECRET, callbackToken: TOKEN, encodingAesKey: KEY },

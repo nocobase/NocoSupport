@@ -11,6 +11,7 @@ export {
   SlackApiError,
   SlackGateway,
   type SlackBotIdentity,
+  type SlackChannelSummary,
   type SlackChannelEvent,
   type SlackConnectionCallbacks,
   type SlackMessageEvent,

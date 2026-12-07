@@ -4,25 +4,27 @@ const frFR: LinearResource = {
   connection: {
     title: 'Linear',
     description:
-      'Linear issues that records can follow: each one’s title, description and state are read from Linear.',
+      'Issues Linear que les enregistrements peuvent suivre : le titre, la description et l’état de chacune sont lus depuis Linear.',
   },
   setup: {
     token:
-      'Create a personal API key in Linear under Settings › Account › Security & access:',
-    settingsPage: 'Linear security settings',
+      'Créez une clé d’API personnelle dans Linear, sous Settings › Account › Security & access :',
+    settingsPage: 'Paramètres de sécurité Linear',
     webhook:
-      'In Linear under Settings › API › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, for Issue events.',
+      'Dans Linear, sous Settings › API › Webhooks, ajoutez un webhook vers l’adresse de cette application suivie de {{endpoint}}, pour les événements Issue.',
     secret:
-      'Copy the signing secret Linear shows for the webhook. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the key and the signing secret here and save; Test checks the key with Linear.',
+      'Copiez le secret de signature que Linear affiche pour le webhook. Le webhook est facultatif : sans lui, les issues sont relues toutes les quelques minutes.',
+    endpointLater: 'l’adresse affichée après l’enregistrement',
+    save: 'Saisissez ici la clé et le secret de signature, puis enregistrez ; Tester vérifie la clé auprès de Linear.',
   },
   form: {
-    token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook signing secret',
+    webhook:
+      'Avec lui, les changements des issues arrivent en quelques secondes ; sans lui, celles qui sont liées sont relues toutes les quelques minutes.',
+    token: 'Clé d’API',
+    tokenHint: 'Conservée chiffrée ; elle n’est plus jamais affichée.',
+    webhookSecret: 'Secret de signature du webhook',
     webhookSecretHint:
-      'The secret Linear made for the webhook and signs each delivery with.',
+      'Le secret que Linear a créé pour le webhook et avec lequel il signe chaque livraison.',
   },
 };
 

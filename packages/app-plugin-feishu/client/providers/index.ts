@@ -4,6 +4,7 @@ import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { FeishuConnectionForm } from '../components/connection-form.js';
+import { FeishuMark } from '../components/mark.js';
 import { FEISHU_NS, FEISHU_PLATFORM } from '../constants.js';
 
 /** Adds the Feishu connection form to the Connections page. */
@@ -16,6 +17,12 @@ export class FeishuFormProvider extends ServiceProvider<ClientApplication> {
       title: { key: 'connection.title', ns: FEISHU_NS },
       description: { key: 'connection.description', ns: FEISHU_NS },
       Form: FeishuConnectionForm,
+      icon: FeishuMark,
+      // What an application does with this connection: two-way chat, through messaging.
+      purposes: ['messaging'],
+      account: { key: 'connection.account', ns: FEISHU_NS },
+      // Events arrive over the long connection; nothing is scheduled, so there are no runs to show but tests.
+      runs: false,
       defaultSettings: { appId: '', domain: 'feishu' },
     });
     return Promise.resolve();

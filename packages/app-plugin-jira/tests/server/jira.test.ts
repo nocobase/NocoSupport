@@ -35,6 +35,8 @@ const connection = (
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   secrets,

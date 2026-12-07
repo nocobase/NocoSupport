@@ -3,8 +3,9 @@ import type { LocaleResource } from '@nocobase/i18n';
 const enUS = {
   connection: {
     title: 'Lark / Feishu',
+    account: 'Bot',
     description:
-      'A Feishu or Lark app’s bot: customers mention it in a group, or open a topic in a topic group, and talk in the thread.',
+      'A Feishu or Lark app’s bot: people mention it in a group, or open a topic in a topic group, and talk in the thread.',
   },
   setup: {
     create:
@@ -16,7 +17,7 @@ const enUS = {
       'On Credentials & Basic Info, copy the App ID and the App Secret.',
     events:
       'Under Events & Callbacks, receive events through a long connection and add im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 and im.chat.updated_v1; then publish a version.',
-    save: 'Enter the App ID and App Secret here and save; Test checks them with Feishu.',
+    save: 'Enter the App ID and App Secret here and save; saving checks them with Feishu.',
   },
   form: {
     domain: 'Edition',
@@ -29,6 +30,11 @@ const enUS = {
     appSecretHint: 'Kept sealed; it is never shown again.',
     longConnectionHint:
       'Events arrive over a long connection this server opens, so no public address is needed.',
+    groups: 'Groups',
+    groupsNone:
+      'Not in any group yet. Add the bot in a group’s settings under Bots, then save or test the connection.',
+    groupsHint:
+      'Updated when the connection is saved or tested. Add the bot to a group in the group’s settings under Bots.',
   },
 };
 

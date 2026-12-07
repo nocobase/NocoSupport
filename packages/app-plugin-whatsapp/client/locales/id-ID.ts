@@ -4,7 +4,7 @@ const idID: WhatsappResource = {
   connection: {
     title: 'WhatsApp',
     description:
-      'Nomor WhatsApp Business di Cloud API Meta: pelanggan mengirim pesan ke nomor ini dan menerima jawaban di nomor yang sama.',
+      'Nomor WhatsApp Business di Cloud API Meta: pengguna mengirim pesan ke nomor ini dan menerima jawaban di nomor yang sama.',
   },
   setup: {
     create:

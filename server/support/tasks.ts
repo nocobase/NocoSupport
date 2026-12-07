@@ -440,7 +440,22 @@ export async function deleteTask(
     .deleteFrom('taskEntries')
     .where('taskId', '=', taskId)
     .execute();
-  // The issue it followed goes on without it.
+  // The issue it followed goes on without it, and so do its comments as they were read.
+  const followed = await connection.query
+    .selectFrom('issueLinks')
+    .select('id')
+    .where('subjectType', '=', 'task')
+    .where('subjectId', '=', taskId)
+    .execute();
+  if (followed.length)
+    await connection.query
+      .deleteFrom('issueComments')
+      .where(
+        'linkId',
+        'in',
+        followed.map((link) => String(link.id)),
+      )
+      .execute();
   await connection.query
     .deleteFrom('issueLinks')
     .where('subjectType', '=', 'task')

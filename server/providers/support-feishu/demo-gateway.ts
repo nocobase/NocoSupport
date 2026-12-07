@@ -4,6 +4,7 @@ import {
   FeishuApiError,
   type FeishuConnectionCallbacks,
   FeishuGateway,
+  type FeishuGroup,
 } from '@nocobase/app-plugin-feishu/server';
 
 /**
@@ -15,6 +16,8 @@ export const DEMO_FEISHU_SECRET = 'nocobase-demo-secret';
 export const DEMO_FEISHU_APP_ID = 'cli_nocobase_demo';
 /** Its bot, as Feishu would name it to the groups. */
 export const DEMO_FEISHU_BOT_OPEN_ID = 'ou_nocobase_demo_bot';
+/** The group the demo bot says it is in when its connection is tested. */
+export const DEMO_FEISHU_GROUP_ID = 'oc_nocobase_demo_group';
 
 /** What Feishu would answer for a group the demo made up; nothing is ever downloaded from one. */
 const NOT_IN_DEMO = 'DEMO_NOT_AVAILABLE';
@@ -41,6 +44,12 @@ export class DemoFeishuGateway extends FeishuGateway {
       openId: DEMO_FEISHU_BOT_OPEN_ID,
       name: this.botName,
     });
+  }
+
+  override groups(): Promise<FeishuGroup[]> {
+    return Promise.resolve([
+      { id: DEMO_FEISHU_GROUP_ID, name: 'NocoBase Support', avatar: null },
+    ]);
   }
 
   override chat(): Promise<{

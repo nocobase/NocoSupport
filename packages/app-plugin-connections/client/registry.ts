@@ -32,6 +32,11 @@ export interface ConnectionFormProps {
   readonly onSecretsChange: (secrets: ConnectionSecretsDraft) => void;
   /** The secret fields that hold a saved value. */
   readonly secretsSet: readonly string[];
+  /**
+   * The capabilities switched on in the form, saved or not, so the form can tailor its setup steps (the permissions a
+   * token needs, the events a webhook sends) to them. Empty for a platform that declares none.
+   */
+  readonly capabilities: readonly string[];
   /** Field errors the server answered, keyed by field path such as `settings.team`. */
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled: boolean;
@@ -47,6 +52,36 @@ export interface ConnectionFormDefinition {
   readonly Form: ComponentType<ConnectionFormProps>;
   /** Settings a new connection starts from. */
   readonly defaultSettings?: Readonly<Record<string, unknown>>;
+  /**
+   * What the application does with a connection to this platform, shown as tags on its card: `messaging` (two-way
+   * chat), `issues` (following issues), `pullRequests` (following pull requests) and `code` (reading a repository) are
+   * named by this plugin; any other id shows as written.
+   */
+  readonly purposes?: readonly string[];
+  /**
+   * One line for each capability the platform's server side declares, shown under its switch: what switching it on
+   * lets the application do. Its title is the purpose's.
+   */
+  readonly capabilityDescriptions?: Readonly<
+    Record<string, ConnectionFormTitle>
+  >;
+  /**
+   * What the identity a test reads is called on the connection's card and page, such as Bot for a chat platform whose
+   * connection signs in as a bot. Account without one.
+   */
+  readonly account?: ConnectionFormTitle;
+  /**
+   * Whether a connection's page has a Runs tab; on without one. Off for a platform that has nothing scheduled, such as
+   * a chat platform whose messages are pushed to it, so that its only runs would be the tests its Connection tab
+   * already shows the last of.
+   */
+  readonly runs?: boolean;
+  /**
+   * Whether the form places the Webhook section itself, with `ConnectionWebhookSection` and the secrets the webhook is
+   * signed or verified with inside it. The page then shows no Webhook section of its own below an editor's form; a
+   * reader, who sees no form, still sees it.
+   */
+  readonly webhookInForm?: boolean;
 }
 
 export interface ConnectionFormRegistry {
@@ -82,4 +117,62 @@ export class DefaultConnectionFormRegistry implements ConnectionFormRegistry {
 export const connectionFormsToken: ServiceToken<ConnectionFormRegistry> =
   createServiceToken<ConnectionFormRegistry>(
     '@nocobase/app-plugin-connections/client/forms',
+  );
+
+/** What a connection's tab is given: the connection, and whether the viewer may manage it. */
+export interface ConnectionTabProps {
+  readonly connection: ConnectionView;
+  /** Whether the viewer holds `manage` on the Connections settings item, so may act on what the tab shows. */
+  readonly editable: boolean;
+}
+
+/**
+ * A tab another plugin adds to a connection's page, between Connection and Runs, such as the messaging plugin's chats.
+ * It shows on the page of a platform whose form registers one of its `purposes`.
+ */
+export interface ConnectionTabDefinition {
+  /** Unique among tabs, such as `messaging.chats`. */
+  readonly id: string;
+  readonly title: ConnectionFormTitle;
+  /** The purposes it serves; it shows for a platform whose form names one of them. */
+  readonly purposes: readonly string[];
+  readonly Component: ComponentType<ConnectionTabProps>;
+}
+
+export interface ConnectionTabRegistry {
+  register(definition: ConnectionTabDefinition): void;
+  /** The tabs for a platform's form, in the order they were registered. */
+  for(
+    form: ConnectionFormDefinition | undefined,
+  ): readonly ConnectionTabDefinition[];
+}
+
+export class DefaultConnectionTabRegistry implements ConnectionTabRegistry {
+  private readonly tabs = new Map<string, ConnectionTabDefinition>();
+
+  public register(definition: ConnectionTabDefinition): void {
+    if (this.tabs.has(definition.id))
+      throw new Error(
+        `A connection tab "${definition.id}" is already registered.`,
+      );
+    this.tabs.set(definition.id, definition);
+  }
+
+  public for(
+    form: ConnectionFormDefinition | undefined,
+  ): readonly ConnectionTabDefinition[] {
+    const purposes = new Set(form?.purposes ?? []);
+    return [...this.tabs.values()].filter((tab) =>
+      tab.purposes.some((purpose) => purposes.has(purpose)),
+    );
+  }
+}
+
+/**
+ * The client registry of tabs other plugins add to a connection's page. A plugin resolves it in its client
+ * ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by then.
+ */
+export const connectionTabsToken: ServiceToken<ConnectionTabRegistry> =
+  createServiceToken<ConnectionTabRegistry>(
+    '@nocobase/app-plugin-connections/client/tabs',
   );

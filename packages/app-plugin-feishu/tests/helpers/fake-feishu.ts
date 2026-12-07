@@ -68,6 +68,22 @@ export async function startFakeFeishu(): Promise<FakeFeishu> {
         answer({ code: 0, bot: { open_id: BOT, app_name: 'Support Bot' } });
         return;
       }
+      if (url.pathname === '/open-apis/im/v1/chats') {
+        answer({
+          code: 0,
+          data: {
+            items: [
+              {
+                chat_id: 'oc_acme',
+                name: 'Acme support',
+                avatar: 'https://example.com/acme.png',
+              },
+            ],
+            has_more: false,
+          },
+        });
+        return;
+      }
       if (url.pathname === '/open-apis/im/v1/images') {
         state.uploads.push(url.pathname);
         answer({

@@ -4,25 +4,27 @@ const idID: LinearResource = {
   connection: {
     title: 'Linear',
     description:
-      'Linear issues that records can follow: each one’s title, description and state are read from Linear.',
+      'Issue Linear yang dapat diikuti oleh catatan: judul, deskripsi, dan status masing-masing dibaca dari Linear.',
   },
   setup: {
     token:
-      'Create a personal API key in Linear under Settings › Account › Security & access:',
-    settingsPage: 'Linear security settings',
+      'Buat API key pribadi di Linear pada Settings › Account › Security & access:',
+    settingsPage: 'Pengaturan keamanan Linear',
     webhook:
-      'In Linear under Settings › API › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, for Issue events.',
+      'Di Linear, pada Settings › API › Webhooks, tambahkan webhook ke alamat aplikasi ini diikuti {{endpoint}}, untuk event Issue.',
     secret:
-      'Copy the signing secret Linear shows for the webhook. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the key and the signing secret here and save; Test checks the key with Linear.',
+      'Salin signing secret yang ditampilkan Linear untuk webhook tersebut. Webhook bersifat opsional: tanpanya, issue dibaca ulang setiap beberapa menit.',
+    endpointLater: 'alamat yang ditampilkan setelah disimpan',
+    save: 'Masukkan API key dan signing secret di sini lalu simpan; Uji memeriksa key ke Linear.',
   },
   form: {
+    webhook:
+      'Dengan webhook, perubahan issue tiba dalam hitungan detik; tanpanya, yang tertaut dibaca ulang setiap beberapa menit.',
     token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook signing secret',
+    tokenHint: 'Disimpan terenkripsi; tidak akan pernah ditampilkan lagi.',
+    webhookSecret: 'Signing secret webhook',
     webhookSecretHint:
-      'The secret Linear made for the webhook and signs each delivery with.',
+      'Secret yang dibuat Linear untuk webhook dan digunakan untuk menandatangani setiap pengiriman.',
   },
 };
 

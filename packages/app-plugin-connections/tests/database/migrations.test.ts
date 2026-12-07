@@ -17,7 +17,7 @@ const migrations = [
 describe('@nocobase/app-plugin-connections migrations', () => {
   it('loads its migrations', async () => {
     await expect(validateMigrations(migrationsDirectory)).resolves.toHaveLength(
-      1,
+      2,
     );
   });
 });
@@ -55,5 +55,23 @@ describeMigration('202612010001_connections_create_tables', {
     await expectCollection('connections').not.toExist();
     await expectCollection('connectionRuns').not.toExist();
     await expectCollection('connectionWebhookEvents').not.toExist();
+  },
+});
+
+describeMigration('202612070001_connections_add_capabilities', {
+  sources: migrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection('connections').toHaveField('capabilities', {
+      type: 'json',
+      nullable: true,
+    });
+    await expectCollection('connections').toHaveField('capabilityChecks', {
+      type: 'json',
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('connections').not.toHaveField('capabilities');
+    await expectCollection('connections').not.toHaveField('capabilityChecks');
   },
 });

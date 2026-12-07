@@ -4,27 +4,26 @@ const viVN: StudioResource = {
   connection: {
     title: 'NocoBase Studio',
     description:
-      'NocoBase Studio issues that records can follow: each one’s title, description and state are read from Studio every few minutes, since Studio sends no webhooks.',
+      'Các issue NocoBase Studio mà bản ghi có thể theo dõi: tiêu đề, mô tả và trạng thái của từng issue được đọc từ Studio vài phút một lần, vì Studio không gửi webhook.',
   },
   setup: {
-    key: 'In Studio, make an API key under Settings › API keys. A person’s key opens issues as that person; an organization key needs a default owner below.',
+    key: 'Trong Studio, tạo một khóa API tại Settings › API keys. Khóa của một người sẽ mở issue với tư cách người đó; khóa của tổ chức cần một người phụ trách mặc định bên dưới.',
     server:
-      'Enter the Studio server’s address with its application path, such as studio.example.com/main.',
+      'Nhập địa chỉ máy chủ Studio kèm đường dẫn ứng dụng, ví dụ studio.example.com/main.',
     owner:
-      'Optionally, name the Studio user who owns a new issue when the person it is for has no Studio account with the same email.',
-    save: 'Save; Test asks the server who the key is.',
+      'Tùy chọn: chỉ định người dùng Studio phụ trách issue mới khi người liên quan không có tài khoản Studio cùng email.',
+    save: 'Lưu; Kiểm tra sẽ hỏi máy chủ khóa này thuộc về ai.',
   },
   form: {
-    server: 'Server address',
+    server: 'Địa chỉ máy chủ',
     serverHint:
-      'The origin and the application path, under which Studio’s pages and its API are.',
-    serverInvalid:
-      'Write the server’s address, such as studio.example.com/main.',
-    token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    defaultOwner: 'Default owner',
+      'Nguồn gốc (origin) và đường dẫn ứng dụng, nơi chứa các trang và API của Studio.',
+    serverInvalid: 'Hãy nhập địa chỉ máy chủ, ví dụ studio.example.com/main.',
+    token: 'Khóa API',
+    tokenHint: 'Được lưu mã hóa; sẽ không bao giờ hiển thị lại.',
+    defaultOwner: 'Người phụ trách mặc định',
     defaultOwnerHint:
-      'A Studio user id. Left empty, a new issue is owned by the person whose email matches, else by the key’s own person.',
+      'ID người dùng Studio. Nếu để trống, issue mới thuộc về người có email trùng khớp, nếu không thì thuộc về chủ của khóa.',
   },
 };
 

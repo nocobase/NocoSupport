@@ -60,6 +60,7 @@ function mount(fixture: ReturnType<typeof createService>): Hono {
       authorization,
       service: fixture.service,
       platforms: fixture.registry,
+      publicBasePath: () => '/main',
     }),
   );
   return app;
@@ -90,6 +91,64 @@ describe('connections routes', () => {
     expect(
       (await app.request('/api/connections/platforms', as('read'))).status,
     ).toBe(200);
+  });
+
+  test('lists what a platform can be switched on for, and keeps the capabilities a connection is created with', async ({
+    connection,
+  }) => {
+    const app = mount(createService(connection));
+    const platforms = await app.request(
+      '/api/connections/platforms',
+      as('read'),
+    );
+    await expect(platforms.json()).resolves.toMatchObject({
+      data: [
+        {
+          id: 'fake',
+          capabilities: [
+            { id: 'read', default: true },
+            { id: 'write', default: false },
+          ],
+        },
+      ],
+    });
+    const created = await app.request('/api/connections', {
+      method: 'POST',
+      ...as('manage', {
+        platform: 'fake',
+        settings: { team: 'a' },
+        capabilities: ['write'],
+      }),
+    });
+    await expect(created.json()).resolves.toMatchObject({
+      data: { capabilities: ['write'], capabilityChecks: null },
+    });
+    const refused = await app.request('/api/connections', {
+      method: 'POST',
+      ...as('manage', {
+        platform: 'fake',
+        settings: { team: 'a' },
+        capabilities: ['admin'],
+      }),
+    });
+    expect(refused.status).toBe(400);
+    await expect(refused.json()).resolves.toMatchObject({
+      error: { reason: 'UNKNOWN_CAPABILITY' },
+    });
+  });
+
+  test('name a connection created without a name after its platform', async ({
+    connection,
+  }) => {
+    const app = mount(createService(connection));
+    const created = await app.request('/api/connections', {
+      method: 'POST',
+      ...as('manage', { platform: 'fake', settings: { team: 'a' } }),
+    });
+    expect(created.status).toBe(201);
+    await expect(created.json()).resolves.toMatchObject({
+      data: { platform: 'fake', name: 'fake' },
+    });
   });
 
   test('create, read, test, list runs, update and delete without answering secrets', async ({
@@ -137,8 +196,10 @@ describe('connections routes', () => {
       `/api/connections/${data.id}/runs`,
       as('read'),
     );
-    await expect(runs.json()).resolves.toMatchObject({
-      data: [{ kind: 'test', state: 'succeeded' }],
+    // A test is recorded, but the connection's state tells how it went; the runs are what ran on their own.
+    await expect(runs.json()).resolves.toEqual({
+      data: [],
+      meta: { page: 1, pageSize: 20, total: 0 },
     });
 
     const invalid = await app.request(`/api/connections/${data.id}`, {
@@ -171,6 +232,59 @@ describe('connections routes', () => {
     expect(
       (await app.request(`/api/connections/${data.id}`, as('read'))).status,
     ).toBe(404);
+  });
+
+  test('answer runs a page at a time, the newest first, with how many there are', async ({
+    connection,
+  }) => {
+    const fixture = createService(connection);
+    const app = mount(fixture);
+    const { id } = await fixture.service.create({
+      platform: 'fake',
+      name: 'Paged',
+      enabled: true,
+      settings: { team: 'a' },
+    });
+    await connection.query
+      .insertInto('connectionRuns')
+      .values([
+        ...Array.from({ length: 5 }, (_, index) => ({
+          id: `run-${index}`,
+          connectionId: id,
+          kind: 'sync',
+          state: 'succeeded',
+          startedAt: new Date(Date.UTC(2026, 11, 1, 0, index)),
+        })),
+        {
+          id: 'test-1',
+          connectionId: id,
+          kind: 'test',
+          state: 'succeeded',
+          startedAt: new Date(Date.UTC(2026, 11, 1, 1)),
+        },
+      ])
+      .execute();
+    const page = async (query: string) =>
+      (await (
+        await app.request(`/api/connections/${id}/runs?${query}`, as('read'))
+      ).json()) as {
+        data: { id: string }[];
+        meta: { page: number; pageSize: number; total: number };
+      };
+    const second = await page('page=2&pageSize=2');
+    expect(second.data.map((run) => run.id)).toEqual(['run-2', 'run-1']);
+    expect(second.meta).toEqual({ page: 2, pageSize: 2, total: 5 });
+    expect((await page('page=3&pageSize=2')).data.map((run) => run.id)).toEqual(
+      ['run-0'],
+    );
+    expect(
+      (
+        await app.request(
+          `/api/connections/${id}/runs?pageSize=101`,
+          as('read'),
+        )
+      ).status,
+    ).toBe(400);
   });
 
   test('take a verified webhook publicly, store it once and refuse a bad signature', async ({
@@ -221,12 +335,69 @@ describe('connections routes', () => {
     expect(stored).toEqual([{ externalId: 'd-1', body: '{"event":1}' }]);
   });
 
+  test('say where a connection takes webhooks and what its inbox holds, to a reader', async ({
+    connection,
+  }) => {
+    const fixture = createService(connection);
+    const app = mount(fixture);
+    const { id } = await fixture.service.create({
+      platform: 'fake',
+      name: 'Hooks',
+      enabled: true,
+      settings: { team: 'a' },
+      secrets: { signingSecret: 'sig' },
+    });
+    const summary = async () =>
+      (
+        (await (
+          await app.request(`/api/connections/${id}/webhook`, as('read'))
+        ).json()) as { data: Record<string, unknown> }
+      ).data;
+    expect(await summary()).toEqual({
+      supported: true,
+      path: `/main/api/connections/${id}/webhook`,
+      lastReceivedAt: null,
+      pending: 0,
+      failed: 0,
+      lastError: null,
+    });
+    await app.request(`/api/connections/${id}/webhook`, {
+      method: 'POST',
+      headers: { 'x-signature': 'sig', 'x-delivery': 'd-1' },
+      body: '{"event":1}',
+    });
+    await connection.query
+      .insertInto('connectionWebhookEvents')
+      .values({
+        id: 'failed-1',
+        connectionId: id,
+        externalId: 'd-0',
+        headers: '{}',
+        body: '{}',
+        state: 'failed',
+        attempts: 5,
+        lastError: 'Handler gave up',
+        receivedAt: new Date('2026-01-01T00:00:00.000Z'),
+      })
+      .execute();
+    expect(await summary()).toMatchObject({
+      pending: 1,
+      failed: 1,
+      lastError: 'Handler gave up',
+      lastReceivedAt: expect.any(String),
+    });
+    expect(
+      (await app.request(`/api/connections/${id}/webhook`, as(''))).status,
+    ).toBe(403);
+  });
+
   test('declare every route for the API document', async ({ connection }) => {
     const router = createConnectionsRoutes({
       authenticate,
       authorization,
       service: createService(connection).service,
       platforms: createService(connection).registry,
+      publicBasePath: () => '/main',
     });
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
     const document = await generateApiDocument(router, {

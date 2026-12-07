@@ -25,7 +25,10 @@ Everything is exported from `@nocobase/app-plugin-messaging/server`.
 - `MessagingHandler`: `subjectType`, `onMessage(context)` (required), and the optional hooks `admit`, `locale`, `onFailed`, `prepare`, `onUndelivered`, `offline`, `chatRegistered`, `chatAdded`, `chatRemoved`. `MessagingIgnored` is thrown from `onMessage` to roll its writes back and record the message as ignored.
 - Tables: `messagingChats`, `messagingThreads`, `messagingInbound`, `messagingOutbound`, `messagingSenders`, every row with `platform` and `connectionId`.
 
-The plugin has no HTTP routes and no client: administration pages belong to the App or the platform plugin.
+- `chatSummaries(connectionId)` and `retryChat(id)` on the service, behind two routes: `GET /api/messaging/chats?connectionId=` (a connection's chats with their binding, threads, waiting and failed messages and failed replies) and `POST /api/messaging/chats/{chatId}/retry` (what waited or failed goes back to handling and failed replies are sent again). They are checked against the Connections settings item: `read` to list, `manage` to retry.
+- `@nocobase/app-plugin-messaging/client`: registers the Chats tab on the page of every connection whose platform form lists the `messaging` purpose, through the Connections plugin's `connectionTabsToken`. Register the client entry in `client/plugins.ts` after `connections()`. It also binds `messagingPlatformsToken`, where a platform plugin's client registers `{ platform, thread }` from its provider's `boot()`: what the platform calls a thread (Thread on Discord), shown on the Chats tab in place of messaging's own word.
+
+Pages over what a chat means to the business, such as which customer a channel belongs to, belong to the App.
 
 ## App workflow
 

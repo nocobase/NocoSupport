@@ -4,25 +4,47 @@ const deDE: GithubResource = {
   connection: {
     title: 'GitHub',
     description:
-      'GitHub issues and pull requests that records can follow: each one’s title, description and state are read from GitHub.',
+      'Der Zugriff eines GitHub-Kontos über ein Token: Datensätze können seinen Issues und Pull Requests folgen, und die Anwendung kann Code, Releases und Dateien seiner Repositories lesen.',
+  },
+  capabilities: {
+    issues:
+      'Issues und ihre Kommentare verfolgen und neue in einem Repository anlegen.',
+    pullRequests: 'Pull requests und ihre Kommentare verfolgen.',
+    code: 'Code, Dateien, Commits und Releases der Repositories lesen, etwa für Agenten.',
   },
   setup: {
     token:
-      'Create a fine-grained personal access token with Issues read and write (and Contents read for reading code) on the repositories it should reach:',
-    tokensPage: 'GitHub token settings',
+      'Erstellen Sie für die gewünschten Repositories ein Fine-grained Personal Access Token mit {{permissions}}:',
+    tokensPage: 'GitHub-Token-Einstellungen',
     webhook:
-      'In each repository’s Settings › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, content type application/json, with a secret of your own.',
+      'Fügen Sie in jedem Repository unter Settings › Webhooks einen Webhook auf die Adresse dieser Anwendung gefolgt von {{endpoint}} hinzu, mit dem Inhaltstyp application/json und dem unten unter Webhook-Secret generierten Secret.',
     events:
-      'Choose “Let me select individual events” and tick Issues and Pull requests. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the token and the same secret here and save; Test checks the token with GitHub.',
+      'Wählen Sie „Let me select individual events“ und aktivieren Sie {{events}}. Der Webhook ist optional: Ohne ihn werden verknüpfte alle paar Minuten erneut gelesen.',
+    endpointLater: 'die nach dem Speichern angezeigte Adresse',
+    save: 'Geben Sie hier das Token und dasselbe Secret ein und speichern Sie; beim Speichern wird das Token bei GitHub geprüft.',
+    saveToken:
+      'Geben Sie hier das Token ein und speichern Sie; beim Speichern prüft GitHub das Token und was jede Funktion braucht.',
+    permissions: {
+      issues: 'Lese- und Schreibzugriff auf Issues',
+      pullRequests: 'Lesezugriff auf Pull requests',
+      code: 'Lesezugriff auf Contents',
+      metadata: 'Lesezugriff auf Metadata',
+    },
+    permissionsSeparator: ', ',
   },
   form: {
+    webhook:
+      'Damit kommen Änderungen an Issues und Pull Requests in Sekunden an; ohne ihn werden verknüpfte alle paar Minuten erneut gelesen.',
     token: 'Token',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook secret',
+    tokenHint: 'Verschlüsselt gespeichert; es wird nie wieder angezeigt.',
+    webhookSecret: 'Webhook-Secret',
     webhookSecretHint:
-      'The secret GitHub signs each delivery with; any long random text, entered in both places.',
+      'Das Secret, mit dem GitHub jede Zustellung signiert, an beiden Stellen gleich: Hier generieren und in GitHub kopieren.',
+    repositories: 'Repositories',
+    repositoriesNone:
+      'Das Token erreicht noch kein Repository. Wählen Sie in den Token-Einstellungen Repositories aus und speichern oder testen Sie dann die Verbindung.',
+    repositoriesHint:
+      'Die Repositories, die das Token erreicht, höchstens 100; aktualisiert beim Speichern oder Testen der Verbindung.',
   },
 };
 

@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto';
 import {
   isIssueTrackingError,
   type IssueAssignee,
+  type IssueComment,
+  type IssueCommentRecord,
   type IssueContainer,
   type IssueLinkHandler,
   type IssueLinkRecord,
@@ -20,6 +22,7 @@ import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { noticeSafely, recordNotices } from '../../support/inbox.js';
 import { taskPath } from '../../support/inbox-senders.js';
+import { appendEntry } from '../../support/tickets.js';
 import { appendTaskEntry, updateTaskIf } from '../../support/tasks.js';
 import type { SupportTracker } from './tracker.js';
 
@@ -367,6 +370,12 @@ export class SupportTaskTracking {
     return link ? this.issueTracking().refresh(link.id) : false;
   }
 
+  /** The comments on a task's issue as last read, oldest first; none for a task that follows no issue. */
+  async comments(taskId: string): Promise<readonly IssueCommentRecord[]> {
+    const link = await this.linkOf(taskId);
+    return link ? this.issueTracking().comments(link.id) : [];
+  }
+
   /** What a change to an issue means for the task that follows it. */
   handler(): IssueLinkHandler {
     return {
@@ -374,6 +383,8 @@ export class SupportTaskTracking {
       onChanged: (connection, link, issue) =>
         this.apply(connection, link, issue),
       onLost: (connection, link) => this.lost(connection, link),
+      onComment: (connection, link, comment) =>
+        this.commented(connection, link, comment),
       // The demo's tasks follow made-up records: what the story says of them is all there is.
       frozen: async (subjectIds) => {
         const demo = new Set(await demoTaskIds(this.database.connection()));
@@ -435,6 +446,58 @@ export class SupportTaskTracking {
         requestId: `${link.platform}:${taskId}:${transition}:${issue.updatedAt.getTime()}`,
         transaction: connection,
       });
+  }
+
+  /**
+   * Someone commented on the issue after the task followed it: an internal note on each open ticket the task is linked
+   * to, in the commenter's words, saying where it was written. Nothing goes the other way.
+   */
+  private async commented(
+    connection: DatabaseConnection,
+    link: IssueLinkRecord,
+    comment: IssueComment,
+  ): Promise<void> {
+    const tickets = await connection.query
+      .selectFrom('ticketTaskLinks')
+      .innerJoin('tickets', 'tickets.id', 'ticketTaskLinks.ticketId')
+      .select('tickets.id as id')
+      .where('ticketTaskLinks.taskId', '=', link.subjectId)
+      .where('tickets.status', '!=', 'done')
+      .execute();
+    if (!tickets.length || !comment.body.trim()) return;
+    const now = new Date();
+    // When it was written, so a comment read minutes later still stands where it was said.
+    const at = comment.createdAt < now ? comment.createdAt : now;
+    for (const ticket of tickets) {
+      const ticketId = str(ticket.id);
+      await appendEntry(connection, {
+        ticketId,
+        at,
+        type: 'note',
+        actorType: 'system',
+        actorId: null,
+        content: comment.body.slice(0, 30000),
+        action: 'issueComment',
+        changes: [
+          {
+            field: 'issueComment',
+            from: null,
+            to: {
+              platform: link.platform,
+              label: link.label,
+              url: comment.url ?? link.url,
+              author: comment.author,
+            },
+          },
+        ],
+        customerVisible: false,
+      });
+      await connection.query
+        .updateTable('tickets')
+        .set({ updatedAt: now })
+        .where('id', '=', ticketId)
+        .execute();
+    }
   }
 
   /** The issue is gone, or out of the token's reach: its owner hears once. */

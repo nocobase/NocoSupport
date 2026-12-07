@@ -50,6 +50,17 @@ export interface FeishuCredentials {
   readonly domain: FeishuDomain;
 }
 
+/** A group the bot is in, as Feishu lists it. */
+export interface FeishuGroup {
+  readonly id: string;
+  readonly name: string;
+  /** The group's avatar, an address on Feishu's CDN, or null. */
+  readonly avatar: string | null;
+}
+
+/** How many groups a test reads at most: enough to see the invite worked, without paging through a large tenant. */
+const GROUPS_MAX = 200;
+
 export interface FeishuMessageEvent {
   readonly tenantKey: string | null;
   readonly senderType: string | null;
@@ -213,6 +224,39 @@ export class FeishuGateway {
       openId,
       name: typeof body.bot?.app_name === 'string' ? body.bot.app_name : '',
     };
+  }
+
+  /** The groups the bot is in, the first two hundred. */
+  async groups(): Promise<FeishuGroup[]> {
+    const groups: FeishuGroup[] = [];
+    let pageToken: string | undefined;
+    while (groups.length < GROUPS_MAX) {
+      const body = await this.call('GET', '/open-apis/im/v1/chats', undefined, {
+        page_size: '100',
+        ...(pageToken ? { page_token: pageToken } : {}),
+      });
+      const items = body.data?.items;
+      for (const item of (Array.isArray(items) ? items : []) as Record<
+        string,
+        unknown
+      >[])
+        if (typeof item.chat_id === 'string' && groups.length < GROUPS_MAX)
+          groups.push({
+            id: item.chat_id,
+            name: typeof item.name === 'string' ? item.name : '',
+            avatar:
+              typeof item.avatar === 'string' && item.avatar
+                ? item.avatar
+                : null,
+          });
+      if (
+        body.data?.has_more !== true ||
+        typeof body.data.page_token !== 'string'
+      )
+        break;
+      pageToken = body.data.page_token;
+    }
+    return groups;
   }
 
   /** A group's name, whether it is external, and whether it is a topic group, where everything said is in a topic. */

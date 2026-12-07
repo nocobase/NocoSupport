@@ -12,7 +12,10 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { GithubApiError } from '../../server/gateway.js';
-import { DefaultGithubService } from '../../server/services/github.js';
+import {
+  DefaultGithubService,
+  GITHUB_CAPABILITY_OFF,
+} from '../../server/services/github.js';
 import { FakeGithub, GOOD_TOKEN } from '../helpers/fake-github.js';
 
 const github = new FakeGithub();
@@ -31,6 +34,8 @@ const connection = (secrets: Record<string, string>): OpenConnection => ({
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: ['issues', 'pullRequests', 'code'],
+  capabilityChecks: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   secrets,
@@ -121,11 +126,64 @@ describe('GitHub as an issue tracker', () => {
     expect(await subject.inspect(GOOD_TOKEN)).toEqual({ login: 'noco-bot' });
   });
 
+  it('reads an issue’s comments since a time, leaving bots out', async () => {
+    const { github: subject } = service();
+    const open = connection({ token: GOOD_TOKEN });
+    github.issue('noco/app', 8);
+    github.comments.set('noco/app#8', [
+      {
+        id: 101,
+        user: { login: 'octo-dev', type: 'User' },
+        body: 'Found it.',
+        html_url: `${github.web}/noco/app/issues/8#issuecomment-101`,
+        created_at: '2026-12-01T10:00:00Z',
+        updated_at: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 102,
+        user: { login: 'ci[bot]', type: 'Bot' },
+        body: 'Checks passed.',
+        created_at: '2026-12-01T11:00:00Z',
+        updated_at: '2026-12-01T11:00:00Z',
+      },
+    ]);
+    const ref = { repo: 'noco/app', number: 8 };
+    expect(await subject.tracker.comments!(open, ref, null)).toEqual([
+      {
+        id: '101',
+        author: 'octo-dev',
+        body: 'Found it.',
+        url: `${github.web}/noco/app/issues/8#issuecomment-101`,
+        createdAt: new Date('2026-12-01T10:00:00Z'),
+        updatedAt: new Date('2026-12-01T10:00:00Z'),
+      },
+    ]);
+    await subject.tracker.comments!(
+      open,
+      ref,
+      new Date('2026-12-01T10:30:00Z'),
+    );
+    expect(github.commentQueries).toEqual([
+      'per_page=100',
+      'per_page=100&since=2026-12-01T10%3A30%3A00.000Z',
+    ]);
+    await expect(
+      subject.tracker.comments!(open, { repo: 'noco/app', number: 404 }, null),
+    ).resolves.toEqual([]);
+  });
+
   it('tests a connection and gives its read client only while connected', async () => {
     const open = connection({ token: GOOD_TOKEN });
     const { github: subject } = service(open);
     await expect(subject.platform().test(open)).resolves.toEqual({
-      identity: { login: 'noco-bot' },
+      identity: {
+        login: 'noco-bot',
+        // Every repository it reaches, one without issues too.
+        repositories: [
+          { fullName: 'noco/app', private: true },
+          { fullName: 'noco/wiki', private: false },
+        ],
+      },
     });
     await expect(subject.client('c1')).resolves.toBeDefined();
     await expect(subject.client('other')).rejects.toMatchObject({
@@ -215,5 +273,151 @@ describe('GitHub as an issue tracker', () => {
       deleted: true,
       code: 'GITHUB_NOT_FOUND',
     });
+    // A comment comes with the issue it is on; a deleted one by its id.
+    const comment = {
+      id: 7,
+      user: { login: 'octo-dev', type: 'User' },
+      body: 'Looking.',
+      html_url: `${github.web}/noco/app/issues/9#issuecomment-7`,
+      created_at: '2026-12-01T10:00:00Z',
+      updated_at: '2026-12-01T10:00:00Z',
+    };
+    const commented = (action: string) =>
+      webhook.handle(
+        {
+          id: `e-${action}`,
+          connectionId: 'c1',
+          externalId: `d-${action}`,
+          headers: { 'x-github-event': 'issue_comment' },
+          body: JSON.stringify({
+            action,
+            repository: { full_name: 'noco/app' },
+            issue,
+            comment,
+          }),
+          attempts: 1,
+          receivedAt: new Date(),
+        },
+        open,
+      );
+    await commented('created');
+    expect(received[2]?.changes[0]).toMatchObject({
+      key: 'noco/app#9',
+      issue: { title: 'Hooked' },
+      comments: [{ id: '7', author: 'octo-dev', body: 'Looking.' }],
+    });
+    await commented('deleted');
+    expect(received[3]?.changes[0]).toMatchObject({
+      key: 'noco/app#9',
+      deletedComments: ['7'],
+    });
+  });
+
+  it('checks what each switched-on capability needs on a private repository the token reaches', async () => {
+    const open = connection({ token: GOOD_TOKEN });
+    const { github: subject } = service(open);
+    const platform = subject.platform();
+    expect(platform.capabilities).toEqual([
+      { id: 'issues' },
+      { id: 'pullRequests' },
+      { id: 'code' },
+    ]);
+    const identity = (await platform.test(open)).identity;
+    github.refused.add('pulls');
+    try {
+      await expect(
+        platform.checkCapabilities!({ ...open, identity }, [
+          'issues',
+          'pullRequests',
+          'code',
+        ]),
+      ).resolves.toEqual({
+        issues: { state: 'ok' },
+        pullRequests: { state: 'missing', missing: ['Pull requests'] },
+        code: { state: 'ok' },
+      });
+    } finally {
+      github.refused.clear();
+    }
+    // Only public repositories, which answer any token: nothing can be told.
+    await expect(
+      platform.checkCapabilities!(
+        {
+          ...open,
+          identity: {
+            repositories: [{ fullName: 'noco/wiki', private: false }],
+          },
+        },
+        ['code'],
+      ),
+    ).resolves.toEqual({ code: { state: 'unverified' } });
+  });
+
+  it('does nothing a switched-off capability is for', async () => {
+    const open = {
+      ...connection({ token: GOOD_TOKEN, webhookSecret: 'shh' }),
+      capabilities: ['pullRequests'],
+    };
+    const { github: subject } = service(open);
+    // No repository to open an issue in, and no new issue.
+    expect(await subject.tracker.containers(open)).toEqual([]);
+    await expect(
+      subject.tracker.create(open, 'noco/app', { title: 'New', body: '' }),
+    ).rejects.toMatchObject({ code: GITHUB_CAPABILITY_OFF });
+    // An issue delivery is answered and dropped; a pull request's is kept.
+    const webhook = subject.platform().webhook!;
+    const deliver = (event: string) => {
+      const body = JSON.stringify({ action: 'edited' });
+      return webhook.verify(
+        {
+          headers: {
+            'x-github-event': event,
+            'x-github-delivery': `d-${event}`,
+            'x-hub-signature-256': sign('shh', body),
+          },
+          body,
+          url: '/',
+        },
+        open,
+      );
+    };
+    await expect(deliver('issues')).resolves.toEqual({ skip: true });
+    await expect(deliver('pull_request')).resolves.toEqual({
+      externalId: 'd-pull_request',
+    });
+    // A comment goes with what it is on: an issue's is dropped, a pull request's kept.
+    const comment = (pull: boolean) => {
+      const body = JSON.stringify({
+        action: 'created',
+        issue: pull ? { pull_request: {} } : {},
+      });
+      return webhook.verify(
+        {
+          headers: {
+            'x-github-event': 'issue_comment',
+            'x-github-delivery': `d-comment-${pull}`,
+            'x-hub-signature-256': sign('shh', body),
+          },
+          body,
+          url: '/',
+        },
+        open,
+      );
+    };
+    await expect(comment(false)).resolves.toEqual({ skip: true });
+    await expect(comment(true)).resolves.toEqual({
+      externalId: 'd-comment-true',
+    });
+    // The read client refuses code without asking GitHub, and still reads issues and pull requests.
+    const client = await subject.client('c1');
+    await expect(
+      client.file('noco/app', 'README.md', null),
+    ).rejects.toMatchObject({
+      code: GITHUB_CAPABILITY_OFF,
+    });
+    await expect(client.readsContents('noco/app')).rejects.toMatchObject({
+      code: GITHUB_CAPABILITY_OFF,
+    });
+    await expect(client.viewer()).resolves.toEqual({ login: 'noco-bot' });
   });
 });

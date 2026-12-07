@@ -19,3 +19,16 @@ export function inviteUrl(applicationId: string): string {
 }
 
 export const DEVELOPER_PORTAL = 'https://discord.com/developers/applications';
+
+/** A server's icon on Discord's CDN, small enough for a tag. */
+export const serverIconUrl = (serverId: string, icon: string): string =>
+  `https://cdn.discordapp.com/icons/${encodeURIComponent(serverId)}/${encodeURIComponent(icon)}.png?size=64`;
+
+/** What stands for a server without an icon: the first letters of its name's first two words, as fits a small tag. */
+export const serverAcronym = (name: string): string =>
+  name
+    .split(/\s+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('');

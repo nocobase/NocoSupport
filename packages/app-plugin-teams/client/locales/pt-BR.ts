@@ -4,7 +4,7 @@ const ptBR: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Um Azure Bot no Microsoft Teams: os clientes o mencionam em um canal e conversam na thread da mensagem.',
+      'Um Azure Bot no Microsoft Teams: os usuários o mencionam em um canal e conversam na thread da mensagem.',
   },
   setup: {
     create: 'Crie um Azure Bot de locatário único no portal do Azure:',

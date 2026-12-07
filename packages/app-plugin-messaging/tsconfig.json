@@ -2,7 +2,22 @@
   "extends": "@nocobase/dev-config/tsconfig/server-library.json",
   "compilerOptions": {
     "rootDir": ".",
-    "outDir": "dist"
+    "outDir": "dist",
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "customConditions": [
+      "development"
+    ]
   },
-  "include": ["package.ts", "database/**/*.ts", "server/**/*.ts"]
+  "include": [
+    "package.ts",
+    "database/**/*.ts",
+    "server/**/*.ts",
+    "client/**/*.ts",
+    "client/**/*.tsx"
+  ]
 }

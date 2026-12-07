@@ -3,8 +3,9 @@ import type { FeishuResource } from './en-US.js';
 const deDE: FeishuResource = {
   connection: {
     title: 'Lark / Feishu',
+    account: 'Bot',
     description:
-      'Der Bot einer Feishu- oder Lark-App: Kunden erwähnen ihn in einer Gruppe oder eröffnen ein Thema in einer Themengruppe und schreiben im Thread weiter.',
+      'Der Bot einer Feishu- oder Lark-App: Nutzer erwähnen ihn in einer Gruppe oder eröffnen ein Thema in einer Themengruppe und schreiben im Thread weiter.',
   },
   setup: {
     create:
@@ -16,7 +17,7 @@ const deDE: FeishuResource = {
       'Kopiere unter Zugangsdaten und Basisinformationen die App ID und das App Secret.',
     events:
       'Empfange unter Ereignisse und Callbacks die Ereignisse über eine dauerhafte Verbindung und füge im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 und im.chat.updated_v1 hinzu; veröffentliche dann eine Version.',
-    save: 'Gib hier App ID und App Secret ein und speichere; Testen prüft sie bei Feishu.',
+    save: 'App ID und App Secret hier eintragen und speichern; beim Speichern werden sie bei Feishu geprüft.',
   },
   form: {
     domain: 'Edition',
@@ -29,6 +30,11 @@ const deDE: FeishuResource = {
     appSecretHint: 'Verschlüsselt gespeichert und nie wieder angezeigt.',
     longConnectionHint:
       'Ereignisse kommen über eine dauerhafte Verbindung, die dieser Server öffnet; eine öffentliche Adresse ist nicht nötig.',
+    groups: 'Gruppen',
+    groupsNone:
+      'Noch in keiner Gruppe. Füge den Bot in den Gruppeneinstellungen unter Bots hinzu und speichere oder teste dann die Verbindung.',
+    groupsHint:
+      'Wird beim Speichern oder Testen der Verbindung aktualisiert. Füge den Bot in den Einstellungen einer Gruppe unter Bots hinzu.',
   },
 };
 

@@ -4,7 +4,7 @@ const frFR: WhatsappResource = {
   connection: {
     title: 'WhatsApp',
     description:
-      'Un numéro WhatsApp Business sur la Cloud API de Meta : les clients lui écrivent et reçoivent les réponses sur le même numéro.',
+      'Un numéro WhatsApp Business sur la Cloud API de Meta : les utilisateurs lui écrivent et reçoivent les réponses sur le même numéro.',
   },
   setup: {
     create:

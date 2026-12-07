@@ -16,6 +16,15 @@ export interface ConnectionRecord {
   readonly settings: Readonly<Record<string, unknown>>;
   /** What the last successful test found, such as the bot's id and name. */
   readonly identity: Readonly<Record<string, unknown>> | null;
+  /**
+   * The capabilities switched on, of those the platform declares (`ConnectionPlatform.capabilities`); empty for a
+   * platform that declares none. A connection saved before its platform declared them has the platform's defaults.
+   */
+  readonly capabilities: readonly string[];
+  /** What the last test found of each capability switched on then; null before a test has checked them. */
+  readonly capabilityChecks: Readonly<
+    Record<string, ConnectionCapabilityCheck>
+  > | null;
   readonly state: ConnectionState;
   readonly lastError: string | null;
   readonly checkedAt: Date | null;
@@ -23,6 +32,14 @@ export interface ConnectionRecord {
   readonly pausedUntil: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+}
+
+/** Whether a connection has a capability switched on; a platform that declares none has none to switch. */
+export function hasCapability(
+  connection: Pick<ConnectionRecord, 'capabilities'>,
+  capability: string,
+): boolean {
+  return connection.capabilities.includes(capability);
 }
 
 /** A connection with its secrets unsealed. Server code only; never sent to a browser. */
@@ -33,6 +50,28 @@ export interface OpenConnection extends ConnectionRecord {
 /** What a platform's test answers: who the credentials are, as the platform says. */
 export interface ConnectionTestResult {
   readonly identity: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Something a connection to the platform can be used for that a person switches on or off, such as following pull
+ * requests or reading code, because each asks the platform for its own permissions. The id is the purpose the
+ * platform's settings form tags its cards with (`issues`, `pullRequests`, `code`).
+ */
+export interface ConnectionCapability {
+  readonly id: string;
+  /** Whether a new connection has it switched on; true when left out. */
+  readonly default?: boolean;
+}
+
+/** What a test found of one capability. */
+export interface ConnectionCapabilityCheck {
+  /**
+   * `ok` when the credentials have what it needs, `missing` when the platform refused for want of a permission,
+   * `unverified` when the test could not tell, such as a write permission no test may try, or nothing to try it on.
+   */
+  readonly state: 'ok' | 'missing' | 'unverified';
+  /** The permissions it lacks, as the platform names them in its own settings, such as `Contents: Read-only`. */
+  readonly missing?: readonly string[];
 }
 
 /** A webhook request as the inbox stored it. */
@@ -93,6 +132,17 @@ export interface ConnectionPlatform {
   /** Checks the credentials against the platform; also run before every scheduled run. */
   test(connection: OpenConnection): Promise<ConnectionTestResult>;
   readonly webhook?: ConnectionWebhookHandler;
+  /** What a connection can be switched to be used for, each with the permissions it asks of the platform. */
+  readonly capabilities?: readonly ConnectionCapability[];
+  /**
+   * Checks each capability switched on against the platform, after a successful test that a person asked for (not
+   * before scheduled runs). `connection.identity` is what that test found. A capability left out of the answer is
+   * `unverified`; a throw leaves them all so.
+   */
+  checkCapabilities?(
+    connection: OpenConnection,
+    capabilities: readonly string[],
+  ): Promise<Readonly<Record<string, ConnectionCapabilityCheck>>>;
   /** Opens a long-lived connection for an enabled connection, such as a gateway. */
   start?(connection: OpenConnection): Promise<void>;
   /** Closes what `start` opened. Called on shutdown, disable, change and delete. */
@@ -125,11 +175,14 @@ export interface ConnectionChange {
 
 export interface ConnectionInput {
   readonly platform: string;
-  readonly name: string;
+  /** What the connection is called in code, logs and messages; the platform's id when left out. The settings page names a connection by its platform and account instead. */
+  readonly name?: string;
   readonly enabled?: boolean;
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Secret fields to set; a field left out keeps its value, `null` clears it. */
   readonly secrets?: Readonly<Record<string, string | null>>;
+  /** The capabilities to switch on, of those the platform declares; the platform's defaults when left out on create. */
+  readonly capabilities?: readonly string[];
   /** For data migrated from an application's own table, which keeps its id. */
   readonly id?: string;
 }
@@ -162,7 +215,10 @@ export interface ConnectionsService {
    * forwards it here. Throws `ConnectionsError` `CONNECTION_NOT_FOUND` (no enabled connection), `WEBHOOK_NOT_SUPPORTED` or
    * `WEBHOOK_REFUSED`.
    */
-  receive(connectionId: string, request: IncomingWebhook): Promise<WebhookReceipt>;
+  receive(
+    connectionId: string,
+    request: IncomingWebhook,
+  ): Promise<WebhookReceipt>;
   /** Whether the secrets service can seal and open now. */
   readonly canSeal: boolean;
   onChange(listener: (change: ConnectionChange) => void): () => void;

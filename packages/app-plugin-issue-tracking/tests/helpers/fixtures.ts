@@ -12,6 +12,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { IssueGoneError, IssueTrackerError } from '../../server/errors.js';
 import { DefaultIssueTrackingService } from '../../server/services/issue-tracking.js';
 import type {
+  IssueComment,
   IssueTracker,
   NewIssue,
   TrackedIssue,
@@ -49,6 +50,8 @@ export class FakeConnections {
       checkedAt: null,
       failures: 0,
       pausedUntil: null,
+      capabilities: [],
+      capabilityChecks: null,
       createdAt: now,
       updatedAt: now,
       secrets: { token: `token-${id}` },
@@ -99,6 +102,9 @@ export class FakeTracker implements IssueTracker<{ readonly n: number }> {
   public readonly issues = new Map<string, TrackedIssue>();
   public readonly reads: string[] = [];
   public readonly created: { container: string; input: NewIssue }[] = [];
+  /** Each issue's comments, by key; `commentReads` the `since` each read of them was given. */
+  public readonly commentsOf = new Map<string, IssueComment[]>();
+  public readonly commentReads: (Date | null)[] = [];
   public failing = false;
   private clock = Date.parse('2026-11-01T00:00:00Z');
 
@@ -148,6 +154,19 @@ export class FakeTracker implements IssueTracker<{ readonly n: number }> {
     return issue
       ? Promise.resolve(issue)
       : Promise.reject(new IssueGoneError('FAKE_NOT_FOUND'));
+  }
+
+  public comments(
+    _connection: OpenConnection,
+    ref: { readonly n: number },
+    since: Date | null,
+  ): Promise<readonly IssueComment[]> {
+    this.commentReads.push(since);
+    return Promise.resolve(
+      (this.commentsOf.get(this.keyOf(ref)) ?? []).filter(
+        (comment) => !since || comment.updatedAt >= since,
+      ),
+    );
   }
 
   public containers() {

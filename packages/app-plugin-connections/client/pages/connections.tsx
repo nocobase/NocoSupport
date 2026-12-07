@@ -1,21 +1,43 @@
 import {
   ApiClientError,
+  usePageBreadcrumb,
   useApiClient,
   useService,
   useToaster,
 } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Loader2Icon, PlusIcon } from 'lucide-react';
+import { cn } from 'cn';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CircleMinusIcon,
+  CircleXIcon,
+  Loader2Icon,
+  TriangleAlertIcon,
+  RefreshCwIcon,
+  UnplugIcon,
+} from 'lucide-react';
 import {
   type ReactElement,
+  type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useResolvedPath,
+} from 'react-router';
 
-import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import {
   Dialog,
@@ -25,37 +47,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog.js';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '../components/ui/field.js';
-import { Input } from '../components/ui/input.js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select.js';
+import { FieldError, FieldGroup } from '../components/ui/field.js';
+import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../components/ui/table.js';
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs.js';
 
+import { ConnectionCopyField } from '../components/copy-field.js';
 import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
 import {
   connectionFormsToken,
+  connectionTabsToken,
   type ConnectionFormDefinition,
   type ConnectionSecretsDraft,
 } from '../registry.js';
 import type {
+  ConnectionCapabilityCheckView,
+  ConnectionCapabilityView,
   ConnectionPlatformView,
   ConnectionRunView,
   ConnectionView,
@@ -78,6 +90,52 @@ function formatTime(value: string | null, locale: string): string {
   return Number.isNaN(date.getTime())
     ? '—'
     : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** What the list shows of a connection's state: one never checked is not called working. */
+type DisplayState = 'disabled' | 'unchecked' | 'ok' | 'error';
+
+function displayStateOf(connection: ConnectionView): DisplayState {
+  if (!connection.enabled) return 'disabled';
+  if (connection.state === 'error') return 'error';
+  if (connection.state === 'ok' && connection.checkedAt) return 'ok';
+  return 'unchecked';
+}
+
+/**
+ * The account a connection is signed in as, from the identity its last successful test returned: the bot's or user's
+ * name or login, and the workspace it belongs to when the platform has one.
+ */
+function accountOf(connection: ConnectionView): string | null {
+  const identity = connection.identity ?? {};
+  const pick = (...keys: string[]) => {
+    for (const key of keys) {
+      const value = identity[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return null;
+  };
+  const parts = [
+    pick('name', 'login', 'email', 'userId'),
+    pick('teamName', 'workspace', 'tenantName'),
+  ].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** What a platform calls the identity its connections sign in as: Account unless its form names it. */
+function accountLabel(
+  form: ConnectionFormDefinition | undefined,
+  t: T,
+): string {
+  return form?.account
+    ? t(form.account.key, { ns: form.account.ns })
+    : t('columns.account');
+}
+
+/** How the page names a connection: its platform, and the account it signs in as once a check has read it. */
+function labelOf(connection: ConnectionView, platformTitle: string): string {
+  const account = accountOf(connection);
+  return account ? `${platformTitle} · ${account}` : platformTitle;
 }
 
 function useLoad<TData>(load: () => Promise<TData>) {
@@ -104,6 +162,50 @@ function useLoad<TData>(load: () => Promise<TData>) {
   return { ...state, reload };
 }
 
+/** Two settings documents with the same values, whatever the order of their keys. */
+function sameSettings(
+  left: Readonly<Record<string, unknown>>,
+  right: Readonly<Record<string, unknown>>,
+): boolean {
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, item]) => [key, canonical(item)]),
+          )
+        : value;
+  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}
+
+/**
+ * The DOM event the connection form dispatches, bubbling, once a save succeeds. A host application whose leave guard
+ * asks about any changed `<form>` (NocoBase templates' "Discard changes?") listens for it, so a saved connection is not
+ * taken for unsaved input; an application without such a guard ignores it.
+ */
+export const FORM_SAVED_EVENT = 'nocobase:form-saved';
+
+/**
+ * The DOM event the connection form dispatches, bubbling, when a save starts (`detail.phase` `start`) and once it has
+ * ended (`end`), a task after its last step. NocoBase templates whose leave guard listens for it (from 2.0.0-beta.11)
+ * let the navigation a save makes leave without asking; earlier ones listen for `FORM_SAVED_EVENT`, which is still
+ * dispatched once a save succeeds.
+ */
+export const FORM_SUBMIT_EVENT = 'nocobase:form-submit';
+
+function announceSubmit(
+  form: HTMLFormElement | null,
+  phase: 'start' | 'end',
+): void {
+  // A form already gone, such as a new connection's once its page opens, has nobody left to tell.
+  if (!form?.isConnected) return;
+  form.dispatchEvent(
+    new CustomEvent(FORM_SUBMIT_EVENT, { bubbles: true, detail: { phase } }),
+  );
+}
+
 /** Route `/settings/platform-connections`: every connection to an external platform, its state, runs and test. */
 export default function ConnectionsPage(): ReactElement {
   const { t } = useTranslation(CONNECTIONS_NS);
@@ -126,15 +228,8 @@ export default function ConnectionsPage(): ReactElement {
   );
   const connections = useLoad(loadConnections);
   const platforms = useLoad(loadPlatforms);
-  const [editing, setEditing] = useState<
-    | { readonly mode: 'create' }
-    | { readonly mode: 'edit'; readonly connection: ConnectionView }
-    | null
-  >(null);
-  const [runsOf, setRunsOf] = useState<ConnectionView | null>(null);
-  const [deleting, setDeleting] = useState<ConnectionView | null>(null);
 
-  // A platform can be added when its server side is registered and a form for it is.
+  // A platform can be connected when its server side is registered and a form for it is.
   const creatable = useMemo(
     () =>
       (platforms.data?.data ?? [])
@@ -142,6 +237,21 @@ export default function ConnectionsPage(): ReactElement {
         .filter((form): form is ConnectionFormDefinition => Boolean(form)),
     [forms, platforms.data],
   );
+  // Every platform a plugin brings shows on the page, connected or not: one with no connection yet has a card to connect it.
+  const unconnected = useMemo(
+    () =>
+      creatable.filter(
+        (form) =>
+          !(connections.data?.data ?? []).some(
+            (connection) => connection.platform === form.id,
+          ),
+      ),
+    [creatable, connections.data],
+  );
+  const orderOf = (platform: string): number => {
+    const index = creatable.findIndex((form) => form.id === platform);
+    return index === -1 ? creatable.length : index;
+  };
   const titleOf = useCallback(
     (platform: string) => {
       const form = forms.get(platform);
@@ -159,12 +269,6 @@ export default function ConnectionsPage(): ReactElement {
             {t('page.description')}
           </p>
         </div>
-        {manage.can && creatable.length > 0 ? (
-          <Button onClick={() => setEditing({ mode: 'create' })}>
-            <PlusIcon data-icon='inline-start' />
-            {t('page.add')}
-          </Button>
-        ) : null}
       </header>
       {connections.error ? (
         <div
@@ -181,92 +285,61 @@ export default function ConnectionsPage(): ReactElement {
           <Loader2Icon className='size-4 animate-spin' />
           {t('page.loading')}
         </div>
-      ) : connections.data.data.length === 0 ? (
+      ) : connections.data.data.length === 0 && unconnected.length === 0 ? (
         <p className='rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground'>
           {t('page.empty')}
         </p>
       ) : (
         <>
-          {/* A phone reads one card per connection, as the application's other lists do. */}
-          <ul className='flex flex-col gap-3 md:hidden'>
-            {connections.data.data.map((connection) => (
-              <ConnectionRow
-                key={connection.id}
-                layout='card'
-                connection={connection}
-                platformTitle={titleOf(connection.platform)}
-                editable={manage.can}
-                onChanged={connections.reload}
-                onEdit={() => setEditing({ mode: 'edit', connection })}
-                onRuns={() => setRunsOf(connection)}
-                onDelete={() => setDeleting(connection)}
-              />
-            ))}
-          </ul>
-          <div className='hidden overflow-x-auto rounded-lg border md:block'>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('columns.name')}</TableHead>
-                  <TableHead>{t('columns.platform')}</TableHead>
-                  <TableHead>{t('columns.state')}</TableHead>
-                  <TableHead>{t('columns.lastError')}</TableHead>
-                  <TableHead>{t('columns.checkedAt')}</TableHead>
-                  <TableHead className='text-right'>
-                    {t('columns.actions')}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {connections.data.data.map((connection) => (
-                  <ConnectionRow
+          {/* One card per connection, at every width: a connection is read as a whole, not compared column by column. */}
+          <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+            {[
+              ...connections.data.data.map((connection) => ({
+                platform: connection.platform,
+                card: (
+                  <ConnectionCard
                     key={connection.id}
-                    layout='row'
                     connection={connection}
+                    form={forms.get(connection.platform)}
+                    declared={
+                      platforms.data?.data.find(
+                        (platform) => platform.id === connection.platform,
+                      )?.capabilities
+                    }
                     platformTitle={titleOf(connection.platform)}
                     editable={manage.can}
-                    onChanged={connections.reload}
-                    onEdit={() => setEditing({ mode: 'edit', connection })}
-                    onRuns={() => setRunsOf(connection)}
-                    onDelete={() => setDeleting(connection)}
+                    to={encodeURIComponent(connection.id)}
                   />
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                ),
+              })),
+              ...unconnected.map((form) => ({
+                platform: form.id,
+                card: (
+                  <PlatformCard
+                    key={`platform:${form.id}`}
+                    form={form}
+                    platformTitle={titleOf(form.id)}
+                    editable={manage.can}
+                    to={`connect/${encodeURIComponent(form.id)}`}
+                  />
+                ),
+              })),
+            ]
+              // In the order the platforms' plugins are registered, a platform's
+              // connections together; a platform with no form here goes last. The sort is stable, so a
+              // platform's connections keep the server's order, oldest first.
+              .sort(
+                (left, right) =>
+                  orderOf(left.platform) - orderOf(right.platform),
+              )
+              .map((item) => item.card)}
+          </ul>
         </>
       )}
-      {editing ? (
-        <ConnectionDialog
-          key={editing.mode === 'edit' ? editing.connection.id : 'new'}
-          mode={editing.mode}
-          connection={editing.mode === 'edit' ? editing.connection : null}
-          creatable={creatable}
-          form={
-            editing.mode === 'edit'
-              ? forms.get(editing.connection.platform)
-              : undefined
-          }
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            connections.reload();
-          }}
-        />
-      ) : null}
-      {runsOf ? (
-        <RunsDialog connection={runsOf} onClose={() => setRunsOf(null)} />
-      ) : null}
-      {deleting ? (
-        <DeleteDialog
-          connection={deleting}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null);
-            connections.reload();
-          }}
-        />
-      ) : null}
+      {/* A connection's page and a platform's connect page cover this one; they reload it when they change it. */}
+      <Outlet
+        context={{ reload: connections.reload } satisfies ConnectionsOutlet}
+      />
     </div>
   );
 }
@@ -278,51 +351,173 @@ function StateBadge({
   readonly connection: ConnectionView;
   readonly t: T;
 }): ReactElement {
-  if (!connection.enabled)
-    return <Badge variant='outline'>{t('state.disabled')}</Badge>;
-  if (connection.state === 'ok')
-    return <Badge variant='secondary'>{t('state.ok')}</Badge>;
-  if (connection.state === 'error')
-    return <Badge variant='destructive'>{t('state.error')}</Badge>;
-  return <Badge variant='outline'>{t('state.off')}</Badge>;
+  const state = displayStateOf(connection);
+  if (state === 'ok') return <StatusTag tone='ok'>{t('state.ok')}</StatusTag>;
+  if (state === 'error')
+    return <StatusTag tone='error'>{t('state.error')}</StatusTag>;
+  return (
+    <StatusTag tone='idle'>
+      {state === 'disabled' ? t('state.disabled') : t('state.unchecked')}
+    </StatusTag>
+  );
 }
 
-function ConnectionRow({
-  layout,
-  connection,
-  platformTitle,
-  editable,
-  onChanged,
-  onEdit,
-  onRuns,
-  onDelete,
+/**
+ * Where a connection stands, as a word on a tinted tag. Connected uses the theme's status colours (`--status-success` in the
+ * application template), falling back to the muted ones where an application defines none; an error is destructive;
+ * not checked, disabled and not connected stay quiet.
+ */
+const STATUS_TONES = {
+  ok: 'bg-[var(--status-success-background,var(--color-muted))] text-[var(--status-success,var(--color-foreground))]',
+  error: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+  idle: 'bg-muted text-muted-foreground',
+  none: 'border border-dashed border-border text-muted-foreground',
+} as const;
+
+function StatusTag({
+  tone,
+  children,
 }: {
-  readonly layout: 'row' | 'card';
+  readonly tone: keyof typeof STATUS_TONES;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap',
+        STATUS_TONES[tone],
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** The badge, and below it how long a failing connection is paused and how often it failed in a row. */
+const PURPOSES = new Set(['messaging', 'issues', 'pullRequests', 'code']);
+
+function purposeLabel(t: T, purpose: string): string {
+  return PURPOSES.has(purpose) ? t(`purposes.${purpose}`) : purpose;
+}
+
+/**
+ * What a connection's tags show: what it is switched on for, where its platform declares capabilities, and otherwise
+ * what its platform is for.
+ */
+function tagsOf(
+  connection: ConnectionView,
+  form: ConnectionFormDefinition | undefined,
+  declared: readonly ConnectionCapabilityView[] | undefined,
+): readonly string[] | undefined {
+  return declared && declared.length > 0
+    ? connection.capabilities
+    : form?.purposes;
+}
+
+/** The switched-on capabilities whose last test found a permission missing. */
+function missingOf(connection: ConnectionView): ReadonlySet<string> {
+  return new Set(
+    connection.capabilities.filter(
+      (id) => connection.capabilityChecks?.[id]?.state === 'missing',
+    ),
+  );
+}
+
+/** What a platform's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
+function PurposeTags({
+  purposes,
+  missing,
+}: {
+  readonly purposes: readonly string[] | undefined;
+  readonly missing?: ReadonlySet<string>;
+}): ReactElement | null {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  if (!purposes || purposes.length === 0) return null;
+  return (
+    <div className='flex shrink-0 flex-wrap justify-end gap-1'>
+      {purposes.map((purpose) =>
+        missing?.has(purpose) ? (
+          <span
+            key={purpose}
+            title={t('capabilities.missingTag')}
+            className='inline-flex h-6 items-center gap-1 rounded-md bg-destructive/10 px-2 text-xs whitespace-nowrap text-destructive dark:bg-destructive/20'
+          >
+            <TriangleAlertIcon aria-hidden className='size-3' />
+            {purposeLabel(t, purpose)}
+            <span className='sr-only'>{t('capabilities.missingTag')}</span>
+          </span>
+        ) : (
+          <span
+            key={purpose}
+            className='inline-flex h-6 items-center rounded-md bg-muted px-2 text-xs whitespace-nowrap text-muted-foreground'
+          >
+            {purposeLabel(t, purpose)}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+function StateCell({
+  connection,
+}: {
   readonly connection: ConnectionView;
-  readonly platformTitle: string;
-  readonly editable: boolean;
-  readonly onChanged: () => void;
-  readonly onEdit: () => void;
-  readonly onRuns: () => void;
-  readonly onDelete: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  // The server clears it on the next success; a pause that has just run out still shows until the list reloads.
+  const paused = connection.state === 'error' ? connection.pausedUntil : null;
+  return (
+    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+      <StateBadge connection={connection} t={t} />
+      {paused ? (
+        <span className='text-xs text-muted-foreground'>
+          {t('state.pausedUntil', { time: formatTime(paused, i18n.language) })}
+        </span>
+      ) : null}
+      {connection.failures > 0 ? (
+        <span className='text-xs text-muted-foreground'>
+          {t('state.failures', { count: connection.failures })}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Tests a connection against its platform and says how it went. */
+function useConnectionTest(
+  connection: ConnectionView,
+  onChanged: () => void,
+): { readonly testing: boolean; readonly test: () => Promise<void> } {
+  const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
   const [testing, setTesting] = useState(false);
-  // The server clears it on the next success; a pause that has just run out still shows until the list reloads.
-  const paused = connection.state === 'error' ? connection.pausedUntil : null;
-
   async function test(): Promise<void> {
     setTesting(true);
     try {
       const { data } = await api.request<{
-        data: { state: string; error: string | null };
+        data: {
+          state: string;
+          error: string | null;
+          connection?: ConnectionView;
+        };
       }>({
         path: `connections/${encodeURIComponent(connection.id)}/test`,
         method: 'POST',
       });
-      if (data.state === 'succeeded')
+      const missing = data.connection
+        ? missingOf(data.connection)
+        : new Set<string>();
+      if (data.state === 'succeeded' && missing.size > 0)
+        toaster.show({
+          type: 'warning',
+          title: t('test.capabilitiesMissing'),
+          description: [...missing]
+            .map((id) => purposeLabel(t, id))
+            .join(t('capabilities.separator')),
+        });
+      else if (data.state === 'succeeded')
         toaster.show({ type: 'success', title: t('test.succeeded') });
       else
         toaster.show({
@@ -338,170 +533,804 @@ function ConnectionRow({
       onChanged();
     }
   }
+  return { testing, test };
+}
 
-  const platformCell = (
-    <>
-      {platformTitle}
-      {connection.platformRegistered ? null : (
-        <span className='ml-2 text-xs text-muted-foreground'>
-          {t('page.platformMissing')}
-        </span>
-      )}
-    </>
-  );
-  const stateCell = (
-    <div className='flex flex-col items-start gap-1'>
-      <StateBadge connection={connection} t={t} />
-      {paused ? (
-        <span className='text-xs text-muted-foreground'>
-          {t('state.pausedUntil', { time: formatTime(paused, i18n.language) })}
-        </span>
-      ) : null}
-    </div>
-  );
-  const actions = (
-    <div className='flex justify-end gap-1'>
-      {editable ? (
-        <Button
-          variant='outline'
-          size='sm'
-          disabled={testing || !connection.platformRegistered}
-          onClick={() => void test()}
-        >
-          {testing ? (
-            <Loader2Icon data-icon='inline-start' className='animate-spin' />
-          ) : null}
-          {t('actions.test')}
-        </Button>
-      ) : null}
-      <Button variant='ghost' size='sm' onClick={onRuns}>
-        {t('actions.runs')}
-      </Button>
-      {editable ? (
-        <>
-          <Button variant='ghost' size='sm' onClick={onEdit}>
-            {t('actions.edit')}
-          </Button>
-          <Button
-            variant='ghost'
-            size='sm'
-            className='text-destructive hover:text-destructive'
-            onClick={onDelete}
-          >
-            {t('actions.delete')}
-          </Button>
-        </>
-      ) : null}
-    </div>
-  );
-
-  if (layout === 'card')
-    return (
-      <li className='flex flex-col gap-3 rounded-lg border p-4'>
-        <div className='flex items-start justify-between gap-3'>
-          <div className='flex min-w-0 flex-col gap-0.5'>
-            <span className='font-medium break-words'>{connection.name}</span>
-            <span className='text-sm text-muted-foreground'>
-              {platformCell}
-            </span>
-          </div>
-          {stateCell}
-        </div>
-        <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
-          <dt className='text-muted-foreground'>{t('columns.lastError')}</dt>
-          <dd className='min-w-0 break-words'>{connection.lastError ?? '—'}</dd>
-          <dt className='text-muted-foreground'>{t('columns.checkedAt')}</dt>
-          <dd>{formatTime(connection.checkedAt, i18n.language)}</dd>
-        </dl>
-        <div className='flex flex-wrap gap-1 [&>div]:flex-wrap [&>div]:justify-start'>
-          {actions}
-        </div>
-      </li>
-    );
-
+function TestButton({
+  connection,
+  unsaved = false,
+  onChanged,
+}: {
+  readonly connection: ConnectionView;
+  /** The form has changes not saved yet: a test checks what is saved, so it waits for them. */
+  readonly unsaved?: boolean;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const { testing, test } = useConnectionTest(connection, onChanged);
   return (
-    <TableRow>
-      <TableCell className='font-medium'>{connection.name}</TableCell>
-      <TableCell>{platformCell}</TableCell>
-      <TableCell>{stateCell}</TableCell>
-      <TableCell className='max-w-80 truncate text-sm text-muted-foreground'>
-        <span title={connection.lastError ?? undefined}>
-          {connection.lastError ?? '—'}
-        </span>
-      </TableCell>
-      <TableCell className='text-sm whitespace-nowrap text-muted-foreground'>
-        {formatTime(connection.checkedAt, i18n.language)}
-      </TableCell>
-      <TableCell>{actions}</TableCell>
-    </TableRow>
+    <Button
+      type='button'
+      variant='ghost'
+      className='hover:bg-transparent hover:text-foreground/70'
+      disabled={testing || unsaved || !connection.platformRegistered}
+      onClick={() => void test()}
+    >
+      {testing ? (
+        <Loader2Icon data-icon='inline-start' className='animate-spin' />
+      ) : (
+        <RefreshCwIcon data-icon='inline-start' />
+      )}
+      {t('actions.testConnection')}
+    </Button>
   );
 }
 
-function ConnectionDialog({
+function ConnectionCard({
+  connection,
+  form,
+  declared,
+  platformTitle,
+  editable,
+  to,
+}: {
+  readonly connection: ConnectionView;
+  readonly form: ConnectionFormDefinition | undefined;
+  /** What its platform's server side declares it can be switched on for. */
+  readonly declared: readonly ConnectionCapabilityView[] | undefined;
+  readonly platformTitle: string;
+  readonly editable: boolean;
+  /** The connection's page, relative to this one. */
+  readonly to: string;
+}): ReactElement {
+  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  // Every card has the same lines, even where one repeats another, so cards line up and read alike.
+  const account = accountOf(connection);
+
+  return (
+    <li className='flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground'>
+      <div className='flex items-start gap-3'>
+        <PlatformMark definition={form} title={platformTitle} />
+        <span className='flex min-h-9 min-w-0 flex-1 items-center'>
+          <span className='max-w-full truncate font-medium'>
+            {platformTitle}
+            {connection.platformRegistered ? null : (
+              <span className='ml-2 text-xs font-normal text-muted-foreground'>
+                {t('page.platformMissing')}
+              </span>
+            )}
+          </span>
+        </span>
+        <PurposeTags
+          purposes={tagsOf(connection, form, declared)}
+          missing={missingOf(connection)}
+        />
+      </div>
+      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
+        <dt className='flex h-6 items-center text-muted-foreground'>
+          {t('columns.state')}
+        </dt>
+        <dd>
+          <StateCell connection={connection} />
+        </dd>
+        <dt className='text-muted-foreground'>{accountLabel(form, t)}</dt>
+        <dd className='min-w-0 truncate' title={account ?? undefined}>
+          {account ?? '—'}
+        </dd>
+        <dt className='text-muted-foreground'>{t('columns.checkedAt')}</dt>
+        <dd>{formatTime(connection.checkedAt, i18n.language)}</dd>
+        {connection.lastError ? (
+          <>
+            <dt className='text-muted-foreground'>{t('columns.lastError')}</dt>
+            <dd
+              className='line-clamp-2 min-w-0 break-words text-destructive'
+              title={connection.lastError}
+            >
+              {connection.lastError}
+            </dd>
+          </>
+        ) : null}
+      </dl>
+      {/* The one way in, laid out as an unconnected platform's Connect: the connection's page is where it is tested,
+          edited and disconnected. */}
+      <Button
+        variant='outline'
+        className='mt-auto w-full'
+        // Every card has one: the platform tells them apart to a screen reader.
+        aria-label={`${editable ? t('actions.manage') : t('actions.view')} ${platformTitle}`}
+        nativeButton={false}
+        render={<Link to={to} />}
+      >
+        {editable ? t('actions.manage') : t('actions.view')}
+      </Button>
+    </li>
+  );
+}
+
+/** A platform whose plugin is enabled but which has no connection yet: the same card, with a button to connect it. */
+function PlatformCard({
+  form,
+  platformTitle,
+  editable,
+  to,
+}: {
+  readonly form: ConnectionFormDefinition;
+  readonly platformTitle: string;
+  readonly editable: boolean;
+  /** The platform's connect page, relative to this one. */
+  readonly to: string;
+}): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  return (
+    <li className='flex min-w-0 flex-col gap-3 rounded-lg border border-dashed bg-card p-4 text-card-foreground'>
+      <div className='flex items-start gap-3'>
+        <PlatformMark definition={form} title={platformTitle} />
+        <span className='flex min-h-9 min-w-0 flex-1 items-center truncate font-medium'>
+          {platformTitle}
+        </span>
+        <PurposeTags purposes={form.purposes} />
+      </div>
+      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
+        <dt className='flex h-6 items-center text-muted-foreground'>
+          {t('columns.state')}
+        </dt>
+        <dd>
+          <StatusTag tone='none'>{t('state.notConnected')}</StatusTag>
+        </dd>
+      </dl>
+      <p className='text-sm text-muted-foreground'>{t('page.connectHint')}</p>
+      {editable ? (
+        <Button
+          variant='outline'
+          className='mt-auto w-full'
+          aria-label={`${t('actions.connect')} ${platformTitle}`}
+          nativeButton={false}
+          render={<Link to={to} />}
+        >
+          {t('actions.connect')}
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+/** What the connections page hands the pages that cover it. */
+interface ConnectionsOutlet {
+  /** Reads the connections again, after a page changed one. */
+  readonly reload: () => void;
+}
+
+// A connection's page and a platform's connect page: in the middle, as wide as the application's pages (`max-w-page`,
+// 1440px in the template's theme), with the list's padding.
+const PAGE = 'mx-auto flex w-full max-w-page flex-col gap-6 p-4 md:p-6';
+
+/** Route `/settings/platform-connections/connect/:platform`: connecting a platform through its form. */
+export function ConnectionConnectPage(): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const { platform = '' } = useParams();
+  const forms = useService(connectionFormsToken);
+  const navigate = useNavigate();
+  const outlet = useOutletContext<ConnectionsOutlet | undefined>();
+  const [enabled, setEnabled] = useState(true);
+  const api = useApiClient();
+  const loadPlatforms = useCallback(
+    () =>
+      api.request<{ data: ConnectionPlatformView[] }>({
+        path: 'connections/platforms',
+      }),
+    [api],
+  );
+  const platforms = useLoad(loadPlatforms);
+  const form = forms.get(platform);
+  const platformTitle = form ? t(form.title.key, { ns: form.title.ns }) : null;
+  usePlatformCrumb(
+    useResolvedPath('../..', { relative: 'path' }).pathname,
+    platformTitle,
+  );
+  if (!form)
+    return (
+      <div className={PAGE}>
+        <PageMessage>{t('detail.unknownPlatform')}</PageMessage>
+      </div>
+    );
+  return (
+    <div className={PAGE}>
+      <PlatformHeader form={form} platformTitle={platformTitle ?? platform} />
+      {/* A new connection starts with what the platform switches on by default, so the form waits for the platform. */}
+      {!platforms.data ? (
+        platforms.error ? (
+          <PageMessage>
+            <span>{t('page.loadFailed')}</span>
+            <Button variant='outline' size='sm' onClick={platforms.reload}>
+              {t('actions.retry')}
+            </Button>
+          </PageMessage>
+        ) : (
+          <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+            <Loader2Icon className='size-4 animate-spin' />
+            {t('page.loading')}
+          </div>
+        )
+      ) : (
+        <ConnectionEditor
+          mode='create'
+          enabled={enabled}
+          connection={null}
+          form={form}
+          declared={
+            platforms.data.data.find((item) => item.id === platform)
+              ?.capabilities ?? []
+          }
+          frame={(content, actions) => (
+            <DetailCard
+              title={t('detail.connection')}
+              end={
+                <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
+              }
+              footer={actions}
+            >
+              {content}
+            </DetailCard>
+          )}
+          onCancel={() => void navigate('../..', { relative: 'path' })}
+          // Once connected, the connection's own page shows how it stands and its runs.
+          onSaved={(id) => {
+            outlet?.reload();
+            void navigate(`../../${encodeURIComponent(id)}`, {
+              relative: 'path',
+              replace: true,
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Route `/settings/platform-connections/:connectionId`: one connection, how it stands, its form and its runs. */
+export function ConnectionDetailPage(): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const { connectionId = '' } = useParams();
+  const api = useApiClient();
+  const forms = useService(connectionFormsToken);
+  const navigate = useNavigate();
+  const outlet = useOutletContext<ConnectionsOutlet | undefined>();
+  const manage = useCan({
+    resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+    action: 'manage',
+  });
+  const loadConnection = useCallback(
+    () =>
+      api.request<{ data: ConnectionView }>({
+        path: `connections/${encodeURIComponent(connectionId)}`,
+      }),
+    [api, connectionId],
+  );
+  const loadPlatforms = useCallback(
+    () =>
+      api.request<{ data: ConnectionPlatformView[] }>({
+        path: 'connections/platforms',
+      }),
+    [api],
+  );
+  const detail = useLoad(loadConnection);
+  const reloadDetail = detail.reload;
+  const platforms = useLoad(loadPlatforms);
+  const [deleting, setDeleting] = useState(false);
+  const [runsVersion, setRunsVersion] = useState(0);
+  // A test or a save changes the connection and records a run, so both are read again, and the list beneath.
+  const refresh = useCallback(() => {
+    reloadDetail();
+    outlet?.reload();
+    setRunsVersion((value) => value + 1);
+  }, [reloadDetail, outlet]);
+
+  const connection = detail.data?.data;
+  const form = connection ? forms.get(connection.platform) : undefined;
+  const platformView = connection
+    ? platforms.data?.data.find(
+        (platform) => platform.id === connection.platform,
+      )
+    : undefined;
+  const declared = platformView?.capabilities;
+  const platformTitle = connection
+    ? form
+      ? t(form.title.key, { ns: form.title.ns })
+      : connection.platform
+    : null;
+  usePlatformCrumb(
+    useResolvedPath('..', { relative: 'path' }).pathname,
+    platformTitle,
+  );
+  if (!connection)
+    return (
+      <div className={PAGE}>
+        {detail.error ? (
+          statusOf(detail.error) === 404 ? (
+            <PageMessage>{t('detail.notFound')}</PageMessage>
+          ) : (
+            <PageMessage>
+              <span>{t('page.loadFailed')}</span>
+              <Button variant='outline' size='sm' onClick={detail.reload}>
+                {t('actions.retry')}
+              </Button>
+            </PageMessage>
+          )
+        ) : (
+          <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+            <Loader2Icon className='size-4 animate-spin' />
+            {t('page.loading')}
+          </div>
+        )}
+      </div>
+    );
+  return (
+    <div className={PAGE}>
+      <PlatformHeader
+        form={form}
+        platformTitle={platformTitle ?? connection.platform}
+        purposes={tagsOf(connection, form, declared)}
+        missing={missingOf(connection)}
+      />
+      <ConnectionBody
+        moreActions={(unsaved) => (
+          <>
+            <TestButton
+              connection={connection}
+              unsaved={unsaved}
+              onChanged={refresh}
+            />
+            <Button
+              type='button'
+              variant='ghost'
+              className='text-destructive hover:bg-transparent hover:text-destructive/70'
+              onClick={() => setDeleting(true)}
+            >
+              <UnplugIcon data-icon='inline-start' />
+              {t('actions.delete')}
+            </Button>
+          </>
+        )}
+        connection={connection}
+        form={form}
+        declared={declared ?? []}
+        takesWebhooks={Boolean(platformView?.webhook)}
+        editable={manage.can}
+        runsVersion={runsVersion}
+        onChanged={refresh}
+      />
+      {deleting ? (
+        <DeleteDialog
+          connection={connection}
+          platformTitle={platformTitle ?? connection.platform}
+          onClose={() => setDeleting(false)}
+          // The connection is gone, so its page is too.
+          onDeleted={() => {
+            outlet?.reload();
+            void navigate('..', { relative: 'path', replace: true });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The header's trail on a connection's page and a platform's connect page: the connections list, then the platform by
+ * name in place of the route's generic title. Until the platform is known the route's own trail shows.
+ */
+function usePlatformCrumb(
+  listPath: string,
+  platformTitle: string | null,
+): void {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const listLabel = t('navigation.connections');
+  const levels = useMemo(
+    () =>
+      platformTitle
+        ? [{ label: listLabel, to: listPath }, { label: platformTitle }]
+        : null,
+    [listLabel, listPath, platformTitle],
+  );
+  usePageBreadcrumb(levels);
+}
+
+/** A connection's two cards: the connection (its state, its form and, where the platform takes them, its webhook), then its runs. */
+function ConnectionBody({
+  connection,
+  form,
+  declared,
+  takesWebhooks,
+  editable,
+  runsVersion,
+  moreActions,
+  onChanged,
+}: {
+  readonly connection: ConnectionView;
+  readonly form: ConnectionFormDefinition | undefined;
+  /** What the platform declares a connection can be switched on for. */
+  readonly declared: readonly ConnectionCapabilityView[];
+  readonly takesWebhooks: boolean;
+  readonly editable: boolean;
+  /** Shown after an editor's Save connection: Test connection and Disconnect, told whether the form has unsaved changes. */
+  readonly moreActions: (unsaved: boolean) => ReactNode;
+  /** Changes whenever the runs are to be read again. */
+  readonly runsVersion: number;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  // What other plugins show for a platform of this purpose, such as its chats, between the form and the runs.
+  const tabs = useService(connectionTabsToken).for(form);
+  const [enabled, setEnabled] = useState(connection.enabled);
+  const paused = connection.state === 'error' ? connection.pausedUntil : null;
+  const account = accountOf(connection);
+  // Where the connection stands in one line; failures, a pause and the last error show only when there are any. When it
+  // was last checked is the newest run, on the Runs tab.
+  const status = (
+    <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
+      <StateBadge connection={connection} t={t} />
+      {account ? (
+        <span
+          className='min-w-0 truncate text-muted-foreground'
+          title={account}
+        >
+          {t('detail.signedInAs', {
+            label: accountLabel(form, t),
+            account,
+          })}
+        </span>
+      ) : null}
+      {connection.failures > 0 ? (
+        <span className='text-muted-foreground'>
+          {t('detail.failures')} {connection.failures}
+        </span>
+      ) : null}
+      {paused ? (
+        <span className='text-muted-foreground'>
+          {t('detail.pausedUntil')} {formatTime(paused, i18n.language)}
+        </span>
+      ) : null}
+    </div>
+  );
+  const lastError = connection.lastError ? (
+    <p
+      role='alert'
+      className='rounded-md bg-destructive/10 px-3 py-2 text-sm break-words text-destructive'
+    >
+      {connection.lastError}
+    </p>
+  ) : null;
+  const webhook = takesWebhooks ? (
+    <ConnectionWebhookSection connection={connection} />
+  ) : null;
+  // A form that places the webhook itself, beside its secrets, gets no second one below it.
+  const editorWebhook = form?.webhookInForm ? null : webhook;
+  // A platform with nothing scheduled says so, and its page has no Runs tab.
+  const showsRuns = form?.runs !== false;
+  // The form and the run history are read for different reasons, so each has a tab; the form's panel stays mounted, so
+  // switching to the runs keeps what was typed.
+  return (
+    <Tabs defaultValue='connection' className='gap-4'>
+      <TabsList variant='line'>
+        <TabsTrigger value='connection'>{t('detail.connection')}</TabsTrigger>
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id}>
+            {t(tab.title.key, { ns: tab.title.ns })}
+          </TabsTrigger>
+        ))}
+        {showsRuns ? (
+          <TabsTrigger value='runs'>{t('detail.runs')}</TabsTrigger>
+        ) : null}
+      </TabsList>
+      <TabsContent value='connection' keepMounted>
+        {editable ? (
+          <ConnectionEditor
+            mode='edit'
+            enabled={enabled}
+            connection={connection}
+            form={form}
+            declared={declared}
+            frame={(content, actions) => (
+              <DetailCard
+                aside={status}
+                end={
+                  <EnabledSwitch
+                    checked={enabled}
+                    onCheckedChange={setEnabled}
+                  />
+                }
+                footer={actions}
+              >
+                {lastError}
+                {content}
+                {editorWebhook}
+              </DetailCard>
+            )}
+            moreActions={moreActions}
+            onSaved={onChanged}
+          />
+        ) : (
+          <DetailCard aside={status}>
+            {lastError}
+            <CapabilityList
+              connection={connection}
+              form={form}
+              declared={declared}
+            />
+            {webhook}
+          </DetailCard>
+        )}
+      </TabsContent>
+      {tabs.map((tab) => (
+        <TabsContent key={tab.id} value={tab.id}>
+          <tab.Component connection={connection} editable={editable} />
+        </TabsContent>
+      ))}
+      {showsRuns ? (
+        <TabsContent value='runs'>
+          <DetailCard description={t('runs.description')}>
+            {takesWebhooks ? (
+              <WebhookReceipts key={runsVersion} connection={connection} />
+            ) : null}
+            <RunsList key={runsVersion} connection={connection} />
+          </DetailCard>
+        </TabsContent>
+      ) : null}
+    </Tabs>
+  );
+}
+
+/** A message in place of a page's content, such as a connection that is gone. */
+function PageMessage({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div
+      role='alert'
+      className='flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm'
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A card on a connection's page: a header line (its title, where the connection stands, the enabled switch) over its
+ * content, and a footer for its actions, each set apart by a rule.
+ */
+function DetailCard({
+  title,
+  description,
+  aside,
+  end,
+  footer,
+  children,
+}: {
+  /** Left out where a tab already names the card. */
+  readonly title?: string;
+  readonly description?: string;
+  /** Shown on the title's line, such as where the connection stands. */
+  readonly aside?: ReactNode;
+  /** Shown at the end of the title's line, such as the enabled switch. */
+  readonly end?: ReactNode;
+  /** The card's actions, on a muted strip at its foot. */
+  readonly footer?: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  const header = title || aside || end;
+  return (
+    <section className='flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground'>
+      {header ? (
+        <div className='flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3'>
+          {title ? <h2 className='text-sm font-medium'>{title}</h2> : null}
+          {aside}
+          {end ? <div className='ms-auto'>{end}</div> : null}
+        </div>
+      ) : null}
+      <div className='flex flex-col gap-4 p-4'>
+        {description ? (
+          <p className='text-xs text-muted-foreground'>{description}</p>
+        ) : null}
+        {children}
+      </div>
+      {footer ? (
+        <div className='border-t bg-muted/40 px-4 py-3'>{footer}</div>
+      ) : null}
+    </section>
+  );
+}
+
+/** A connection page's header: the platform's mark beside its name and purposes, what the platform is on the line below, from the page's edge. */
+function PlatformHeader({
+  form,
+  platformTitle,
+  purposes = form?.purposes,
+  missing,
+}: {
+  readonly form: ConnectionFormDefinition | undefined;
+  readonly platformTitle: string;
+  /** The tags after the name: a connection's switched-on capabilities, or what the platform is for. */
+  readonly purposes?: readonly string[] | undefined;
+  readonly missing?: ReadonlySet<string>;
+}): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const description = form?.description
+    ? t(form.description.key, { ns: form.description.ns })
+    : null;
+  return (
+    <header className='flex flex-col gap-2'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+        <PlatformMark definition={form} title={platformTitle} />
+        <div className='flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-2'>
+          <h1 className='min-w-0 truncate text-xl font-semibold'>
+            {platformTitle}
+          </h1>
+          <PurposeTags purposes={purposes} missing={missing} />
+        </div>
+      </div>
+      {/* What the platform is, from the page's edge rather than under the name. */}
+      {description ? (
+        <p className='text-sm text-muted-foreground'>{description}</p>
+      ) : null}
+    </header>
+  );
+}
+
+/** Whether the connection is enabled, on its card's title line; it is saved with the form. */
+function EnabledSwitch({
+  checked,
+  onCheckedChange,
+}: {
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+}): ReactElement {
+  const id = useId();
+  const { t } = useTranslation(CONNECTIONS_NS);
+  return (
+    <div className='flex shrink-0 items-center gap-2'>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <Label htmlFor={id} className='text-sm font-normal'>
+        {t('form.enabled')}
+      </Label>
+    </div>
+  );
+}
+
+/** A connection's form, for a new one or an existing one, with its Save button for the page to frame. */
+function ConnectionEditor({
   mode,
   connection,
-  creatable,
-  form: editForm,
-  onClose,
+  form,
+  declared,
+  enabled,
+  frame,
+  moreActions,
+  onCancel,
   onSaved,
 }: {
   readonly mode: 'create' | 'edit';
   readonly connection: ConnectionView | null;
-  readonly creatable: readonly ConnectionFormDefinition[];
   readonly form: ConnectionFormDefinition | undefined;
-  readonly onClose: () => void;
-  readonly onSaved: () => void;
+  /** What the platform declares a connection can be switched on for; empty when it declares nothing. */
+  readonly declared: readonly ConnectionCapabilityView[];
+  /** Whether the connection is enabled; the page shows the switch on its card's title line. */
+  readonly enabled: boolean;
+  /** Puts the form and its buttons in a card, with the connection's state above them. */
+  readonly frame: (form: ReactElement, actions: ReactElement) => ReactNode;
+  /** Shown after Save connection, such as Test connection and Disconnect, told whether the form has unsaved changes. */
+  readonly moreActions?: (unsaved: boolean) => ReactNode;
+  /** Cancel, where the page offers one. */
+  readonly onCancel?: () => void;
+  readonly onSaved: (id: string) => void;
 }): ReactElement {
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
-  const [platform, setPlatform] = useState<string | null>(
-    connection?.platform ??
-      (creatable.length === 1 ? (creatable[0]?.id ?? null) : null),
-  );
-  const form =
-    mode === 'edit'
-      ? editForm
-      : creatable.find((candidate) => candidate.id === platform);
-  const [name, setName] = useState(connection?.name ?? '');
-  const [enabled, setEnabled] = useState(connection?.enabled ?? true);
+  const platform = connection?.platform ?? form?.id;
   const [settings, setSettings] = useState<Readonly<Record<string, unknown>>>(
     connection?.settings ?? form?.defaultSettings ?? {},
   );
   const [secrets, setSecrets] = useState<ConnectionSecretsDraft>({});
+  const [capabilities, setCapabilities] = useState<readonly string[]>(
+    () =>
+      connection?.capabilities ??
+      declared
+        .filter((capability) => capability.default)
+        .map((capability) => capability.id),
+  );
+  // What was last saved, so a change is told apart from what the server already holds; it is what was sent rather than
+  // what the server answers, which may put the same settings in another order or add their defaults.
+  const [saved, setSaved] = useState(() => ({
+    settings: connection?.settings ?? {},
+    enabled: connection?.enabled ?? enabled,
+    capabilities: connection?.capabilities ?? [],
+  }));
+  const unsaved =
+    mode === 'edit' &&
+    (Object.keys(secrets).length > 0 ||
+      enabled !== saved.enabled ||
+      !sameList(capabilities, saved.capabilities) ||
+      !sameSettings(settings, saved.settings));
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
-  const titleOf = (definition: ConnectionFormDefinition) =>
-    t(definition.title.key, { ns: definition.title.ns });
 
   async function save(): Promise<void> {
-    const next: Record<string, string> = {};
-    if (!name.trim()) next.name = t('form.nameRequired');
-    if (mode === 'create' && !form) next.platform = t('form.platformRequired');
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    setErrors({});
     setBusy(true);
+    // Tells a host's leave guard that a save runs, so the navigation it ends with, such as from a new connection to its
+    // page, does not ask to discard what was typed. The end waits one task, for that navigation.
+    const formElement = formRef.current;
+    announceSubmit(formElement, 'start');
     try {
       const body = {
-        name: name.trim(),
         enabled,
+        ...(declared.length > 0 ? { capabilities } : {}),
         ...(form ? { settings } : {}),
         ...(Object.keys(secrets).length > 0 ? { secrets } : {}),
       };
-      if (mode === 'create')
-        await api.request({
-          path: 'connections',
-          method: 'POST',
-          json: { platform, ...body },
-        });
-      else
-        await api.request({
-          path: `connections/${encodeURIComponent(connection!.id)}`,
-          method: 'PATCH',
-          json: body,
-        });
-      toaster.show({ type: 'success', title: t('form.saved') });
-      onSaved();
+      const saved =
+        mode === 'create'
+          ? await api.request<{ data: { id: string } }>({
+              path: 'connections',
+              method: 'POST',
+              json: { platform, ...body },
+            })
+          : await api.request<{ data: { id: string } }>({
+              path: `connections/${encodeURIComponent(connection!.id)}`,
+              method: 'PATCH',
+              json: body,
+            });
+      // An enabled connection is checked as soon as it is saved, so it shows connected or its error, not "not checked".
+      if (enabled) {
+        const outcome = await api
+          .request<{
+            data: {
+              state: string;
+              error: string | null;
+              connection?: ConnectionView;
+            };
+          }>({
+            path: `connections/${encodeURIComponent(saved.data.id)}/test`,
+            method: 'POST',
+          })
+          .then(({ data }) => data)
+          .catch(() => ({
+            state: 'failed',
+            error: null,
+            connection: undefined,
+          }));
+        const missing = outcome.connection
+          ? missingOf(outcome.connection)
+          : new Set<string>();
+        if (outcome.state === 'succeeded' && missing.size > 0)
+          toaster.show({
+            type: 'warning',
+            title: t('form.savedCapabilitiesMissing'),
+            description: [...missing]
+              .map((id) => purposeLabel(t, id))
+              .join(t('capabilities.separator')),
+          });
+        else if (outcome.state === 'succeeded')
+          toaster.show({ type: 'success', title: t('form.savedConnected') });
+        else
+          toaster.show({
+            type: 'error',
+            title: t('form.savedTestFailed'),
+            ...(outcome.error ? { description: outcome.error } : {}),
+          });
+      } else toaster.show({ type: 'success', title: t('form.saved') });
+      // An edited connection's page stays open, so typed secrets are cleared once they are stored.
+      setSecrets({});
+      setSaved({ settings, enabled, capabilities });
+      // Tells a host's leave guard that what is typed here is saved now, before any navigation the save makes.
+      formRef.current?.dispatchEvent(
+        new CustomEvent(FORM_SAVED_EVENT, { bubbles: true }),
+      );
+      onSaved(saved.data.id);
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       setErrors(
@@ -519,142 +1348,279 @@ function ConnectionDialog({
             },
       );
     } finally {
+      setTimeout(() => announceSubmit(formElement, 'end'), 0);
       setBusy(false);
     }
   }
 
   const PlatformForm = form?.Form;
+  const formElement = (
+    <form
+      ref={formRef}
+      id={formId}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        // A required field left empty says so itself (its `invalid` event); the first one takes the focus.
+        const element = event.currentTarget;
+        if (!element.checkValidity()) {
+          element.querySelector<HTMLElement>(':invalid')?.focus();
+          return;
+        }
+        void save();
+      }}
+    >
+      <CapabilitySwitches
+        declared={declared}
+        form={form}
+        value={capabilities}
+        onChange={setCapabilities}
+        connection={connection}
+        saved={saved.capabilities}
+        disabled={busy}
+      />
+      {/* A platform's form is its own field group: on a page as wide as this one its fields go two to a row, its
+          setup steps across both. */}
+      <FieldGroup className='md:*:data-[slot=field-group]:grid md:*:data-[slot=field-group]:grid-cols-2 md:*:data-[slot=field-group]:gap-x-6 [&>[data-slot=field-group]>details]:col-span-full'>
+        {PlatformForm ? (
+          <PlatformForm
+            mode={mode}
+            connection={connection}
+            settings={settings}
+            onSettingsChange={setSettings}
+            secrets={secrets}
+            onSecretsChange={setSecrets}
+            secretsSet={connection?.secretsSet ?? []}
+            capabilities={capabilities}
+            errors={errors}
+            disabled={busy}
+          />
+        ) : mode === 'edit' ? (
+          <p className='text-sm text-muted-foreground'>{t('form.noForm')}</p>
+        ) : null}
+        {errors.root ? (
+          <FieldError errors={[{ message: errors.root }]} />
+        ) : null}
+      </FieldGroup>
+    </form>
+  );
+  // At the card's foot, from its start: Save connection, then what the page adds (Test connection, Disconnect), then
+  // Cancel where there is one.
+  const actions = (
+    <div className='flex flex-wrap items-center gap-2'>
+      <Button type='submit' form={formId} disabled={busy}>
+        {busy ? (
+          <Loader2Icon data-icon='inline-start' className='animate-spin' />
+        ) : null}
+        {t('actions.saveConnection')}
+      </Button>
+      {moreActions?.(unsaved)}
+      {unsaved && moreActions ? (
+        <span className='text-sm text-muted-foreground'>
+          {t('form.saveBeforeTest')}
+        </span>
+      ) : null}
+      {onCancel ? (
+        <Button variant='outline' onClick={onCancel} disabled={busy}>
+          {t('actions.cancel')}
+        </Button>
+      ) : null}
+    </div>
+  );
+  return <>{frame(formElement, actions)}</>;
+}
+
+function sameList(left: readonly string[], right: readonly string[]): boolean {
+  return [...left].sort().join() === [...right].sort().join();
+}
+
+/** What the last test found of one switched-on capability, in a short line under it. */
+function CapabilityCheck({
+  check,
+}: {
+  readonly check: ConnectionCapabilityCheckView | undefined;
+}): ReactElement | null {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  // Not tested since it was switched on: nothing to say yet.
+  if (!check) return null;
+  if (check.state === 'ok')
+    return (
+      <span className='inline-flex items-center gap-1 text-xs text-[var(--status-success,var(--color-foreground))]'>
+        <CircleCheckIcon aria-hidden className='size-3.5' />
+        {t('capabilities.ok')}
+      </span>
+    );
+  if (check.state === 'missing')
+    return (
+      <span className='inline-flex items-start gap-1 text-xs text-destructive'>
+        <TriangleAlertIcon aria-hidden className='mt-px size-3.5 shrink-0' />
+        {check.missing && check.missing.length > 0
+          ? t('capabilities.missing', {
+              permissions: check.missing.join(t('capabilities.separator')),
+            })
+          : t('capabilities.missingUnnamed')}
+      </span>
+    );
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-xl'>
-        <DialogHeader>
-          <DialogTitle>
-            {mode === 'create' ? t('form.createTitle') : t('form.editTitle')}
-          </DialogTitle>
-          {form?.description ? (
-            <DialogDescription>
-              {t(form.description.key, { ns: form.description.ns })}
-            </DialogDescription>
-          ) : null}
-        </DialogHeader>
-        <form
-          id='connection-form'
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <FieldGroup>
-            {mode === 'create' ? (
-              <Field data-invalid={Boolean(errors.platform)}>
-                <FieldLabel htmlFor='connection-platform'>
-                  {t('form.platform')}
-                </FieldLabel>
-                <Select
-                  value={platform}
-                  onValueChange={(value) => {
-                    const id = typeof value === 'string' ? value : null;
-                    setPlatform(id);
-                    setSettings(
-                      creatable.find((candidate) => candidate.id === id)
-                        ?.defaultSettings ?? {},
-                    );
-                    setSecrets({});
-                  }}
-                >
-                  <SelectTrigger id='connection-platform' className='w-full'>
-                    <SelectValue>
-                      {(value: string | null) => {
-                        const chosen = creatable.find(
-                          (candidate) => candidate.id === value,
-                        );
-                        return chosen ? (
-                          titleOf(chosen)
-                        ) : (
-                          <span className='text-muted-foreground'>
-                            {t('form.choosePlatform')}
-                          </span>
-                        );
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {creatable.map((candidate) => (
-                      <SelectItem key={candidate.id} value={candidate.id}>
-                        {titleOf(candidate)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError
-                  errors={[
-                    errors.platform ? { message: errors.platform } : undefined,
-                  ]}
-                />
-              </Field>
-            ) : null}
-            <Field data-invalid={Boolean(errors.name)}>
-              <FieldLabel htmlFor='connection-name'>
-                {t('form.name')}
-              </FieldLabel>
-              <Input
-                id='connection-name'
-                value={name}
-                disabled={busy}
-                aria-invalid={errors.name ? true : undefined}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <FieldError
-                errors={[errors.name ? { message: errors.name } : undefined]}
-              />
-            </Field>
-            <Field orientation='horizontal'>
+    <span className='inline-flex items-center gap-1 text-xs text-muted-foreground'>
+      <CircleMinusIcon aria-hidden className='size-3.5' />
+      {t('capabilities.unverified')}
+    </span>
+  );
+}
+
+/**
+ * What a connection is switched on for, as switches at the top of its form: each with what it lets the application do
+ * and, once saved and tested, whether the credentials have the permissions it needs.
+ */
+function CapabilitySwitches({
+  declared,
+  form,
+  value,
+  onChange,
+  connection,
+  saved,
+  disabled,
+}: {
+  readonly declared: readonly ConnectionCapabilityView[];
+  readonly form: ConnectionFormDefinition | undefined;
+  readonly value: readonly string[];
+  readonly onChange: (value: readonly string[]) => void;
+  readonly connection: ConnectionView | null;
+  /** What is saved: a check is shown only for a capability that is saved on, since the test checked what is saved. */
+  readonly saved: readonly string[];
+  readonly disabled: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const baseId = useId();
+  if (declared.length === 0) return null;
+  return (
+    <div
+      role='group'
+      aria-labelledby={`${baseId}-title`}
+      className='mb-6 flex flex-col gap-3'
+    >
+      <div className='flex flex-col gap-1'>
+        <h3 id={`${baseId}-title`} className='text-sm font-medium'>
+          {t('capabilities.title')}
+        </h3>
+        <p className='text-xs text-muted-foreground'>
+          {t('capabilities.description')}
+        </p>
+      </div>
+      <ul className='grid gap-2 md:grid-cols-2 xl:grid-cols-3'>
+        {declared.map(({ id }) => {
+          const switchId = `${baseId}-${id}`;
+          const on = value.includes(id);
+          const description = form?.capabilityDescriptions?.[id];
+          return (
+            <li
+              key={id}
+              className={cn(
+                'flex items-start gap-3 rounded-md border p-3',
+                on ? 'bg-background' : 'bg-muted/40',
+              )}
+            >
               <Switch
-                id='connection-enabled'
-                checked={enabled}
-                disabled={busy}
-                onCheckedChange={(checked) => setEnabled(checked)}
+                id={switchId}
+                checked={on}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  onChange(
+                    declared
+                      .map((capability) => capability.id)
+                      .filter((item) =>
+                        item === id ? checked : value.includes(item),
+                      ),
+                  )
+                }
               />
-              <FieldLabel htmlFor='connection-enabled'>
-                {t('form.enabled')}
-              </FieldLabel>
-            </Field>
-            {PlatformForm ? (
-              <PlatformForm
-                mode={mode}
-                connection={connection}
-                settings={settings}
-                onSettingsChange={setSettings}
-                secrets={secrets}
-                onSecretsChange={setSecrets}
-                secretsSet={connection?.secretsSet ?? []}
-                errors={errors}
-                disabled={busy}
-              />
-            ) : mode === 'edit' ? (
-              <p className='text-sm text-muted-foreground'>
-                {t('form.noForm')}
-              </p>
-            ) : null}
-            {errors.root ? (
-              <FieldError errors={[{ message: errors.root }]} />
-            ) : null}
-          </FieldGroup>
-        </form>
-        <DialogFooter>
-          <Button variant='outline' onClick={onClose} disabled={busy}>
-            {t('actions.cancel')}
-          </Button>
-          <Button type='submit' form='connection-form' disabled={busy}>
-            {busy ? (
-              <Loader2Icon data-icon='inline-start' className='animate-spin' />
-            ) : null}
-            {t('actions.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              <div className='flex min-w-0 flex-col gap-1'>
+                <Label htmlFor={switchId} className='text-sm'>
+                  {purposeLabel(t, id)}
+                </Label>
+                {description ? (
+                  <p className='text-xs text-muted-foreground'>
+                    {t(description.key, { ns: description.ns })}
+                  </p>
+                ) : null}
+                {connection && on && saved.includes(id) ? (
+                  <CapabilityCheck check={connection.capabilityChecks?.[id]} />
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** For a reader: what the connection is switched on for, and what its last test found of each. */
+function CapabilityList({
+  connection,
+  form,
+  declared,
+}: {
+  readonly connection: ConnectionView;
+  readonly form: ConnectionFormDefinition | undefined;
+  readonly declared: readonly ConnectionCapabilityView[];
+}): ReactElement | null {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  if (declared.length === 0) return null;
+  return (
+    <section
+      aria-label={t('capabilities.title')}
+      className='flex flex-col gap-2'
+    >
+      <h3 className='text-sm font-medium'>{t('capabilities.title')}</h3>
+      {connection.capabilities.length === 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('capabilities.none')}
+        </p>
+      ) : (
+        <ul className='grid gap-2 md:grid-cols-2 xl:grid-cols-3'>
+          {connection.capabilities.map((id) => {
+            const description = form?.capabilityDescriptions?.[id];
+            return (
+              <li
+                key={id}
+                className='flex flex-col gap-1 rounded-md border p-3'
+              >
+                <span className='text-sm font-medium'>
+                  {purposeLabel(t, id)}
+                </span>
+                {description ? (
+                  <span className='text-xs text-muted-foreground'>
+                    {t(description.key, { ns: description.ns })}
+                  </span>
+                ) : null}
+                <CapabilityCheck check={connection.capabilityChecks?.[id]} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** A platform's icon, or its initial when it brings none. */
+function PlatformMark({
+  definition,
+  title,
+}: {
+  readonly definition: ConnectionFormDefinition | undefined;
+  readonly title: string;
+}): ReactElement {
+  const Icon = definition?.icon;
+  return (
+    <span
+      aria-hidden
+      className='flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-sm font-medium text-foreground'
+    >
+      {Icon ? <Icon className='size-5' /> : title.slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 
@@ -686,99 +1652,371 @@ function fieldErrors(
   return errors;
 }
 
-function RunsDialog({
+interface ConnectionWebhookView {
+  readonly supported: boolean;
+  readonly path: string;
+  readonly lastReceivedAt: string | null;
+  readonly pending: number;
+  readonly failed: number;
+  readonly lastError: string | null;
+}
+
+/**
+ * Where the platform sends its webhooks; what its inbox holds shows with the runs. A platform form whose definition sets `webhookInForm` places it itself, with the secrets the webhook is signed or
+ * verified with as its children, so the address and its secrets read as one; before the connection is saved it says
+ * the address follows.
+ */
+export function ConnectionWebhookSection({
   connection,
-  onClose,
+  children,
+  description,
+  className,
+}: {
+  /** The saved connection; absent while one is being connected, when there is no address yet. */
+  readonly connection?: ConnectionView | null;
+  /** The webhook's own fields, such as its signing secret. */
+  readonly children?: ReactNode;
+  /**
+   * What this platform's webhook brings, in place of the general line, such as what arrives faster with it and what
+   * happens without it. How to add it on the platform belongs in the form's setup steps.
+   */
+  readonly description?: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  // Set apart from the fields above by a rule, unless it opens the card.
+  return (
+    <section
+      className={cn(
+        'flex flex-col gap-4 border-t pt-5 first:border-t-0 first:pt-0',
+        className,
+      )}
+    >
+      <div className='flex flex-col gap-1'>
+        <h3 className='text-base font-medium'>{t('webhook.title')}</h3>
+        <p className='text-sm text-muted-foreground'>
+          {description ?? t('webhook.description')}
+        </p>
+      </div>
+      {connection ? (
+        <WebhookInbox connection={connection}>{children}</WebhookInbox>
+      ) : (
+        <div className={WEBHOOK_FIELDS}>
+          <div className='flex flex-col gap-2'>
+            <span className='text-sm font-medium'>{t('webhook.address')}</span>
+            <p className='text-sm text-muted-foreground'>
+              {t('webhook.addressLater')}
+            </p>
+          </div>
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The address and the webhook's own fields, two to a row on a wide screen, like the form's fields above. */
+const WEBHOOK_FIELDS = 'grid items-start gap-x-6 gap-y-4 md:grid-cols-2';
+
+/** A saved connection's webhook address beside its fields. */
+function WebhookInbox({
+  connection,
+  children,
 }: {
   readonly connection: ConnectionView;
-  readonly onClose: () => void;
+  readonly children: ReactNode;
 }): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const api = useApiClient();
+  const load = useCallback(
+    () =>
+      api.request<{ data: ConnectionWebhookView }>({
+        path: `connections/${encodeURIComponent(connection.id)}/webhook`,
+      }),
+    [api, connection.id],
+  );
+  const webhook = useLoad(load);
+  const data = webhook.data?.data;
+  const address = data ? `${window.location.origin}${data.path}` : '';
+  // The secrets stay editable whatever happens to the address beside them.
+  return (
+    <div className={WEBHOOK_FIELDS}>
+      <div className='flex min-w-0 flex-col gap-2'>
+        <span className='text-sm font-medium'>{t('webhook.address')}</span>
+        {webhook.error ? (
+          <div role='alert' className='flex items-center gap-3 text-sm'>
+            {t('webhook.loadFailed')}
+            <Button variant='outline' size='sm' onClick={webhook.reload}>
+              {t('actions.retry')}
+            </Button>
+          </div>
+        ) : !data ? (
+          <Loader2Icon className='size-4 animate-spin' />
+        ) : (
+          <ConnectionCopyField value={address} label={t('webhook.address')} />
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The kinds of run this plugin and the platform plugins it ships with record, each translated. */
+const RUN_KINDS: ReadonlySet<string> = new Set([
+  'test',
+  'sync',
+  'pull',
+  'templates',
+  'gateway',
+]);
+
+/** A run's outcome as an icon, its name kept for screen readers and on hover. */
+function RunStateIcon({
+  state,
+  label,
+}: {
+  readonly state: string;
+  readonly label: string;
+}): ReactElement {
+  const Icon =
+    state === 'succeeded'
+      ? CircleCheckIcon
+      : state === 'failed'
+        ? CircleXIcon
+        : state === 'running'
+          ? Loader2Icon
+          : CircleMinusIcon;
+  return (
+    <span className='inline-flex shrink-0' title={label}>
+      <Icon
+        aria-hidden
+        className={cn(
+          'size-4',
+          state === 'succeeded' &&
+            'text-[var(--status-success,var(--color-foreground))]',
+          state === 'failed' && 'text-destructive',
+          state === 'running' && 'animate-spin text-muted-foreground',
+          state === 'skipped' && 'text-muted-foreground',
+        )}
+      />
+      <span className='sr-only'>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * What a connection's webhook inbox holds, above its runs: when a delivery last arrived, how many wait or failed, and
+ * why the last one failed. Deliveries are not runs, so they are summed up here rather than listed. Shown once a
+ * delivery has arrived, so a platform whose webhook is not set up shows only its runs.
+ */
+function WebhookReceipts({
+  connection,
+}: {
+  readonly connection: ConnectionView;
+}): ReactElement | null {
   const { t, i18n } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const load = useCallback(
     () =>
-      api.request<{ data: ConnectionRunView[] }>({
-        path: `connections/${encodeURIComponent(connection.id)}/runs`,
+      api.request<{ data: ConnectionWebhookView }>({
+        path: `connections/${encodeURIComponent(connection.id)}/webhook`,
       }),
     [api, connection.id],
   );
-  const runs = useLoad(load);
+  const webhook = useLoad(load);
+  const data = webhook.data?.data;
+  if (webhook.error)
+    return (
+      <div role='alert' className='flex items-center gap-3 text-sm'>
+        {t('webhook.loadFailed')}
+        <Button variant='outline' size='sm' onClick={webhook.reload}>
+          {t('actions.retry')}
+        </Button>
+      </div>
+    );
+  if (!data) return <Loader2Icon className='size-4 animate-spin' />;
+  // Nothing has arrived: the webhook is not set up on the platform yet, and a row of zeros would say nothing.
+  if (!data.lastReceivedAt && !data.pending && !data.failed) return null;
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-3xl'>
-        <DialogHeader>
-          <DialogTitle>
-            {t('runs.title', { name: connection.name })}
-          </DialogTitle>
-          <DialogDescription>{t('runs.description')}</DialogDescription>
-        </DialogHeader>
-        {runs.error ? (
-          <div role='alert' className='flex items-center gap-3 text-sm'>
-            {t('runs.loadFailed')}
-            <Button variant='outline' size='sm' onClick={runs.reload}>
-              {t('actions.retry')}
+    <section
+      aria-label={t('webhook.title')}
+      className='flex flex-col gap-3 rounded-lg border px-3 py-3 text-sm'
+    >
+      <h3 className='font-medium'>{t('webhook.title')}</h3>
+      <dl className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        <div className='flex flex-col gap-0.5'>
+          <dt className='text-xs text-muted-foreground'>
+            {t('webhook.lastReceivedAt')}
+          </dt>
+          <dd>
+            {data.lastReceivedAt
+              ? formatTime(data.lastReceivedAt, i18n.language)
+              : t('webhook.never')}
+          </dd>
+        </div>
+        <div className='flex flex-col gap-0.5'>
+          <dt className='text-xs text-muted-foreground'>
+            {t('webhook.pending')}
+          </dt>
+          <dd>{data.pending}</dd>
+        </div>
+        <div className='flex flex-col gap-0.5'>
+          <dt className='text-xs text-muted-foreground'>
+            {t('webhook.failed')}
+          </dt>
+          <dd className={data.failed > 0 ? 'text-destructive' : undefined}>
+            {data.failed}
+          </dd>
+        </div>
+        {data.lastError ? (
+          <div className='flex flex-col gap-0.5 sm:col-span-3'>
+            <dt className='text-xs text-muted-foreground'>
+              {t('webhook.lastError')}
+            </dt>
+            <dd className='min-w-0 break-words whitespace-pre-wrap text-destructive'>
+              {data.lastError}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * What a run counted, by the keys this plugin and the platform plugins it ships with record, each translated: the links
+ * an issue sync read and those it lost, and the templates a pull found. Any other key shows as it is named.
+ */
+const RUN_COUNTS: ReadonlySet<string> = new Set(['read', 'lost', 'templates']);
+
+/** Counts that say nothing at zero, such as no link lost. */
+const HIDDEN_AT_ZERO: ReadonlySet<string> = new Set(['lost']);
+
+const RUNS_PAGE = 20;
+
+/** A connection's runs, the newest first, a page at a time. */
+function RunsList({
+  connection,
+}: {
+  readonly connection: ConnectionView;
+}): ReactElement {
+  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  const api = useApiClient();
+  const [page, setPage] = useState(1);
+  const load = useCallback(
+    () =>
+      api.request<{
+        data: ConnectionRunView[];
+        meta: { page: number; pageSize: number; total: number };
+      }>({
+        path: `connections/${encodeURIComponent(connection.id)}/runs`,
+        query: { page: String(page), pageSize: String(RUNS_PAGE) },
+      }),
+    [api, connection.id, page],
+  );
+  const runs = useLoad(load);
+  if (runs.error)
+    return (
+      <div role='alert' className='flex items-center gap-3 text-sm'>
+        {t('runs.loadFailed')}
+        <Button variant='outline' size='sm' onClick={runs.reload}>
+          {t('actions.retry')}
+        </Button>
+      </div>
+    );
+  if (!runs.data) return <Loader2Icon className='size-4 animate-spin' />;
+  const { total } = runs.data.meta;
+  if (total === 0)
+    return <p className='text-sm text-muted-foreground'>{t('runs.empty')}</p>;
+  const shown = runs.data.data;
+  const pageCount = Math.max(Math.ceil(total / RUNS_PAGE), 1);
+  return (
+    <div className='flex flex-col gap-3'>
+      <ul className='flex flex-col divide-y rounded-lg border'>
+        {shown.map((run) => {
+          const counts = run.counts
+            ? Object.entries(run.counts)
+                .filter(
+                  ([key, value]) => value !== 0 || !HIDDEN_AT_ZERO.has(key),
+                )
+                .map(([key, value]) =>
+                  RUN_COUNTS.has(key)
+                    ? t(`runs.counts.${key}`, { value })
+                    : `${key}: ${value}`,
+                )
+                .join(t('runs.countsSeparator'))
+            : '';
+          return (
+            <li key={run.id} className='flex flex-col gap-1 px-3 py-2 text-sm'>
+              <div className='flex flex-wrap items-center gap-2'>
+                <RunStateIcon
+                  state={run.state}
+                  label={t(`runs.states.${run.state}`)}
+                />
+                {/* A platform's own kind of run shows as it is named. */}
+                <span className='font-medium'>
+                  {RUN_KINDS.has(run.kind)
+                    ? t(`runs.kinds.${run.kind}`)
+                    : run.kind}
+                </span>
+                <span className='ml-auto text-xs whitespace-nowrap text-muted-foreground'>
+                  {formatTime(run.startedAt, i18n.language)}
+                </span>
+              </div>
+              {run.error ? (
+                <p className='break-words whitespace-pre-wrap text-destructive'>
+                  {run.error}
+                </p>
+              ) : null}
+              {counts ? (
+                <p className='text-xs text-muted-foreground'>{counts}</p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <div className='flex flex-wrap items-center justify-between gap-3 text-sm'>
+        <span className='text-muted-foreground'>
+          {t('runs.total', { total })}
+        </span>
+        {pageCount > 1 ? (
+          <div className='flex items-center gap-2'>
+            <span className='font-medium whitespace-nowrap tabular-nums'>
+              {t('runs.pageOf', { page, pageCount })}
+            </span>
+            <Button
+              variant='outline'
+              size='icon-sm'
+              aria-label={t('runs.previousPage')}
+              disabled={page <= 1}
+              onClick={() => setPage((value) => Math.max(value - 1, 1))}
+            >
+              <ChevronLeftIcon />
+            </Button>
+            <Button
+              variant='outline'
+              size='icon-sm'
+              aria-label={t('runs.nextPage')}
+              disabled={page >= pageCount}
+              onClick={() => setPage((value) => Math.min(value + 1, pageCount))}
+            >
+              <ChevronRightIcon />
             </Button>
           </div>
-        ) : !runs.data ? (
-          <Loader2Icon className='size-4 animate-spin' />
-        ) : runs.data.data.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>{t('runs.empty')}</p>
-        ) : (
-          <div className='overflow-x-auto'>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('runs.kind')}</TableHead>
-                  <TableHead>{t('runs.state')}</TableHead>
-                  <TableHead>{t('runs.startedAt')}</TableHead>
-                  <TableHead>{t('runs.detail')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {runs.data.data.map((run) => (
-                  <TableRow key={run.id}>
-                    <TableCell>{run.kind}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          run.state === 'failed'
-                            ? 'destructive'
-                            : run.state === 'succeeded'
-                              ? 'secondary'
-                              : 'outline'
-                        }
-                      >
-                        {t(`runs.states.${run.state}`)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className='whitespace-nowrap'>
-                      {formatTime(run.startedAt, i18n.language)}
-                    </TableCell>
-                    <TableCell className='max-w-80 text-sm break-words text-muted-foreground'>
-                      {run.error ??
-                        (run.counts
-                          ? Object.entries(run.counts)
-                              .map(([key, value]) => `${key}: ${value}`)
-                              .join(', ')
-                          : '—')}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
 function DeleteDialog({
   connection,
+  platformTitle,
   onClose,
   onDeleted,
 }: {
   readonly connection: ConnectionView;
+  readonly platformTitle: string;
   readonly onClose: () => void;
   readonly onDeleted: () => void;
 }): ReactElement {
@@ -805,7 +2043,7 @@ function DeleteDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t('delete.title', { name: connection.name })}
+            {t('delete.title', { name: labelOf(connection, platformTitle) })}
           </DialogTitle>
           <DialogDescription>{t('delete.description')}</DialogDescription>
         </DialogHeader>

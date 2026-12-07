@@ -4,25 +4,27 @@ const viVN: LinearResource = {
   connection: {
     title: 'Linear',
     description:
-      'Linear issues that records can follow: each one’s title, description and state are read from Linear.',
+      'Các issue trên Linear mà bản ghi có thể theo dõi: tiêu đề, mô tả và trạng thái của từng mục được đọc từ Linear.',
   },
   setup: {
     token:
-      'Create a personal API key in Linear under Settings › Account › Security & access:',
-    settingsPage: 'Linear security settings',
+      'Tạo một API key cá nhân trong Linear tại Settings › Account › Security & access:',
+    settingsPage: 'Cài đặt bảo mật Linear',
     webhook:
-      'In Linear under Settings › API › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, for Issue events.',
+      'Trong Linear, tại Settings › API › Webhooks, thêm một webhook tới địa chỉ của ứng dụng này kèm theo {{endpoint}}, cho các sự kiện Issue.',
     secret:
-      'Copy the signing secret Linear shows for the webhook. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the key and the signing secret here and save; Test checks the key with Linear.',
+      'Sao chép signing secret mà Linear hiển thị cho webhook. Webhook là tùy chọn: nếu không có, các issue sẽ được đọc lại sau mỗi vài phút.',
+    endpointLater: 'địa chỉ hiển thị sau khi lưu',
+    save: 'Nhập API key và signing secret vào đây rồi lưu; Kiểm tra sẽ xác minh key với Linear.',
   },
   form: {
+    webhook:
+      'Khi có webhook, thay đổi của issue đến trong vài giây; nếu không, các issue đã liên kết được đọc lại sau mỗi vài phút.',
     token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook signing secret',
+    tokenHint: 'Được lưu mã hóa; sẽ không bao giờ hiển thị lại.',
+    webhookSecret: 'Signing secret của webhook',
     webhookSecretHint:
-      'The secret Linear made for the webhook and signs each delivery with.',
+      'Secret mà Linear tạo cho webhook và dùng để ký mỗi lần gửi.',
   },
 };
 

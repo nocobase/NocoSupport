@@ -1,12 +1,14 @@
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
+import { messagingPlatformsToken } from '@nocobase/app-plugin-messaging/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { SlackConnectionForm } from '../components/connection-form.js';
+import { SlackMark } from '../components/mark.js';
 import { SLACK_NS, SLACK_PLATFORM } from '../constants.js';
 
-/** Adds the Slack connection form to the Connections page. */
+/** Adds the Slack connection form to the Connections page, and tells messaging what Slack calls a thread. */
 export class SlackFormProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-slack/client';
 
@@ -16,7 +18,17 @@ export class SlackFormProvider extends ServiceProvider<ClientApplication> {
       title: { key: 'connection.title', ns: SLACK_NS },
       description: { key: 'connection.description', ns: SLACK_NS },
       Form: SlackConnectionForm,
+      icon: SlackMark,
+      // What an application does with this connection: two-way chat, through messaging.
+      purposes: ['messaging'],
+      account: { key: 'connection.account', ns: SLACK_NS },
+      // Events arrive over Socket Mode; nothing is scheduled, so there are no runs to show but tests.
+      runs: false,
       defaultSettings: {},
+    });
+    this.app.container.resolve(messagingPlatformsToken).register({
+      platform: SLACK_PLATFORM,
+      thread: { key: 'messaging.thread', ns: SLACK_NS },
     });
     return Promise.resolve();
   }

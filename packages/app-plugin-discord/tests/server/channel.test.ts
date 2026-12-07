@@ -77,6 +77,8 @@ function connectionOf(
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
+    capabilities: [],
+    capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
     secrets: { botToken: GOOD_TOKEN },
@@ -412,6 +414,8 @@ test('the connection platform tests a token, opens and closes the Gateway, and t
       name: 'Support',
       applicationId: '100000000000000002',
       readsMessages: true,
+      // Where the bot has been added, read on the same test.
+      servers: [{ id: GUILD, name: 'Acme server', icon: 'a1b2c3' }],
     },
   });
   await expect(

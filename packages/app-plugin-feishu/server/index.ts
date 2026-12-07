@@ -20,6 +20,7 @@ export {
   type FeishuConnectionCallbacks,
   type FeishuCredentials,
   type FeishuDomain,
+  type FeishuGroup,
   type FeishuMessageEvent,
 } from './gateway.js';
 export { feishuSettingsSchema } from './services/feishu.js';

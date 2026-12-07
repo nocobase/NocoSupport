@@ -130,6 +130,20 @@ const ExternalAssigneeSchema = z
     }),
   })
   .meta({ id: 'TaskExternalAssignee' });
+const ExternalCommentSchema = z
+  .object({
+    id: z.string().meta({ description: 'The comment’s id on its platform.' }),
+    author: z.string().nullable().meta({
+      description: 'Who wrote it there, as the platform names them.',
+    }),
+    body: z.string().meta({ description: 'Its words, in Markdown.' }),
+    url: z.string().nullable().meta({
+      description: 'Where it is read on the platform.',
+    }),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'TaskExternalComment' });
 const view = { resource: TASKS_RESOURCE, action: 'view' } as const;
 /** How far ahead the list's "due within a week" filter looks. */
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -760,6 +774,48 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       const row = await visibleTask(c, database, taskId);
       return c.json({
         data: await detailFor(deps, c.get('authz'), userIdOf(c), row),
+      });
+    },
+  );
+
+  routes.get(
+    '/tasks/:taskId/externalComments',
+    authenticate,
+    authorization,
+    viewingOrHandling,
+    describeRoute({
+      tags,
+      summary: 'List the comments on the issue a task follows',
+      operationId: 'listTaskExternalComments',
+      description:
+        'The comments on the task’s issue as the last read of it found them, oldest first; bots’ are not read. Empty for a task that follows no issue. Nothing is asked of the platform: `externalRefresh` reads it again. Requires what reading the task requires.',
+      responses: {
+        '200': dataResponse(
+          ExternalCommentSchema.array(),
+          'The comments, oldest first.',
+        ),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(
+          404,
+          'The task does not exist (`TASK_NOT_FOUND`).',
+        ),
+      },
+    }),
+    apiValidator('param', TaskParams),
+    async (c) => {
+      const { taskId } = c.req.valid('param');
+      const row = await visibleTask(c, database, taskId);
+      const comments =
+        row.source === 'external' ? await deps.tracking().comments(taskId) : [];
+      return c.json({
+        data: comments.map((comment) => ({
+          id: comment.id,
+          author: comment.author,
+          body: comment.body,
+          url: comment.url,
+          createdAt: comment.createdAt.toISOString(),
+          updatedAt: comment.updatedAt.toISOString(),
+        })),
       });
     },
   );

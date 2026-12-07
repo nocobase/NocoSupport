@@ -4,7 +4,7 @@ const viVN: WhatsappResource = {
   connection: {
     title: 'WhatsApp',
     description:
-      'Một số WhatsApp Business trên Cloud API của Meta: khách hàng nhắn tin tới số này và nhận trả lời trên cùng số.',
+      'Một số WhatsApp Business trên Cloud API của Meta: người dùng nhắn tin tới số này và nhận trả lời trên cùng số.',
   },
   setup: {
     create:

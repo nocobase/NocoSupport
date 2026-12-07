@@ -4,6 +4,7 @@ import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { LinearConnectionForm } from '../components/connection-form.js';
+import { LinearMark } from '../components/mark.js';
 import { LINEAR_NS, LINEAR_PLATFORM } from '../constants.js';
 
 /** Adds the Linear connection form to the Connections page. */
@@ -16,6 +17,11 @@ export class LinearFormProvider extends ServiceProvider<ClientApplication> {
       title: { key: 'connection.title', ns: LINEAR_NS },
       description: { key: 'connection.description', ns: LINEAR_NS },
       Form: LinearConnectionForm,
+      // Its webhook's secrets sit with the webhook's address, in the section the form places.
+      webhookInForm: true,
+      icon: LinearMark,
+      // What an application does with this connection: following issues, through issue tracking.
+      purposes: ['issues'],
       defaultSettings: {},
     });
     return Promise.resolve();

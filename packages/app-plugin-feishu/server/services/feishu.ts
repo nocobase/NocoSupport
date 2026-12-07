@@ -153,8 +153,18 @@ export class DefaultFeishuService implements FeishuService {
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.appSecret)
           throw new Error('APP_SECRET_MISSING: Enter the app secret.');
-        const bot = await this.gatewayOf(connection).bot();
-        return { identity: { userId: bot.openId, name: bot.name } };
+        const gateway = this.gatewayOf(connection);
+        const bot = await gateway.bot();
+        // Where the bot has been added, so its settings page shows whether adding it worked. Not knowing does not fail
+        // the test, such as for an app without the permission to list groups: the credentials work.
+        const groups = await gateway.groups().catch((): undefined => undefined);
+        return {
+          identity: {
+            userId: bot.openId,
+            name: bot.name,
+            ...(groups ? { groups } : {}),
+          },
+        };
       },
       start: async (connection: OpenConnection) => {
         await this.channel(connection.id).connect();

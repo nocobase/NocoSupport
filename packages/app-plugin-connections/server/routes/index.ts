@@ -15,7 +15,7 @@ import { createConnectionsRoutes } from './connections.js';
 // Every administration route installs its own authentication and the `connections` settings check; the webhook is
 // public and verified by its platform.
 export const connectionsApiRoutes: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(({ container }) => {
+  defineApiRoutes(({ container, publicBasePath }) => {
     const router = new Hono();
     router.route(
       '/',
@@ -24,6 +24,7 @@ export const connectionsApiRoutes: AppApiRouteContribution<AppPluginApplication>
         authorization: container.resolve(authorizationToken).middleware(),
         service: container.resolve(connectionsInternalToken),
         platforms: container.resolve(connectionPlatformsToken),
+        publicBasePath: () => publicBasePath,
       }),
     );
     return router;

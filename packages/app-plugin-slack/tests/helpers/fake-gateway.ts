@@ -33,6 +33,12 @@ export class FakeSlackGateway extends SlackGateway {
     });
   }
 
+  override channels() {
+    return Promise.resolve([
+      { id: 'CSUPPORT', name: 'support', private: false },
+    ]);
+  }
+
   override checkAppToken(): Promise<void> {
     return this.input.appToken === GOOD_APP
       ? Promise.resolve()

@@ -1,10 +1,14 @@
 import type { SlackResource } from './en-US.js';
 
 const viVN: SlackResource = {
+  messaging: {
+    thread: 'Luồng',
+  },
   connection: {
     title: 'Slack',
+    account: 'Bot',
     description:
-      'Ứng dụng Slack ở Socket Mode: khách hàng nhắc đến bot trong kênh và trao đổi trong luồng của tin nhắn đó.',
+      'Ứng dụng Slack ở Socket Mode: người dùng nhắc đến bot trong kênh và trao đổi trong luồng của tin nhắn đó.',
   },
   setup: {
     create: 'Tạo ứng dụng từ manifest, dán nội dung này:',
@@ -13,8 +17,8 @@ const viVN: SlackResource = {
       'Trong Basic Information, tạo token cấp ứng dụng có quyền connections:write (bắt đầu bằng xapp-).',
     install:
       'Cài ứng dụng vào workspace và sao chép Bot User OAuth Token (bắt đầu bằng xoxb-).',
-    save: 'Nhập cả hai token ở đây rồi lưu; Kiểm tra sẽ xác minh với Slack.',
-    invite: 'Mời bot vào từng kênh mà khách hàng cần liên hệ với bạn.',
+    save: 'Nhập cả hai token ở đây rồi lưu; khi lưu, chúng sẽ được kiểm tra với Slack.',
+    invite: 'Mời bot vào từng kênh mà bot cần hoạt động.',
   },
   form: {
     botToken: 'Token bot',
@@ -23,7 +27,11 @@ const viVN: SlackResource = {
     appToken: 'Token cấp ứng dụng',
     appTokenHint:
       'Có connections:write, xapp-. Được lưu mã hóa và không hiển thị lại.',
-    workspace: 'Workspace: {{name}}',
+    channels: 'Kênh',
+    channelsNone:
+      'Chưa ở trong kênh nào. Mời bot bằng cách gõ /invite và tên bot trong kênh, rồi lưu hoặc kiểm tra kết nối.',
+    channelsHint:
+      'Cập nhật khi lưu hoặc kiểm tra kết nối. Mời bot vào kênh bằng cách gõ /invite và tên bot.',
   },
 };
 

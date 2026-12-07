@@ -162,7 +162,7 @@ Slack as a platform. It depends on `@nocobase/app-plugin-connections` and `@noco
 ### Connection
 
 - Registers the `slack` connection platform: secret fields `botToken` (the Bot User OAuth Token, `xoxb-`) and `appToken` (an app-level token with `connections:write`, `xapp-`); no settings.
-- `test`: reads the bot with the bot token (`auth.test`), checks the app-level token can open a Socket Mode connection, and returns `{ userId, name, teamId, teamName }` as the connection's identity.
+- `test`: reads the bot with the bot token (`auth.test`), checks the app-level token can open a Socket Mode connection, and returns `{ userId, name, teamId, teamName, channels }` as the connection's identity (`channels`: the first 200 channels the bot is a member of, `{ id, name, private }`, archived ones left out, absent when Slack would not list them).
 - `start` and `stop`: open and close the Socket Mode connection for each enabled connection. Channel events keep known chats' names current and remove chats the bot left or that were archived or deleted.
 - Configuration `slack.apiUrl` (another API address, for tests) and `slack.socketMode` (`SLACK_SOCKET_MODE`; off on a process that should not receive events).
 
@@ -175,7 +175,7 @@ Slack as a platform. It depends on `@nocobase/app-plugin-connections` and `@noco
 
 ### Client
 
-The connection settings form: both tokens (write-only), the Slack app manifest to paste, and the setup steps.
+The connection settings form: both tokens (write-only), the Slack app manifest to paste, and the setup steps. The identity is labelled Bot, the form shows the channels the last save or test found the bot in, or that it is in none, the page has no Runs tab, and messaging's Chats tab uses Slack's word for a thread.
 
 ### Not in this plugin
 

@@ -1,10 +1,13 @@
 import {
-  ConnectionSecretInput,
+  ConnectionCopyField,
   type ConnectionFormProps,
+  ConnectionSecretInput,
+  ConnectionSetupSteps,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
   Field,
   FieldDescription,
@@ -14,10 +17,23 @@ import {
 } from './ui/field.js';
 import { Input } from './ui/input.js';
 
-import { DEVELOPER_PORTAL, DISCORD_NS, inviteUrl } from '../constants.js';
+import {
+  DEVELOPER_PORTAL,
+  DISCORD_NS,
+  inviteUrl,
+  serverAcronym,
+  serverIconUrl,
+} from '../constants.js';
 
 const ROLE_ID = /^\d{17,20}$/;
-const STEPS = ['create', 'token', 'intent', 'save', 'invite'] as const;
+const STEPS = [
+  'create',
+  'token',
+  'intent',
+  'save',
+  'invite',
+  'roleId',
+] as const;
 
 const rolesOf = (settings: Readonly<Record<string, unknown>>): string[] =>
   Array.isArray(settings.staffRoleIds)
@@ -26,8 +42,27 @@ const rolesOf = (settings: Readonly<Record<string, unknown>>): string[] =>
       )
     : [];
 
+interface DiscordServerView {
+  readonly id: string;
+  readonly name: string;
+  /** Absent on servers read before icons were. */
+  readonly icon?: string | null;
+}
+
+// The servers the last test found the bot in; absent before a test has read them.
+const serversOf = (value: unknown): DiscordServerView[] | undefined =>
+  Array.isArray(value)
+    ? value.filter(
+        (server: unknown): server is { id: string; name: string } => {
+          const { id, name } = (server ?? {}) as Record<string, unknown>;
+          return typeof id === 'string' && typeof name === 'string';
+        },
+      )
+    : undefined;
+
 /** A Discord connection's settings on the Connections page: the bot token, the staff roles and how to set the bot up. */
 export function DiscordConnectionForm({
+  mode,
   connection,
   settings,
   onSettingsChange,
@@ -37,7 +72,9 @@ export function DiscordConnectionForm({
   errors,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t } = useTranslation(DISCORD_NS);
+  const { t, i18n } = useTranslation(DISCORD_NS);
+  // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
+  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
   const [roles, setRoles] = useState(() => rolesOf(settings).join(', '));
   const typed = roles.split(/[\s,，]+/u).filter(Boolean);
   const invalid = typed.some((role) => !ROLE_ID.test(role));
@@ -45,28 +82,35 @@ export function DiscordConnectionForm({
     path.startsWith('settings.staffRoleIds'),
   )?.[1];
   const applicationId = connection?.identity?.applicationId;
+  const servers = serversOf(connection?.identity?.servers);
+  const invite =
+    typeof applicationId === 'string' && applicationId
+      ? inviteUrl(applicationId)
+      : null;
   return (
     <FieldGroup>
-      <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
-        {STEPS.map((step) => (
-          <li key={step}>
-            {t(`setup.${step}`)}
-            {step === 'create' ? (
-              <>
-                {' '}
-                <a
-                  className='text-primary underline-offset-4 hover:underline'
-                  href={DEVELOPER_PORTAL}
-                  target='_blank'
-                  rel='noreferrer'
-                >
-                  {t('setup.portal')}
-                </a>
-              </>
-            ) : null}
-          </li>
-        ))}
-      </ol>
+      <ConnectionSetupSteps defaultOpen={mode === 'create'}>
+        <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
+          {STEPS.map((step) => (
+            <li key={step}>
+              {t(`setup.${step}`)}
+              {step === 'create' ? (
+                <>
+                  {gap}
+                  <a
+                    className='text-primary underline-offset-4 hover:underline'
+                    href={DEVELOPER_PORTAL}
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    {t('setup.portal')}
+                  </a>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </ConnectionSetupSteps>
       <ConnectionSecretInput
         field='botToken'
         label={t('form.botToken')}
@@ -75,6 +119,7 @@ export function DiscordConnectionForm({
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
         disabled={disabled}
+        required
       />
       <Field data-invalid={invalid || Boolean(serverError)}>
         <FieldLabel htmlFor='discord-staff-roles'>
@@ -106,18 +151,51 @@ export function DiscordConnectionForm({
           ]}
         />
       </Field>
-      {typeof applicationId === 'string' && applicationId ? (
-        <Field>
-          <FieldLabel>{t('form.invite')}</FieldLabel>
-          <a
-            className='break-all text-sm text-primary underline-offset-4 hover:underline'
-            href={inviteUrl(applicationId)}
-            target='_blank'
-            rel='noreferrer'
-          >
-            {inviteUrl(applicationId)}
-          </a>
-          <FieldDescription>{t('form.inviteHint')}</FieldDescription>
+      {servers || invite ? (
+        // Where the bot is and how to add it somewhere else, as one block across the form's row so the link shows whole.
+        <Field className='col-span-full'>
+          <FieldLabel>{t(servers ? 'form.servers' : 'form.invite')}</FieldLabel>
+          {servers ? (
+            servers.length > 0 ? (
+              <ul className='flex flex-wrap gap-2'>
+                {servers.map((server) => (
+                  <li
+                    key={server.id}
+                    // Outlined, so the servers read apart from the muted invite link beneath them.
+                    className='inline-flex h-8 max-w-full items-center gap-2 rounded-md border bg-background ps-1 pe-2.5 text-sm'
+                  >
+                    <Avatar size='sm' className='rounded-md after:rounded-md'>
+                      {server.icon ? (
+                        <AvatarImage
+                          className='rounded-md'
+                          src={serverIconUrl(server.id, server.icon)}
+                          alt=''
+                        />
+                      ) : null}
+                      <AvatarFallback className='rounded-md text-xs'>
+                        {serverAcronym(server.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className='truncate'>{server.name}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className='text-sm text-muted-foreground'>
+                {t('form.serversNone')}
+              </p>
+            )
+          ) : null}
+          {invite ? (
+            <ConnectionCopyField
+              value={invite}
+              label={t('form.invite')}
+              openable
+            />
+          ) : null}
+          <FieldDescription>
+            {t(servers ? 'form.serversHint' : 'form.inviteHint')}
+          </FieldDescription>
         </Field>
       ) : null}
     </FieldGroup>

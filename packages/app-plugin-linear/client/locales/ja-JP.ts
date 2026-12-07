@@ -18,6 +18,8 @@ const jaJP: LinearResource = {
     save: 'キーと署名シークレットをここに入力して保存します。「テスト」で Linear にキーを確認します。',
   },
   form: {
+    webhook:
+      '設定すると Issue の変更が数秒で届き、設定しない場合はリンク済みのものを数分ごとに読み直します。',
     token: 'API キー',
     tokenHint: '暗号化して保存され、再表示されません。',
     webhookSecret: 'Webhook 署名シークレット',

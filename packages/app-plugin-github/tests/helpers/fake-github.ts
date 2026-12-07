@@ -17,6 +17,11 @@ export interface FakeIssue {
 export class FakeGithub {
   public readonly issues = new Map<string, FakeIssue>();
   public readonly created: Record<string, unknown>[] = [];
+  /** The repository listings (`issues`, `pulls`, `commits`) the token is refused, as a token lacking that permission is. */
+  public readonly refused = new Set<string>();
+  /** Each issue's conversation comments, keyed `owner/repo#n` in lower case; `commentQueries` what each read asked. */
+  public readonly comments = new Map<string, Record<string, unknown>[]>();
+  public readonly commentQueries: string[] = [];
   private server?: Server;
   public port = 0;
   public readonly web = 'https://github.test';
@@ -68,6 +73,16 @@ export class FakeGithub {
           return repo[1]!.toLowerCase() === 'noco/app'
             ? send(200, { full_name: 'noco/app', has_issues: true })
             : send(404);
+        const listing =
+          /^\/repos\/[^/]+\/[^/]+\/(issues|pulls|commits)\?per_page=1$/u.exec(
+            url,
+          );
+        if (listing && request.method === 'GET')
+          return this.refused.has(listing[1]!)
+            ? send(403, {
+                message: 'Resource not accessible by personal access token',
+              })
+            : send(200, []);
         if (/^\/repos\/[^/]+\/[^/]+\/assignees\?/u.test(url))
           return send(200, [{ login: 'octo-dev' }]);
         const list = /^\/repos\/([^/]+\/[^/]+)\/issues$/u.exec(url);
@@ -80,6 +95,21 @@ export class FakeGithub {
               title: body.title,
               body: body.body || null,
             }),
+          );
+        }
+        const thread =
+          /^\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)\/comments\?(.*)$/u.exec(url);
+        if (thread) {
+          this.commentQueries.push(thread[3]!);
+          const since = new URLSearchParams(thread[3]!).get('since');
+          return send(
+            200,
+            (
+              this.comments.get(`${thread[1]!}#${thread[2]!}`.toLowerCase()) ??
+              []
+            ).filter(
+              (comment) => !since || String(comment.updated_at) >= since,
+            ),
           );
         }
         const one = /^\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)$/u.exec(url);

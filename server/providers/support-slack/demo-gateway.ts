@@ -1,6 +1,7 @@
 import {
   SlackApiError,
   SlackGateway,
+  type SlackChannelSummary,
   type SlackConnectionCallbacks,
 } from '@nocobase/app-plugin-slack/server';
 
@@ -9,6 +10,8 @@ export const DEMO_SLACK_BOT_TOKEN = 'nocobase-demo-slack-bot';
 export const DEMO_SLACK_APP_TOKEN = 'nocobase-demo-slack-app';
 export const DEMO_SLACK_BOT_ID = 'UDEMOSUPPORT';
 export const DEMO_SLACK_TEAM_ID = 'TDEMOSUPPORT';
+/** The channel the demo bot says it is in when its connection is tested. */
+export const DEMO_SLACK_CHANNEL_ID = 'CDEMOSUPPORT';
 
 /** Slack's demo accepts sends and opens immediately, without a network connection or incoming events. */
 export class DemoSlackGateway extends SlackGateway {
@@ -31,6 +34,11 @@ export class DemoSlackGateway extends SlackGateway {
     });
   }
 
+  override channels(): Promise<SlackChannelSummary[]> {
+    return Promise.resolve([
+      { id: DEMO_SLACK_CHANNEL_ID, name: 'support', private: false },
+    ]);
+  }
   override checkAppToken(): Promise<void> {
     return Promise.resolve();
   }

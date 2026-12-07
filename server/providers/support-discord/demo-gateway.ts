@@ -8,6 +8,7 @@ import {
 export const DEMO_DISCORD_TOKEN = 'nocobase-demo-discord-bot';
 export const DEMO_DISCORD_BOT_ID = '100000000000000001';
 export const DEMO_DISCORD_STAFF_ROLE_ID = '100000000000000002';
+export const DEMO_DISCORD_SERVER_ID = '100000000000000003';
 
 /** Accepts sends and connects locally, without a Discord Gateway or REST request. */
 export class DemoDiscordGateway extends DiscordGateway {
@@ -22,6 +23,11 @@ export class DemoDiscordGateway extends DiscordGateway {
       name: this.botName,
       readsMessages: true,
     });
+  }
+  override servers() {
+    return Promise.resolve([
+      { id: DEMO_DISCORD_SERVER_ID, name: 'NocoBase Community', icon: null },
+    ]);
   }
   override channel() {
     return Promise.resolve({ name: null, guildId: null, threadOf: null });

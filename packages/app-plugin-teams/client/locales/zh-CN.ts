@@ -4,7 +4,7 @@ const zhCN: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Microsoft Teams 里的 Azure 机器人：客户在频道里 @机器人，在那条消息的回复串里沟通。',
+      'Microsoft Teams 里的 Azure 机器人：用户在频道里 @机器人，在那条消息的回复串里沟通。',
   },
   setup: {
     create: '在 Azure 门户创建一个单租户的 Azure Bot：',

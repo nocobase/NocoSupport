@@ -4,7 +4,7 @@ const enUS = {
   connection: {
     title: 'WhatsApp',
     description:
-      'A WhatsApp Business number on Meta’s Cloud API: customers message it and get answers on the same number.',
+      'A WhatsApp Business number on Meta’s Cloud API: people message it and get replies on the same number.',
   },
   setup: {
     create:

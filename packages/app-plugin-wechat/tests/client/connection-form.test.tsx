@@ -24,6 +24,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['appSecret', 'callbackToken', 'encodingAesKey'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -66,13 +68,16 @@ describe('WeCom connection form', () => {
       'href',
       'https://work.weixin.qq.com/wework_admin/frame',
     );
-    const corp = screen.getByLabelText('Corp ID');
+    const corp = screen.getByLabelText('Corp ID', { exact: false });
     expect(corp).toHaveValue('wwcorp');
     fireEvent.change(corp, { target: { value: 'wwother' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({ corpId: 'wwother' });
-    fireEvent.change(screen.getByLabelText('Callback token'), {
-      target: { value: 'tk' },
-    });
+    fireEvent.change(
+      screen.getByLabelText('Callback token', { exact: false }),
+      {
+        target: { value: 'tk' },
+      },
+    );
     expect(onSecretsChange).toHaveBeenLastCalledWith({ callbackToken: 'tk' });
   });
 });

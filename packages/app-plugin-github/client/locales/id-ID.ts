@@ -4,25 +4,47 @@ const idID: GithubResource = {
   connection: {
     title: 'GitHub',
     description:
-      'GitHub issues and pull requests that records can follow: each one’s title, description and state are read from GitHub.',
+      'Akses sebuah akun GitHub melalui token: catatan dapat mengikuti issue dan pull request-nya, dan aplikasi dapat membaca kode, rilis, dan berkas repositorinya.',
+  },
+  capabilities: {
+    issues:
+      'Mengikuti issue beserta komentarnya dan membuat issue baru di repositori.',
+    pullRequests: 'Mengikuti pull request beserta komentarnya.',
+    code: 'Membaca kode, berkas, commit, dan rilis repositori, misalnya untuk agen.',
   },
   setup: {
     token:
-      'Create a fine-grained personal access token with Issues read and write (and Contents read for reading code) on the repositories it should reach:',
-    tokensPage: 'GitHub token settings',
+      'Buat personal access token fine-grained untuk repositori yang diperlukan, dengan {{permissions}}:',
+    tokensPage: 'Pengaturan token GitHub',
     webhook:
-      'In each repository’s Settings › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, content type application/json, with a secret of your own.',
+      'Di Settings › Webhooks setiap repositori, tambahkan webhook ke alamat aplikasi ini diikuti {{endpoint}}, dengan tipe konten application/json dan secret yang dibuat di bawah pada Secret webhook.',
     events:
-      'Choose “Let me select individual events” and tick Issues and Pull requests. The webhook is optional: without it, issues are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the token and the same secret here and save; Test checks the token with GitHub.',
+      'Pilih “Let me select individual events” lalu centang {{events}}. Webhook bersifat opsional: tanpanya, yang tertaut dibaca ulang setiap beberapa menit.',
+    endpointLater: 'alamat yang ditampilkan setelah disimpan',
+    save: 'Masukkan token dan secret yang sama di sini lalu simpan; saat disimpan, token diperiksa ke GitHub.',
+    saveToken:
+      'Masukkan token di sini lalu simpan; saat disimpan, token dan izin yang dibutuhkan tiap fungsi diperiksa ke GitHub.',
+    permissions: {
+      issues: 'Issues baca dan tulis',
+      pullRequests: 'Pull requests baca saja',
+      code: 'Contents baca saja',
+      metadata: 'Metadata baca saja',
+    },
+    permissionsSeparator: ', ',
   },
   form: {
+    webhook:
+      'Dengan webhook, perubahan issue dan pull request tiba dalam hitungan detik; tanpanya, yang tertaut dibaca ulang setiap beberapa menit.',
     token: 'Token',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook secret',
+    tokenHint: 'Disimpan terenkripsi; tidak akan pernah ditampilkan lagi.',
+    webhookSecret: 'Secret webhook',
     webhookSecretHint:
-      'The secret GitHub signs each delivery with; any long random text, entered in both places.',
+      'Secret yang digunakan GitHub untuk menandatangani setiap pengiriman, sama di kedua tempat: buat di sini lalu salin ke GitHub.',
+    repositories: 'Repositori',
+    repositoriesNone:
+      'Token belum menjangkau repositori mana pun. Pilih repositori di pengaturan token, lalu simpan atau uji koneksi.',
+    repositoriesHint:
+      'Repositori yang dijangkau token, paling banyak 100; diperbarui saat koneksi disimpan atau diuji.',
   },
 };
 

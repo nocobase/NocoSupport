@@ -4,7 +4,7 @@ const deDE: WhatsappResource = {
   connection: {
     title: 'WhatsApp',
     description:
-      'Eine WhatsApp-Business-Nummer über Metas Cloud API: Kunden schreiben ihr und erhalten Antworten auf derselben Nummer.',
+      'Eine WhatsApp-Business-Nummer über Metas Cloud API: Nutzer schreiben ihr und erhalten Antworten auf derselben Nummer.',
   },
   setup: {
     create:

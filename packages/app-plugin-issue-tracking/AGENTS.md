@@ -159,11 +159,12 @@ Status: draft for review, incubated in NocoSupport. Change it here first, then i
 
 Links between business records and issues on issue trackers (GitHub, Linear, Jira, NocoBase Studio), and the snapshot of each linked issue kept current. This plugin owns what every tracker shares: the links and their snapshots, following an issue from a pasted link, opening a new one, reading links again on a schedule and on demand, ordering what arrives, and telling the business what changed. A platform plugin supplies the tracker's API and its webhook; a business supplies what a change means for its record. It depends on `@nocobase/app-plugin-connections`: every link belongs to a connection, and the schedule's reads are that connection's runs.
 
-The tracker says what the issue is; the business keeps everything else about its record. Nothing is written to a tracker except a new issue someone chose to open. Comments are not synced, in either direction.
+The tracker says what the issue is; the business keeps everything else about its record. Nothing is written to a tracker except a new issue someone chose to open. Comments are read, never written.
 
 ### Tables
 
 - `issueLinks`: one business record following one issue. `id`, `platform`, `connectionId`, `key` (what identifies the issue on its platform for good, in lower case where the platform's names are not case sensitive), `label` (how people read it, such as `Owner/Repo#12` or `ENG-123`), `url`, `subjectType`, `subjectId` (the business record, such as a task), the snapshot (`title`, `body`, `closed`, `kind` `issue` or `pull`, `assignee`, `externalUpdatedAt`: the issue as last read), `syncStatus` (`synced`, `failed`), `syncError`, `syncedAt`, `createdAt`, `updatedAt`. Unique on `platform`, `connectionId`, `key` and `subjectType`: a subject may follow several issues, and one issue has at most one subject of each type. Indexed by `subjectType` and `subjectId`, and by `connectionId` and `syncedAt`.
+- `issueComments`: the comments on a linked issue as last read. `id`, `linkId`, `externalId` (the comment's id on its platform), `author`, `body`, `url`, `externalCreatedAt`, `externalUpdatedAt`, `createdAt`, `updatedAt`. Unique on `linkId` and `externalId`; indexed by `linkId` and `externalCreatedAt`. A link's comments are removed with it.
 
 ### Server
 
@@ -173,7 +174,8 @@ The tracker says what the issue is; the business keeps everything else about its
   - `read(connection, ref)`: the issue now, from an open connection;
   - `containers(connection)` and `container(connection, name)` → `{ fullName, hasIssues }`: where a new issue can go (a repository, a team, a project);
   - `assignees(connection, container)`: who a new issue there can be given to;
-  - `create(connection, container, { title, body, assignee?, files? })` and `supportsFiles`.
+  - `create(connection, container, { title, body, assignee?, files? })` and `supportsFiles`;
+  - `comments?(connection, ref, since)`: the comments changed at or after `since` (all when null), oldest first, at most a hundred. A platform without it has no comments read.
     An issue that is gone or out of the credentials' reach throws `IssueGoneError`, which is the link's trouble. Any other error is the connection's trouble.
 - Webhooks go through the connections plugin: the platform's `webhook.verify` checks the delivery and `webhook.handle` calls `issueTrackingToken.received(connectionId, changes)` with each issue's new state, or that it was deleted.
 - `issueTrackingToken`: the service:
@@ -182,11 +184,13 @@ The tracker says what the issue is; the business keeps everything else about its
   - `unlink(linkId)`: removes the link and changes nothing on the platform;
   - `refresh(linkId, freshMs)`: reads a link again now, unless it was read within `freshMs`;
   - `links(subject)`: a subject's links;
+  - `comments(linkId)`: a link's comments as last read, oldest first;
   - the schedule: per connection, the links read longest ago first, 20 a minute, each at most every five minutes, recorded as a run of kind `sync` of the connection, so skipping, backoff and the last error come from the connections plugin.
     What arrives is ordered by the issue's `externalUpdatedAt`: an answer older than the snapshot changes nothing.
 - `IssueLinkHandler`: the business registers one per subject type:
   - `onChanged(transaction, link, issue, change)`, `change` saying `title?`, `body?` and `state?` (`closed` or `reopened`), inside the transaction that writes the snapshot;
   - `onLost?(transaction, link, code)`: the issue was gone or out of reach, called once when a link first fails;
+  - `onComment?(transaction, link, comment)`: a comment written on the issue after the link was made, read for the first time, inside the transaction that keeps it; once per comment, an edit or a deletion not told. Comments written before the link are kept to be read, not told;
   - `frozen?(subjectIds)`: the subjects whose links are never read, such as a demonstration's.
 - One layer serves several connections per platform; a business may use only one.
 
@@ -195,9 +199,10 @@ The tracker says what the issue is; the business keeps everything else about its
 - The snapshot is columns of `issueLinks` (`title`, `body`, `closed`, `kind`, `assignee`, `externalUpdatedAt`), not one JSON field, so the schedule can order and compare by them.
 - `IssueTracker` also has `refOf(key)` (the reference a stored key is read again by: GitHub's key is its short form, the others' an issue id) and `validContainer(name)`. `keyOf(ref)` is best effort: where a pasted link names an identifier rather than the id a key keeps (Linear, Jira, Studio), only a read says the key. `read` and `create` take a third argument, `{ transaction }`, passed to the platform's business hooks (a demonstration's numbering reads through it).
 - Following and opening are also offered in parts, so a business can call the platform before its transaction and write the link inside it: `read` then `link(transaction, subject, { platform, connectionId, issue })`, and `prepare({ platform, connectionId })` then its `create(input, transaction)`. The connection is read through the connections service, which uses the application's own database connection; on SQLite that waits for any transaction the caller holds, so `prepare` comes first. `create` and `open` remain as the two steps in one.
-- `received(connectionId, changes)`: a change is `{ key, issue? }` or `{ key, deleted: true, code? }`. Without `issue`, the service reads the issue itself, and only when some live link follows it, so a platform whose delivery does not carry the whole issue (Linear, Jira) costs no read for issues nobody follows.
+- `received(connectionId, changes)`: a change is `{ key, issue? }` or `{ key, deleted: true, code? }`, with `comments` written or edited and `deletedComments` (their platform ids) from the delivery. Without `issue`, the service reads the issue itself, and only when some live link follows it, so a platform whose delivery does not carry the whole issue (Linear, Jira) costs no read for issues nobody follows.
 - `onChanged` is called for every answer no older than the snapshot, even one that changes nothing, so a business whose own write lost a race (an optimistic lock) catches up on the next read; `change` compares with the snapshot.
 - A failed `read` that is not `IssueGoneError` ends the schedule's run for that connection as failed; links already read in the run keep what they read.
+- Every read of a link by the schedule or `refresh` also reads its comments changed since the latest one kept, where the tracker has `comments`. Comments out of the credentials' reach (`IssueGoneError`) leave the issue as read; any other error is the connection's trouble. A kept comment is updated only by a newer `updatedAt`.
 - The schedule records a `sync` run only when a connection has links due, so an idle connection gathers no runs.
 - `unlink`, `get`, `links` and `linksOf` take an optional transaction; `containers` and `assignees` are kept for five minutes per connection and its last change.
 

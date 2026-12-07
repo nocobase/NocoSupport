@@ -4,27 +4,27 @@ const ptBR: StudioResource = {
   connection: {
     title: 'NocoBase Studio',
     description:
-      'NocoBase Studio issues that records can follow: each one’s title, description and state are read from Studio every few minutes, since Studio sends no webhooks.',
+      'Issues do NocoBase Studio que os registros podem acompanhar: o título, a descrição e o estado de cada uma são lidos do Studio a cada poucos minutos, já que o Studio não envia webhooks.',
   },
   setup: {
-    key: 'In Studio, make an API key under Settings › API keys. A person’s key opens issues as that person; an organization key needs a default owner below.',
+    key: 'No Studio, crie uma chave de API em Settings › API keys. A chave de uma pessoa abre issues em nome dessa pessoa; uma chave de organização precisa de um responsável padrão abaixo.',
     server:
-      'Enter the Studio server’s address with its application path, such as studio.example.com/main.',
+      'Informe o endereço do servidor do Studio com o caminho da aplicação, como studio.example.com/main.',
     owner:
-      'Optionally, name the Studio user who owns a new issue when the person it is for has no Studio account with the same email.',
-    save: 'Save; Test asks the server who the key is.',
+      'Opcionalmente, indique o usuário do Studio responsável por uma nova issue quando a pessoa a quem ela se destina não tiver uma conta no Studio com o mesmo e-mail.',
+    save: 'Salve; Testar pergunta ao servidor de quem é a chave.',
   },
   form: {
-    server: 'Server address',
+    server: 'Endereço do servidor',
     serverHint:
-      'The origin and the application path, under which Studio’s pages and its API are.',
+      'A origem e o caminho da aplicação, sob o qual ficam as páginas e a API do Studio.',
     serverInvalid:
-      'Write the server’s address, such as studio.example.com/main.',
-    token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    defaultOwner: 'Default owner',
+      'Informe o endereço do servidor, como studio.example.com/main.',
+    token: 'Chave de API',
+    tokenHint: 'Guardada criptografada; nunca é exibida novamente.',
+    defaultOwner: 'Responsável padrão',
     defaultOwnerHint:
-      'A Studio user id. Left empty, a new issue is owned by the person whose email matches, else by the key’s own person.',
+      'Um ID de usuário do Studio. Se ficar vazio, uma nova issue pertence à pessoa cujo e-mail corresponde ou, caso contrário, à pessoa da própria chave.',
   },
 };
 

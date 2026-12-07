@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import type {
-  ConnectionPlatform,
-  ConnectionsService,
-  IncomingWebhook,
-  OpenConnection,
-  StoredWebhookEvent,
+import {
+  type ConnectionCapabilityCheck,
+  type ConnectionPlatform,
+  type ConnectionsService,
+  hasCapability,
+  type IncomingWebhook,
+  type OpenConnection,
+  type StoredWebhookEvent,
 } from '@nocobase/app-plugin-connections/server';
 import {
   IssueGoneError,
@@ -16,7 +18,11 @@ import {
 } from '@nocobase/app-plugin-issue-tracking/server';
 import { z } from 'zod';
 
-import { GITHUB_PLATFORM } from '../constants.js';
+import {
+  GITHUB_CAPABILITIES,
+  GITHUB_PLATFORM,
+  type GithubCapability,
+} from '../constants.js';
 import {
   DEFAULT_API_URL,
   DEFAULT_WEB_URL,
@@ -26,6 +32,8 @@ import {
   GithubGateway,
   type GithubGatewayOptions,
   type GithubRef,
+  commentIdOf,
+  commentOf,
   githubLabelOf,
   isGithubRepo,
   issueOf,
@@ -38,6 +46,79 @@ import type {
 } from '../tokens.js';
 
 export const GITHUB_NOT_CONNECTED = 'GITHUB_NOT_CONNECTED';
+/** What was asked of a connection whose capability for it is switched off. */
+export const GITHUB_CAPABILITY_OFF = 'GITHUB_CAPABILITY_OFF';
+
+/** The token permission each capability needs, as GitHub's fine-grained token settings name it. */
+const PERMISSION_OF: Readonly<Record<GithubCapability, string>> = {
+  issues: 'Issues',
+  pullRequests: 'Pull requests',
+  code: 'Contents',
+};
+
+/** The webhook event each capability brings. */
+const CAPABILITY_OF_EVENT: Readonly<Record<string, GithubCapability>> = {
+  issues: 'issues',
+  pull_request: 'pullRequests',
+};
+
+/** The read client's methods, by the capability that has to be on for each; the others need none. */
+const READ_CLIENT_NEEDS: Readonly<Record<string, readonly GithubCapability[]>> =
+  {
+    releases: ['code'],
+    hasTag: ['code'],
+    compare: ['code'],
+    searchCode: ['code'],
+    file: ['code'],
+    readsContents: ['code'],
+    // Issues and pull requests are searched and read together: either capability lets them be.
+    searchIssues: ['issues', 'pullRequests'],
+    issueThread: ['issues', 'pullRequests'],
+  };
+
+/** The gateway with the methods of a switched-off capability refusing: GitHub is not asked. */
+export function gatedGateway(
+  gateway: GithubGateway,
+  capabilities: readonly string[],
+): GithubGateway {
+  return new Proxy(gateway, {
+    get(target, property, receiver) {
+      const value: unknown = Reflect.get(target, property, receiver);
+      const needs =
+        typeof property === 'string' ? READ_CLIENT_NEEDS[property] : undefined;
+      if (
+        typeof value !== 'function' ||
+        !needs ||
+        needs.some((capability) => capabilities.includes(capability))
+      )
+        return typeof value === 'function'
+          ? ((value as (...args: unknown[]) => unknown).bind(target) as unknown)
+          : value;
+      return () =>
+        Promise.reject(
+          new GithubApiError(
+            GITHUB_CAPABILITY_OFF,
+            0,
+            `${needs.map((capability) => PERMISSION_OF[capability]).join(' or ')} is switched off for this connection.`,
+          ),
+        );
+    },
+  });
+}
+
+/** A private repository the token reaches, where a refusal can only be a missing permission: a public one answers anyway. */
+function probeRepository(
+  identity: Readonly<Record<string, unknown>>,
+): string | null {
+  const repositories = Array.isArray(identity.repositories)
+    ? (identity.repositories as { fullName?: unknown; private?: unknown }[])
+    : [];
+  const found = repositories.find(
+    (repository) =>
+      repository.private === true && typeof repository.fullName === 'string',
+  );
+  return found ? (found.fullName as string) : null;
+}
 
 /** A GitHub connection keeps no settings of its own: what a business keeps about it (a default repository) is its own. */
 export const githubSettingsSchema: z.ZodType<Record<string, unknown>> =
@@ -66,6 +147,7 @@ export function receivedOf(
   event: string,
   payload: Payload,
 ): IssueReceived | null {
+  if (event === 'issue_comment') return commentReceivedOf(payload);
   if (event !== 'issues' && event !== 'pull_request') return null;
   const repo = text((payload.repository as Payload | undefined)?.full_name);
   const issue = payload[event === 'issues' ? 'issue' : 'pull_request'] as
@@ -77,6 +159,41 @@ export function receivedOf(
   // A moved issue's old number stops answering; the next read follows it to its new home.
   if (payload.action === 'transferred') return null;
   return { key: found.key, issue: found };
+}
+
+/** A comment written, edited or deleted, with the issue it is on as the delivery says it now. */
+function commentReceivedOf(payload: Payload): IssueReceived | null {
+  const repo = text((payload.repository as Payload | undefined)?.full_name);
+  const issue = payload.issue as Payload | undefined;
+  const comment = payload.comment as Payload | undefined;
+  if (!repo || !issue || !comment) return null;
+  const found = issueOf(repo, issue);
+  if (payload.action === 'deleted')
+    return {
+      key: found.key,
+      issue: found,
+      deletedComments: [commentIdOf(comment)].filter(Boolean),
+    };
+  const kept = commentOf(comment);
+  return {
+    key: found.key,
+    issue: found,
+    ...(kept ? { comments: [kept] } : {}),
+  };
+}
+
+/** The capability a delivery needs: a comment's is its issue's or its pull request's. */
+function capabilityOfDelivery(
+  event: string,
+  body: string,
+): GithubCapability | undefined {
+  if (event !== 'issue_comment') return CAPABILITY_OF_EVENT[event];
+  try {
+    const issue = (JSON.parse(body) as Payload).issue as Payload | undefined;
+    return typeof issue?.pull_request === 'object' ? 'pullRequests' : 'issues';
+  } catch {
+    return undefined;
+  }
 }
 
 /** GitHub as an issue tracker and a connection platform. */
@@ -143,7 +260,10 @@ export class DefaultGithubService implements GithubService {
     }
     if (connection?.platform !== GITHUB_PLATFORM || !connection.enabled)
       throw new GithubApiError(GITHUB_NOT_CONNECTED, 0);
-    return this.gatewayOf(connection, options ? { options } : {});
+    return gatedGateway(
+      this.gatewayOf(connection, options ? { options } : {}),
+      connection.capabilities,
+    );
   }
 
   private makeTracker(): IssueTracker<GithubRef> {
@@ -163,18 +283,34 @@ export class DefaultGithubService implements GithubService {
       validContainer: (name) => isGithubRepo(name.trim()),
       read: (connection, ref, context) =>
         this.gatewayOf(connection, context).issue(ref).catch(gone),
-      containers: (connection) => this.gatewayOf(connection).repositories(),
+      // The conversation's comments, read with the issue: an issue's under Issues, a pull request's under Pull requests.
+      comments: (connection, ref, since, context) =>
+        this.gatewayOf(connection, context)
+          .issueComments(ref, since)
+          .catch(gone),
+      // Where a new issue may go: only repositories that take issues, and none while issues are switched off.
+      containers: async (connection) =>
+        hasCapability(connection, 'issues')
+          ? this.gatewayOf(connection).repositories({ issuesOnly: true })
+          : [],
       container: (connection, name) =>
         this.gatewayOf(connection).repository(name),
       assignees: (connection, container) =>
         this.gatewayOf(connection).assignees(container),
-      // GitHub's API takes no files with a new issue.
-      create: (connection, container, input, context) =>
-        this.gatewayOf(connection, context).createIssue(container, {
+      // GitHub's API takes no files with a new issue. Following one already linked goes on while issues are off.
+      create: async (connection, container, input, context) => {
+        if (!hasCapability(connection, 'issues'))
+          throw new GithubApiError(
+            GITHUB_CAPABILITY_OFF,
+            0,
+            'Issues is switched off for this connection.',
+          );
+        return this.gatewayOf(connection, context).createIssue(container, {
           title: input.title,
           body: input.body,
           ...(input.assignee ? { assignee: input.assignee } : {}),
-        }),
+        });
+      },
     };
   }
 
@@ -193,17 +329,64 @@ export class DefaultGithubService implements GithubService {
     }
   }
 
+  /**
+   * Whether the token has what each capability needs, read from one private repository it reaches: a public one answers
+   * any token, so it proves nothing. Without one, nothing can be told.
+   */
+  private async checkCapabilities(
+    connection: OpenConnection,
+    capabilities: readonly string[],
+  ): Promise<Record<string, ConnectionCapabilityCheck>> {
+    const repository = probeRepository(connection.identity ?? {});
+    const gateway = this.gatewayOf(connection);
+    const probes: Record<GithubCapability, (repo: string) => Promise<boolean>> =
+      {
+        issues: (repo) => gateway.readsIssues(repo),
+        pullRequests: (repo) => gateway.readsPullRequests(repo),
+        code: (repo) => gateway.readsContents(repo),
+      };
+    const checks: Record<string, ConnectionCapabilityCheck> = {};
+    for (const capability of capabilities) {
+      if (!(capability in probes)) continue;
+      const id = capability as GithubCapability;
+      if (!repository) {
+        checks[id] = { state: 'unverified' };
+        continue;
+      }
+      try {
+        checks[id] = (await probes[id](repository))
+          ? { state: 'ok' }
+          : { state: 'missing', missing: [PERMISSION_OF[id]] };
+      } catch {
+        // Rate limited or unreachable: the next test tells.
+        checks[id] = { state: 'unverified' };
+      }
+    }
+    return checks;
+  }
+
   /** The `github` connection platform. */
   public platform(): ConnectionPlatform {
     return {
       id: GITHUB_PLATFORM,
       secretFields: ['token', 'webhookSecret'],
       settingsSchema: githubSettingsSchema,
+      capabilities: GITHUB_CAPABILITIES.map((id) => ({ id })),
+      checkCapabilities: (connection, capabilities) =>
+        this.checkCapabilities(connection, capabilities),
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.token)
           throw new Error('GITHUB_TOKEN_MISSING: Enter the token.');
-        const { login } = await this.gatewayOf(connection).viewer();
-        return { identity: { login } };
+        const gateway = this.gatewayOf(connection);
+        const { login } = await gateway.viewer();
+        // Every repository the token reaches, for the settings page, issues or not: pull requests and code are read
+        // there too. A token that cannot list them still connects.
+        const repositories = await gateway
+          .repositories()
+          .catch(() => undefined);
+        return {
+          identity: { login, ...(repositories ? { repositories } : {}) },
+        };
       },
       webhook: {
         verify: async (
@@ -229,8 +412,10 @@ export class DefaultGithubService implements GithubService {
             );
           await this.noteDelivery(connection.id);
           const event = request.headers['x-github-event'] ?? '';
-          // Only issues and pull requests mean anything here: everything else, a ping included, is answered and dropped.
-          if (event !== 'issues' && event !== 'pull_request')
+          // Only issues, pull requests and their comments mean anything here, and only while switched on: everything
+          // else, a ping included, is answered and dropped.
+          const capability = capabilityOfDelivery(event, request.body);
+          if (!capability || !hasCapability(connection, capability))
             return { skip: true };
           return { externalId: request.headers['x-github-delivery'] ?? null };
         },

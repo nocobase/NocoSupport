@@ -4,7 +4,7 @@ const idID: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Azure Bot di Microsoft Teams: pelanggan menyebutnya di sebuah kanal dan berbincang di utas pesan itu.',
+      'Azure Bot di Microsoft Teams: pengguna menyebutnya di sebuah kanal dan berbincang di utas pesan itu.',
   },
   setup: {
     create: 'Buat Azure Bot penyewa tunggal di portal Azure:',

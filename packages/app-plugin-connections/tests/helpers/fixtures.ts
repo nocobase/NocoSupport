@@ -36,6 +36,14 @@ export class FakePlatform implements ConnectionPlatform {
   public readonly secretFields: readonly string[] = ['token', 'signingSecret'];
   public readonly settingsSchema: z.ZodType<Record<string, unknown>> =
     z.strictObject({ team: z.string().min(1) });
+  /** `read` is on for a new connection, `write` only when switched on. */
+  public readonly capabilities = [
+    { id: 'read' },
+    { id: 'write', default: false },
+  ] as const;
+  /** The capabilities whose check finds a permission missing. */
+  public readonly lacking = new Set<string>();
+  public readonly checked: (readonly string[])[] = [];
   public failing: string | null = null;
   public failHandle = false;
   public readonly handled: StoredWebhookEvent[] = [];
@@ -47,6 +55,23 @@ export class FakePlatform implements ConnectionPlatform {
     return Promise.resolve({
       identity: { bot: `bot-of-${connection.secrets.token ?? 'nobody'}` },
     });
+  }
+
+  public checkCapabilities(
+    _connection: OpenConnection,
+    capabilities: readonly string[],
+  ) {
+    this.checked.push(capabilities);
+    return Promise.resolve(
+      Object.fromEntries(
+        capabilities.map((id) => [
+          id,
+          this.lacking.has(id)
+            ? { state: 'missing' as const, missing: [`${id} permission`] }
+            : { state: 'ok' as const },
+        ]),
+      ),
+    );
   }
 
   public readonly webhook = {

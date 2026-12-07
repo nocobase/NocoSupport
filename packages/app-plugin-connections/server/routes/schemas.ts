@@ -8,6 +8,11 @@ export interface ConnectionView {
   readonly enabled: boolean;
   readonly settings: Record<string, unknown>;
   readonly identity: Record<string, unknown> | null;
+  readonly capabilities: string[];
+  readonly capabilityChecks: Record<
+    string,
+    ConnectionCapabilityCheckView
+  > | null;
   readonly state: 'off' | 'ok' | 'error';
   readonly lastError: string | null;
   readonly checkedAt: string | null;
@@ -17,6 +22,17 @@ export interface ConnectionView {
   readonly platformRegistered: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** What a connection's last test found of one capability. */
+export interface ConnectionCapabilityCheckView {
+  readonly state: 'ok' | 'missing' | 'unverified';
+  readonly missing?: string[] | undefined;
+}
+
+export interface ConnectionCapabilityView {
+  readonly id: string;
+  readonly default: boolean;
 }
 
 export interface ConnectionRunView {
@@ -32,6 +48,7 @@ export interface ConnectionRunView {
 export interface ConnectionPlatformView {
   readonly id: string;
   readonly secretFields: string[];
+  readonly capabilities: ConnectionCapabilityView[];
   readonly webhook: boolean;
   readonly longLived: boolean;
 }
@@ -43,12 +60,38 @@ export interface ConnectionRunOutcomeView {
   readonly connection: ConnectionView;
 }
 
+export interface ConnectionWebhookView {
+  readonly supported: boolean;
+  readonly path: string;
+  readonly lastReceivedAt: string | null;
+  readonly pending: number;
+  readonly failed: number;
+  readonly lastError: string | null;
+}
+
 export interface WebhookReceiptView {
   readonly received: boolean;
   readonly duplicate: boolean;
 }
 
 const jsonObject = z.record(z.string(), z.unknown());
+
+const CapabilityCheckSchema: z.ZodType<ConnectionCapabilityCheckView> = z
+  .object({
+    state: z.enum(['ok', 'missing', 'unverified']).meta({
+      description:
+        '`missing` when the credentials lack a permission the capability needs, `unverified` when the test could not tell.',
+    }),
+    missing: z.array(z.string()).optional().meta({
+      description: 'The permissions the platform names as missing.',
+    }),
+  })
+  .meta({ ref: 'ConnectionsCapabilityCheck' });
+
+const CapabilitiesInput = z.array(z.string().min(1).max(64)).max(20).meta({
+  description:
+    'The capabilities to switch on, from those the platform declares. Left out, a new connection has the platform defaults.',
+});
 
 export const ConnectionSchema: z.ZodType<ConnectionView> = z
   .object({
@@ -64,6 +107,17 @@ export const ConnectionSchema: z.ZodType<ConnectionView> = z
     identity: jsonObject.nullable().meta({
       description: 'What the last successful test found, such as the bot.',
     }),
+    capabilities: z.array(z.string()).meta({
+      description:
+        'What the connection is switched on for, such as `issues` or `code`.',
+    }),
+    capabilityChecks: z
+      .record(z.string(), CapabilityCheckSchema)
+      .nullable()
+      .meta({
+        description:
+          'What the last test found of each capability; null before one has checked them.',
+      }),
     state: z.enum(['off', 'ok', 'error']),
     lastError: z.string().nullable(),
     checkedAt: z.string().nullable(),
@@ -106,6 +160,12 @@ export const ConnectionPlatformSchema: z.ZodType<ConnectionPlatformView> = z
   .object({
     id: z.string(),
     secretFields: z.array(z.string()),
+    capabilities: z
+      .array(z.object({ id: z.string(), default: z.boolean() }))
+      .meta({
+        description:
+          'What a connection can be switched on for, and whether a new one is by default.',
+      }),
     webhook: z.boolean().meta({ description: 'Whether it takes webhooks.' }),
     longLived: z.boolean().meta({
       description: 'Whether it holds a connection open while enabled.',
@@ -122,6 +182,31 @@ export const ConnectionRunOutcomeSchema: z.ZodType<ConnectionRunOutcomeView> = z
   })
   .meta({ ref: 'ConnectionsRunOutcome' });
 
+export const ConnectionWebhookSchema: z.ZodType<ConnectionWebhookView> = z
+  .object({
+    supported: z
+      .boolean()
+      .meta({ description: 'Whether the platform takes webhooks.' }),
+    path: z.string().meta({
+      description:
+        'The webhook address below the application origin, with its base path: `/<base>/api/connections/{id}/webhook`.',
+    }),
+    lastReceivedAt: z.string().nullable(),
+    pending: z.number().int().nonnegative().meta({
+      description: 'Received and not handled yet, retries included.',
+    }),
+    failed: z
+      .number()
+      .int()
+      .nonnegative()
+      .meta({ description: 'Given up on after its retries.' }),
+    lastError: z
+      .string()
+      .nullable()
+      .meta({ description: 'Why the latest failed event failed.' }),
+  })
+  .meta({ ref: 'ConnectionsWebhook' });
+
 export const WebhookReceiptSchema: z.ZodType<WebhookReceiptView> = z.object({
   received: z.boolean(),
   duplicate: z.boolean().meta({
@@ -136,20 +221,23 @@ export interface ListConnectionsQueryInput {
   readonly platform?: string | undefined;
 }
 export interface ListRunsQueryInput {
-  readonly limit?: number | undefined;
+  readonly page: number;
+  readonly pageSize: number;
 }
 export interface CreateConnectionBody {
   readonly platform: string;
-  readonly name: string;
+  readonly name?: string | undefined;
   readonly enabled?: boolean | undefined;
   readonly settings?: Record<string, unknown> | undefined;
   readonly secrets?: Record<string, string | null> | undefined;
+  readonly capabilities?: string[] | undefined;
 }
 export interface UpdateConnectionBody {
   readonly name?: string | undefined;
   readonly enabled?: boolean | undefined;
   readonly settings?: Record<string, unknown> | undefined;
   readonly secrets?: Record<string, string | null> | undefined;
+  readonly capabilities?: string[] | undefined;
 }
 
 export const ConnectionParams: z.ZodType<ConnectionParamsInput> =
@@ -164,8 +252,22 @@ export const ListConnectionsQuery: z.ZodType<ListConnectionsQueryInput> =
     }),
   });
 
-export const ListRunsQuery: z.ZodType<ListRunsQueryInput> = z.strictObject({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+export const ListRunsQuery: z.ZodType<ListRunsQueryInput, unknown> =
+  z.strictObject({
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  });
+
+/** Where a page of runs sits among all of them. */
+export interface RunsPageMetaView {
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+export const RunsPageMeta: z.ZodType<RunsPageMetaView> = z.object({
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
 });
 
 const SecretsInput = z
@@ -178,10 +280,11 @@ const SecretsInput = z
 export const CreateConnectionInput: z.ZodType<CreateConnectionBody> =
   z.strictObject({
     platform: z.string().min(1).max(64),
-    name: z.string().trim().min(1).max(255),
+    name: z.string().trim().min(1).max(255).optional(),
     enabled: z.boolean().optional(),
     settings: jsonObject.optional(),
     secrets: SecretsInput.optional(),
+    capabilities: CapabilitiesInput.optional(),
   });
 
 export const UpdateConnectionInput: z.ZodType<UpdateConnectionBody> =
@@ -190,4 +293,5 @@ export const UpdateConnectionInput: z.ZodType<UpdateConnectionBody> =
     enabled: z.boolean().optional(),
     settings: jsonObject.optional(),
     secrets: SecretsInput.optional(),
+    capabilities: CapabilitiesInput.optional(),
   });

@@ -4,7 +4,7 @@ const viVN: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Một Azure Bot trong Microsoft Teams: khách hàng nhắc đến nó trong một kênh và trao đổi trong luồng của tin nhắn đó.',
+      'Một Azure Bot trong Microsoft Teams: người dùng nhắc đến nó trong một kênh và trao đổi trong luồng của tin nhắn đó.',
   },
   setup: {
     create: 'Tạo một Azure Bot đơn đối tượng thuê trong cổng Azure:',

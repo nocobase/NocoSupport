@@ -13,6 +13,8 @@ import type {
   FollowInput,
   IssueAssignee,
   IssueChange,
+  IssueComment,
+  IssueCommentRecord,
   IssueConnectionRef,
   IssueContainer,
   IssueLinkHandler,
@@ -86,6 +88,18 @@ export function toLinkRecord(row: Row): IssueLinkRecord {
     syncedAt: dateOf(row.syncedAt),
     createdAt: dateOf(row.createdAt) ?? new Date(0),
     updatedAt: dateOf(row.updatedAt) ?? new Date(0),
+  };
+}
+
+export function toCommentRecord(row: Row): IssueCommentRecord {
+  return {
+    id: str(row.externalId),
+    linkId: str(row.linkId),
+    author: typeof row.author === 'string' ? row.author : null,
+    body: str(row.body),
+    url: typeof row.url === 'string' ? row.url : null,
+    createdAt: dateOf(row.externalCreatedAt) ?? new Date(0),
+    updatedAt: dateOf(row.externalUpdatedAt) ?? new Date(0),
   };
 }
 
@@ -344,6 +358,10 @@ export class DefaultIssueTrackingService implements IssueTrackingService {
     const link = await this.get(linkId, connection);
     if (!link) return undefined;
     await connection.query
+      .deleteFrom('issueComments')
+      .where('linkId', '=', linkId)
+      .execute();
+    await connection.query
       .deleteFrom('issueLinks')
       .where('id', '=', linkId)
       .execute();
@@ -397,6 +415,20 @@ export class DefaultIssueTrackingService implements IssueTrackingService {
       result.set(link.subjectId, list);
     }
     return result;
+  }
+
+  public async comments(
+    linkId: string,
+    transaction?: DatabaseConnection,
+  ): Promise<readonly IssueCommentRecord[]> {
+    const rows = await (transaction ?? this.db()).query
+      .selectFrom('issueComments')
+      .selectAll()
+      .where('linkId', '=', linkId)
+      .orderBy('externalCreatedAt', 'asc')
+      .orderBy('id', 'asc')
+      .execute();
+    return (rows as Row[]).map(toCommentRecord);
   }
 
   // Containers and assignees, kept per connection and its last change.
@@ -515,6 +547,90 @@ export class DefaultIssueTrackingService implements IssueTrackingService {
     });
   }
 
+  /**
+   * Keeps what was read of a link's comments, in one transaction: a new one is added, and told to the handler when it
+   * was written after the link was; an edited one is brought up to date; an older answer changes nothing.
+   */
+  private async keepComments(
+    linkId: string,
+    comments: readonly IssueComment[],
+  ): Promise<void> {
+    if (!comments.length) return;
+    await this.db().transaction(async (transaction) => {
+      const link = await this.get(linkId, transaction);
+      if (!link) return;
+      const handler = this.handlers.get(link.subjectType);
+      const now = this.now();
+      for (const comment of comments) {
+        const externalId = comment.id.slice(0, 64);
+        const values = {
+          author: comment.author?.slice(0, 255) ?? null,
+          body: comment.body,
+          url: comment.url?.slice(0, 1024) ?? null,
+          externalUpdatedAt: comment.updatedAt,
+        };
+        const kept = await transaction.query
+          .selectFrom('issueComments')
+          .select(['id', 'externalUpdatedAt'])
+          .where('linkId', '=', linkId)
+          .where('externalId', '=', externalId)
+          .executeTakeFirst();
+        if (kept) {
+          const keptAt = dateOf(kept.externalUpdatedAt);
+          if (keptAt && comment.updatedAt <= keptAt) continue;
+          await transaction.query
+            .updateTable('issueComments')
+            .set({ ...values, updatedAt: now })
+            .where('id', '=', str(kept.id))
+            .execute();
+          continue;
+        }
+        await transaction.query
+          .insertInto('issueComments')
+          .values({
+            id: randomUUID(),
+            linkId,
+            externalId,
+            ...values,
+            externalCreatedAt: comment.createdAt,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .execute();
+        // What was said before the record followed the issue is kept to be read, not told as news.
+        if (comment.createdAt >= link.createdAt)
+          await handler?.onComment?.(transaction, link, comment);
+      }
+    });
+  }
+
+  /** Reads a link's comments changed since the latest one kept, where its tracker reads comments. */
+  private async readComments(
+    tracker: IssueTracker,
+    connection: OpenConnection,
+    link: IssueLinkRecord,
+    ref: unknown,
+  ): Promise<void> {
+    if (!tracker.comments) return;
+    const latest = await this.db()
+      .query.selectFrom('issueComments')
+      .select('externalUpdatedAt')
+      .where('linkId', '=', link.id)
+      .orderBy('externalUpdatedAt', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const since = latest ? dateOf(latest.externalUpdatedAt) : null;
+    let comments: readonly IssueComment[];
+    try {
+      comments = await tracker.comments(connection, ref, since);
+    } catch (error) {
+      // The issue was just read: comments out of reach leave it as read. Anything else is the connection's trouble.
+      if (error instanceof IssueGoneError) return;
+      throw error;
+    }
+    await this.keepComments(link.id, comments);
+  }
+
   /** The issue is gone or out of reach: the link says so, and its handler hears once. */
   private async lose(linkId: string, code: string): Promise<void> {
     await this.db().transaction(async (transaction) => {
@@ -558,6 +674,7 @@ export class DefaultIssueTrackingService implements IssueTrackingService {
       throw error;
     }
     await this.apply(link.id, issue);
+    await this.readComments(tracker, connection, link, ref);
     return 'read';
   }
 
@@ -632,7 +749,20 @@ export class DefaultIssueTrackingService implements IssueTrackingService {
           continue;
         }
       }
-      for (const link of live) await this.apply(link.id, issue);
+      for (const link of live) {
+        await this.apply(link.id, issue);
+        if (change.comments) await this.keepComments(link.id, change.comments);
+        if (change.deletedComments?.length)
+          await this.db()
+            .query.deleteFrom('issueComments')
+            .where('linkId', '=', link.id)
+            .where(
+              'externalId',
+              'in',
+              change.deletedComments.map((id) => id.slice(0, 64)),
+            )
+            .execute();
+      }
     }
   }
 

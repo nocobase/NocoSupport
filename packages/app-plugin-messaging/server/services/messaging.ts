@@ -2,8 +2,19 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
-import { CHATS, OUTBOUND, THREADS, type MessagingChannel } from '../channel.js';
-import type { MessagingChatRef, MessagingService } from '../tokens.js';
+import {
+  CHATS,
+  INBOUND,
+  OUTBOUND,
+  THREADS,
+  str,
+  type MessagingChannel,
+} from '../channel.js';
+import type {
+  MessagingChatRef,
+  MessagingChatSummary,
+  MessagingService,
+} from '../tokens.js';
 import type {
   MessagingHandler,
   MessagingInbound,
@@ -12,6 +23,14 @@ import type {
   MessagingRow,
   MessagingSubject,
 } from '../types.js';
+
+const count = (value: unknown): number => Number(value ?? 0) || 0;
+const dateOf = (value: unknown): Date | null => {
+  if (value === null || value === undefined) return null;
+  const date =
+    value instanceof Date ? value : new Date(value as string | number);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
 
 const key = (platform: string, connectionId: string) =>
   `${platform}\n${connectionId}`;
@@ -172,6 +191,126 @@ export class DefaultMessagingService implements MessagingService {
         .where('subjectType', '=', filter.subject.type)
         .where('subjectId', '=', filter.subject.id);
     return query.orderBy('createdAt', 'desc').orderBy('id', 'asc').execute();
+  }
+
+  async chatSummaries(connectionId: string): Promise<MessagingChatSummary[]> {
+    const db = this.root().query;
+    const [chats, inbound, threads, replies] = await Promise.all([
+      db
+        .selectFrom(CHATS)
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'asc')
+        .execute<MessagingRow>(),
+      db
+        .selectFrom(INBOUND)
+        .select((eb) => [
+          'chatId',
+          'state',
+          eb.fn.countAll<number>().as('count'),
+          eb.fn.max('createdAt').as('last'),
+        ])
+        .where('connectionId', '=', connectionId)
+        .groupBy(['chatId', 'state'])
+        .execute<MessagingRow>(),
+      db
+        .selectFrom(THREADS)
+        .select((eb) => ['chatId', eb.fn.countAll<number>().as('count')])
+        .where('connectionId', '=', connectionId)
+        .groupBy('chatId')
+        .execute<MessagingRow>(),
+      db
+        .selectFrom(OUTBOUND)
+        .select((eb) => ['chatId', eb.fn.countAll<number>().as('count')])
+        .where('connectionId', '=', connectionId)
+        .where('state', '=', 'failed')
+        .groupBy('chatId')
+        .execute<MessagingRow>(),
+    ]);
+    const countOf = (rows: MessagingRow[], chatId: string, state?: string) =>
+      rows
+        .filter(
+          (row) =>
+            str(row.chatId) === chatId &&
+            (state === undefined || str(row.state) === state),
+        )
+        .reduce((total, row) => total + count(row.count), 0);
+    return chats.map((chat) => {
+      const chatId = str(chat.chatId);
+      const lastMessageAt = inbound
+        .filter((row) => str(row.chatId) === chatId)
+        .map((row) => dateOf(row.last))
+        .reduce<Date | null>(
+          (latest, date) =>
+            date && (!latest || date > latest) ? date : latest,
+          null,
+        );
+      return {
+        id: str(chat.id),
+        platform: str(chat.platform),
+        connectionId: str(chat.connectionId),
+        chatId,
+        name: chat.name ? str(chat.name) : null,
+        external: Boolean(chat.external),
+        subject:
+          chat.subjectType && chat.subjectId
+            ? { type: str(chat.subjectType), id: str(chat.subjectId) }
+            : null,
+        messages: countOf(inbound, chatId),
+        threads: countOf(threads, chatId),
+        waiting: countOf(inbound, chatId, 'waiting'),
+        failed: countOf(inbound, chatId, 'failed'),
+        failedReplies: countOf(replies, chatId),
+        lastMessageAt,
+        createdAt: dateOf(chat.createdAt) ?? new Date(0),
+      };
+    });
+  }
+
+  async retryChat(id: string): Promise<number | null> {
+    const chat = await this.root()
+      .query.selectFrom(CHATS)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<MessagingRow>();
+    if (!chat) return null;
+    const ref = {
+      platform: str(chat.platform),
+      connectionId: str(chat.connectionId),
+      chatId: str(chat.chatId),
+    };
+    // Straight on the tables rather than through the chat's channel, so a chat of a connection not open in this
+    // process is tried again all the same; its channel takes the rows up when it drains.
+    const requeued = await this.root()
+      .query.updateTable(INBOUND)
+      .set({
+        state: 'pending',
+        attempts: 1,
+        nextAttemptAt: new Date(),
+        reason: null,
+      })
+      .where('platform', '=', ref.platform)
+      .where('connectionId', '=', ref.connectionId)
+      .where('chatId', '=', ref.chatId)
+      .where('state', 'in', ['waiting', 'failed'])
+      .execute();
+    const replies = await this.root()
+      .query.updateTable(OUTBOUND)
+      .set({
+        state: 'pending',
+        attempts: 0,
+        nextAttemptAt: new Date(),
+        lastError: null,
+      })
+      .where('platform', '=', ref.platform)
+      .where('connectionId', '=', ref.connectionId)
+      .where('chatId', '=', ref.chatId)
+      .where('state', '=', 'failed')
+      .execute();
+    return (
+      Number(requeued.updatedCount ?? 0) + Number(replies.updatedCount ?? 0)
+    );
   }
 
   async threads(subject: MessagingSubject): Promise<MessagingRow[]> {

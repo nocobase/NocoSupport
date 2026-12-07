@@ -24,6 +24,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['token'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',

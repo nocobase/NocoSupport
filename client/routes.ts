@@ -1407,6 +1407,33 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
           import('@nocobase/app-plugin-connections/client').then((module) => ({
             default: module.ConnectionsPage,
           })),
+        // The plugin's two pages over the list, at the paths its cards link to and with the route names it gives them.
+        children: [
+          {
+            name: 'connectionsSettingsConnect',
+            path: 'connect/:platform',
+            authz: {
+              resource: { type: 'settings', id: 'connections' },
+              action: 'manage',
+            },
+            breadcrumb: { title: 'navigation.connectPlatform' },
+            presentation: { kind: 'child-page' },
+            componentLoader: () =>
+              import('@nocobase/app-plugin-connections/client').then(
+                (module) => ({ default: module.ConnectionConnectPage }),
+              ),
+          },
+          {
+            name: 'connectionsSettingsDetail',
+            path: ':connectionId',
+            breadcrumb: { title: 'navigation.connectionDetail' },
+            presentation: { kind: 'child-page' },
+            componentLoader: () =>
+              import('@nocobase/app-plugin-connections/client').then(
+                (module) => ({ default: module.ConnectionDetailPage }),
+              ),
+          },
+        ],
       },
       {
         // The Feishu connection, and which group is which company: /settings/feishu.

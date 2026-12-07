@@ -78,6 +78,8 @@ function connectionOf(
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
+    capabilities: [],
+    capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
     secrets: { appSecret: GOOD_SECRET },
@@ -372,7 +374,17 @@ test('the platform checks the secret, keeps the bot as identity, and validates s
   const platform = service.platform();
   expect(platform).toMatchObject({ id: 'feishu', secretFields: ['appSecret'] });
   await expect(platform.test(connectionOf('c-1'))).resolves.toEqual({
-    identity: { userId: BOT, name: 'Support Bot' },
+    identity: {
+      userId: BOT,
+      name: 'Support Bot',
+      groups: [
+        {
+          id: 'oc_acme',
+          name: 'Acme support',
+          avatar: 'https://example.com/acme.png',
+        },
+      ],
+    },
   });
   await expect(
     platform.test(connectionOf('c-1', { secrets: { appSecret: 'bad' } })),

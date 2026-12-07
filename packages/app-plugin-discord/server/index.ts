@@ -15,6 +15,7 @@ export {
   type DiscordConnectionCallbacks,
   type DiscordLifecycleEvent,
   type DiscordMessageEvent,
+  type DiscordServer,
   type DiscordUser,
 } from './gateway.js';
 export { discordSettingsSchema } from './services/discord.js';

@@ -85,6 +85,8 @@ import { mergeFieldChanges } from './activity-merge.js';
 import { AgentSource, AutoReplyMark, ProcessName } from './agent-source.js';
 import type { AgentProcessTarget } from './agent-source-data.js';
 import { NoteEditor } from './note-editor.js';
+import { PlatformMark } from '../../tasks/task-source.js';
+import { usePlatformCopy } from '../../tasks/platform-copy.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
 import { activitySentences, type TimelineState } from './timeline-data.js';
 import {
@@ -225,6 +227,7 @@ export function Timeline({
     entry.type === 'customerMessage' ||
     entry.type === 'reply' ||
     (entry.type === 'note' &&
+      entry.action !== 'issueComment' &&
       ticket.source !== 'api' &&
       ticket.source !== 'feishu' &&
       ticket.source !== 'slack' &&
@@ -869,6 +872,8 @@ function EntryItem({
         {entry.content ?? ''}
       </MessageCard>
     );
+  if (entry.action === 'issueComment')
+    return <IssueCommentEntry entry={entry} format={format} />;
   return (
     <NoteEntry
       entry={entry}
@@ -878,6 +883,70 @@ function EntryItem({
       format={format}
       onEdited={onEntryEdited}
     />
+  );
+}
+
+/** Where a comment copied from a linked task's issue was written, as its entry keeps it. */
+function issueCommentOf(entry: Entry): {
+  readonly platform: string;
+  readonly label: string;
+  readonly url: string | null;
+  readonly author: string | null;
+} {
+  const to = (entry.changes?.find((change) => change.field === 'issueComment')
+    ?.to ?? {}) as Record<string, unknown>;
+  const text = (value: unknown) =>
+    typeof value === 'string' && value ? value : null;
+  return {
+    platform: text(to.platform) ?? 'github',
+    label: text(to.label) ?? '',
+    url: text(to.url),
+    author: text(to.author),
+  };
+}
+
+/**
+ * A comment someone wrote on the issue a linked task follows, kept as an internal note: said by its author there,
+ * marked with the platform, and a link to read it where it was written. It is the platform's, so no one here edits it.
+ */
+function IssueCommentEntry({
+  entry,
+  format,
+}: {
+  readonly entry: Entry;
+  readonly format: TicketFormat;
+}): ReactElement {
+  const { t } = useTranslation();
+  const source = issueCommentOf(entry);
+  const copy = usePlatformCopy(source.platform);
+  const name =
+    source.author ??
+    t('tickets.timeline.issueCommenter', { platform: copy.name });
+  return (
+    <MessageCard
+      icon={<PlatformMark platform={source.platform} />}
+      label={t('tickets.timeline.issueComment', { label: source.label })}
+      meta={[t('tickets.timeline.issueComment', { label: source.label })]}
+      at={entry.at}
+      format={format}
+      speaker={{ side: 'note', id: `issue:${name}`, name }}
+      entryId={entry.id}
+      status={
+        source.url ? (
+          <a
+            href={source.url}
+            target='_blank'
+            rel='noreferrer'
+            className='inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:underline [&_svg]:size-3.5'
+          >
+            <PlatformMark platform={source.platform} />
+            {copy.openOn}
+          </a>
+        ) : undefined
+      }
+    >
+      {entry.content ?? ''}
+    </MessageCard>
   );
 }
 

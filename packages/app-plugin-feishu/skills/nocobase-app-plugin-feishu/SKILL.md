@@ -32,7 +32,7 @@ Server, from `@nocobase/app-plugin-feishu/server`:
 - `FeishuChannel`: `connect()`, `disconnect()`, `receive(event)`, `botRemoved`, `disbanded`, `chatUpdated`, `connectionStatus`, and everything `MessagingChannel` offers.
 - `FeishuGateway`, `FeishuApiError`, `messageWords`, `messageFiles`, `feishuSettingsSchema`, `FEISHU_TOPIC_CLOSED`.
 
-Client, from `@nocobase/app-plugin-feishu/client`: the default plugin factory registers `FeishuConnectionForm` in `connectionFormsToken`.
+Client, from `@nocobase/app-plugin-feishu/client`: the default plugin factory registers `FeishuConnectionForm` in `connectionFormsToken`, naming its identity Bot, showing the groups the last test found the bot in (the identity's `groups`), and with no Runs tab (`runs: false`: events arrive over the long connection and nothing is scheduled).
 
 ## App workflow
 

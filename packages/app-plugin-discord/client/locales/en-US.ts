@@ -1,10 +1,14 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
+  messaging: {
+    thread: 'Threads',
+  },
   connection: {
     title: 'Discord',
+    account: 'Bot',
     description:
-      'A Discord bot: customers mention it in a channel and talk in the thread it opens.',
+      'A Discord bot: people mention it in a channel and talk in the thread it opens.',
   },
   setup: {
     create: 'Create an application in the Discord developer portal:',
@@ -12,20 +16,27 @@ const enUS = {
     token: 'On its Bot page, choose Reset Token and copy the bot token.',
     intent:
       'On the same page, turn on Message Content Intent under Privileged Gateway Intents, or the bot reads no words.',
-    save: 'Enter the token here and save; Test checks it with Discord.',
+    save: 'Enter the token here and save; saving checks it with Discord.',
     invite:
-      'Once saved and tested, open the invite link below to add the bot to a server.',
+      'Once it passes, use the invite link below to add the bot to a server.',
+    roleId:
+      "For internal member roles, turn on Developer Mode in Discord's settings, then right-click a role to copy its ID.",
   },
   form: {
     botToken: 'Bot token',
     botTokenHint: 'Kept sealed; it is never shown again.',
-    staffRoles: 'Roles your colleagues hold',
+    staffRoles: 'Internal member roles',
     staffRolesHint:
-      'Role IDs, separated by commas. Someone with one of these roles counts as one of your own people; left empty, everyone counts as the customer. To copy an ID, turn on Developer Mode in Discord and right-click the role.',
+      'Role IDs, separated by commas. Someone with one of these roles counts as an internal member; left empty, everyone counts as outside.',
     staffRolesInvalid: 'A role ID is 17 to 20 digits',
+    servers: 'Servers',
+    serversNone:
+      'Not in any server yet. Add the bot with the invite link below.',
+    serversHint:
+      'Updated when the connection is saved or tested. Add the bot to a server with the invite link; the permissions it needs come pre-selected.',
     invite: 'Invite link',
     inviteHint:
-      'Adds the bot to a server with the permissions it needs. The bot can be in any number of servers.',
+      'Add the bot to a server with this link; the permissions it needs come pre-selected. The bot can be in any number of servers.',
   },
 };
 

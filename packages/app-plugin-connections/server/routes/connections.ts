@@ -28,9 +28,11 @@ import {
   ConnectionRunOutcomeSchema,
   ConnectionRunSchema,
   ConnectionSchema,
+  ConnectionWebhookSchema,
   CreateConnectionInput,
   ListConnectionsQuery,
   ListRunsQuery,
+  RunsPageMeta,
   UpdateConnectionInput,
   WebhookReceiptSchema,
   type ConnectionRunView,
@@ -44,6 +46,8 @@ export interface ConnectionsRoutesOptions {
   readonly authorization: MiddlewareHandler;
   readonly service: DefaultConnectionsService;
   readonly platforms: ConnectionPlatformRegistry;
+  /** The application's public base path, such as `/main`, for the webhook address a platform is given. */
+  readonly publicBasePath: () => string;
 }
 
 const tags = ['Connections'];
@@ -82,6 +86,7 @@ function apiError(error: unknown): unknown {
     case 'UNKNOWN_PLATFORM':
     case 'INVALID_SETTINGS':
     case 'UNKNOWN_SECRET_FIELD':
+    case 'UNKNOWN_CAPABILITY':
       return new ApiError({ status: 'INVALID_ARGUMENT', ...base });
     case 'SECRETS_NOT_CONFIGURED':
     case 'SECRET_UNAVAILABLE':
@@ -106,7 +111,8 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
 export function createConnectionsRoutes(
   options: ConnectionsRoutesOptions,
 ): Hono<AuthorizationEnv> {
-  const { authenticate, authorization, service, platforms } = options;
+  const { authenticate, authorization, service, platforms, publicBasePath } =
+    options;
   const routes = new Hono<AuthorizationEnv>();
 
   const gate = (action: 'read' | 'manage') =>
@@ -127,6 +133,18 @@ export function createConnectionsRoutes(
     enabled: record.enabled,
     settings: { ...record.settings },
     identity: record.identity ? { ...record.identity } : null,
+    capabilities: [...record.capabilities],
+    capabilityChecks: record.capabilityChecks
+      ? Object.fromEntries(
+          Object.entries(record.capabilityChecks).map(([id, check]) => [
+            id,
+            {
+              state: check.state,
+              ...(check.missing ? { missing: [...check.missing] } : {}),
+            },
+          ]),
+        )
+      : null,
     state: record.state,
     lastError: record.lastError,
     checkedAt: iso(record.checkedAt),
@@ -190,6 +208,10 @@ export function createConnectionsRoutes(
       const data = platforms.list().map((platform) => ({
         id: platform.id,
         secretFields: [...platform.secretFields],
+        capabilities: (platform.capabilities ?? []).map((capability) => ({
+          id: capability.id,
+          default: capability.default !== false,
+        })),
         webhook: Boolean(platform.webhook),
         longLived: platform.start !== undefined,
       }));
@@ -337,9 +359,9 @@ export function createConnectionsRoutes(
       summary: 'List the runs of a connection',
       operationId: 'connectionsListRuns',
       description:
-        'The most recent first. Requires the `connections` settings item `read`.',
+        'A page of runs, the most recent first, tests left out: the connection itself says how its last test went. Requires the `connections` settings item `read`.',
       responses: {
-        '200': listResponse(ConnectionRunSchema),
+        '200': listResponse(ConnectionRunSchema, RunsPageMeta),
         ...apiErrorResponses,
         '404': apiErrorResponse(404),
       },
@@ -348,10 +370,54 @@ export function createConnectionsRoutes(
     apiValidator('query', ListRunsQuery),
     async (context) => {
       const { connectionId } = context.req.valid('param');
-      const { limit } = context.req.valid('query');
+      const { page, pageSize } = context.req.valid('query');
       await found(connectionId);
-      const data = (await service.runs(connectionId, limit ?? 20)).map(runView);
-      return context.json({ data, meta: { total: data.length } });
+      // What ran on its own; a test is someone checking the connection, which its state already shows.
+      const exceptKinds = ['test'];
+      const [runs, total] = await Promise.all([
+        service.runs(connectionId, pageSize, {
+          exceptKinds,
+          offset: (page - 1) * pageSize,
+        }),
+        service.countRuns(connectionId, { exceptKinds }),
+      ]);
+      return context.json({
+        data: runs.map(runView),
+        meta: { page, pageSize, total },
+      });
+    },
+  );
+
+  routes.get(
+    '/connections/:connectionId/webhook',
+    ...read,
+    describeRoute({
+      tags,
+      summary: 'Read the webhook of a connection',
+      operationId: 'connectionsReadWebhook',
+      description:
+        'The address to give the platform, when the inbox last received for this connection, and how many events wait or failed. Requires the `connections` settings item `read`.',
+      responses: {
+        '200': dataResponse(ConnectionWebhookSchema),
+        ...apiErrorResponses,
+        '404': apiErrorResponse(404),
+      },
+    }),
+    apiValidator('param', ConnectionParams),
+    async (context) => {
+      const { connectionId } = context.req.valid('param');
+      const record = await found(connectionId);
+      const inbox = await service.inbox(connectionId);
+      return context.json({
+        data: {
+          supported: Boolean(platforms.get(record.platform)?.webhook),
+          path: `${publicBasePath()}/api/connections/${encodeURIComponent(connectionId)}/webhook`,
+          lastReceivedAt: iso(inbox.lastReceivedAt),
+          pending: inbox.pending,
+          failed: inbox.failed,
+          lastError: inbox.lastError,
+        },
+      });
     },
   );
 

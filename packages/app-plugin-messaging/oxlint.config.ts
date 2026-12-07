@@ -1,3 +1,3 @@
-import { createNodeLibraryConfig } from '@nocobase/dev-config/oxlint';
+import { createClientLibraryConfig } from '@nocobase/dev-config/oxlint';
 
-export default createNodeLibraryConfig();
+export default createClientLibraryConfig();

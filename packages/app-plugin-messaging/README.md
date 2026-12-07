@@ -9,7 +9,9 @@ Two-way chat with instant messaging platforms: inbound queue, threads bound to b
 - Tables `messagingChats`, `messagingThreads`, `messagingInbound`, `messagingOutbound` and `messagingSenders`, every row carrying `platform` and `connectionId`.
 - A schedule that drains every channel every 5 seconds and once at shutdown, and prunes hourly.
 
-It has no HTTP routes and no client. See `skills/nocobase-app-plugin-messaging/SKILL.md` for the handler hooks and the platform's abstract members, and the Contract section of `AGENTS.md` for the design.
+- The Chats tab on a messaging connection's page (System settings › Connections), with its two routes: list a connection's chats with their message and thread counts and what waits or failed in each, and try a chat again.
+
+See `skills/nocobase-app-plugin-messaging/SKILL.md` for the handler hooks and the platform's abstract members, and the Contract section of `AGENTS.md` for the design.
 
 ## Verification
 

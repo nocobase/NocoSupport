@@ -4,27 +4,26 @@ const idID: StudioResource = {
   connection: {
     title: 'NocoBase Studio',
     description:
-      'NocoBase Studio issues that records can follow: each one’s title, description and state are read from Studio every few minutes, since Studio sends no webhooks.',
+      'Issue NocoBase Studio yang dapat diikuti oleh catatan: judul, deskripsi, dan status setiap issue dibaca dari Studio setiap beberapa menit, karena Studio tidak mengirim webhook.',
   },
   setup: {
-    key: 'In Studio, make an API key under Settings › API keys. A person’s key opens issues as that person; an organization key needs a default owner below.',
+    key: 'Di Studio, buat kunci API di Settings › API keys. Kunci milik seseorang membuka issue atas nama orang tersebut; kunci organisasi memerlukan pemilik default di bawah.',
     server:
-      'Enter the Studio server’s address with its application path, such as studio.example.com/main.',
+      'Masukkan alamat server Studio beserta jalur aplikasinya, misalnya studio.example.com/main.',
     owner:
-      'Optionally, name the Studio user who owns a new issue when the person it is for has no Studio account with the same email.',
-    save: 'Save; Test asks the server who the key is.',
+      'Opsional: tentukan pengguna Studio yang memiliki issue baru jika orang yang dituju tidak memiliki akun Studio dengan email yang sama.',
+    save: 'Simpan; Uji menanyakan ke server milik siapa kunci tersebut.',
   },
   form: {
-    server: 'Server address',
+    server: 'Alamat server',
     serverHint:
-      'The origin and the application path, under which Studio’s pages and its API are.',
-    serverInvalid:
-      'Write the server’s address, such as studio.example.com/main.',
-    token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    defaultOwner: 'Default owner',
+      'Origin dan jalur aplikasi, tempat halaman dan API Studio berada.',
+    serverInvalid: 'Tulis alamat server, misalnya studio.example.com/main.',
+    token: 'Kunci API',
+    tokenHint: 'Disimpan terenkripsi; tidak pernah ditampilkan lagi.',
+    defaultOwner: 'Pemilik default',
     defaultOwnerHint:
-      'A Studio user id. Left empty, a new issue is owned by the person whose email matches, else by the key’s own person.',
+      'ID pengguna Studio. Jika kosong, issue baru dimiliki oleh orang yang emailnya cocok, atau jika tidak ada, oleh pemilik kunci.',
   },
 };
 

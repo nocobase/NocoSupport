@@ -4,29 +4,31 @@ const deDE: JiraResource = {
   connection: {
     title: 'Jira',
     description:
-      'Jira Cloud work items that records can follow: each one’s summary, description and status are read from Jira.',
+      'Jira-Cloud-Arbeitselemente, denen Datensätze folgen können: Zusammenfassung, Beschreibung und Status werden jeweils aus Jira gelesen.',
   },
   setup: {
     token:
-      'Sign in to Atlassian as the account the connection acts for and create an API token:',
-    tokensPage: 'Atlassian API tokens',
+      'Melden Sie sich bei Atlassian mit dem Konto an, für das die Verbindung handelt, und erstellen Sie ein API-Token:',
+    tokensPage: 'Atlassian-API-Tokens',
     webhook:
-      'In Jira, under Settings › System › WebHooks, create a webhook to this application’s address followed by {{endpoint}}, with a secret of your own.',
+      'Erstellen Sie in Jira unter Settings › System › WebHooks einen Webhook auf die Adresse dieser Anwendung gefolgt von {{endpoint}}, mit dem unten unter Webhook-Secret generierten Secret.',
     events:
-      'Tick the Issue events created, updated and deleted. The webhook is optional: without it, work items are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the site, the account’s email, the token and the same secret here and save; Test signs in to Jira.',
+      'Aktivieren Sie die Issue-Ereignisse created, updated und deleted. Der Webhook ist optional: Ohne ihn werden Arbeitselemente alle paar Minuten erneut gelesen.',
+    endpointLater: 'die nach dem Speichern angezeigte Adresse',
+    save: 'Geben Sie hier die Site, die E-Mail des Kontos, das Token und dasselbe Secret ein und speichern Sie; Testen meldet sich bei Jira an.',
   },
   form: {
+    webhook:
+      'Damit kommen Änderungen an Arbeitselementen in Sekunden an; ohne ihn werden verknüpfte alle paar Minuten erneut gelesen.',
     site: 'Site',
-    siteHint: 'Your Jira Cloud site, such as acme.atlassian.net.',
-    email: 'Account email',
-    emailHint: 'The email of the account the API token belongs to.',
-    token: 'API token',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook secret',
+    siteHint: 'Ihre Jira-Cloud-Site, etwa acme.atlassian.net.',
+    email: 'Konto-E-Mail',
+    emailHint: 'Die E-Mail des Kontos, zu dem das API-Token gehört.',
+    token: 'API-Token',
+    tokenHint: 'Verschlüsselt gespeichert; es wird nie wieder angezeigt.',
+    webhookSecret: 'Webhook-Secret',
     webhookSecretHint:
-      'The secret Jira signs each delivery with; any long random text, entered in both places.',
+      'Das Secret, mit dem Jira jede Zustellung signiert, an beiden Stellen gleich: Hier generieren und in Jira kopieren.',
   },
 };
 

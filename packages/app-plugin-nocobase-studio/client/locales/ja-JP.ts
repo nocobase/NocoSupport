@@ -4,27 +4,27 @@ const jaJP: StudioResource = {
   connection: {
     title: 'NocoBase Studio',
     description:
-      'NocoBase Studio issues that records can follow: each one’s title, description and state are read from Studio every few minutes, since Studio sends no webhooks.',
+      'レコードがフォローできる NocoBase Studio の Issue です。Studio は Webhook を送信しないため、各 Issue のタイトル、説明、状態は数分ごとに Studio から読み取られます。',
   },
   setup: {
-    key: 'In Studio, make an API key under Settings › API keys. A person’s key opens issues as that person; an organization key needs a default owner below.',
+    key: 'Studio の Settings › API keys で API キーを作成します。個人のキーではその人として Issue を作成します。組織のキーでは下にデフォルトの担当者を指定する必要があります。',
     server:
-      'Enter the Studio server’s address with its application path, such as studio.example.com/main.',
+      'Studio サーバーのアドレスをアプリケーションパス付きで入力します（例: studio.example.com/main）。',
     owner:
-      'Optionally, name the Studio user who owns a new issue when the person it is for has no Studio account with the same email.',
-    save: 'Save; Test asks the server who the key is.',
+      '任意: Issue の対象者が同じメールアドレスの Studio アカウントを持っていない場合に、新しい Issue を担当する Studio ユーザーを指定します。',
+    save: '保存します。「テスト」でキーが誰のものかをサーバーに確認します。',
   },
   form: {
-    server: 'Server address',
+    server: 'サーバーアドレス',
     serverHint:
-      'The origin and the application path, under which Studio’s pages and its API are.',
+      'オリジンとアプリケーションパス。Studio のページと API はこの下にあります。',
     serverInvalid:
-      'Write the server’s address, such as studio.example.com/main.',
-    token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    defaultOwner: 'Default owner',
+      'サーバーのアドレスを入力してください（例: studio.example.com/main）。',
+    token: 'API キー',
+    tokenHint: '暗号化して保存され、再表示されることはありません。',
+    defaultOwner: 'デフォルトの担当者',
     defaultOwnerHint:
-      'A Studio user id. Left empty, a new issue is owned by the person whose email matches, else by the key’s own person.',
+      'Studio のユーザー ID。空の場合、新しい Issue はメールアドレスが一致する人が担当し、いなければキーの持ち主が担当します。',
   },
 };
 

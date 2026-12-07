@@ -3,6 +3,10 @@ import connections, {
   DefaultConnectionFormRegistry,
   type ConnectionView,
 } from '@nocobase/app-plugin-connections/client';
+import messaging, {
+  DefaultMessagingPlatformRegistry,
+  messagingPlatformsToken,
+} from '@nocobase/app-plugin-messaging/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
@@ -24,6 +28,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['botToken', 'appToken'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -31,20 +37,29 @@ const connection = {
 } satisfies ConnectionView;
 
 describe('Slack connection form', () => {
-  it('registers itself on the Connections page', async () => {
+  it('registers itself on the Connections page and names its threads for messaging', async () => {
     const container = new ServiceContainer();
     const registry = new DefaultConnectionFormRegistry();
     container.singleton(connectionFormsToken, () => registry);
+    const platforms = new DefaultMessagingPlatformRegistry();
+    container.singleton(messagingPlatformsToken, () => platforms);
     await new SlackFormProvider({
       container,
     } as unknown as ClientApplication).boot();
     expect(registry.get('slack')).toMatchObject({
       title: { key: 'connection.title', ns: SLACK_NS },
       defaultSettings: {},
+      account: { key: 'connection.account', ns: SLACK_NS },
+      runs: false,
+    });
+    // Messaging pages call threads what Slack calls them.
+    expect(platforms.get('slack')).toEqual({
+      platform: 'slack',
+      thread: { key: 'messaging.thread', ns: SLACK_NS },
     });
   });
 
-  it('asks for both tokens, never shows them, and names the workspace once tested', async () => {
+  it('asks for both tokens and never shows them', async () => {
     const onSecretsChange = vi.fn();
     await renderWithApp(
       <SlackConnectionForm
@@ -58,7 +73,7 @@ describe('Slack connection form', () => {
         errors={{}}
         disabled={false}
       />,
-      { namespace: SLACK_NS, plugins: [connections(), slack()] },
+      { namespace: SLACK_NS, plugins: [connections(), messaging(), slack()] },
     );
     expect(await screen.findByText('Bot token')).toBeInTheDocument();
     expect(screen.getByText('Slack apps')).toHaveAttribute(
@@ -66,10 +81,49 @@ describe('Slack connection form', () => {
       'https://api.slack.com/apps',
     );
     expect(screen.getByText(/socket_mode_enabled/u)).toBeInTheDocument();
-    expect(screen.getByText('Workspace: Our team')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('App-level token'), {
-      target: { value: 'xapp-new' },
-    });
+    fireEvent.change(
+      screen.getByLabelText('App-level token', { exact: false }),
+      {
+        target: { value: 'xapp-new' },
+      },
+    );
     expect(onSecretsChange).toHaveBeenLastCalledWith({ appToken: 'xapp-new' });
+    // Before a test has read the channels, the form says nothing about them.
+    expect(screen.queryByText('Channels')).not.toBeInTheDocument();
+  });
+
+  it('lists the channels the last test found the bot in, or says there are none', async () => {
+    const form = (channels: unknown) => (
+      <SlackConnectionForm
+        mode='edit'
+        connection={{
+          ...connection,
+          identity: { ...connection.identity, channels },
+        }}
+        settings={connection.settings}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={vi.fn()}
+        secretsSet={['botToken', 'appToken']}
+        errors={{}}
+        disabled={false}
+      />
+    );
+    const { rerender } = await renderWithApp(
+      form([
+        { id: 'C1', name: 'support', private: false },
+        { id: 'C2', name: 'vip-support', private: true },
+      ]),
+      { namespace: SLACK_NS, plugins: [connections(), messaging(), slack()] },
+    );
+    expect(await screen.findByText('Channels')).toBeInTheDocument();
+    expect(screen.getByText('support')).toBeInTheDocument();
+    expect(screen.getByText('vip-support')).toBeInTheDocument();
+    rerender(form([]));
+    expect(
+      await screen.findByText(
+        'Not in any channel yet. Invite the bot by typing /invite and its name in a channel, then save or test the connection.',
+      ),
+    ).toBeInTheDocument();
   });
 });

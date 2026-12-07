@@ -153,18 +153,24 @@ export class DefaultSlackService implements SlackService {
         if (!appToken)
           throw new Error('APP_TOKEN_MISSING: Enter the app-level token.');
         const identity = connection.identity ?? {};
-        const bot = await this.inspect(
-          { botToken, appToken },
-          {
-            name:
-              typeof identity.name === 'string'
-                ? identity.name
-                : connection.name,
-            teamName:
-              typeof identity.teamName === 'string' ? identity.teamName : null,
-          },
-        );
-        return { identity: { ...bot } };
+        const known = {
+          name:
+            typeof identity.name === 'string' ? identity.name : connection.name,
+          teamName:
+            typeof identity.teamName === 'string' ? identity.teamName : null,
+        };
+        const bot = await this.inspect({ botToken, appToken }, known);
+        // Where the bot has been invited, so its settings page shows whether the invite worked. Not knowing does not
+        // fail the test: the tokens work.
+        const channels = await this.gatewayFor({
+          connectionId: connection.id,
+          botToken,
+          appToken,
+          ...known,
+        })
+          .channels()
+          .catch((): undefined => undefined);
+        return { identity: { ...bot, ...(channels ? { channels } : {}) } };
       },
       start: async (connection: OpenConnection) => {
         await this.channel(connection.id).connect();

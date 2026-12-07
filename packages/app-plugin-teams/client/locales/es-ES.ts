@@ -4,7 +4,7 @@ const esES: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Un Azure Bot en Microsoft Teams: los clientes lo mencionan en un canal y conversan en el hilo del mensaje.',
+      'Un Azure Bot en Microsoft Teams: los usuarios lo mencionan en un canal y conversan en el hilo del mensaje.',
   },
   setup: {
     create: 'Crea un Azure Bot de un solo inquilino en Azure Portal:',

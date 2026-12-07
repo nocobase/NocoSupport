@@ -3,8 +3,9 @@ import type { FeishuResource } from './en-US.js';
 const idID: FeishuResource = {
   connection: {
     title: 'Lark / Feishu',
+    account: 'Bot',
     description:
-      'Bot aplikasi Feishu atau Lark: pelanggan menyebutnya di grup, atau membuka topik di grup topik, lalu berbicara di utasnya.',
+      'Bot aplikasi Feishu atau Lark: pengguna menyebutnya di grup, atau membuka topik di grup topik, lalu berbicara di utasnya.',
   },
   setup: {
     create:
@@ -15,7 +16,7 @@ const idID: FeishuResource = {
     credentials: 'Di Kredensial & Info Dasar, salin App ID dan App Secret.',
     events:
       'Di Peristiwa & Callback, terima peristiwa melalui koneksi panjang dan tambahkan im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1, dan im.chat.updated_v1; lalu terbitkan versi.',
-    save: 'Masukkan App ID dan App Secret di sini lalu simpan; Uji memeriksanya ke Feishu.',
+    save: 'Masukkan App ID dan App Secret di sini lalu simpan; saat disimpan, keduanya diperiksa ke Feishu.',
   },
   form: {
     domain: 'Edisi',
@@ -28,6 +29,11 @@ const idID: FeishuResource = {
     appSecretHint: 'Disimpan terenkripsi; tidak akan ditampilkan lagi.',
     longConnectionHint:
       'Peristiwa datang melalui koneksi panjang yang dibuka server ini, jadi tidak perlu alamat publik.',
+    groups: 'Grup',
+    groupsNone:
+      'Belum ada di grup mana pun. Tambahkan bot di pengaturan grup, bagian Bot, lalu simpan atau uji koneksi.',
+    groupsHint:
+      'Diperbarui saat koneksi disimpan atau diuji. Tambahkan bot ke grup di pengaturan grup, bagian Bot.',
   },
 };
 

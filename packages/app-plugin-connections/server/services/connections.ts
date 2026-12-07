@@ -8,6 +8,7 @@ import {
 
 import { ConnectionsError, errorMessage } from '../errors.js';
 import type {
+  ConnectionCapabilityCheck,
   ConnectionChange,
   ConnectionInput,
   ConnectionPlatform,
@@ -59,6 +60,17 @@ export interface ConnectionsServiceOptions {
 }
 
 /** One recorded run, as the settings page lists it. */
+/** A connection's webhook inbox at a glance (`inbox`). */
+export interface ConnectionInboxSummary {
+  readonly lastReceivedAt: Date | null;
+  /** Received and not handled yet, retries included. */
+  readonly pending: number;
+  /** Given up on after its retries. */
+  readonly failed: number;
+  /** Why the latest failed one failed. */
+  readonly lastError: string | null;
+}
+
 export interface ConnectionRunRecord {
   readonly id: string;
   readonly connectionId: string;
@@ -85,8 +97,24 @@ export function backoffMs(failures: number): number {
   return minutes(BACKOFF_MINUTES[step] ?? 60);
 }
 
-function toRecord(row: Row): ConnectionRecord {
+/** The capabilities a connection has until someone chooses: those its platform declares on by default. */
+export function defaultCapabilities(
+  platform: Pick<ConnectionPlatform, 'capabilities'> | undefined,
+): readonly string[] {
+  return (platform?.capabilities ?? [])
+    .filter((capability) => capability.default !== false)
+    .map((capability) => capability.id);
+}
+
+function toRecord(
+  row: Row,
+  platform: ConnectionPlatform | undefined,
+): ConnectionRecord {
   const state = stringValue(row.state);
+  const stored = jsonValue<string[]>(row.capabilities);
+  const declared = new Set(
+    (platform?.capabilities ?? []).map((capability) => capability.id),
+  );
   return {
     id: stringValue(row.id),
     platform: stringValue(row.platform),
@@ -94,6 +122,14 @@ function toRecord(row: Row): ConnectionRecord {
     enabled: boolValue(row.enabled),
     settings: jsonValue<Record<string, unknown>>(row.settings) ?? {},
     identity: jsonValue<Record<string, unknown>>(row.identity),
+    // A capability the platform no longer declares is dropped; one never chosen is the platform's default.
+    capabilities: Array.isArray(stored)
+      ? stored.filter((id) => declared.has(id))
+      : defaultCapabilities(platform),
+    capabilityChecks:
+      jsonValue<Record<string, ConnectionCapabilityCheck>>(
+        row.capabilityChecks,
+      ) ?? null,
     state: state === 'ok' || state === 'error' ? state : 'off',
     lastError: nullableString(row.lastError),
     checkedAt: dateValue(row.checkedAt),
@@ -150,6 +186,10 @@ export class DefaultConnectionsService implements ConnectionsService {
     return this.options.connection();
   }
 
+  private toRecord(row: Row): ConnectionRecord {
+    return toRecord(row, this.options.platforms.get(stringValue(row.platform)));
+  }
+
   public get canSeal(): boolean {
     return this.options.secrets.ready;
   }
@@ -160,14 +200,15 @@ export class DefaultConnectionsService implements ConnectionsService {
     let query = this.db()
       .query.selectFrom('connections')
       .selectAll()
-      .orderBy('name');
+      .orderBy('platform')
+      .orderBy('createdAt');
     if (platform) query = query.where('platform', '=', platform);
-    return (await query.execute<Row>()).map(toRecord);
+    return (await query.execute<Row>()).map((row) => this.toRecord(row));
   }
 
   public async get(id: string): Promise<ConnectionRecord | undefined> {
     const row = await this.row(id);
-    return row ? toRecord(row) : undefined;
+    return row ? this.toRecord(row) : undefined;
   }
 
   /** The names of the secret fields that hold a value. Opens the secrets; empty when they cannot be opened. */
@@ -184,21 +225,89 @@ export class DefaultConnectionsService implements ConnectionsService {
   public async open(id: string): Promise<OpenConnection | undefined> {
     const row = await this.row(id);
     if (!row) return undefined;
-    return { ...toRecord(row), secrets: this.unseal(row) };
+    return { ...this.toRecord(row), secrets: this.unseal(row) };
   }
 
   public async runs(
     id: string,
     limit = 20,
+    options: {
+      readonly exceptKinds?: readonly string[];
+      /** How many of the newest to pass over first, for a later page. */
+      readonly offset?: number;
+    } = {},
   ): Promise<readonly ConnectionRunRecord[]> {
-    const rows = await this.db()
+    let query = this.db()
       .query.selectFrom('connectionRuns')
       .selectAll()
-      .where('connectionId', '=', id)
+      .where('connectionId', '=', id);
+    if (options.exceptKinds?.length)
+      query = query.where('kind', 'not in', [...options.exceptKinds]);
+    const rows = await query
       .orderBy('startedAt', 'desc')
+      .orderBy('id', 'desc')
       .limit(limit)
+      .offset(options.offset ?? 0)
       .execute<Row>();
     return rows.map(toRun);
+  }
+
+  /** How many runs a connection has, those of `exceptKinds` left out. */
+  public async countRuns(
+    id: string,
+    options: { readonly exceptKinds?: readonly string[] } = {},
+  ): Promise<number> {
+    let query = this.db()
+      .query.selectFrom('connectionRuns')
+      .select((eb) => [eb.fn.countAll<number>().as('count')])
+      .where('connectionId', '=', id);
+    if (options.exceptKinds?.length)
+      query = query.where('kind', 'not in', [...options.exceptKinds]);
+    const row = await query.executeTakeFirst<Row>();
+    return numberValue(row?.count);
+  }
+
+  /** What the webhook inbox holds for a connection: when it last received, and what waits or failed. */
+  public async inbox(id: string): Promise<ConnectionInboxSummary> {
+    const rows = await this.db()
+      .query.selectFrom('connectionWebhookEvents')
+      .select((eb) => [
+        'state',
+        eb.fn.countAll<number>().as('count'),
+        eb.fn.max('receivedAt').as('last'),
+      ])
+      .where('connectionId', '=', id)
+      .groupBy('state')
+      .execute<Row>();
+    const count = (state: string) =>
+      numberValue(rows.find((row) => row.state === state)?.count);
+    const lastReceivedAt = rows
+      .map((row) => dateValue(row.last))
+      .filter((date): date is Date => date !== null)
+      .reduce<Date | null>(
+        (latest, date) => (!latest || date > latest ? date : latest),
+        null,
+      );
+    const failed = count('failed');
+    const lastFailure = failed
+      ? await this.db()
+          .query.selectFrom('connectionWebhookEvents')
+          .select(['lastError'])
+          .where('connectionId', '=', id)
+          .where('state', '=', 'failed')
+          .orderBy('receivedAt', 'desc')
+          .limit(1)
+          .executeTakeFirst<Row>()
+      : undefined;
+    return {
+      lastReceivedAt,
+      pending: count('pending'),
+      failed,
+      lastError:
+        typeof lastFailure?.lastError === 'string'
+          ? lastFailure.lastError
+          : null,
+    };
   }
 
   private async row(id: string): Promise<Row | undefined> {
@@ -286,6 +395,24 @@ export class DefaultConnectionsService implements ConnectionsService {
     return result.data;
   }
 
+  private validCapabilities(
+    platform: ConnectionPlatform,
+    capabilities: readonly string[],
+  ): string[] {
+    const declared = (platform.capabilities ?? []).map(
+      (capability) => capability.id,
+    );
+    for (const id of capabilities)
+      if (!declared.includes(id))
+        throw new ConnectionsError(
+          'UNKNOWN_CAPABILITY',
+          `${platform.id} has no capability "${id}".`,
+          { capability: id },
+        );
+    // Kept in the order the platform declares them, once each.
+    return declared.filter((id) => capabilities.includes(id));
+  }
+
   private mergeSecrets(
     platform: ConnectionPlatform,
     current: Readonly<Record<string, string>>,
@@ -310,6 +437,10 @@ export class DefaultConnectionsService implements ConnectionsService {
     const id = input.id ?? randomUUID();
     const settings = this.validSettings(platform, input.settings);
     const secrets = this.mergeSecrets(platform, {}, input.secrets);
+    const capabilities =
+      input.capabilities === undefined
+        ? null
+        : this.validCapabilities(platform, input.capabilities);
     const now = this.now();
     try {
       await this.db()
@@ -317,11 +448,13 @@ export class DefaultConnectionsService implements ConnectionsService {
         .values({
           id,
           platform: platform.id,
-          name: input.name,
+          name: input.name ?? platform.id,
           enabled: input.enabled ?? false,
           settings: jsonText(settings),
           secrets: this.seal(platform.id, id, secrets),
           identity: null,
+          capabilities: capabilities === null ? null : jsonText(capabilities),
+          capabilityChecks: null,
           state: 'off',
           lastError: null,
           checkedAt: null,
@@ -350,7 +483,7 @@ export class DefaultConnectionsService implements ConnectionsService {
   ): Promise<ConnectionRecord> {
     const row = await this.row(id);
     if (!row) throw this.notFound(id);
-    const record = toRecord(row);
+    const record = this.toRecord(row);
     const platform = this.platformOf(record.platform);
     const changes: Row = { updatedAt: this.now() };
     let reconfigured = false;
@@ -364,6 +497,15 @@ export class DefaultConnectionsService implements ConnectionsService {
       const next = this.mergeSecrets(platform, current, input.secrets);
       changes.secrets = this.seal(platform.id, id, next);
       reconfigured = true;
+    }
+    if (input.capabilities !== undefined) {
+      const next = this.validCapabilities(platform, input.capabilities);
+      if (next.join() !== record.capabilities.join()) {
+        changes.capabilities = jsonText(next);
+        // What the last test found was for other capabilities.
+        changes.capabilityChecks = null;
+        reconfigured = true;
+      }
     }
     if (input.enabled !== undefined && input.enabled !== record.enabled) {
       changes.enabled = input.enabled;
@@ -505,7 +647,7 @@ export class DefaultConnectionsService implements ConnectionsService {
   ): Promise<ConnectionRunOutcome> {
     const row = await this.row(id);
     if (!row) throw this.notFound(id);
-    const record = toRecord(row);
+    const record = this.toRecord(row);
     const platform = this.platformOf(record.platform);
     // A test is asked for by a person and runs on a disabled or paused connection; a scheduled run does not.
     if (!manual && !record.enabled) return this.skip(id, kind, 'DISABLED');
@@ -524,6 +666,8 @@ export class DefaultConnectionsService implements ConnectionsService {
       runId = await this.insertRun(id, kind, 'running');
       let result: ConnectionRunResult | void;
       let identity: Readonly<Record<string, unknown>>;
+      let checks: Readonly<Record<string, ConnectionCapabilityCheck>> | null =
+        record.capabilityChecks;
       try {
         const connection: OpenConnection = {
           ...record,
@@ -531,6 +675,12 @@ export class DefaultConnectionsService implements ConnectionsService {
         };
         // The credential check before every run; for a test it is the whole run.
         identity = (await platform.test(connection)).identity;
+        // A person's test also checks what each switched-on capability needs; a scheduled run does not pay for it.
+        if (manual)
+          checks = await this.checkCapabilities(platform, {
+            ...connection,
+            identity,
+          });
         result = await work({ ...connection, identity });
       } catch (error) {
         const message = errorMessage(error);
@@ -543,6 +693,7 @@ export class DefaultConnectionsService implements ConnectionsService {
         .query.updateTable('connections')
         .set({
           identity: jsonText(identity),
+          capabilityChecks: jsonText(checks),
           state: 'ok',
           lastError: null,
           checkedAt: this.now(),
@@ -554,6 +705,28 @@ export class DefaultConnectionsService implements ConnectionsService {
       return { state: 'succeeded', runId };
     } finally {
       this.inFlight.delete(id);
+    }
+  }
+
+  private async checkCapabilities(
+    platform: ConnectionPlatform,
+    connection: OpenConnection,
+  ): Promise<Readonly<Record<string, ConnectionCapabilityCheck>> | null> {
+    if (!platform.checkCapabilities || connection.capabilities.length === 0)
+      return null;
+    try {
+      return await platform.checkCapabilities(
+        connection,
+        connection.capabilities,
+      );
+    } catch (error) {
+      this.options.logger?.warn(
+        `Could not check the capabilities of connection ${connection.id}.`,
+        { error: errorMessage(error) },
+      );
+      return Object.fromEntries(
+        connection.capabilities.map((id) => [id, { state: 'unverified' }]),
+      );
     }
   }
 
@@ -675,7 +848,7 @@ export class DefaultConnectionsService implements ConnectionsService {
   ): Promise<WebhookReceipt> {
     const row = await this.row(connectionId);
     if (!row || !boolValue(row.enabled)) throw this.notFound(connectionId);
-    const record = toRecord(row);
+    const record = this.toRecord(row);
     const platform = this.options.platforms.get(record.platform);
     if (!platform?.webhook)
       throw new ConnectionsError(
@@ -829,7 +1002,7 @@ export class DefaultConnectionsService implements ConnectionsService {
     const attempts = event.attempts + 1;
     try {
       const connection: OpenConnection = {
-        ...toRecord(connectionRow),
+        ...this.toRecord(connectionRow),
         secrets: this.unseal(connectionRow),
       };
       await platform.webhook.handle({ ...event, attempts }, connection);

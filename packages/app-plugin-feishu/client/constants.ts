@@ -7,3 +7,12 @@ export const DEVELOPER_CONSOLES = {
   feishu: 'https://open.feishu.cn/app',
   lark: 'https://open.larksuite.com/app',
 } as const;
+
+/** What stands in for a group without an avatar: the first letters of its first two words, or its first character. */
+export const groupAcronym = (name: string): string =>
+  name
+    .split(/\s+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('');

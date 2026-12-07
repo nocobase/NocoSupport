@@ -4,7 +4,7 @@ const enUS = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'An Azure Bot in Microsoft Teams: customers mention it in a channel and talk in the message’s thread.',
+      'An Azure Bot in Microsoft Teams: people mention it in a channel and talk in the message’s thread.',
   },
   setup: {
     create: 'Create an Azure Bot, single-tenant, in the Azure portal:',

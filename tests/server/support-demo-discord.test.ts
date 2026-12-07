@@ -17,6 +17,7 @@ import { supportDiscordToken } from '../../server/providers/support-discord.js';
 import {
   DEMO_DISCORD_TOKEN,
   DEMO_DISCORD_BOT_ID,
+  DEMO_DISCORD_SERVER_ID,
   DEMO_DISCORD_STAFF_ROLE_ID,
   DemoDiscordGateway,
 } from '../../server/providers/support-discord/demo-gateway.js';
@@ -172,6 +173,9 @@ test('imports Discord connection, channel counts, thread conversations and files
     name: zhCN.discord.botName,
     readsMessages: true,
   });
+  expect(await gateway.servers()).toEqual([
+    { id: DEMO_DISCORD_SERVER_ID, name: 'NocoBase Community', icon: null },
+  ]);
   await gateway.channel('unused');
   await gateway.guildName('unused');
   await gateway.userName('unused');

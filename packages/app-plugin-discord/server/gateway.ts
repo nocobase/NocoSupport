@@ -160,6 +160,14 @@ export interface DiscordBotIdentity {
   readonly readsMessages: boolean;
 }
 
+/** A server the bot has been added to. */
+export interface DiscordServer {
+  readonly id: string;
+  readonly name: string;
+  /** The server's icon hash, for its image on Discord's CDN; null for a server without one. */
+  readonly icon: string | null;
+}
+
 export interface DiscordConnectionCallbacks {
   readonly onLifecycle: (event: DiscordLifecycleEvent) => Promise<void>;
   readonly onEvent: (event: DiscordMessageEvent) => Promise<void>;
@@ -209,6 +217,18 @@ export class DiscordGateway {
         (flags & ApplicationFlags.GatewayMessageContent) !== 0 ||
         (flags & ApplicationFlags.GatewayMessageContentLimited) !== 0,
     };
+  }
+
+  /** The servers the bot has been added to, the first 200 as Discord lists them. */
+  async servers(): Promise<DiscordServer[]> {
+    const guilds = await this.call<
+      { id: string; name: string; icon?: string | null }[]
+    >(() => this.rest.get(Routes.userGuilds()));
+    return guilds.map((guild) => ({
+      id: guild.id,
+      name: guild.name,
+      icon: guild.icon ?? null,
+    }));
   }
 
   /** What a channel is called and, when it is a thread, the channel it belongs to. */

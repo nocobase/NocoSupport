@@ -24,6 +24,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['appSecret'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -41,6 +43,8 @@ describe('Feishu connection form', () => {
     expect(registry.get('feishu')).toMatchObject({
       title: { key: 'connection.title', ns: FEISHU_NS },
       defaultSettings: { appId: '', domain: 'feishu' },
+      account: { key: 'connection.account', ns: FEISHU_NS },
+      runs: false,
     });
   });
 
@@ -66,18 +70,62 @@ describe('Feishu connection form', () => {
       'href',
       'https://open.larksuite.com/app',
     );
-    const appId = screen.getByLabelText('App ID');
+    const appId = screen.getByLabelText('App ID', { exact: false });
     expect(appId).toHaveValue('cli_test');
     fireEvent.change(appId, { target: { value: 'cli_other' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({
       appId: 'cli_other',
       domain: 'lark',
     });
-    fireEvent.change(screen.getByLabelText('App Secret'), {
+    fireEvent.change(screen.getByLabelText('App Secret', { exact: false }), {
       target: { value: 'new-secret' },
     });
     expect(onSecretsChange).toHaveBeenLastCalledWith({
       appSecret: 'new-secret',
     });
+    // Before a test has read the groups, the form says nothing about them.
+    expect(screen.queryByText('Groups')).not.toBeInTheDocument();
+  });
+
+  it('lists the groups the last test found the bot in, or says there are none', async () => {
+    const form = (groups: unknown) => (
+      <FeishuConnectionForm
+        mode='edit'
+        connection={{
+          ...connection,
+          identity: { ...connection.identity, groups },
+        }}
+        settings={connection.settings}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={vi.fn()}
+        secretsSet={['appSecret']}
+        errors={{}}
+        disabled={false}
+      />
+    );
+    const { rerender } = await renderWithApp(
+      form([
+        {
+          id: 'oc_acme',
+          name: 'Acme support',
+          avatar: 'https://example.com/acme.png',
+        },
+        { id: 'oc_labs', name: 'Acme labs', avatar: null },
+      ]),
+      { namespace: FEISHU_NS, plugins: [connections(), feishu()] },
+    );
+    expect(await screen.findByText('Groups')).toBeInTheDocument();
+    expect(screen.getByText('Acme support')).toBeInTheDocument();
+    // A group without an avatar, or whose avatar has not loaded, shows its initials.
+    expect(screen.getByText('Acme labs').closest('li')).toHaveTextContent(
+      /^AlAcme labs$/u,
+    );
+    rerender(form([]));
+    expect(
+      await screen.findByText(
+        'Not in any group yet. Add the bot in a group’s settings under Bots, then save or test the connection.',
+      ),
+    ).toBeInTheDocument();
   });
 });

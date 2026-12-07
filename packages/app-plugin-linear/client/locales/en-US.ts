@@ -18,6 +18,8 @@ const enUS = {
     save: 'Enter the key and the signing secret here and save; Test checks the key with Linear.',
   },
   form: {
+    webhook:
+      'With it, changes to issues arrive within seconds; without it, linked ones are read again every few minutes.',
     token: 'API key',
     tokenHint: 'Kept sealed; it is never shown again.',
     webhookSecret: 'Webhook signing secret',

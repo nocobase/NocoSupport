@@ -1,6 +1,8 @@
 import {
-  ConnectionSecretInput,
   type ConnectionFormProps,
+  ConnectionRequiredMark,
+  ConnectionSecretInput,
+  ConnectionSetupSteps,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -39,6 +41,7 @@ const validServer = (value: string): boolean => {
  * owner of a new issue, and how to set them up. Studio sends no webhooks, so there is none to set up.
  */
 export function StudioConnectionForm({
+  mode,
   settings,
   onSettingsChange,
   secrets,
@@ -54,15 +57,21 @@ export function StudioConnectionForm({
   const ownerError = errors['settings.defaultOwner'];
   return (
     <FieldGroup>
-      <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
-        {STEPS.map((step) => (
-          <li key={step}>{t(`setup.${step}`)}</li>
-        ))}
-      </ol>
+      <ConnectionSetupSteps defaultOpen={mode === 'create'}>
+        <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
+          {STEPS.map((step) => (
+            <li key={step}>{t(`setup.${step}`)}</li>
+          ))}
+        </ol>
+      </ConnectionSetupSteps>
       <Field data-invalid={invalid || Boolean(serverError)}>
-        <FieldLabel htmlFor='studio-server'>{t('form.server')}</FieldLabel>
+        <FieldLabel htmlFor='studio-server'>
+          {t('form.server')}
+          <ConnectionRequiredMark />
+        </FieldLabel>
         <Input
           id='studio-server'
+          required
           value={server}
           placeholder='studio.example.com/main'
           disabled={disabled}
@@ -84,6 +93,7 @@ export function StudioConnectionForm({
       </Field>
       <ConnectionSecretInput
         field='token'
+        required
         label={t('form.token')}
         description={t('form.tokenHint')}
         secrets={secrets}

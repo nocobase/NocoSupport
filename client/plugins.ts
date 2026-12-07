@@ -33,6 +33,7 @@ import github from '@nocobase/app-plugin-github/client';
 import linear from '@nocobase/app-plugin-linear/client';
 import jira from '@nocobase/app-plugin-jira/client';
 import nocobaseStudio from '@nocobase/app-plugin-nocobase-studio/client';
+import messaging from '@nocobase/app-plugin-messaging/client';
 
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
@@ -75,6 +76,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   linear(),
   jira(),
   nocobaseStudio(),
+  messaging(),
 ]);
 
 export default clientPlugins;

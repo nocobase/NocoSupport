@@ -20,6 +20,34 @@ export interface MessagingChatRef {
   readonly chatId: string;
 }
 
+/** One chat of a connection as the Chats tab lists it: what is bound to it and how its messages stand. */
+export interface MessagingChatSummary {
+  /** The chat's row id. */
+  readonly id: string;
+  readonly platform: string;
+  readonly connectionId: string;
+  /** The platform's id for the chat. */
+  readonly chatId: string;
+  readonly name: string | null;
+  /** Shared with another organization, where the platform has such chats. */
+  readonly external: boolean;
+  /** The business record the chat is bound to, if any. */
+  readonly subject: MessagingSubject | null;
+  /** How many received messages are still kept: handled and ignored ones are pruned after 30 days. */
+  readonly messages: number;
+  /** How many threads were opened in it. */
+  readonly threads: number;
+  /** Received messages the business keeps waiting, until the chat is requeued. */
+  readonly waiting: number;
+  /** Received messages whose handling failed for good. */
+  readonly failed: number;
+  /** Replies that could not be sent for good. */
+  readonly failedReplies: number;
+  /** When the newest message still kept arrived, or null. */
+  readonly lastMessageAt: Date | null;
+  readonly createdAt: Date;
+}
+
 export interface MessagingService {
   /** Adds a platform connection's channel; its rows are drained and pruned from then on. */
   addChannel(channel: MessagingChannel): void;
@@ -57,6 +85,13 @@ export interface MessagingService {
     readonly connectionId?: string;
     readonly subject?: MessagingSubject;
   }): Promise<MessagingRow[]>;
+  /** A connection's chats with what waits or failed in each, the newest first. */
+  chatSummaries(connectionId: string): Promise<MessagingChatSummary[]>;
+  /**
+   * Tries a chat again: what waited or failed in it goes back to handling, and its failed replies go round again.
+   * Answers how many messages it took up, or null when there is no chat by this row id.
+   */
+  retryChat(id: string): Promise<number | null>;
   /** The threads bound to a subject, oldest first. */
   threads(subject: MessagingSubject): Promise<MessagingRow[]>;
   /** Drains every channel once. */

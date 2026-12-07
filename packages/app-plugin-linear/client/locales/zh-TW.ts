@@ -18,6 +18,8 @@ const zhTW: LinearResource = {
     save: '在這裡填入 API 金鑰和簽署密鑰並儲存；「測試」會用 Linear 檢查金鑰。',
   },
   form: {
+    webhook:
+      '設定後，Issue 的變化幾秒內就會同步過來；不設定時，已關聯的 Issue 每隔幾分鐘定時重新讀取一次。',
     token: 'API 金鑰',
     tokenHint: '加密保存，不會再次顯示。',
     webhookSecret: 'Webhook 簽署密鑰',

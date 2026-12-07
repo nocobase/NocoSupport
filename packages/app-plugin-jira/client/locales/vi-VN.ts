@@ -4,29 +4,31 @@ const viVN: JiraResource = {
   connection: {
     title: 'Jira',
     description:
-      'Jira Cloud work items that records can follow: each one’s summary, description and status are read from Jira.',
+      'Các work item trên Jira Cloud mà bản ghi có thể theo dõi: tóm tắt, mô tả và trạng thái của từng mục được đọc từ Jira.',
   },
   setup: {
     token:
-      'Sign in to Atlassian as the account the connection acts for and create an API token:',
-    tokensPage: 'Atlassian API tokens',
+      'Đăng nhập Atlassian bằng tài khoản mà kết nối đại diện và tạo một API token:',
+    tokensPage: 'API token của Atlassian',
     webhook:
-      'In Jira, under Settings › System › WebHooks, create a webhook to this application’s address followed by {{endpoint}}, with a secret of your own.',
+      'Trong Jira, tại Settings › System › WebHooks, tạo một webhook tới địa chỉ của ứng dụng này kèm theo {{endpoint}}, với secret được tạo ở mục Secret của webhook bên dưới.',
     events:
-      'Tick the Issue events created, updated and deleted. The webhook is optional: without it, work items are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the site, the account’s email, the token and the same secret here and save; Test signs in to Jira.',
+      'Đánh dấu các sự kiện Issue created, updated và deleted. Webhook là tùy chọn: nếu không có, các work item sẽ được đọc lại sau mỗi vài phút.',
+    endpointLater: 'địa chỉ hiển thị sau khi lưu',
+    save: 'Nhập site, email của tài khoản, token và cùng secret đó vào đây rồi lưu; Kiểm tra sẽ đăng nhập vào Jira.',
   },
   form: {
+    webhook:
+      'Khi có webhook, thay đổi của hạng mục công việc đến trong vài giây; nếu không, các mục đã liên kết được đọc lại sau mỗi vài phút.',
     site: 'Site',
-    siteHint: 'Your Jira Cloud site, such as acme.atlassian.net.',
-    email: 'Account email',
-    emailHint: 'The email of the account the API token belongs to.',
+    siteHint: 'Site Jira Cloud của bạn, ví dụ acme.atlassian.net.',
+    email: 'Email tài khoản',
+    emailHint: 'Email của tài khoản sở hữu API token.',
     token: 'API token',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook secret',
+    tokenHint: 'Được lưu mã hóa; sẽ không bao giờ hiển thị lại.',
+    webhookSecret: 'Secret của webhook',
     webhookSecretHint:
-      'The secret Jira signs each delivery with; any long random text, entered in both places.',
+      'Secret mà Jira dùng để ký mỗi lần gửi, giống nhau ở cả hai nơi: tạo ở đây rồi sao chép sang Jira.',
   },
 };
 

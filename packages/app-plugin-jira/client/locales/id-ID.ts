@@ -4,29 +4,31 @@ const idID: JiraResource = {
   connection: {
     title: 'Jira',
     description:
-      'Jira Cloud work items that records can follow: each one’s summary, description and status are read from Jira.',
+      'Item kerja Jira Cloud yang dapat diikuti oleh catatan: ringkasan, deskripsi, dan status masing-masing dibaca dari Jira.',
   },
   setup: {
     token:
-      'Sign in to Atlassian as the account the connection acts for and create an API token:',
-    tokensPage: 'Atlassian API tokens',
+      'Masuk ke Atlassian sebagai akun yang diwakili koneksi ini dan buat API token:',
+    tokensPage: 'API token Atlassian',
     webhook:
-      'In Jira, under Settings › System › WebHooks, create a webhook to this application’s address followed by {{endpoint}}, with a secret of your own.',
+      'Di Jira, pada Settings › System › WebHooks, buat webhook ke alamat aplikasi ini diikuti {{endpoint}}, dengan secret yang dibuat di bawah pada Secret webhook.',
     events:
-      'Tick the Issue events created, updated and deleted. The webhook is optional: without it, work items are read again every few minutes.',
-    endpointLater: 'the address shown after saving',
-    save: 'Enter the site, the account’s email, the token and the same secret here and save; Test signs in to Jira.',
+      'Centang event Issue created, updated, dan deleted. Webhook bersifat opsional: tanpanya, item kerja dibaca ulang setiap beberapa menit.',
+    endpointLater: 'alamat yang ditampilkan setelah disimpan',
+    save: 'Masukkan situs, email akun, token, dan secret yang sama di sini lalu simpan; Uji masuk ke Jira.',
   },
   form: {
-    site: 'Site',
-    siteHint: 'Your Jira Cloud site, such as acme.atlassian.net.',
-    email: 'Account email',
-    emailHint: 'The email of the account the API token belongs to.',
+    webhook:
+      'Dengan webhook, perubahan item kerja tiba dalam hitungan detik; tanpanya, yang tertaut dibaca ulang setiap beberapa menit.',
+    site: 'Situs',
+    siteHint: 'Situs Jira Cloud Anda, misalnya acme.atlassian.net.',
+    email: 'Email akun',
+    emailHint: 'Email akun pemilik API token.',
     token: 'API token',
-    tokenHint: 'Kept sealed; it is never shown again.',
-    webhookSecret: 'Webhook secret',
+    tokenHint: 'Disimpan terenkripsi; tidak akan pernah ditampilkan lagi.',
+    webhookSecret: 'Secret webhook',
     webhookSecretHint:
-      'The secret Jira signs each delivery with; any long random text, entered in both places.',
+      'Secret yang digunakan Jira untuk menandatangani setiap pengiriman, sama di kedua tempat: buat di sini lalu salin ke Jira.',
   },
 };
 

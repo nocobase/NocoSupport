@@ -8,7 +8,9 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import type { ConnectionsClientOptions } from '../options.js';
 import {
   connectionFormsToken,
+  connectionTabsToken,
   DefaultConnectionFormRegistry,
+  DefaultConnectionTabRegistry,
 } from '../registry.js';
 
 export class ConnectionFormsProvider extends ServiceProvider<ClientApplication> {
@@ -29,6 +31,10 @@ export class ConnectionFormsProvider extends ServiceProvider<ClientApplication> 
       for (const form of this.forms ?? []) registry.register(form);
       return registry;
     });
+    this.app.container.singleton(
+      connectionTabsToken,
+      () => new DefaultConnectionTabRegistry(),
+    );
   }
 }
 

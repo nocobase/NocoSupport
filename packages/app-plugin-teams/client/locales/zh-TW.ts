@@ -4,7 +4,7 @@ const zhTW: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Microsoft Teams 裡的 Azure 機器人：客戶在頻道裡 @機器人，在那則訊息的回覆串裡溝通。',
+      'Microsoft Teams 裡的 Azure 機器人：用戶在頻道裡 @機器人，在那則訊息的回覆串裡溝通。',
   },
   setup: {
     create: '在 Azure 入口網站建立一個單一租用戶的 Azure Bot：',

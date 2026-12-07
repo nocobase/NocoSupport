@@ -24,6 +24,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: ['issues', 'pullRequests', 'code'],
+  capabilityChecks: null,
   secretsSet: ['token'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -41,7 +43,64 @@ describe('GitHub connection form', () => {
     expect(registry.get('github')).toMatchObject({
       title: { key: 'connection.title', ns: GITHUB_NS },
       defaultSettings: {},
+      // The webhook's secret sits with its address, in the form.
+      webhookInForm: true,
+      // Issues and pull requests are followed, repositories read.
+      purposes: ['issues', 'pullRequests', 'code'],
+      capabilityDescriptions: {
+        issues: { key: 'capabilities.issues', ns: GITHUB_NS },
+        pullRequests: { key: 'capabilities.pullRequests', ns: GITHUB_NS },
+        code: { key: 'capabilities.code', ns: GITHUB_NS },
+      },
     });
+  });
+
+  it('asks for the token permissions and webhook events of the capabilities switched on', async () => {
+    const form = (capabilities: readonly string[]) => (
+      <GithubConnectionForm
+        mode='create'
+        connection={null}
+        settings={{}}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={vi.fn()}
+        secretsSet={[]}
+        capabilities={capabilities}
+        errors={{}}
+        disabled={false}
+      />
+    );
+    const { rerender } = await renderWithApp(
+      form(['issues', 'pullRequests', 'code']),
+      { namespace: GITHUB_NS, plugins: [connections(), github()] },
+    );
+    expect(
+      await screen.findByText(
+        /with Issues read and write, Pull requests read-only, Contents read-only, Metadata read-only:/u,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/tick Issues, Pull requests, and Issue comments\./u),
+    ).toBeInTheDocument();
+    rerender(form(['pullRequests']));
+    expect(
+      await screen.findByText(
+        /with Pull requests read-only, Metadata read-only:/u,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/tick Pull requests and Issue comments\./u),
+    ).toBeInTheDocument();
+    // Code alone takes no webhook: no webhook steps and no Webhook section.
+    rerender(form(['code']));
+    expect(
+      await screen.findByText(/with Contents read-only, Metadata read-only:/u),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/individual events/u)).toBeNull();
+    expect(screen.queryByLabelText('Webhook secret')).toBeNull();
+    expect(
+      screen.getByText(/^Enter the token here and save/u),
+    ).toBeInTheDocument();
   });
 
   it('shows which secrets are set and names the webhook address', async () => {
@@ -55,6 +114,7 @@ describe('GitHub connection form', () => {
         secrets={{}}
         onSecretsChange={onSecretsChange}
         secretsSet={['token']}
+        capabilities={['issues', 'pullRequests', 'code']}
         errors={{}}
         disabled={false}
       />,
@@ -68,5 +128,86 @@ describe('GitHub connection form', () => {
       target: { value: 'shh' },
     });
     expect(onSecretsChange).toHaveBeenLastCalledWith({ webhookSecret: 'shh' });
+    // Before a test has read them, the form says nothing about repositories.
+    expect(screen.queryByText('Repositories')).toBeNull();
+  });
+
+  it('lists the repositories the last test found the token reaching, or says there are none', async () => {
+    const form = (repositories: unknown) => (
+      <GithubConnectionForm
+        mode='edit'
+        connection={{
+          ...connection,
+          identity: { ...connection.identity, repositories },
+        }}
+        settings={{}}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={vi.fn()}
+        secretsSet={['token']}
+        capabilities={['issues', 'pullRequests', 'code']}
+        errors={{}}
+        disabled={false}
+      />
+    );
+    const { rerender } = await renderWithApp(
+      form([
+        { fullName: 'noco/app', private: true },
+        { fullName: 'noco/docs', private: false },
+      ]),
+      { namespace: GITHUB_NS, plugins: [connections(), github()] },
+    );
+    // Folded under its title and how many there are, since a token may reach a hundred.
+    const title = await screen.findByText('Repositories');
+    const list = title.closest('details');
+    expect(list).not.toHaveAttribute('open');
+    expect(list?.querySelector('summary')).toHaveTextContent('Repositories2');
+    fireEvent.click(title);
+    expect(list).toHaveAttribute('open');
+    // Grouped under their account, each by its own name with the full name on hover.
+    expect(screen.getByRole('heading', { name: 'noco 2' })).toBeInTheDocument();
+    expect(screen.getByText('app').closest('li')).toHaveAttribute(
+      'title',
+      'noco/app',
+    );
+    expect(screen.getByText('docs')).toBeInTheDocument();
+    rerender(form([]));
+    expect(
+      await screen.findByText(/^The token reaches no repository/u),
+    ).toBeInTheDocument();
+    // One line: the update hint is folded into it.
+    expect(
+      screen.queryByText(/^The repositories the token reaches/u),
+    ).toBeNull();
+  });
+
+  it('keeps the webhook secret in the Webhook section, which waits for a saved connection', async () => {
+    await renderWithApp(
+      <GithubConnectionForm
+        mode='create'
+        connection={null}
+        settings={{}}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={vi.fn()}
+        secretsSet={[]}
+        capabilities={['issues', 'pullRequests', 'code']}
+        errors={{}}
+        disabled={false}
+      />,
+      { namespace: GITHUB_NS, plugins: [connections(), github()] },
+    );
+    const section = (await screen.findByText('Webhook')).closest('section')!;
+    expect(section).toHaveTextContent(
+      'The address shows once the connection is saved.',
+    );
+    // GitHub says what its webhook is for, in place of the general line.
+    expect(section).toHaveTextContent(
+      /^Webhook\s*With it, changes to issues and pull requests arrive within seconds/u,
+    );
+    expect(section).toContainElement(screen.getByLabelText('Webhook secret'));
+    // The token is required; the webhook, and so its secret, is not.
+    expect(screen.getByLabelText('Token', { exact: false })).toBeRequired();
+    expect(screen.getByLabelText('Webhook secret')).not.toBeRequired();
   });
 });

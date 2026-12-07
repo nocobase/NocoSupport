@@ -37,6 +37,19 @@ export interface TrackedIssue {
   readonly updatedAt: Date;
 }
 
+/** A comment on an issue, as its platform says it now. */
+export interface IssueComment {
+  /** Its id on the platform. */
+  readonly id: string;
+  /** Who wrote it there, as the platform names them; null where it does not say. */
+  readonly author: string | null;
+  readonly body: string;
+  /** Where it is read on the platform, where it has an address of its own. */
+  readonly url: string | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
 /**
  * Where a new issue can go: a GitHub repository, a Linear team, a Jira project. `fullName` is what is stored and typed;
  * `name`, what people read where it differs.
@@ -125,6 +138,16 @@ export interface IssueTracker<Ref = unknown> {
     input: NewIssue,
     context?: IssueTrackerContext,
   ): Promise<TrackedIssue>;
+  /**
+   * The issue's comments changed at or after `since` (all of them when null), oldest first, at most a hundred. Left out
+   * where the platform's comments are not read.
+   */
+  comments?(
+    connection: OpenConnection,
+    ref: Ref,
+    since: Date | null,
+    context?: IssueTrackerContext,
+  ): Promise<readonly IssueComment[]>;
 }
 
 export type IssueSyncStatus = 'synced' | 'failed';
@@ -151,6 +174,11 @@ export interface IssueLinkRecord {
   readonly syncedAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+}
+
+/** A comment as the service keeps it, on one link. */
+export interface IssueCommentRecord extends IssueComment {
+  readonly linkId: string;
 }
 
 /** What an applied answer changed against the snapshot. */
@@ -182,6 +210,16 @@ export interface IssueLinkHandler {
     link: IssueLinkRecord,
     code: string,
   ): Promise<void>;
+  /**
+   * A comment written on the issue after the subject began following it, read for the first time, inside the
+   * transaction that keeps it. Called once per comment; a later edit or deletion is not told. A throw rolls it back, so
+   * it is told again on the next read.
+   */
+  onComment?(
+    transaction: DatabaseConnection,
+    link: IssueLinkRecord,
+    comment: IssueComment,
+  ): Promise<void>;
   /** Of these subjects, those whose links are never read, such as a demonstration's. */
   frozen?(subjectIds: readonly string[]): Promise<readonly string[]>;
 }
@@ -195,6 +233,10 @@ export interface IssueReceived {
   readonly deleted?: boolean;
   /** With `deleted`, the platform's code the links fail with; `<PLATFORM>_NOT_FOUND` when left out. */
   readonly code?: string;
+  /** Comments written or edited, from the delivery. */
+  readonly comments?: readonly IssueComment[];
+  /** The platform's ids of comments deleted there. */
+  readonly deletedComments?: readonly string[];
 }
 
 /** Which tracker and connection a call goes through. */
@@ -296,6 +338,11 @@ export interface IssueTrackingService {
     subjectIds: readonly string[],
     transaction?: DatabaseConnection,
   ): Promise<ReadonlyMap<string, readonly IssueLinkRecord[]>>;
+  /** A link's comments as last read, oldest first. */
+  comments(
+    linkId: string,
+    transaction?: DatabaseConnection,
+  ): Promise<readonly IssueCommentRecord[]>;
   /** Where the connection can open an issue, kept for a few minutes. */
   containers(input: IssueConnectionRef): Promise<readonly IssueContainer[]>;
   /** Who a new issue in the container can be given to, kept for a few minutes. */

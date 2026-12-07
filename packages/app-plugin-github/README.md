@@ -6,6 +6,7 @@ GitHub as an issue tracker: the `github` connection platform (token, webhook sec
 
 - Server (`./server`): the connection platform and tracker, `githubToken` (`client(connectionId)`, `inspect(token)`, `gatewayFor`, `use(business)`), `GithubGateway`, `GithubApiError` and the link helpers. No HTTP routes and no tables: deliveries go to `POST /api/connections/{id}/webhook`.
 - Configuration (`./server/config`): `defineGithubConfig()`, registered by the App as its `github` section: `apiUrl`, `webUrl` (tests, GitHub Enterprise).
+- Capabilities `issues`, `pullRequests` and `code`, switched on the connection's page: the setup steps ask only for what they need, a test checks the token's permissions for each, and what is off is not done.
 - Client (`./client`): the GitHub form on System settings › Integrations › Connections.
 - The Skill `skills/nocobase-app-plugin-github`.
 

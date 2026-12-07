@@ -4,7 +4,7 @@ Links between business records and issues on issue trackers, with the snapshot o
 
 ## What it provides
 
-- Server (`./server`): `issueTrackingToken` (`addTracker`, `handle`, `read`, `link`, `follow`, `create`, `open`, `unlink`, `refresh`, `get`, `links`, `linksOf`, `containers`, `assignees`, `received`, `sync`, `syncAll`), the `IssueTracker` and `IssueLinkHandler` interfaces, `IssueGoneError`, `IssueTrackerError`, `IssueTrackingError`. A migration for `issueLinks`; a job that reads due links every minute. No HTTP routes and no client.
+- Server (`./server`): `issueTrackingToken` (`addTracker`, `handle`, `read`, `link`, `follow`, `create`, `open`, `unlink`, `refresh`, `get`, `links`, `linksOf`, `comments`, `containers`, `assignees`, `received`, `sync`, `syncAll`), the `IssueTracker` and `IssueLinkHandler` interfaces, `IssueGoneError`, `IssueTrackerError`, `IssueTrackingError`. Migrations for `issueLinks` and `issueComments` (each linked issue's comments, read, never written); a job that reads due links every minute. No HTTP routes and no client.
 - The Skill `skills/nocobase-app-plugin-issue-tracking`.
 
 See the Contract section of `AGENTS.md` for the design.

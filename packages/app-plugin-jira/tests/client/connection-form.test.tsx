@@ -24,6 +24,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['token'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -66,16 +68,19 @@ describe('Jira connection form', () => {
       screen.getByText(/\/api\/connections\/c1\/webhook/u),
     ).toBeInTheDocument();
     expect(screen.getByText('Not an email.')).toBeInTheDocument();
-    const site = screen.getByLabelText('Site');
+    const site = screen.getByLabelText('Site', { exact: false });
     expect(site).toHaveValue('https://acme.atlassian.net');
     fireEvent.change(site, { target: { value: 'noco.atlassian.net' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({
       ...connection.settings,
       site: 'noco.atlassian.net',
     });
-    fireEvent.change(screen.getByLabelText('Webhook secret'), {
-      target: { value: 'shh' },
-    });
+    fireEvent.change(
+      screen.getByLabelText('Webhook secret', { exact: false }),
+      {
+        target: { value: 'shh' },
+      },
+    );
     expect(onSecretsChange).toHaveBeenLastCalledWith({ webhookSecret: 'shh' });
   });
 });

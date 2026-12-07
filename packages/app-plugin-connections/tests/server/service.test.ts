@@ -361,6 +361,55 @@ describe('connections service', () => {
       rotated.open(row.secrets, { purpose: 'connections.fake', aad: [id] }),
     ).toBe('{"token":"keep-me"}');
   });
+
+  test('keeps the capabilities switched on, checks them on a test and starts a check over when they change', async ({
+    connection,
+  }) => {
+    const { service, platform } = createService(connection);
+    // Left out, a new connection has what its platform switches on by default.
+    const created = await service.create({
+      platform: 'fake',
+      settings: { team: 'a' },
+      secrets: { token: 't' },
+    });
+    expect(created.capabilities).toEqual(['read']);
+    expect(created.capabilityChecks).toBeNull();
+    await expect(
+      service.create({
+        platform: 'fake',
+        settings: { team: 'a' },
+        capabilities: ['admin'],
+      }),
+    ).rejects.toSatisfy((error) =>
+      isConnectionsError(error, 'UNKNOWN_CAPABILITY'),
+    );
+
+    // Kept in the platform's order, once each.
+    const both = await service.update(created.id, {
+      capabilities: ['write', 'read', 'write'],
+    });
+    expect(both.capabilities).toEqual(['read', 'write']);
+
+    // A person's test checks them; a scheduled run does not.
+    platform.lacking.add('write');
+    await service.test(created.id);
+    expect(platform.checked).toEqual([['read', 'write']]);
+    expect((await service.get(created.id))?.capabilityChecks).toEqual({
+      read: { state: 'ok' },
+      write: { state: 'missing', missing: ['write permission'] },
+    });
+    await service.update(created.id, { enabled: true });
+    await service.run(created.id, 'sync', async () => undefined);
+    expect(platform.checked).toHaveLength(1);
+
+    // Other capabilities were not what the test checked.
+    const fewer = await service.update(created.id, { capabilities: ['read'] });
+    expect(fewer.capabilityChecks).toBeNull();
+    // Switching everything off is a choice, not the default again.
+    expect(
+      (await service.update(created.id, { capabilities: [] })).capabilities,
+    ).toEqual([]);
+  });
 });
 
 function createSecretsServiceWithNewKey() {

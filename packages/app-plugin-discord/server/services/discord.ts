@@ -131,17 +131,23 @@ export class DefaultDiscordService implements DiscordService {
         const botToken = connection.secrets.botToken;
         if (!botToken)
           throw new Error('BOT_TOKEN_MISSING: Enter the bot token.');
-        const bot = await this.gatewayFor({
+        const gateway = this.gatewayFor({
           connectionId: connection.id,
           botToken,
           name: connection.name,
-        }).bot();
+        });
+        const bot = await gateway.bot();
         // Discord would close the Gateway connection over this; here it can be said what to change.
         if (!bot.readsMessages)
           throw new Error(
             'DISCORD_INTENT_MISSING: Turn on the Message Content intent for this bot.',
           );
-        return { identity: { ...bot } };
+        // Where the bot has been added, so its settings page shows whether the invite worked. Not knowing does not fail
+        // the test: the token works.
+        const servers = await gateway
+          .servers()
+          .catch((): undefined => undefined);
+        return { identity: { ...bot, ...(servers ? { servers } : {}) } };
       },
       start: async (connection: OpenConnection) => {
         await this.channel(connection.id).connect();

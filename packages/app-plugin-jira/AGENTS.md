@@ -161,7 +161,7 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 
 ### Connection
 
-- Registers the `jira` connection platform: settings `{ site, email }` (`site` kept as its origin, such as `https://acme.atlassian.net`; `email` the account the API token belongs to); secret fields `token` (the account's API token, sent with the email as Basic authentication) and `webhookSecret` (made by whoever creates the connection and pasted into Jira's webhook).
+- Registers the `jira` connection platform: settings `{ site, email }` (`site` kept as its origin, such as `https://acme.atlassian.net`; `email` the account the API token belongs to); secret fields `token` (the account's API token, sent with the email as Basic authentication) and `webhookSecret` (generated on the form, or made by whoever creates the connection, and pasted into Jira's webhook).
 - `test`: asks Jira who the credentials are (`GET /rest/api/3/myself`) and keeps `{ login }` (the account's email, else its display name) as the connection's identity.
 - `webhook.verify` checks `X-Hub-Signature` (`sha256=` and the HMAC of the body) against `webhookSecret` and answers `X-Atlassian-Webhook-Identifier` as the `externalId`. Events other than `jira:issue_*` are answered and not stored. `webhook.handle` passes the issue's id to `issueTrackingToken.received` to be read again, or that it was deleted (`JIRA_NOT_FOUND`).
 - No configuration section: the site is each connection's own.
@@ -183,7 +183,7 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 
 ### Client
 
-The connection form on System settings › Integrations › Connections: the site and email, the API token and the webhook secret (write-only), with the setup steps and the connection's webhook address.
+The connection form on System settings › Integrations › Connections: the site and email, the API token and the webhook secret (write-only; the secret offers Generate), with the setup steps and the connection's webhook address.
 
 ### Not in this plugin
 
@@ -194,4 +194,3 @@ Which connection a business uses, its default project, what a change to an issue
 - `jiraToken` also offers `inspect(credential)` (who a credential is, before it is saved), `gatewayFor(input)` and `tracker`.
 - `JiraCredential`, `parseJiraCredential` and `jiraCredentialText` stay exported for an App that kept the three parts sealed as one JSON text before connections existed, so it can split them into the connection's settings and secret.
 - No HTTP routes: Jira delivers to `POST /api/connections/{id}/webhook`. An App that gave Jira an older address keeps it as a public route forwarding to `connectionsToken.receive`.
-- Six of the ten client locales (es-ES, pt-BR, fr-FR, de-DE, vi-VN, id-ID) carry the English text until translated.

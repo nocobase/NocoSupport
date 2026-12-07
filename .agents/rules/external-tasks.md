@@ -38,13 +38,17 @@ The issue says a task's title, description and status. Its owner, due time, note
 
 ## No page of its own
 
-An external task has no task page: GitHub shows what it says and keeps its discussion. Its route (`…/:taskId`) is a dialog over the view instead of the page, and every way to it opens that dialog: its title wherever it is listed (the tasks list, the task tables, a ticket's Tasks card, through `taskLinkProps` in `client/pages/support/tasks/task-link.ts`), the row's menu, the ticket card's menu, a notice or an older link. The issue itself opens from the dialog's Open on GitHub or the row's menu. The dialog holds the owner and due time, the GitHub card with its sync state and Unlink, and Open on GitHub. Pass `EXTERNAL_TASK_STATE` as the link's state so the dialog, not the page, shows while the task loads. Once unlinked the task is ours again and the same route shows its page.
+An external task has no task page: GitHub shows what it says and keeps its discussion. Its route (`…/:taskId`) is a dialog over the view instead of the page, and every way to it opens that dialog: its title wherever it is listed (the tasks list, the task tables, a ticket's Tasks card, through `taskLinkProps` in `client/pages/support/tasks/task-link.ts`), the row's menu, the ticket card's menu, a notice or an older link. The issue itself opens from the dialog's Open on GitHub or the row's menu. The dialog holds the owner and due time, the GitHub card with its sync state and Unlink, the issue's comments as last read (`TaskExternalComments`, from `GET /tasks/:taskId/externalComments`, read again whenever the issue was), and Open on GitHub. Pass `EXTERNAL_TASK_STATE` as the link's state so the dialog, not the page, shows while the task loads. Once unlinked the task is ours again and the same route shows its page.
 
 ## How it stays current
 
 The webhook (`/webhooks/github`, signed with a secret made when the connection is first saved; Linear's and Jira's likewise) usually brings a change through the connection's inbox, and the layer's job reads the links longest unread, 20 a minute per connection, each at most every five minutes, as runs of kind `sync` of the connection. The webhook is optional, so a deployment a platform cannot reach still works, minutes behind. Opening a task reads its issue again at once (`POST /tasks/:taskId/externalRefresh`, `refresh`, skipped when read in the last 15 seconds), so a person looking at one sees what the platform says now; this holds for every platform.
 
 `externalUpdatedAt` orders what arrives: an answer older than the snapshot changes nothing, so a late delivery cannot undo a newer one. For a newer one the handler (`apply` in `SupportTaskTracking`) compares the task itself with the issue: a changed title or body is written as the system with an `externalUpdated` entry, and a closed issue completes the task, a reopened one reopens it. A read that changes nothing does not move `lifecycleVersion` or `updatedAt`.
+
+## Comments on the issue
+
+The layer reads each linked issue's comments with the issue (`issueComments`, where the platform's tracker has `comments`; GitHub's does, leaving bots' out) and its `issue_comment` deliveries. A comment written after the task followed the issue is told once to the handler's `onComment` (`commented` in `SupportTaskTracking`), which writes it as an internal note on every linked ticket not done: `type: 'note'`, `actorType: 'system'`, `action: 'issueComment'`, its words as `content`, and `changes` holding one `issueComment` change whose `to` is `{ platform, label, url, author }`. Its time is when it was written. What was said before the link, and later edits and deletions on the platform, stay out of the ticket. The ticket timeline shows it as the commenter's note with the platform's mark and Open on the platform (`IssueCommentEntry` in `client/pages/support/tickets/detail/timeline.tsx`); it is never counted as said to the customer, and no one here edits or deletes it. Deleting a task deletes its links' comments with them.
 
 ## Where a failure shows
 
@@ -54,7 +58,7 @@ The webhook (`/webhooks/github`, signed with a secret made when the connection i
 
 ## What leaves the deployment
 
-Only what a person chose to send: opening an issue sends the task's title and description, with the application's own `attachment://` links reduced to the file's name. Ticket content is never sent. Comments are not synced in either direction.
+Only what a person chose to send: opening an issue sends the task's title and description, with the application's own `attachment://` links reduced to the file's name. Ticket content is never sent, and nothing is written as a comment on the platform.
 
 The ticket assistant may draft such an issue (`.agents/rules/agent-runs.md`, "Drafting a task or an issue"), and the draft is only words filled into the New issue dialog under the ticket: the person reads, changes and creates it, through the same `POST /tasks`, its platform, default repository or team and assignee as when they write it themselves. The draft tool refuses an issue while its title or body names the ticket's contact, their email or phone, the company, or any email address or phone number (`PERSONAL_DATA`), and adds the ticket's number when the body leaves it out. After that it is the person's text: what they type into the dialog is not checked.
 

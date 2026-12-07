@@ -4,7 +4,7 @@ const jaJP: TeamsResource = {
   connection: {
     title: 'Microsoft Teams',
     description:
-      'Microsoft Teams の Azure Bot：顧客はチャネルでボットにメンションし、そのメッセージのスレッドでやり取りします。',
+      'Microsoft Teams の Azure Bot：ユーザーはチャネルでボットにメンションし、そのメッセージのスレッドでやり取りします。',
   },
   setup: {
     create: 'Azure portal でシングルテナントの Azure Bot を作成します：',

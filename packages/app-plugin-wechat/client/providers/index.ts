@@ -4,6 +4,7 @@ import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { WechatConnectionForm } from '../components/connection-form.js';
+import { WecomMark } from '../components/mark.js';
 import { WECHAT_NS, WECHAT_PLATFORM } from '../constants.js';
 
 /** Adds the WeCom connection form to the Connections page. */
@@ -16,6 +17,11 @@ export class WechatFormProvider extends ServiceProvider<ClientApplication> {
       title: { key: 'connection.title', ns: WECHAT_NS },
       description: { key: 'connection.description', ns: WECHAT_NS },
       Form: WechatConnectionForm,
+      // Its webhook's secrets sit with the webhook's address, in the section the form places.
+      webhookInForm: true,
+      icon: WecomMark,
+      // What an application does with this connection: two-way chat, through messaging.
+      purposes: ['messaging'],
       defaultSettings: { corpId: '' },
     });
     return Promise.resolve();

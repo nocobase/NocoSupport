@@ -1,6 +1,8 @@
 import {
-  ConnectionSecretInput,
   type ConnectionFormProps,
+  ConnectionRequiredMark,
+  ConnectionSecretInput,
+  ConnectionSetupSteps,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -31,6 +33,7 @@ const text = (value: unknown): string =>
 
 /** A Teams connection's settings on the Connections page: the Azure Bot's App ID, tenant and secret, and how to set it up. */
 export function TeamsConnectionForm({
+  mode,
   connection,
   settings,
   onSettingsChange,
@@ -40,16 +43,22 @@ export function TeamsConnectionForm({
   errors,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t } = useTranslation(TEAMS_NS);
+  const { t, i18n } = useTranslation(TEAMS_NS);
+  // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
+  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
   const guidField = (key: 'appId' | 'tenantId') => {
     const value = text(settings[key]);
     const invalid = Boolean(value) && !GUID.test(value);
     const serverError = errors[`settings.${key}`];
     return (
       <Field data-invalid={invalid || Boolean(serverError)}>
-        <FieldLabel htmlFor={`teams-${key}`}>{t(`form.${key}`)}</FieldLabel>
+        <FieldLabel htmlFor={`teams-${key}`}>
+          {t(`form.${key}`)}
+          <ConnectionRequiredMark />
+        </FieldLabel>
         <Input
           id={`teams-${key}`}
+          required
           value={value}
           disabled={disabled}
           aria-invalid={invalid || Boolean(serverError) ? true : undefined}
@@ -72,34 +81,37 @@ export function TeamsConnectionForm({
   };
   return (
     <FieldGroup>
-      <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
-        {STEPS.map((step) => (
-          <li key={step}>
-            {t(`setup.${step}`, {
-              endpoint: connection
-                ? `/api/connections/${connection.id}/webhook`
-                : t('setup.endpointLater'),
-            })}
-            {step === 'create' ? (
-              <>
-                {' '}
-                <a
-                  className='text-primary underline-offset-4 hover:underline'
-                  href={AZURE_PORTAL}
-                  target='_blank'
-                  rel='noreferrer'
-                >
-                  {t('setup.portal')}
-                </a>
-              </>
-            ) : null}
-          </li>
-        ))}
-      </ol>
+      <ConnectionSetupSteps defaultOpen={mode === 'create'}>
+        <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
+          {STEPS.map((step) => (
+            <li key={step}>
+              {t(`setup.${step}`, {
+                endpoint: connection
+                  ? `/api/connections/${connection.id}/webhook`
+                  : t('setup.endpointLater'),
+              })}
+              {step === 'create' ? (
+                <>
+                  {gap}
+                  <a
+                    className='text-primary underline-offset-4 hover:underline'
+                    href={AZURE_PORTAL}
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    {t('setup.portal')}
+                  </a>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </ConnectionSetupSteps>
       {guidField('appId')}
       {guidField('tenantId')}
       <ConnectionSecretInput
         field='appSecret'
+        required
         label={t('form.appSecret')}
         description={t('form.appSecretHint')}
         secrets={secrets}

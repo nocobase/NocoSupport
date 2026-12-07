@@ -148,6 +148,54 @@ describe('parent navigation', () => {
     ).toHaveAttribute('href', '/orders');
   });
 
+  it('keeps the route levels above a declared trail that starts at a page of the route trail', () => {
+    // A plugin page declares its list and its record; the application routes that list inside a module of its own.
+    function Item() {
+      usePageBreadcrumb([
+        { label: 'Plugin list title', to: '/hub/items' },
+        { label: 'Discord' },
+      ]);
+      return null;
+    }
+    const item: AppClientRegisteredRoute = {
+      ...page('item', '/hub/items/:id'),
+      breadcrumb: { title: 'Item' },
+      presentation: { kind: 'child-page' },
+    };
+    const list: AppClientRegisteredRoute = {
+      ...page('items', '/hub/items', [item]),
+      breadcrumb: { title: 'All items' },
+    };
+    const hub: AppClientRegisteredRoute = {
+      ...page('hub', '/hub', [list]),
+      breadcrumb: { title: 'Hub' },
+    };
+    render(
+      <TestI18nProvider runtime={runtime}>
+        <MemoryRouter initialEntries={['/hub/items/42']}>
+          <RouteTreeProvider routes={[hub]} access={allowed}>
+            <PageBreadcrumbProvider>
+              <Breadcrumbs />
+              <Item />
+            </PageBreadcrumbProvider>
+          </RouteTreeProvider>
+        </MemoryRouter>
+      </TestI18nProvider>,
+    );
+    expect(screen.getByRole('link', { name: 'Hub' })).toHaveAttribute(
+      'href',
+      '/hub',
+    );
+    // The list keeps the title its route gives it, and the record is named as the page declares.
+    expect(screen.getByRole('link', { name: 'All items' })).toHaveAttribute(
+      'href',
+      '/hub/items',
+    );
+    expect(screen.queryByText('Plugin list title')).toBeNull();
+    expect(screen.queryByText('Item')).toBeNull();
+    expect(screen.getAllByText('Discord').length).toBeGreaterThan(0);
+  });
+
   it('uses the same source and state for the desktop breadcrumb and mobile parent link', () => {
     renderTrail();
     const desktop = screen.getByRole('link', { name: 'Completed' });

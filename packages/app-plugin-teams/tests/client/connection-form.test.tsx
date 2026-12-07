@@ -26,6 +26,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['appSecret'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -67,7 +69,7 @@ describe('Teams connection form', () => {
     expect(
       screen.getByText(/\/api\/connections\/c1\/webhook/u),
     ).toBeInTheDocument();
-    const appId = screen.getByLabelText('Microsoft App ID');
+    const appId = screen.getByLabelText('Microsoft App ID', { exact: false });
     expect(appId).toHaveValue(APP_ID);
     fireEvent.change(appId, { target: { value: 'contoso' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({
@@ -75,13 +77,15 @@ describe('Teams connection form', () => {
       appId: 'contoso',
     });
     fireEvent.click(
-      screen.getByLabelText('This bot was created as multi-tenant'),
+      screen.getByLabelText('This bot was created as multi-tenant', {
+        exact: false,
+      }),
     );
     expect(onSettingsChange).toHaveBeenLastCalledWith({
       ...connection.settings,
       multiTenant: true,
     });
-    fireEvent.change(screen.getByLabelText('Client secret'), {
+    fireEvent.change(screen.getByLabelText('Client secret', { exact: false }), {
       target: { value: 'new-secret' },
     });
     expect(onSecretsChange).toHaveBeenLastCalledWith({

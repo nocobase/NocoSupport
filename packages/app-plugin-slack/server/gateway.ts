@@ -27,6 +27,17 @@ export interface SlackBotIdentity {
   readonly teamName: string;
 }
 
+/** A channel the bot is a member of, as Slack lists it. */
+export interface SlackChannelSummary {
+  readonly id: string;
+  readonly name: string;
+  /** A private channel, which Slack marks with a lock rather than `#`. */
+  readonly private: boolean;
+}
+
+/** How many channels a test reads at most: enough to see the invite worked, in one request. */
+const CHANNELS_MAX = 200;
+
 function failure(error: unknown): SlackApiError {
   const { code, data } = error as {
     code?: unknown;
@@ -137,6 +148,28 @@ export class SlackGateway {
       teamId: answer.team_id ?? '',
       teamName: answer.team ?? '',
     };
+  }
+
+  /** The channels the bot is a member of, the first two hundred, archived ones left out. */
+  async channels(): Promise<SlackChannelSummary[]> {
+    const answer = await this.call(() =>
+      this.client.users.conversations({
+        types: 'public_channel,private_channel',
+        exclude_archived: true,
+        limit: CHANNELS_MAX,
+      }),
+    );
+    return (answer.channels ?? []).flatMap((channel) =>
+      channel.id
+        ? [
+            {
+              id: channel.id,
+              name: channel.name ?? '',
+              private: channel.is_private === true,
+            },
+          ]
+        : [],
+    );
   }
 
   /** Proves the app-level token can open a Socket Mode connection, without keeping one. */

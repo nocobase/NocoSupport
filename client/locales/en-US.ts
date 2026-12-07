@@ -521,7 +521,7 @@ const enUS = {
     state: { off: 'Off', connected: 'Connected', error: 'Failing' },
     webhook: 'Webhook (optional)',
     webhookHint:
-      'Tasks are read again every few minutes anyway. A webhook on the repository, sending Issues and Pull requests as JSON, brings changes at once.',
+      'Tasks are read again every few minutes anyway. A webhook on the repository, sending Issues, Pull requests and Issue comments as JSON, brings changes and comments at once.',
     webhookUrl: 'Payload URL',
     webhookSecret: 'Secret',
     lastWebhook: 'Last delivery {{time}}',
@@ -2967,6 +2967,8 @@ const enUS = {
     channels: 'Channels',
     connections: 'Connections',
     allConnections: 'All connections',
+    connectionDetail: 'Connection',
+    connectPlatform: 'Connect a platform',
     feishuGroups: 'Feishu / Lark',
     slackGroups: 'Slack',
     discordGroups: 'Discord',
@@ -4105,6 +4107,8 @@ const enUS = {
     },
     timeline: {
       label: 'Timeline',
+      issueComment: 'Comment on {{label}}',
+      issueCommenter: 'Someone on {{platform}}',
       customerOnly: 'Only messages with the customer',
       showAll: 'Show all messages',
       more: 'Message actions',
@@ -4440,6 +4444,13 @@ const enUS = {
       },
     },
     external: {
+      comments: {
+        title: 'Comments on {{platform}}',
+        titleCount: 'Comments on {{platform}} ({{count}})',
+        empty: 'No comments on {{platform}} yet.',
+        loadFailed: 'The comments could not be loaded.',
+        someone: 'Someone',
+      },
       statusFromGithub:
         'Done follows GitHub: the task completes when its issue closes or its pull request merges',
       linkLabel: 'Issue or pull request link',

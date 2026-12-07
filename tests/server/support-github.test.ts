@@ -43,6 +43,8 @@ const REPOS: Record<string, { full_name: string; has_issues: boolean }> = {
 
 let github: Server;
 const issues = new Map<string, Issue>();
+/** Each issue's conversation comments, keyed `owner/repo#n` in lower case. */
+const comments = new Map<string, Record<string, unknown>[]>();
 const created: Record<string, unknown>[] = [];
 let answer: number | null = null;
 let clock = Date.parse('2026-11-01T00:00:00Z');
@@ -122,6 +124,18 @@ beforeAll(async () => {
             title: body.title,
             body: body.body || null,
           }),
+        );
+        return;
+      }
+      const thread =
+        /^\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)\/comments\?(.*)$/u.exec(url);
+      if (thread) {
+        const since = new URLSearchParams(thread[3]!).get('since');
+        send(
+          200,
+          (
+            comments.get(`${thread[1]!}#${thread[2]!}`.toLowerCase()) ?? []
+          ).filter((comment) => !since || String(comment.updated_at) >= since),
         );
         return;
       }
@@ -661,6 +675,130 @@ test('the schedule follows the issue: title, closing with the tickets told, reop
   });
   await reconcile(app);
   expect((await read()).title).toBe('Renamed there');
+});
+
+test('comments written on the issue after the task follows it become internal notes on its open tickets', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, repo } = await world(testApp);
+  const key = `${repo}#31`.toLowerCase();
+  const followed = issue(repo, 31);
+  const comment = (id: number, body: string, at: string, bot = false) => ({
+    id,
+    user: { login: bot ? 'ci[bot]' : 'octo-dev', type: bot ? 'Bot' : 'User' },
+    body,
+    html_url: `${WEB}/${repo}/issues/31#issuecomment-${id}`,
+    created_at: at,
+    updated_at: at,
+  });
+  comments.set(key, [comment(1, 'Said before', '2020-01-01T00:00:00Z')]);
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `Acme ${repo}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'Han',
+      companyId: company.id,
+    })
+  ).body.data as Body;
+  const ticket = (
+    await send(lead, 'POST', '/tickets', {
+      title: 'Export fails',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const made = await send(lead, 'POST', '/tasks', {
+    ownerId: lead.user.id,
+    dueAt: null,
+    externalUrl: `${repo}#31`,
+    ticketIds: [ticket.id],
+  });
+  expect(made.status).toBe(201);
+  const notes = async () =>
+    (
+      (await send(lead, 'GET', `/tickets/${ticket.id}/entries`)).body
+        .data as Body[]
+    ).filter((entry) => entry.action === 'issueComment');
+
+  const soon = new Date(Date.now() + 1000).toISOString();
+  comments
+    .get(key)!
+    .push(
+      comment(2, 'Fixed in the next release.', soon),
+      comment(3, 'Checks passed.', soon, true),
+    );
+  await reconcile(app);
+  // What was said before the task followed the issue, and a bot's report, are not news to the ticket.
+  let found = await notes();
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({
+    type: 'note',
+    actorType: 'system',
+    content: 'Fixed in the next release.',
+    customerVisible: false,
+  });
+  expect(found[0]!.changes[0].to).toMatchObject({
+    platform: 'github',
+    url: `${WEB}/${repo}/issues/31#issuecomment-2`,
+    author: 'octo-dev',
+  });
+  // Read again, it is told once.
+  await reconcile(app);
+  expect(await notes()).toHaveLength(1);
+
+  // The webhook brings a comment at once.
+  const response = await webhook(
+    app,
+    await webhookSecret(app),
+    'issue_comment',
+    {
+      action: 'created',
+      repository: { full_name: repo },
+      issue: { ...followed, updated_at: tick() },
+      comment: comment(
+        4,
+        'Released in 1.2.',
+        new Date(Date.now() + 2000).toISOString(),
+      ),
+    },
+  );
+  expect(response.status).toBe(200);
+  found = await notes();
+  expect(found.map((entry) => entry.content)).toEqual([
+    'Fixed in the next release.',
+    'Released in 1.2.',
+  ]);
+
+  // The task lists every comment it has read, those from before it followed the issue too, oldest first; no bot's.
+  const task = made.body.data as Body;
+  const listed = await send(lead, 'GET', `/tasks/${task.id}/externalComments`);
+  expect(listed.status).toBe(200);
+  expect(
+    (listed.body.data as Body[]).map((comment) => [
+      comment.author,
+      comment.body,
+    ]),
+  ).toEqual([
+    ['octo-dev', 'Said before'],
+    ['octo-dev', 'Fixed in the next release.'],
+    ['octo-dev', 'Released in 1.2.'],
+  ]);
+  // A task of ours has none.
+  const own = await send(lead, 'POST', '/tasks', {
+    title: 'Ours',
+    ownerId: lead.user.id,
+    dueAt: null,
+  });
+  expect(
+    (await send(lead, 'GET', `/tasks/${own.body.data.id}/externalComments`))
+      .body.data,
+  ).toEqual([]);
 });
 
 test('a task losing its issue says so and tells the owner once; the connection failing does neither', async ({

@@ -87,52 +87,75 @@ export function Breadcrumbs({
   // A page that declares its own trail still sits in its settings area: the area's level leads it, unless the page
   // already starts at the area's home.
   const area = trail.map(areaLevel).find((level) => level !== undefined);
-  const candidates = declared
-    ? area && !startsAt(declared, area)
-      ? [area, ...declared]
-      : declared
-    : trail.flatMap((entry): PageBreadcrumbLevel[] => {
-        const title = routeLevelTitle(entry);
-        if (title === undefined || denied?.has(routeKey(entry.route)))
-          return [];
-        const level = areaLevel(entry);
-        if (level) return [level];
-        // Application change: a group that opens an overview (Connections) links to it, as it has no page of its own and
-        // the rule below would leave it plain text.
-        const overview = overviewRoute(entry.route);
-        if (overview)
-          return [
-            {
-              label: t(title, {
-                ns: entry.route.packageName,
-                defaultValue: title,
-              }),
-              to: {
-                pathname: overview.path,
-                search: searches.get(overview.path) ?? '',
-              },
-            },
-          ];
-        return [
-          {
-            label: t(title, {
-              ns: entry.route.packageName,
-              defaultValue: title,
-            }),
-            ...(entry.route.componentLoader
-              ? {
-                  to: {
-                    pathname: entry.pathname,
-                    search:
-                      searches.get(
-                        entry.pathname.replace(/\/+$/u, '') || '/',
-                      ) ?? '',
-                  },
-                }
-              : {}),
+  const routeLevels = (entry: RouteTrailEntry): PageBreadcrumbLevel[] => {
+    const title = routeLevelTitle(entry);
+    if (title === undefined || denied?.has(routeKey(entry.route))) return [];
+    const level = areaLevel(entry);
+    if (level) return [level];
+    // Application change: a group that opens an overview (Connections) links to it, as it has no page of its own and
+    // the rule below would leave it plain text.
+    const overview = overviewRoute(entry.route);
+    if (overview)
+      return [
+        {
+          label: t(title, {
+            ns: entry.route.packageName,
+            defaultValue: title,
+          }),
+          to: {
+            pathname: overview.path,
+            search: searches.get(overview.path) ?? '',
           },
-        ];
-      });
+        },
+      ];
+    return [
+      {
+        label: t(title, {
+          ns: entry.route.packageName,
+          defaultValue: title,
+        }),
+        ...(entry.route.componentLoader
+          ? {
+              to: {
+                pathname: entry.pathname,
+                search:
+                  searches.get(entry.pathname.replace(/\/+$/u, '') || '/') ??
+                  '',
+              },
+            }
+          : {}),
+      },
+    ];
+  };
+  // Application change: a declared trail whose first level is a page of the route trail starts from the route trail
+  // up to that page, under the titles the routes give them (that page's own level keeps the page's destination), so a plugin page that declares only its list and its record
+  // (the Connections plugin's connection page) keeps the modules an application routes that list under.
+  const declaredStart = declared?.[0]?.to;
+  const anchor = declaredStart
+    ? trail.findIndex(
+        (entry) =>
+          entry.route.componentLoader &&
+          samePath(entry.pathname, declaredStart),
+      )
+    : -1;
+  const own = anchor >= 0 ? routeLevels(trail[anchor]!) : [];
+  const anchored =
+    declared && declaredStart && anchor >= 0
+      ? [
+          ...trail.slice(0, anchor).flatMap(routeLevels),
+          // That page's level keeps the page's own destination, which may carry the list's query; a route without a
+          // title of its own leaves the page's.
+          ...(own.length > 0
+            ? own.map((level) => ({ ...level, to: declaredStart }))
+            : declared.slice(0, 1)),
+          ...declared.slice(1),
+        ]
+      : declared;
+  const candidates = anchored
+    ? area && !startsAt(anchored, area)
+      ? [area, ...anchored]
+      : anchored
+    : trail.flatMap(routeLevels);
 
   // An untitled detail still has a parent while its record is loading or unavailable.
   const leaf = trail.at(-1);
@@ -282,7 +305,17 @@ function startsAt(
 ): boolean {
   const first = declared[0]?.to;
   if (!first || !area.to) return false;
+  return samePath(first, area.to);
+}
+
+/** Whether two destinations name the same page, whatever their query or a trailing slash. */
+function samePath(
+  left: NonNullable<PageBreadcrumbLevel['to']>,
+  right: NonNullable<PageBreadcrumbLevel['to']>,
+): boolean {
   const path = (to: NonNullable<PageBreadcrumbLevel['to']>) =>
-    (typeof to === 'string' ? to : (to.pathname ?? '')).split(/[?#]/u)[0];
-  return path(first) === path(area.to);
+    (typeof to === 'string' ? to : (to.pathname ?? ''))
+      .split(/[?#]/u)[0]
+      .replace(/\/+$/u, '') || '/';
+  return path(left) === path(right);
 }

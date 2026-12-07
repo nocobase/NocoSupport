@@ -28,6 +28,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['token'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -65,21 +67,23 @@ describe('NocoBase Studio connection form', () => {
       />,
       { namespace: STUDIO_NS, plugins: [connections(), studio()] },
     );
-    const server = await screen.findByLabelText('Server address');
+    const server = await screen.findByLabelText('Server address', {
+      exact: false,
+    });
     expect(server).toHaveValue(settings.server);
     fireEvent.change(server, { target: { value: 'studio.test/main' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({
       ...settings,
       server: 'studio.test/main',
     });
-    fireEvent.change(screen.getByLabelText('Default owner'), {
+    fireEvent.change(screen.getByLabelText('Default owner', { exact: false }), {
       target: { value: 'u-ann' },
     });
     expect(onSettingsChange).toHaveBeenLastCalledWith({
       ...settings,
       defaultOwner: 'u-ann',
     });
-    fireEvent.change(screen.getByLabelText('API key'), {
+    fireEvent.change(screen.getByLabelText('API key', { exact: false }), {
       target: { value: 'k' },
     });
     expect(onSecretsChange).toHaveBeenLastCalledWith({ token: 'k' });

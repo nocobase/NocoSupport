@@ -27,6 +27,8 @@ const connection = {
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
   secretsSet: ['accessToken', 'appSecret', 'verifyToken'],
   platformRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
@@ -70,15 +72,20 @@ describe('WhatsApp connection form', () => {
       'https://developers.facebook.com/apps',
     );
     expect(screen.getByText('Acme Support · +1 555 0100')).toBeInTheDocument();
-    expect(screen.getByLabelText('Phone number ID')).toHaveValue('1000000001');
-    fireEvent.change(screen.getByLabelText('WhatsApp Business Account ID'), {
-      target: { value: ' 2000000002 ' },
-    });
+    expect(
+      screen.getByLabelText('Phone number ID', { exact: false }),
+    ).toHaveValue('1000000001');
+    fireEvent.change(
+      screen.getByLabelText('WhatsApp Business Account ID', { exact: false }),
+      {
+        target: { value: ' 2000000002 ' },
+      },
+    );
     expect(onSettingsChange).toHaveBeenLastCalledWith({
       phoneNumberId: '1000000001',
       wabaId: '2000000002',
     });
-    fireEvent.change(screen.getByLabelText('App secret'), {
+    fireEvent.change(screen.getByLabelText('App secret', { exact: false }), {
       target: { value: 'new-secret' },
     });
     expect(onSecretsChange).toHaveBeenLastCalledWith({

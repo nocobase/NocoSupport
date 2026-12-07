@@ -161,21 +161,24 @@ GitHub as an issue tracker. It depends on `@nocobase/app-plugin-connections` and
 
 ### Connection
 
-- Registers the `github` connection platform: secret fields `token` (a fine-grained personal access token or an installation token) and `webhookSecret` (the secret GitHub signs deliveries with, chosen by the person and entered in both places); no settings.
-- `test`: asks GitHub who the token is (`GET /user`) and keeps `{ login }` as the connection's identity.
-- `webhook.verify` checks `X-Hub-Signature-256` against `webhookSecret` and answers `X-GitHub-Delivery` as the `externalId`. Deliveries other than `issues` and `pull_request`, a ping included, are answered and not stored. `webhook.handle` passes the issue's new state to `issueTrackingToken.received`, or that it was deleted (`GITHUB_NOT_FOUND`); a transferred issue is followed by the next read.
+- Registers the `github` connection platform: secret fields `token` (a personal access token, fine-grained by preference; an installation token expires within the hour and nothing renews it) and `webhookSecret` (the secret GitHub signs deliveries with, generated on the form or chosen by the person, and entered in both places); no settings.
+- Capabilities `issues` (following issues and opening new ones), `pullRequests` (following pull requests) and `code` (the read client's code, files, commits and releases), all on for a new connection. `checkCapabilities`, run by a person's test, lists `issues`, `pulls` and `commits` of the first private repository in the identity and answers `missing` with the permission GitHub's token settings name (`Issues`, `Pull requests`, `Contents`) where GitHub refuses or hides it; with no private repository, or when GitHub cannot be asked, `unverified`, since a public repository answers any token. Write access (a new issue) is not checked: only opening one tells.
+- `test`: asks GitHub who the token is (`GET /user`) and keeps `{ login, repositories }` as the connection's identity, `repositories` being every repository the token reaches, issues or not (pull requests and code are read there too), as `{ fullName, private }`, at most a hundred, left out when GitHub would not list them.
+- `webhook.verify` checks `X-Hub-Signature-256` against `webhookSecret` and answers `X-GitHub-Delivery` as the `externalId`. Deliveries other than `issues`, `pull_request` and `issue_comment`, a ping included, are answered and not stored, and so is any of those while its capability is off (a comment goes with what it is on: an issue's needs `issues`, a pull request's `pullRequests`). `webhook.handle` passes the issue's new state to `issueTrackingToken.received`, or that it was deleted (`GITHUB_NOT_FOUND`), with a comment written or edited (`comments`) or deleted (`deletedComments`); a transferred issue is followed by the next read.
 - Configuration `github.apiUrl` and `github.webUrl`: another API and web address, for tests or GitHub Enterprise.
 
 ### Issue tracker
 
 - Registers the `github` tracker. A reference is a pasted link to an issue or pull request under `webUrl`, or `owner/repo#12`; a key is `owner/repo#12` in lower case (GitHub's names are not case sensitive), and the label `Owner/Repo#12` as GitHub spells it in the issue's address. A pull request is `kind: 'pull'`.
-- A container is a repository (`owner/repo`); `containers` lists the token's repositories that take issues, most recently changed first, at most a hundred. `assignees` lists the repository's assignable logins.
+- A container is a repository (`owner/repo`); `containers` lists the token's repositories that take issues (`repositories({ issuesOnly: true })`), the ones a new issue may go to, most recently changed first, at most a hundred. `assignees` lists the repository's assignable logins.
 - `create` sends the title, the body and one assignee; GitHub's API takes no files (`supportsFiles: false`).
+- `comments` reads an issue's or pull request's conversation comments (`GET /repos/{repo}/issues/{n}/comments`, `since` when given, a hundred at most), leaving out a bot's (`user.type` `Bot`): CI reports and dependency updates are no one's word on the issue. Review comments on a pull request's code are not read.
+- While `issues` is off, `containers` is empty and `create` throws `GITHUB_CAPABILITY_OFF`. Links already followed are still read, issues and pull requests alike.
 - 404 and 410 are `IssueGoneError` (`GITHUB_NOT_FOUND`): GitHub answers a repository the token cannot see as it answers one that does not exist. Every other refusal is `GithubApiError`, by code: `GITHUB_UNAUTHORIZED`, `GITHUB_FORBIDDEN`, `GITHUB_RATE_LIMITED` (429, or 403 with no rate left), `GITHUB_UNREACHABLE`, `GITHUB_REFUSED`, `GITHUB_INVALID_QUERY`.
 
 ### Read client
 
-- `githubToken.client(connectionId, options?)`: the `GithubGateway` of an enabled connection, for reading beyond issue tracking: searching issues and code within named repositories (a query can never widen the search), an issue's discussion with linked pull requests and the closing commit, releases, tags, comparisons and files. `options.beforeRequest` is called before each request, so a caller can count or stop them.
+- `githubToken.client(connectionId, options?)`: the `GithubGateway` of an enabled connection, for reading beyond issue tracking: searching issues and code within named repositories (a query can never widen the search), an issue's discussion with linked pull requests and the closing commit, releases, tags, comparisons and files. `options.beforeRequest` is called before each request, so a caller can count or stop them. While `code` is off, its code, file, commit and release methods (`readsContents`, `releases`, `hasTag`, `compare`, `searchCode`, `file`) throw `GITHUB_CAPABILITY_OFF` without asking GitHub, and so do `searchIssues` and `issueThread` while both `issues` and `pullRequests` are off.
 
 ### Business hooks
 
@@ -186,7 +189,7 @@ GitHub as an issue tracker. It depends on `@nocobase/app-plugin-connections` and
 
 ### Client
 
-The connection form on System settings › Integrations › Connections: the token and the webhook secret (write-only), with the setup steps and the connection's webhook address.
+The connection form on System settings › Integrations › Connections: the token and the webhook secret (write-only; the secret offers Generate), with the setup steps, which follow the capabilities switched on (`capabilities` in the form's props): the token's permissions (Issues read and write for `issues`, Pull requests read-only for `pullRequests`, Contents read-only for `code`, and Metadata read-only always) and, only for `issues` or `pullRequests`, the webhook with those events and Issue comments, its address and its secret; with neither, the form has no Webhook section. It registers a line under each capability's switch (`capabilityDescriptions`). The form shows the repositories the last save or test found the token reaching, folded under their title and how many there are, grouped by account (the largest first, names A to Z with a lock on a private one, the full name on hover) in a box that scrolls past a few rows (a token may reach a hundred; they are for checking its reach, and link and new-issue choices read GitHub afresh), or one line saying it reaches none and what to do.
 
 ### Not in this plugin
 

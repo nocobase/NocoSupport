@@ -77,6 +77,8 @@ function connectionOf(overrides: Partial<OpenConnection> = {}): OpenConnection {
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
+    capabilities: [],
+    capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
     secrets: {
