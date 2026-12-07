@@ -61,10 +61,10 @@ import { useTitleAway } from '#hooks/use-title-away';
 import { cn } from 'cn';
 
 import { EntryFiles } from '../../attachments/entry-files.js';
-import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';
 import { TaskExternalCard, UnlinkTaskButton } from './external-card.js';
 import { TaskExternalComments } from './external-comments.js';
+import { PlatformMarkdown } from './platform-markdown.js';
 import { ExternalStatusText, TaskSource } from '../task-source.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import { TASK_CHECKBOX, TaskMark } from '../task-mark.js';
@@ -749,7 +749,7 @@ function TaskPageContent({
     return (
       <>
         <RouteDialog
-          className='sm:max-w-2xl'
+          className='sm:max-w-4xl'
           // The round mark, then the number set in the title's own size, so both read as one line and a long title
           // wraps under the number rather than under the mark.
           title={
@@ -849,13 +849,11 @@ function TaskPageContent({
             // What the issue says, then the issue itself; then what stays here. Indented to the number in the title,
             // past the round mark and its gap (the title's own size, styles.css).
             <div className={cn('flex flex-col gap-4', TITLE_INDENT)}>
-              {/* What the issue says, read from the platform, as the task's page would show it; the issue's own row under it. */}
+              {/* What the issue says, read from the platform, as the task's page would show it, then its comments; the issue's own row, with when both were read, under them. */}
               {task.description?.trim() ? (
                 <section aria-label={t('tasks.cards.description')}>
                   <LongText lines={5}>
-                    <EntryMarkdown files={task.descriptionFiles}>
-                      {task.description}
-                    </EntryMarkdown>
+                    <PlatformMarkdown>{task.description}</PlatformMarkdown>
                   </LongText>
                   <EntryFiles
                     files={filesOutsideText(
@@ -865,8 +863,8 @@ function TaskPageContent({
                   />
                 </section>
               ) : null}
-              <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
               <TaskExternalComments task={task} />
+              <TaskExternalCard task={task} onChanged={refreshAll} inDialog />
               <Separator />
               <TaskPropertiesCard
                 task={task}

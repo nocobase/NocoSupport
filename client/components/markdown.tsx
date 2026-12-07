@@ -195,32 +195,45 @@ export function Markdown({
   children,
   className,
   attachment,
+  remoteImage,
 }: {
   readonly children: string;
   readonly className?: string;
   readonly attachment?: MarkdownAttachments;
+  /**
+   * How an image at an https address shows, for text written on another platform whose images live there (an issue
+   * read from GitHub). Without it such an image stays its text, as everything not the text's own file does.
+   */
+  readonly remoteImage?: (src: string, alt: string | undefined) => ReactNode;
 }): ReactElement {
-  const shown = useMemo<Components>(
-    () =>
-      attachment
+  const shown = useMemo<Components>(() => {
+    const image = (src: string | undefined, alt: string | undefined) => {
+      const id = src ? attachment?.urlOf(src) : undefined;
+      if (id && attachment) return attachment.image(id, alt);
+      if (remoteImage && src?.startsWith('https://'))
+        return remoteImage(src, alt);
+      return <span>{alt}</span>;
+    };
+    return attachment
+      ? {
+          ...components,
+          img: ({ node: _node, src, alt }) => image(src, alt),
+          a: ({ node: _node, ...props }) => {
+            const id = props.href ? attachment.urlOf(props.href) : undefined;
+            if (id) return attachment.link(id, props.children);
+            const Link = components.a as (
+              linkProps: typeof props,
+            ) => ReactElement;
+            return <Link {...props} />;
+          },
+        }
+      : remoteImage
         ? {
             ...components,
-            img: ({ node: _node, src, alt }) => {
-              const id = src ? attachment.urlOf(src) : undefined;
-              return id ? attachment.image(id, alt) : <span>{alt}</span>;
-            },
-            a: ({ node: _node, ...props }) => {
-              const id = props.href ? attachment.urlOf(props.href) : undefined;
-              if (id) return attachment.link(id, props.children);
-              const Link = components.a as (
-                linkProps: typeof props,
-              ) => ReactElement;
-              return <Link {...props} />;
-            },
+            img: ({ node: _node, src, alt }) => image(src, alt),
           }
-        : components,
-    [attachment],
-  );
+        : components;
+  }, [attachment, remoteImage]);
   return (
     <div
       className={cn(

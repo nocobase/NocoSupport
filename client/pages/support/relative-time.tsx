@@ -13,27 +13,46 @@ import { relativeTime } from './list-row-styles.js';
 export function RelativeTime({
   at,
   full,
+  href,
   className,
 }: {
   readonly at: string;
   /** The actual time, as the caller's format writes it. */
   readonly full: string;
+  /** Where the time leads, in a new tab: what was written then, on the platform that keeps it. */
+  readonly href?: string;
   readonly className?: string;
 }): ReactElement {
   const { locale } = useLocale();
+  const text = relativeTime(at, locale);
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <time
-            dateTime={at}
-            tabIndex={0}
-            className={cn('cursor-default', className)}
-          />
-        }
-      >
-        {relativeTime(at, locale)}
-      </TooltipTrigger>
+      {href ? (
+        <TooltipTrigger
+          render={
+            <a
+              href={href}
+              target='_blank'
+              rel='noreferrer noopener'
+              className={cn('hover:underline', className)}
+            />
+          }
+        >
+          <time dateTime={at}>{text}</time>
+        </TooltipTrigger>
+      ) : (
+        <TooltipTrigger
+          render={
+            <time
+              dateTime={at}
+              tabIndex={0}
+              className={cn('cursor-default', className)}
+            />
+          }
+        >
+          {text}
+        </TooltipTrigger>
+      )}
       <TooltipContent>{full}</TooltipContent>
     </Tooltip>
   );

@@ -1,17 +1,20 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ExternalLinkIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 
 import { LongText } from '#components/long-text';
+import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 
-import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { InitialAvatar } from '../../initial-avatar.js';
 import { RelativeTime } from '../../relative-time.js';
 import { useTicketFormat } from '../../tickets/format.js';
 import { usePlatformCopy } from '../platform-copy.js';
 import type { TaskDetail } from '../types.js';
+import { PlatformMarkdown } from './platform-markdown.js';
+
+/** How many comments show before the rest are folded under a button. */
+const FIRST_SHOWN = 3;
 
 /** A comment on the issue, as the server last read it (`GET tasks/:id/externalComments`). */
 interface ExternalComment {
@@ -38,6 +41,7 @@ export function TaskExternalComments({
   const copy = usePlatformCopy(task.external?.platform);
   const [comments, setComments] = useState<readonly ExternalComment[]>();
   const [failed, setFailed] = useState(false);
+  const [all, setAll] = useState(false);
   const follows = Boolean(task.external);
   const readAt = task.external?.syncedAt ?? null;
   useEffect(() => {
@@ -87,11 +91,11 @@ export function TaskExternalComments({
         )
       ) : comments.length === 0 ? (
         <p className='text-sm text-muted-foreground'>
-          {t('tasks.external.comments.empty', { platform: copy.name })}
+          {t('tasks.external.comments.empty')}
         </p>
       ) : (
         <ol className='flex flex-col gap-4'>
-          {comments.map((comment) => {
+          {(all ? comments : comments.slice(0, FIRST_SHOWN)).map((comment) => {
             const name = comment.author ?? t('tasks.external.comments.someone');
             return (
               <li key={comment.id} className='flex min-w-0 gap-2.5'>
@@ -105,25 +109,12 @@ export function TaskExternalComments({
                     <RelativeTime
                       at={comment.createdAt}
                       full={format.fullDateTime(comment.createdAt)}
+                      href={comment.url ?? undefined}
                       className='text-xs text-muted-foreground'
                     />
-                    {comment.url ? (
-                      <a
-                        href={comment.url}
-                        target='_blank'
-                        rel='noreferrer noopener'
-                        aria-label={copy.openOn}
-                        title={copy.openOn}
-                        className='ml-auto text-muted-foreground hover:text-foreground'
-                      >
-                        <ExternalLinkIcon className='size-3.5' />
-                      </a>
-                    ) : null}
                   </header>
                   <LongText lines={6}>
-                    <EntryMarkdown files={undefined}>
-                      {comment.body}
-                    </EntryMarkdown>
+                    <PlatformMarkdown>{comment.body}</PlatformMarkdown>
                   </LongText>
                 </article>
               </li>
@@ -131,6 +122,24 @@ export function TaskExternalComments({
           })}
         </ol>
       )}
+      {comments && comments.length > FIRST_SHOWN ? (
+        <div>
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='h-auto px-0 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:text-foreground dark:hover:bg-transparent'
+            aria-expanded={all}
+            onClick={() => setAll((open) => !open)}
+          >
+            {all
+              ? t('tasks.external.comments.fewer')
+              : t('tasks.external.comments.more', {
+                  count: comments.length - FIRST_SHOWN,
+                })}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

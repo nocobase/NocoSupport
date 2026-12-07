@@ -4199,9 +4199,11 @@ const zhCN: AppResource = {
       comments: {
         title: '{{platform}} 上的评论',
         titleCount: '{{platform}} 上的评论（{{count}}）',
-        empty: '{{platform}} 上还没有评论。',
+        empty: '还没有评论。',
         loadFailed: '评论没能加载出来。',
         someone: '某人',
+        more: '展开其余 {{count}} 条',
+        fewer: '收起',
       },
       statusFromGithub: '完成状态跟随 GitHub：Issue 关闭或 PR 合并后自动完成',
       linkLabel: 'Issue 或 PR 链接',

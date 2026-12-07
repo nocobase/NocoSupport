@@ -4447,9 +4447,11 @@ const enUS = {
       comments: {
         title: 'Comments on {{platform}}',
         titleCount: 'Comments on {{platform}} ({{count}})',
-        empty: 'No comments on {{platform}} yet.',
+        empty: 'No comments yet.',
         loadFailed: 'The comments could not be loaded.',
         someone: 'Someone',
+        more: 'Show {{count}} more',
+        fewer: 'Show fewer',
       },
       statusFromGithub:
         'Done follows GitHub: the task completes when its issue closes or its pull request merges',
