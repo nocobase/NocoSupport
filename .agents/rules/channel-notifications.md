@@ -1,0 +1,100 @@
+# Channel notifications
+
+The support business posts its events to a team's chat channel through **channel notification rules**: where a
+notification goes belongs to the business, not to the connection. A connection (Connections plugin) only says how to
+reach a platform; a rule names an event and a target.
+
+## What a rule is
+
+`channelNotificationRules` (migration `202612070010_create_support_channel_notification_rules`, with `delayMinutes`
+added by `202612070030_add_support_channel_notification_sends`): `event`, `connectionId`, `channelId`, `delayMinutes`
+and `enabled`. The events are `ticketCreated` (a ticket is created), `ticketSlaBreached` (an unfinished ticket's SLA
+timer goes past its due time) and `ticketUnassigned` (an unfinished ticket still has no owner `delayMinutes` after it
+was created; 5 to 1440, required for this event and null for the others, `UNASSIGNED_DELAY`). The target is either
+
+- a Discord bot connection (platform `discord`) with its `notifications` capability switched on, and the `channelId` it
+  posts in, or
+- a Discord channel webhook connection (platform `discord-webhook`), which posts in its own channel: `channelId` is null.
+  The list names that channel from the connection's `channelName` (its identity, as its last test read it through a bot
+  in the same server; the connection views carry it), or says "the webhook's channel" without one.
+
+The same event and target are stored once: a unique constraint on `(event, connectionId, channelId)`, and a check in the
+routes for the webhook case, whose null `channelId` the constraint does not compare. A duplicate answers 409
+`CHANNEL_NOTIFICATION_RULE_EXISTS`. The rules of a deleted connection are removed by
+`server/providers/support-channel-notifications.ts`.
+
+Rules are managed on System settings › Business › Channel notifications (the entry right
+after Connections; `/settings/channel-notifications`,
+`client/pages/support/channel-notifications/`) under the settings item `support.channelNotifications` (`read` lists,
+`update` adds, edits, switches, deletes and sends a test). Adding (`new`) and editing (`:ruleId/edit`) are dialogs over
+the list sharing `rule-form.tsx`: the event is a choice (new ticket, SLA breached, unassigned, in that order), and
+unassigned asks for its minutes (60 by default); editing sends the event and the minutes only when they change. The
+list shows an unassigned rule's minutes beside its event. The routes are in
+`server/routes/support/channel-notifications.ts`: `/channelNotificationRules` (list, create,
+`GET`/`PATCH`/`DELETE /:ruleId`, `POST /:ruleId/test`); `PATCH` takes `enabled`, `event`, `delayMinutes`, `connectionId` and `channelId`.
+The resulting event and minutes are checked as on create (`DELAY_REQUIRED`, `DELAY_OUT_OF_RANGE`, `DELAY_NOT_ALLOWED`,
+400): a rule that stays unassigned keeps its minutes when none are sent, one that changes event drops them. When the
+event, the connection or the channel changes, the resulting target is checked exactly as create does, the duplicate
+check included.
+Beside them, `/channelNotificationConnections` lists the connections a rule can post through and
+`/channelNotificationConnections/:connectionId/channels` a bot's postable channels, read through `discordToken`, so
+the page needs no `connections` permission. The client reads that last address through `channelsPath()` only.
+
+## Where it is sent from
+
+A new ticket is sent from `server/support/channel-notifications.ts`. `createTicket()` calls `announceTicketCreated()`, which registers an
+`afterCommit` callback that reads the enabled `ticketCreated` rules and sends one notification per rule on the
+application's `discord` notification channel (`server/config/notification.ts`; the Discord plugin registers its type):
+idempotency key `support.ticketCreated:<ticketId>:<ruleId>`, source `{ type: 'ticket', referenceId }`, title
+`#<number> <title>`, the description's first 100 characters as content, and the ticket's absolute address
+(`app.publicOrigin` plus the deployment base path; left out without a public origin). The callback starts the sends and
+returns: a failure is logged and never fails or delays the ticket. `CreateTicketOptions.channelNotifications: false`
+keeps a ticket from being posted; the demo dataset passes it.
+
+SLA breaches and unassigned tickets are found by time, in `server/support/channel-notification-sweep.ts`
+(`sweepChannelNotifications`), which the scheduled task "Support reminders" (target `app.support-reminders`, schedule
+`support.reminders`, every five minutes, `server/providers/inbox.ts`) runs after the inbox reminders; its failure is
+logged and leaves the reminders' run succeeded. Through the provider it is `supportChannelNotificationsToken.sweep(now)`,
+which the tests call. It reads the enabled rules with these events and stops there when there are none. Then:
+
+- **SLA breached**: unfinished tickets, owned or not, whose stored `slaDueAt` is due and one of whose stored timer due
+  times (`firstResponseDueAt`, `nextResponseDueAt`, `resolutionDueAt`) is within the lookback; `slaView` decides which
+  running timers are breached, as the inbox's `sweepReminders` does (which only looks at owned tickets). One fact per
+  ticket, timer and due time (`<ticketId>:<timer>:<dueAt>`), so a recomputed due time is a new fact. The content says
+  which timer is overdue and its due time (in the ticket's service hours' zone, or the server's), and the
+  owner or "No owner".
+- **Unassigned**: unfinished tickets without an owner created at least the rule's `delayMinutes` ago; one fact per
+  ticket (`<ticketId>`), so a ticket that gets an owner and loses it again is not posted twice. The content says how
+  many minutes it has waited.
+
+Both skip facts whose moment (the due time, or creation plus the minutes) is more than 24 hours back
+(`CHANNEL_SWEEP_LOOKBACK_MS`, the reminders' own lookback), so a rule added or switched on later does not post old
+tickets. Each rule decides in its own transaction: it reads what it has already recorded in
+`channelNotificationSends` (`ruleId`, `factKey`, unique together, and `notificationId` once sent) and records the new
+facts; after the commit each is sent with idempotency key `support.<event>:<ruleId>:<factKey>`
+(`channelNotificationKey`), and the notification's id is written back. A send that throws is logged and the fact stays
+recorded, so it is not retried; a rule whose transaction fails is logged and the others go on. `removeRules()` removes
+a rule's records with it, on `DELETE` and for the rules of a deleted connection. Changing a rule's event or target keeps
+its records, so it does not post a fact again.
+
+Every message is in the team's language: Support's working language (the `agent` setting's `workingLanguage`), matched
+to a server locale by `language()` in the provider, not the application's default language, since the team reads
+these. Every message also carries its event's mark (`eventMark()`): the line above the title, the event's name and whom the
+ticket is for (`New ticket · Acme · Ada`, the company and contact from `whoLine()`), with the name from
+`channelNotifications.events.<event>` in the server locales, and its color from
+`EVENT_COLORS` (blue for a new ticket, red for an SLA breach, orange for unassigned).
+
+The test send (`POST /channelNotificationRules/:ruleId/test`) sends a sample message for the rule's event
+(`server/locales`, `channelNotifications.test.content.<event>`) and waits up to ten seconds for the delivery's outcome.
+The sweep's messages are under `channelNotifications` in the same files.
+
+## Adding an event or a platform
+
+- **An event**: add it to `CHANNEL_NOTIFICATION_EVENTS` (server and client `types.ts`). An event the business makes
+  happen gets an `announce…` function beside `announceTicketCreated`, called after the write through `afterCommit`; an
+  event found by time gets its query and fact key in the sweep. Add its test text under
+  `channelNotifications.test.content` and its mark's name under `channelNotifications.events` in both server locales,
+  its color in `EVENT_COLORS`, and its label under `channelNotifications.events` in both client locales.
+- **A platform**: its plugin registers a notification channel type and its message; configure the channel in
+  `server/config/notification.ts`, add the platform to `CHANNEL_NOTIFICATION_PLATFORMS`, check its target in
+  `checkTarget()`, send on its channel in the sender, and add its label under `channelNotifications.platforms`.

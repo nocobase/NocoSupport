@@ -6,6 +6,9 @@ const zhTW: StudioResource = {
     description:
       '記錄可以跟隨的 NocoBase Studio Issue：標題、描述和狀態每隔幾分鐘從 Studio 讀取一次，因為 Studio 不傳送 Webhook。',
   },
+  capabilities: {
+    issues: '追蹤 Issue 的變化，並在專案中新建 Issue。',
+  },
   setup: {
     key: '在 Studio 的「設定 › API 金鑰」中建立一個 API 金鑰。個人金鑰以該人的身分建立 Issue；組織金鑰需要在下方填寫預設負責人。',
     server:

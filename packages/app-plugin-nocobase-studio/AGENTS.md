@@ -162,6 +162,7 @@ NocoBase Studio as an issue tracker. It depends on `@nocobase/app-plugin-connect
 ### Connection
 
 - Registers the `studio` connection platform: settings `{ server, defaultOwner }` (`server` the address with its application path, kept as `https://host/main`; `defaultOwner` a Studio user id, or null); secret field `token`, an API key made in Studio, sent as `x-api-key`.
+- Capability `issues` (following issues and opening new ones), on for a new connection; no `checkCapabilities`.
 - `test`: asks the server who the key is (`GET <server>/api/auth/get-session`, as Studio makes a key a session of its owner) and keeps `{ login }` as the identity: the person's email, or an organization key's name.
 - No webhook: Studio sends none. Its links stay current through the issue-tracking schedule and on-demand reads.
 - No configuration section.
@@ -173,6 +174,7 @@ NocoBase Studio as an issue tracker. It depends on `@nocobase/app-plugin-connect
 - A container is a project, by its id; `containers` lists the key's projects by name. `assignees` lists Studio's people.
 - `create`: the owner is the person picked (`assignee`), else the person whose email is `ownerEmail`, else `defaultOwner`, else nobody named, which a person's key takes as itself and an organization key is refused for (`STUDIO_OWNER_REQUIRED`). Files go up first (`POST /api/projects/attachments`), the issue is made with their `attachmentIds`, and the body links their `contentUrl`; a file that does not go up is left out, its link reading as its name.
 - 404 is `IssueGoneError` (`STUDIO_NOT_FOUND`). Every other refusal is `StudioApiError`: `STUDIO_UNAUTHORIZED`, `STUDIO_FORBIDDEN`, `STUDIO_UNREACHABLE` (also 429, 5xx and an answer that is not Studio's JSON), `STUDIO_OWNER_REQUIRED`, `STUDIO_REFUSED`.
+- While `issues` is off, `containers` is empty and `create` throws `STUDIO_CAPABILITY_OFF`. Links already followed are still read; `members` still answers.
 
 ### Business hooks
 
@@ -180,7 +182,7 @@ NocoBase Studio as an issue tracker. It depends on `@nocobase/app-plugin-connect
 
 ### Client
 
-The connection form on System settings › Integrations › Connections: the server's address, the API key (write-only), the default owner as a Studio user id, and the setup steps.
+The connection form on System settings › Integrations › Connections: the server's address, the API key (write-only), the default owner as a Studio user id, and the setup steps. It registers a line under the capability's switch (`capabilityDescriptions`). Its card's Account line (`describeIdentity`) is whom the key belongs to and the server's host and port without the application path, such as `agent@acme.com · studio.acme.com`.
 
 ### Not in this plugin
 

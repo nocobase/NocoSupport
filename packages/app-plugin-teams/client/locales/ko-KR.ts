@@ -5,6 +5,12 @@ const koKR: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Microsoft Teams의 Azure Bot: 사용자이 채널에서 봇을 멘션하고 해당 메시지의 스레드에서 대화합니다.',
+    account: '봇',
+    tenant: '테넌트 {{id}}',
+  },
+  capabilities: {
+    messaging:
+      '채널에서 봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
   },
   setup: {
     create: 'Azure portal에서 단일 테넌트 Azure Bot을 만듭니다:',

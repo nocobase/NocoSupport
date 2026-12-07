@@ -28,6 +28,8 @@ export {
   credentialOf,
   DefaultStudioService,
   isStudioServer,
+  STUDIO_CAPABILITIES,
+  STUDIO_CAPABILITY_OFF,
   STUDIO_NOT_CONNECTED,
   studioSettingsSchema,
 } from './services/studio.js';

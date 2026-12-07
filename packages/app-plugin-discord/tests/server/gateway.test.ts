@@ -28,6 +28,26 @@ test('the invite link asks for what the bot needs, the same on the server and in
   expect(link.searchParams.get('client_id')).toBe(APPLICATION);
   expect(link.searchParams.get('scope')).toBe('bot');
   expect(clientInviteUrl(APPLICATION)).toBe(inviteUrl(APPLICATION));
+  // The permissions follow what is switched on: notifications add Embed Links, and alone ask only to post.
+  const permissions = (capabilities: string[]) =>
+    BigInt(
+      new URL(inviteUrl(APPLICATION, capabilities)).searchParams.get(
+        'permissions',
+      ) ?? '0',
+    );
+  expect(permissions(['notifications'])).toBe(1024n | 2048n | 16384n);
+  expect(permissions(['messaging', 'notifications'])).toBe(
+    permissions(['messaging']) | 16384n,
+  );
+  for (const capabilities of [
+    ['messaging'],
+    ['notifications'],
+    ['messaging', 'notifications'],
+    [],
+  ])
+    expect(clientInviteUrl(APPLICATION, capabilities)).toBe(
+      inviteUrl(APPLICATION, capabilities),
+    );
 });
 
 test('reads the bot, refuses a bad token, and sends long text in pieces that mention nobody', async () => {

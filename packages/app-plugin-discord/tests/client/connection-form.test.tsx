@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 import discord, {
   DISCORD_NS,
   DiscordConnectionForm,
+  DiscordWebhookConnectionForm,
 } from '../../client/index.js';
 import { DiscordFormProvider } from '../../client/providers/index.js';
 
@@ -54,6 +55,18 @@ describe('Discord connection form', () => {
       defaultSettings: { staffRoleIds: [] },
       account: { key: 'connection.account', ns: DISCORD_NS },
       runs: false,
+      purposes: ['messaging', 'notifications'],
+      capabilityDescriptions: {
+        notifications: { key: 'capabilities.notifications', ns: DISCORD_NS },
+      },
+    });
+    // A channel webhook is its own platform, which can only post notifications.
+    expect(registry.get('discord-webhook')).toMatchObject({
+      title: { key: 'webhook.title', ns: DISCORD_NS },
+      account: { key: 'webhook.account', ns: DISCORD_NS },
+      purposes: ['notifications'],
+      runs: false,
+      defaultSettings: {},
     });
     // Messaging pages say Thread, as Discord does.
     expect(platforms.get('discord')).toEqual({
@@ -74,6 +87,7 @@ describe('Discord connection form', () => {
         secrets={{}}
         onSecretsChange={onSecretsChange}
         secretsSet={['botToken']}
+        capabilities={['messaging']}
         errors={{}}
         disabled={false}
       />,
@@ -131,6 +145,7 @@ describe('Discord connection form', () => {
         secrets={{}}
         onSecretsChange={vi.fn()}
         secretsSet={['botToken']}
+        capabilities={['messaging']}
         errors={{}}
         disabled={false}
       />
@@ -161,5 +176,76 @@ describe('Discord connection form', () => {
         'Not in any server yet. Add the bot with the invite link below.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('follows the switches: notifications alone skip the chat steps and ask only for what posting needs', async () => {
+    await renderWithApp(
+      <DiscordConnectionForm
+        mode='create'
+        connection={connection}
+        settings={connection.settings}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={vi.fn()}
+        secretsSet={['botToken']}
+        capabilities={['notifications']}
+        errors={{}}
+        disabled={false}
+      />,
+      {
+        namespace: DISCORD_NS,
+        plugins: [connections(), messaging(), discord()],
+      },
+    );
+    expect(
+      await screen.findByText(
+        /allow it to Send Messages and Embed Links in the channels/u,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Message Content Intent/u),
+    ).not.toBeInTheDocument();
+    // The developer portal is a link inside the first step's sentence.
+    expect(
+      screen.getByRole('link', { name: 'Discord developer portal' }).closest('li')
+        ?.textContent,
+    ).toBe(
+      'In the Discord developer portal, create an application; on its Bot page, choose Reset Token and copy the token.',
+    );
+    // View Channel, Send Messages and Embed Links.
+    expect(screen.getByText(/permissions=19456/u)).toBeInTheDocument();
+  });
+
+  it('takes a webhook connection by its address, with where Discord gives it', async () => {
+    const onSecretsChange = vi.fn();
+    await renderWithApp(
+      <DiscordWebhookConnectionForm
+        mode='create'
+        connection={null}
+        settings={{}}
+        onSettingsChange={vi.fn()}
+        secrets={{}}
+        onSecretsChange={onSecretsChange}
+        secretsSet={[]}
+        capabilities={[]}
+        errors={{}}
+        disabled={false}
+      />,
+      {
+        namespace: DISCORD_NS,
+        plugins: [connections(), messaging(), discord()],
+      },
+    );
+    expect(
+      await screen.findByText(/Integrations › Webhooks/u),
+    ).toBeInTheDocument();
+    const field = screen.getByLabelText(/Webhook URL/u);
+    expect(field).toBeRequired();
+    fireEvent.change(field, {
+      target: { value: 'https://discord.com/api/webhooks/1/abc' },
+    });
+    expect(onSecretsChange).toHaveBeenLastCalledWith({
+      webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+    });
   });
 });

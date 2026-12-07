@@ -13,6 +13,7 @@ import {
   Mail,
   MessageCircle,
   MessagesSquare,
+  Megaphone,
   Shuffle,
   Github,
   Slack,
@@ -1724,6 +1725,51 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         },
         navigation: { title: 'navigation.studio', icon: NocoStudioMark },
         componentLoader: () => import('./pages/support/studio/index.js'),
+      },
+    ],
+  },
+  {
+    // Channel notifications: /settings/channel-notifications. Which team chat channels new tickets, SLA breaches and
+    // tickets nobody has taken are posted to (server/support/channel-notifications.ts). `read` opens it; adding and editing (in dialogs), switching, testing
+    // and deleting need `update`, as its endpoints do.
+    parent: 'settingsBusiness',
+    name: 'channelNotifications',
+    path: '/channel-notifications',
+    auth: 'required',
+    authz: {
+      resource: { type: 'settings', id: 'support.channelNotifications' },
+      action: 'read',
+    },
+    navigation: {
+      title: 'navigation.channelNotifications',
+      description: 'navigation.descriptions.channelNotifications',
+      icon: Megaphone,
+    },
+    componentLoader: () =>
+      import('./pages/support/channel-notifications/index.js'),
+    children: [
+      {
+        // /settings/channel-notifications/new: a new rule in a dialog over the list.
+        name: 'channelNotificationsNew',
+        path: 'new',
+        authz: {
+          resource: { type: 'settings', id: 'support.channelNotifications' },
+          action: 'update',
+        },
+        componentLoader: () =>
+          import('./pages/support/channel-notifications/new.js'),
+      },
+      {
+        // /settings/channel-notifications/:ruleId/edit: where a rule posts, changed in a dialog over the list.
+        name: 'channelNotificationsEdit',
+        path: ':ruleId/edit',
+        authz: {
+          resource: { type: 'settings', id: 'support.channelNotifications' },
+          action: 'update',
+        },
+        breadcrumb: { title: 'channelNotifications.editTitle' },
+        componentLoader: () =>
+          import('./pages/support/channel-notifications/edit.js'),
       },
     ],
   },

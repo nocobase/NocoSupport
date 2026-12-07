@@ -6,6 +6,12 @@ const jaJP: FeishuResource = {
     account: 'ボット',
     description:
       'Feishu または Lark アプリのボット：ユーザーがグループでボットにメンションするか、トピックグループでトピックを始め、そのスレッドでやり取りします。',
+    groups_one: '{{count}} 個のグループ',
+    groups_other: '{{count}} 個のグループ',
+  },
+  capabilities: {
+    messaging:
+      'グループでのボットへのメンションを受け取り、そのスレッドで返信します。',
   },
   setup: {
     create:

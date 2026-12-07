@@ -6,6 +6,9 @@ const viVN: StudioResource = {
     description:
       'Các issue NocoBase Studio mà bản ghi có thể theo dõi: tiêu đề, mô tả và trạng thái của từng issue được đọc từ Studio vài phút một lần, vì Studio không gửi webhook.',
   },
+  capabilities: {
+    issues: 'Theo dõi issue và tạo issue mới trong một dự án.',
+  },
   setup: {
     key: 'Trong Studio, tạo một khóa API tại Settings › API keys. Khóa của một người sẽ mở issue với tư cách người đó; khóa của tổ chức cần một người phụ trách mặc định bên dưới.',
     server:

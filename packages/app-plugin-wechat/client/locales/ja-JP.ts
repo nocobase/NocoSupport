@@ -5,6 +5,13 @@ const jaJP: WechatResource = {
     title: 'WeCom',
     description:
       'WeCom の自社アプリを通じた WeChat カスタマーサービス：顧客は WeChat であなたのアカウントにメッセージを送ります。',
+    account: '企業',
+    accounts_one: 'カスタマーサービスアカウント {{count}} 件',
+    accounts_other: 'カスタマーサービスアカウント {{count}} 件',
+  },
+  capabilities: {
+    messaging:
+      '顧客が WeChat でアカウントに送ったメッセージを受け取り、返信します。',
   },
   setup: {
     api: 'WeCom 管理コンソールで「アプリ管理 → WeChat カスタマーサービス」を開き、「API」で呼び出す自社アプリを選び、接続するアカウントを紐付けます。',

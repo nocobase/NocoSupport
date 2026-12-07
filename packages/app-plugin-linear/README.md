@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-linear
 
-Linear as an issue tracker: the `linear` connection platform (API key, webhook signing secret, test, signed webhook) and the `linear` issue tracker of `@nocobase/app-plugin-issue-tracking` (issues by link or `ENG-123`, teams, members, new issues with files in Linear's storage).
+Linear as an issue tracker: the `linear` connection platform (API key, webhook signing secret, test, signed webhook, and an `issues` capability: while it is off, no new issue is opened and no delivery is kept) and the `linear` issue tracker of `@nocobase/app-plugin-issue-tracking` (issues by link or `ENG-123`, teams, members, new issues with files in Linear's storage).
 
 ## What it provides
 

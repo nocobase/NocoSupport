@@ -6,6 +6,9 @@ const ptBR: StudioResource = {
     description:
       'Issues do NocoBase Studio que os registros podem acompanhar: o título, a descrição e o estado de cada uma são lidos do Studio a cada poucos minutos, já que o Studio não envia webhooks.',
   },
+  capabilities: {
+    issues: 'Acompanhar issues e abrir novas em um projeto.',
+  },
   setup: {
     key: 'No Studio, crie uma chave de API em Settings › API keys. A chave de uma pessoa abre issues em nome dessa pessoa; uma chave de organização precisa de um responsável padrão abaixo.',
     server:

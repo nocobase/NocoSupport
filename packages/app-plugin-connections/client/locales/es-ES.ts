@@ -127,6 +127,7 @@ const esES: ConnectionsResource = {
     issues: 'Incidencias',
     pullRequests: 'Pull requests',
     code: 'Código',
+    notifications: 'Notificaciones',
   },
   capabilities: {
     title: 'Funciones',

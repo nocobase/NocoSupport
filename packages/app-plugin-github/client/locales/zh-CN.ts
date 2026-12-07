@@ -4,6 +4,8 @@ const zhCN: GithubResource = {
   connection: {
     title: 'GitHub',
     description: '通过令牌连接一个 GitHub 账号，使用它能访问的仓库。',
+    repositories_one: '{{count}} 个仓库',
+    repositories_other: '{{count}} 个仓库',
   },
   capabilities: {
     issues: '跟踪 Issue 的变化和评论，并在仓库里新建 Issue。',

@@ -77,7 +77,7 @@ function connectionOf(overrides: Partial<OpenConnection> = {}): OpenConnection {
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
-    capabilities: [],
+    capabilities: ['messaging'],
     capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
@@ -298,6 +298,32 @@ test('a webhook is taken only with the app secret’s signature, and a redeliver
   await expect(
     platform.webhook!.verify(request(sign(body, 'other')), connectionOf()),
   ).rejects.toThrow();
+});
+
+test('with chat switched off a delivery is answered and not stored, and one stored before is not handed over', async ({
+  database,
+}) => {
+  const seen: string[] = [];
+  const { platform, saved, deliver } = setup(database, {
+    subjectType: 'ticket',
+    onMessage: (context) => {
+      seen.push(context.words);
+      return Promise.resolve({ subject: { type: 'ticket', id: 't-1' } });
+    },
+  });
+  expect(platform.capabilities).toEqual([{ id: 'messaging' }]);
+  saved.set('c-1', connectionOf({ capabilities: [] }));
+  await expect(
+    deliver(delivery({ messages: [textMessage('hi')] })),
+  ).resolves.toEqual({ skip: true });
+  expect(seen).toEqual([]);
+  await expect(
+    database
+      .connection()
+      .query.selectFrom('messagingInbound')
+      .selectAll()
+      .execute(),
+  ).resolves.toEqual([]);
 });
 
 test('a customer’s message is stored as its connection and handled; reactions and another number are not', async ({

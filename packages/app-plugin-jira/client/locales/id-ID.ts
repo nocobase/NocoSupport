@@ -6,6 +6,9 @@ const idID: JiraResource = {
     description:
       'Item kerja Jira Cloud yang dapat diikuti oleh catatan: ringkasan, deskripsi, dan status masing-masing dibaca dari Jira.',
   },
+  capabilities: {
+    issues: 'Mengikuti item kerja dan membuat item kerja baru di proyek.',
+  },
   setup: {
     token:
       'Masuk ke Atlassian sebagai akun yang diwakili koneksi ini dan buat API token:',

@@ -6,6 +6,14 @@ const ruRU: FeishuResource = {
     account: 'Бот',
     description:
       'Бот приложения Feishu или Lark: пользователи упоминают его в группе или открывают тему в группе с темами и общаются в ветке.',
+    groups_one: '{{count}} группа',
+    groups_few: '{{count}} группы',
+    groups_many: '{{count}} групп',
+    groups_other: '{{count}} группы',
+  },
+  capabilities: {
+    messaging:
+      'Получать сообщения в группах с упоминанием бота и отвечать в их ветке.',
   },
   setup: {
     create:

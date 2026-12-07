@@ -2829,6 +2829,7 @@ const zhCN: AppResource = {
     tasks: '任务',
     approvals: '审批',
     assignmentRules: '分配规则',
+    channelNotifications: '工单群推送',
     demoData: '演示数据',
     inbox: '收件箱',
     // 系统设置首页每张卡片的说明（client/pages/settings/settings-home.tsx）。
@@ -2836,6 +2837,8 @@ const zhCN: AppResource = {
       services: '客户购买的支持服务，以及各自的响应和解决时限。',
       tags: '按领域给工单分类的标签及其颜色。',
       assignmentRules: '按公司、服务、来源或标签决定新工单分给谁。',
+      channelNotifications:
+        '把新工单、SLA 超时和无人认领的工单发到团队的聊天频道。',
       workflows: '工单、任务和审批的工作流，以及每次运行记录。',
       channels: '客户提交工单的方式：邮件、聊天应用、网页表单、API 等。',
       connections:
@@ -2989,6 +2992,7 @@ const zhCN: AppResource = {
       tags: '标签',
       workflows: '工作流管理',
       assignmentRules: '分配规则',
+      channelNotifications: '工单群推送',
       demoData: '演示数据',
     },
     permissionSets: { agent: '客服', supervisor: '主管' },
@@ -5383,6 +5387,97 @@ const zhCN: AppResource = {
     invalid: '没能保存“{{preset}}”，请刷新后重试。',
     forbidden: '你没有修改预置流程的权限。',
     readOnly: '你可以查看预置流程，修改需要管理员权限。',
+  },
+  // System settings › Business › Channel notifications (client/pages/support/channel-notifications/).
+  channelNotifications: {
+    title: '工单群推送',
+    description: '把新工单、SLA 超时和无人认领的工单推送到团队的群里。',
+    add: '添加',
+    newTitle: '添加工单群推送',
+    editTitle: '编辑工单群推送',
+    readOnly: '你可以查看这些规则，但不能修改。',
+    events: {
+      ticketCreated: '新工单',
+      ticketSlaBreached: 'SLA 已超时',
+      ticketUnassigned: '无人认领',
+    },
+    eventWithDelay: '{{event}}（{{minutes}} 分钟）',
+    platforms: {
+      discord: 'Discord 机器人',
+      'discord-webhook': 'Discord Webhook',
+    },
+    columns: {
+      event: '事件',
+      connection: '连接',
+      channel: '频道',
+      enabled: '启用',
+    },
+    webhookChannel: 'Webhook 的频道',
+    connectionGone: '连接已删除',
+    rowActions: '{{name}} 的操作',
+    enableRule: '发到 {{name}}',
+    state: { on: '开', off: '关' },
+    enabledToast: '通知会重新发到 {{name}}',
+    disabledToast: '通知不再发到 {{name}}',
+    disable: {
+      title: '停止发到 {{name}}？',
+      description: '重新开启之前，不会再有通知发到那里。',
+      confirm: '关闭',
+    },
+    forbidden: '你不能修改工单群推送。',
+    gone: '这条规则已被删除。',
+    test: {
+      action: '发送测试',
+      sending: '正在向 {{name}} 发送测试…',
+      accepted: '测试已发到 {{name}}',
+      failed: '测试没有发到 {{name}}',
+      pending: '测试还在发往 {{name}} 的路上，稍后看看频道。',
+      unknown: '无法确定测试是否发到了 {{name}}，请查看频道。',
+    },
+    delete: {
+      title: '删除发到 {{name}} 的通知？',
+      description: '不会再有通知发到那里，已发的消息保留。',
+      done: '通知不再发到 {{name}}',
+    },
+    empty: {
+      title: '还没有工单群推送',
+      description:
+        '添加一条，把新工单、SLA 超时和无人认领的工单推送到团队的群里。',
+      readOnly: '还没有人添加工单群推送。',
+    },
+    form: {
+      event: '事件',
+      connection: '连接',
+      chooseConnection: '选择连接',
+      connectionRequired: '请选择连接。',
+      channel: '频道',
+      chooseChannel: '选择频道',
+      channelRequired: '请选择频道。',
+      loadingChannels: '正在加载频道…',
+      noChannels:
+        '机器人不能在任何频道发消息。请把它邀请进服务器，并允许它发送消息和嵌入链接。',
+      webhookHint:
+        'Webhook 只能发到创建它时选的频道；要换频道，请在 Discord 里另建一个 Webhook。',
+      privateHint:
+        '请选只有团队能看到的频道，否则频道里的客户也会看到这些通知。',
+      noConnections:
+        '还没有能发通知的连接。请连接一个 Discord 机器人并开启它的通知，或者添加一个 Discord Webhook。',
+      openConnections: '打开连接',
+      exists: '这个事件已经会发到这个频道。',
+      created: '通知会发到 {{name}}',
+      saved: '已保存发到 {{name}} 的通知',
+      delay: '创建后多少分钟仍无人认领',
+      minutes: '分钟',
+      delayInvalid: '请输入 5 到 1440 之间的整数。',
+    },
+    channelErrors: {
+      NOTIFICATIONS_OFF: '这个连接关闭了通知，请在它的设置里开启。',
+      BOT_TOKEN_MISSING: '这个连接没有机器人令牌，请在它的设置里填写。',
+      DISCORD_UNAVAILABLE: 'Discord 拒绝了请求或无法连接，请稍后再试。',
+      CONNECTION_NOT_FOUND: '这个连接已不存在。',
+      failed: '频道加载失败。',
+      forbidden: '你不能查看这个连接的频道。',
+    },
   },
   assignmentRules: {
     unknownPerson: '已删除的用户',

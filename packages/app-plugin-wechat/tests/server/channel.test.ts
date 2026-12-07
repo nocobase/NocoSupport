@@ -92,7 +92,7 @@ function setup(database: DatabaseManager, handler: MessagingHandler) {
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
-    capabilities: [],
+    capabilities: ['messaging'],
     capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
@@ -170,6 +170,27 @@ test('a callback is kept only when signed and encrypted for the connection, and 
     externalId: `${OPEN_KF}:tk`,
     respond: { body: '' },
   });
+
+  // With chat switched off a callback is answered and not stored, and one stored before fetches nothing.
+  const off = { ...connection, capabilities: [] };
+  await expect(webhook.verify(good, off)).resolves.toEqual({
+    skip: true,
+    respond: { body: '' },
+  });
+  const syncs = wecom.syncs.length;
+  await webhook.handle(
+    {
+      id: 'e-0',
+      connectionId: 'c-1',
+      externalId: null,
+      headers: {},
+      body: good.body,
+      attempts: 0,
+      receivedAt: new Date(),
+    },
+    off,
+  );
+  expect(wecom.syncs).toHaveLength(syncs);
 
   const first = message('the printer is down');
   const old = message('before connecting', { send_time: 1000 });

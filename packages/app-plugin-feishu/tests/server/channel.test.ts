@@ -13,7 +13,7 @@ import type {
 } from '@nocobase/app-plugin-messaging/server';
 import { createDatabaseTest } from '@nocobase/app-testing/server';
 import type { DatabaseManager } from '@nocobase/db';
-import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import type { FeishuMessageEvent } from '../../server/gateway.js';
 import {
@@ -78,7 +78,7 @@ function connectionOf(
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
-    capabilities: [],
+    capabilities: ['messaging'],
     capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
@@ -372,7 +372,19 @@ test('the platform checks the secret, keeps the bot as identity, and validates s
       Promise.resolve({ subject: { type: 'ticket', id: 't-1' } }),
   });
   const platform = service.platform();
-  expect(platform).toMatchObject({ id: 'feishu', secretFields: ['appSecret'] });
+  expect(platform).toMatchObject({
+    id: 'feishu',
+    secretFields: ['appSecret'],
+    capabilities: [{ id: 'messaging' }],
+  });
+  // The long connection opens only with chat switched on.
+  const connect = vi
+    .spyOn(service.channel('c-1'), 'connect')
+    .mockResolvedValue(undefined);
+  await platform.start?.(connectionOf('c-1', { capabilities: [] }));
+  expect(connect).not.toHaveBeenCalled();
+  await platform.start?.(connectionOf('c-1'));
+  expect(connect).toHaveBeenCalledOnce();
   await expect(platform.test(connectionOf('c-1'))).resolves.toEqual({
     identity: {
       userId: BOT,

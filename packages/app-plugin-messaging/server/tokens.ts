@@ -20,7 +20,7 @@ export interface MessagingChatRef {
   readonly chatId: string;
 }
 
-/** One chat of a connection as the Chats tab lists it: what is bound to it and how its messages stand. */
+/** One chat of a connection as the Chats card lists it: what is bound to it and how its messages stand. */
 export interface MessagingChatSummary {
   /** The chat's row id. */
   readonly id: string;

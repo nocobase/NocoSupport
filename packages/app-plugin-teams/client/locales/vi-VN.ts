@@ -5,6 +5,12 @@ const viVN: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Một Azure Bot trong Microsoft Teams: người dùng nhắc đến nó trong một kênh và trao đổi trong luồng của tin nhắn đó.',
+    account: 'Bot',
+    tenant: 'tenant {{id}}',
+  },
+  capabilities: {
+    messaging:
+      'Nhận tin nhắn kênh nhắc đến bot và trả lời trong luồng của chúng.',
   },
   setup: {
     create: 'Tạo một Azure Bot đơn đối tượng thuê trong cổng Azure:',

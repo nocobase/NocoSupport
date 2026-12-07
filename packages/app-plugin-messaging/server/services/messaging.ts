@@ -35,6 +35,9 @@ const dateOf = (value: unknown): Date | null => {
 const key = (platform: string, connectionId: string) =>
   `${platform}\n${connectionId}`;
 
+/** Whether a connection's `messaging` capability is switched off; never for a platform that declares none. */
+export type MessagingSwitch = (connectionId: string) => Promise<boolean>;
+
 export class DefaultMessagingService implements MessagingService {
   private readonly registered = new Map<string, MessagingChannel>();
   private readonly handlerList: MessagingHandler[] = [];
@@ -42,6 +45,8 @@ export class DefaultMessagingService implements MessagingService {
   constructor(
     private readonly database: DatabaseManager,
     private readonly logger: MessagingLogger,
+    private readonly messagingOff: MessagingSwitch = () =>
+      Promise.resolve(false),
   ) {}
 
   private root(): DatabaseConnection {
@@ -53,6 +58,7 @@ export class DefaultMessagingService implements MessagingService {
       handlers: () => this.handlerList,
       handlerFor: (subjectType) =>
         this.handlerList.find((handler) => handler.subjectType === subjectType),
+      messagingOff: (connectionId) => this.messagingOff(connectionId),
     });
     this.registered.set(key(channel.platform, channel.connectionId), channel);
   }

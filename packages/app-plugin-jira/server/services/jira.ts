@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import type {
-  ConnectionPlatform,
-  IncomingWebhook,
-  OpenConnection,
-  StoredWebhookEvent,
+import {
+  type ConnectionPlatform,
+  hasCapability,
+  type IncomingWebhook,
+  type OpenConnection,
+  type StoredWebhookEvent,
 } from '@nocobase/app-plugin-connections/server';
 import {
   IssueGoneError,
@@ -58,6 +59,12 @@ export const jiraSettingsSchema: z.ZodType<Record<string, unknown>> =
     site: Site,
     email: z.string().trim().min(3).max(255).email(),
   });
+
+/** What was asked of a connection whose capability for it is switched off. */
+export const JIRA_CAPABILITY_OFF = 'JIRA_CAPABILITY_OFF';
+
+/** What a person switches on a Jira connection: following work items and opening new ones. */
+export const JIRA_CAPABILITIES = ['issues'] as const;
 
 /** A busy webhook needs no business call per delivery to say the address works. */
 const DELIVERY_EVERY_MS = 60_000;
@@ -231,13 +238,29 @@ export class DefaultJiraService implements JiraService {
           .issue({ key: ref.key })
           .catch(gone);
       },
-      containers: (connection) => this.gatewayOf(connection).repositories(),
+      // Where a new work item may go: none while issues are switched off.
+      containers: async (connection) =>
+        hasCapability(connection, 'issues')
+          ? this.gatewayOf(connection).repositories()
+          : [],
       container: (connection, name) =>
         this.gatewayOf(connection).repository(name),
       assignees: (connection, container) =>
         this.gatewayOf(connection).assignees(container),
-      create: (connection, container, input, context) =>
-        this.create(this.gatewayOf(connection, context), container, input),
+      // Following a work item already linked goes on while issues are off; opening one does not.
+      create: async (connection, container, input, context) => {
+        if (!hasCapability(connection, 'issues'))
+          throw new JiraApiError(
+            JIRA_CAPABILITY_OFF,
+            0,
+            'Issues is switched off for this connection.',
+          );
+        return this.create(
+          this.gatewayOf(connection, context),
+          container,
+          input,
+        );
+      },
     };
   }
 
@@ -262,6 +285,7 @@ export class DefaultJiraService implements JiraService {
       id: JIRA_PLATFORM,
       secretFields: ['token', 'webhookSecret'],
       settingsSchema: jiraSettingsSchema,
+      capabilities: JIRA_CAPABILITIES.map((id) => ({ id })),
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.token)
           throw new Error('JIRA_TOKEN_MISSING: Enter the API token.');
@@ -297,8 +321,12 @@ export class DefaultJiraService implements JiraService {
             throw new Error('JIRA_INVALID_BODY: The body is not JSON.');
           }
           await this.noteDelivery(connection.id);
-          // Only an issue's events mean anything here: everything else is answered and dropped.
-          if (!text(payload.webhookEvent).startsWith('jira:issue_'))
+          // Only an issue's events mean anything here, and only while switched on: everything else is answered and
+          // dropped.
+          if (
+            !text(payload.webhookEvent).startsWith('jira:issue_') ||
+            !hasCapability(connection, 'issues')
+          )
             return { skip: true };
           return {
             externalId:

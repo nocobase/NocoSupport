@@ -88,6 +88,37 @@ const enUS = {
     },
     someone: 'Someone',
   },
+  // What the channel notification rules post (server/support/channel-notification-sweep.ts), and a rule's test message
+  // (server/providers/support-channel-notifications.ts).
+  channelNotifications: {
+    events: {
+      ticketCreated: 'New ticket',
+      ticketSlaBreached: 'SLA breached',
+      ticketUnassigned: 'Unassigned',
+    },
+    slaBreached: { content: '{{timer}} is overdue (due {{dueAt}})' },
+    unassigned: {
+      content: 'Nobody has taken it {{minutes}} minutes after it was created',
+    },
+    timers: {
+      firstResponse: 'First response',
+      nextResponse: 'Next response',
+      resolution: 'Resolution',
+    },
+    owner: 'Owner: {{name}}',
+    noOwner: 'No owner',
+    unknownOwner: 'Unknown',
+    test: {
+      title: 'Test notification',
+      content: {
+        ticketCreated: 'New tickets will be posted to this channel.',
+        ticketSlaBreached:
+          'Tickets that go past an SLA due time will be posted to this channel.',
+        ticketUnassigned:
+          'Tickets nobody has taken {{minutes}} minutes after they were created will be posted to this channel.',
+      },
+    },
+  },
 };
 
 export type AppServerResource = LocaleResource<typeof enUS>;

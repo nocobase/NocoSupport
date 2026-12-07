@@ -6,6 +6,12 @@ const koKR: FeishuResource = {
     account: '봇',
     description:
       'Feishu 또는 Lark 앱의 봇: 사용자이 그룹에서 봇을 멘션하거나 토픽 그룹에서 토픽을 시작하고, 그 스레드에서 대화합니다.',
+    groups_one: '그룹 {{count}}개',
+    groups_other: '그룹 {{count}}개',
+  },
+  capabilities: {
+    messaging:
+      '그룹에서 봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
   },
   setup: {
     create: '개발자 콘솔에서 사용자 지정 앱을 만들고 봇 기능을 추가합니다:',

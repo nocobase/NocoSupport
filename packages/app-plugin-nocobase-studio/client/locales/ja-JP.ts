@@ -6,6 +6,9 @@ const jaJP: StudioResource = {
     description:
       'レコードがフォローできる NocoBase Studio の Issue です。Studio は Webhook を送信しないため、各 Issue のタイトル、説明、状態は数分ごとに Studio から読み取られます。',
   },
+  capabilities: {
+    issues: 'Issue の変化を追い、プロジェクトに新しい Issue を作成します。',
+  },
   setup: {
     key: 'Studio の Settings › API keys で API キーを作成します。個人のキーではその人として Issue を作成します。組織のキーでは下にデフォルトの担当者を指定する必要があります。',
     server:

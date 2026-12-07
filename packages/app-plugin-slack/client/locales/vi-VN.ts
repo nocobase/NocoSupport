@@ -10,6 +10,9 @@ const viVN: SlackResource = {
     description:
       'Ứng dụng Slack ở Socket Mode: người dùng nhắc đến bot trong kênh và trao đổi trong luồng của tin nhắn đó.',
   },
+  capabilities: {
+    messaging: 'Nhận tin nhắn nhắc đến bot và trả lời trong luồng của chúng.',
+  },
   setup: {
     create: 'Tạo ứng dụng từ manifest, dán nội dung này:',
     apps: 'Ứng dụng Slack',

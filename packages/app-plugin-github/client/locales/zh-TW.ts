@@ -4,6 +4,8 @@ const zhTW: GithubResource = {
   connection: {
     title: 'GitHub',
     description: '透過權杖連接一個 GitHub 帳號，使用它能存取的儲存庫。',
+    repositories_one: '{{count}} 個儲存庫',
+    repositories_other: '{{count}} 個儲存庫',
   },
   capabilities: {
     issues: '追蹤 Issue 的變化和留言，並在儲存庫中新建 Issue。',

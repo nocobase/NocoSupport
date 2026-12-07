@@ -122,12 +122,16 @@ async function world(testApp: TestApp) {
       models: [{ value: 'fake-chat', kind: 'chat' }],
     })
   ).body.data;
-  const newTicket = async (title: string, description: string) => {
+  const newTicket = async (
+    title: string,
+    description: string,
+    contactId: string = contact.id,
+  ) => {
     const created = await send(lead, 'POST', '/tickets', {
       title,
       description,
       companyId: company.id,
-      contactId: contact.id,
+      contactId,
       ownerId: agent.user.id,
     });
     expect(created.status).toBe(201);
@@ -151,7 +155,7 @@ async function world(testApp: TestApp) {
     });
     expect(saved.status).toBe(200);
   };
-  return { admin, lead, agent, nobody, newTicket, turn };
+  return { admin, lead, agent, nobody, company, newTicket, turn };
 }
 
 const answer = (value: Record<string, unknown>) => ({
@@ -831,7 +835,7 @@ test('a new ticket’s acknowledgement goes in the language its customer reads, 
   app,
   testApp,
 }) => {
-  const { agent, newTicket, turn } = await world(testApp);
+  const { agent, lead, company, newTicket, turn } = await world(testApp);
   await turn();
   const ticketId = await newTicket(
     'Cannot sign in',
@@ -876,8 +880,21 @@ test('a new ticket’s acknowledgement goes in the language its customer reads, 
   expect(await service.acknowledgementLanguage(ticketId)).toBe('ja');
   expect(model.requests).toEqual([]);
 
-  // A model that answers nothing gives none, the run saying why.
-  const other = await newTicket('Export', 'Fails.');
+  // Too few words, from someone whose earlier ticket knows their language: that one, without asking.
+  model.requests.length = 0;
+  expect(
+    await service.acknowledgementLanguage(await newTicket('Export', 'Fails.')),
+  ).toBe('ja');
+  expect(model.requests).toEqual([]);
+
+  // A model that answers nothing gives none, the run saying why: someone new, with no earlier ticket.
+  const stranger = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'New Person',
+      companyId: company.id,
+    })
+  ).body.data;
+  const other = await newTicket('Export', 'Fails.', String(stranger.id));
   model.answer = { text: 'no json' };
   expect(await service.acknowledgementLanguage(other)).toBeNull();
   expect(await runs(other)).toEqual([
@@ -888,7 +905,9 @@ test('a new ticket’s acknowledgement goes in the language its customer reads, 
   await turn({ translate: 'off' });
   model.requests.length = 0;
   expect(
-    await service.acknowledgementLanguage(await newTicket('Again', 'Hi.')),
+    await service.acknowledgementLanguage(
+      await newTicket('Again', 'Hi.', String(stranger.id)),
+    ),
   ).toBeNull();
   expect(model.requests).toEqual([]);
 });

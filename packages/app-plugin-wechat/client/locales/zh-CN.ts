@@ -5,6 +5,12 @@ const zhCN: WechatResource = {
     title: '企业微信',
     description:
       '通过企业微信自建应用接入微信客服：客户在微信里给你的客服账号发消息。',
+    account: '企业',
+    accounts_one: '{{count}} 个客服账号',
+    accounts_other: '{{count}} 个客服账号',
+  },
+  capabilities: {
+    messaging: '接收客户在微信里发给客服账号的消息，并回复。',
   },
   setup: {
     api: '在企业微信管理后台打开“应用管理 → 微信客服”，点“API”，选一个自建应用来调用，并把要接入的客服账号绑定给它。',

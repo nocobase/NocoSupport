@@ -16,7 +16,7 @@ import routes from '../../server/routes/index.js';
 import { createChatsRoutes } from '../../server/routes/chats.js';
 import { DefaultMessagingService } from '../../server/services/messaging.js';
 
-// The Chats tab's routes against a real database: a connection's chats with what waits or failed in each, and trying a
+// The Chats card's routes against a real database: a connection's chats with what waits or failed in each, and trying a
 // chat again.
 
 const test = createDatabaseTest({

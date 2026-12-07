@@ -4,7 +4,7 @@ Slack as a messaging platform: Socket Mode connection, threads, files and the co
 
 ## What it provides
 
-- Server (`./server`): the `slack` connection platform, `SlackChannel`, `slackToken` (`channel(connectionId)`, `client(connectionId)`, `inspect(tokens)`, `use(business)` for the business's hooks: demo gateway, reply words and files, refused-files notice, received-file policy, chat locale), `SlackGateway` and helpers. No HTTP routes.
+- Server (`./server`): the `slack` connection platform (capability `messaging`: switching it off stops receiving and sending), `SlackChannel`, `slackToken` (`channel(connectionId)`, `client(connectionId)`, `inspect(tokens)`, `use(business)` for the business's hooks: demo gateway, reply words and files, refused-files notice, received-file policy, chat locale), `SlackGateway` and helpers. No HTTP routes.
 - Configuration (`./server/config`): `defineSlackConfig()`, registered by the App as its `slack` section: `socketMode` (`SLACK_SOCKET_MODE`, on by default) and `apiUrl` (tests).
 - Client (`./client`): the Slack form on System settings › Integrations › Connections, with the app manifest and setup steps.
 - Locales in the ten supported languages, and the Skill `skills/nocobase-app-plugin-slack`.

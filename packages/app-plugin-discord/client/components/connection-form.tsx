@@ -5,7 +5,7 @@ import {
   ConnectionSetupSteps,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
@@ -26,14 +26,35 @@ import {
 } from '../constants.js';
 
 const ROLE_ID = /^\d{17,20}$/;
-const STEPS = [
-  'create',
-  'token',
-  'intent',
-  'save',
-  'invite',
-  'roleId',
-] as const;
+
+/**
+ * The setup steps for what is switched on: chat needs the intent, notifications the channel permissions. How to copy a
+ * role's ID is said under the staff roles field instead.
+ */
+function stepsFor(capabilities: readonly string[]): string[] {
+  const chat = capabilities.includes('messaging');
+  const notify = capabilities.includes('notifications');
+  return [
+    'create',
+    ...(chat ? ['intent'] : []),
+    'save',
+    'invite',
+    ...(notify ? ['notifications'] : []),
+  ];
+}
+
+/** A step's text with the words that name a page made a link to it, or the link after the text when they are not in it. */
+function withLink(text: string, words: string, link: ReactElement): ReactNode {
+  const at = text.indexOf(words);
+  if (at < 0) return <>{text} {link}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      {link}
+      {text.slice(at + words.length)}
+    </>
+  );
+}
 
 const rolesOf = (settings: Readonly<Record<string, unknown>>): string[] =>
   Array.isArray(settings.staffRoleIds)
@@ -60,7 +81,10 @@ const serversOf = (value: unknown): DiscordServerView[] | undefined =>
       )
     : undefined;
 
-/** A Discord connection's settings on the Connections page: the bot token, the staff roles and how to set the bot up. */
+/**
+ * A Discord connection's settings on the Connections page: the bot token, the staff roles and how to set the bot up
+ * for what is switched on.
+ */
 export function DiscordConnectionForm({
   mode,
   connection,
@@ -69,12 +93,11 @@ export function DiscordConnectionForm({
   secrets,
   onSecretsChange,
   secretsSet,
+  capabilities,
   errors,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t, i18n } = useTranslation(DISCORD_NS);
-  // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
-  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
+  const { t } = useTranslation(DISCORD_NS);
   const [roles, setRoles] = useState(() => rolesOf(settings).join(', '));
   const typed = roles.split(/[\s,，]+/u).filter(Boolean);
   const invalid = typed.some((role) => !ROLE_ID.test(role));
@@ -85,28 +108,28 @@ export function DiscordConnectionForm({
   const servers = serversOf(connection?.identity?.servers);
   const invite =
     typeof applicationId === 'string' && applicationId
-      ? inviteUrl(applicationId)
+      ? inviteUrl(applicationId, capabilities)
       : null;
   return (
     <FieldGroup>
       <ConnectionSetupSteps defaultOpen={mode === 'create'}>
         <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
-          {STEPS.map((step) => (
+          {stepsFor(capabilities).map((step) => (
             <li key={step}>
-              {t(`setup.${step}`)}
-              {step === 'create' ? (
-                <>
-                  {gap}
-                  <a
-                    className='text-primary underline-offset-4 hover:underline'
-                    href={DEVELOPER_PORTAL}
-                    target='_blank'
-                    rel='noreferrer'
-                  >
-                    {t('setup.portal')}
-                  </a>
-                </>
-              ) : null}
+              {step === 'create'
+                ? withLink(
+                    t('setup.create'),
+                    t('setup.portal'),
+                    <a
+                      className='text-primary underline-offset-4 hover:underline'
+                      href={DEVELOPER_PORTAL}
+                      target='_blank'
+                      rel='noreferrer'
+                    >
+                      {t('setup.portal')}
+                    </a>,
+                  )
+                : t(`setup.${step}`)}
             </li>
           ))}
         </ol>

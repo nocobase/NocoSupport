@@ -6,6 +6,9 @@ const esES: StudioResource = {
     description:
       'Incidencias de NocoBase Studio que los registros pueden seguir: el título, la descripción y el estado de cada una se leen de Studio cada pocos minutos, ya que Studio no envía webhooks.',
   },
+  capabilities: {
+    issues: 'Seguir incidencias y abrir otras nuevas en un proyecto.',
+  },
   setup: {
     key: 'En Studio, cree una clave de API en Settings › API keys. La clave de una persona abre incidencias en nombre de esa persona; una clave de organización necesita un responsable predeterminado abajo.',
     server:

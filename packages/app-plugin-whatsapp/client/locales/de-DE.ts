@@ -5,6 +5,10 @@ const deDE: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Eine WhatsApp-Business-Nummer über Metas Cloud API: Nutzer schreiben ihr und erhalten Antworten auf derselben Nummer.',
+    account: 'Nummer',
+  },
+  capabilities: {
+    messaging: 'Nachrichten an die Nummer empfangen und von ihr aus antworten.',
   },
   setup: {
     create:

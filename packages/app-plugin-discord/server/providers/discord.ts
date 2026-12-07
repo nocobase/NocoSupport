@@ -3,27 +3,22 @@ import {
   connectionsToken,
 } from '@nocobase/app-plugin-connections/server';
 import { messagingToken } from '@nocobase/app-plugin-messaging/server';
+import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
-import {
-  createServiceToken,
-  ServiceProvider,
-  type ServiceToken,
-} from '@nocobase/service-provider';
+import { ServiceProvider } from '@nocobase/service-provider';
 
 import { DISCORD_PLATFORM } from '../channel.js';
 import type { DiscordConfig } from '../config.js';
 import { DISCORD_NS } from '../constants.js';
+import { discordInternalToken } from '../internal.js';
+import { DiscordNotificationChannel } from '../notifications.js';
 import { DefaultDiscordService } from '../services/discord.js';
 import { discordToken } from '../tokens.js';
 
-/** The implementation behind `discordToken`, with what only this plugin's provider uses. */
-export const discordInternalToken: ServiceToken<DefaultDiscordService> =
-  createServiceToken<DefaultDiscordService>(
-    '@nocobase/app-plugin-discord/internal',
-  );
+export { discordInternalToken } from '../internal.js';
 
 export class DiscordProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-discord';
@@ -54,9 +49,17 @@ export class DiscordProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override boot(): Promise<void> {
-    this.app.container
-      .resolve(connectionPlatformsToken)
-      .register(this.app.container.resolve(discordInternalToken).platform());
+    const { container } = this.app;
+    const service = container.resolve(discordInternalToken);
+    const platforms = container.resolve(connectionPlatformsToken);
+    platforms.register(service.platform());
+    platforms.register(service.webhookPlatform());
+    // The notification channel type, for an application that configures a `discord` channel. An application without
+    // the notification plugin still has its connections.
+    if (container.has(notificationExtensionRegistryToken))
+      container
+        .resolve(notificationExtensionRegistryToken)
+        .registerChannelType(DiscordNotificationChannel);
     return Promise.resolve();
   }
 

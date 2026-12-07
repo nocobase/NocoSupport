@@ -91,8 +91,12 @@ class FakeChannel extends MessagingChannel {
   }
 }
 
-function setup(database: DatabaseManager, handler: MessagingHandler) {
-  const service = new DefaultMessagingService(database, logger);
+function setup(
+  database: DatabaseManager,
+  handler: MessagingHandler,
+  messagingOff?: (connectionId: string) => Promise<boolean>,
+) {
+  const service = new DefaultMessagingService(database, logger, messagingOff);
   const channel = new FakeChannel(database, logger);
   service.addChannel(channel);
   service.handle(handler);
@@ -305,6 +309,66 @@ test('sends once per key, prepares the text, and reports what cannot be delivere
   ).resolves.toBe(true);
   await channel.drain();
   expect(channel.sent).toHaveLength(2);
+});
+
+test('drops what arrives and fails what is owed while messaging is switched off', async ({
+  database,
+}) => {
+  let off = false;
+  const seen: string[] = [];
+  const undelivered: string[] = [];
+  const { channel, service } = setup(
+    database,
+    {
+      subjectType: 'ticket',
+      onMessage: ({ words }) => {
+        seen.push(words);
+        return Promise.resolve({ subject: { type: 'ticket', id: 't-1' } });
+      },
+      onUndelivered: ({ outbound }) => {
+        undelivered.push(String(outbound.kind));
+        return Promise.resolve();
+      },
+    },
+    (connectionId) => Promise.resolve(connectionId === 'default' && off),
+  );
+  off = true;
+  await expect(channel.messagingOff()).resolves.toBe(true);
+  await channel.receiveText('m-2', 'While off');
+  const id = await database.connection().transaction((connection) =>
+    service.send(connection, {
+      platform: 'fake',
+      connectionId: 'default',
+      chatId: 'chat-1',
+      targetMessageId: 'm-1',
+      kind: 'reply',
+      text: 'Hello',
+      subject: { type: 'ticket', id: 't-1' },
+    }),
+  );
+  await channel.drain();
+
+  expect(seen).toEqual([]);
+  expect(channel.sent).toEqual([]);
+  const rows = await inbound(database);
+  expect(rows).toEqual([]);
+  const row = await database
+    .connection()
+    .query.selectFrom('messagingOutbound')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow();
+  expect(row).toMatchObject({
+    state: 'failed',
+    attempts: 1,
+    lastError: 'MESSAGING_OFF',
+  });
+  expect(undelivered).toEqual(['reply']);
+
+  off = false;
+  await channel.receiveText('m-3', 'After');
+  await channel.drain();
+  expect(seen).toEqual(['After']);
 });
 
 test('records what is owed to an offline chat as sent without sending it', async ({

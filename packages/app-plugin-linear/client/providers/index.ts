@@ -6,6 +6,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { LinearConnectionForm } from '../components/connection-form.js';
 import { LinearMark } from '../components/mark.js';
 import { LINEAR_NS, LINEAR_PLATFORM } from '../constants.js';
+import { describeLinearIdentity } from '../identity.js';
 
 /** Adds the Linear connection form to the Connections page. */
 export class LinearFormProvider extends ServiceProvider<ClientApplication> {
@@ -22,6 +23,12 @@ export class LinearFormProvider extends ServiceProvider<ClientApplication> {
       icon: LinearMark,
       // What an application does with this connection: following issues, through issue tracking.
       purposes: ['issues'],
+      // What the capability the server side declares lets the application do, under its switch.
+      capabilityDescriptions: {
+        issues: { key: 'capabilities.issues', ns: LINEAR_NS },
+      },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeLinearIdentity,
       defaultSettings: {},
     });
     return Promise.resolve();

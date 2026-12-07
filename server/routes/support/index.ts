@@ -71,6 +71,8 @@ import { serviceRoutes } from './services.js';
 import { ticketLifecycleRoutes } from './ticket-lifecycle.js';
 import { ticketOptionRoutes } from './ticket-options.js';
 import { ticketSettingsRoutes } from './ticket-settings.js';
+import { channelNotificationRoutes } from './channel-notifications.js';
+import { supportChannelNotificationsToken } from '../../providers/support-channel-notifications.js';
 import { ticketRoutes } from './tickets.js';
 import { workflowRoutes } from './workflows.js';
 import { taskRoutes } from './tasks.js';
@@ -148,6 +150,18 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     router.route(
       '/',
       ticketOptionRoutes(database, authenticate, authorization),
+    );
+    router.route(
+      '/',
+      channelNotificationRoutes({
+        database,
+        authenticate,
+        authorization,
+        connections: () => app.container.resolve(connectionsToken),
+        discord: () => app.container.resolve(discordToken),
+        notifications: () =>
+          app.container.resolve(supportChannelNotificationsToken),
+      }),
     );
     router.route(
       '/',

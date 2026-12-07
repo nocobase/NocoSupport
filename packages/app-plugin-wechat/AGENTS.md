@@ -166,6 +166,7 @@ WeChat customer service over WeCom's API as a platform. It depends on `@nocobase
 - `webhook`: `verify` checks `msg_signature` over the token, timestamp, nonce and encrypted body, and decrypts it for the connection's Corp ID; it answers an empty body, which WeCom takes, and the event's `OpenKfId:Token` as its delivery id. `handle` decrypts the stored event and, for `kf_msg_or_event` on an enabled connection, fetches the account's messages with `sync_msg` from its cursor, with the callback's token.
 - WeCom also checks a callback address with a GET request (`echostr`). The connections webhook route takes only POST, so an App that connects WeCom answers that check at the address it gave WeCom with `wechatToken.verifyAddress(connectionId, query)` and forwards POSTs from the same address into `connectionsToken.receive`.
 - WeCom says callbacks can be lost: a schedule fetches every enabled connection's accounts every ten minutes (`wechat.schedule`, on by default).
+- Capability `messaging` (on for a new connection): two-way chat. Switched off, `verify` answers a proven callback with an empty body without storing it (`skip`), `handle` fetches nothing for one stored before, the schedule skips the connection, and messaging fails what is owed (`MESSAGING_OFF`). Nothing is fetched while it is off, so switched on again, the next fetch reads from the kept cursor what WeCom still holds.
 - Configuration `wechat.apiBase` (another API address, for tests) and `wechat.schedule`.
 
 ### Messaging
@@ -181,7 +182,7 @@ WeChat customer service over WeCom's API as a platform. It depends on `@nocobase
 
 ### Client
 
-The connection settings form: Corp ID, the secret, the callback token and key (write-only), and the setup steps for WeCom's admin console.
+The connection settings form: Corp ID, the secret, the callback token and key (write-only), and the setup steps for WeCom's admin console. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Organization line (`describeIdentity`) is the Corp ID and how many customer service accounts the last test found, such as `ww1234567890abcdef · 2 customer service accounts`.
 
 ### Not in this plugin
 

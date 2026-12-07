@@ -26,7 +26,7 @@ Not for what a change to an issue means for a business record (register an `Issu
 
 Server, from `@nocobase/app-plugin-linear/server`:
 
-- Connection platform `linear`: secret fields `token` and `webhookSecret`; no settings. `test` stores `{ login }` as the identity. `webhook.verify` checks `Linear-Signature` and the delivery's timestamp; only `Issue` deliveries are stored.
+- Connection platform `linear`: secret fields `token` and `webhookSecret`; no settings; capability `issues`, on by default. `test` stores `{ login }` as the identity. `webhook.verify` checks `Linear-Signature` and the delivery's timestamp; only `Issue` deliveries are stored, and none while `issues` is off. While it is off, `containers` is empty and `create` is refused with `LINEAR_CAPABILITY_OFF`; links already followed are still read.
 - Tracker `linear`: links under `webUrl` or `ENG-123`; keys are issue ids in lower case; containers are team keys; files on new issues go to Linear's storage; `IssueGoneError` `LINEAR_NOT_FOUND` for a missing issue or team.
 - `linearToken` (`LinearService`): `inspect(token)`, `gatewayFor({ connectionId, token, transaction })`, `tracker`, `apiUrl`, `webUrl`, `use(business)`.
 - `LinearBusiness` hooks for `use()`, all optional: `gateway(input)` answering a `LinearClient` or `undefined`; `delivery(connectionId)` (at most once a minute).
@@ -44,6 +44,7 @@ Client, from `@nocobase/app-plugin-linear/client`: the default plugin factory re
 ## Failure modes
 
 - `LINEAR_UNAUTHORIZED`: the key is wrong or revoked. `LINEAR_FORBIDDEN`: the key may not do this, or Linear's rate limit. `LINEAR_UNREACHABLE`: no answer, a timeout, or a 5xx. `LINEAR_REFUSED`: anything else, such as a failed upload.
+- `LINEAR_CAPABILITY_OFF`: the connection's Issues capability is switched off on its page; switch it on, or leave the work out.
 - A delivery is refused (`WEBHOOK_REFUSED`) when it is unsigned, signed with another secret, more than five minutes old, or when no `webhookSecret` is saved.
 
 ## Verification

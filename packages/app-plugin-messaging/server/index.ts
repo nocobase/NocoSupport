@@ -1,6 +1,8 @@
 export { default } from './plugin.js';
 export {
   MESSAGING_BACKOFF_MINUTES,
+  MESSAGING_CAPABILITY,
+  MESSAGING_OFF,
   MessagingChannel,
   type MessagingRegistry,
 } from './channel.js';

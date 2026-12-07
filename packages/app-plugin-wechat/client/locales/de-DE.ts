@@ -5,6 +5,13 @@ const deDE: WechatResource = {
     title: 'WeCom',
     description:
       'WeChat-Kundenservice über eine eigene WeCom-App: Kunden schreiben Ihren Konten in WeChat.',
+    account: 'Organisation',
+    accounts_one: '{{count}} Kundenservice-Konto',
+    accounts_other: '{{count}} Kundenservice-Konten',
+  },
+  capabilities: {
+    messaging:
+      'Empfangen, was Kunden Ihren Konten in WeChat schreiben, und antworten.',
   },
   setup: {
     api: 'Öffnen Sie in der WeCom-Verwaltungskonsole App-Verwaltung → WeChat-Kundenservice, wählen Sie API, wählen Sie eine eigene App zum Aufruf und verknüpfen Sie die Konten, die verbunden werden sollen.',

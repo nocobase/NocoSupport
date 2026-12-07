@@ -127,6 +127,7 @@ const ptBR: ConnectionsResource = {
     issues: 'Issues',
     pullRequests: 'Pull requests',
     code: 'Código',
+    notifications: 'Notificações',
   },
   capabilities: {
     title: 'Funções',

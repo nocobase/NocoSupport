@@ -13,6 +13,7 @@ import {
 } from '../../server/gateway.js';
 import {
   DefaultStudioService,
+  STUDIO_CAPABILITY_OFF,
   studioSettingsSchema,
 } from '../../server/services/studio.js';
 import {
@@ -42,7 +43,7 @@ const connection = (
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
-  capabilities: [],
+  capabilities: ['issues'],
   capabilityChecks: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -221,5 +222,23 @@ describe('NocoBase Studio as an issue tracker', () => {
       parseStudioCredential('{"server":"https://s.test","key":"old"}'),
     ).toEqual({ server: 'https://s.test', token: 'old' });
     expect(parseStudioCredential('nope')).toBeNull();
+  });
+
+  it('does nothing issues are for while they are switched off', async () => {
+    const open = { ...connection(KEY), capabilities: [] };
+    const { studio: subject } = service(open);
+    expect(subject.platform().capabilities).toEqual([{ id: 'issues' }]);
+    // No project to open an issue in, and no new issue.
+    expect(await subject.tracker.containers(open)).toEqual([]);
+    const before = studio.created.length;
+    await expect(
+      subject.tracker.create(open, PROJECT, { title: 'New', body: '' }),
+    ).rejects.toMatchObject({ code: STUDIO_CAPABILITY_OFF });
+    expect(studio.created).toHaveLength(before);
+    // An issue already linked is still read.
+    studio.issue('PM-21', { title: 'Kept' });
+    await expect(
+      subject.tracker.read(open, { key: 'PM-21' }),
+    ).resolves.toMatchObject({ title: 'Kept' });
   });
 });

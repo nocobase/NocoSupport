@@ -8,8 +8,9 @@ Two-way chat with instant messaging platforms: inbound queue, threads bound to b
 - `messagingToken`: the service a platform adds its channel to and a business registers its handler with (`handle`), queues replies through (`send`, in the caller's transaction, once per `key`), binds chats (`bindChat`), requeues waiting messages (`requeue`) and retries failed replies (`retry`).
 - Tables `messagingChats`, `messagingThreads`, `messagingInbound`, `messagingOutbound` and `messagingSenders`, every row carrying `platform` and `connectionId`.
 - A schedule that drains every channel every 5 seconds and once at shutdown, and prunes hourly.
+- The `messaging` capability (`MESSAGING_CAPABILITY`) a chat platform declares on its connections: switched off on a connection, what arrives is dropped and what is owed fails with `MESSAGING_OFF`.
 
-- The Chats tab on a messaging connection's page (System settings › Connections), with its two routes: list a connection's chats with their message and thread counts and what waits or failed in each, and try a chat again.
+- The Chats card on a messaging connection's page (System settings › Connections), with its two routes: list a connection's chats with their message and thread counts and what waits or failed in each, and try a chat again.
 
 See `skills/nocobase-app-plugin-messaging/SKILL.md` for the handler hooks and the platform's abstract members, and the Contract section of `AGENTS.md` for the design.
 

@@ -5,6 +5,10 @@ const enUS = {
     title: 'WhatsApp',
     description:
       'A WhatsApp Business number on Meta’s Cloud API: people message it and get replies on the same number.',
+    account: 'Number',
+  },
+  capabilities: {
+    messaging: 'Receive messages sent to the number, and reply from it.',
   },
   setup: {
     create:

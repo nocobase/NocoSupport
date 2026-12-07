@@ -165,6 +165,7 @@ WhatsApp Business on Meta's Cloud API as a platform. It depends on `@nocobase/ap
 - `test`: reads the number's standing with the access token and returns `{ name, displayPhone, qualityRating }` as the connection's identity; `name` is the verified display name. A connection without an access token fails with `ACCESS_TOKEN_MISSING`, a refused token or number with `WHATSAPP_REFUSED`.
 - `webhook`: `verify` checks `X-Hub-Signature-256` against the raw body with the app secret and answers the body's SHA-256 as the delivery's `externalId`, since Meta gives a delivery no id of its own and redelivers the same body; `handle` hands each message and status for the connection's `phoneNumberId` to the channel, and ignores other numbers on the same Meta app.
 - Meta's subscription check is a GET (`hub.mode`, `hub.verify_token`, `hub.challenge`), which the connections webhook route does not take. `whatsappToken.verifySubscription(connectionId, query)` answers it; an App serves it, and forwards the POST deliveries into `connectionsToken.receive`, at the callback address it gives Meta.
+- Capability `messaging` (on for a new connection): two-way chat. Switched off, `verify` answers a signed delivery without storing it (`skip`), `handle` drops one stored before, the scheduled template copy skips the connection, and messaging fails what is owed (`MESSAGING_OFF`).
 - Configuration `whatsapp.graphBase` (another Graph API address, for tests) and `whatsapp.templateSyncMinutes` (default 60; 0 turns the scheduled copy off).
 
 ### Messaging
@@ -180,7 +181,7 @@ The plugin keeps `whatsappTemplates` (by `connectionId`, Meta's `templateId`): t
 
 ### Client
 
-The connection settings form: phone number ID, business account ID, the three secrets (write-only), the number as the last test found it, and the setup steps for Meta's developer dashboard.
+The connection settings form: phone number ID, business account ID, the three secrets (write-only), the number as the last test found it, and the setup steps for Meta's developer dashboard. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Number line (`describeIdentity`) is the verified display name and the number, such as `NocoSupport · +1 555-0100`.
 
 ### Not in this plugin
 

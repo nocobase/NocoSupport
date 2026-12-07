@@ -53,7 +53,7 @@ const view = (chat: MessagingChatSummary): MessagingChatView => ({
   createdAt: chat.createdAt.toISOString(),
 });
 
-/** A connection's chats, for the Chats tab on its page. */
+/** A connection's chats, for the Chats card on its page. */
 export function createChatsRoutes(
   options: MessagingChatsRoutesOptions,
 ): Hono<AuthorizationEnv> {

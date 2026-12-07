@@ -2,6 +2,7 @@ import ConversationSharingProvider from './conversation-sharing.js';
 import DemoProvider from './demo.js';
 import FilesProvider from './files.js';
 import InboxProvider from './inbox.js';
+import SupportChannelNotificationsProvider from './support-channel-notifications.js';
 import LifecycleProvider from './lifecycles.js';
 import SubmissionProvider from './submission.js';
 import SupportMailProvider from './support-mail.js';
@@ -30,6 +31,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   LifecycleProvider,
   SupportProvider,
   InboxProvider,
+  SupportChannelNotificationsProvider,
   SupportLiveProvider,
   FilesProvider,
   SupportMailProvider,

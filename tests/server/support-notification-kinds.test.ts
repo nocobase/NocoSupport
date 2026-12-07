@@ -68,7 +68,7 @@ describe('support notification kinds', () => {
           translated: typeof lookup(zhCN, text.key) === 'string',
         }).toEqual({ key: text.key, translated: true });
       }
-    expect(Object.keys(KIND_CATEGORIES)).toHaveLength(6);
+    expect(Object.keys(KIND_CATEGORIES)).toHaveLength(5);
     expect(KIND_SHARED_TEXT.contributor).toBe('NocoSupport');
   });
 

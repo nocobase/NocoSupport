@@ -1,19 +1,32 @@
-/** The plugin's translation namespace and the platform id its server registers. */
+/** The plugin's translation namespace and the platform ids its server registers. */
 export const DISCORD_NS = '@nocobase/app-plugin-discord';
 export const DISCORD_PLATFORM = 'discord';
+export const DISCORD_WEBHOOK_PLATFORM = 'discord-webhook';
 
 /**
- * What the bot needs in a channel: View Channel, Send Messages, Create Public Threads, Send Messages in Threads, Read
- * Message History and Attach Files, as one permissions number. The server's `inviteUrl` builds the same link.
+ * What the bot needs in a channel for chat: View Channel, Send Messages, Create Public Threads, Send Messages in
+ * Threads, Read Message History and Attach Files, as one permissions number. The server's `inviteUrl` builds the same
+ * link.
  */
-const BOT_PERMISSIONS = '309237746688';
+const CHAT_PERMISSIONS = 309237746688n;
+/** What the bot needs in a channel to post a notification: View Channel, Send Messages and Embed Links. */
+const NOTIFY_PERMISSIONS = 19456n;
 
-/** The link that adds the bot to a server with what it needs. */
-export function inviteUrl(applicationId: string): string {
+/**
+ * The link that adds the bot to a server with what the switched-on capabilities need: chat (`messaging`),
+ * notifications (`notifications`), or both. Chat's permissions when neither is given.
+ */
+export function inviteUrl(
+  applicationId: string,
+  capabilities: readonly string[] = ['messaging'],
+): string {
+  let permissions = 0n;
+  if (capabilities.includes('messaging')) permissions |= CHAT_PERMISSIONS;
+  if (capabilities.includes('notifications')) permissions |= NOTIFY_PERMISSIONS;
   const query = new URLSearchParams({
     client_id: applicationId,
     scope: 'bot',
-    permissions: BOT_PERMISSIONS,
+    permissions: (permissions || CHAT_PERMISSIONS).toString(),
   });
   return `https://discord.com/oauth2/authorize?${query.toString()}`;
 }

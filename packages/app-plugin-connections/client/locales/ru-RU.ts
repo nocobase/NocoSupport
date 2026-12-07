@@ -126,6 +126,7 @@ const ruRU: ConnectionsResource = {
     issues: 'Задачи',
     pullRequests: 'Pull Request',
     code: 'Код',
+    notifications: 'Уведомления',
   },
   capabilities: {
     title: 'Функции',

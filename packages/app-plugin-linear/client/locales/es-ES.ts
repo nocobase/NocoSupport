@@ -6,6 +6,9 @@ const esES: LinearResource = {
     description:
       'Issues de Linear que los registros pueden seguir: el título, la descripción y el estado de cada una se leen de Linear.',
   },
+  capabilities: {
+    issues: 'Seguir issues y abrir otras nuevas en un equipo.',
+  },
   setup: {
     token:
       'Crea una clave de API personal en Linear, en Settings › Account › Security & access:',

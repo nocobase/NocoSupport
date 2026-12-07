@@ -9,7 +9,10 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LinearApiError } from '../../server/gateway.js';
-import { DefaultLinearService } from '../../server/services/linear.js';
+import {
+  DefaultLinearService,
+  LINEAR_CAPABILITY_OFF,
+} from '../../server/services/linear.js';
 import { FakeLinear, GOOD_KEY } from '../helpers/fake-linear.js';
 
 const linear = new FakeLinear();
@@ -30,7 +33,7 @@ const connection = (secrets: Record<string, string>): OpenConnection => ({
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
-  capabilities: [],
+  capabilities: ['issues'],
   capabilityChecks: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -122,7 +125,10 @@ describe('Linear as an issue tracker', () => {
     expect(await tracker.assignees(open, 'ENG')).toEqual([
       { id: 'user-ada', name: 'Ada Lovelace', detail: 'ada@noco.test' },
     ]);
-    expect(await subject.inspect(GOOD_KEY)).toEqual({ login: 'bot@noco.test' });
+    expect(await subject.inspect(GOOD_KEY)).toEqual({
+      login: 'bot@noco.test',
+      workspace: 'Noco',
+    });
   });
 
   it('creates an issue with its files in Linear’s storage', async () => {
@@ -165,7 +171,9 @@ describe('Linear as an issue tracker', () => {
     const { linear: subject } = service();
     await expect(
       subject.platform().test(connection({ token: GOOD_KEY })),
-    ).resolves.toEqual({ identity: { login: 'bot@noco.test' } });
+    ).resolves.toEqual({
+      identity: { login: 'bot@noco.test', workspace: 'Noco' },
+    });
     await expect(subject.platform().test(connection({}))).rejects.toThrow(
       /LINEAR_TOKEN_MISSING/u,
     );
@@ -257,5 +265,46 @@ describe('Linear as an issue tracker', () => {
     expect(received[1]?.changes).toEqual([
       { key: 'abc-uuid', deleted: true, code: 'LINEAR_NOT_FOUND' },
     ]);
+  });
+
+  it('does nothing issues are for while they are switched off', async () => {
+    const open = {
+      ...connection({ token: GOOD_KEY, webhookSecret: 'shh' }),
+      capabilities: [],
+    };
+    const { linear: subject } = service();
+    expect(subject.platform().capabilities).toEqual([{ id: 'issues' }]);
+    // No team to open an issue in, and no new issue.
+    expect(await subject.tracker.containers(open)).toEqual([]);
+    const before = linear.created.length;
+    await expect(
+      subject.tracker.create(open, 'ENG', { title: 'New', body: '' }),
+    ).rejects.toMatchObject({ code: LINEAR_CAPABILITY_OFF });
+    expect(linear.created).toHaveLength(before);
+    // An issue delivery is answered and dropped.
+    const body = JSON.stringify({
+      type: 'Issue',
+      action: 'update',
+      data: { id: 'ABC-UUID' },
+      webhookTimestamp: NOW,
+    });
+    await expect(
+      subject.platform().webhook!.verify(
+        {
+          headers: {
+            'linear-delivery': 'd-2',
+            'linear-signature': sign('shh', body),
+          },
+          body,
+          url: '/',
+        },
+        open,
+      ),
+    ).resolves.toEqual({ skip: true });
+    // An issue already linked is still read.
+    const made = linear.issue('ENG-9', { title: 'Kept' });
+    await expect(
+      subject.tracker.read(open, { id: made.id }),
+    ).resolves.toMatchObject({ title: 'Kept' });
   });
 });

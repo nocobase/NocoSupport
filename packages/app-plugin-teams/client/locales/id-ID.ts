@@ -5,6 +5,12 @@ const idID: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Azure Bot di Microsoft Teams: pengguna menyebutnya di sebuah kanal dan berbincang di utas pesan itu.',
+    account: 'Bot',
+    tenant: 'penyewa {{id}}',
+  },
+  capabilities: {
+    messaging:
+      'Menerima pesan kanal yang menyebut bot, dan membalas di utasnya.',
   },
   setup: {
     create: 'Buat Azure Bot penyewa tunggal di portal Azure:',

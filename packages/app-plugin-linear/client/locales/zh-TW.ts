@@ -6,6 +6,9 @@ const zhTW: LinearResource = {
     description:
       '記錄可以跟隨的 Linear Issue：標題、描述和狀態都從 Linear 讀取。',
   },
+  capabilities: {
+    issues: '追蹤 Issue 的變化，並在團隊中新建 Issue。',
+  },
   setup: {
     token:
       '在 Linear 的 Settings › Account › Security & access 中建立個人 API 金鑰：',

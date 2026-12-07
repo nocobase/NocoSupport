@@ -6,6 +6,9 @@ const zhTW: JiraResource = {
     description:
       '記錄可以跟隨的 Jira Cloud 工作項目：摘要、描述和狀態都從 Jira 讀取。',
   },
+  capabilities: {
+    issues: '追蹤工作項目的變化，並在專案中新建工作項目。',
+  },
   setup: {
     token: '以連線所代表的帳號登入 Atlassian，並建立一個 API 權杖：',
     tokensPage: 'Atlassian API 權杖',

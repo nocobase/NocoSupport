@@ -6,6 +6,9 @@ const esES: JiraResource = {
     description:
       'Elementos de trabajo de Jira Cloud que los registros pueden seguir: el resumen, la descripción y el estado de cada uno se leen de Jira.',
   },
+  capabilities: {
+    issues: 'Seguir elementos de trabajo y abrir otros nuevos en un proyecto.',
+  },
   setup: {
     token:
       'Inicia sesión en Atlassian con la cuenta en cuyo nombre actúa la conexión y crea un token de API:',

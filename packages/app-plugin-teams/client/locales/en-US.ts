@@ -5,6 +5,12 @@ const enUS = {
     title: 'Microsoft Teams',
     description:
       'An Azure Bot in Microsoft Teams: people mention it in a channel and talk in the message’s thread.',
+    account: 'Bot',
+    tenant: 'tenant {{id}}',
+  },
+  capabilities: {
+    messaging:
+      'Receive channel messages that mention the bot, and reply in their thread.',
   },
   setup: {
     create: 'Create an Azure Bot, single-tenant, in the Azure portal:',

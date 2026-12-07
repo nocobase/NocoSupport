@@ -80,7 +80,7 @@ function connectionOf(
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
-    capabilities: [],
+    capabilities: ['messaging'],
     capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
@@ -234,6 +234,23 @@ test('the webhook keeps only what the Bot Framework signed for this bot and serv
   );
   expect(accepted.externalId).toMatch(/^[0-9a-f]{64}$/u);
   expect(activity).toEqual(['c-1']);
+  // With chat switched off a signed activity is answered and not stored, and one stored before is not handed over.
+  expect(platform.capabilities).toEqual([{ id: 'messaging' }]);
+  await expect(
+    deliver(
+      platform,
+      { ...connection, capabilities: [] },
+      message('4', '<at>Bot</at> hello'),
+      await microsoft.sign(),
+    ),
+  ).resolves.toEqual({ skip: true });
+  await expect(
+    database
+      .connection()
+      .query.selectFrom('messagingInbound')
+      .selectAll()
+      .execute(),
+  ).resolves.toEqual([]);
 });
 
 test('a mention is stored under the connection, its channel remembered, and a reply posted into its thread', async ({

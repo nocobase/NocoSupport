@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import connections, {
   CONNECTIONS_NS,
   ConnectionSecretInput,
+  connectionTabsToken,
   type ConnectionFormProps,
   type ConnectionView,
 } from '../../client/index.js';
@@ -409,14 +410,15 @@ describe('Connections settings page', () => {
     expect(
       page.getByText('Account: Helper · Support team'),
     ).toBeInTheDocument();
-    // The form and the runs are two tabs, the form first.
-    expect(page.getByRole('tab', { name: 'Connection' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(page.queryByText('Pull')).toBeNull();
-    fireEvent.click(page.getByRole('tab', { name: 'Runs' }));
-    expect(await page.findByText('Pull')).toBeInTheDocument();
+    // The form and the runs are cards one under the other, the form first; no tabs.
+    expect(page.queryByRole('tab')).toBeNull();
+    const runs = await page.findByRole('region', { name: 'Runs' });
+    expect(
+      page
+        .getByRole('button', { name: 'Save connection' })
+        .compareDocumentPosition(runs) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(await within(runs).findByText('Pull')).toBeInTheDocument();
     expect(page.getByText('Token revoked by the platform')).toBeInTheDocument();
     expect(page.getByText('messages')).toBeInTheDocument();
     expect(page.getByText('received: 3')).toBeInTheDocument();
@@ -435,8 +437,6 @@ describe('Connections settings page', () => {
     expect(
       await page.findByText(/\/main\/api\/connections\/c1\/webhook$/u),
     ).toBeInTheDocument();
-    expect(page.queryByText('Handler gave up')).toBeNull();
-    fireEvent.click(page.getByRole('tab', { name: 'Runs' }));
     const receipts = within(
       await page.findByRole('region', { name: 'Webhook' }),
     );
@@ -456,7 +456,6 @@ describe('Connections settings page', () => {
         ).findByRole('button', { name: 'Manage Connections' }),
       );
       const page = await childPage();
-      fireEvent.click(await page.findByRole('tab', { name: 'Runs' }));
       expect(await page.findByText('Pull')).toBeInTheDocument();
       expect(page.queryByRole('region', { name: 'Webhook' })).toBeNull();
     } finally {
@@ -464,7 +463,41 @@ describe('Connections settings page', () => {
     }
   });
 
-  it('has no Runs tab for a platform with nothing scheduled', async () => {
+  it("titles the connection's card, and shows a plugin's card only while its capability is switched on", async () => {
+    declared = [
+      { id: 'messaging', default: true },
+      { id: 'code', default: true },
+    ];
+    connection = { ...saved, capabilities: ['code'] };
+    const view = await renderPage(true, []);
+    const sections = view.app.container.resolve(connectionTabsToken);
+    sections.register({
+      id: 'test.chats',
+      title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+      purposes: ['messaging'],
+      Component: () => <p>chats section</p>,
+    });
+    sections.register({
+      id: 'test.code',
+      title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+      purposes: ['code'],
+      Component: () => <p>code section</p>,
+    });
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    expect(
+      await page.findByRole('region', { name: 'Connection' }),
+    ).toBeInTheDocument();
+    // Chat is off, so its card is left out; code is on.
+    expect(await page.findByText('code section')).toBeInTheDocument();
+    expect(page.queryByText('chats section')).toBeNull();
+  });
+
+  it('has no Runs card for a platform with nothing scheduled', async () => {
     const calls: ApiCall[] = [];
     await renderPage(true, calls, false);
     fireEvent.click(
@@ -474,9 +507,9 @@ describe('Connections settings page', () => {
     );
     const page = await childPage();
     expect(
-      await page.findByRole('tab', { name: 'Connection' }),
+      await page.findByRole('button', { name: 'Save connection' }),
     ).toBeInTheDocument();
-    expect(page.queryByRole('tab', { name: 'Runs' })).toBeNull();
+    expect(page.queryByRole('region', { name: 'Runs' })).toBeNull();
     expect(calls.some((call) => call.path === 'connections/c1/runs')).toBe(
       false,
     );
@@ -510,7 +543,7 @@ describe('Connections settings page', () => {
     await waitFor(() => expect(screen.queryByTestId('child')).toBeNull());
   });
 
-  it('pages through runs, twenty to a page', async () => {
+  it('pages through runs, ten to a page', async () => {
     runCount = 25;
     try {
       const calls: ApiCall[] = [];
@@ -521,27 +554,30 @@ describe('Connections settings page', () => {
         ).findByRole('button', { name: 'Manage Connections' }),
       );
       const page = await childPage();
-      fireEvent.click(await page.findByRole('tab', { name: 'Runs' }));
       await waitFor(() =>
-        expect(page.getAllByText('Succeeded')).toHaveLength(20),
+        expect(page.getAllByText('Succeeded')).toHaveLength(10),
       );
       expect(page.getByText('25 runs')).toBeInTheDocument();
-      expect(page.getByText('Page 1 of 2')).toBeInTheDocument();
+      expect(page.getByText('Page 1 of 3')).toBeInTheDocument();
       expect(
         page.getByRole('button', { name: 'Previous page' }),
       ).toBeDisabled();
       fireEvent.click(page.getByRole('button', { name: 'Next page' }));
       await waitFor(() =>
+        expect(page.getByText('Page 2 of 3')).toBeInTheDocument(),
+      );
+      fireEvent.click(page.getByRole('button', { name: 'Next page' }));
+      await waitFor(() =>
         expect(page.getAllByText('Succeeded')).toHaveLength(5),
       );
-      expect(page.getByText('Page 2 of 2')).toBeInTheDocument();
+      expect(page.getByText('Page 3 of 3')).toBeInTheDocument();
       expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
       expect(
         calls.some(
           (call) =>
             call.path === 'connections/c1/runs' &&
-            call.query?.page === '2' &&
-            call.query?.pageSize === '20',
+            call.query?.page === '3' &&
+            call.query?.pageSize === '10',
         ),
       ).toBe(true);
     } finally {

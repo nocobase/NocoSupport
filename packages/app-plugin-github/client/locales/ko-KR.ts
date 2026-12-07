@@ -5,6 +5,8 @@ const koKR: GithubResource = {
     title: 'GitHub',
     description:
       '토큰으로 GitHub 계정을 연결하고, 그 계정이 접근할 수 있는 저장소를 사용합니다.',
+    repositories_one: '저장소 {{count}}개',
+    repositories_other: '저장소 {{count}}개',
   },
   capabilities: {
     issues: '이슈와 댓글을 추적하고 저장소에 새 이슈를 만듭니다.',

@@ -6,6 +6,9 @@ const deDE: LinearResource = {
     description:
       'Linear-Issues, denen Datensätze folgen können: Titel, Beschreibung und Status werden jeweils aus Linear gelesen.',
   },
+  capabilities: {
+    issues: 'Issues verfolgen und neue in einem Team anlegen.',
+  },
   setup: {
     token:
       'Erstellen Sie in Linear unter Settings › Account › Security & access einen persönlichen API-Schlüssel:',

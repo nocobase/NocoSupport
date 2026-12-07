@@ -5,6 +5,8 @@ const viVN: GithubResource = {
     title: 'GitHub',
     description:
       'Một tài khoản GitHub được kết nối qua token, cùng các repository mà tài khoản đó truy cập được.',
+    repositories_one: '{{count}} repository',
+    repositories_other: '{{count}} repository',
   },
   capabilities: {
     issues:

@@ -5,6 +5,9 @@ const esES: GithubResource = {
     title: 'GitHub',
     description:
       'Una cuenta de GitHub conectada mediante un token y los repositorios a los que llega.',
+    repositories_one: '{{count}} repositorio',
+    repositories_many: '{{count}} de repositorios',
+    repositories_other: '{{count}} repositorios',
   },
   capabilities: {
     issues:

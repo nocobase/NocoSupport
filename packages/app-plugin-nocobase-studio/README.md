@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-nocobase-studio
 
-NocoBase Studio as an issue tracker: the `studio` connection platform (server address, API key, default owner, test) and the `studio` issue tracker of `@nocobase/app-plugin-issue-tracking` (issues by link or identifier, projects, people, new issues with owners and attachments). Studio sends no webhooks, so links are read on the issue-tracking schedule and on demand.
+NocoBase Studio as an issue tracker: the `studio` connection platform (server address, API key, default owner, test, and an `issues` capability: while it is off, no new issue is opened) and the `studio` issue tracker of `@nocobase/app-plugin-issue-tracking` (issues by link or identifier, projects, people, new issues with owners and attachments). Studio sends no webhooks, so links are read on the issue-tracking schedule and on demand.
 
 ## What it provides
 

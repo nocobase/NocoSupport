@@ -6,6 +6,9 @@ const ruRU: LinearResource = {
     description:
       'Задачи Linear, за которыми могут следить записи: заголовок, описание и состояние каждой читаются из Linear.',
   },
+  capabilities: {
+    issues: 'Следить за задачами и создавать новые в команде.',
+  },
   setup: {
     token:
       'Создайте личный API-ключ в Linear в разделе Settings › Account › Security & access:',

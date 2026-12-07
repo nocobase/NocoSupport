@@ -5,6 +5,14 @@ const esES: WechatResource = {
     title: 'WeCom',
     description:
       'Atención al cliente de WeChat mediante una aplicación propia de WeCom: los clientes escriben a tus cuentas en WeChat.',
+    account: 'Organización',
+    accounts_one: '{{count}} cuenta de atención al cliente',
+    accounts_many: '{{count}} de cuentas de atención al cliente',
+    accounts_other: '{{count}} cuentas de atención al cliente',
+  },
+  capabilities: {
+    messaging:
+      'Recibir lo que los clientes escriben a tus cuentas en WeChat y responder.',
   },
   setup: {
     api: 'En la consola de administración de WeCom, abre Gestión de aplicaciones → Atención al cliente de WeChat, elige API, selecciona una aplicación propia para llamarla y vincula las cuentas que quieras conectar.',

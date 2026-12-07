@@ -24,8 +24,8 @@ export const LINEAR_REFUSED = 'LINEAR_REFUSED';
 export class LinearApiError extends IssueTrackerError {
   public override readonly name: string = 'LinearApiError';
 
-  public constructor(code: string, status: number) {
-    super(code, status, `Linear answered ${code} (${status}).`);
+  public constructor(code: string, status: number, detail?: string) {
+    super(code, status, `Linear answered ${code} (${status}).`, detail);
   }
 }
 
@@ -125,8 +125,8 @@ export interface LinearUpload {
 
 /** The calls the tracker and a settings page make on Linear; a demonstration implements it without reaching Linear. */
 export interface LinearClient {
-  /** The account the key is. */
-  viewer(): Promise<{ readonly login: string }>;
+  /** The account the key is, and the name of the workspace it belongs to when Linear says. */
+  viewer(): Promise<{ readonly login: string; readonly workspace?: string }>;
   /** A team by its key, as Linear writes it. Every team takes issues. */
   repository(
     container: string,
@@ -190,11 +190,18 @@ export class LinearGateway implements LinearClient {
     return (body.data as Payload | undefined) ?? {};
   }
 
-  /** The account the key is. */
-  public async viewer(): Promise<{ login: string }> {
-    const data = await this.request('query { viewer { name email } }');
+  /** The account the key is, and its workspace's name. */
+  public async viewer(): Promise<{ login: string; workspace?: string }> {
+    const data = await this.request(
+      'query { viewer { name email organization { name } } }',
+    );
     const viewer = (data.viewer as Payload | undefined) ?? {};
-    return { login: text(viewer.email) || text(viewer.name) };
+    const organization = (viewer.organization as Payload | undefined) ?? {};
+    const workspace = text(organization.name);
+    return {
+      login: text(viewer.email) || text(viewer.name),
+      ...(workspace ? { workspace } : {}),
+    };
   }
 
   private async team(key: string): Promise<Payload> {

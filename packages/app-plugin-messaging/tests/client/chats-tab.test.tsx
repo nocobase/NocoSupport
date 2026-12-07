@@ -121,7 +121,7 @@ function render(
   );
 }
 
-describe('Chats tab', () => {
+describe('Chats card', () => {
   it('registers itself for messaging platforms only', async () => {
     const view = await render(false, []);
     const tabs = view.app.container.resolve(connectionTabsToken);

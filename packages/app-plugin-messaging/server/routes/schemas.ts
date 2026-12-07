@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** A chat as the Chats tab lists it. */
+/** A chat as the Chats card lists it. */
 export interface MessagingChatView {
   readonly id: string;
   readonly platform: string;

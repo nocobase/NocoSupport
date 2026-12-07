@@ -6,6 +6,9 @@ const frFR: LinearResource = {
     description:
       'Issues Linear que les enregistrements peuvent suivre : le titre, la description et l’état de chacune sont lus depuis Linear.',
   },
+  capabilities: {
+    issues: 'Suivre les issues et en ouvrir de nouvelles dans une équipe.',
+  },
   setup: {
     token:
       'Créez une clé d’API personnelle dans Linear, sous Settings › Account › Security & access :',

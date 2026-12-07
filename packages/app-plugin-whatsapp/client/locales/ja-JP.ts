@@ -5,6 +5,10 @@ const jaJP: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Meta の Cloud API 上の WhatsApp Business 番号：ユーザーがメッセージを送り、同じ番号で返信を受け取ります。',
+    account: '電話番号',
+  },
+  capabilities: {
+    messaging: 'この番号に届いたメッセージを受け取り、同じ番号から返信します。',
   },
   setup: {
     create:

@@ -5,6 +5,8 @@ const deDE: GithubResource = {
     title: 'GitHub',
     description:
       'Ein über ein Token verbundenes GitHub-Konto und die Repositories, auf die es zugreifen kann.',
+    repositories_one: '{{count}} Repository',
+    repositories_other: '{{count}} Repositories',
   },
   capabilities: {
     issues:

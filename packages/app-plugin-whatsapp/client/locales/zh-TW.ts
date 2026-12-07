@@ -5,6 +5,10 @@ const zhTW: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Meta Cloud API 上的 WhatsApp Business 號碼：用戶傳訊息給它，並在同一個號碼收到回覆。',
+    account: '號碼',
+  },
+  capabilities: {
+    messaging: '接收傳到這個號碼的訊息，並用它回覆。',
   },
   setup: {
     create: '在 Meta 開發者後台建立 Business 類型的應用程式，並加入 WhatsApp：',

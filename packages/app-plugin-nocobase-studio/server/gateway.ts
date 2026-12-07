@@ -25,8 +25,13 @@ export const STUDIO_OWNER_REQUIRED = 'STUDIO_OWNER_REQUIRED';
 export class StudioApiError extends IssueTrackerError {
   public override readonly name: string = 'StudioApiError';
 
-  public constructor(code: string, status: number) {
-    super(code, status, `NocoBase Studio answered ${code} (${status}).`);
+  public constructor(code: string, status: number, detail?: string) {
+    super(
+      code,
+      status,
+      `NocoBase Studio answered ${code} (${status}).`,
+      detail,
+    );
   }
 }
 

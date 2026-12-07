@@ -5,6 +5,10 @@ const viVN: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Một số WhatsApp Business trên Cloud API của Meta: người dùng nhắn tin tới số này và nhận trả lời trên cùng số.',
+    account: 'Số',
+  },
+  capabilities: {
+    messaging: 'Nhận tin nhắn gửi tới số này và trả lời từ chính số đó.',
   },
   setup: {
     create:

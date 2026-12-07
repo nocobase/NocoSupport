@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import type {
-  ConnectionPlatform,
-  IncomingWebhook,
-  OpenConnection,
-  StoredWebhookEvent,
+import {
+  type ConnectionPlatform,
+  hasCapability,
+  type IncomingWebhook,
+  type OpenConnection,
+  type StoredWebhookEvent,
 } from '@nocobase/app-plugin-connections/server';
 import {
   IssueGoneError,
@@ -39,6 +40,12 @@ import type {
 /** A Linear connection keeps no settings of its own: what a business keeps about it (a default team) is its own. */
 export const linearSettingsSchema: z.ZodType<Record<string, unknown>> =
   z.strictObject({});
+
+/** What was asked of a connection whose capability for it is switched off. */
+export const LINEAR_CAPABILITY_OFF = 'LINEAR_CAPABILITY_OFF';
+
+/** What a person switches on a Linear connection: following issues and opening new ones. */
+export const LINEAR_CAPABILITIES = ['issues'] as const;
 
 /** How far a delivery's own time may be from now; Linear advises a minute, this allows for clocks apart. */
 export const LINEAR_WEBHOOK_SKEW_MS: number = 5 * 60_000;
@@ -143,7 +150,9 @@ export class DefaultLinearService implements LinearService {
     );
   }
 
-  public async inspect(token: string): Promise<{ readonly login: string }> {
+  public async inspect(
+    token: string,
+  ): Promise<{ readonly login: string; readonly workspace?: string }> {
     return this.gatewayFor({ connectionId: null, token }).viewer();
   }
 
@@ -179,12 +188,23 @@ export class DefaultLinearService implements LinearService {
       validContainer: (name) => isLinearTeamKey(name),
       read: (connection, ref, context) =>
         this.clientOf(connection, context).issue(ref).catch(gone),
-      containers: (connection) => this.clientOf(connection).repositories(),
+      // Where a new issue may go: none while issues are switched off.
+      containers: async (connection) =>
+        hasCapability(connection, 'issues')
+          ? this.clientOf(connection).repositories()
+          : [],
       container: (connection, name) =>
         this.clientOf(connection).repository(name),
       assignees: (connection, container) =>
         this.clientOf(connection).assignees(container),
+      // Following an issue already linked goes on while issues are off; opening one does not.
       create: async (connection, container, input, context) => {
+        if (!hasCapability(connection, 'issues'))
+          throw new LinearApiError(
+            LINEAR_CAPABILITY_OFF,
+            0,
+            'Issues is switched off for this connection.',
+          );
         const client = this.clientOf(connection, context);
         return client.createIssue(container, {
           title: input.title,
@@ -216,11 +236,12 @@ export class DefaultLinearService implements LinearService {
       id: LINEAR_PLATFORM,
       secretFields: ['token', 'webhookSecret'],
       settingsSchema: linearSettingsSchema,
+      capabilities: LINEAR_CAPABILITIES.map((id) => ({ id })),
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.token)
           throw new Error('LINEAR_TOKEN_MISSING: Enter the API key.');
-        const { login } = await this.clientOf(connection).viewer();
-        return { identity: { login } };
+        const { login, workspace } = await this.clientOf(connection).viewer();
+        return { identity: { login, ...(workspace ? { workspace } : {}) } };
       },
       webhook: {
         verify: async (
@@ -255,8 +276,9 @@ export class DefaultLinearService implements LinearService {
               'LINEAR_DELIVERY_STALE: The delivery was sent too long ago.',
             );
           await this.noteDelivery(connection.id);
-          // Only issues mean anything here: everything else is answered and dropped.
-          if (payload.type !== 'Issue') return { skip: true };
+          // Only issues mean anything here, and only while switched on: everything else is answered and dropped.
+          if (payload.type !== 'Issue' || !hasCapability(connection, 'issues'))
+            return { skip: true };
           return { externalId: request.headers['linear-delivery'] ?? null };
         },
         handle: async (

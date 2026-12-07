@@ -5,6 +5,10 @@ const ruRU: GithubResource = {
     title: 'GitHub',
     description:
       'Учётная запись GitHub, подключённая через токен, и репозитории, к которым у неё есть доступ.',
+    repositories_one: '{{count}} репозиторий',
+    repositories_few: '{{count}} репозитория',
+    repositories_many: '{{count}} репозиториев',
+    repositories_other: '{{count}} репозитория',
   },
   capabilities: {
     issues:

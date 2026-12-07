@@ -125,6 +125,7 @@ const enUS = {
     issues: 'Issues',
     pullRequests: 'Pull requests',
     code: 'Code',
+    notifications: 'Notifications',
   },
   capabilities: {
     title: 'Capabilities',

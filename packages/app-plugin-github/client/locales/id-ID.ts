@@ -5,6 +5,8 @@ const idID: GithubResource = {
     title: 'GitHub',
     description:
       'Akun GitHub yang terhubung melalui token, beserta repositori yang dapat dijangkaunya.',
+    repositories_one: '{{count}} repositori',
+    repositories_other: '{{count}} repositori',
   },
   capabilities: {
     issues:

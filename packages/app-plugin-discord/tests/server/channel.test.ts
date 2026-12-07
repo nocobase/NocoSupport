@@ -77,7 +77,7 @@ function connectionOf(
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
-    capabilities: [],
+    capabilities: ['messaging'],
     capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
@@ -403,7 +403,15 @@ test('the connection platform tests a token, opens and closes the Gateway, and t
       Promise.resolve({ subject: { type: 'ticket', id: 't-1' } }),
   });
   const platform = service.platform();
-  expect(platform).toMatchObject({ id: 'discord', secretFields: ['botToken'] });
+  expect(platform).toMatchObject({
+    id: 'discord',
+    secretFields: ['botToken'],
+    // Both on for a new connection: nothing posts until a business names the connection as a target.
+    capabilities: [{ id: 'messaging' }, { id: 'notifications' }],
+  });
+  expect(platform.capabilities?.every((one) => one.default !== false)).toBe(
+    true,
+  );
   expect(
     platform.settingsSchema?.safeParse({ staffRoleIds: ['staff'] }).success,
   ).toBe(false);
@@ -423,6 +431,15 @@ test('the connection platform tests a token, opens and closes the Gateway, and t
       connectionOf('c-1', { secrets: { botToken: NO_INTENT_TOKEN } }),
     ),
   ).rejects.toThrow('DISCORD_INTENT_MISSING');
+  // Only chat reads what people write: a bot that only posts notifications needs no Message Content intent.
+  expect(
+    await platform.test(
+      connectionOf('c-1', {
+        capabilities: ['notifications'],
+        secrets: { botToken: NO_INTENT_TOKEN },
+      }),
+    ),
+  ).toMatchObject({ identity: { readsMessages: false } });
   await expect(
     platform.test(connectionOf('c-1', { secrets: {} })),
   ).rejects.toThrow('BOT_TOKEN_MISSING');
@@ -430,6 +447,13 @@ test('the connection platform tests a token, opens and closes the Gateway, and t
   await platform.start?.(connectionOf('c-1'));
   await expect.poll(() => channel.connectionStatus.state).toBe('connected');
   await platform.stop?.('c-1');
+  expect(channel.connectionStatus.state).toBe('off');
+  // With chat switched off the Gateway stays closed, notifications on or not.
+  await platform.start?.(connectionOf('c-1', { capabilities: [] }));
+  expect(channel.connectionStatus.state).toBe('off');
+  await platform.start?.(
+    connectionOf('c-1', { capabilities: ['notifications'] }),
+  );
   expect(channel.connectionStatus.state).toBe('off');
   // A connection without a token opens nothing and is not an error.
   saved.set('c-1', connectionOf('c-1', { secrets: {} }));

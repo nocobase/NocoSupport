@@ -10,6 +10,10 @@ const frFR: SlackResource = {
     description:
       'Une app Slack en Socket Mode : les utilisateurs mentionnent le bot dans un canal et échangent dans le fil de leur message.',
   },
+  capabilities: {
+    messaging:
+      'Recevoir les messages qui mentionnent le bot et répondre dans leur fil.',
+  },
   setup: {
     create: 'Créez une app à partir d’un manifeste, en collant celui-ci :',
     apps: 'apps Slack',

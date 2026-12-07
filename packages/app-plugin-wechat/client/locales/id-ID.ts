@@ -5,6 +5,13 @@ const idID: WechatResource = {
     title: 'WeCom',
     description:
       'Layanan pelanggan WeChat melalui aplikasi internal WeCom: pelanggan menulis ke akun Anda di WeChat.',
+    account: 'Organisasi',
+    accounts_one: '{{count}} akun layanan pelanggan',
+    accounts_other: '{{count}} akun layanan pelanggan',
+  },
+  capabilities: {
+    messaging:
+      'Menerima pesan pelanggan ke akun Anda di WeChat, dan membalasnya.',
   },
   setup: {
     api: 'Di konsol admin WeCom, buka Manajemen Aplikasi → Layanan Pelanggan WeChat, pilih API, pilih aplikasi internal untuk memanggilnya, dan tautkan akun yang akan dihubungkan.',

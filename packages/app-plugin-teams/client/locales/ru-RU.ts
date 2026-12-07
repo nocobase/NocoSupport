@@ -5,6 +5,12 @@ const ruRU: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Azure Bot в Microsoft Teams: пользователи упоминают его в канале и общаются в ветке сообщения.',
+    account: 'Бот',
+    tenant: 'клиент {{id}}',
+  },
+  capabilities: {
+    messaging:
+      'Получать сообщения в каналах с упоминанием бота и отвечать в их ветке.',
   },
   setup: {
     create: 'Создайте однотенантный Azure Bot на портале Azure:',

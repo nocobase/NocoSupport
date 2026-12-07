@@ -34,6 +34,23 @@ export interface FakeDiscord {
   readonly channelErrors: Map<string, { status: number; code: number }>;
   rejectFiles: boolean;
   postError: { status: number; code: number } | null;
+  /** The server's roles, its channels, and the bot's roles in it, for working out where the bot may post. */
+  readonly guild: {
+    roles: { id: string; permissions: string }[];
+    channels: {
+      id: string;
+      type: number;
+      name: string;
+      position: number;
+      permission_overwrites?: {
+        id: string;
+        type: number;
+        allow: string;
+        deny: string;
+      }[];
+    }[];
+    memberRoles: string[];
+  };
   nextId(): string;
   close(): Promise<void>;
 }
@@ -49,6 +66,7 @@ export async function startFakeDiscord(): Promise<FakeDiscord> {
     channelErrors: new Map(),
     rejectFiles: false,
     postError: null,
+    guild: { roles: [], channels: [], memberRoles: [] },
     nextId: () => String(++snowflake),
     close: () => Promise.resolve(),
   };
@@ -173,8 +191,21 @@ export async function startFakeDiscord(): Promise<FakeDiscord> {
         answer({ id: parts[1], username: `name-${parts[1]}` });
         return;
       }
+      if (parts[0] === 'guilds' && parts[2] === 'members') {
+        answer({ user: { id: parts[3] }, roles: state.guild.memberRoles });
+        return;
+      }
+      if (parts[0] === 'guilds' && parts[2] === 'channels') {
+        answer(state.guild.channels);
+        return;
+      }
       if (parts[0] === 'guilds') {
-        answer({ id: parts[1], name: 'Acme server' });
+        answer({
+          id: parts[1],
+          name: 'Acme server',
+          owner_id: '100000000000000009',
+          roles: state.guild.roles,
+        });
         return;
       }
       if (parts[0] === 'channels' && parts.length === 2) {

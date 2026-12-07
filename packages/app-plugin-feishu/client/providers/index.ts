@@ -6,6 +6,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { FeishuConnectionForm } from '../components/connection-form.js';
 import { FeishuMark } from '../components/mark.js';
 import { FEISHU_NS, FEISHU_PLATFORM } from '../constants.js';
+import { describeFeishuIdentity } from '../identity.js';
 
 /** Adds the Feishu connection form to the Connections page. */
 export class FeishuFormProvider extends ServiceProvider<ClientApplication> {
@@ -20,7 +21,13 @@ export class FeishuFormProvider extends ServiceProvider<ClientApplication> {
       icon: FeishuMark,
       // What an application does with this connection: two-way chat, through messaging.
       purposes: ['messaging'],
+      // What the one capability the server side declares lets the application do, under its switch.
+      capabilityDescriptions: {
+        messaging: { key: 'capabilities.messaging', ns: FEISHU_NS },
+      },
       account: { key: 'connection.account', ns: FEISHU_NS },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeFeishuIdentity,
       // Events arrive over the long connection; nothing is scheduled, so there are no runs to show but tests.
       runs: false,
       defaultSettings: { appId: '', domain: 'feishu' },

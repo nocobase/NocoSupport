@@ -24,6 +24,8 @@ export {
 export {
   credentialOf,
   DefaultJiraService,
+  JIRA_CAPABILITIES,
+  JIRA_CAPABILITY_OFF,
   jiraSettingsSchema,
   receivedOf,
 } from './services/jira.js';

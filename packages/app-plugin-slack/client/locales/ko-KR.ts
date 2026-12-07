@@ -10,6 +10,9 @@ const koKR: SlackResource = {
     description:
       'Socket Mode의 Slack 앱: 사용자가 채널에서 봇을 멘션하고 해당 메시지의 스레드에서 대화합니다.',
   },
+  capabilities: {
+    messaging: '봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
+  },
   setup: {
     create: '매니페스트로 앱을 만들고 다음 내용을 붙여 넣습니다:',
     apps: 'Slack 앱',

@@ -6,6 +6,11 @@ const zhTW: FeishuResource = {
     account: '機器人',
     description:
       '飛書或 Lark 應用的機器人：用戶在群組裡 @機器人，或在話題群組裡發起話題，在訊息的話題裡溝通。',
+    groups_one: '{{count}} 個群組',
+    groups_other: '{{count}} 個群組',
+  },
+  capabilities: {
+    messaging: '接收群組裡 @機器人的訊息，並在話題裡回覆。',
   },
   setup: {
     create: '在開發者後台建立企業自建應用，並新增機器人能力：',

@@ -6,6 +6,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { TeamsConnectionForm } from '../components/connection-form.js';
 import { TeamsMark } from '../components/mark.js';
 import { TEAMS_NS, TEAMS_PLATFORM } from '../constants.js';
+import { describeTeamsIdentity } from '../identity.js';
 
 /** Adds the Teams connection form to the Connections page. */
 export class TeamsFormProvider extends ServiceProvider<ClientApplication> {
@@ -20,6 +21,13 @@ export class TeamsFormProvider extends ServiceProvider<ClientApplication> {
       icon: TeamsMark,
       // What an application does with this connection: two-way chat, through messaging.
       purposes: ['messaging'],
+      // What the one capability the server side declares lets the application do, under its switch.
+      capabilityDescriptions: {
+        messaging: { key: 'capabilities.messaging', ns: TEAMS_NS },
+      },
+      account: { key: 'connection.account', ns: TEAMS_NS },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeTeamsIdentity,
       defaultSettings: { appId: '', tenantId: '', multiTenant: false },
     });
     return Promise.resolve();

@@ -300,6 +300,7 @@ it('lists the application settings in categories, Business first and AI after it
         ['serviceCatalog', '/settings/services'],
         ['ticketTags', '/settings/tags'],
         ['assignmentRules', '/settings/assignment-rules'],
+        ['channelNotifications', '/settings/channel-notifications'],
         // Connections opens its overview.
         ['supportConnections', '/settings/connections'],
       ],

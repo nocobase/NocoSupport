@@ -919,7 +919,8 @@ export class SupportAgentService {
 
   /**
    * The language a new ticket's customer reads, to send its acknowledgement in the text kept for it: the one the ticket
-   * knows; else the one its words are plainly in, told with no model; else, while translating is on, the one found in
+   * knows; else the one its words are plainly in, told with no model; else the one the same contact's latest earlier
+   * ticket was found in; else, while translating is on, the one found in
    * what they wrote, by a run on the word of whoever turned the agents on, carried out at once and briefly, since the
    * mail waits for it. Null, never a failure, when it cannot be
    * had in time: the acknowledgement then goes in the team's language. Nothing is translated.
@@ -927,17 +928,33 @@ export class SupportAgentService {
   async acknowledgementLanguage(ticketId: string): Promise<string | null> {
     const ticket = await this.root()
       .query.selectFrom('tickets')
-      .select(['title', 'description', 'customerLanguage'])
+      .select(['title', 'description', 'customerLanguage', 'contactId'])
       .where('id', '=', ticketId)
       .executeTakeFirst();
     if (!ticket) return null;
     const known = str(ticket.customerLanguage) || null;
     if (known) return known;
-    // Told here first, with no model: by its script, or by enough Latin-script words.
+    // Told here first, with no model: by its script, or by the Latin-script words it uses.
     const local = wordsLanguage(
       `${str(ticket.title)}\n${str(ticket.description)}`,
     );
     if (local) return local;
+    // Then the language the same contact's latest earlier ticket was found in: people write as they wrote.
+    const contactId = str(ticket.contactId);
+    if (contactId) {
+      const earlier = await this.root()
+        .query.selectFrom('tickets')
+        .select('customerLanguage')
+        .where('contactId', '=', contactId)
+        .where('id', '!=', ticketId)
+        .where('customerLanguage', 'is not', null)
+        .where('customerLanguage', '!=', '')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      const language = str(earlier?.customerLanguage);
+      if (language) return language;
+    }
     const setting = await readSetting(this.root(), 'agent');
     const { values } = setting;
     if (!values.enabled || values.translate === 'off' || !values.model)

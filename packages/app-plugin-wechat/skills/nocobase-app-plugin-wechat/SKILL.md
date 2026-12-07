@@ -24,7 +24,7 @@ description: Use when an App connects WeChat customer service through WeCom with
 
 Server, from `@nocobase/app-plugin-wechat/server`:
 
-- Platform `wechat`: secrets `appSecret`, `callbackToken`, `encodingAesKey`; settings `{ corpId }`; `test` signs in and stores `{ corpId, accounts }`; `webhook` verifies `msg_signature` and decrypts, then fetches with `sync_msg` when the inbox hands the event over.
+- Platform `wechat`: secrets `appSecret`, `callbackToken`, `encodingAesKey`; settings `{ corpId }`; `test` signs in and stores `{ corpId, accounts }`; `webhook` verifies `msg_signature` and decrypts, then fetches with `sync_msg` when the inbox hands the event over. Capability `messaging` (on by default): switched off, a verified callback is answered with an empty body and not stored, nothing is fetched (the schedule skips the connection), and messaging fails what is owed (`MESSAGING_OFF`).
 - `wechatToken`: `channel(connectionId)`, `channels()`, `client(connectionId)` (`WechatGateway`: `accounts()`, `contactLink(openKfId)`, `send`, `media`), `inspect({ corpId, appSecret })` (throws `WechatApiError` with WeCom's `errcode`, or `UNREACHABLE`), `verifyAddress(connectionId, { signature, timestamp, nonce, echostr })` (the decrypted `echostr` or null), `syncAll()`, `use(business)`.
 - `WechatBusiness` hooks: `chatLocale`, `rootOf` (which thread a message continues; default the chat's latest), `outboundFiles(payload)` (`{ id, filename, mimeType, bytes }`), `filesNotSent`.
 - `WechatChannel`: `sync(openKfId, token?)`, `syncAll()`, `messagesLeft(chatId)`, `accounts()`, and everything `MessagingChannel` offers. A chat id is `openKfId:externalUserId`.

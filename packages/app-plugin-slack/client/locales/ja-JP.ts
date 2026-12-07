@@ -10,6 +10,9 @@ const jaJP: SlackResource = {
     description:
       'Socket Mode の Slack アプリ：ユーザーがチャンネルでボットにメンションし、そのメッセージのスレッドでやり取りします。',
   },
+  capabilities: {
+    messaging: 'ボットへのメンションを受け取り、そのスレッドで返信します。',
+  },
   setup: {
     create: 'マニフェストからアプリを作成し、次の内容を貼り付けます：',
     apps: 'Slack アプリ',

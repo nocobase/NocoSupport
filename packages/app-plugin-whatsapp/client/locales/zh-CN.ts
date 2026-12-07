@@ -5,6 +5,10 @@ const zhCN: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Meta Cloud API 上的 WhatsApp Business 号码：用户给它发消息，在同一个号码上收到回复。',
+    account: '号码',
+  },
+  capabilities: {
+    messaging: '接收发到这个号码的消息，并用它回复。',
   },
   setup: {
     create: '在 Meta 开发者后台创建 Business 类型的应用，并添加 WhatsApp：',

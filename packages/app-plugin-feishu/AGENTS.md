@@ -164,6 +164,7 @@ Feishu (and Lark, its international edition) as a platform. It depends on `@noco
 - Registers the `feishu` connection platform: secret field `appSecret`; settings `appId` and `domain` (`feishu` or `lark`, default `feishu`).
 - `test`: obtains a tenant token with the app's credentials, reads the bot, and returns `{ userId, name, groups }` (the bot's open id and name, and the first 200 groups it is in as `{ id, name, avatar }`, left out when Feishu would not list them, such as without `im:chat:readonly`) as the connection's identity. A connection without a secret fails with `APP_SECRET_MISSING`.
 - `start` and `stop`: open and close the long connection (the official SDK's WebSocket client) for each enabled connection. Events need no public address: the SDK verifies and decrypts what arrives over it.
+- Capability `messaging` (on for a new connection): two-way chat. Switched off, `start` opens no long connection, and messaging drops what arrives and fails what is owed (`MESSAGING_OFF`).
 - Configuration `feishu.longConnection` (`FEISHU_LONG_CONNECTION`, on by default; off on a process that should not receive events) and `feishu.baseUrl` (another API address, for tests).
 
 ### Messaging
@@ -175,7 +176,7 @@ Feishu (and Lark, its international edition) as a platform. It depends on `@noco
 
 ### Client
 
-The connection settings form: App ID, App Secret (write-only), the edition, and the setup steps for the Feishu or Lark developer console. The connection's identity is labelled Bot, the form shows the groups the last save or test found the bot in, or that it is in none, and its page has no Runs tab, since nothing is scheduled.
+The connection settings form: App ID, App Secret (write-only), the edition, and the setup steps for the Feishu or Lark developer console. The connection's identity is labelled Bot, the form shows the groups the last save or test found the bot in, or that it is in none, and its page has no Runs card, since nothing is scheduled. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the bot's name and how many groups the last test found it in, such as `NocoSupport · 4 groups`.
 
 ### Not in this plugin
 

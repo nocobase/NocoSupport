@@ -129,6 +129,7 @@ const deDE: ConnectionsResource = {
     issues: 'Issues',
     pullRequests: 'Pull Requests',
     code: 'Code',
+    notifications: 'Benachrichtigungen',
   },
   capabilities: {
     title: 'Funktionen',

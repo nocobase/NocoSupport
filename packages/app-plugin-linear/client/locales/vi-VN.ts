@@ -6,6 +6,9 @@ const viVN: LinearResource = {
     description:
       'Các issue trên Linear mà bản ghi có thể theo dõi: tiêu đề, mô tả và trạng thái của từng mục được đọc từ Linear.',
   },
+  capabilities: {
+    issues: 'Theo dõi issue và tạo issue mới trong một nhóm.',
+  },
   setup: {
     token:
       'Tạo một API key cá nhân trong Linear tại Settings › Account › Security & access:',

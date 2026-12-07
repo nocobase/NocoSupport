@@ -5,6 +5,9 @@ const ptBR: GithubResource = {
     title: 'GitHub',
     description:
       'Uma conta do GitHub conectada por meio de um token e os repositórios que ela alcança.',
+    repositories_one: '{{count}} repositório',
+    repositories_many: '{{count}} de repositórios',
+    repositories_other: '{{count}} repositórios',
   },
   capabilities: {
     issues:

@@ -4,7 +4,7 @@ Feishu (and Lark) as a messaging platform: long connection, topics, rich text, f
 
 ## What it provides
 
-- Server (`./server`): the `feishu` connection platform, `FeishuChannel`, `feishuToken` (`channel(connectionId)`, `client(connectionId)`, `inspect(credentials)`, `use(business)` for the business's hooks: demo gateway, reply files, refused-files notice, received-file policy, file markers, notes, chat locale, closed-topic code), `FeishuGateway` and the content helpers. No HTTP routes.
+- Server (`./server`): the `feishu` connection platform (capability `messaging`: switching it off stops receiving and sending), `FeishuChannel`, `feishuToken` (`channel(connectionId)`, `client(connectionId)`, `inspect(credentials)`, `use(business)` for the business's hooks: demo gateway, reply files, refused-files notice, received-file policy, file markers, notes, chat locale, closed-topic code), `FeishuGateway` and the content helpers. No HTTP routes.
 - Configuration (`./server/config`): `defineFeishuConfig()`, registered by the App as its `feishu` section: `longConnection` (`FEISHU_LONG_CONNECTION`, on by default) and `baseUrl` (tests).
 - Client (`./client`): the Feishu form on System settings › Integrations › Connections, with the setup steps for the developer console.
 - Locales in the ten supported languages, and the Skill `skills/nocobase-app-plugin-feishu`.

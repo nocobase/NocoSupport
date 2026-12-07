@@ -5,27 +5,40 @@ const zhTW: DiscordResource = {
     thread: '討論串',
   },
   connection: {
-    title: 'Discord',
+    title: 'Discord 機器人',
     account: '機器人',
     description: 'Discord 機器人：用戶在頻道裡 @機器人，在它開的討論串裡溝通。',
+    servers_one: '{{count}} 個伺服器',
+    servers_other: '{{count}} 個伺服器',
+  },
+  capabilities: {
+    messaging: '接收 @機器人的訊息，並在討論串裡回覆。',
+    notifications: '在伺服器的頻道發送通知。',
+  },
+  webhook: {
+    title: 'Discord Webhook',
+    account: 'Webhook',
+    description: 'Discord 頻道的 Webhook：通知發到這個頻道。',
+    url: 'Webhook 網址',
+    setup: {
+      open: '在 Discord 開啟頻道的「編輯頻道 › 整合 › Webhook」。',
+      create: '點「新 Webhook」，再點「複製 Webhook 網址」。',
+      save: '貼到這裡並儲存，儲存時會自動向 Discord 核對。',
+    },
   },
   setup: {
-    create: '在 Discord 開發者後台建立應用：',
-    portal: 'Discord 開發者後台',
-    token: '在「Bot」頁面點「Reset Token」，複製機器人的 Token。',
-    intent:
-      '在同一頁的 Privileged Gateway Intents 裡開啟「Message Content Intent」，否則機器人讀不到訊息內容。',
-    save: '把 Token 填到這裡並儲存，儲存時會自動向 Discord 核對。',
-    invite: '測試通過後，用下方的邀請連結把機器人加到伺服器。',
-    roleId:
-      '要填內部成員的身分組，在 Discord 設定裡開啟開發者模式，再右鍵點身分組複製 ID。',
+    create: "在 Discord 開發者後台建立應用，到「Bot」頁點「Reset Token」，複製 Token。",
+    portal: "Discord 開發者後台",
+    intent: "在同一頁開啟「Message Content Intent」，否則機器人讀不到訊息。",
+    save: "把 Token 填到下方並儲存，儲存時會向 Discord 核對。",
+    invite: "用下方的邀請連結把機器人加到伺服器。",
+    notifications: "機器人早已在伺服器裡的話，要在發通知的頻道裡允許它「傳送訊息」和「嵌入連結」。",
   },
   form: {
     botToken: 'Bot Token',
     botTokenHint: '加密儲存，儲存後不再顯示。',
     staffRoles: '內部成員的身分組',
-    staffRolesHint:
-      '填身分組 ID，用逗號分隔。持有這些身分組的人算作內部成員；留空時所有人都算外部人員。',
+    staffRolesHint: "填身分組 ID，用逗號分隔。持有這些身分組的人算作內部成員；留空時所有人都算外部人員。在 Discord 設定裡開啟開發者模式後，右鍵點身分組即可複製 ID。",
     staffRolesInvalid: '身分組 ID 是 17 到 20 位數字',
     servers: '所在伺服器',
     serversNone: '還沒有加入任何伺服器，用下方的邀請連結新增機器人。',

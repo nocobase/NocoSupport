@@ -5,6 +5,8 @@ const enUS = {
     title: 'GitHub',
     description:
       'A GitHub account, connected through a token, and the repositories it can reach.',
+    repositories_one: '{{count}} repository',
+    repositories_other: '{{count}} repositories',
   },
   capabilities: {
     issues:

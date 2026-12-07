@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
 
-import type {
-  ConnectionPlatform,
-  ConnectionsService,
-  IncomingWebhook,
-  OpenConnection,
-  StoredWebhookEvent,
+import {
+  hasCapability,
+  type ConnectionPlatform,
+  type ConnectionsService,
+  type IncomingWebhook,
+  type OpenConnection,
+  type StoredWebhookEvent,
 } from '@nocobase/app-plugin-connections/server';
-import type {
-  MessagingLogger,
-  MessagingService,
+import {
+  MESSAGING_CAPABILITY,
+  type MessagingLogger,
+  type MessagingService,
 } from '@nocobase/app-plugin-messaging/server';
 import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
@@ -182,6 +184,8 @@ export class DefaultTeamsService implements TeamsService {
   platform(): ConnectionPlatform {
     return {
       id: TEAMS_PLATFORM,
+      // Two-way chat is the one thing a connection does; switched off, nothing is received or sent.
+      capabilities: [{ id: MESSAGING_CAPABILITY }],
       secretFields: ['appSecret'],
       settingsSchema: teamsSettingsSchema,
       test: async (connection: OpenConnection) => {
@@ -216,6 +220,9 @@ export class DefaultTeamsService implements TeamsService {
               'TEAMS_TOKEN_REFUSED: The request does not carry the Bot Framework’s token for this bot.',
             );
           await this.noteActivity(connection.id);
+          // With chat switched off an activity is answered and not stored.
+          if (!hasCapability(connection, MESSAGING_CAPABILITY))
+            return { skip: true };
           // Activity ids repeat across conversations, and a conversation id can be long: the pair, hashed.
           return {
             externalId: activity.id
@@ -229,6 +236,8 @@ export class DefaultTeamsService implements TeamsService {
           event: StoredWebhookEvent,
           connection: OpenConnection,
         ) => {
+          // One stored before chat was switched off is not handed over.
+          if (!hasCapability(connection, MESSAGING_CAPABILITY)) return;
           await this.channel(connection.id).receive(parseActivity(event.body));
         },
       },

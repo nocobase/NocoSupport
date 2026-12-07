@@ -24,7 +24,7 @@ Not for what a change to an issue means for a business record (register an `Issu
 
 Server, from `@nocobase/app-plugin-nocobase-studio/server`:
 
-- Connection platform `studio`: settings `{ server, defaultOwner }`, secret field `token`. `test` stores `{ login }`. No webhook.
+- Connection platform `studio`: settings `{ server, defaultOwner }`, secret field `token`; capability `issues`, on by default. `test` stores `{ login }`. No webhook. While `issues` is off, `containers` is empty and `create` is refused with `STUDIO_CAPABILITY_OFF`; links already followed are still read.
 - Tracker `studio`: links to `/issues/`, `/my-issues/` or `/projects/<id>/issues/` pages, or `PM-12`; keys are issue ids; containers are project ids; files supported; `IssueGoneError` `STUDIO_NOT_FOUND` for 404 or a link to another server.
 - `studioToken` (`StudioService`): `inspect({ server, token })`, `members(connectionId)` (throws `STUDIO_NOT_CONNECTED`), `membersFor(credential)`, `gatewayFor({ connectionId, credential, transaction })`, `tracker`, `use(business)`.
 - `StudioBusiness`: `gateway(input)` answering a `StudioClient` (implement it for a demonstration) or `undefined`.
@@ -42,6 +42,7 @@ Client, from `@nocobase/app-plugin-nocobase-studio/client`: the default plugin f
 
 - `STUDIO_UNAUTHORIZED`: the key is wrong, revoked, or the session route answered nobody. `STUDIO_UNREACHABLE`: no answer, 429 or 5xx, or the address is not Studio's API (check the application path).
 - `STUDIO_OWNER_REQUIRED`: an organization key opened an issue with no matching email and no default owner.
+- `STUDIO_CAPABILITY_OFF`: the connection's Issues capability is switched off on its page; switch it on, or leave the work out.
 - A link to another server is refused as `STUDIO_NOT_FOUND`.
 
 ## Verification

@@ -5,6 +5,10 @@ const koKR: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Meta Cloud API의 WhatsApp Business 번호: 사용자이 이 번호로 메시지를 보내고 같은 번호로 답변을 받습니다.',
+    account: '번호',
+  },
+  capabilities: {
+    messaging: '이 번호로 온 메시지를 받고, 같은 번호로 답장합니다.',
   },
   setup: {
     create:

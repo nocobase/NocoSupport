@@ -26,13 +26,13 @@ Not for the business meaning of a message (register a `MessagingHandler`, see th
 
 Server, from `@nocobase/app-plugin-feishu/server`:
 
-- Connection platform `feishu`: secret field `appSecret`; settings `{ appId, domain: 'feishu' | 'lark' }`. `test` reads the bot and stores `{ userId, name }` (open id and name) as the connection's identity. `start` opens the long connection for an enabled connection with a secret; `stop` closes it.
+- Connection platform `feishu`: secret field `appSecret`; settings `{ appId, domain: 'feishu' | 'lark' }`. `test` reads the bot and stores `{ userId, name }` (open id and name) as the connection's identity. `start` opens the long connection for an enabled connection with a secret; `stop` closes it. Capability `messaging` (on by default): switched off, `start` opens nothing, messaging drops what arrives and fails what is owed (`MESSAGING_OFF`).
 - `feishuToken` (`FeishuService`): `channel(connectionId)`, `channels()`, `client(connectionId)` (the `FeishuGateway` of a saved connection), `inspect({ appId, appSecret, domain }, { name })` (throws `FeishuApiError`, `code` `UNREACHABLE` or Feishu's own code such as `10014`), `gatewayFor(input)`, `use(business)`.
 - `FeishuBusiness` hooks for `use()`, all optional: `gateway(input)`, `outboundFiles(payload)` (files with `id`, `filename`, `mimeType`, `bytes`), `filesNotSent({ connectionId, text, count })`, `filePolicy()` (`{ maxFiles, maxBytes, blockedExtensions }`), `fileMarker(key)`, `notes(locale)` (`{ attachment, nonText(type) }`), `chatLocale(connectionId)`, `topicClosedCode`.
 - `FeishuChannel`: `connect()`, `disconnect()`, `receive(event)`, `botRemoved`, `disbanded`, `chatUpdated`, `connectionStatus`, and everything `MessagingChannel` offers.
 - `FeishuGateway`, `FeishuApiError`, `messageWords`, `messageFiles`, `feishuSettingsSchema`, `FEISHU_TOPIC_CLOSED`.
 
-Client, from `@nocobase/app-plugin-feishu/client`: the default plugin factory registers `FeishuConnectionForm` in `connectionFormsToken`, naming its identity Bot, showing the groups the last test found the bot in (the identity's `groups`), and with no Runs tab (`runs: false`: events arrive over the long connection and nothing is scheduled).
+Client, from `@nocobase/app-plugin-feishu/client`: the default plugin factory registers `FeishuConnectionForm` in `connectionFormsToken`, naming its identity Bot, showing the groups the last test found the bot in (the identity's `groups`), and with no Runs card (`runs: false`: events arrive over the long connection and nothing is scheduled).
 
 ## App workflow
 

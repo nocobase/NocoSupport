@@ -104,7 +104,13 @@ export class FakeLinear {
         };
         if (query.includes('viewer'))
           return send({
-            data: { viewer: { name: 'Noco Bot', email: 'bot@noco.test' } },
+            data: {
+              viewer: {
+                name: 'Noco Bot',
+                email: 'bot@noco.test',
+                organization: { name: 'Noco' },
+              },
+            },
           });
         if (query.includes('members(')) {
           const team = TEAMS.find((one) => one.key === variables.key);

@@ -5,6 +5,11 @@ const zhCN: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Microsoft Teams 里的 Azure 机器人：用户在频道里 @机器人，在那条消息的回复串里沟通。',
+    account: '机器人',
+    tenant: '租户 {{id}}',
+  },
+  capabilities: {
+    messaging: '接收频道里 @机器人的消息，并在回复串里回复。',
   },
   setup: {
     create: '在 Azure 门户创建一个单租户的 Azure Bot：',

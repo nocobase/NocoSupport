@@ -50,12 +50,6 @@ import {
 import { FieldError, FieldGroup } from '../components/ui/field.js';
 import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../components/ui/tabs.js';
 
 import { ConnectionCopyField } from '../components/copy-field.js';
 import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
@@ -106,7 +100,16 @@ function displayStateOf(connection: ConnectionView): DisplayState {
  * The account a connection is signed in as, from the identity its last successful test returned: the bot's or user's
  * name or login, and the workspace it belongs to when the platform has one.
  */
-function accountOf(connection: ConnectionView): string | null {
+function accountOf(
+  connection: ConnectionView,
+  form: ConnectionFormDefinition | undefined,
+  t: T,
+): string | null {
+  // The platform knows best what its identity is and where it lives; the guess below is for one that does not say.
+  if (form?.describeIdentity)
+    return form.describeIdentity(connection, (key, options) =>
+      t(key, { ...options, ns: form.title.ns }),
+    );
   const identity = connection.identity ?? {};
   const pick = (...keys: string[]) => {
     for (const key of keys) {
@@ -133,8 +136,13 @@ function accountLabel(
 }
 
 /** How the page names a connection: its platform, and the account it signs in as once a check has read it. */
-function labelOf(connection: ConnectionView, platformTitle: string): string {
-  const account = accountOf(connection);
+function labelOf(
+  connection: ConnectionView,
+  platformTitle: string,
+  form: ConnectionFormDefinition | undefined,
+  t: T,
+): string {
+  const account = accountOf(connection, form, t);
   return account ? `${platformTitle} · ${account}` : platformTitle;
 }
 
@@ -394,7 +402,13 @@ function StatusTag({
 }
 
 /** The badge, and below it how long a failing connection is paused and how often it failed in a row. */
-const PURPOSES = new Set(['messaging', 'issues', 'pullRequests', 'code']);
+const PURPOSES = new Set([
+  'messaging',
+  'issues',
+  'pullRequests',
+  'code',
+  'notifications',
+]);
 
 function purposeLabel(t: T, purpose: string): string {
   return PURPOSES.has(purpose) ? t(`purposes.${purpose}`) : purpose;
@@ -586,7 +600,7 @@ function ConnectionCard({
 }): ReactElement {
   const { t, i18n } = useTranslation(CONNECTIONS_NS);
   // Every card has the same lines, even where one repeats another, so cards line up and read alike.
-  const account = accountOf(connection);
+  const account = accountOf(connection, form, t);
 
   return (
     <li className='flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground'>
@@ -903,6 +917,7 @@ export function ConnectionDetailPage(): ReactElement {
       {deleting ? (
         <DeleteDialog
           connection={connection}
+          form={form}
           platformTitle={platformTitle ?? connection.platform}
           onClose={() => setDeleting(false)}
           // The connection is gone, so its page is too.
@@ -960,13 +975,20 @@ function ConnectionBody({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation(CONNECTIONS_NS);
-  // What other plugins show for a platform of this purpose, such as its chats, between the form and the runs.
-  const tabs = useService(connectionTabsToken).for(form);
+  // What other plugins show for a platform of this purpose, such as its chats: a card each, between the form and the runs.
+  // Where the platform declares capabilities, only for those the saved connection is switched on for: a connection with
+  // chat off shows no chats.
+  const switchedOn = tagsOf(connection, form, declared) ?? [];
+  const tabs = useService(connectionTabsToken)
+    .for(form)
+    .filter((tab) =>
+      tab.purposes.some((purpose) => switchedOn.includes(purpose)),
+    );
   const [enabled, setEnabled] = useState(connection.enabled);
   const paused = connection.state === 'error' ? connection.pausedUntil : null;
-  const account = accountOf(connection);
+  const account = accountOf(connection, form, t);
   // Where the connection stands in one line; failures, a pause and the last error show only when there are any. When it
-  // was last checked is the newest run, on the Runs tab.
+  // was last checked is the newest run, on the Runs card.
   const status = (
     <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
       <StateBadge connection={connection} t={t} />
@@ -1006,78 +1028,65 @@ function ConnectionBody({
   ) : null;
   // A form that places the webhook itself, beside its secrets, gets no second one below it.
   const editorWebhook = form?.webhookInForm ? null : webhook;
-  // A platform with nothing scheduled says so, and its page has no Runs tab.
+  // A platform with nothing scheduled says so, and its page has no Runs card.
   const showsRuns = form?.runs !== false;
-  // The form and the run history are read for different reasons, so each has a tab; the form's panel stays mounted, so
-  // switching to the runs keeps what was typed.
+  // One card under another: the form, which is what the page is for, then what other plugins show and the run history,
+  // which are read when looking into a problem. All are in view at once, so whether there are chats or failed runs shows
+  // without opening anything.
   return (
-    <Tabs defaultValue='connection' className='gap-4'>
-      <TabsList variant='line'>
-        <TabsTrigger value='connection'>{t('detail.connection')}</TabsTrigger>
-        {tabs.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id}>
-            {t(tab.title.key, { ns: tab.title.ns })}
-          </TabsTrigger>
-        ))}
-        {showsRuns ? (
-          <TabsTrigger value='runs'>{t('detail.runs')}</TabsTrigger>
-        ) : null}
-      </TabsList>
-      <TabsContent value='connection' keepMounted>
-        {editable ? (
-          <ConnectionEditor
-            mode='edit'
-            enabled={enabled}
+    <div className='flex flex-col gap-4'>
+      {editable ? (
+        <ConnectionEditor
+          mode='edit'
+          enabled={enabled}
+          connection={connection}
+          form={form}
+          declared={declared}
+          frame={(content, actions) => (
+            <DetailCard
+              title={t('detail.connection')}
+              aside={status}
+              end={
+                <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
+              }
+              footer={actions}
+            >
+              {lastError}
+              {content}
+              {editorWebhook}
+            </DetailCard>
+          )}
+          moreActions={moreActions}
+          onSaved={onChanged}
+        />
+      ) : (
+        <DetailCard title={t('detail.connection')} aside={status}>
+          {lastError}
+          <CapabilityList
             connection={connection}
             form={form}
             declared={declared}
-            frame={(content, actions) => (
-              <DetailCard
-                aside={status}
-                end={
-                  <EnabledSwitch
-                    checked={enabled}
-                    onCheckedChange={setEnabled}
-                  />
-                }
-                footer={actions}
-              >
-                {lastError}
-                {content}
-                {editorWebhook}
-              </DetailCard>
-            )}
-            moreActions={moreActions}
-            onSaved={onChanged}
           />
-        ) : (
-          <DetailCard aside={status}>
-            {lastError}
-            <CapabilityList
-              connection={connection}
-              form={form}
-              declared={declared}
-            />
-            {webhook}
-          </DetailCard>
-        )}
-      </TabsContent>
+          {webhook}
+        </DetailCard>
+      )}
       {tabs.map((tab) => (
-        <TabsContent key={tab.id} value={tab.id}>
+        <DetailCard key={tab.id} title={t(tab.title.key, { ns: tab.title.ns })}>
           <tab.Component connection={connection} editable={editable} />
-        </TabsContent>
+        </DetailCard>
       ))}
       {showsRuns ? (
-        <TabsContent value='runs'>
-          <DetailCard description={t('runs.description')}>
-            {takesWebhooks ? (
-              <WebhookReceipts key={runsVersion} connection={connection} />
-            ) : null}
-            <RunsList key={runsVersion} connection={connection} />
-          </DetailCard>
-        </TabsContent>
+        <DetailCard
+          title={t('detail.runs')}
+          description={t('runs.description')}
+        >
+          {takesWebhooks ? (
+            <WebhookReceipts key={runsVersion} connection={connection} />
+          ) : null}
+          <RunsList key={runsVersion} connection={connection} />
+        </DetailCard>
       ) : null}
-    </Tabs>
+    </div>
   );
 }
 
@@ -1109,7 +1118,7 @@ function DetailCard({
   footer,
   children,
 }: {
-  /** Left out where a tab already names the card. */
+  /** The card's name, at the start of its first line. */
   readonly title?: string;
   readonly description?: string;
   /** Shown on the title's line, such as where the connection stands. */
@@ -1121,11 +1130,19 @@ function DetailCard({
   readonly children: ReactNode;
 }): ReactElement {
   const header = title || aside || end;
+  const titleId = useId();
   return (
-    <section className='flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground'>
+    <section
+      aria-labelledby={title ? titleId : undefined}
+      className='flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground'
+    >
       {header ? (
         <div className='flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3'>
-          {title ? <h2 className='text-sm font-medium'>{title}</h2> : null}
+          {title ? (
+            <h2 id={titleId} className='text-sm font-medium'>
+              {title}
+            </h2>
+          ) : null}
           {aside}
           {end ? <div className='ms-auto'>{end}</div> : null}
         </div>
@@ -1891,7 +1908,8 @@ const RUN_COUNTS: ReadonlySet<string> = new Set(['read', 'lost', 'templates']);
 /** Counts that say nothing at zero, such as no link lost. */
 const HIDDEN_AT_ZERO: ReadonlySet<string> = new Set(['lost']);
 
-const RUNS_PAGE = 20;
+// Ten to a page: the runs are a card under the form, not a page of their own.
+const RUNS_PAGE = 10;
 
 /** A connection's runs, the newest first, a page at a time. */
 function RunsList({
@@ -2010,11 +2028,13 @@ function RunsList({
 
 function DeleteDialog({
   connection,
+  form,
   platformTitle,
   onClose,
   onDeleted,
 }: {
   readonly connection: ConnectionView;
+  readonly form: ConnectionFormDefinition | undefined;
   readonly platformTitle: string;
   readonly onClose: () => void;
   readonly onDeleted: () => void;
@@ -2042,7 +2062,9 @@ function DeleteDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t('delete.title', { name: labelOf(connection, platformTitle) })}
+            {t('delete.title', {
+              name: labelOf(connection, platformTitle, form, t),
+            })}
           </DialogTitle>
           <DialogDescription>{t('delete.description')}</DialogDescription>
         </DialogHeader>

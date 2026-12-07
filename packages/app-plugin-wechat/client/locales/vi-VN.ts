@@ -5,6 +5,13 @@ const viVN: WechatResource = {
     title: 'WeCom',
     description:
       'Chăm sóc khách hàng WeChat qua ứng dụng tự xây của WeCom: khách hàng nhắn cho tài khoản của bạn trên WeChat.',
+    account: 'Tổ chức',
+    accounts_one: '{{count}} tài khoản chăm sóc khách hàng',
+    accounts_other: '{{count}} tài khoản chăm sóc khách hàng',
+  },
+  capabilities: {
+    messaging:
+      'Nhận tin khách hàng nhắn cho tài khoản của bạn trên WeChat và trả lời.',
   },
   setup: {
     api: 'Trong bảng quản trị WeCom, mở Quản lý ứng dụng → Chăm sóc khách hàng WeChat, chọn API, chọn một ứng dụng tự xây để gọi và liên kết các tài khoản cần kết nối.',

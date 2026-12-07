@@ -6,6 +6,12 @@ const viVN: FeishuResource = {
     account: 'Bot',
     description:
       'Bot của một ứng dụng Feishu hoặc Lark: người dùng nhắc đến bot trong nhóm, hoặc mở chủ đề trong nhóm chủ đề, rồi trao đổi trong luồng.',
+    groups_one: '{{count}} nhóm',
+    groups_other: '{{count}} nhóm',
+  },
+  capabilities: {
+    messaging:
+      'Nhận tin nhắn nhóm nhắc đến bot và trả lời trong luồng của chúng.',
   },
   setup: {
     create:

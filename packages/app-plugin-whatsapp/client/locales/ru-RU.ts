@@ -5,6 +5,10 @@ const ruRU: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Номер WhatsApp Business в Cloud API от Meta: пользователи пишут на него и получают ответы с того же номера.',
+    account: 'Номер',
+  },
+  capabilities: {
+    messaging: 'Получать сообщения, отправленные на номер, и отвечать с него.',
   },
   setup: {
     create:

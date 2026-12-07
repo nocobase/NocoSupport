@@ -21,6 +21,8 @@ export const TAGS_SETTINGS = 'support.tags';
 /** The ticket sub-status dictionary settings item. */
 /** The auto-assignment rules settings item: who gets a ticket created without an owner. */
 export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
+/** Channel notifications: which team chat channels new tickets are posted to (`read` lists, `update` changes and tests). */
+export const CHANNEL_NOTIFICATIONS_SETTINGS = 'support.channelNotifications';
 /** Workflow management: the lifecycle definitions, their parameters and executions. */
 export const WORKFLOWS_SETTINGS = 'support.workflows';
 /** API access: the external systems that may call the API for a company, and their keys. */

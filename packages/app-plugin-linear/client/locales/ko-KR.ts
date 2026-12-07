@@ -6,6 +6,9 @@ const koKR: LinearResource = {
     description:
       '레코드가 팔로우할 수 있는 Linear 이슈: 각 이슈의 제목, 설명, 상태를 Linear에서 읽어 옵니다.',
   },
+  capabilities: {
+    issues: '이슈를 추적하고 팀에 새 이슈를 만듭니다.',
+  },
   setup: {
     token:
       'Linear의 Settings › Account › Security & access에서 개인 API 키를 만듭니다:',

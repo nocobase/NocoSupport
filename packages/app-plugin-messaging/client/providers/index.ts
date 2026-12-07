@@ -11,7 +11,7 @@ import {
 } from '../registry.js';
 
 /**
- * Binds the registry of messaging platforms and adds the Chats tab to the page of a connection whose platform is for
+ * Binds the registry of messaging platforms and adds the Chats card to the page of a connection whose platform is for
  * messaging.
  */
 export class MessagingTabsProvider extends ServiceProvider<ClientApplication> {

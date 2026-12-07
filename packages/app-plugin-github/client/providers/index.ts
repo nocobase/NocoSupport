@@ -6,6 +6,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { GithubConnectionForm } from '../components/connection-form.js';
 import { GithubMark } from '../components/mark.js';
 import { GITHUB_NS, GITHUB_PLATFORM } from '../constants.js';
+import { describeGithubIdentity } from '../identity.js';
 
 /** Adds the GitHub connection form to the Connections page. */
 export class GithubFormProvider extends ServiceProvider<ClientApplication> {
@@ -29,6 +30,8 @@ export class GithubFormProvider extends ServiceProvider<ClientApplication> {
         pullRequests: { key: 'capabilities.pullRequests', ns: GITHUB_NS },
         code: { key: 'capabilities.code', ns: GITHUB_NS },
       },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeGithubIdentity,
       defaultSettings: {},
     });
     return Promise.resolve();

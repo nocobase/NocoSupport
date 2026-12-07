@@ -3,7 +3,7 @@
 // customer is sent the one in their language as written, English when theirs is not known or is none of the twelve.
 
 import type { DatabaseConnection } from '@nocobase/db';
-import { franc } from 'franc-min';
+import { francAll } from 'franc-min';
 import { z } from 'zod';
 
 import {
@@ -232,19 +232,85 @@ const LATIN_LANGUAGES: Readonly<Record<string, AckLanguage>> = {
   ind: 'id-ID',
 };
 
-/** Below this many characters a Latin text is too short to tell its language. */
-const LATIN_MIN_LENGTH = 20;
+/**
+ * Each Latin-script language's commonest little words, kept to those no other of them shares (no `a`, `de`, `que`,
+ * `no`, `do`, `la`, `es`…): a short message is told by these, where a letter-frequency model guesses (it took
+ * "I have a new question" for French).
+ */
+const FUNCTION_WORDS: Readonly<Record<AckLanguage, ReadonlySet<string>>> =
+  Object.fromEntries(
+    Object.entries({
+      'en-US':
+        'i you we they he she the is are was were have has had and to of this that it its with for my our your not cannot can how what when why where please since after there from be been will would does did don doesn didn hello hi thanks thank help any some',
+      'fr-FR':
+        'je nous vous le les est sont et pour avec ne pas une du dans sur mais ce cette il elle ai avons avez peux puis ça qui au aux bonjour merci depuis mon ma mes quand comment pourquoi votre notre très aussi',
+      'es-ES':
+        'el los las está están y con pero una del hola gracias tengo tenemos puedo cuando cómo qué desde mi mis esto hay muy también al lo su sus usted nuestro funciona',
+      'pt-BR':
+        'o os é não com uma um dos das na em eu nós você vocês olá obrigado obrigada tenho temos posso quando isso isto também já ao seu sua mas muito meu minha funciona',
+      'de-DE':
+        'ich wir sie der das ist sind und nicht mit für auf ein eine einen dem den zu von bei seit hallo danke bitte habe haben kann können wenn wie warum mein meine unser auch noch schon funktioniert',
+      'id-ID':
+        'saya kami kita anda yang dan tidak dengan untuk ini itu ada ke dari bisa sudah belum apa bagaimana kenapa mengapa halo terima kasih tolong mohon karena sejak akan juga pada atau dalam aku kamu',
+      'vi-VN':
+        'tôi chúng của và là có không được này cho với các những một bạn xin chào cảm ơn khi đã đang sẽ thì',
+    }).map(([language, words]) => [language, new Set(words.split(' '))]),
+  ) as unknown as Readonly<Record<AckLanguage, ReadonlySet<string>>>;
+
+/** Letters only one of them writes: Vietnamese's own vowels and đ, ñ, ã and õ, ß and the German umlauts, œ. */
+const OWN_LETTERS: readonly (readonly [RegExp, AckLanguage])[] = [
+  [/[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/u, 'vi-VN'],
+  [/[ñ¿¡]/u, 'es-ES'],
+  [/[ãõ]/u, 'pt-BR'],
+  [/[ßäöü]/u, 'de-DE'],
+  [/[œùûîë]/u, 'fr-FR'],
+];
+
+/** Below this many characters a letter-frequency guess is not trusted. */
+const FRANC_MIN_LENGTH = 80;
+/** How far the runner-up's score must fall below the best one's (1) for a letter-frequency guess to be trusted. */
+const FRANC_MAX_RUNNER_UP = 0.9;
 
 /**
- * The language some words are in, told here with no model: by their script, and for a Latin-script language by its
- * words once there are enough of them; null when it cannot be told. What a translation finds is surer and stands over it.
+ * The Latin-script language some words are in by their little words and own letters, when one clearly leads: at least
+ * two signs and twice as many as any other has, or in a sentence of three words or more, the only sign there is.
+ */
+function latinByWords(words: string): AckLanguage | null {
+  const lower = words.toLowerCase();
+  const scores = new Map<AckLanguage, number>();
+  const add = (language: AckLanguage, by: number): void => {
+    scores.set(language, (scores.get(language) ?? 0) + by);
+  };
+  for (const [letters, language] of OWN_LETTERS)
+    if (letters.test(lower)) add(language, 2);
+  const tokens = lower.match(/\p{L}+/gu) ?? [];
+  for (const token of tokens)
+    for (const [language, set] of Object.entries(FUNCTION_WORDS) as [
+      AckLanguage,
+      ReadonlySet<string>,
+    ][])
+      if (set.has(token)) add(language, 1);
+  const [best, runnerUp] = [...scores.entries()].sort((a, b) => b[1] - a[1]);
+  if (!best) return null;
+  if (best[1] < 2) return !runnerUp && tokens.length >= 3 ? best[0] : null;
+  return !runnerUp || best[1] >= runnerUp[1] * 2 ? best[0] : null;
+}
+
+/**
+ * The language some words are in, told here with no model: by their script; for a Latin-script language by its little
+ * words and own letters, or else by letter frequency once the text is long and one language clearly leads. Null when it
+ * cannot be told, for a wrong language is worse than none. What a translation finds is surer and stands over it.
  */
 export function wordsLanguage(words: string): AckLanguage | null {
   const script = scriptLanguage(words);
   if (script) return script;
-  const found = franc(words, {
+  const byWords = latinByWords(words);
+  if (byWords) return byWords;
+  const [best, runnerUp] = francAll(words, {
     only: Object.keys(LATIN_LANGUAGES),
-    minLength: LATIN_MIN_LENGTH,
+    minLength: FRANC_MIN_LENGTH,
   });
-  return LATIN_LANGUAGES[found] ?? null;
+  if (!best || !(best[0] in LATIN_LANGUAGES)) return null;
+  if (runnerUp && runnerUp[1] > FRANC_MAX_RUNNER_UP) return null;
+  return LATIN_LANGUAGES[best[0]] ?? null;
 }

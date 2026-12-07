@@ -125,6 +125,7 @@ const viVN: ConnectionsResource = {
     issues: 'Issue',
     pullRequests: 'Pull request',
     code: 'Mã nguồn',
+    notifications: 'Thông báo',
   },
   capabilities: {
     title: 'Chức năng',

@@ -6,6 +6,9 @@ const frFR: StudioResource = {
     description:
       'Tickets NocoBase Studio que les enregistrements peuvent suivre : le titre, la description et l’état de chacun sont lus depuis Studio toutes les quelques minutes, car Studio n’envoie pas de webhooks.',
   },
+  capabilities: {
+    issues: 'Suivre les tickets et en ouvrir de nouveaux dans un projet.',
+  },
   setup: {
     key: 'Dans Studio, créez une clé d’API sous Settings › API keys. La clé d’une personne ouvre les tickets au nom de cette personne ; une clé d’organisation nécessite un responsable par défaut ci-dessous.',
     server:

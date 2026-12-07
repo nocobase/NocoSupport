@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 
-import type {
-  ConnectionPlatform,
-  ConnectionsService,
-  OpenConnection,
+import {
+  type ConnectionPlatform,
+  type ConnectionsService,
+  hasCapability,
+  type OpenConnection,
 } from '@nocobase/app-plugin-connections/server';
 import {
   IssueGoneError,
@@ -35,6 +36,11 @@ import type {
 } from '../tokens.js';
 
 export const STUDIO_NOT_CONNECTED = 'STUDIO_NOT_CONNECTED';
+/** What was asked of a connection whose capability for it is switched off. */
+export const STUDIO_CAPABILITY_OFF = 'STUDIO_CAPABILITY_OFF';
+
+/** What a person switches on a Studio connection: following issues and opening new ones. */
+export const STUDIO_CAPABILITIES = ['issues'] as const;
 
 /** How long Studio's people are kept for matching owners and for a settings page's list. */
 const MEMBERS_KEPT_MS = 5 * 60_000;
@@ -221,12 +227,23 @@ export class DefaultStudioService implements StudioService {
           .issue({ key: ref.key })
           .catch(gone);
       },
-      containers: (connection) => this.gatewayOf(connection).repositories(),
+      // Where a new issue may go: none while issues are switched off.
+      containers: async (connection) =>
+        hasCapability(connection, 'issues')
+          ? this.gatewayOf(connection).repositories()
+          : [],
       container: (connection, name) =>
         this.gatewayOf(connection).repository(name),
       assignees: (connection, container) =>
         this.gatewayOf(connection).assignees(container),
+      // Following an issue already linked goes on while issues are off; opening one does not.
       create: async (connection, container, input, context) => {
+        if (!hasCapability(connection, 'issues'))
+          throw new StudioApiError(
+            STUDIO_CAPABILITY_OFF,
+            0,
+            'Issues is switched off for this connection.',
+          );
         const client = this.gatewayOf(connection, context);
         // The person picked on the form, else the one the email names, else the default owner.
         const ownerUserId =
@@ -279,6 +296,7 @@ export class DefaultStudioService implements StudioService {
       id: STUDIO_PLATFORM,
       secretFields: ['token'],
       settingsSchema: studioSettingsSchema,
+      capabilities: STUDIO_CAPABILITIES.map((id) => ({ id })),
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.token)
           throw new Error('STUDIO_TOKEN_MISSING: Enter an API key.');

@@ -1,11 +1,13 @@
-import type {
-  ConnectionPlatform,
-  ConnectionsService,
-  OpenConnection,
+import {
+  hasCapability,
+  type ConnectionPlatform,
+  type ConnectionsService,
+  type OpenConnection,
 } from '@nocobase/app-plugin-connections/server';
-import type {
-  MessagingLogger,
-  MessagingService,
+import {
+  MESSAGING_CAPABILITY,
+  type MessagingLogger,
+  type MessagingService,
 } from '@nocobase/app-plugin-messaging/server';
 import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
@@ -148,6 +150,8 @@ export class DefaultFeishuService implements FeishuService {
   platform(): ConnectionPlatform {
     return {
       id: FEISHU_PLATFORM,
+      // Two-way chat is the one thing a connection does; switched off, nothing is received or sent.
+      capabilities: [{ id: MESSAGING_CAPABILITY }],
       secretFields: ['appSecret'],
       settingsSchema: feishuSettingsSchema,
       test: async (connection: OpenConnection) => {
@@ -167,6 +171,8 @@ export class DefaultFeishuService implements FeishuService {
         };
       },
       start: async (connection: OpenConnection) => {
+        // With chat switched off there is nothing to listen for: the long connection stays closed.
+        if (!hasCapability(connection, MESSAGING_CAPABILITY)) return;
         await this.channel(connection.id).connect();
       },
       stop: (connectionId: string) => {

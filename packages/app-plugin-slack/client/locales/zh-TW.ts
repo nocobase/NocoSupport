@@ -10,6 +10,9 @@ const zhTW: SlackResource = {
     description:
       'Socket Mode 的 Slack 應用：用戶在頻道裡 @機器人，在那則訊息的討論串裡溝通。',
   },
+  capabilities: {
+    messaging: '接收 @機器人的訊息，並在討論串裡回覆。',
+  },
   setup: {
     create: '用清單建立應用，貼上下面這段：',
     apps: 'Slack 應用後台',

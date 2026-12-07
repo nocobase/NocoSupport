@@ -12,6 +12,7 @@ import { adfToMarkdown, markdownToAdf } from '../../server/adf.js';
 import { JiraApiError, parseJiraRef } from '../../server/gateway.js';
 import {
   DefaultJiraService,
+  JIRA_CAPABILITY_OFF,
   jiraSettingsSchema,
 } from '../../server/services/jira.js';
 import { EMAIL, FakeJira, TOKEN } from '../helpers/fake-jira.js';
@@ -35,7 +36,7 @@ const connection = (
   checkedAt: null,
   failures: 0,
   pausedUntil: null,
-  capabilities: [],
+  capabilities: ['issues'],
   capabilityChecks: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -309,5 +310,44 @@ describe('Jira as an issue tracker', () => {
       { key: '10042' },
       { key: '10042', deleted: true, code: 'JIRA_NOT_FOUND' },
     ]);
+  });
+
+  it('does nothing issues are for while they are switched off', async () => {
+    const open = {
+      ...connection({ token: TOKEN, webhookSecret: 'shh' }),
+      capabilities: [],
+    };
+    const { jira: subject } = service();
+    expect(subject.platform().capabilities).toEqual([{ id: 'issues' }]);
+    // No project to open a work item in, and no new work item.
+    expect(await subject.tracker.containers(open)).toEqual([]);
+    const before = jira.created.length;
+    await expect(
+      subject.tracker.create(open, 'SUP', { title: 'New', body: '' }),
+    ).rejects.toMatchObject({ code: JIRA_CAPABILITY_OFF });
+    expect(jira.created).toHaveLength(before);
+    // A work item's delivery is answered and dropped.
+    const body = JSON.stringify({
+      webhookEvent: 'jira:issue_updated',
+      issue: { id: '10042', key: 'SUP-42' },
+    });
+    await expect(
+      subject.platform().webhook!.verify(
+        {
+          headers: {
+            'x-hub-signature': sign('shh', body),
+            'x-atlassian-webhook-identifier': 'w-2',
+          },
+          body,
+          url: '/',
+        },
+        open,
+      ),
+    ).resolves.toEqual({ skip: true });
+    // A work item already linked is still read.
+    jira.issue('SUP-77', { summary: 'Kept' });
+    await expect(
+      subject.tracker.read(open, { key: 'SUP-77' }),
+    ).resolves.toMatchObject({ title: 'Kept' });
   });
 });

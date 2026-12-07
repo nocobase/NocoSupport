@@ -165,6 +165,7 @@ Microsoft Teams as a platform. It depends on `@nocobase/app-plugin-connections` 
 - `test`: signs the bot in with Microsoft and returns `{ appId, tenantId, fileConsent }` as the connection's identity. Teams has no bot name to read.
 - A `webhook` handler, since Microsoft has no outbound connection for Teams: `verify` checks the Bot Framework JWT (issuer, audience the app id, the activity's `serviceUrl` claim) against the published keys and answers a hash of the conversation and activity id as `externalId`; `handle` hands the activity to the channel.
 - No `start` or `stop`.
+- Capability `messaging` (on for a new connection): two-way chat. Switched off, `verify` answers a signed activity without storing it (`skip`), `handle` drops one stored before, and messaging fails what is owed (`MESSAGING_OFF`).
 - Configuration `teams.loginUrl`, `teams.keysUrl`, `teams.graphUrl`: other addresses for Microsoft's sign-in, keys and Graph, for tests.
 
 ### Messaging
@@ -177,7 +178,7 @@ Microsoft Teams as a platform. It depends on `@nocobase/app-plugin-connections` 
 
 ### Client
 
-The connection settings form: App ID, tenant ID, client secret (write-only), the multi-tenant switch, and the Azure setup steps with the connection's webhook address.
+The connection settings form: App ID, tenant ID, client secret (write-only), the multi-tenant switch, and the Azure setup steps with the connection's webhook address. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the app id and the tenant, each cut to its first eight characters, such as `1b2c3d4e… · tenant 9f8e7d6c…`, since Teams has no bot name to read.
 
 ### Not in this plugin
 

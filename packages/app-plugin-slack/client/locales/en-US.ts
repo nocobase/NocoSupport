@@ -10,6 +10,10 @@ const enUS = {
     description:
       'A Slack app in Socket Mode: people mention the bot in a channel and talk in the thread of their message.',
   },
+  capabilities: {
+    messaging:
+      'Receive messages that mention the bot, and reply in their thread.',
+  },
   setup: {
     create: 'Create an app from a manifest, pasting this one:',
     apps: 'Slack apps',

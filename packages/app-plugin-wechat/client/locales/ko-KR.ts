@@ -5,6 +5,12 @@ const koKR: WechatResource = {
     title: 'WeCom',
     description:
       'WeCom 자체 개발 앱을 통한 WeChat 고객 서비스: 고객이 WeChat에서 귀사의 계정으로 메시지를 보냅니다.',
+    account: '기업',
+    accounts_one: '고객 서비스 계정 {{count}}개',
+    accounts_other: '고객 서비스 계정 {{count}}개',
+  },
+  capabilities: {
+    messaging: '고객이 WeChat에서 계정으로 보낸 메시지를 받고 답장합니다.',
   },
   setup: {
     api: 'WeCom 관리 콘솔에서 앱 관리 → WeChat 고객 서비스를 열고 API를 선택한 다음, 호출할 자체 개발 앱을 선택하고 연결할 계정을 바인딩합니다.',

@@ -141,23 +141,24 @@ Standard Repository writes require an operation key through the registered submi
 
 ## Index
 
-| Read                                                                     | When                                                                                                         |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| [.agents/rules/workspace.md](.agents/rules/workspace.md)                 | Adding internal packages or changing workspace development and validation                                    |
-| [.agents/rules/components.md](.agents/rules/components.md)               | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                  |
-| [.agents/rules/shell.md](.agents/rules/shell.md)                         | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                   |
-| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)   | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform |
-| [.agents/rules/demo-data.md](.agents/rules/demo-data.md)                 | Changing the demo dataset, or adding a business table its removal must cover                                 |
-| [.agents/rules/api-channel.md](.agents/rules/api-channel.md)             | Changing the customer-facing API, its keys, or adding a ticket source                                        |
-| [.agents/rules/external-tasks.md](.agents/rules/external-tasks.md)       | Changing tasks that follow a GitHub, Linear, Jira or NocoBase Studio issue, or adding another platform       |
-| [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)               | Changing what agents do on tickets, their runs, or the Agent settings                                        |
-| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)           | Adding a page over tickets, tasks or channel intake, or writing those tables outside a Repository            |
-| [.agents/rules/accounts.md](.agents/rules/accounts.md)                   | Deleting accounts, or adding a table that holds a user id                                                    |
-| [.agents/rules/knowledge-sources.md](.agents/rules/knowledge-sources.md) | Changing how external documents are read into the help space, or their citations                             |
-| [.agents/rules/lifecycles.md](.agents/rules/lifecycles.md)               | Changing a lifecycle definition, its parameters, or anything that reads or saves them                        |
-| [.agents/rules/ticket-handling.md](.agents/rules/ticket-handling.md)     | Changing who may work on a ticket, its owner or participants, or writing its timeline outside `appendEntry`  |
-| [.agents/rules/attachments.md](.agents/rules/attachments.md)             | Changing what may be uploaded, or adding an administration page for files                                    |
-| [.agents/rules/workflows.md](.agents/rules/workflows.md)                 | Changing Workflow management's page, or adding a workflow to it                                              |
+| Read                                                                             | When                                                                                                         |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [.agents/rules/workspace.md](.agents/rules/workspace.md)                         | Adding internal packages or changing workspace development and validation                                    |
+| [.agents/rules/components.md](.agents/rules/components.md)                       | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                  |
+| [.agents/rules/shell.md](.agents/rules/shell.md)                                 | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                   |
+| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)           | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform |
+| [.agents/rules/demo-data.md](.agents/rules/demo-data.md)                         | Changing the demo dataset, or adding a business table its removal must cover                                 |
+| [.agents/rules/api-channel.md](.agents/rules/api-channel.md)                     | Changing the customer-facing API, its keys, or adding a ticket source                                        |
+| [.agents/rules/external-tasks.md](.agents/rules/external-tasks.md)               | Changing tasks that follow a GitHub, Linear, Jira or NocoBase Studio issue, or adding another platform       |
+| [.agents/rules/agent-runs.md](.agents/rules/agent-runs.md)                       | Changing what agents do on tickets, their runs, or the Agent settings                                        |
+| [.agents/rules/live-updates.md](.agents/rules/live-updates.md)                   | Adding a page over tickets, tasks or channel intake, or writing those tables outside a Repository            |
+| [.agents/rules/accounts.md](.agents/rules/accounts.md)                           | Deleting accounts, or adding a table that holds a user id                                                    |
+| [.agents/rules/knowledge-sources.md](.agents/rules/knowledge-sources.md)         | Changing how external documents are read into the help space, or their citations                             |
+| [.agents/rules/lifecycles.md](.agents/rules/lifecycles.md)                       | Changing a lifecycle definition, its parameters, or anything that reads or saves them                        |
+| [.agents/rules/ticket-handling.md](.agents/rules/ticket-handling.md)             | Changing who may work on a ticket, its owner or participants, or writing its timeline outside `appendEntry`  |
+| [.agents/rules/attachments.md](.agents/rules/attachments.md)                     | Changing what may be uploaded, or adding an administration page for files                                    |
+| [.agents/rules/workflows.md](.agents/rules/workflows.md)                         | Changing Workflow management's page, or adding a workflow to it                                              |
+| [.agents/rules/channel-notifications.md](.agents/rules/channel-notifications.md) | Changing what the support business posts to team chat channels, or adding an event or a platform to it       |
 
 ## Visible and manageable role assignments
 

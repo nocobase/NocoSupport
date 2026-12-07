@@ -5,6 +5,9 @@ const frFR: GithubResource = {
     title: 'GitHub',
     description:
       'Un compte GitHub connecté par un jeton, et les dépôts auxquels il a accès.',
+    repositories_one: '{{count}} dépôt',
+    repositories_many: '{{count}} de dépôts',
+    repositories_other: '{{count}} dépôts',
   },
   capabilities: {
     issues:

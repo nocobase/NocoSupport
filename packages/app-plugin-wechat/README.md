@@ -4,7 +4,7 @@ WeChat customer service over WeCom's API as a messaging platform: encrypted call
 
 ## What it provides
 
-- Server (`./server`): the `wechat` connection platform with its webhook, `WechatChannel`, `wechatToken` (`channel(connectionId)`, `client(connectionId)`, `inspect(...)`, `verifyAddress(...)`, `syncAll()`, `use(business)`), `WechatGateway`, the callback crypto and text helpers. No HTTP routes.
+- Server (`./server`): the `wechat` connection platform (capability `messaging`: switching it off stops receiving and sending) with its webhook, `WechatChannel`, `wechatToken` (`channel(connectionId)`, `client(connectionId)`, `inspect(...)`, `verifyAddress(...)`, `syncAll()`, `use(business)`), `WechatGateway`, the callback crypto and text helpers. No HTTP routes.
 - Database: `wechatCursors`, the cursor of each account's messages per connection.
 - Configuration (`./server/config`): `defineWechatConfig()`, registered by the App as its `wechat` section: `apiBase` (tests) and `schedule` (the ten-minute fetch, on by default).
 - Client (`./client`): the WeCom form on System settings › Integrations › Connections, with the setup steps.

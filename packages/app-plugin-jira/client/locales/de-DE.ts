@@ -6,6 +6,9 @@ const deDE: JiraResource = {
     description:
       'Jira-Cloud-Arbeitselemente, denen Datensätze folgen können: Zusammenfassung, Beschreibung und Status werden jeweils aus Jira gelesen.',
   },
+  capabilities: {
+    issues: 'Arbeitselemente verfolgen und neue in einem Projekt anlegen.',
+  },
   setup: {
     token:
       'Melden Sie sich bei Atlassian mit dem Konto an, für das die Verbindung handelt, und erstellen Sie ein API-Token:',

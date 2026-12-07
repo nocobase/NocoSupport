@@ -5,7 +5,11 @@ import {
 } from '@nocobase/service-provider';
 
 import type { DiscordChannel } from './channel.js';
-import type { DiscordBotIdentity, DiscordGateway } from './gateway.js';
+import type {
+  DiscordBotIdentity,
+  DiscordGateway,
+  DiscordPostableServer,
+} from './gateway.js';
 
 /** What a gateway is made for: a saved connection's, or a token being checked before it is saved. */
 export interface DiscordGatewayInput {
@@ -73,6 +77,15 @@ export interface DiscordBusiness {
 export interface DiscordService {
   /** The REST client of a saved Discord connection, for reading channels and messages without the Gateway. */
   client(connectionId: string): Promise<DiscordGateway>;
+  /**
+   * The text and announcement channels a bot connection can post a notification in, grouped by server: where the bot
+   * may see the channel, send messages and embed links. Throws `DiscordError` `CONNECTION_NOT_FOUND` (no Discord bot
+   * connection), `NOTIFICATIONS_OFF` or `BOT_TOKEN_MISSING`, and `DiscordApiError` when Discord refuses or cannot be
+   * reached.
+   */
+  postableChannels(
+    connectionId: string,
+  ): Promise<readonly DiscordPostableServer[]>;
   /** The messaging channel of a connection, added to the messaging service the first time it is asked for. */
   channel(connectionId: string): DiscordChannel;
   /** The channels made so far, one per connection. */

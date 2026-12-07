@@ -6,6 +6,9 @@ const idID: StudioResource = {
     description:
       'Issue NocoBase Studio yang dapat diikuti oleh catatan: judul, deskripsi, dan status setiap issue dibaca dari Studio setiap beberapa menit, karena Studio tidak mengirim webhook.',
   },
+  capabilities: {
+    issues: 'Mengikuti issue dan membuat issue baru di proyek.',
+  },
   setup: {
     key: 'Di Studio, buat kunci API di Settings › API keys. Kunci milik seseorang membuka issue atas nama orang tersebut; kunci organisasi memerlukan pemilik default di bawah.',
     server:

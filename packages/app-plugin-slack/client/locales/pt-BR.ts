@@ -10,6 +10,10 @@ const ptBR: SlackResource = {
     description:
       'Um app do Slack em Socket Mode: os usuários mencionam o bot em um canal e conversam na thread da mensagem.',
   },
+  capabilities: {
+    messaging:
+      'Receber as mensagens que mencionam o bot e responder na thread delas.',
+  },
   setup: {
     create: 'Crie um app a partir de um manifesto, colando este:',
     apps: 'apps do Slack',

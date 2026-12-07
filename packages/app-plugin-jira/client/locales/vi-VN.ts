@@ -6,6 +6,9 @@ const viVN: JiraResource = {
     description:
       'Các work item trên Jira Cloud mà bản ghi có thể theo dõi: tóm tắt, mô tả và trạng thái của từng mục được đọc từ Jira.',
   },
+  capabilities: {
+    issues: 'Theo dõi work item và tạo work item mới trong một dự án.',
+  },
   setup: {
     token:
       'Đăng nhập Atlassian bằng tài khoản mà kết nối đại diện và tạo một API token:',

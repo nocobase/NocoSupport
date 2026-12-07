@@ -14,6 +14,7 @@ import { noticeSafely } from './inbox.js';
 import { readSetting, serviceExpiringDays } from './settings.js';
 import { replyChannelOff } from './reply-channel.js';
 import { autoAssign } from './assignment.js';
+import { announceTicketCreated } from './channel-notifications.js';
 import {
   attachFiles,
   companyLogos,
@@ -841,6 +842,11 @@ export interface CreateTicketOptions {
   /** Whether the agents take it up; true by default. The demo dataset's story has happened already. */
   readonly agents?: boolean;
   /**
+   * Whether it is posted to the team chat channels the channel notification rules name; true by default. The demo
+   * dataset's tickets are not news to anyone (server/support/channel-notifications.ts).
+   */
+  readonly channelNotifications?: boolean;
+  /**
    * Who the timeline says created it, when that is not whoever the lifecycle acts as: a channel's service account
    * creates a ticket from a customer's mail or message, yet the customer asked for it (`id` their account, if any), or
    * the person who made it a ticket by hand. By default the actor, as a customer from the portal and a person otherwise.
@@ -951,6 +957,9 @@ export async function createTicket(
     });
   if (options.agents !== false)
     await queueTicketAgentRuns(connection, id, now, input.source ?? 'manual');
+  // Posted to the team's chat channels once the ticket is committed; a failure there never reaches the ticket.
+  if (options.channelNotifications !== false)
+    announceTicketCreated(connection, id);
   return { id, number };
 }
 

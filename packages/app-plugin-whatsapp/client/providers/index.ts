@@ -6,6 +6,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { WhatsappConnectionForm } from '../components/connection-form.js';
 import { WhatsappMark } from '../components/mark.js';
 import { WHATSAPP_NS, WHATSAPP_PLATFORM } from '../constants.js';
+import { describeWhatsappIdentity } from '../identity.js';
 
 /** Adds the WhatsApp connection form to the Connections page. */
 export class WhatsappFormProvider extends ServiceProvider<ClientApplication> {
@@ -22,6 +23,13 @@ export class WhatsappFormProvider extends ServiceProvider<ClientApplication> {
       icon: WhatsappMark,
       // What an application does with this connection: two-way chat, through messaging.
       purposes: ['messaging'],
+      // What the one capability the server side declares lets the application do, under its switch.
+      capabilityDescriptions: {
+        messaging: { key: 'capabilities.messaging', ns: WHATSAPP_NS },
+      },
+      account: { key: 'connection.account', ns: WHATSAPP_NS },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeWhatsappIdentity,
       defaultSettings: { phoneNumberId: '', wabaId: null },
     });
     return Promise.resolve();

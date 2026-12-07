@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-jira
 
-Jira Cloud as an issue tracker: the `jira` connection platform (site, account email, API token, webhook secret, test, signed webhook) and the `jira` issue tracker of `@nocobase/app-plugin-issue-tracking` (work items by link or `SUP-12`, projects, assignable people, new issues with their files in Attachments).
+Jira Cloud as an issue tracker: the `jira` connection platform (site, account email, API token, webhook secret, test, signed webhook, and an `issues` capability: while it is off, no new issue is opened and no delivery is kept) and the `jira` issue tracker of `@nocobase/app-plugin-issue-tracking` (work items by link or `SUP-12`, projects, assignable people, new issues with their files in Attachments).
 
 ## What it provides
 

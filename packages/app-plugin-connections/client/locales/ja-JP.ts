@@ -125,6 +125,7 @@ const jaJP: ConnectionsResource = {
     issues: 'Issue',
     pullRequests: 'PR',
     code: 'コード',
+    notifications: '通知',
   },
   capabilities: {
     title: '機能',

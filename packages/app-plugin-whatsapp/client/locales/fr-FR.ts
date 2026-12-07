@@ -5,6 +5,11 @@ const frFR: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Un numéro WhatsApp Business sur la Cloud API de Meta : les utilisateurs lui écrivent et reçoivent les réponses sur le même numéro.',
+    account: 'Numéro',
+  },
+  capabilities: {
+    messaging:
+      'Recevoir les messages envoyés au numéro et répondre depuis celui-ci.',
   },
   setup: {
     create:

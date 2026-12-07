@@ -5,6 +5,11 @@ const idID: WhatsappResource = {
     title: 'WhatsApp',
     description:
       'Nomor WhatsApp Business di Cloud API Meta: pengguna mengirim pesan ke nomor ini dan menerima jawaban di nomor yang sama.',
+    account: 'Nomor',
+  },
+  capabilities: {
+    messaging:
+      'Menerima pesan yang dikirim ke nomor ini, dan membalas darinya.',
   },
   setup: {
     create:

@@ -118,6 +118,7 @@ const zhCN: ConnectionsResource = {
     issues: 'Issue',
     pullRequests: 'PR',
     code: '代码',
+    notifications: '通知',
   },
   capabilities: {
     title: '功能',

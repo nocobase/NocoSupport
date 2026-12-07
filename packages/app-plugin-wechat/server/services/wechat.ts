@@ -1,11 +1,13 @@
-import type {
-  ConnectionPlatform,
-  ConnectionsService,
-  OpenConnection,
+import {
+  hasCapability,
+  type ConnectionPlatform,
+  type ConnectionsService,
+  type OpenConnection,
 } from '@nocobase/app-plugin-connections/server';
-import type {
-  MessagingLogger,
-  MessagingService,
+import {
+  MESSAGING_CAPABILITY,
+  type MessagingLogger,
+  type MessagingService,
 } from '@nocobase/app-plugin-messaging/server';
 import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
@@ -150,7 +152,11 @@ export class DefaultWechatService implements WechatService {
     for (const connection of await this.deps
       .connections()
       .list(WECHAT_PLATFORM)) {
-      if (!connection.enabled) continue;
+      if (
+        !connection.enabled ||
+        !hasCapability(connection, MESSAGING_CAPABILITY)
+      )
+        continue;
       try {
         await this.channel(connection.id).syncAll();
       } catch (error) {
@@ -166,6 +172,8 @@ export class DefaultWechatService implements WechatService {
   platform(): ConnectionPlatform {
     return {
       id: WECHAT_PLATFORM,
+      // Two-way chat is the one thing a connection does; switched off, nothing is received or sent.
+      capabilities: [{ id: MESSAGING_CAPABILITY }],
       secretFields: ['appSecret', 'callbackToken', 'encodingAesKey'],
       settingsSchema: wechatSettingsSchema,
       test: async (connection: OpenConnection) => {
@@ -200,6 +208,9 @@ export class DefaultWechatService implements WechatService {
             return Promise.reject(
               new Error('The callback’s signature or encryption is wrong.'),
             );
+          // With chat switched off a callback is answered and not stored, so nothing is fetched.
+          if (!hasCapability(connection, MESSAGING_CAPABILITY))
+            return Promise.resolve({ skip: true, respond: { body: '' } });
           const token = xmlField(event, 'Token');
           const openKfId = xmlField(event, 'OpenKfId');
           return Promise.resolve({
@@ -209,6 +220,8 @@ export class DefaultWechatService implements WechatService {
           });
         },
         handle: async (stored, connection) => {
+          // One stored before chat was switched off fetches nothing.
+          if (!hasCapability(connection, MESSAGING_CAPABILITY)) return;
           // Verified when it arrived; only decrypted again here.
           const event = decryptOnly(stored.body, connection);
           if (event) await this.channel(connection.id).callback(event);

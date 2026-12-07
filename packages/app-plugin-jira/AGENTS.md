@@ -162,8 +162,9 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 ### Connection
 
 - Registers the `jira` connection platform: settings `{ site, email }` (`site` kept as its origin, such as `https://acme.atlassian.net`; `email` the account the API token belongs to); secret fields `token` (the account's API token, sent with the email as Basic authentication) and `webhookSecret` (generated on the form, or made by whoever creates the connection, and pasted into Jira's webhook).
+- Capability `issues` (following work items and opening new ones), on for a new connection; no `checkCapabilities`.
 - `test`: asks Jira who the credentials are (`GET /rest/api/3/myself`) and keeps `{ login }` (the account's email, else its display name) as the connection's identity.
-- `webhook.verify` checks `X-Hub-Signature` (`sha256=` and the HMAC of the body) against `webhookSecret` and answers `X-Atlassian-Webhook-Identifier` as the `externalId`. Events other than `jira:issue_*` are answered and not stored. `webhook.handle` passes the issue's id to `issueTrackingToken.received` to be read again, or that it was deleted (`JIRA_NOT_FOUND`).
+- `webhook.verify` checks `X-Hub-Signature` (`sha256=` and the HMAC of the body) against `webhookSecret` and answers `X-Atlassian-Webhook-Identifier` as the `externalId`. Events other than `jira:issue_*` are answered and not stored, and so are those while `issues` is off. `webhook.handle` passes the issue's id to `issueTrackingToken.received` to be read again, or that it was deleted (`JIRA_NOT_FOUND`).
 - No configuration section: the site is each connection's own.
 
 ### Issue tracker
@@ -173,6 +174,7 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 - A container is a project (`SUP`); `containers` lists the projects the account can see, at most a hundred; `assignees` lists the project's assignable people, leaving out apps and deactivated accounts.
 - `create` opens a Task (else the project's first issue type that is neither a sub-task nor an epic), its description written as ADF. Jira takes files only on an issue that exists (`supportsFiles: true`): the issue is opened with its file links reduced to their names, each file goes to its Attachments, and the description is written again with links there, an image as its link. A file that does not go up, or a description that cannot be written again, is logged and the issue kept.
 - 404 is `IssueGoneError` (`JIRA_NOT_FOUND`): Jira answers an issue the account cannot see as it answers one that does not exist. Every other refusal is `JiraApiError`, by code: `JIRA_UNAUTHORIZED`, `JIRA_FORBIDDEN` (403 or 429), `JIRA_UNREACHABLE`, `JIRA_REFUSED`.
+- While `issues` is off, `containers` is empty and `create` throws `JIRA_CAPABILITY_OFF`. Links already followed are still read.
 
 ### Business hooks
 
@@ -183,7 +185,7 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 
 ### Client
 
-The connection form on System settings › Integrations › Connections: the site and email, the API token and the webhook secret (write-only; the secret offers Generate), with the setup steps and the connection's webhook address.
+The connection form on System settings › Integrations › Connections: the site and email, the API token and the webhook secret (write-only; the secret offers Generate), with the setup steps and the connection's webhook address. It registers a line under the capability's switch (`capabilityDescriptions`). Its card's Account line (`describeIdentity`) is the account the last test found and the site's host, such as `agent@acme.com · acme.atlassian.net`.
 
 ### Not in this plugin
 

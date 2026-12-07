@@ -126,6 +126,7 @@ const idID: ConnectionsResource = {
     issues: 'Issue',
     pullRequests: 'Pull request',
     code: 'Kode',
+    notifications: 'Notifikasi',
   },
   capabilities: {
     title: 'Fungsi',

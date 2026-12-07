@@ -32,7 +32,7 @@ function formatTime(value: string | null, locale: string): string {
 }
 
 /**
- * The Chats tab on a connection's page: the group chats and channels its bot has heard from,
+ * The Chats card on a connection's page: the group chats and channels its bot has heard from,
  * and what waits or failed there, with a way to try a chat again for whoever may manage the connection.
  */
 export function MessagingChatsTab({
@@ -169,10 +169,11 @@ export function MessagingChatsTab({
       </ul>
     );
 
+  // The connection's page puts this in a card under its title.
   return (
-    <section className='flex flex-col gap-4 rounded-lg border bg-card p-4 text-card-foreground'>
+    <>
       <p className='text-xs text-muted-foreground'>{t('chats.description')}</p>
       {body}
-    </section>
+    </>
   );
 }

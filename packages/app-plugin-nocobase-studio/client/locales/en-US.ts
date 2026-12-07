@@ -6,6 +6,9 @@ const enUS = {
     description:
       'NocoBase Studio issues that records can follow: each one’s title, description and state are read from Studio every few minutes, since Studio sends no webhooks.',
   },
+  capabilities: {
+    issues: 'Follow issues and open new ones in a project.',
+  },
   setup: {
     key: 'In Studio, make an API key under Settings › API keys. A person’s key opens issues as that person; an organization key needs a default owner below.',
     server:

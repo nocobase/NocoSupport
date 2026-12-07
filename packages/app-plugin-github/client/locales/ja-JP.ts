@@ -5,6 +5,8 @@ const jaJP: GithubResource = {
     title: 'GitHub',
     description:
       'トークンで GitHub アカウントに接続し、そのアカウントがアクセスできるリポジトリを使います。',
+    repositories_one: '{{count}} 個のリポジトリ',
+    repositories_other: '{{count}} 個のリポジトリ',
   },
   capabilities: {
     issues:

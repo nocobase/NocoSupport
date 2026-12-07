@@ -10,6 +10,9 @@ const idID: SlackResource = {
     description:
       'Aplikasi Slack dalam Socket Mode: pengguna menyebut bot di kanal dan berbincang di utas pesannya.',
   },
+  capabilities: {
+    messaging: 'Menerima pesan yang menyebut bot, dan membalas di utasnya.',
+  },
   setup: {
     create: 'Buat aplikasi dari manifest, tempelkan yang ini:',
     apps: 'Aplikasi Slack',

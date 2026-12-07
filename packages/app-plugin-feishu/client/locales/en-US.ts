@@ -6,6 +6,12 @@ const enUS = {
     account: 'Bot',
     description:
       'A Feishu or Lark app’s bot: people mention it in a group, or open a topic in a topic group, and talk in the thread.',
+    groups_one: '{{count}} group',
+    groups_other: '{{count}} groups',
+  },
+  capabilities: {
+    messaging:
+      'Receive group messages that mention the bot, and reply in their thread.',
   },
   setup: {
     create:

@@ -33,6 +33,11 @@ export const INBOUND = 'messagingInbound';
 export const OUTBOUND = 'messagingOutbound';
 export const SENDERS = 'messagingSenders';
 
+/** The capability a chat platform's connection declares for two-way chat, and the switch that turns it off. */
+export const MESSAGING_CAPABILITY = 'messaging';
+/** What an owed message fails with when its connection's `messaging` capability is switched off. */
+export const MESSAGING_OFF = 'MESSAGING_OFF';
+
 export const str = (value: unknown): string =>
   typeof value === 'string'
     ? value
@@ -54,6 +59,11 @@ const parseJson = <T>(value: unknown): T | null => {
 export interface MessagingRegistry {
   handlers(): readonly MessagingHandler[];
   handlerFor(subjectType: unknown): MessagingHandler | undefined;
+  /**
+   * Whether the connection's `messaging` capability is switched off; never for a platform that declares none. Left out,
+   * a channel is never switched off.
+   */
+  messagingOff?(connectionId: string): Promise<boolean>;
 }
 
 export abstract class MessagingChannel {
@@ -158,6 +168,14 @@ export abstract class MessagingChannel {
     return Promise.resolve();
   }
 
+  /**
+   * Whether the connection has its `messaging` capability switched off: then nothing it receives is stored or handed to
+   * the business, and what is owed on it fails at once (`MESSAGING_OFF`).
+   */
+  async messagingOff(): Promise<boolean> {
+    return (await this.registry?.messagingOff?.(this.connectionId)) ?? false;
+  }
+
   private handlers(): readonly MessagingHandler[] {
     return this.registry?.handlers() ?? [];
   }
@@ -188,6 +206,8 @@ export abstract class MessagingChannel {
 
   /** Stores a message that may concern the business, once however often it is delivered, and starts handling it. */
   async store(inbound: MessagingInbound): Promise<void> {
+    // Switched off on the connection: dropped, as if it had never arrived.
+    if (await this.messagingOff()) return;
     const known = () =>
       this.scoped(INBOUND)
         .where('messageId', '=', inbound.messageId)
@@ -247,6 +267,14 @@ export abstract class MessagingChannel {
     const app = await this.app();
     // A channel turned off or disconnected neither takes in nor sends: what waits goes once it is on again.
     if (!app?.enabled) return;
+    if (await this.messagingOff()) {
+      // Switched off on the connection: nothing is handed to the business, and what is owed fails now rather than
+      // waiting for a switch that may never come back on. What was stored before waits until it is on again.
+      await this.drainTable(OUTBOUND, (row, now) =>
+        this.refuseClaimed(row, now),
+      );
+      return;
+    }
     // Without a handler nothing could be made of a message: it stays pending until one is registered.
     if (this.handlers().length)
       await this.drainTable(INBOUND, (row, now) =>
@@ -648,6 +676,22 @@ export abstract class MessagingChannel {
     }
   }
 
+  private async refuseClaimed(row: MessagingRow, now: Date): Promise<void> {
+    if (!(await this.claim(OUTBOUND, row, now))) return;
+    await this.root()
+      .query.updateTable(OUTBOUND)
+      .set({
+        state: 'failed',
+        attempts: Number(row.attempts) + 1,
+        lastError: MESSAGING_OFF,
+        claimedUntil: null,
+        nextAttemptAt: null,
+      })
+      .where('id', '=', str(row.id))
+      .execute();
+    await this.undelivered(row);
+  }
+
   private async undelivered(row: MessagingRow): Promise<void> {
     const handler = row.subjectType
       ? this.registry?.handlerFor(row.subjectType)
@@ -697,7 +741,7 @@ export abstract class MessagingChannel {
   /** Registers a chat the bot was just added to, where the platform says so, and tells the handlers (`chatAdded`). */
   async addChat(chatId: string): Promise<void> {
     const app = await this.app();
-    if (!app?.enabled) return;
+    if (!app?.enabled || (await this.messagingOff())) return;
     const chat = await this.chatOf(app, chatId, {});
     for (const handler of this.handlers())
       await handler.chatAdded?.({ channel: this, chat });

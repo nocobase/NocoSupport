@@ -6,6 +6,9 @@ const idID: LinearResource = {
     description:
       'Issue Linear yang dapat diikuti oleh catatan: judul, deskripsi, dan status masing-masing dibaca dari Linear.',
   },
+  capabilities: {
+    issues: 'Mengikuti issue dan membuat issue baru di tim.',
+  },
   setup: {
     token:
       'Buat API key pribadi di Linear pada Settings › Account › Security & access:',

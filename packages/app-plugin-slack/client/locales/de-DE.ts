@@ -10,6 +10,10 @@ const deDE: SlackResource = {
     description:
       'Eine Slack-App im Socket Mode: Nutzer erwähnen den Bot in einem Kanal und schreiben im Thread ihrer Nachricht weiter.',
   },
+  capabilities: {
+    messaging:
+      'Nachrichten empfangen, die den Bot erwähnen, und in ihrem Thread antworten.',
+  },
   setup: {
     create:
       'Erstellen Sie eine App aus einem Manifest und fügen Sie dieses ein:',

@@ -5,6 +5,14 @@ const frFR: WechatResource = {
     title: 'WeCom',
     description:
       'Service client WeChat via une application interne WeCom : les clients écrivent à vos comptes dans WeChat.',
+    account: 'Organisation',
+    accounts_one: '{{count}} compte de service client',
+    accounts_many: '{{count}} de comptes de service client',
+    accounts_other: '{{count}} comptes de service client',
+  },
+  capabilities: {
+    messaging:
+      'Recevoir ce que les clients écrivent à vos comptes dans WeChat et répondre.',
   },
   setup: {
     api: 'Dans la console d’administration de WeCom, ouvrez Gestion des applications → Service client WeChat, choisissez API, sélectionnez une application interne pour l’appeler et associez-lui les comptes à connecter.',

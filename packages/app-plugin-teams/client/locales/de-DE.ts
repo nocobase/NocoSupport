@@ -5,6 +5,12 @@ const deDE: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Ein Azure Bot in Microsoft Teams: Nutzer erwähnen ihn in einem Kanal und schreiben im Thread der Nachricht weiter.',
+    account: 'Bot',
+    tenant: 'Mandant {{id}}',
+  },
+  capabilities: {
+    messaging:
+      'Kanalnachrichten empfangen, die den Bot erwähnen, und in ihrem Thread antworten.',
   },
   setup: {
     create:

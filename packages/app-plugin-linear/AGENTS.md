@@ -162,8 +162,9 @@ Linear as an issue tracker. It depends on `@nocobase/app-plugin-connections` and
 ### Connection
 
 - Registers the `linear` connection platform: secret fields `token` (a personal API key, sent without `Bearer`) and `webhookSecret` (the signing secret Linear makes when a webhook is added there, pasted by the person); no settings.
-- `test`: asks Linear who the key is (`viewer`) and keeps `{ login }` (the email, else the name) as the connection's identity.
-- `webhook.verify` checks `Linear-Signature` (the HMAC-SHA256 of the body in hex) against `webhookSecret`, refuses a delivery whose `webhookTimestamp` is more than five minutes from now, and answers `Linear-Delivery` as the `externalId`. Deliveries other than `Issue` are answered and not stored. `webhook.handle` passes the issue's id to `issueTrackingToken.received` for the layer to read it again from Linear (a delivery's data only partly says what a link needs), or that it was removed (`LINEAR_NOT_FOUND`).
+- Capability `issues` (following issues and opening new ones), on for a new connection; no `checkCapabilities`.
+- `test`: asks Linear who the key is (`viewer`) and keeps `{ login, workspace }` (the email, else the name, and the name of the key's organization, left out when Linear gives none) as the connection's identity.
+- `webhook.verify` checks `Linear-Signature` (the HMAC-SHA256 of the body in hex) against `webhookSecret`, refuses a delivery whose `webhookTimestamp` is more than five minutes from now, and answers `Linear-Delivery` as the `externalId`. Deliveries other than `Issue` are answered and not stored, and so is an `Issue` one while `issues` is off. `webhook.handle` passes the issue's id to `issueTrackingToken.received` for the layer to read it again from Linear (a delivery's data only partly says what a link needs), or that it was removed (`LINEAR_NOT_FOUND`).
 - Configuration `linear.apiUrl` and `linear.webUrl`: another API and web address, for tests.
 
 ### Issue tracker
@@ -172,6 +173,7 @@ Linear as an issue tracker. It depends on `@nocobase/app-plugin-connections` and
 - A container is a team by its key (`ENG`); `containers` lists the key's teams by name, and every team takes issues. `assignees` lists the team's active members by id, with their email.
 - `create` sends the title, the body and one assignee; it takes files (`supportsFiles: true`): each file the body links as `attachment://<id>` goes to Linear's storage first and the link points there, an image still shown. Those addresses open only for members of the workspace.
 - A missing issue or team is `IssueGoneError` (`LINEAR_NOT_FOUND`). Every other refusal is `LinearApiError`, by code: `LINEAR_UNAUTHORIZED`, `LINEAR_FORBIDDEN` (also for Linear's rate limit), `LINEAR_UNREACHABLE`, `LINEAR_REFUSED`.
+- While `issues` is off, `containers` is empty and `create` throws `LINEAR_CAPABILITY_OFF`. Links already followed are still read.
 
 ### Business hooks
 
@@ -182,7 +184,7 @@ Linear as an issue tracker. It depends on `@nocobase/app-plugin-connections` and
 
 ### Client
 
-The connection form on System settings › Integrations › Connections: the API key and the webhook signing secret (write-only), with the setup steps and the connection's webhook address.
+The connection form on System settings › Integrations › Connections: the API key and the webhook signing secret (write-only), with the setup steps and the connection's webhook address. It registers a line under the capability's switch (`capabilityDescriptions`). Its card's Account line (`describeIdentity`) is whom the key belongs to and the workspace, such as `agent@acme.com · Acme`.
 
 ### Not in this plugin
 

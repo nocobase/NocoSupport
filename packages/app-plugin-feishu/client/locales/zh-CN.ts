@@ -6,6 +6,11 @@ const zhCN: FeishuResource = {
     account: '机器人',
     description:
       '飞书或 Lark 应用的机器人：用户在群里 @机器人，或在话题群里发起话题，在消息的话题里沟通。',
+    groups_one: '{{count}} 个群',
+    groups_other: '{{count}} 个群',
+  },
+  capabilities: {
+    messaging: '接收群里 @机器人的消息，并在话题里回复。',
   },
   setup: {
     create: '在开发者后台创建企业自建应用，并添加机器人能力：',

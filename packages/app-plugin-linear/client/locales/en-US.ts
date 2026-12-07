@@ -6,6 +6,9 @@ const enUS = {
     description:
       'Linear issues that records can follow: each one’s title, description and state are read from Linear.',
   },
+  capabilities: {
+    issues: 'Follow issues and open new ones in a team.',
+  },
   setup: {
     token:
       'Create a personal API key in Linear under Settings › Account › Security & access:',

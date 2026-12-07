@@ -6,6 +6,9 @@ const zhCN: LinearResource = {
     description:
       '记录可以跟随的 Linear Issue：标题、描述和状态都从 Linear 读取。',
   },
+  capabilities: {
+    issues: '跟踪 Issue 的变化，并在团队里新建 Issue。',
+  },
   setup: {
     token:
       '在 Linear 的 Settings › Account › Security & access 中创建个人 API 密钥：',

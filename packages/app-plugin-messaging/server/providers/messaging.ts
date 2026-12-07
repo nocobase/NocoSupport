@@ -7,6 +7,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import { connectionMessagingSwitch } from '../services/capability.js';
 import { DefaultMessagingService } from '../services/messaging.js';
 import { messagingToken } from '../tokens.js';
 
@@ -29,10 +30,11 @@ export class MessagingProvider extends ServiceProvider<MessagingProviderApplicat
   public override register(): void {
     this.app.container.singleton(
       messagingToken,
-      () =>
+      (resolver) =>
         new DefaultMessagingService(
-          this.app.container.resolve(databaseManagerToken),
-          this.app.container.resolve(loggingToken).getLogger('messaging'),
+          resolver.resolve(databaseManagerToken),
+          resolver.resolve(loggingToken).getLogger('messaging'),
+          connectionMessagingSwitch(resolver),
         ),
     );
   }

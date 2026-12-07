@@ -6,6 +6,9 @@ const jaJP: JiraResource = {
     description:
       'レコードが追跡できる Jira Cloud の作業項目。要約、説明、ステータスは Jira から読み取ります。',
   },
+  capabilities: {
+    issues: '作業項目の変化を追い、プロジェクトに新しい作業項目を作成します。',
+  },
   setup: {
     token:
       '接続が代理するアカウントで Atlassian にサインインし、API トークンを作成します：',

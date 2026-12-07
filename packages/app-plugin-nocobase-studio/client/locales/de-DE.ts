@@ -6,6 +6,9 @@ const deDE: StudioResource = {
     description:
       'NocoBase Studio-Issues, denen Datensätze folgen können: Titel, Beschreibung und Status jedes Issues werden alle paar Minuten aus Studio gelesen, da Studio keine Webhooks sendet.',
   },
+  capabilities: {
+    issues: 'Issues verfolgen und neue in einem Projekt anlegen.',
+  },
   setup: {
     key: 'Erstellen Sie in Studio unter Settings › API keys einen API-Schlüssel. Der Schlüssel einer Person eröffnet Issues als diese Person; ein Organisationsschlüssel benötigt unten einen Standardverantwortlichen.',
     server:

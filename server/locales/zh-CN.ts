@@ -85,6 +85,34 @@ const zhCN: AppServerResource = {
     },
     someone: '有人',
   },
+  // What the channel notification rules post (server/support/channel-notification-sweep.ts), and a rule's test message
+  // (server/providers/support-channel-notifications.ts).
+  channelNotifications: {
+    events: {
+      ticketCreated: '新工单',
+      ticketSlaBreached: 'SLA 已超时',
+      ticketUnassigned: '无人认领',
+    },
+    slaBreached: { content: '{{timer}}已超时（截止 {{dueAt}}）' },
+    unassigned: { content: '创建 {{minutes}} 分钟后仍无人认领' },
+    timers: {
+      firstResponse: '首次响应',
+      nextResponse: '下次响应',
+      resolution: '解决',
+    },
+    owner: '负责人：{{name}}',
+    noOwner: '无人负责',
+    unknownOwner: '未知成员',
+    test: {
+      title: '测试通知',
+      content: {
+        ticketCreated: '新工单会发到这个频道。',
+        ticketSlaBreached: 'SLA 已超时的工单会发到这个频道。',
+        ticketUnassigned:
+          '创建 {{minutes}} 分钟后仍无人认领的工单会发到这个频道。',
+      },
+    },
+  },
 };
 
 export default zhCN;

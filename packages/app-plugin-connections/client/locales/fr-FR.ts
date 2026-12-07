@@ -128,6 +128,7 @@ const frFR: ConnectionsResource = {
     issues: 'Issues',
     pullRequests: 'Pull requests',
     code: 'Code',
+    notifications: 'Notifications',
   },
   capabilities: {
     title: 'Fonctions',

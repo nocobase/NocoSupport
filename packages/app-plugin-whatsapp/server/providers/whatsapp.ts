@@ -1,8 +1,12 @@
 import {
   connectionPlatformsToken,
   connectionsToken,
+  hasCapability,
 } from '@nocobase/app-plugin-connections/server';
-import { messagingToken } from '@nocobase/app-plugin-messaging/server';
+import {
+  MESSAGING_CAPABILITY,
+  messagingToken,
+} from '@nocobase/app-plugin-messaging/server';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -85,8 +89,10 @@ export class WhatsappProvider extends ServiceProvider<AppPluginApplication> {
       payload: {},
       // Each copy is a run of its connection: a failure shows on it and backs off, and the next copy tries again.
       execute: async () => {
+        // Templates are for sending, so a connection with chat switched off is not copied.
         for (const connection of await connections.list(WHATSAPP_PLATFORM))
-          await service.syncTemplates(connection.id);
+          if (hasCapability(connection, MESSAGING_CAPABILITY))
+            await service.syncTemplates(connection.id);
       },
     });
     await schedule.setup();

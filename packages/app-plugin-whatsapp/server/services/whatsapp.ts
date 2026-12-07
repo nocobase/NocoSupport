@@ -5,16 +5,18 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
-import type {
-  ConnectionPlatform,
-  ConnectionsService,
-  IncomingWebhook,
-  OpenConnection,
-  StoredWebhookEvent,
+import {
+  hasCapability,
+  type ConnectionPlatform,
+  type ConnectionsService,
+  type IncomingWebhook,
+  type OpenConnection,
+  type StoredWebhookEvent,
 } from '@nocobase/app-plugin-connections/server';
-import type {
-  MessagingLogger,
-  MessagingService,
+import {
+  MESSAGING_CAPABILITY,
+  type MessagingLogger,
+  type MessagingService,
 } from '@nocobase/app-plugin-messaging/server';
 import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
@@ -326,6 +328,8 @@ export class DefaultWhatsappService implements WhatsappService {
     event: StoredWebhookEvent,
     connection: OpenConnection,
   ): Promise<void> {
+    // One stored before chat was switched off is not handed over.
+    if (!hasCapability(connection, MESSAGING_CAPABILITY)) return;
     let payload: unknown;
     try {
       payload = JSON.parse(event.body);
@@ -346,6 +350,8 @@ export class DefaultWhatsappService implements WhatsappService {
   platform(): ConnectionPlatform {
     return {
       id: WHATSAPP_PLATFORM,
+      // Two-way chat is the one thing a connection does; switched off, nothing is received or sent.
+      capabilities: [{ id: MESSAGING_CAPABILITY }],
       secretFields: ['accessToken', 'appSecret', 'verifyToken'],
       settingsSchema: whatsappSettingsSchema,
       test: async (connection: OpenConnection) => {
@@ -388,6 +394,9 @@ export class DefaultWhatsappService implements WhatsappService {
             return Promise.reject(
               new Error('The delivery is not signed with the app secret.'),
             );
+          // With chat switched off a delivery is answered and not stored.
+          if (!hasCapability(connection, MESSAGING_CAPABILITY))
+            return Promise.resolve({ skip: true });
           // Meta gives a delivery no id of its own; the same body delivered again is the same delivery.
           return Promise.resolve({
             externalId: createHash('sha256').update(body).digest('hex'),

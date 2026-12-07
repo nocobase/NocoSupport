@@ -24,8 +24,8 @@ export const JIRA_REFUSED = 'JIRA_REFUSED';
 export class JiraApiError extends IssueTrackerError {
   public override readonly name: string = 'JiraApiError';
 
-  public constructor(code: string, status: number) {
-    super(code, status, `Jira answered ${code} (${status}).`);
+  public constructor(code: string, status: number, detail?: string) {
+    super(code, status, `Jira answered ${code} (${status}).`, detail);
   }
 }
 

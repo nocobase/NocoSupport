@@ -54,8 +54,8 @@ export interface ConnectionFormDefinition {
   readonly defaultSettings?: Readonly<Record<string, unknown>>;
   /**
    * What the application does with a connection to this platform, shown as tags on its card: `messaging` (two-way
-   * chat), `issues` (following issues), `pullRequests` (following pull requests) and `code` (reading a repository) are
-   * named by this plugin; any other id shows as written.
+   * chat), `issues` (following issues), `pullRequests` (following pull requests), `code` (reading a repository) and
+   * `notifications` (posting notifications) are named by this plugin; any other id shows as written.
    */
   readonly purposes?: readonly string[];
   /**
@@ -71,8 +71,18 @@ export interface ConnectionFormDefinition {
    */
   readonly account?: ConnectionFormTitle;
   /**
-   * Whether a connection's page has a Runs tab; on without one. Off for a platform that has nothing scheduled, such as
-   * a chat platform whose messages are pushed to it, so that its only runs would be the tests its Connection tab
+   * The identity line on the connection's card and page, after the Account label: who the credentials sign in as and
+   * where, such as a bot and how many servers it is in, or an account and its site. Read from the identity the last
+   * test kept and from the settings; null when there is nothing to show yet. `t` translates in this platform's
+   * namespace, its title's. Without it the page picks a name and a workspace from the identity.
+   */
+  readonly describeIdentity?: (
+    connection: ConnectionView,
+    t: (key: string, options?: Record<string, unknown>) => string,
+  ) => string | null;
+  /**
+   * Whether a connection's page has a Runs card; on without one. Off for a platform that has nothing scheduled, such as
+   * a chat platform whose messages are pushed to it, so that its only runs would be the tests its connection card
    * already shows the last of.
    */
   readonly runs?: boolean;

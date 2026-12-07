@@ -10,6 +10,10 @@ const esES: SlackResource = {
     description:
       'Una app de Slack en Socket Mode: los usuarios mencionan al bot en un canal y conversan en el hilo de su mensaje.',
   },
+  capabilities: {
+    messaging:
+      'Recibir los mensajes que mencionan al bot y responder en su hilo.',
+  },
   setup: {
     create: 'Crea una app desde un manifiesto, pegando este:',
     apps: 'apps de Slack',

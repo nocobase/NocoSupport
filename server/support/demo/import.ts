@@ -1560,6 +1560,8 @@ async function createDemoTicket(
       // The demo's tickets are given to the demo's people only: the installation's assignment rules stay out of it.
       autoAssign: false,
       agents: false,
+      // Nor are they posted to the team's chat channels: they are not news.
+      channelNotifications: false,
       // A ticket from a group was opened by its customer's topic, as the channel records it.
       ...(inChat
         ? {

@@ -13,7 +13,7 @@ import type {
 } from '@nocobase/app-plugin-messaging/server';
 import { createDatabaseTest } from '@nocobase/app-testing/server';
 import type { DatabaseManager } from '@nocobase/db';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { SlackMessageEvent } from '../../server/gateway.js';
 import { DefaultSlackService } from '../../server/services/slack.js';
@@ -64,7 +64,7 @@ function connectionOf(id: string): OpenConnection {
     checkedAt: null,
     failures: 0,
     pausedUntil: null,
-    capabilities: [],
+    capabilities: ['messaging'],
     capabilityChecks: null,
     createdAt: now,
     updatedAt: now,
@@ -325,7 +325,16 @@ test('the platform checks both tokens and keeps the bot and workspace as identit
   expect(platform).toMatchObject({
     id: 'slack',
     secretFields: ['botToken', 'appToken'],
+    capabilities: [{ id: 'messaging' }],
   });
+  // Socket Mode opens only with chat switched on.
+  const connect = vi
+    .spyOn(service.channel('c-1'), 'connect')
+    .mockResolvedValue(undefined);
+  await platform.start?.({ ...connectionOf('c-1'), capabilities: [] });
+  expect(connect).not.toHaveBeenCalled();
+  await platform.start?.(connectionOf('c-1'));
+  expect(connect).toHaveBeenCalledOnce();
   expect(await platform.test(connectionOf('c-1'))).toEqual({
     identity: {
       userId: BOT,

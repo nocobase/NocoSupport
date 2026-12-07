@@ -6,6 +6,13 @@ const ptBR: FeishuResource = {
     account: 'Bot',
     description:
       'O bot de um app do Feishu ou Lark: os usuários o mencionam em um grupo, ou abrem um tópico em um grupo de tópicos, e conversam na thread.',
+    groups_one: '{{count}} grupo',
+    groups_many: '{{count}} de grupos',
+    groups_other: '{{count}} grupos',
+  },
+  capabilities: {
+    messaging:
+      'Receber as mensagens de grupo que mencionam o bot e responder na thread delas.',
   },
   setup: {
     create:

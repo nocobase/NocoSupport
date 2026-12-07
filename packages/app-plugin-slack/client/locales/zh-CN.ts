@@ -10,6 +10,9 @@ const zhCN: SlackResource = {
     description:
       'Socket Mode 的 Slack 应用：用户在频道里 @机器人，在那条消息的消息列里沟通。',
   },
+  capabilities: {
+    messaging: '接收 @机器人的消息，并在消息列里回复。',
+  },
   setup: {
     create: '用清单创建应用，粘贴下面这段：',
     apps: 'Slack 应用后台',

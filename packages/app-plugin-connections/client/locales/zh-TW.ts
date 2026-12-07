@@ -118,6 +118,7 @@ const zhTW: ConnectionsResource = {
     issues: 'Issue',
     pullRequests: 'PR',
     code: '程式碼',
+    notifications: '通知',
   },
   capabilities: {
     title: '功能',

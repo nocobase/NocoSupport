@@ -5,6 +5,13 @@ const enUS = {
     title: 'WeCom',
     description:
       'WeChat Customer Service through a WeCom self-built app: customers write to your accounts in WeChat.',
+    account: 'Organization',
+    accounts_one: '{{count}} customer service account',
+    accounts_other: '{{count}} customer service accounts',
+  },
+  capabilities: {
+    messaging:
+      'Receive what customers write to your accounts in WeChat, and reply.',
   },
   setup: {
     api: 'In WeCom’s admin console, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect.',

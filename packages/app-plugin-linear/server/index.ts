@@ -20,6 +20,8 @@ export {
 } from './gateway.js';
 export {
   DefaultLinearService,
+  LINEAR_CAPABILITIES,
+  LINEAR_CAPABILITY_OFF,
   LINEAR_WEBHOOK_SKEW_MS,
   linearSettingsSchema,
   receivedOf,

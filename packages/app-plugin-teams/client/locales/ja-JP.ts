@@ -5,6 +5,12 @@ const jaJP: TeamsResource = {
     title: 'Microsoft Teams',
     description:
       'Microsoft Teams の Azure Bot：ユーザーはチャネルでボットにメンションし、そのメッセージのスレッドでやり取りします。',
+    account: 'ボット',
+    tenant: 'テナント {{id}}',
+  },
+  capabilities: {
+    messaging:
+      'チャネルでのボットへのメンションを受け取り、そのスレッドで返信します。',
   },
   setup: {
     create: 'Azure portal でシングルテナントの Azure Bot を作成します：',

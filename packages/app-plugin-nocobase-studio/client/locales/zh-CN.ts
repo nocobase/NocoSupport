@@ -6,6 +6,9 @@ const zhCN: StudioResource = {
     description:
       '记录可以跟随的 NocoBase Studio Issue：标题、描述和状态每隔几分钟从 Studio 读取一次，因为 Studio 不发送 Webhook。',
   },
+  capabilities: {
+    issues: '跟踪 Issue 的变化，并在项目里新建 Issue。',
+  },
   setup: {
     key: '在 Studio 的“设置 › API 密钥”中创建一个 API 密钥。个人密钥以该人的身份创建 Issue；组织密钥需要在下方填写默认负责人。',
     server:

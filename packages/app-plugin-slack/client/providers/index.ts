@@ -7,6 +7,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { SlackConnectionForm } from '../components/connection-form.js';
 import { SlackMark } from '../components/mark.js';
 import { SLACK_NS, SLACK_PLATFORM } from '../constants.js';
+import { describeSlackIdentity } from '../identity.js';
 
 /** Adds the Slack connection form to the Connections page, and tells messaging what Slack calls a thread. */
 export class SlackFormProvider extends ServiceProvider<ClientApplication> {
@@ -21,7 +22,13 @@ export class SlackFormProvider extends ServiceProvider<ClientApplication> {
       icon: SlackMark,
       // What an application does with this connection: two-way chat, through messaging.
       purposes: ['messaging'],
+      // What the one capability the server side declares lets the application do, under its switch.
+      capabilityDescriptions: {
+        messaging: { key: 'capabilities.messaging', ns: SLACK_NS },
+      },
       account: { key: 'connection.account', ns: SLACK_NS },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeSlackIdentity,
       // Events arrive over Socket Mode; nothing is scheduled, so there are no runs to show but tests.
       runs: false,
       defaultSettings: {},

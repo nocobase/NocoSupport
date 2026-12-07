@@ -6,6 +6,9 @@ const koKR: JiraResource = {
     description:
       '레코드가 팔로우할 수 있는 Jira Cloud 작업 항목: 각 항목의 요약, 설명, 상태를 Jira에서 읽어 옵니다.',
   },
+  capabilities: {
+    issues: '작업 항목을 추적하고 프로젝트에 새 작업 항목을 만듭니다.',
+  },
   setup: {
     token:
       '연결이 대신 작업할 계정으로 Atlassian에 로그인하고 API 토큰을 만듭니다:',

@@ -25,13 +25,13 @@ description: Use when an App connects a Slack app through @nocobase/app-plugin-s
 
 Server, from `@nocobase/app-plugin-slack/server`:
 
-- Connection platform `slack`: secret fields `botToken`, `appToken`; no settings. `test` checks both and stores `{ userId, name, teamId, teamName }` as the connection's identity. `start` opens Socket Mode for an enabled connection with both tokens; `stop` closes it.
+- Connection platform `slack`: secret fields `botToken`, `appToken`; no settings. `test` checks both and stores `{ userId, name, teamId, teamName }` as the connection's identity. `start` opens Socket Mode for an enabled connection with both tokens; `stop` closes it. Capability `messaging` (on by default): switched off, `start` opens nothing, messaging drops what arrives and fails what is owed (`MESSAGING_OFF`).
 - `slackToken` (`SlackService`): `channel(connectionId)`, `channels()`, `client(connectionId)` (a `SlackGateway`), `inspect({ botToken, appToken }, { name, teamName })` (throws `SlackApiError` with `code` and `field`), `gatewayFor(input)`, `use(business)`.
 - `SlackBusiness` hooks, all optional: `gateway(input)`, `outboundText(text)`, `outboundFiles(payload)`, `filesNotSent({ connectionId, text, count })`, `inboundFiles(refs, download)` (each ref has `fallbackName`; `download(ref, maxBytes)` answers a named `File` or throws `FILE_TOO_LARGE` / `FILE_NOT_FETCHED`), `chatLocale(connectionId)`.
 - `SlackChannel` (platform `slack`): `connect()`, `disconnect()`, `receive(event)`, `channelChanged(event)`, `connectionStatus`, and everything `MessagingChannel` offers.
 - `SlackGateway`, `SlackApiError`, `slackWords`, `mentionedUsers`, `slackSettingsSchema`, `SLACK_CHANNEL_EVENTS`.
 
-Client, from `@nocobase/app-plugin-slack/client`: the default plugin factory registers `SlackConnectionForm` in `connectionFormsToken`, naming its identity Bot, showing the channels the last test found the bot in (the identity's `channels`), and with no Runs tab (`runs: false`: events arrive over Socket Mode and nothing is scheduled); it tells `messagingPlatformsToken` what Slack calls a thread, so register `messaging()` in `client/plugins.ts` alongside it.
+Client, from `@nocobase/app-plugin-slack/client`: the default plugin factory registers `SlackConnectionForm` in `connectionFormsToken`, naming its identity Bot, showing the channels the last test found the bot in (the identity's `channels`), and with no Runs card (`runs: false`: events arrive over Socket Mode and nothing is scheduled); it tells `messagingPlatformsToken` what Slack calls a thread, so register `messaging()` in `client/plugins.ts` alongside it.
 
 ## App workflow
 

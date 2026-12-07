@@ -25,7 +25,7 @@ Not for what a change to a work item means for a business record (register an `I
 
 Server, from `@nocobase/app-plugin-jira/server`:
 
-- Connection platform `jira`: settings `{ site, email }`, secret fields `token` and `webhookSecret`. `test` stores `{ login }` as the identity. `webhook.verify` checks `X-Hub-Signature`; only `jira:issue_*` events are stored.
+- Connection platform `jira`: settings `{ site, email }`, secret fields `token` and `webhookSecret`; capability `issues`, on by default. `test` stores `{ login }` as the identity. `webhook.verify` checks `X-Hub-Signature`; only `jira:issue_*` events are stored, and none while `issues` is off. While it is off, `containers` is empty and `create` is refused with `JIRA_CAPABILITY_OFF`; links already followed are still read.
 - Tracker `jira`: links `…/browse/SUP-12`, `?selectedIssue=SUP-12` or `SUP-12`; keys are issue ids; containers are project keys; files go to Attachments (`supportsFiles: true`); `IssueGoneError` `JIRA_NOT_FOUND` for 404 or another site's link.
 - `jiraToken` (`JiraService`): `inspect({ site, email, token })`, `gatewayFor({ connectionId, credential, transaction })`, `tracker`, `use(business)`.
 - `JiraBusiness` hooks for `use()`, all optional: `gateway(input)` answering a `JiraClient` or `undefined`; `delivery(connectionId)` (at most once a minute).
@@ -43,6 +43,7 @@ Client, from `@nocobase/app-plugin-jira/client`: the default plugin factory regi
 ## Failure modes
 
 - `JIRA_UNAUTHORIZED`: wrong email or token. `JIRA_FORBIDDEN`: not allowed, or rate limited (403, 429). `JIRA_UNREACHABLE`: no answer, a timeout, or a 5xx. `JIRA_REFUSED`: anything else, such as a project with no issue type a new issue can take.
+- `JIRA_CAPABILITY_OFF`: the connection's Issues capability is switched off on its page; switch it on, or leave the work out.
 - A work item the account cannot see answers `JIRA_NOT_FOUND`, as one that does not exist; so does a link to another site.
 - A delivery is refused (`WEBHOOK_REFUSED`) when it is unsigned or signed with another secret, or when no `webhookSecret` is saved.
 

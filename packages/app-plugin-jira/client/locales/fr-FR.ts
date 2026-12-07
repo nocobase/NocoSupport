@@ -6,6 +6,10 @@ const frFR: JiraResource = {
     description:
       'Éléments de travail Jira Cloud que les enregistrements peuvent suivre : le résumé, la description et le statut de chacun sont lus depuis Jira.',
   },
+  capabilities: {
+    issues:
+      'Suivre les éléments de travail et en ouvrir de nouveaux dans un projet.',
+  },
   setup: {
     token:
       'Connectez-vous à Atlassian avec le compte au nom duquel agit la connexion et créez un jeton d’API :',

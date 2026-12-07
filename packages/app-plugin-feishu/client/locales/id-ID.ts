@@ -6,6 +6,12 @@ const idID: FeishuResource = {
     account: 'Bot',
     description:
       'Bot aplikasi Feishu atau Lark: pengguna menyebutnya di grup, atau membuka topik di grup topik, lalu berbicara di utasnya.',
+    groups_one: '{{count}} grup',
+    groups_other: '{{count}} grup',
+  },
+  capabilities: {
+    messaging:
+      'Menerima pesan grup yang menyebut bot, dan membalas di utasnya.',
   },
   setup: {
     create:

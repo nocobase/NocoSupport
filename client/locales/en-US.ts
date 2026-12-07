@@ -3010,6 +3010,7 @@ const enUS = {
     tasks: 'Tasks',
     approvals: 'Approvals',
     assignmentRules: 'Assignment rules',
+    channelNotifications: 'Channel notifications',
     demoData: 'Demo data',
     inbox: 'Inbox',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
@@ -3019,6 +3020,8 @@ const enUS = {
       tags: 'The tags that sort tickets by area, and their colours.',
       assignmentRules:
         'Who a new ticket goes to, by its company, service, source or tags.',
+      channelNotifications:
+        "Post new, SLA-breached and unassigned tickets to your team's chat channels.",
       workflows:
         'The ticket, task and approval workflows, and every run of them.',
       channels:
@@ -3182,6 +3185,7 @@ const enUS = {
       tags: 'Tags',
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
+      channelNotifications: 'Channel notifications',
       demoData: 'Demo data',
     },
     permissionSets: { agent: 'Agent', supervisor: 'Supervisor' },
@@ -5698,6 +5702,100 @@ const enUS = {
     invalid: 'Couldn\'t save "{{preset}}". Refresh and try again.',
     forbidden: "You don't have permission to change presets.",
     readOnly: 'You can view presets; changing them needs an administrator.',
+  },
+  // System settings › Business › Channel notifications (client/pages/support/channel-notifications/).
+  channelNotifications: {
+    title: 'Channel notifications',
+    description:
+      "Post new, SLA-breached and unassigned tickets to your team's chat channels.",
+    add: 'Add',
+    newTitle: 'Add a channel notification',
+    editTitle: 'Edit channel notification',
+    readOnly: 'You can see these rules but not change them.',
+    events: {
+      ticketCreated: 'New ticket',
+      ticketSlaBreached: 'SLA breached',
+      ticketUnassigned: 'Unassigned',
+    },
+    eventWithDelay: '{{event}} ({{minutes}} min)',
+    platforms: { discord: 'Discord bot', 'discord-webhook': 'Discord webhook' },
+    columns: {
+      event: 'Event',
+      connection: 'Connection',
+      channel: 'Channel',
+      enabled: 'Enabled',
+    },
+    webhookChannel: "The webhook's channel",
+    connectionGone: 'Connection deleted',
+    rowActions: 'Actions for {{name}}',
+    enableRule: 'Post to {{name}}',
+    state: { on: 'On', off: 'Off' },
+    enabledToast: 'Notifications are posted to {{name}} again',
+    disabledToast: 'Notifications are no longer posted to {{name}}',
+    disable: {
+      title: 'Stop posting to {{name}}?',
+      description: 'Nothing will be posted there until you turn it on again.',
+      confirm: 'Turn off',
+    },
+    forbidden: 'You cannot change channel notifications.',
+    gone: 'This rule was already deleted.',
+    test: {
+      action: 'Send test',
+      sending: 'Sending a test to {{name}}…',
+      accepted: 'Test sent to {{name}}',
+      failed: 'The test did not reach {{name}}',
+      pending:
+        'The test is still on its way to {{name}}. Check the channel in a moment.',
+      unknown:
+        'It is not known whether the test reached {{name}}. Check the channel.',
+    },
+    delete: {
+      title: 'Delete the notification to {{name}}?',
+      description: 'Nothing more will be posted there. What was posted stays.',
+      done: 'Notifications are no longer posted to {{name}}',
+    },
+    empty: {
+      title: 'No channel notifications',
+      description:
+        "Add one to post new, SLA-breached and unassigned tickets to your team's chat channels.",
+      readOnly: 'Nobody has added a channel notification yet.',
+    },
+    form: {
+      event: 'Event',
+      connection: 'Connection',
+      chooseConnection: 'Choose a connection',
+      connectionRequired: 'Choose a connection.',
+      channel: 'Channel',
+      chooseChannel: 'Choose a channel',
+      channelRequired: 'Choose a channel.',
+      loadingChannels: 'Loading channels…',
+      noChannels:
+        'The bot cannot post in any channel. Invite it to a server and give it permission to send messages and embed links.',
+      webhookHint:
+        'A webhook posts only in the channel it was created for; to post elsewhere, create another webhook in Discord.',
+      privateHint:
+        'Use a channel only your team can see: customers in it would see these notices too.',
+      noConnections:
+        'No connection can post notifications yet. Connect a Discord bot and switch on its notifications, or add a Discord webhook.',
+      openConnections: 'Open connections',
+      exists: 'This event is already posted to this channel.',
+      created: 'Notifications will be posted to {{name}}',
+      saved: 'Saved the notification to {{name}}',
+      delay: 'Minutes after creation with no owner',
+      minutes: 'minutes',
+      delayInvalid: 'Enter a whole number from 5 to 1440.',
+    },
+    channelErrors: {
+      NOTIFICATIONS_OFF:
+        'This connection has notifications switched off. Switch them on in its settings.',
+      BOT_TOKEN_MISSING:
+        'This connection has no bot token. Enter one in its settings.',
+      DISCORD_UNAVAILABLE:
+        'Discord refused or could not be reached. Try again later.',
+      CONNECTION_NOT_FOUND: 'This connection no longer exists.',
+      failed: 'The channels could not be loaded.',
+      forbidden: 'You cannot see this connection’s channels.',
+    },
   },
   assignmentRules: {
     unknownPerson: 'Deleted user',

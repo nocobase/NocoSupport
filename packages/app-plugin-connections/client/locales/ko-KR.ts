@@ -126,6 +126,7 @@ const koKR: ConnectionsResource = {
     issues: '이슈',
     pullRequests: 'PR',
     code: '코드',
+    notifications: '알림',
   },
   capabilities: {
     title: '기능',

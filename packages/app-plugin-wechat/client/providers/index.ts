@@ -6,6 +6,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { WechatConnectionForm } from '../components/connection-form.js';
 import { WecomMark } from '../components/mark.js';
 import { WECHAT_NS, WECHAT_PLATFORM } from '../constants.js';
+import { describeWechatIdentity } from '../identity.js';
 
 /** Adds the WeCom connection form to the Connections page. */
 export class WechatFormProvider extends ServiceProvider<ClientApplication> {
@@ -22,6 +23,13 @@ export class WechatFormProvider extends ServiceProvider<ClientApplication> {
       icon: WecomMark,
       // What an application does with this connection: two-way chat, through messaging.
       purposes: ['messaging'],
+      // What the one capability the server side declares lets the application do, under its switch.
+      capabilityDescriptions: {
+        messaging: { key: 'capabilities.messaging', ns: WECHAT_NS },
+      },
+      account: { key: 'connection.account', ns: WECHAT_NS },
+      // The identity line on its card, from what the last test found.
+      describeIdentity: describeWechatIdentity,
       defaultSettings: { corpId: '' },
     });
     return Promise.resolve();

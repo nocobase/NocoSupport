@@ -6,6 +6,9 @@ const jaJP: LinearResource = {
     description:
       'レコードが追跡できる Linear の Issue。タイトル、説明、状態は Linear から読み取ります。',
   },
+  capabilities: {
+    issues: 'Issue の変化を追い、チームに新しい Issue を作成します。',
+  },
   setup: {
     token:
       'Linear の Settings › Account › Security & access で個人 API キーを作成します：',

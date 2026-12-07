@@ -6,6 +6,9 @@ const ptBR: LinearResource = {
     description:
       'Issues do Linear que os registros podem acompanhar: o título, a descrição e o estado de cada uma são lidos do Linear.',
   },
+  capabilities: {
+    issues: 'Acompanhar issues e abrir novas em um time.',
+  },
   setup: {
     token:
       'Crie uma chave de API pessoal no Linear em Settings › Account › Security & access:',

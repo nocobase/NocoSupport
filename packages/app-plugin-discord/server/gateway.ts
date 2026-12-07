@@ -33,14 +33,25 @@ const INTENTS =
   GatewayIntentBits.Guilds |
   GatewayIntentBits.GuildMessages |
   GatewayIntentBits.MessageContent;
-/** What the bot needs in a channel: to read it, answer, and open a ticket's thread. */
-const PERMISSIONS =
+/** What the bot needs in a channel for chat: to read it, answer, and open a ticket's thread. */
+const CHAT_PERMISSIONS =
   PermissionFlagsBits.ViewChannel |
   PermissionFlagsBits.SendMessages |
   PermissionFlagsBits.CreatePublicThreads |
   PermissionFlagsBits.SendMessagesInThreads |
   PermissionFlagsBits.ReadMessageHistory |
   PermissionFlagsBits.AttachFiles;
+/** What the bot needs in a channel to post a notification there: to see it, and to send a message with an embed. */
+const NOTIFY_PERMISSIONS =
+  PermissionFlagsBits.ViewChannel |
+  PermissionFlagsBits.SendMessages |
+  PermissionFlagsBits.EmbedLinks;
+const ADMINISTRATOR = PermissionFlagsBits.Administrator;
+/** The channels a notification can be posted in: text and announcement channels. */
+const POSTABLE_TYPES: readonly number[] = [
+  ChannelType.GuildText,
+  ChannelType.GuildAnnouncement,
+];
 const THREAD_TYPES: readonly number[] = [
   ChannelType.AnnouncementThread,
   ChannelType.PublicThread,
@@ -94,12 +105,21 @@ function failure(error: unknown): DiscordApiError {
   );
 }
 
-/** The link that adds the bot to a server with what it needs. */
-export function inviteUrl(applicationId: string): string {
+/**
+ * The link that adds the bot to a server with what the connection's switched-on capabilities need: chat (`messaging`),
+ * notifications (`notifications`), or both. Chat's permissions when neither is given.
+ */
+export function inviteUrl(
+  applicationId: string,
+  capabilities: readonly string[] = ['messaging'],
+): string {
+  let permissions = 0n;
+  if (capabilities.includes('messaging')) permissions |= CHAT_PERMISSIONS;
+  if (capabilities.includes('notifications')) permissions |= NOTIFY_PERMISSIONS;
   const query = new URLSearchParams({
     client_id: applicationId,
     scope: 'bot',
-    permissions: PERMISSIONS.toString(),
+    permissions: (permissions || CHAT_PERMISSIONS).toString(),
   });
   return `https://discord.com/oauth2/authorize?${query.toString()}`;
 }
@@ -168,6 +188,65 @@ export interface DiscordServer {
   readonly icon: string | null;
 }
 
+/** A server's channels the bot can post a notification in. */
+export interface DiscordPostableServer {
+  readonly serverId: string;
+  readonly serverName: string;
+  readonly channels: readonly { readonly id: string; readonly name: string }[];
+}
+
+interface PermissionOverwrite {
+  readonly id: string;
+  /** 0 for a role, 1 for a member. */
+  readonly type: number;
+  readonly allow: string;
+  readonly deny: string;
+}
+
+interface GuildChannel {
+  readonly id: string;
+  readonly type: number;
+  readonly name?: string | null;
+  readonly position?: number;
+  readonly permission_overwrites?: readonly PermissionOverwrite[];
+}
+
+/**
+ * The bot's permissions in a channel, as Discord works them out: the server's @everyone role and the bot's roles, then
+ * the channel's overwrites for @everyone, for the bot's roles together, and for the bot itself.
+ */
+function channelPermissions(input: {
+  readonly guildId: string;
+  readonly botId: string;
+  readonly ownerId: string | undefined;
+  readonly roles: ReadonlyMap<string, bigint>;
+  readonly memberRoles: readonly string[];
+  readonly channel: GuildChannel;
+}): bigint {
+  if (input.ownerId === input.botId) return ~0n;
+  let base = input.roles.get(input.guildId) ?? 0n;
+  for (const role of input.memberRoles) base |= input.roles.get(role) ?? 0n;
+  if ((base & ADMINISTRATOR) !== 0n) return ~0n;
+  const overwrites = input.channel.permission_overwrites ?? [];
+  const everyone = overwrites.find(
+    (overwrite) => overwrite.id === input.guildId,
+  );
+  if (everyone) base = (base & ~BigInt(everyone.deny)) | BigInt(everyone.allow);
+  let allow = 0n;
+  let deny = 0n;
+  for (const overwrite of overwrites)
+    if (overwrite.type === 0 && input.memberRoles.includes(overwrite.id)) {
+      allow |= BigInt(overwrite.allow);
+      deny |= BigInt(overwrite.deny);
+    }
+  base = (base & ~deny) | allow;
+  const own = overwrites.find(
+    (overwrite) => overwrite.type === 1 && overwrite.id === input.botId,
+  );
+  if (own) base = (base & ~BigInt(own.deny)) | BigInt(own.allow);
+  return base;
+}
+
 export interface DiscordConnectionCallbacks {
   readonly onLifecycle: (event: DiscordLifecycleEvent) => Promise<void>;
   readonly onEvent: (event: DiscordMessageEvent) => Promise<void>;
@@ -201,12 +280,13 @@ export class DiscordGateway {
 
   /** Proves the token works, and says who the bot is and whether it may read what people write. */
   async bot(): Promise<DiscordBotIdentity> {
-    const user = await this.call<APIUser>(() =>
-      this.rest.get(Routes.user('@me')),
-    );
-    const application = await this.call<APIApplication>(() =>
-      this.rest.get(Routes.currentApplication()),
-    );
+    // Asked together: each is a round trip to Discord, which can take seconds.
+    const [user, application] = await Promise.all([
+      this.call<APIUser>(() => this.rest.get(Routes.user('@me'))),
+      this.call<APIApplication>(() =>
+        this.rest.get(Routes.currentApplication()),
+      ),
+    ]);
     const flags = application.flags;
     return {
       userId: user.id,
@@ -229,6 +309,59 @@ export class DiscordGateway {
       name: guild.name,
       icon: guild.icon ?? null,
     }));
+  }
+
+  /**
+   * The text and announcement channels of each server the bot is in where it may see the channel, send messages and
+   * embed links, each server's by position. A server with none is left out.
+   */
+  async postableChannels(): Promise<DiscordPostableServer[]> {
+    const bot = await this.call<APIUser>(() =>
+      this.rest.get(Routes.user('@me')),
+    );
+    // Each server's three reads at once, and the servers at once: @discordjs/rest queues them by Discord's rate limits.
+    const servers = await Promise.all(
+      (await this.servers()).map(async (server) => {
+        const [guild, member, channels] = await Promise.all([
+          this.call<APIGuild>(() => this.rest.get(Routes.guild(server.id))),
+          this.call<{ roles?: string[] }>(() =>
+            this.rest.get(Routes.guildMember(server.id, bot.id)),
+          ),
+          this.call<GuildChannel[]>(() =>
+            this.rest.get(Routes.guildChannels(server.id)),
+          ),
+        ]);
+        const roles = new Map(
+          (guild.roles ?? []).map((role): [string, bigint] => [
+            role.id,
+            BigInt(role.permissions),
+          ]),
+        );
+        const postable = channels
+          .filter((channel) => POSTABLE_TYPES.includes(channel.type))
+          .filter(
+            (channel) =>
+              (channelPermissions({
+                guildId: server.id,
+                botId: bot.id,
+                ownerId: guild.owner_id,
+                roles,
+                memberRoles: member.roles ?? [],
+                channel,
+              }) &
+                NOTIFY_PERMISSIONS) ===
+              NOTIFY_PERMISSIONS,
+          )
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+          .map((channel) => ({ id: channel.id, name: channel.name ?? '' }));
+        return {
+          serverId: server.id,
+          serverName: guild.name || server.name,
+          channels: postable,
+        };
+      }),
+    );
+    return servers.filter((server) => server.channels.length > 0);
   }
 
   /** What a channel is called and, when it is a thread, the channel it belongs to. */
