@@ -128,8 +128,6 @@ const enUS = {
   },
   capabilities: {
     title: 'Capabilities',
-    description:
-      'What this connection is used for. The setup steps and Test connection follow the capabilities switched on.',
     ok: 'Permissions in place',
     missing: 'Missing permissions: {{permissions}}',
     missingUnnamed: 'The credentials lack a permission this needs.',

@@ -552,7 +552,8 @@ function TestButton({
     <Button
       type='button'
       variant='ghost'
-      className='hover:bg-transparent hover:text-foreground/70'
+      // Text-only, so its padding goes: the gap before it then measures text to text, as it does after it.
+      className='ms-3 px-0 hover:bg-transparent hover:text-foreground/70'
       disabled={testing || unsaved || !connection.platformRegistered}
       onClick={() => void test()}
     >
@@ -883,7 +884,7 @@ export function ConnectionDetailPage(): ReactElement {
             <Button
               type='button'
               variant='ghost'
-              className='text-destructive hover:bg-transparent hover:text-destructive/70'
+              className='ms-3 px-0 text-destructive hover:bg-transparent hover:text-destructive/70'
               onClick={() => setDeleting(true)}
             >
               <UnplugIcon data-icon='inline-start' />
@@ -1500,14 +1501,9 @@ function CapabilitySwitches({
       aria-labelledby={`${baseId}-title`}
       className='mb-6 flex flex-col gap-3'
     >
-      <div className='flex flex-col gap-1'>
-        <h3 id={`${baseId}-title`} className='text-sm font-medium'>
-          {t('capabilities.title')}
-        </h3>
-        <p className='text-xs text-muted-foreground'>
-          {t('capabilities.description')}
-        </p>
-      </div>
+      <h3 id={`${baseId}-title`} className='text-sm font-medium'>
+        {t('capabilities.title')}
+      </h3>
       <ul className='grid gap-2 md:grid-cols-2 xl:grid-cols-3'>
         {declared.map(({ id }) => {
           const switchId = `${baseId}-${id}`;
@@ -1517,28 +1513,31 @@ function CapabilitySwitches({
             <li
               key={id}
               className={cn(
-                'flex items-start gap-3 rounded-md border p-3',
+                'flex flex-col gap-1 rounded-md border p-3',
                 on ? 'bg-background' : 'bg-muted/40',
               )}
             >
-              <Switch
-                id={switchId}
-                checked={on}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  onChange(
-                    declared
-                      .map((capability) => capability.id)
-                      .filter((item) =>
-                        item === id ? checked : value.includes(item),
-                      ),
-                  )
-                }
-              />
-              <div className='flex min-w-0 flex-col gap-1'>
+              {/* The name and its switch on one line, the switch at the end where a settings row puts it. */}
+              <div className='flex items-center justify-between gap-3'>
                 <Label htmlFor={switchId} className='text-sm'>
                   {purposeLabel(t, id)}
                 </Label>
+                <Switch
+                  id={switchId}
+                  checked={on}
+                  disabled={disabled}
+                  onCheckedChange={(checked) =>
+                    onChange(
+                      declared
+                        .map((capability) => capability.id)
+                        .filter((item) =>
+                          item === id ? checked : value.includes(item),
+                        ),
+                    )
+                  }
+                />
+              </div>
+              <div className='flex min-w-0 flex-col gap-1'>
                 {description ? (
                   <p className='text-xs text-muted-foreground'>
                     {t(description.key, { ns: description.ns })}

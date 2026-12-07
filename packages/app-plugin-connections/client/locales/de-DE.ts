@@ -132,8 +132,6 @@ const deDE: ConnectionsResource = {
   },
   capabilities: {
     title: 'Funktionen',
-    description:
-      'Wofür diese Verbindung genutzt wird. Die Einrichtungsschritte und der Verbindungstest richten sich nach den eingeschalteten Funktionen.',
     ok: 'Berechtigungen vorhanden',
     missing: 'Fehlende Berechtigungen: {{permissions}}',
     missingUnnamed: 'Den Zugangsdaten fehlt eine benötigte Berechtigung.',

@@ -4,7 +4,7 @@ const esES: GithubResource = {
   connection: {
     title: 'GitHub',
     description:
-      'El acceso de una cuenta de GitHub mediante un token: los registros pueden seguir sus issues y pull requests, y la aplicación puede leer el código, las versiones y los archivos de sus repositorios.',
+      'Una cuenta de GitHub conectada mediante un token y los repositorios a los que llega.',
   },
   capabilities: {
     issues:
@@ -14,16 +14,11 @@ const esES: GithubResource = {
   },
   setup: {
     token:
-      'Crea para los repositorios necesarios un token de acceso personal de grano fino con {{permissions}}:',
+      'En la {{page}}, crea para los repositorios necesarios un token de acceso personal de grano fino con {{permissions}} e introdúcelo abajo en Token.',
     tokensPage: 'Configuración de tokens de GitHub',
     webhook:
-      'En Settings › Webhooks de cada repositorio, añade un webhook a la dirección de esta aplicación seguida de {{endpoint}}, con tipo de contenido application/json y el secreto generado abajo en Secreto del webhook.',
-    events:
-      'Elige “Let me select individual events” y marca {{events}}. El webhook es opcional: sin él, los vinculados se vuelven a leer cada pocos minutos.',
+      'Opcional: en Settings › Webhooks de cada repositorio, añade un webhook a la dirección de esta aplicación seguida de {{endpoint}}, con tipo de contenido application/json y el secreto generado abajo en Secreto del webhook; elige “Let me select individual events” y marca {{events}}.',
     endpointLater: 'la dirección que se muestra tras guardar',
-    save: 'Introduce aquí el token y el mismo secreto y guarda; al guardar se comprueba el token con GitHub.',
-    saveToken:
-      'Introduce aquí el token y guarda; al guardar se comprueba con GitHub el token y lo que necesita cada función.',
     permissions: {
       issues: 'Issues de lectura y escritura',
       pullRequests: 'Pull requests de solo lectura',
@@ -34,12 +29,9 @@ const esES: GithubResource = {
   },
   form: {
     webhook:
-      'Con él, los cambios de issues y pull requests llegan en segundos; sin él, las vinculadas se vuelven a leer cada pocos minutos.',
+      'Con él, los cambios y comentarios de issues y pull requests llegan en segundos; sin él, las vinculadas se vuelven a leer cada pocos minutos.',
     token: 'Token',
-    tokenHint: 'Se guarda cifrado; nunca se vuelve a mostrar.',
     webhookSecret: 'Secreto del webhook',
-    webhookSecretHint:
-      'El secreto con el que GitHub firma cada entrega, igual en ambos lugares: genéralo aquí y cópialo en GitHub.',
     repositories: 'Repositorios',
     repositoriesNone:
       'El token aún no llega a ningún repositorio. Elige repositorios en la configuración del token y guarda o prueba la conexión.',

@@ -76,31 +76,31 @@ describe('GitHub connection form', () => {
     );
     expect(
       await screen.findByText(
-        /with Issues read and write, Pull requests read-only, Contents read-only, Metadata read-only:/u,
+        /with Issues read and write, Pull requests read-only, Contents read-only, Metadata read-only, and enter it below/u,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/tick Issues, Pull requests, and Issue comments\./u),
+      screen.getByText(/tick Issues, Pull requests, Issue comments\./u),
     ).toBeInTheDocument();
     rerender(form(['pullRequests']));
     expect(
       await screen.findByText(
-        /with Pull requests read-only, Metadata read-only:/u,
+        /with Pull requests read-only, Metadata read-only, and enter it below/u,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/tick Pull requests and Issue comments\./u),
+      screen.getByText(/tick Pull requests, Issue comments\./u),
     ).toBeInTheDocument();
-    // Code alone takes no webhook: no webhook steps and no Webhook section.
+    // Code alone takes no webhook: no webhook step and no Webhook section; the token's step is the only one.
     rerender(form(['code']));
     expect(
-      await screen.findByText(/with Contents read-only, Metadata read-only:/u),
+      await screen.findByText(
+        /with Contents read-only, Metadata read-only, and enter it below/u,
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/individual events/u)).toBeNull();
     expect(screen.queryByLabelText('Webhook secret')).toBeNull();
-    expect(
-      screen.getByText(/^Enter the token here and save/u),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('shows which secrets are set and names the webhook address', async () => {
@@ -203,7 +203,7 @@ describe('GitHub connection form', () => {
     );
     // GitHub says what its webhook is for, in place of the general line.
     expect(section).toHaveTextContent(
-      /^Webhook\s*With it, changes to issues and pull requests arrive within seconds/u,
+      /^Webhook\s*With it, changes and comments on issues and pull requests arrive within seconds/u,
     );
     expect(section).toContainElement(screen.getByLabelText('Webhook secret'));
     // The token is required; the webhook, and so its secret, is not.

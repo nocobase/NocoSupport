@@ -4,7 +4,7 @@ const frFR: GithubResource = {
   connection: {
     title: 'GitHub',
     description:
-      'L’accès d’un compte GitHub, par un jeton : les enregistrements peuvent suivre ses issues et pull requests, et l’application peut lire le code, les versions et les fichiers de ses dépôts.',
+      'Un compte GitHub connecté par un jeton, et les dépôts auxquels il a accès.',
   },
   capabilities: {
     issues:
@@ -14,16 +14,11 @@ const frFR: GithubResource = {
   },
   setup: {
     token:
-      'Créez pour les dépôts voulus un jeton d’accès personnel à granularité fine avec {{permissions}} :',
+      'Dans les {{page}}, créez pour les dépôts voulus un jeton d’accès personnel à granularité fine avec {{permissions}}, et saisissez-le ci-dessous sous Jeton.',
     tokensPage: 'Paramètres des jetons GitHub',
     webhook:
-      'Dans Settings › Webhooks de chaque dépôt, ajoutez un webhook vers l’adresse de cette application suivie de {{endpoint}}, avec le type de contenu application/json et le secret généré ci-dessous sous Secret du webhook.',
-    events:
-      'Choisissez « Let me select individual events » et cochez {{events}}. Le webhook est facultatif : sans lui, les éléments liés sont relus toutes les quelques minutes.',
+      'Facultatif : dans Settings › Webhooks de chaque dépôt, ajoutez un webhook vers l’adresse de cette application suivie de {{endpoint}}, avec le type de contenu application/json et le secret généré ci-dessous sous Secret du webhook ; choisissez « Let me select individual events » et cochez {{events}}.',
     endpointLater: 'l’adresse affichée après l’enregistrement',
-    save: 'Saisissez ici le jeton et le même secret, puis enregistrez ; l’enregistrement vérifie le jeton auprès de GitHub.',
-    saveToken:
-      'Saisissez ici le jeton et enregistrez ; l’enregistrement vérifie auprès de GitHub le jeton et ce dont chaque fonction a besoin.',
     permissions: {
       issues: 'Issues en lecture et écriture',
       pullRequests: 'Pull requests en lecture seule',
@@ -34,12 +29,9 @@ const frFR: GithubResource = {
   },
   form: {
     webhook:
-      'Avec lui, les changements des issues et pull requests arrivent en quelques secondes ; sans lui, celles qui sont liées sont relues toutes les quelques minutes.',
+      'Avec lui, les changements et commentaires des issues et pull requests arrivent en quelques secondes ; sans lui, celles qui sont liées sont relues toutes les quelques minutes.',
     token: 'Jeton',
-    tokenHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
     webhookSecret: 'Secret du webhook',
-    webhookSecretHint:
-      'Le secret avec lequel GitHub signe chaque livraison, identique aux deux endroits : générez-le ici et copiez-le dans GitHub.',
     repositories: 'Dépôts',
     repositoriesNone:
       'Le jeton n’atteint encore aucun dépôt. Choisissez des dépôts dans les paramètres du jeton, puis enregistrez ou testez la connexion.',

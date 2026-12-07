@@ -4,7 +4,7 @@ const enUS = {
   connection: {
     title: 'GitHub',
     description:
-      'A GitHub account’s access, through a token: records can follow its issues and pull requests, and the application can read its repositories’ code, releases and files.',
+      'A GitHub account, connected through a token, and the repositories it can reach.',
   },
   capabilities: {
     issues:
@@ -14,16 +14,11 @@ const enUS = {
   },
   setup: {
     token:
-      'Create a fine-grained personal access token for the repositories it should reach, with {{permissions}}:',
+      'In {{page}}, create a fine-grained personal access token for the repositories it should reach, with {{permissions}}, and enter it below under Token.',
     tokensPage: 'GitHub token settings',
     webhook:
-      'In each repository’s Settings › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, content type application/json, with the secret generated below under Webhook secret.',
-    events:
-      'Choose “Let me select individual events” and tick {{events}}. The webhook is optional: without it, linked ones are read again every few minutes.',
+      'Optional: in each repository’s Settings › Webhooks, add a webhook to this application’s address followed by {{endpoint}}, content type application/json, with the secret generated below under Webhook secret; choose “Let me select individual events” and tick {{events}}.',
     endpointLater: 'the address shown after saving',
-    save: 'Enter the token and the same secret here and save; saving checks the token with GitHub.',
-    saveToken:
-      'Enter the token here and save; saving checks it with GitHub and what each capability needs.',
     permissions: {
       issues: 'Issues read and write',
       pullRequests: 'Pull requests read-only',
@@ -34,12 +29,9 @@ const enUS = {
   },
   form: {
     webhook:
-      'With it, changes to issues and pull requests arrive within seconds; without it, linked ones are read again every few minutes.',
+      'With it, changes and comments on issues and pull requests arrive within seconds; without it, linked ones are read again every few minutes.',
     token: 'Token',
-    tokenHint: 'Kept sealed; it is never shown again.',
     webhookSecret: 'Webhook secret',
-    webhookSecretHint:
-      'The secret GitHub signs each delivery with, the same in both places: Generate one here and copy it to GitHub.',
     repositories: 'Repositories',
     repositoriesNone:
       'The token reaches no repository yet. Choose repositories in the token’s settings, then save or test the connection.',

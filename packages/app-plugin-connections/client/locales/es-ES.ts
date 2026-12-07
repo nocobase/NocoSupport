@@ -130,8 +130,6 @@ const esES: ConnectionsResource = {
   },
   capabilities: {
     title: 'Funciones',
-    description:
-      'Para qué se usa esta conexión. Los pasos de configuración y la prueba de conexión siguen las funciones activadas.',
     ok: 'Permisos correctos',
     missing: 'Faltan permisos: {{permissions}}',
     missingUnnamed: 'A las credenciales les falta un permiso necesario.',

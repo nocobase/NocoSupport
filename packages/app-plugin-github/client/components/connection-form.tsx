@@ -20,6 +20,9 @@ const EVENTS: Readonly<Record<string, string>> = {
   pullRequests: 'Pull requests',
 };
 
+/** Where a step's sentence places a link, split out after translating; no translation contains it. */
+const PAGE_MARK = '\u0000';
+
 interface GithubRepositoryView {
   readonly fullName: string;
   readonly private?: boolean;
@@ -62,9 +65,7 @@ export function GithubConnectionForm({
   capabilities,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t, i18n } = useTranslation(GITHUB_NS);
-  // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
-  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
+  const { t } = useTranslation(GITHUB_NS);
   const repositories = repositoriesOf(connection?.identity?.repositories);
   // The setup follows what is switched on: the token's permissions, and a webhook only for issues or pull requests.
   const permissions = [
@@ -79,46 +80,52 @@ export function GithubConnectionForm({
   const takesWebhook = subscribed.length > 0;
   // Comments come in one event for issues and pull requests alike, kept with the issue they are on.
   const events = takesWebhook ? [...subscribed, 'Issue comments'] : [];
+  // Entering the token and saving are part of the steps they follow: the form's own fields and Save button.
   const steps = takesWebhook
-    ? (['token', 'webhook', 'events', 'save'] as const)
-    : (['token', 'saveToken'] as const);
+    ? (['token', 'webhook'] as const)
+    : (['token'] as const);
   return (
     <FieldGroup>
       <ConnectionSetupSteps defaultOpen={mode === 'create'}>
         <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
-          {steps.map((step) => (
-            <li key={step}>
-              {t(`setup.${step}`, {
-                endpoint: connection
-                  ? `/api/connections/${connection.id}/webhook`
-                  : t('setup.endpointLater'),
-                permissions,
-                events: new Intl.ListFormat(i18n.language, {
-                  type: 'conjunction',
-                }).format(events),
-              })}
-              {step === 'token' ? (
-                <>
-                  {gap}
-                  <a
-                    className='text-primary underline-offset-4 hover:underline'
-                    href={GITHUB_TOKENS_PAGE}
-                    target='_blank'
-                    rel='noreferrer'
-                  >
-                    {t('setup.tokensPage')}
-                  </a>
-                </>
-              ) : null}
-            </li>
-          ))}
+          {steps.map((step) => {
+            const text = t(`setup.${step}`, {
+              endpoint: connection
+                ? `/api/connections/${connection.id}/webhook`
+                : t('setup.endpointLater'),
+              permissions,
+              // Listed as the permissions are, with the language's own separator: a list format's "和" runs
+              // straight into the English event names.
+              events: events.join(t('setup.permissionsSeparator')),
+              page: PAGE_MARK,
+            });
+            // The token step names GitHub's token settings where its sentence reads them, as a link.
+            const [before, after] = text.split(PAGE_MARK);
+            return (
+              <li key={step}>
+                {before}
+                {after === undefined ? null : (
+                  <>
+                    <a
+                      className='text-primary underline-offset-4 hover:underline'
+                      href={GITHUB_TOKENS_PAGE}
+                      target='_blank'
+                      rel='noreferrer'
+                    >
+                      {t('setup.tokensPage')}
+                    </a>
+                    {after}
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </ConnectionSetupSteps>
       <ConnectionSecretInput
         field='token'
         required
         label={t('form.token')}
-        description={t('form.tokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -199,7 +206,6 @@ export function GithubConnectionForm({
             field='webhookSecret'
             generate
             label={t('form.webhookSecret')}
-            description={t('form.webhookSecretHint')}
             secrets={secrets}
             secretsSet={secretsSet}
             onSecretsChange={onSecretsChange}

@@ -129,8 +129,6 @@ const koKR: ConnectionsResource = {
   },
   capabilities: {
     title: '기능',
-    description:
-      '이 연결의 용도입니다. 설정 단계와 연결 테스트는 켜진 기능을 따릅니다.',
     ok: '권한이 갖춰져 있습니다',
     missing: '부족한 권한: {{permissions}}',
     missingUnnamed: '자격 증명에 필요한 권한이 없습니다.',

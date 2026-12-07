@@ -129,8 +129,6 @@ const idID: ConnectionsResource = {
   },
   capabilities: {
     title: 'Fungsi',
-    description:
-      'Untuk apa koneksi ini digunakan. Langkah penyiapan dan uji koneksi mengikuti fungsi yang diaktifkan.',
     ok: 'Izin lengkap',
     missing: 'Izin yang kurang: {{permissions}}',
     missingUnnamed: 'Kredensial tidak memiliki izin yang diperlukan.',

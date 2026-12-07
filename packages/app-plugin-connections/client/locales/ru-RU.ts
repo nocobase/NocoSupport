@@ -129,8 +129,6 @@ const ruRU: ConnectionsResource = {
   },
   capabilities: {
     title: 'Функции',
-    description:
-      'Для чего используется это подключение. Шаги настройки и проверка подключения следуют включённым функциям.',
     ok: 'Права есть',
     missing: 'Не хватает прав: {{permissions}}',
     missingUnnamed: 'Учётным данным не хватает нужного права.',

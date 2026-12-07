@@ -130,8 +130,6 @@ const ptBR: ConnectionsResource = {
   },
   capabilities: {
     title: 'Funções',
-    description:
-      'Para que esta conexão é usada. As etapas de configuração e o teste de conexão seguem as funções ativadas.',
     ok: 'Permissões completas',
     missing: 'Permissões ausentes: {{permissions}}',
     missingUnnamed: 'Falta às credenciais uma permissão necessária.',

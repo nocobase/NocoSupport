@@ -128,8 +128,6 @@ const jaJP: ConnectionsResource = {
   },
   capabilities: {
     title: '機能',
-    description:
-      'この接続の用途です。設定手順と接続テストはオンにした機能に合わせて行われます。',
     ok: '権限は揃っています',
     missing: '不足している権限：{{permissions}}',
     missingUnnamed: '認証情報に必要な権限がありません。',

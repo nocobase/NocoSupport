@@ -131,8 +131,6 @@ const frFR: ConnectionsResource = {
   },
   capabilities: {
     title: 'Fonctions',
-    description:
-      'À quoi sert cette connexion. Les étapes de configuration et le test de connexion suivent les fonctions activées.',
     ok: 'Autorisations en place',
     missing: 'Autorisations manquantes : {{permissions}}',
     missingUnnamed: 'Il manque aux identifiants une autorisation nécessaire.',

@@ -121,7 +121,6 @@ const zhCN: ConnectionsResource = {
   },
   capabilities: {
     title: '功能',
-    description: '这个连接用来做什么。设置步骤和测试连接都按开启的功能来。',
     ok: '权限齐全',
     missing: '缺少权限：{{permissions}}',
     missingUnnamed: '凭据缺少这项功能需要的权限。',

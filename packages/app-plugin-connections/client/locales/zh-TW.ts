@@ -121,7 +121,6 @@ const zhTW: ConnectionsResource = {
   },
   capabilities: {
     title: '功能',
-    description: '這個連線用來做什麼。設定步驟和測試連線都依開啟的功能進行。',
     ok: '權限齊全',
     missing: '缺少權限：{{permissions}}',
     missingUnnamed: '憑證缺少這項功能需要的權限。',

@@ -128,8 +128,6 @@ const viVN: ConnectionsResource = {
   },
   capabilities: {
     title: 'Chức năng',
-    description:
-      'Kết nối này dùng để làm gì. Các bước thiết lập và kiểm tra kết nối theo các chức năng được bật.',
     ok: 'Đủ quyền',
     missing: 'Thiếu quyền: {{permissions}}',
     missingUnnamed: 'Thông tin xác thực thiếu một quyền cần thiết.',
