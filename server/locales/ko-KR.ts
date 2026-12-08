@@ -1,0 +1,121 @@
+// The application's server-side wording in Korean.
+import type { AppServerResource } from './en-US.js';
+
+const koKR: AppServerResource = {
+  inbox: {
+    ticketReplyUndelivered: {
+      title: '{{label}}의 답장이 고객에게 전달되지 않았습니다',
+      body: '{{title}}',
+    },
+    taskSyncFailed: {
+      title: '작업이 따라가던 이슈를 잃었습니다',
+      body: '{{title}}',
+    },
+    agentHandoff: {
+      title: 'Agent가 {{label}}을(를) 맡아 달라고 제안합니다',
+      body: '{{title}}',
+    },
+    knowledgeSyncFailed: {
+      title: '{{label}}의 외부 문서를 동기화하지 못했습니다',
+      body: '{{error}}',
+    },
+    channelGroupUnbound: {
+      title: '그룹 {{label}}이(가) 회사 연결을 기다리고 있습니다',
+      body: '누군가 그 그룹에서 봇을 멘션했습니다. 회사에 연결하면 그룹의 메시지가 티켓이 됩니다.',
+    },
+    agentRunFailed: {
+      title: 'Agent가 {{label}}을(를) 처리하지 못했습니다',
+      body: '{{title}}',
+    },
+    ticketAssigned: {
+      title: '{{actor}}님이 {{label}}을(를) 나에게 배정했습니다',
+      body: '{{title}}',
+    },
+    taskAssigned: {
+      title: '{{actor}}님이 나에게 작업을 배정했습니다',
+      body: '{{title}}',
+    },
+    taskMentioned: {
+      title: '{{actor}}님이 작업 댓글에서 나를 멘션했습니다',
+      body: '{{title}}',
+    },
+    ticketCustomerMessage: {
+      title: '{{label}}에 고객의 새 메시지가 있습니다',
+      body: '{{customer}}: {{excerpt}}',
+    },
+    ticketCustomerSilent: {
+      title: '{{label}}: 고객이 {{days}}일 동안 답하지 않았습니다',
+      body: '{{title}}',
+    },
+    ticketTaskCompleted: {
+      title: '{{actor}}님이 {{label}}의 작업 “{{task}}”을(를) 완료했습니다',
+      body: '{{title}}',
+    },
+    ticketSlaWarning: {
+      title: '{{label}}: {{timer}} 기한이 곧 다가옵니다',
+      body: '{{title}}',
+    },
+    ticketSlaBreached: {
+      title: '{{label}}: {{timer}} 기한이 지났습니다',
+      body: '{{title}}',
+    },
+    approvalRequested: {
+      title: '{{actor}}님이 {{label}}에 대한 결정을 요청했습니다',
+      body: '{{item}}',
+    },
+    approvalDecided: {
+      title: '{{label}}이(가) {{outcome}}',
+      body: '{{item}} · {{actor}}',
+    },
+    approvalCommented: {
+      title: '{{actor}}님이 {{label}}에 댓글을 남겼습니다',
+      body: '{{comment}}',
+    },
+    outcomes: { approved: '승인되었습니다', rejected: '반려되었습니다' },
+    timers: {
+      firstResponse: '첫 응답',
+      nextResponse: '다음 응답',
+      resolution: '해결',
+    },
+    approvalItems: {
+      refund: '환불',
+      discount: '할인',
+      extendService: '서비스 연장',
+      outOfScope: '범위 외 작업',
+      other: '기타',
+    },
+    someone: '누군가',
+  },
+  channelNotifications: {
+    events: {
+      ticketCreated: '새 티켓',
+      ticketSlaBreached: 'SLA 위반',
+      ticketUnassigned: '미배정',
+    },
+    slaBreached: { content: '{{timer}} 기한이 지났습니다(기한 {{dueAt}})' },
+    unassigned: {
+      content: '생성 후 {{minutes}}분이 지나도록 아무도 맡지 않았습니다',
+    },
+    timers: {
+      firstResponse: '첫 응답',
+      nextResponse: '다음 응답',
+      resolution: '해결',
+    },
+    owner: '담당자: {{name}}',
+    open: '티켓 열기',
+    noOwner: '담당자 없음',
+    unknownOwner: '알 수 없음',
+    test: {
+      open: '설정 열기',
+      title: '테스트 알림',
+      content: {
+        ticketCreated: '새 티켓이 여기에 게시됩니다.',
+        ticketSlaBreached: 'SLA 기한을 넘긴 티켓이 여기에 게시됩니다.',
+        ticketUnassigned:
+          '생성 후 {{minutes}}분이 지나도록 아무도 맡지 않은 티켓이 여기에 게시됩니다.',
+      },
+    },
+  },
+};
+
+export default koKR;

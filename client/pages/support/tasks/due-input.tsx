@@ -1,6 +1,5 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { format } from 'date-fns';
-import { enUS, zhCN } from 'date-fns/locale';
 import { CalendarIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
@@ -26,6 +25,7 @@ import {
 } from '#components/ui/popover';
 
 import { type DueErrors, type DueValue, dueMoment } from './due.js';
+import { dateLocaleOf } from '#hooks/use-date-locale';
 
 /**
  * A due time's date and, optionally, its time, side by side from `sm` (design §3.11): a date without a time is due by
@@ -55,7 +55,7 @@ export function DueInput({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const dateLocale = locale.startsWith('zh') ? zhCN : enUS;
+  const dateLocale = dateLocaleOf(locale);
   const moment = dueMoment(value);
   const past = !done && moment !== null && moment.getTime() < now;
   const empty = !value.date && !value.time;
@@ -181,7 +181,7 @@ export function DuePicker({
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [open, setOpen] = useState(false);
-  const dateLocale = locale.startsWith('zh') ? zhCN : enUS;
+  const dateLocale = dateLocaleOf(locale);
   const empty = !value.date && !value.time;
   const moment = dueMoment(value);
   const error = errors.date ?? errors.time;

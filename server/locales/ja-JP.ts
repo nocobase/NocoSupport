@@ -1,0 +1,121 @@
+// Japanese server-side copy of the application.
+import type { AppServerResource } from './en-US.js';
+
+const jaJP: AppServerResource = {
+  inbox: {
+    ticketReplyUndelivered: {
+      title: '{{label}} の返信が顧客に届きませんでした',
+      body: '{{title}}',
+    },
+    taskSyncFailed: {
+      title: 'タスクが連携先の Issue を見失いました',
+      body: '{{title}}',
+    },
+    agentHandoff: {
+      title: 'エージェントが {{label}} の引き継ぎを提案しています',
+      body: '{{title}}',
+    },
+    knowledgeSyncFailed: {
+      title: '{{label}} の外部ドキュメントを同期できませんでした',
+      body: '{{error}}',
+    },
+    channelGroupUnbound: {
+      title: 'グループ {{label}} は会社への紐付け待ちです',
+      body: 'グループでボットがメンションされました。紐付けると、メッセージがチケットになります。',
+    },
+    agentRunFailed: {
+      title: 'エージェントが {{label}} を処理できませんでした',
+      body: '{{title}}',
+    },
+    ticketAssigned: {
+      title: '{{actor}} が {{label}} をあなたに割り当てました',
+      body: '{{title}}',
+    },
+    taskAssigned: {
+      title: '{{actor}} がタスクをあなたに割り当てました',
+      body: '{{title}}',
+    },
+    taskMentioned: {
+      title: '{{actor}} がタスクのコメントであなたをメンションしました',
+      body: '{{title}}',
+    },
+    ticketCustomerMessage: {
+      title: '{{label}} に顧客から新しいメッセージ',
+      body: '{{customer}}：{{excerpt}}',
+    },
+    ticketCustomerSilent: {
+      title: '{{label}}：顧客から {{days}} 日間返信がありません',
+      body: '{{title}}',
+    },
+    ticketTaskCompleted: {
+      title: '{{actor}} が {{label}} のタスク「{{task}}」を完了しました',
+      body: '{{title}}',
+    },
+    ticketSlaWarning: {
+      title: '{{label}}：{{timer}}の期限が近づいています',
+      body: '{{title}}',
+    },
+    ticketSlaBreached: {
+      title: '{{label}}：{{timer}}の期限を過ぎています',
+      body: '{{title}}',
+    },
+    approvalRequested: {
+      title: '{{actor}} が {{label}} の判断を依頼しています',
+      body: '{{item}}',
+    },
+    approvalDecided: {
+      title: '{{label}} が{{outcome}}されました',
+      body: '{{item}} · {{actor}}',
+    },
+    approvalCommented: {
+      title: '{{actor}} が {{label}} にコメントしました',
+      body: '{{comment}}',
+    },
+    outcomes: { approved: '承認', rejected: '却下' },
+    timers: {
+      firstResponse: '初回応答',
+      nextResponse: '次回応答',
+      resolution: '解決',
+    },
+    approvalItems: {
+      refund: '返金',
+      discount: '値引き',
+      extendService: 'サービス延長',
+      outOfScope: '対象外の作業',
+      other: 'その他',
+    },
+    someone: '誰か',
+  },
+  channelNotifications: {
+    events: {
+      ticketCreated: '新しいチケット',
+      ticketSlaBreached: 'SLA 違反',
+      ticketUnassigned: '未割り当て',
+    },
+    slaBreached: { content: '{{timer}}の期限を過ぎています（期限 {{dueAt}}）' },
+    unassigned: {
+      content: '作成から {{minutes}} 分経っても誰も担当していません',
+    },
+    timers: {
+      firstResponse: '初回応答',
+      nextResponse: '次回応答',
+      resolution: '解決',
+    },
+    owner: '担当者：{{name}}',
+    open: 'チケットを開く',
+    noOwner: '担当者なし',
+    unknownOwner: '不明',
+    test: {
+      open: '設定を開く',
+      title: 'テスト通知',
+      content: {
+        ticketCreated: '新しいチケットがここに投稿されます。',
+        ticketSlaBreached: 'SLA の期限を過ぎたチケットがここに投稿されます。',
+        ticketUnassigned:
+          '作成から {{minutes}} 分経っても誰も担当していないチケットがここに投稿されます。',
+      },
+    },
+  },
+};
+
+export default jaJP;

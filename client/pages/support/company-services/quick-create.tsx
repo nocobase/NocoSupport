@@ -1,7 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { enUS, zhCN } from 'date-fns/locale';
 import { ShieldCheckIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 
@@ -20,6 +19,7 @@ import { QuickCreateFrame, QuickCreateRow } from '../quick-create-row.js';
 import type { CompanyService, Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { toDateOnly } from '../values.js';
+import { dateLocaleOf } from '#hooks/use-date-locale';
 
 const FORM_ID = 'company-service-quick-create';
 
@@ -76,7 +76,7 @@ function QuickCreateServiceForm({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const dateLocale = locale.startsWith('zh') ? zhCN : enUS;
+  const dateLocale = dateLocaleOf(locale);
   const api = useApiClient();
   const toaster = useToaster();
   const { session } = useAuthentication();

@@ -4,7 +4,6 @@ import {
   type LifecycleClient,
   LifecycleRequestError,
 } from '@nocobase/lifecycle/react';
-import { enUS, zhCN } from 'date-fns/locale';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { DatePicker } from '#components/date-picker';
@@ -48,6 +47,7 @@ import type {
   TicketOptions,
   TicketState,
 } from '../types.js';
+import { dateLocaleOf } from '#hooks/use-date-locale';
 
 type FireResult =
   | { readonly ok: true }
@@ -379,7 +379,7 @@ function PauseUntilDialog({
   const [error, setError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
-  const dateLocale = locale.startsWith('zh') ? zhCN : enUS;
+  const dateLocale = dateLocaleOf(locale);
 
   async function submit(): Promise<void> {
     if (!date || !/^\d{2}:\d{2}$/u.test(time)) {

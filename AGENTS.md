@@ -159,6 +159,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/attachments.md](.agents/rules/attachments.md)                     | Changing what may be uploaded, or adding an administration page for files                                    |
 | [.agents/rules/workflows.md](.agents/rules/workflows.md)                         | Changing Workflow management's page, or adding a workflow to it                                              |
 | [.agents/rules/channel-notifications.md](.agents/rules/channel-notifications.md) | Changing what the support business posts to team chat channels, or adding an event or a platform to it       |
+| [.agents/rules/languages.md](.agents/rules/languages.md)                         | Adding or changing user-facing words: every key goes into all twelve languages                               |
 
 ## Visible and manageable role assignments
 

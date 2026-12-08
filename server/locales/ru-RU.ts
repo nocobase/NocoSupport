@@ -1,0 +1,122 @@
+// Russian server-side copy: in-app notification text and channel notification posts.
+import type { AppServerResource } from './en-US.js';
+
+const ruRU: AppServerResource = {
+  inbox: {
+    ticketReplyUndelivered: {
+      title: 'Ответ по {{label}} не дошёл до клиента',
+      body: '{{title}}',
+    },
+    taskSyncFailed: {
+      title: 'Задача потеряла связь с отслеживаемой Issue',
+      body: '{{title}}',
+    },
+    agentHandoff: {
+      title: 'Agent предлагает вам взять {{label}}',
+      body: '{{title}}',
+    },
+    knowledgeSyncFailed: {
+      title: 'Не удалось синхронизировать внешние документы из {{label}}',
+      body: '{{error}}',
+    },
+    channelGroupUnbound: {
+      title: 'Группа {{label}} ждёт привязки к компании',
+      body: 'Там упомянули бота. Когда группа будет привязана, сообщения из неё станут тикетами.',
+    },
+    agentRunFailed: {
+      title: 'Agent не смог поработать над {{label}}',
+      body: '{{title}}',
+    },
+    ticketAssigned: {
+      title: '{{actor}} назначает вам {{label}}',
+      body: '{{title}}',
+    },
+    taskAssigned: {
+      title: '{{actor}} назначает вам задачу',
+      body: '{{title}}',
+    },
+    taskMentioned: {
+      title: '{{actor}} упоминает вас в комментарии к задаче',
+      body: '{{title}}',
+    },
+    ticketCustomerMessage: {
+      title: 'Новое сообщение клиента по {{label}}',
+      body: '{{customer}}: {{excerpt}}',
+    },
+    ticketCustomerSilent: {
+      title: '{{label}}: клиент не отвечает уже {{days}} дн.',
+      body: '{{title}}',
+    },
+    ticketTaskCompleted: {
+      title: '{{actor}} выполняет задачу «{{task}}» по {{label}}',
+      body: '{{title}}',
+    },
+    ticketSlaWarning: {
+      title: '{{label}}: скоро срок — {{timer}}',
+      body: '{{title}}',
+    },
+    ticketSlaBreached: {
+      title: '{{label}}: просрочено — {{timer}}',
+      body: '{{title}}',
+    },
+    approvalRequested: {
+      title: '{{actor}} просит вас принять решение: {{label}}',
+      body: '{{item}}',
+    },
+    approvalDecided: {
+      title: '{{label}}: {{outcome}}',
+      body: '{{item}} · {{actor}}',
+    },
+    approvalCommented: {
+      title: '{{actor}} комментирует {{label}}',
+      body: '{{comment}}',
+    },
+    outcomes: { approved: 'одобрено', rejected: 'отклонено' },
+    timers: {
+      firstResponse: 'первый ответ',
+      nextResponse: 'следующий ответ',
+      resolution: 'решение',
+    },
+    approvalItems: {
+      refund: 'Возврат средств',
+      discount: 'Скидка',
+      extendService: 'Продление услуги',
+      outOfScope: 'Работы вне объёма услуг',
+      other: 'Другое',
+    },
+    someone: 'Кто-то',
+  },
+  channelNotifications: {
+    events: {
+      ticketCreated: 'Новый тикет',
+      ticketSlaBreached: 'Нарушен SLA',
+      ticketUnassigned: 'Не назначен',
+    },
+    slaBreached: { content: 'Просрочено: {{timer}} (срок {{dueAt}})' },
+    unassigned: {
+      content: 'Никто не взял его через {{minutes}} мин. после создания',
+    },
+    timers: {
+      firstResponse: 'Первый ответ',
+      nextResponse: 'Следующий ответ',
+      resolution: 'Решение',
+    },
+    owner: 'Ответственный: {{name}}',
+    open: 'Открыть тикет',
+    noOwner: 'Нет ответственного',
+    unknownOwner: 'Неизвестно',
+    test: {
+      open: 'Открыть настройки',
+      title: 'Тестовое уведомление',
+      content: {
+        ticketCreated: 'Новые тикеты будут публиковаться здесь.',
+        ticketSlaBreached:
+          'Тикеты, у которых истёк срок по SLA, будут публиковаться здесь.',
+        ticketUnassigned:
+          'Тикеты, которые никто не взял через {{minutes}} мин. после создания, будут публиковаться здесь.',
+      },
+    },
+  },
+};
+
+export default ruRU;

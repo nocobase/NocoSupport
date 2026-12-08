@@ -1,0 +1,123 @@
+// French (France) copy of the application's server-side strings; keys follow en-US.ts.
+import type { AppServerResource } from './en-US.js';
+
+const frFR: AppServerResource = {
+  inbox: {
+    ticketReplyUndelivered: {
+      title: 'Une réponse sur {{label}} n’a pas été remise au client',
+      body: '{{title}}',
+    },
+    taskSyncFailed: {
+      title: 'Une tâche a perdu l’issue qu’elle suit',
+      body: '{{title}}',
+    },
+    agentHandoff: {
+      title: 'Un Agent vous propose de prendre en charge {{label}}',
+      body: '{{title}}',
+    },
+    knowledgeSyncFailed: {
+      title: 'Impossible de synchroniser les documents externes de {{label}}',
+      body: '{{error}}',
+    },
+    channelGroupUnbound: {
+      title: 'Le groupe {{label}} attend d’être associé à une entreprise',
+      body: 'Quelqu’un y a mentionné le bot. Une fois le groupe associé, ses messages deviennent des tickets.',
+    },
+    agentRunFailed: {
+      title: 'Un Agent n’a pas pu traiter {{label}}',
+      body: '{{title}}',
+    },
+    ticketAssigned: {
+      title: '{{actor}} vous a assigné {{label}}',
+      body: '{{title}}',
+    },
+    taskAssigned: {
+      title: '{{actor}} vous a assigné une tâche',
+      body: '{{title}}',
+    },
+    taskMentioned: {
+      title: '{{actor}} vous a mentionné dans un commentaire de tâche',
+      body: '{{title}}',
+    },
+    ticketCustomerMessage: {
+      title: 'Nouveau message du client sur {{label}}',
+      body: '{{customer}} : {{excerpt}}',
+    },
+    ticketCustomerSilent: {
+      title: '{{label}} : aucune réponse du client depuis {{days}} jours',
+      body: '{{title}}',
+    },
+    ticketTaskCompleted: {
+      title: '{{actor}} a terminé la tâche « {{task}} » sur {{label}}',
+      body: '{{title}}',
+    },
+    ticketSlaWarning: {
+      title: '{{label}} : échéance proche pour {{timer}}',
+      body: '{{title}}',
+    },
+    ticketSlaBreached: {
+      title: '{{label}} : {{timer}} en retard',
+      body: '{{title}}',
+    },
+    approvalRequested: {
+      title: '{{actor}} vous demande de statuer sur {{label}}',
+      body: '{{item}}',
+    },
+    approvalDecided: {
+      title: '{{label}} a été {{outcome}}',
+      body: '{{item}} · {{actor}}',
+    },
+    approvalCommented: {
+      title: '{{actor}} a commenté {{label}}',
+      body: '{{comment}}',
+    },
+    outcomes: { approved: 'approuvé', rejected: 'rejeté' },
+    timers: {
+      firstResponse: 'première réponse',
+      nextResponse: 'réponse suivante',
+      resolution: 'résolution',
+    },
+    approvalItems: {
+      refund: 'Remboursement',
+      discount: 'Remise',
+      extendService: 'Prolongation de service',
+      outOfScope: 'Travail hors périmètre',
+      other: 'Autre',
+    },
+    someone: 'Quelqu’un',
+  },
+  channelNotifications: {
+    events: {
+      ticketCreated: 'Nouveau ticket',
+      ticketSlaBreached: 'SLA dépassé',
+      ticketUnassigned: 'Non assigné',
+    },
+    slaBreached: { content: '{{timer}} en retard (échéance {{dueAt}})' },
+    unassigned: {
+      content:
+        'Personne ne l’a pris en charge {{minutes}} minutes après sa création',
+    },
+    timers: {
+      firstResponse: 'Première réponse',
+      nextResponse: 'Réponse suivante',
+      resolution: 'Résolution',
+    },
+    owner: 'Responsable : {{name}}',
+    open: 'Ouvrir le ticket',
+    noOwner: 'Aucun responsable',
+    unknownOwner: 'Inconnu',
+    test: {
+      open: 'Ouvrir les paramètres',
+      title: 'Notification de test',
+      content: {
+        ticketCreated: 'Les nouveaux tickets seront publiés ici.',
+        ticketSlaBreached:
+          'Les tickets qui dépassent une échéance SLA seront publiés ici.',
+        ticketUnassigned:
+          'Les tickets que personne n’a pris en charge {{minutes}} minutes après leur création seront publiés ici.',
+      },
+    },
+  },
+};
+
+export default frFR;

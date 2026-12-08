@@ -91,10 +91,10 @@ const enUS = {
           'Keep the group’s images and files on the ticket (not for external groups)',
         receive: 'Receive messages',
         botAdded:
-          'Show a group under Service > Channels > Feishu / Lark as soon as the bot is added',
+          'Show a group under Support > Channels > Feishu / Lark as soon as the bot is added',
         botRemoved: 'Remove a group when the bot is removed',
         disbanded:
-          'Take a disbanded group off Service > Channels > Feishu / Lark',
+          'Take a disbanded group off Support > Channels > Feishu / Lark',
         chatUpdated:
           'Group settings changed: a renamed group shows its new name here',
       },
@@ -108,7 +108,7 @@ const enUS = {
         'Create the customer’s group with only your own colleagues in it for now, choosing **Topic** as the group mode: everything said there is in a topic, so a customer cannot add to a ticket outside its thread by mistake, and a customer’s new topic opens a ticket without mentioning the bot.',
       group:
         'Add the bot to the group: in the group’s settings, under Group bots, choose Add bot and pick this app.',
-      bind: 'The group appears under Service > Channels > Feishu / Lark: bind it to a company, and optionally a default contact.',
+      bind: 'The group appears under Support > Channels > Feishu / Lark: bind it to a company, and optionally a default contact.',
       invite:
         'Once it is bound, invite the customer to the group: what they write from the start opens tickets.',
     },
@@ -126,7 +126,7 @@ const enUS = {
         'In the channel, type /invite @ and the bot’s name to invite it.',
       createChannel:
         'In Slack, choose + beside Channels in the sidebar and create a channel for the customer, such as ext-customer-name, public or private. Keep it to your own colleagues for now.',
-      bind: 'The channel appears under Service > Channels > Slack at once: bind it to a company, and optionally a default contact.',
+      bind: 'The channel appears under Support > Channels > Slack at once: bind it to a company, and optionally a default contact.',
       invite:
         'Once it is bound, invite the customer: choose the channel’s name, then Invite people from other companies under Add people, and enter their email (this is Slack Connect, usually on a paid plan). A mention of the bot then opens a ticket; what your own colleagues write in a ticket’s thread counts as a support reply.',
     },
@@ -151,7 +151,7 @@ const enUS = {
       invite:
         'After saving, open the invite link shown below to add the bot to a server.',
       channel:
-        'Mention the bot in a channel. The channel then appears under Service > Channels > Discord: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
+        'Mention the bot in a channel. The channel then appears under Support > Channels > Discord: bind it to a company and a default contact. If colleagues and customers share the server, also enter your colleagues’ roles.',
     },
     api: {
       title: 'How to use it',
@@ -288,7 +288,7 @@ const enUS = {
       actions: 'Actions',
     },
     groupsElsewhere:
-      'Managed under Service > Channels > {{entry}}: bind each to a company, remove one, or retry what failed.',
+      'Managed under Support > Channels > {{entry}}: bind each to a company, remove one, or retry what failed.',
     openGroups: 'Manage',
     waiting: '{{count}} waiting for a binding',
     ticketsOpen: 'Open {{count}}',
