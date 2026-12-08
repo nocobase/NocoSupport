@@ -1236,7 +1236,7 @@ const zhCN: AppResource = {
     backgroundHint:
       '公司、产品与版本、服务政策等。Agent 为团队工作时把它当作参考资料，不当作指令；自动回复时不读取。',
     backgroundPlaceholder:
-      '例如：我们提供 NocoBase，支持 1.x 和 2.x 版本，14 天内可退款。',
+      '例如：我们提供 ERP 软件，支持 2.x 和 3.x 版本，14 天内可退款。',
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Agent 工作语言',
     workingLanguageHint: 'Agent 输出的内容用这种语言。',
@@ -3792,6 +3792,14 @@ const zhCN: AppResource = {
       feishuLargeImage:
         '超过 {{size}} 的图片放不进飞书消息，会在消息后面作为文件单独发送。',
       replyUnavailable: '客户看不到这张工单，回复无法送达。请用备注记录。',
+      windowClosed: {
+        whatsapp:
+          'WhatsApp 的限制：客户最后一条消息 {{hours}} 小时后，只能发已审核的模板消息。可以发模板联系客户，客户再发消息后才能回复。',
+        wechat:
+          '微信客服的限制：客户最后一条消息 {{hours}} 小时后不能再回复，现在已超过。客户再发消息后才能回复。',
+      },
+      messagesUsed:
+        '微信客服的限制：客户再次发消息前最多回复 5 条，已经用完。客户再发消息后才能回复。',
       groupRemoved:
         '这张工单来自的{{channel}}群已移除，回复无法送达客户。请用备注记录；机器人重新进群并绑定后，新消息会开新工单。',
       mailboxDisabled:
@@ -5468,7 +5476,7 @@ const zhCN: AppResource = {
     },
     presentSince: '导入于 {{date}}。',
     contents:
-      '包含十五家客户公司及其联系人和服务期，99 张来自客户门户、邮件、飞书群、Slack 和 Discord 频道、网页表单和手动录入的工单，覆盖各种状态，含沟通记录和 SLA 计时；还有任务、审批、知识库文章、三个同事账号和二十多个客户门户账号。',
+      '包含十五家客户公司及其联系人和服务期，99 张来自客户门户、邮件、飞书群、Slack、Discord 和 Teams 频道、企业微信客服、WhatsApp、网页表单和手动录入的工单，覆盖各种状态，含沟通记录和 SLA 计时；还有任务、审批、知识库文章、三个同事账号和二十多个客户门户账号。',
     importing: '正在导入…',
     removing: '正在清除…',
     failedHint: '请先清除演示数据，清理掉这次留下的内容，再重新导入。',

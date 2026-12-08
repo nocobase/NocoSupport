@@ -3798,6 +3798,14 @@ const zhTW: AppResource = {
       feishuLargeImage:
         '超過 {{size}} 的圖片放不進飛書訊息，會在訊息後面作為檔案單獨傳送。',
       replyUnavailable: '客戶看不到這張工單，回覆無法送達。請用備註記錄。',
+      windowClosed: {
+        whatsapp:
+          'WhatsApp 的限制：客戶最後一則訊息 {{hours}} 小時後，只能傳送已審核的範本訊息。可以傳送範本聯絡客戶，客戶再傳訊息後才能回覆。',
+        wechat:
+          '微信客服的限制：客戶最後一則訊息 {{hours}} 小時後不能再回覆，現在已超過。客戶再傳訊息後才能回覆。',
+      },
+      messagesUsed:
+        '微信客服的限制：客戶再次傳訊息前最多回覆 5 則，已經用完。客戶再傳訊息後才能回覆。',
       groupRemoved:
         '這張工單來自的{{channel}}群組已移除，回覆無法送達客戶。請用備註記錄；機器人重新進群組並綁定後，新訊息會開新工單。',
       mailboxDisabled:

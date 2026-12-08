@@ -4068,6 +4068,14 @@ const frFR: AppResource = {
         'Les images de plus de {{size}} ne tiennent pas dans un message Feishu : elles le suivent comme fichiers séparés.',
       replyUnavailable:
         'Le client ne peut pas voir ce ticket : une réponse ne lui parviendrait pas. Utilisez plutôt une note interne.',
+      windowClosed: {
+        whatsapp:
+          'Limite de WhatsApp : passé {{hours}} heures après le dernier message du client, seuls des modèles approuvés peuvent être envoyés. Envoyez un modèle pour le joindre ; dès qu’il écrit à nouveau, vous pourrez répondre.',
+        wechat:
+          'Limite du service client WeChat : passé {{hours}} heures après le dernier message du client, il n’est plus possible de répondre. Dès qu’il écrit à nouveau, vous pourrez répondre.',
+      },
+      messagesUsed:
+        'Limite du service client WeChat : cinq messages au plus jusqu’à ce que le client écrive à nouveau, et ils sont épuisés. Dès qu’il écrit à nouveau, vous pourrez répondre.',
       groupRemoved:
         'Le groupe {{channel}} d’où vient ce ticket a été supprimé : une réponse ne peut donc pas atteindre le client. Consignez-la dans une note ; une fois le bot de retour dans le groupe et celui-ci à nouveau associé, les nouveaux messages ouvriront de nouveaux tickets.',
       mailboxDisabled:

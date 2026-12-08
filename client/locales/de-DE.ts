@@ -4105,6 +4105,14 @@ const deDE: AppResource = {
         'Bilder über {{size}} passen nicht in eine Feishu-Nachricht: Sie folgen ihr als eigene Dateien.',
       replyUnavailable:
         'Der Kunde kann dieses Ticket nicht sehen, daher würde eine Antwort ihn nicht erreichen. Verwenden Sie stattdessen eine interne Notiz.',
+      windowClosed: {
+        whatsapp:
+          'WhatsApp-Beschränkung: {{hours}} Stunden nach der letzten Nachricht des Kunden lassen sich nur noch genehmigte Vorlagen senden. Senden Sie eine Vorlage, um ihn zu erreichen; sobald er wieder schreibt, können Sie antworten.',
+        wechat:
+          'Beschränkung des WeChat-Kundendienstes: {{hours}} Stunden nach der letzten Nachricht des Kunden ist keine Antwort mehr möglich. Sobald er wieder schreibt, können Sie antworten.',
+      },
+      messagesUsed:
+        'Beschränkung des WeChat-Kundendienstes: höchstens fünf Nachrichten, bis der Kunde wieder schreibt, und sie sind aufgebraucht. Sobald er wieder schreibt, können Sie antworten.',
       groupRemoved:
         'Die {{channel}}-Gruppe, aus der dieses Ticket stammt, wurde entfernt, daher kann eine Antwort den Kunden nicht erreichen. Halten Sie sie in einer Notiz fest; sobald der Bot wieder in der Gruppe ist und sie erneut zugeordnet ist, eröffnen neue Nachrichten neue Tickets.',
       mailboxDisabled:

@@ -4035,6 +4035,14 @@ const esES: AppResource = {
         'Las imágenes de más de {{size}} no caben en un mensaje de Feishu: se envían a continuación como archivos aparte.',
       replyUnavailable:
         'El cliente no puede ver este ticket, así que una respuesta no le llegaría. Usa una nota interna.',
+      windowClosed: {
+        whatsapp:
+          'Límite de WhatsApp: pasadas {{hours}} horas desde el último mensaje del cliente, solo se pueden enviar plantillas aprobadas. Envíe una plantilla para contactarle; cuando vuelva a escribir, podrá responder.',
+        wechat:
+          'Límite del servicio al cliente de WeChat: pasadas {{hours}} horas desde el último mensaje del cliente, ya no se puede responder. Cuando vuelva a escribir, podrá responder.',
+      },
+      messagesUsed:
+        'Límite del servicio al cliente de WeChat: como máximo cinco mensajes hasta que el cliente vuelva a escribir, y ya se han usado. Cuando vuelva a escribir, podrá responder.',
       groupRemoved:
         'Se eliminó el grupo de {{channel}} del que procede este ticket, así que una respuesta no puede llegar al cliente. Regístrala en una nota; cuando el bot vuelva al grupo y se vincule de nuevo, los mensajes nuevos abrirán tickets nuevos.',
       mailboxDisabled:

@@ -350,6 +350,8 @@ function TicketPageContent({
   // are on (as the assistant panel reads it).
   const [assistantOn, setAssistantOn] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Why the chat's platform takes no reply now, which the reply window above the composer reads and Reply says.
+  const [replyShut, setReplyShut] = useState<string | null>(null);
   // Its list, read while it is closed, so it opens at its size.
   const assistantPreview = useAssistantPreview(
     ticketId,
@@ -1130,6 +1132,7 @@ function TicketPageContent({
                   source={ticket.source}
                   onPosted={onPosted}
                   revision={`${request.revision}:${ticket.version}`}
+                  onShut={setReplyShut}
                 />
               ) : null}
               {ticket.can.handle ? (
@@ -1141,6 +1144,7 @@ function TicketPageContent({
                   onStale={refreshAll}
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
+                  replyShut={replyShut}
                   actionsPending={!asideReady}
                   assistant={
                     assistantOn

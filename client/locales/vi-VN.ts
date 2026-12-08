@@ -3971,6 +3971,14 @@ const viVN: AppResource = {
         'Ảnh lớn hơn {{size}} không vừa trong tin nhắn Feishu: chúng được gửi tiếp theo dưới dạng tệp riêng.',
       replyUnavailable:
         'Khách hàng không thấy ticket này nên câu trả lời sẽ không đến được họ. Hãy dùng ghi chú nội bộ.',
+      windowClosed: {
+        whatsapp:
+          'Giới hạn của WhatsApp: sau {{hours}} giờ kể từ tin nhắn cuối của khách hàng, chỉ gửi được mẫu tin đã duyệt. Hãy gửi mẫu tin để liên hệ; khi khách hàng nhắn lại, bạn có thể trả lời.',
+        wechat:
+          'Giới hạn của chăm sóc khách hàng WeChat: sau {{hours}} giờ kể từ tin nhắn cuối của khách hàng, không thể trả lời nữa. Khi khách hàng nhắn lại, bạn có thể trả lời.',
+      },
+      messagesUsed:
+        'Giới hạn của chăm sóc khách hàng WeChat: tối đa năm tin nhắn cho đến khi khách hàng nhắn lại, và đã dùng hết. Khi khách hàng nhắn lại, bạn có thể trả lời.',
       groupRemoved:
         'Nhóm {{channel}} mà ticket này đến từ đó đã bị gỡ nên câu trả lời không đến được khách hàng. Hãy ghi lại trong ghi chú; khi bot quay lại nhóm và được liên kết lại, tin nhắn mới sẽ mở ticket mới.',
       mailboxDisabled:

@@ -164,11 +164,25 @@ it('says on a ticket whether a reply can still reach the customer', async () => 
   expect(await screen.findByText(/Replies reach them until/)).toBeTruthy();
   cleanup();
   open = false;
+  const onShut = vi.fn();
   await renderSupport(
-    <ImReplyWindow ticketId='ticket-1' source='whatsapp' revision={0} />,
+    <ImReplyWindow
+      ticketId='ticket-1'
+      source='whatsapp'
+      revision={0}
+      onShut={onShut}
+    />,
     { api, grants: {}, route: '/' },
   );
-  expect(await screen.findByText(/Past the 24-hour window/)).toBeTruthy();
+  // Past the window nothing is said here: the reply box turns Reply off with WhatsApp's rule.
+  await waitFor(() =>
+    expect(onShut).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        'WhatsApp lets a business reply freely only within 24 hours',
+      ),
+    ),
+  );
+  expect(screen.queryByText(/reach them/)).toBeNull();
 });
 
 const usableTemplates = [

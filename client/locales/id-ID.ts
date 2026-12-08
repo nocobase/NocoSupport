@@ -4002,6 +4002,14 @@ const idID: AppResource = {
         'Gambar di atas {{size}} tidak muat dalam pesan Feishu: gambar dikirim menyusul sebagai berkas tersendiri.',
       replyUnavailable:
         'Pelanggan tidak dapat melihat tiket ini, jadi balasan tidak akan sampai. Gunakan catatan internal.',
+      windowClosed: {
+        whatsapp:
+          'Batasan WhatsApp: setelah {{hours}} jam sejak pesan terakhir pelanggan, hanya templat yang disetujui yang bisa dikirim. Kirim templat untuk menghubunginya; setelah pelanggan menulis lagi, Anda bisa membalas.',
+        wechat:
+          'Batasan layanan pelanggan WeChat: setelah {{hours}} jam sejak pesan terakhir pelanggan, balasan tidak bisa dikirim lagi. Setelah pelanggan menulis lagi, Anda bisa membalas.',
+      },
+      messagesUsed:
+        'Batasan layanan pelanggan WeChat: paling banyak lima pesan sampai pelanggan menulis lagi, dan semuanya sudah terpakai. Setelah pelanggan menulis lagi, Anda bisa membalas.',
       groupRemoved:
         'Grup {{channel}} asal tiket ini sudah dihapus, jadi balasan tidak dapat sampai ke pelanggan. Catat di catatan; setelah bot kembali ke grup dan grup dikaitkan lagi, pesan baru akan membuka tiket baru.',
       mailboxDisabled:

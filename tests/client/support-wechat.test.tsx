@@ -175,26 +175,37 @@ it('says on a ticket how many messages are left', async () => {
   expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
 });
 
-it('says when the five are used, and names the 48-hour window when it is past', async () => {
-  await panel({ ...thread, replyMessagesLeft: 0 });
-  expect(await screen.findByText(/takes five messages/)).toBeTruthy();
+it('hands the reply box WeChat’s rule when the five are used or the 48 hours are past, saying nothing here', async () => {
+  const onShut = vi.fn();
+  const shown = async (data: unknown) => {
+    const api = vi.fn((call: ApiCall) =>
+      call.method === 'GET' && call.path === 'tickets/t1/imThread'
+        ? { data }
+        : new Response(null, { status: 404 }),
+    );
+    await renderSupport(
+      <ImReplyWindow
+        ticketId='t1'
+        source='wechat'
+        revision={1}
+        onShut={onShut}
+      />,
+      { api, grants: {}, route: '/tickets/all/t1' },
+    );
+  };
+  await shown({ ...thread, replyMessagesLeft: 0 });
+  await waitFor(() =>
+    expect(onShut).toHaveBeenLastCalledWith(
+      expect.stringContaining('at most five messages'),
+    ),
+  );
+  expect(screen.queryByText(/reach them/)).toBeNull();
   cleanup();
-  await panel({
-    ...thread,
-    replyWindowOpen: false,
-    deliveries: [
-      {
-        id: 'd1',
-        kind: 'reply',
-        state: 'failed',
-        attempts: 1,
-        error: 'TOO_MANY_MESSAGES',
-        createdAt: '2026-11-06T10:00:00.000Z',
-        sentAt: null,
-      },
-    ],
-  });
-  // Past the window, what is left does not matter: why the last reply failed is said beside it.
-  expect(await screen.findByText(/Past the 48-hour window/)).toBeTruthy();
-  expect(screen.queryByText(/takes five messages/)).toBeNull();
+  await shown({ ...thread, replyWindowOpen: false });
+  // Past the window, what is left does not matter.
+  await waitFor(() =>
+    expect(onShut).toHaveBeenLastCalledWith(
+      expect.stringContaining('within 48 hours'),
+    ),
+  );
 });

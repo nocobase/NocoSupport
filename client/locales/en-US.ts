@@ -1338,7 +1338,7 @@ const enUS = {
     backgroundHint:
       'What the agent should know when it works for the team: your company, products and versions, service policies. It treats it as reference, not as orders, and does not read it in an automatic reply.',
     backgroundPlaceholder:
-      'For example: We make NocoBase. Supported versions are 1.x and 2.x. Refunds within 14 days.',
+      'For example: We make ERP software. Supported versions are 2.x and 3.x. Refunds within 14 days.',
     backgroundCount: '{{count}} / {{max}}',
     workingLanguage: 'Agent working language',
     workingLanguageHint: 'What the agent writes is in this language.',
@@ -4023,6 +4023,14 @@ const enUS = {
         'Images over {{size}} do not fit in a Feishu message: they follow it as files of their own.',
       replyUnavailable:
         'The customer can’t see this ticket, so a reply would not reach them. Use an internal note instead.',
+      windowClosed: {
+        whatsapp:
+          'WhatsApp lets a business reply freely only within {{hours}} hours of the customer’s last message, and that time has passed. Send an approved template to reach them; once they write again, you can reply.',
+        wechat:
+          'WeChat customer service lets a business reply only within {{hours}} hours of the customer’s last message, and that time has passed. Once the customer writes again, you can reply.',
+      },
+      messagesUsed:
+        'WeChat customer service takes at most five messages until the customer writes again, and they are used up. Once the customer writes again, you can reply.',
       groupRemoved:
         'The {{channel}} group this ticket came from was removed, so a reply cannot reach the customer. Record it in a note; once the bot is back in the group and it is bound again, new messages open new tickets.',
       mailboxDisabled:
@@ -5794,7 +5802,7 @@ const enUS = {
     },
     presentSince: 'Imported {{date}}.',
     contents:
-      'Fifteen customer companies with their contacts and service terms; 99 tickets from the customer portal, email, Feishu groups, Slack and Discord channels, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
+      'Fifteen customer companies with their contacts and service terms; 99 tickets from the customer portal, email, Feishu groups, Slack, Discord and Teams channels, WeCom customer service, WhatsApp, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
     importing: 'Importing…',
     removing: 'Removing…',
     failedHint:

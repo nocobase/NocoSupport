@@ -189,6 +189,11 @@ export interface ComposerProps {
    * so Reply, Note and the assistant appear together rather than the assistant's button joining a moment later.
    */
   readonly actionsPending?: boolean;
+  /**
+   * Why the chat's platform takes no reply now (a WhatsApp or WeChat window past, WeChat's messages used up), from
+   * `ImReplyWindow`: Reply is off and says so, as for any other reason.
+   */
+  readonly replyShut?: string | null;
 }
 
 /**
@@ -207,6 +212,7 @@ export function Composer({
   onNotFound,
   assistant,
   actionsPending = false,
+  replyShut = null,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
@@ -252,7 +258,7 @@ export function Composer({
     (ticket.portalVisible ||
       ticket.hasMailThread ||
       ticket.source === 'api' ||
-      (imSource && !chatGone)) &&
+      (imSource && !chatGone && !replyShut)) &&
     !ticket.mergedIntoId;
   // Why Reply is unavailable, said on its tab.
   const replyUnavailable = canReply
@@ -261,7 +267,10 @@ export function Composer({
       ? t('tickets.composer.mailboxDisabled', {
           name: replyMailbox?.name ?? '',
         })
-      : (channelOff ?? chatGone ?? t('tickets.composer.replyUnavailable'));
+      : (channelOff ??
+        chatGone ??
+        replyShut ??
+        t('tickets.composer.replyUnavailable'));
   const api = useApiClient();
   const toaster = useToaster();
   const languageName = useLanguageName();

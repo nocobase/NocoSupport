@@ -1,5 +1,4 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { cn } from 'cn';
 import { type ReactElement, useEffect, useRef } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
@@ -22,13 +21,15 @@ interface ReplyWindow {
 /**
  * Above the reply box of a ticket from a chat that is answered only for a while after the customer wrote: until when a
  * reply reaches them, how many more may go on WeChat, and on WhatsApp the template that reaches them after it. Nothing
- * for any other channel.
+ * for any other channel. Once no reply can go, nothing is said here: `onShut` hands the platform's rule to the reply
+ * box, which turns Reply off and says it there.
  */
 export function ImReplyWindow({
   ticketId,
   source,
   revision,
   onPosted,
+  onShut,
 }: {
   readonly ticketId: string;
   readonly source: TicketSource;
@@ -36,6 +37,8 @@ export function ImReplyWindow({
   readonly revision: number | string;
   /** A template sent from here joins the timeline like any reply. */
   readonly onPosted?: (entries: readonly Entry[], saved: TicketDetail) => void;
+  /** Why no reply can reach the customer now, the platform's rule, or null while one can. */
+  readonly onShut?: (reason: string | null) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -52,35 +55,39 @@ export function ImReplyWindow({
     reload();
   }, [revision, reload]);
   const data = windowed ? request.data?.data : undefined;
-  if (!data) return null;
   const left =
-    data.replyWindowOpen && typeof data.replyMessagesLeft === 'number'
+    data?.replyWindowOpen && typeof data.replyMessagesLeft === 'number'
       ? data.replyMessagesLeft
       : null;
-  const words = data.replyWindowUntil
-    ? [
-        data.replyWindowOpen
-          ? t('imChannel.panel.windowOpen', {
-              time: format.dateTime(data.replyWindowUntil),
-            })
-          : t('imChannel.panel.windowClosed', {
-              hours: data.replyWindowHours ?? 24,
-            }),
-        left === null
-          ? null
-          : left > 0
-            ? t('imChannel.panel.messagesLeft', { count: left })
-            : t('imChannel.panel.messagesUsed'),
-      ].filter((line): line is string => Boolean(line))
-    : [];
-  const stuck = data.replyWindowOpen === false || left === 0;
+  const shut = !data
+    ? null
+    : data.replyWindowOpen === false
+      ? t(`tickets.composer.windowClosed.${source}`, {
+          hours: data.replyWindowHours ?? (source === 'wechat' ? 48 : 24),
+        })
+      : left === 0
+        ? t('tickets.composer.messagesUsed')
+        : null;
+  useEffect(() => {
+    onShut?.(shut);
+  }, [shut, onShut]);
+  if (!data) return null;
+  const words =
+    data.replyWindowUntil && !shut
+      ? [
+          t('imChannel.panel.windowOpen', {
+            time: format.dateTime(data.replyWindowUntil),
+          }),
+          left === null
+            ? null
+            : t('imChannel.panel.messagesLeft', { count: left }),
+        ].filter((line): line is string => Boolean(line))
+      : [];
   if (!words.length && source !== 'whatsapp') return null;
   return (
     <div className='flex flex-wrap items-center justify-between gap-2 px-1 text-sm'>
       {words.length ? (
-        <p className={cn(stuck ? 'text-destructive' : 'text-muted-foreground')}>
-          {words.join(' ')}
-        </p>
+        <p className='text-muted-foreground'>{words.join(' ')}</p>
       ) : (
         <span />
       )}
