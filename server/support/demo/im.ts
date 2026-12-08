@@ -202,10 +202,12 @@ export async function createDemoGroups(
   const ago = (hours: number) => new Date(now.getTime() - hours * HOUR);
   for (const group of content.imGroups) {
     const person = PERSON_CHANNELS.has(group.provider);
-    // A WhatsApp conversation is its customer's number.
+    // A WhatsApp conversation is its customer's number: their contact's phone, or the number of one not yet a contact.
     const chatId =
       group.provider === 'whatsapp'
-        ? waIdOf(input.contacts.get(group.members[0] ?? '')?.phone)
+        ? group.number
+          ? phoneDigits(group.number)
+          : waIdOf(input.contacts.get(group.members[0] ?? '')?.phone)
         : demoChatId(group.provider);
     const bot = input.bots[group.provider];
     // The bot was added a day before anything was asked in the group.
@@ -323,7 +325,10 @@ async function keptUnbound(
           : messageId,
       chatId: group.chatId,
       rootMessageId,
-      senderId: demoOpenId(group.provider),
+      // In a person channel the customer writes as the chat itself.
+      senderId: PERSON_CHANNELS.has(group.provider)
+        ? group.chatId.slice(group.chatId.indexOf(':') + 1)
+        : demoOpenId(group.provider),
       senderName: said.name,
       fromOwnTenant: false,
       mentionsBot: Boolean(mention),

@@ -186,8 +186,8 @@ test('imports the WhatsApp demo connection, its conversation and ticket without 
   const group = zhCN.imGroups.find((g) => g.key === 'jonasWhatsapp')!;
   const groups = (await send(admin, 'GET', '/supportWhatsapp/groups')).body
     .data as Body[];
-  expect(groups).toHaveLength(1);
-  expect(groups[0]).toMatchObject({
+  expect(groups).toHaveLength(3);
+  expect(groups.find((g) => g.name === group.name)).toMatchObject({
     name: group.name,
     company: {
       name: zhCN.companies.find((c) => c.key === 'dingxin')!.name,
@@ -195,6 +195,28 @@ test('imports the WhatsApp demo connection, its conversation and ticket without 
     tickets: 1,
     waiting: 0,
   });
+  // Customers who are no contact yet wait, unbound, each in the conversation of the number they wrote from.
+  for (const key of ['priyaWhatsapp', 'lucasWhatsapp']) {
+    const waiting = zhCN.imGroups.find((g) => g.key === key)!;
+    expect(groups.find((g) => g.name === waiting.name)).toMatchObject({
+      company: null,
+      tickets: 0,
+      waiting: 1,
+    });
+    expect(
+      await query()
+        .selectFrom('messagingInbound')
+        .select(['chatId', 'senderId'])
+        .where('platform', '=', 'whatsapp')
+        .where('senderName', '=', waiting.waiting![0].name)
+        .execute(),
+    ).toEqual([
+      {
+        chatId: waiting.number!.replace(/\D/gu, ''),
+        senderId: waiting.number!.replace(/\D/gu, ''),
+      },
+    ]);
+  }
   const story = multilingualTickets.find((t) => t.key === 'germanRoleAccess')!;
   const ticket = await query()
     .selectFrom('tickets as t')
@@ -263,11 +285,17 @@ test('imports the WhatsApp demo connection, its conversation and ticket without 
   expect(
     await query()
       .selectFrom('messagingInbound')
-      .select('state')
+      .select(['state', 'reason'])
       .where('platform', '=', 'whatsapp')
       .where('state', 'not in', ['handled', 'ignored'])
       .execute(),
-  ).toEqual([]);
+  ).toEqual(
+    // Only the unbound customers' messages wait, kept until their conversation is bound.
+    Array.from({ length: 2 }, () => ({
+      state: 'waiting',
+      reason: 'GROUP_NOT_BOUND',
+    })),
+  );
 
   await cleared();
   expect(

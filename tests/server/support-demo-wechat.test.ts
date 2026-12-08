@@ -178,7 +178,13 @@ test('imports the WeCom demo connection, its conversations and tickets without r
   // Each customer's conversation shows on WeCom's page, bound to their company.
   const groups = (await send(admin, 'GET', '/supportWechat/groups')).body
     .data as Body[];
-  expect(groups).toHaveLength(2);
+  expect(groups).toHaveLength(3);
+  // A customer who is no contact yet waits, unbound, with what they wrote.
+  expect(
+    groups.find(
+      (g) => g.name === zhCN.imGroups.find((i) => i.key === 'zhouWechat')!.name,
+    ),
+  ).toMatchObject({ company: null, tickets: 0, waiting: 1 });
   for (const key of ['pengshuhuaWechat', 'liuyangWechat']) {
     const group = zhCN.imGroups.find((g) => g.key === key)!;
     expect(groups.find((g) => g.name === group.name)).toMatchObject({
@@ -236,11 +242,17 @@ test('imports the WeCom demo connection, its conversations and tickets without r
   expect(
     await query()
       .selectFrom('messagingInbound')
-      .select('state')
+      .select(['state', 'reason'])
       .where('platform', '=', 'wechat')
       .where('state', 'not in', ['handled', 'ignored'])
       .execute(),
-  ).toEqual([]);
+  ).toEqual(
+    // Only the unbound customers' messages wait, kept until their conversation is bound.
+    Array.from({ length: 1 }, () => ({
+      state: 'waiting',
+      reason: 'GROUP_NOT_BOUND',
+    })),
+  );
 
   await cleared();
   expect((await send(admin, 'GET', '/supportWechat')).body.data).toMatchObject({

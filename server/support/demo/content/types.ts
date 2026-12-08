@@ -397,6 +397,11 @@ export interface DemoImGroup {
   readonly company?: string;
   /** Contacts in it, by key: the channel names them, so what they write goes under them. */
   readonly members: readonly string[];
+  /**
+   * A WhatsApp customer who is none of the contacts: the number they write from, with its country code. A member's
+   * conversation is their contact's phone instead.
+   */
+  readonly number?: string;
   /** What was said in an unbound group, kept until it is bound: by whom, as the channel names them. */
   readonly waiting?: readonly {
     readonly name: string;

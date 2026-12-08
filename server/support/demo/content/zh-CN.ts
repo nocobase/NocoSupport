@@ -8026,6 +8026,55 @@ MySQL 的授权示例：\`GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO 'p
       company: 'dingxin',
       members: ['jonas'],
     },
+    // Customers who wrote before anyone bound them: none of them is a contact yet, so each waits on the channel's page
+    // with what they said, which becomes their ticket once bound.
+    {
+      key: 'priyaWhatsapp',
+      provider: 'whatsapp',
+      name: 'Priya Sharma +919820012345',
+      external: false,
+      topic: false,
+      members: [],
+      number: '+91 98200 12345',
+      waiting: [
+        {
+          name: 'Priya Sharma',
+          text: 'Hi, we are evaluating Perchwood ERP for our Mumbai distribution centre. Does the inventory module track batches and expiry dates?',
+          hoursAgo: 3,
+        },
+      ],
+    },
+    {
+      key: 'lucasWhatsapp',
+      provider: 'whatsapp',
+      name: 'Lucas Oliveira +5511987654321',
+      external: false,
+      topic: false,
+      members: [],
+      number: '+55 11 98765 4321',
+      waiting: [
+        {
+          name: 'Lucas Oliveira',
+          text: 'Olá! Somos novos clientes e ainda não recebemos o acesso ao portal de suporte. Podem nos ajudar?',
+          hoursAgo: 20,
+        },
+      ],
+    },
+    {
+      key: 'zhouWechat',
+      provider: 'wechat',
+      name: '周明轩',
+      external: false,
+      topic: false,
+      members: [],
+      waiting: [
+        {
+          name: '周明轩',
+          text: '你好，我是公司新来的 IT 负责人，之前对接的同事离职了。想确认一下我们的服务什么时候到期，以后找你们是不是都在这里？',
+          hoursAgo: 6,
+        },
+      ],
+    },
     {
       key: 'kangruiDiscord',
       provider: 'discord',
