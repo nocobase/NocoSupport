@@ -1,4 +1,5 @@
 import { scopedApiKeysToken } from '@nocobase/app-plugin-api-keys/server';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -16,6 +17,7 @@ import {
 import type { SupportChannelConnection } from '../support/channel-connection.js';
 import type { DemoChatConnection } from '../support/demo/import.js';
 import { SupportDemo } from '../support/demo/service.js';
+import { EVAL_ROOT_DIR, EVAL_SETS } from './support-agents/eval-sets.js';
 import { lifecycleParametersToken } from './lifecycles.js';
 import { supportAgentsToken } from './support-agents.js';
 import { supportKnowledgeSourcesToken } from './support-knowledge-sources.js';
@@ -30,6 +32,7 @@ import { supportTeamsToken } from './support-teams.js';
 import { supportWechatToken } from './support-wechat.js';
 import { supportWhatsappToken } from './support-whatsapp.js';
 import { supportWebhooksToken } from './support-webhooks.js';
+import { supportInboxToken } from './inbox.js';
 import { newWebhookSecret } from './support-webhooks/service.js';
 
 /**
@@ -79,6 +82,7 @@ export default class DemoProvider extends ServiceProvider<Application> {
         database: container.resolve(databaseManagerToken),
         appName: this.app.appName,
         basePath: () => this.app.publicBasePath,
+        publicOrigin: () => this.app.config.get<string>('app.publicOrigin'),
         parameters: () => container.resolve(lifecycleParametersToken),
         users: () => container.resolve(userManagementServiceToken),
         accounts: () => container.resolve(userAdministrationServiceToken),
@@ -106,6 +110,22 @@ export default class DemoProvider extends ServiceProvider<Application> {
             ] as const
           ).find((tracker) => tracker.platform === platform)?.connectionId ??
           null,
+        // As the Evaluations page reads them, so the demo's evaluations compare with one started now.
+        evalSets: () =>
+          Promise.all(
+            EVAL_SETS.map(async (entry) => {
+              const loaded = await entry.load(
+                EVAL_ROOT_DIR,
+                container.resolve(agentsToken),
+                container.resolve(databaseManagerToken).connection(),
+              );
+              return {
+                name: entry.name,
+                cases: loaded.set.cases,
+                metadata: loaded.metadata,
+              };
+            }),
+          ),
         briefSkillVersion: () =>
           container
             .resolve(supportAgentsToken)
@@ -211,6 +231,7 @@ export default class DemoProvider extends ServiceProvider<Application> {
           )
             await feishu.channel().connect();
         },
+        flushInbox: () => container.resolve(supportInboxToken).flush(),
         inApp: () =>
           container.has(inAppNotificationStoreToken)
             ? container.resolve(inAppNotificationStoreToken)

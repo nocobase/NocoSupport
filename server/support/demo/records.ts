@@ -54,6 +54,8 @@ export const DEMO_COLLECTIONS = [
   'supportKnowledgeSources',
   // A grouping run the story records: it belongs to no ticket, so it is found here, with the groups it wrote.
   'supportAgentRuns',
+  // Earlier evaluations on the Evaluations page, which belong to no ticket.
+  'supportEvalRuns',
 ] as const;
 export type DemoCollection = (typeof DEMO_COLLECTIONS)[number];
 

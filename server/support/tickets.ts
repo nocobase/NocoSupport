@@ -623,6 +623,11 @@ export interface TimelineEntryValues {
   /** The agent's run behind a change a person accepted from it. */
   agentRunId?: string | null;
   agentExecutionId?: string | null;
+  /**
+   * False when a customer's message is written as it was, not as it arrives: the demo's story, whose agent runs are
+   * recorded with it. Then nothing prepared for the customer is set aside and no reply is queued.
+   */
+  askAgents?: boolean;
 }
 
 /**
@@ -820,7 +825,7 @@ export async function appendEntry(
     changes: entry.changes ?? null,
     customerVisible: entry.customerVisible ?? false,
   });
-  if (entry.type === 'customerMessage')
+  if (entry.type === 'customerMessage' && entry.askAgents !== false)
     await reconsiderAfterCustomerMessage(connection, entry.ticketId, entry.at);
   // What the customer sees moved: the portal lists by it. It is not an edit, so the version stays.
   if (entry.customerVisible)

@@ -36,22 +36,24 @@ export async function importAgentBackground(
 /**
  * Turns the agents on at the end of an import, so the story shows its Agent cards and the ticket assistant, when a
  * model is chosen and they are off: never at the start, where the import's own writes would set them working on every
- * ticket. Without a model they stay off, as Agent settings require one to turn them on. What else is on is left as it
- * is, and removal leaves them as they are.
+ * ticket. Without a model they stay off, as Agent settings require one to turn them on. The customer agent, when off,
+ * goes on trial, as the story's untaken tickets show it: its drafts wait for a person and nothing goes out by itself.
+ * What else is on is left as it is, and removal leaves them as they are.
  */
 export async function turnDemoAgentsOn(
   connection: DatabaseConnection,
   actorId: string,
 ): Promise<SaveOutcome | 'unchanged'> {
   const current = await readSetting(connection, 'agent');
-  if (current.values.enabled || !current.values.model) return 'unchanged';
-  return saveSetting(
-    connection,
-    'agent',
-    { ...current.values, enabled: true },
-    current.version,
-    actorId,
-  );
+  const values = { ...current.values };
+  if (!values.enabled && values.model) values.enabled = true;
+  if (values.customerAgent === 'off') values.customerAgent = 'suggest';
+  if (
+    values.enabled === current.values.enabled &&
+    values.customerAgent === current.values.customerAgent
+  )
+    return 'unchanged';
+  return saveSetting(connection, 'agent', values, current.version, actorId);
 }
 
 /** Empties what the demo filled, each only while it is exactly the demo's: even a one-character edit is kept. */

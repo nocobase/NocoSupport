@@ -188,9 +188,13 @@ test('fills the sender name alone where the background is another person’s, an
 test('turns the agents on at the end of an import only once a model is chosen, and leaves the rest as it is', async ({
   connection,
 }) => {
-  // Without a model they stay off, as Agent settings require one to turn them on.
-  expect(await turnDemoAgentsOn(connection, 'importer')).toBe('unchanged');
-  expect((await readSetting(connection, 'agent')).values.enabled).toBe(false);
+  // Without a model they stay off, as Agent settings require one to turn them on; the customer agent still goes on
+  // trial, which the story's untaken tickets show.
+  expect(await turnDemoAgentsOn(connection, 'importer')).toBe('saved');
+  expect((await readSetting(connection, 'agent')).values).toMatchObject({
+    enabled: false,
+    customerAgent: 'suggest',
+  });
   const initial = await readSetting(connection, 'agent');
   await saveSetting(
     connection,

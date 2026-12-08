@@ -559,7 +559,7 @@ const zhCN: AppResource = {
     resolveFailed: '操作失败，请重试。',
     advice: '补充建议',
     noAdviceYet: '尚未生成',
-    advise: '生成补充建议',
+    advise: '生成',
     advisingShort: '正在生成…',
     adviceTitle: '知识缺口',
     advising: '正在查找知识库，判断应该补充在哪里…',

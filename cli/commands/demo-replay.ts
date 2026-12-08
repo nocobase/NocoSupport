@@ -8,11 +8,17 @@ import { Flags } from '@oclif/core';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
-import { queueTicketAgentRuns } from '../../server/support/agent-runs.js';
+import {
+  queueTicketAgentRuns,
+  queueTranslation,
+} from '../../server/support/agent-runs.js';
+import { TITLE } from '../../server/providers/support-agents/translate.js';
 import zhCN from '../../server/support/demo/content/zh-CN.js';
 import {
   storyBefore,
+  storyWithoutArticles,
   storyWithoutBrief,
+  storyWithoutCustomerReply,
 } from '../../server/support/demo/replay.js';
 import { readSetting, saveSetting } from '../../server/support/settings.js';
 import { sortableId } from '../../server/support/ticket-rows.js';
@@ -29,7 +35,9 @@ const RUNS_WAIT_MS = 15 * 60 * 1000;
  * `arrival` imports the story as it stood the moment the ticket came in, the ticket as its customer sent it, and
  * lets triage, the look for the same problem and the investigation run on it as they would then. `brief` imports the
  * whole story and asks for the ticket's summary with its next step. Either writes every run's result, process and the
- * records' keys to `--out`, for a person to check before the story takes it.
+ * records' keys to `--out`, for a person to check before the story takes it. `reply` imports the whole story and lets
+ * the customer agent, on trial, answer the ticket's customer as their latest message came in. `translate` imports the
+ * whole story and translates the ticket's title, opening and every customer message into each language of `--into`.
  */
 export default class DemoReplay extends AppCommand {
   static override summary =
@@ -44,9 +52,17 @@ export default class DemoReplay extends AppCommand {
     }),
     phase: Flags.string({
       description:
-        'arrival: triage, same problem and investigation as it came in; brief: its summary over the whole story.',
-      options: ['arrival', 'brief'],
+        'arrival: triage, same problem and investigation as it came in; brief: its summary over the whole story; reply: the customer agent on trial after its customer’s latest message; gap: the customer agent on trial as it came in, without the articles of --without, for a gap later filled by them; advice: where its open knowledge gap belongs, asked for over the whole story; translate: what its customer wrote, into each language of --into.',
+      options: ['arrival', 'brief', 'reply', 'gap', 'advice', 'translate'],
       required: true,
+    }),
+    without: Flags.string({
+      description:
+        'For gap: the articles, by key, written only after the ticket came in, comma separated.',
+    }),
+    into: Flags.string({
+      description:
+        'For translate: the languages to translate into, comma separated, such as en-US,ja-JP.',
     }),
     model: Flags.string({
       description: 'The model as service/model.',
@@ -116,14 +132,34 @@ export default class DemoReplay extends AppCommand {
       const story =
         flags.phase === 'arrival'
           ? storyBefore(zhCN, flags.ticket)
-          : { content: storyWithoutBrief(zhCN, flags.ticket), hoursAgo: 0 };
+          : flags.phase === 'reply'
+            ? {
+                content: storyWithoutCustomerReply(zhCN, flags.ticket),
+                hoursAgo: 0,
+              }
+            : flags.phase === 'brief'
+              ? { content: storyWithoutBrief(zhCN, flags.ticket), hoursAgo: 0 }
+              : flags.phase === 'gap'
+                ? storyWithoutArticles(
+                    storyBefore(zhCN, flags.ticket),
+                    (flags.without ?? '').split(','),
+                  )
+                : { content: zhCN, hoursAgo: 0 };
+      const into = (flags.into ?? '')
+        .split(',')
+        .map((one) => one.trim())
+        .filter(Boolean);
+      if (flags.phase === 'translate' && !into.length)
+        throw new CommandError('Name the languages to translate into.', {
+          code: 'INTO_REQUIRED',
+        });
       // Moved on by the ticket's own age, so it comes in now and the runs read the story as it stood then.
       await app.container.resolve(supportDemoToken).replay({
         actorId,
         content: story.content,
         now: new Date(Date.now() + story.hoursAgo * HOUR),
       });
-      await turnAgentsOn(connection, model, actorId);
+      await turnAgentsOn(connection, model, actorId, flags.phase);
       const target = zhCN.tickets.find((one) => one.key === flags.ticket)!;
       const row = await connection.query
         .selectFrom('tickets')
@@ -131,19 +167,64 @@ export default class DemoReplay extends AppCommand {
         .where('title', '=', target.title)
         .executeTakeFirstOrThrow();
       const ticketId = String(row.id);
-      if (flags.phase === 'arrival')
-        await queueTicketAgentRuns(connection, ticketId, new Date(), 'manual');
-      else await queueBrief(connection, ticketId, actorId);
       const service = app.container.resolve(supportAgentsToken);
       const deadline = Date.now() + RUNS_WAIT_MS;
-      while (await unfinished(connection, ticketId)) {
-        if (Date.now() > deadline)
-          throw new CommandError('The runs did not finish in time.', {
-            code: 'RUNS_TIMED_OUT',
+      const settle = async () => {
+        while (await unfinished(connection, ticketId)) {
+          if (Date.now() > deadline)
+            throw new CommandError('The runs did not finish in time.', {
+              code: 'RUNS_TIMED_OUT',
+            });
+          await service.drain(new Date());
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+      };
+      if (flags.phase === 'arrival')
+        await queueTicketAgentRuns(connection, ticketId, new Date(), 'manual');
+      else if (flags.phase === 'brief')
+        await queueBrief(connection, ticketId, actorId);
+      else if (flags.phase === 'reply' || flags.phase === 'gap')
+        await queueRun(connection, ticketId, 'reply', actorId);
+      else if (flags.phase === 'advice') {
+        const gap = await connection.query
+          .selectFrom('supportKnowledgeGaps')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .where('status', '=', 'open')
+          .executeTakeFirst();
+        if (!gap)
+          throw new CommandError('The ticket has no open knowledge gap.', {
+            code: 'NO_GAP',
           });
-        await service.drain(new Date());
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        // Asked for as a person asks on the Knowledge gaps page: carried out at once, on their word.
+        await service.adviseGap({
+          gapId: String(gap.id),
+          authorizedById: actorId,
+        });
       }
+      if (flags.phase === 'translate') {
+        const messages = await connection.query
+          .selectFrom('ticketEntries')
+          .select('id')
+          .where('ticketId', '=', ticketId)
+          .where('type', '=', 'customerMessage')
+          .orderBy('id')
+          .execute();
+        const pieces = [TITLE, null, ...messages.map((one) => String(one.id))];
+        // One language at a time: a piece already on its way into one is not queued into another meanwhile.
+        for (const language of into) {
+          for (const piece of pieces)
+            await queueTranslation(
+              connection,
+              ticketId,
+              piece,
+              new Date(),
+              actorId,
+              language,
+            );
+          await settle();
+        }
+      } else await settle();
       return describe(connection, ticketId, new Date(String(row.createdAt)));
     });
     const { writeFile } = await import('node:fs/promises');
@@ -205,6 +286,7 @@ async function turnAgentsOn(
   connection: DatabaseConnection,
   model: { modelService: string; model: string },
   actorId: string,
+  phase: string,
 ): Promise<void> {
   const current = await readSetting(connection, 'agent');
   const saved = await saveSetting(
@@ -218,12 +300,13 @@ async function turnAgentsOn(
       grouping: 'suggest',
       investigation: 'on',
       nextStep: 'on',
-      customerAgent: 'off',
+      // On trial for the reply it records: a draft waits for a person, nothing goes out.
+      customerAgent: phase === 'reply' || phase === 'gap' ? 'suggest' : 'off',
       insights: 'off',
       draft: 'off',
-      gapAdvice: 'off',
+      gapAdvice: phase === 'advice' ? 'on' : 'off',
       assistant: 'off',
-      translate: 'off',
+      translate: phase === 'translate' ? 'on' : 'off',
     },
     current.version,
     actorId,
@@ -252,6 +335,32 @@ async function queueBrief(
       trigger: 'person',
       settingVersion: setting.version,
       authorizedById: actorId,
+      attempts: 0,
+      nextAttemptAt: now,
+      createdAt: now,
+    })
+    .execute();
+}
+
+/** Queued as a customer's latest message queues it, for the ticket as it stands. */
+async function queueRun(
+  connection: DatabaseConnection,
+  ticketId: string,
+  capability: 'reply',
+  actorId: string,
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const now = new Date();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: sortableId(),
+      capability,
+      ticketId,
+      status: 'queued',
+      trigger: 'customerMessage',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById ?? actorId,
       attempts: 0,
       nextAttemptAt: now,
       createdAt: now,
@@ -295,6 +404,23 @@ async function describe(
     .selectAll()
     .where('ticketId', '=', ticketId)
     .orderBy('id')
+    .execute();
+  // What the runs read and wrote on, for a translation's or a reply's source entry to be read back into the story.
+  const entries = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['id', 'type', 'at', 'content'])
+    .where('ticketId', '=', ticketId)
+    .orderBy('id')
+    .execute();
+  const suggestions = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select(['action', 'status', 'runId'])
+    .where('ticketId', '=', ticketId)
+    .execute();
+  const gaps = await connection.query
+    .selectFrom('supportKnowledgeGaps')
+    .select(['question', 'status', 'runId', 'advice', 'adviceRunId'])
+    .where('ticketId', '=', ticketId)
     .execute();
   const tags = await connection.query
     .selectFrom('tags')
@@ -365,6 +491,8 @@ async function describe(
       failureCode: run.failureCode ?? null,
       model: `${String(run.modelService)}/${String(run.model)}`,
       skillVersion: run.skillVersion ?? null,
+      sourceEntryId: run.sourceEntryId ?? null,
+      targetLanguage: run.targetLanguage ?? null,
       attempts: Number(run.attempts),
       hoursAfterCreated: run.finishedAt
         ? (new Date(String(run.finishedAt)).getTime() - createdAt.getTime()) /
@@ -375,6 +503,14 @@ async function describe(
       recordable: recordable(parsed(run.result)),
       trace: parsed(run.trace),
     })),
+    entries: entries.map((entry) => ({
+      id: String(entry.id),
+      type: String(entry.type),
+      at: entry.at,
+      content: entry.content,
+    })),
+    suggestions,
+    gaps,
     tags: Object.fromEntries(
       tags.map((tag) => [String(tag.id), tagKey.get(String(tag.name)) ?? null]),
     ),

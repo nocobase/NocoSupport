@@ -28,6 +28,7 @@ import {
   type DemoAccount,
   type DemoImportContext,
 } from './import.js';
+import type { DemoEvalSet } from './evals.js';
 import { chunks, trackedIds } from './records.js';
 
 const STATE_ID = 'demo';
@@ -72,6 +73,8 @@ export interface SupportDemoDependencies {
   readonly appName: string;
   /** The application's public base path, for the pages the dataset's notes link to. */
   readonly basePath?: () => string;
+  /** The origin customers reach the application at (`app.publicOrigin`), for the help center links a reply carries. */
+  readonly publicOrigin?: () => string | undefined;
   readonly parameters: () => LifecycleParameterStore;
   readonly users: () => UserManagementService;
   readonly accounts: () => UserAdministrationService;
@@ -80,6 +83,8 @@ export interface SupportDemoDependencies {
     userId: string,
   ) => Promise<void>;
   readonly inApp: () => InAppStore | undefined;
+  /** Sends the inbox notifications recorded so far, so the import can read the older ones (`readOlderNotices`). */
+  readonly flushInbox?: () => Promise<unknown>;
   /** Where the dataset's help and internal articles go. */
   readonly knowledge: () => Knowledge;
   /** Starts a document source's sync in the background, for the sources the dataset adds. */
@@ -88,6 +93,11 @@ export interface SupportDemoDependencies {
   readonly issueConnectionId?: (platform: string) => string | null;
   /** The version this installation runs of the summary skill when nobody has edited it, else null. */
   readonly briefSkillVersion?: () => Promise<string | null>;
+  /**
+   * Every eval set as an evaluation started now would record it, for the earlier evaluations the Evaluations page
+   * shows (`evals.ts`); absent, the demo writes none.
+   */
+  readonly evalSets?: () => Promise<readonly DemoEvalSet[]>;
   /** Makes the demo's GitHub connection when there is none (`SupportGithub.createDemoConnection`). */
   readonly githubConnection?: (
     connection: DatabaseConnection,
@@ -178,6 +188,12 @@ const TABLES = {
   tasks: 'tasks',
   approvals: 'approvals',
 };
+
+/** How long the import waits for its notifications to reach the inboxes, and how often it looks. */
+const INBOX_WAIT_MS = 30_000;
+const INBOX_POLL_MS = 250;
+/** How many of the import's notifications each person keeps unread. */
+const UNREAD_KEPT = 5;
 
 export class SupportDemo {
   /** The run this process is doing, if any: its heartbeat is live even between writes. */
@@ -409,9 +425,15 @@ export class SupportDemo {
   async clearForDemoMode(input: { actorId: string }): Promise<void> {
     await this.idle();
     try {
-      await this.claim(`${Date.now()}.${randomUUID()}`, input.actorId, 'clear', {});
+      await this.claim(
+        `${Date.now()}.${randomUUID()}`,
+        input.actorId,
+        'clear',
+        {},
+      );
     } catch (error) {
-      if (error instanceof DemoRefused && error.reason === 'DEMO_ABSENT') return;
+      if (error instanceof DemoRefused && error.reason === 'DEMO_ABSENT')
+        return;
       throw error;
     }
     const failure = await this.track(this.runClear(input.actorId));
@@ -440,10 +462,16 @@ export class SupportDemo {
     actorId: string,
   ): Promise<string | null> {
     try {
+      const started = new Date();
       const accounts = await this.importContent(
         demoContent[language],
         actorId,
-        new Date(),
+        started,
+      );
+      await this.readOlderNotices(started).catch((error: unknown) =>
+        this.deps.warn('Reading the demo’s older notifications failed.', {
+          error: this.failure(error),
+        }),
       );
       await this.save({
         status: 'present',
@@ -506,6 +534,7 @@ export class SupportDemo {
       startSource: this.deps.startSource,
       issueConnectionId: this.deps.issueConnectionId,
       briefSkillVersion: this.deps.briefSkillVersion,
+      evalSets: this.deps.evalSets,
       githubConnection: this.deps.githubConnection,
       linearConnection: this.deps.linearConnection,
       jiraConnection: this.deps.jiraConnection,
@@ -522,9 +551,98 @@ export class SupportDemo {
       content,
       now,
       basePath: this.deps.basePath?.(),
+      helpAddress: helpAddressOf(
+        this.deps.publicOrigin?.(),
+        this.deps.basePath?.() ?? '',
+      ),
       progress: this.progress,
       warn: this.deps.warn,
     });
+  }
+
+  /**
+   * The story happened over weeks, and its people read what they were told then: once the import's notifications are
+   * in their inboxes, each person keeps unread only the few about what moved last (the customer agent's handovers
+   * first, then the records whose customer wrote or which came in most recently), and the rest are read.
+   */
+  private async readOlderNotices(since: Date): Promise<void> {
+    const inApp = this.deps.inApp();
+    if (!inApp || !this.deps.flushInbox) return;
+    await this.deps.flushInbox();
+    const query = () => this.connection().query;
+    const notices = async () =>
+      query()
+        .selectFrom('supportNotices')
+        .select(['userId', 'type', 'subjectId', 'notificationId', 'status'])
+        .where('createdAt', '>=', since)
+        .execute();
+    // In-app delivery follows each send by a moment: wait for every sent notice's message to be in its inbox.
+    const deadline = Date.now() + INBOX_WAIT_MS;
+    let rows = await notices();
+    for (;;) {
+      const sent = rows.filter((row) => row.status === 'sent');
+      const ids = sent.map((row) => String(row.notificationId));
+      const delivered = new Set<string>();
+      for (const part of chunks(ids))
+        for (const item of await query()
+          .selectFrom('notificationInAppItems')
+          .select('notificationId')
+          .where('notificationId', 'in', part)
+          .execute())
+          delivered.add(String(item.notificationId));
+      const waiting =
+        rows.some((row) => row.status === 'pending') ||
+        ids.some((id) => !delivered.has(id));
+      if (!waiting || Date.now() > deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, INBOX_POLL_MS));
+      rows = await notices();
+    }
+    // When what each notice is about last moved: a ticket's customer writing, else its creation.
+    const moved = new Map<string, number>();
+    const subjects = [...new Set(rows.map((row) => String(row.subjectId)))];
+    for (const table of ['tickets', 'tasks', 'approvals'] as const)
+      for (const part of chunks(subjects))
+        for (const record of await query()
+          .selectFrom(table)
+          .selectAll()
+          .where('id', 'in', part)
+          .execute())
+          moved.set(
+            String(record.id),
+            new Date(
+              String(
+                (record as { customerActivityAt?: unknown })
+                  .customerActivityAt ?? record.createdAt,
+              ),
+            ).getTime() || 0,
+          );
+    const byUser = new Map<string, typeof rows>();
+    for (const row of rows.filter((one) => one.status === 'sent'))
+      byUser.set(String(row.userId), [
+        ...(byUser.get(String(row.userId)) ?? []),
+        row,
+      ]);
+    for (const [userId, mine] of byUser) {
+      const ranked = [...mine].sort(
+        (a, b) =>
+          Number(b.type === 'agentHandoff') -
+            Number(a.type === 'agentHandoff') ||
+          (moved.get(String(b.subjectId)) ?? 0) -
+            (moved.get(String(a.subjectId)) ?? 0),
+      );
+      const read = new Set(
+        ranked.slice(UNREAD_KEPT).map((row) => String(row.notificationId)),
+      );
+      for (const part of chunks([...read]))
+        for (const item of await query()
+          .selectFrom('notificationInAppItems')
+          .select('id')
+          .where('userId', '=', userId)
+          .where('notificationId', 'in', part)
+          .where('readAt', 'is', null)
+          .execute())
+          await inApp.update({ id: String(item.id), userId, action: 'read' });
+    }
   }
 
   /** A connection that did not come up says so on its own page; the dataset stands either way. */
@@ -574,5 +692,18 @@ export class SupportDemo {
       }).catch(() => undefined);
       return this.failure(error);
     }
+  }
+}
+
+/** The help center's address, as the customer agent links its articles from it; none without a public origin. */
+function helpAddressOf(
+  origin: string | undefined,
+  basePath: string,
+): string | null {
+  if (!origin) return null;
+  try {
+    return new URL(`${basePath.replace(/\/$/u, '')}/help/`, origin).href;
+  } catch {
+    return null;
   }
 }

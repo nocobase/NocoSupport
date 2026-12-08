@@ -1459,6 +1459,204 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     remainingMinutes: expect.closeTo(-96 * 60, -1),
   });
 
+  // The customer agent is on trial: each ticket nobody has taken up carries what it prepared after its customer's
+  // latest message, a draft waiting for a person or a handover, and what the help center could not answer is a gap.
+  expect(
+    (await send(lead, 'GET', '/supportSettings/agent')).body.data.values
+      .customerAgent,
+  ).toBe('suggest');
+  const replied = zhCN.tickets.filter((one) => one.customerReply);
+  expect(replied.length).toBeGreaterThan(0);
+  const { id: supervisorId } = await query()
+    .selectFrom('user')
+    .select('id')
+    .where('name', '=', staffName('supervisor'))
+    .where('email', 'like', '%demo.example')
+    .executeTakeFirstOrThrow();
+  for (const ticket of replied) {
+    const reply = ticket.customerReply!;
+    const ticketId = groupedId(ticket.key);
+    const runs = await query()
+      .selectFrom('supportAgentRuns')
+      .select(['id', 'status', 'result', 'sourceEntryId', 'trigger'])
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'reply')
+      .execute();
+    expect(runs).toHaveLength(1);
+    expect(runs[0].status).toBe('succeeded');
+    // It answers the customer's latest message; as a ticket from the portal came in, its description.
+    if (runs[0].trigger !== 'ticketCreated')
+      expect(runs[0].sourceEntryId).toBeTruthy();
+    const result = JSON.parse(String(runs[0].result));
+    // The reply as recorded, followed by a help center link for each article it cites, in this installation.
+    expect(String(result.text).startsWith(reply.text)).toBe(true);
+    for (const key of reply.citations)
+      expect(result.text).toContain(
+        `[${zhCN.articles.find((one) => one.key === key)!.title}](`,
+      );
+    expect(result).toMatchObject({
+      answerable: reply.answerable,
+      gap: reply.gap,
+      handoff: reply.handoff,
+      mode: 'suggest',
+    });
+    const drafts = await query()
+      .selectFrom('supportAgentSuggestions')
+      .select('status')
+      .where('runId', '=', String(runs[0].id))
+      .where('action', '=', 'customerReply')
+      .execute();
+    expect(drafts.map((one) => one.status)).toEqual(
+      reply.handoff ? [] : ['pending'],
+    );
+    const gaps = await query()
+      .selectFrom('supportKnowledgeGaps')
+      .select(['question', 'status', 'resolvedById', 'advice', 'adviceRunId'])
+      .where('ticketId', '=', ticketId)
+      .execute();
+    expect(gaps.map(({ question, status }) => ({ question, status }))).toEqual(
+      reply.gap && !reply.answerable
+        ? [
+            {
+              question: reply.gap,
+              status: reply.resolved ? 'resolved' : 'open',
+            },
+          ]
+        : [],
+    );
+    // A gap filled long ago was marked by the supervisor, and its owner was told nothing of the handover.
+    if (reply.resolved) {
+      expect(gaps[0].resolvedById).toBe(supervisorId);
+      expect(
+        await query()
+          .selectFrom('supportNotices')
+          .select('id')
+          .where('type', '=', 'agentHandoff')
+          .where('subjectId', '=', ticketId)
+          .execute(),
+      ).toEqual([]);
+    }
+    // Advice the supervisor asked for, its run on their word, its outline with the story's records named.
+    if (reply.advice) {
+      const advice = JSON.parse(String(gaps[0].advice));
+      expect(advice).toMatchObject({
+        placement: reply.advice.placement,
+        title: reply.advice.title,
+        reason: reply.advice.reason,
+      });
+      expect(JSON.stringify(advice)).not.toContain('{{');
+      expect(
+        await query()
+          .selectFrom('supportAgentRuns')
+          .select(['capability', 'status', 'authorizedById'])
+          .where('id', '=', String(gaps[0].adviceRunId))
+          .executeTakeFirst(),
+      ).toEqual({
+        capability: 'gapAdvice',
+        status: 'succeeded',
+        authorizedById: supervisorId,
+      });
+    } else if (gaps.length) expect(gaps[0].advice).toBeNull();
+  }
+  // The story's people read what they were told over its weeks: each keeps only the newest few unread.
+  const inbox = await query()
+    .selectFrom('notificationInAppItems')
+    .select(['userId', 'readAt'])
+    .execute();
+  expect(inbox.length).toBeGreaterThan(0);
+  const unreadBy = new Map<string, number>();
+  for (const item of inbox)
+    if (!item.readAt)
+      unreadBy.set(
+        String(item.userId),
+        (unreadBy.get(String(item.userId)) ?? 0) + 1,
+      );
+  expect(unreadBy.size).toBeGreaterThan(0);
+  expect(Math.max(...unreadBy.values())).toBeLessThanOrEqual(5);
+  // Earlier evaluations on the Evaluations page: three of each set, the latest two under the versions an evaluation
+  // started now would record; three sets had the first under an earlier edit of their skill, below the gate.
+  const evalSets = await send(admin, 'GET', '/supportEvalSets');
+  expect(evalSets.status).toBe(200);
+  const evalRuns = await query()
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .orderBy('startedAt')
+    .execute();
+  expect(evalRuns.length).toBe(evalSets.body.data.length * 3);
+  for (const info of evalSets.body.data as Body[]) {
+    const runs = evalRuns.filter((run) => run.evalSet === info.evalSet);
+    expect(runs.map((run) => run.startedById)).toEqual(
+      runs.map(() => supervisorId),
+    );
+    const improved = ['ticket-triage', 'reply-draft', 'auto-reply'].includes(
+      String(info.evalSet),
+    );
+    for (const run of runs.slice(improved ? 1 : 0)) {
+      expect(run).toMatchObject({
+        skillVersion: info.skillVersion,
+        skillHash: info.skillHash,
+        evalSetHash: info.evalSetHash,
+        status: 'passed',
+        cases: info.cases,
+      });
+    }
+    if (improved) {
+      expect(runs[0]).toMatchObject({
+        status: 'belowGate',
+        evalSetHash: info.evalSetHash,
+      });
+      expect(runs[0].skillHash).not.toBe(info.skillHash);
+    }
+    for (const run of runs) {
+      const outcomes = JSON.parse(String(run.outcomes)) as Body[];
+      expect(outcomes.length).toBe(info.cases);
+      const passAll =
+        outcomes.filter((one) => one.passed === one.runs).length /
+        outcomes.length;
+      expect(Number(run.passAll)).toBeCloseTo(passAll);
+      expect(run.status).toBe(
+        Math.round(passAll * 100) >= 80 ? 'passed' : 'belowGate',
+      );
+    }
+  }
+  expect(evalRuns.filter((run) => run.status === 'belowGate').length).toBe(3);
+  const gapList = await send(lead, 'GET', '/supportKnowledgeGaps');
+  expect(gapList.status).toBe(200);
+  const gapped = replied.filter((one) => one.customerReply!.gap);
+  expect(gapList.body.meta.counts).toMatchObject({
+    open: gapped.filter((one) => !one.customerReply!.resolved).length,
+    resolved: gapped.filter((one) => one.customerReply!.resolved).length,
+  });
+  expect(gapped.filter((one) => one.customerReply!.resolved).length).toBe(3);
+  expect(gapped.filter((one) => one.customerReply!.advice).length).toBe(2);
+
+  // A foreign customer's words translated into other languages besides the team's, piece by piece.
+  const translatedTickets = zhCN.tickets.filter((one) => one.translatedInto);
+  expect(translatedTickets.length).toBeGreaterThan(0);
+  for (const ticket of translatedTickets) {
+    const rows = await query()
+      .selectFrom('supportTranslations')
+      .select(['sourceKey', 'targetLanguage', 'text'])
+      .where('ticketId', '=', groupedId(ticket.key))
+      .execute();
+    for (const [language, pieces] of Object.entries(ticket.translatedInto!)) {
+      const into = rows.filter((row) => row.targetLanguage === language);
+      expect(into.find((row) => row.sourceKey === 'title')?.text).toBe(
+        pieces.title.text,
+      );
+      expect(into.find((row) => row.sourceKey === 'ticket')?.text).toBe(
+        pieces.opening.text,
+      );
+      const steps = ticket.steps.filter(
+        (step) => step.kind === 'customer' && step.translatedInto?.[language],
+      );
+      for (const step of steps)
+        expect(into.map((row) => row.text)).toContain(
+          step.kind === 'customer' && step.translatedInto![language].text,
+        );
+    }
+  }
+
   // The demo's mailbox and its mail: every way mail waits for a person, is processed or is set aside.
   const mailboxes = await query()
     .selectFrom('supportMailboxes')
@@ -1819,6 +2017,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     'supportAgentRuns',
     'supportAgentSuggestions',
     'supportAgentGroups',
+    'supportEvalRuns',
   ] as const)
     expect({
       table,
@@ -2043,6 +2242,16 @@ test('reimport enables the same demo accounts after removal', async ({
       .where('id', '=', String(briefRuns[0].sourceEntryId))
       .executeTakeFirst(),
   ).toEqual({ theme: joining.theme, reason: joining.brief!.text });
+  // The customer agent was left on by the first import: the story's messages still ask it for nothing, its replies
+  // being recorded.
+  expect(
+    await query()
+      .selectFrom('supportAgentRuns')
+      .select('id')
+      .where('capability', '=', 'reply')
+      .where('status', '!=', 'succeeded')
+      .execute(),
+  ).toEqual([]);
   const reimported = (await send(lead, 'GET', '/demoData')).body.data;
   expect(reimported.error).toBeNull();
   expect(reimported.status).toBe('present');

@@ -51,6 +51,11 @@ import { DEMO_WECHAT_CORP_ID } from '../../providers/support-wechat/demo-gateway
 import { DEMO_WHATSAPP_PHONE_NUMBER_ID } from '../../providers/support-whatsapp/demo-gateway.js';
 import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 import { readSetting, saveSetting } from '../settings.js';
+import {
+  removeRules,
+  RULES_TABLE,
+  SENDS_TABLE,
+} from '../channel-notifications.js';
 import { clearAgentBackground } from './agent-background.js';
 
 type Row = Record<string, unknown>;
@@ -417,6 +422,12 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       ['supportAgentRuns', 'id'],
     ] as const)
       await deleteWhere(connection, table, column, tracked.supportAgentRuns);
+    await deleteWhere(
+      connection,
+      'supportEvalRuns',
+      'id',
+      tracked.supportEvalRuns,
+    );
     // A week summed up while the demo was there names its tickets and companies: it goes with them, and the run that
     // wrote it, since its themes and the companies whose tickets jumped would point at nothing once they are gone.
     // The next week is summed up from what is left.
@@ -569,6 +580,8 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         tracked.connections.includes(demoSlack.id) &&
         demoSlack.botUserId === DEMO_SLACK_BOT_ID
       ) {
+        // Its ticket push goes with it, and what the push posted through it from the notification log.
+        await removeDemoPushes(connection, demoSlack.id);
         for (const table of ['connectionRuns', 'connectionWebhookEvents'])
           await connection.query
             .deleteFrom(table)
@@ -881,4 +894,58 @@ async function clearOrphanWeeks(root: DatabaseConnection): Promise<void> {
     'id',
     orphans.map((week) => str(week.runId)).filter(Boolean),
   );
+}
+
+/**
+ * The ticket push rules of the demo's connection, with what they sent: their records and the notification log's
+ * dispatches, deliveries and attempts, which nothing else of the demo's removal reaches.
+ */
+async function removeDemoPushes(
+  connection: DatabaseConnection,
+  connectionId: string,
+): Promise<void> {
+  const rules = await connection.query
+    .selectFrom(RULES_TABLE)
+    .select('id')
+    .where('connectionId', '=', connectionId)
+    .execute();
+  const sent: string[] = [];
+  for (const part of chunks(rules.map((rule) => str(rule.id))))
+    sent.push(
+      ...(
+        await connection.query
+          .selectFrom(SENDS_TABLE)
+          .select('notificationId')
+          .where('ruleId', 'in', part)
+          .where('notificationId', 'is not', null)
+          .execute()
+      ).map((row) => str(row.notificationId)),
+    );
+  for (const part of chunks(sent)) {
+    const deliveries = (
+      await connection.query
+        .selectFrom('notificationDeliveries')
+        .select('id')
+        .where('notificationId', 'in', part)
+        .execute()
+    ).map((row) => str(row.id));
+    for (const ids of chunks(deliveries))
+      for (const table of [
+        'notificationDeliveryAttempts',
+        'notificationDeliveryRetryAudits',
+      ])
+        await connection.query
+          .deleteFrom(table)
+          .where('deliveryId', 'in', ids)
+          .execute();
+    await connection.query
+      .deleteFrom('notificationDeliveries')
+      .where('notificationId', 'in', part)
+      .execute();
+    await connection.query
+      .deleteFrom('notificationDispatches')
+      .where('id', 'in', part)
+      .execute();
+  }
+  await removeRules(connection, { connectionId });
 }

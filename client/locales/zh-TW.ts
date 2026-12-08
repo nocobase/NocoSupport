@@ -561,7 +561,7 @@ const zhTW: AppResource = {
     resolveFailed: '操作失敗，請重試。',
     advice: '補充建議',
     noAdviceYet: '尚未產生',
-    advise: '產生補充建議',
+    advise: '產生',
     advisingShort: '正在產生…',
     adviceTitle: '知識缺口',
     advising: '正在查找知識庫，判斷應該補充在哪裡…',

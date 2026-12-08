@@ -681,7 +681,7 @@ export async function openGapQuestions(
  * gap, brought up to the run that met it last, rather than another beside it. One filled before is noted afresh, as
  * the knowledge base still did not answer it.
  */
-async function noteGap(
+export async function noteGap(
   connection: DatabaseConnection,
   run: { readonly id: string; readonly ticketId: string },
   question: string,

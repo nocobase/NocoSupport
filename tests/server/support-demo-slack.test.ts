@@ -10,12 +10,15 @@ import { afterAll, beforeAll, expect, vi } from 'vitest';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
 import { slackToken } from '@nocobase/app-plugin-slack/server';
+import { connectionsToken } from '@nocobase/app-plugin-connections/server';
 
 import { supportSlackToken } from '../../server/providers/support-slack.js';
 import {
   DEMO_SLACK_BOT_TOKEN,
+  DEMO_SLACK_CHANNEL_ID,
   DemoSlackGateway,
 } from '../../server/providers/support-slack/demo-gateway.js';
+import { supportChannelNotificationsToken } from '../../server/providers/support-channel-notifications.js';
 
 import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
@@ -344,6 +347,43 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
       )
       .execute(),
   ).toEqual([]);
+  // The team's ticket push posts to the demo bot's channel, which has notifications on for it; the sweep's posts go
+  // through the demo's gateway, which sends nothing to Slack.
+  const pushes = (await send(admin, 'GET', '/channelNotificationRules')).body
+    .data;
+  expect(
+    pushes.map((rule: { event: string; channelId: string }) => [
+      rule.event,
+      rule.channelId,
+    ]),
+  ).toEqual(
+    expect.arrayContaining(
+      zhCN.channelPushes!.map((push) => [push.event, DEMO_SLACK_CHANNEL_ID]),
+    ),
+  );
+  expect(pushes).toHaveLength(zhCN.channelPushes!.length);
+  // Notifications are on for it, as for any new Slack connection.
+  const [slackConnection] = await app.container
+    .resolve(connectionsToken)
+    .list('slack');
+  expect(slackConnection.capabilities).toContain('notifications');
+  // Nothing of the story is recent enough to post now; an hour after a ticket's SLA ran out, it is.
+  const late = await query()
+    .selectFrom('tickets')
+    .select('slaDueAt')
+    .where('slaDueAt', 'is not', null)
+    .where('status', '!=', 'done')
+    .orderBy('slaDueAt', 'desc')
+    .executeTakeFirstOrThrow();
+  await app.container
+    .resolve(supportChannelNotificationsToken)
+    .sweep(new Date(new Date(String(late.slaDueAt)).getTime() + 3_600_000));
+  const pushed = await query()
+    .selectFrom('channelNotificationSends')
+    .select('notificationId')
+    .execute();
+  expect(pushed.length).toBeGreaterThan(0);
+  expect(pushed.every((row) => row.notificationId)).toBe(true);
   // Shown to outsiders, the demo has no send that failed.
   expect(
     await query()
@@ -378,6 +418,35 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
       .select('serviceUserId')
       .execute(),
   ).toEqual([{ serviceUserId: null }]);
+  // Its push went with it, and what the push posted from the notification log.
+  expect(
+    await query()
+      .selectFrom('notificationDispatches')
+      .select('id')
+      .where(
+        'id',
+        'in',
+        pushed.map((row) => String(row.notificationId)),
+      )
+      .execute(),
+  ).toEqual([]);
+  expect(
+    await query()
+      .selectFrom('notificationDeliveries')
+      .select('id')
+      .where(
+        'notificationId',
+        'in',
+        pushed.map((row) => String(row.notificationId)),
+      )
+      .execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('channelNotificationRules').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('channelNotificationSends').select('id').execute(),
+  ).toEqual([]);
   for (const table of [
     'messagingChats',
     'supportImChatContacts',

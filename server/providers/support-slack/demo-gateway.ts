@@ -51,6 +51,10 @@ export class DemoSlackGateway extends SlackGateway {
   override post(): Promise<string> {
     return Promise.resolve(demoSlackTimestamp());
   }
+  // The demo's ticket push posts here too, and goes nowhere.
+  override notify(): Promise<string> {
+    return Promise.resolve(demoSlackTimestamp());
+  }
   override upload(): Promise<void> {
     return Promise.resolve();
   }

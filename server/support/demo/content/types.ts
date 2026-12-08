@@ -104,6 +104,8 @@ export type DemoStep = { readonly at: number; readonly by?: StaffKey } & (
       readonly text: string;
       /** Prewritten translation into the dataset's team language. */
       readonly translation?: string;
+      /** Translations into other languages, by target language, as the ticket's `translatedInto` are made. */
+      readonly translatedInto?: Readonly<Record<string, DemoTranslatedPiece>>;
       /** On an email ticket: it came as a reply by mail, filed into the ticket by itself. */
       readonly viaMail?: boolean;
       /** Small, local demo files owned by this customer message. */
@@ -215,6 +217,25 @@ export interface DemoTicket {
    */
   readonly brief?: DemoBrief;
   /**
+   * What the customer agent, on trial, made of its customer's latest message, as a real run of the shipped auto-reply
+   * skill did: a draft waiting for a person, or a handover with its reason, and what the help center should have
+   * answered as a knowledge gap. Only on a ticket no colleague has taken up, as only those ask it.
+   */
+  readonly customerReply?: DemoCustomerReply;
+  /**
+   * Its title and opening translated into languages other than the team's, by target language, as real runs of the
+   * shipped translation skill made them, for a colleague reading in that language. The team's is `translation`.
+   */
+  readonly translatedInto?: Readonly<
+    Record<
+      string,
+      {
+        readonly title: DemoTranslatedPiece;
+        readonly opening: DemoTranslatedPiece;
+      }
+    >
+  >;
+  /**
    * The look for the same problem that ran as it came in and found no ticket it was sure of, as a real run of the
    * shipped skill did, so its Agent card says so rather than that it was never looked for, and shows the tickets it was
    * not sure of for a person to answer. A look that found some is one of `groupings`.
@@ -254,6 +275,73 @@ export interface DemoUnsure {
  * timeline stood whole. `{{task:<key>}}` in it stands for that task's number (`T-<number>`), which an installation
  * gives the demo's tasks as they are made.
  */
+/** One piece the customer wrote, as a real run of the translation skill translated it (its `TranslationResult`). */
+export interface DemoTranslatedPiece {
+  /** The language the customer wrote it in, as the run found it. */
+  readonly language: string | null;
+  /** A language the customer asked to be answered in, when they did. */
+  readonly requested: string | null;
+  readonly title: string | null;
+  readonly text: string | null;
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+}
+
+/** What the customer agent prepared on trial: the run's result, with the articles it cites by the story's keys. */
+export interface DemoCustomerReply {
+  /** Hours after the ticket was created: just after its customer's latest message, which it answers. */
+  readonly at: number;
+  /** The reply, without the help center links the import adds for what it cites; empty when it handed over. */
+  readonly text: string;
+  readonly answerable: boolean;
+  /** What the help center should have answered, noted as a knowledge gap. */
+  readonly gap: string | null;
+  /** The demo articles it rests on, by key. */
+  readonly citations: readonly string[];
+  readonly handoff: { readonly reason: string; readonly note: string } | null;
+  readonly courtesy?: boolean;
+  readonly asks?: boolean;
+  /** Why its words kept it for a person (`heldByItsWords`), which made it a handover. */
+  readonly held?: string;
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+  /** The version of the auto-reply skill the run followed. */
+  readonly skillVersion: string;
+  /** Where the gap it noted belongs and what to write, as the supervisor asked on the Knowledge gaps page. */
+  readonly advice?: DemoGapAdvice;
+  /**
+   * The gap it noted was filled later: the article it lacked was written (the replay left that article out), and the
+   * supervisor marked it resolved. The ticket was long taken up then, so its owner hears nothing of the handover.
+   */
+  readonly resolved?: {
+    /** Hours after the ticket was created. */
+    readonly at: number;
+    /** The article that answers it now, by key. */
+    readonly article: string;
+  };
+}
+
+/** A recorded real run of the knowledge-gap-advice skill (`GapAdvice`), its article named by key. */
+export interface DemoGapAdvice {
+  /** Hours after the ticket was created. */
+  readonly at: number;
+  readonly placement: 'existing' | 'external' | 'publish' | 'new';
+  /** The demo article it names, by key; none for a new article. */
+  readonly target: string | null;
+  readonly section: string | null;
+  readonly title: string | null;
+  readonly visibility: 'public' | 'internal' | null;
+  /** `{{ticket:key}}` and `{{task:key}}` stand for the story's records, read as their numbers. */
+  readonly reason: string;
+  readonly outline: readonly string[];
+  readonly content: string | null;
+  readonly unknowns: readonly string[];
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+  /** The version of the knowledge-gap-advice skill the run followed. */
+  readonly skillVersion: string;
+}
+
 export interface DemoBrief {
   /** Hours after the ticket was created; after everything on its timeline. */
   readonly at: number;
@@ -563,6 +651,11 @@ export interface DemoContent {
   readonly apiClients: readonly DemoApiClient[];
   readonly feishu: DemoChannel;
   readonly slack: DemoChannel & { readonly teamName: string };
+  /**
+   * The ticket push the team set up (.agents/rules/channel-notifications.md), each rule posting to the demo Slack
+   * bot's channel; only where the demo made that connection, whose notifications are on as Slack's are by default.
+   */
+  readonly channelPushes?: readonly DemoChannelPush[];
   /** The Teams bot's name, which is its connection's: Teams has none of its own to read. */
   readonly teams: DemoChannel;
   /** The WeCom customer service account's name. */
@@ -577,6 +670,15 @@ export interface DemoContent {
   readonly relayedCustomer: string;
   /** What the web form brought in that is not a ticket: waiting for a person, or set aside. */
   readonly formRequests: readonly DemoFormRequest[];
+}
+
+/** A ticket push rule: its event, and for `ticketUnassigned` the minutes it waits. */
+export interface DemoChannelPush {
+  readonly event: 'ticketCreated' | 'ticketSlaBreached' | 'ticketUnassigned';
+  readonly delayMinutes?: number;
+  readonly enabled: boolean;
+  /** Hours before the import that it was added. */
+  readonly hoursAgo: number;
 }
 
 /** A web form request that did not become a ticket, as the person filled it in. */

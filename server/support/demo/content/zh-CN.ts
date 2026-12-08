@@ -1134,6 +1134,21 @@ const content: DemoContent = {
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 0.01,
+        text: '',
+        answerable: false,
+        gap: '“工单下达后同步产线系统”自动任务调用产线系统接口返回 504 时应如何排查、需要检查哪些配置或依赖？',
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '知识库无产线系统接口 504 的排查资料，需转交技术团队核查接口侧情况',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'terminalLogin',
@@ -1278,6 +1293,21 @@ const content: DemoContent = {
         at: 2.9,
         summary:
           '三号基地 6 台新终端登录后马上被退出，已确认是新终端未开网络对时、时间偏差十几分钟；客户追问临时办法，尚待回复。下一步：回复临时校准时间的方法并跟进 {{task:adminTimeSync}}。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 2.01,
+        text: '',
+        answerable: false,
+        gap: null,
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '请研发排查这 6 台上周新装终端登录后立即被退回登录页的问题，并先给出中班交接前的临时报工办法。',
+        },
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -1578,6 +1608,21 @@ const content: DemoContent = {
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 1.41,
+        text: '',
+        answerable: false,
+        gap: null,
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '请核对客户邮件中的 3 笔发送记录，与服务商账单逐笔比对差异原因，并答复客户应如何取数。',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // A how-to the help center answers, waiting for its first reply.
     {
@@ -1606,6 +1651,8 @@ const content: DemoContent = {
           text: '备份能不能每天自动做？一般保留多少份比较合适？',
         },
         { at: 2.5, kind: 'customer', text: '恢复的时候需要先停掉服务吗？' },
+        // Handed to the administrator once the agent had prepared the reply or said why a person should take it.
+        { at: 2.7, by: 'supervisor', kind: 'assign', to: 'admin' },
       ],
       // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
       // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
@@ -1714,6 +1761,18 @@ const content: DemoContent = {
         at: 2.8,
         summary:
           '客户要了解 Docker 私有部署下 PostgreSQL 与本地附件的备份恢复，已补充环境并连问自动备份、保留份数与恢复是否停服务。下一步：回复并解答这三个问题。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 2.51,
+        text: '您好，备份分三部分，缺一不可：数据库、附件目录、配置文件和 compose 文件。数据库和附件可以每天自动备份：在 系统设置 → 系统维护 → 数据备份 里开启“定时备份”，建议设在夜间低峰，例如每天凌晨 2 点，并至少保留最近 7 份每日备份，每月再手工另存一份长期保留；备份文件默认存在服务器本地，请定期同步到另一台机器或存储上。恢复前要先停服务，Docker 部署执行 `docker compose down`，恢复完成后用 `docker compose up -d` 启动，登录检查关键单据和附件是否正常。',
+        answerable: true,
+        gap: null,
+        citations: ['backupGuide'],
+        handoff: null,
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -2826,6 +2885,21 @@ const content: DemoContent = {
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 3.01,
+        text: '',
+        answerable: false,
+        gap: null,
+        citations: [],
+        handoff: {
+          reason: 'sensitive',
+          note: '客户要求在当前升级与技术支持到期前先顺延一个月以衔接续购合同，属合同与期限变更，需由商务/销售确认是否可安排。',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'gpsDrift',
@@ -2843,7 +2917,7 @@ const content: DemoContent = {
       createdBy: 'agentB',
       createdHoursAgo: 199.5,
       steps: [
-        { at: 1.5, kind: 'assign', to: 'admin' },
+        { at: 1.5, kind: 'assign', to: 'agentB' },
         {
           at: 3,
           kind: 'reply',
@@ -3375,6 +3449,23 @@ const content: DemoContent = {
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
+      // What a real run of the shipped auto-reply skill, on trial, did as the ticket came in, before the article
+      // externalDbGuide was written: replayed with the story as it stood then and that article left out (Ollama deepseek-v4.1-flash,
+      // 2026-12-09, skill v1). The gap it noted was filled by that article later.
+      customerReply: {
+        at: 0.01,
+        text: '',
+        answerable: false,
+        gap: '通过外部数据库对接接入的 Oracle 表查询超时，应如何排查和调整（如超时设置、取数方式、索引等）？',
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '知识库没有 Oracle 外部库对接超时的排查资料，需按部署环境由技术同事排查超时设置与查询方式',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+        resolved: { at: 300, article: 'externalDbGuide' },
+      },
     },
     // kangrui.
     {
@@ -3512,6 +3603,21 @@ const content: DemoContent = {
         at: 0.39,
         summary:
           '客户需在下班前完成本周 UDI 上报，但自动任务报 SIGN_VERIFY_FAILED，已查服务端仍是旧证书，待客户提供新证书私钥文件。下一步：请客户提供新证书私钥文件以更新配置。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 0.39,
+        text: '',
+        answerable: false,
+        gap: null,
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '请研发核对证书更换后签名配置的更新要求，并确认自动任务签名失败的排查步骤；客户有 17 点截止的时限，请加急。',
+        },
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -3838,7 +3944,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 260,
       steps: [
-        { at: 1, kind: 'assign', to: 'admin' },
+        { at: 1, kind: 'assign', to: 'agentB' },
         {
           at: 2,
           kind: 'reply',
@@ -4938,7 +5044,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 8,
       steps: [
-        { at: 0.4, kind: 'assign', to: 'admin' },
+        { at: 0.4, kind: 'assign', to: 'agentA' },
         {
           at: 0.8,
           kind: 'reply',
@@ -5231,6 +5337,18 @@ const content: DemoContent = {
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 1.51,
+        text: '回滚会恢复升级前的完整备份，因此升级后新录入的数据会丢失，今天上午老师们录入的数据也一样。回滚前请先把这段时间新增和修改的单据导出来，回滚后再补录。\n\n另外，如果只是自研扩展包报错、其他功能正常，可以先在“系统设置 → 扩展包”里停用它，等扩展包适配后再启用，不必回滚整个系统。',
+        answerable: true,
+        gap: null,
+        citations: ['rollbackGuide'],
+        handoff: null,
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'teacherReset',
@@ -5248,7 +5366,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 299.5,
       steps: [
-        { at: 1, kind: 'assign', to: 'admin' },
+        { at: 1, kind: 'assign', to: 'agentB' },
         {
           at: 2,
           kind: 'reply',
@@ -6251,6 +6369,8 @@ const content: DemoContent = {
           kind: 'customer',
           text: '客户下午 3 点开对接会，会前拿到就可以。',
         },
+        // Handed to the administrator once the agent had prepared the reply or said why a person should take it.
+        { at: 1.1, by: 'supervisor', kind: 'assign', to: 'admin' },
       ],
       // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
       // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
@@ -6356,6 +6476,50 @@ const content: DemoContent = {
           '客户急需 OIDC 单点登录对接资料，帮助中心该文章 404，开发下午开会前要用，现等团队核实文章状态并回复。下一步：先回复客户说明正在核实并索取替代资料，不承诺时间。',
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 1.01,
+        text: '',
+        answerable: false,
+        gap: '帮助中心的“OIDC 单点登录”文章（含能否提供 PDF 版本）内容缺失，无法获取',
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '帮助中心该篇 OIDC 单点登录文章 404，且知识库无此内容，请研发修复链接并整理一份可单独发送的文档（客户下午 3 点前需要）',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+        // Where the gap belongs and what to write, as a real run of the shipped knowledge-gap-advice skill answered the
+        // supervisor over the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+        advice: {
+          at: 1.3,
+          placement: 'new',
+          target: null,
+          section: null,
+          title: 'OIDC 单点登录对接指南（含是否提供 PDF）',
+          visibility: 'internal',
+          reason:
+            '现有资料中没有任何一篇覆盖 OIDC 单点登录：排查手册只讲企业微信、飞书、钉钉回调、LDAP、SAML 的登录失败排查，版本与购买方式文章只在企业版功能里提到单点登录，都没有 OIDC 对接内容；帮助中心那篇 404 的文章本身也不在资料里，无法补写，只能新写。',
+          outline: [
+            'OIDC 单点登录的适用版本（企业版）及在系统设置中启用该登录方式的位置',
+            '对接统一身份平台所需的信息：回调地址的生成规则与可信域名要求',
+            '对接的具体步骤与参数说明',
+            '常见错误与排查（如回调地址不合法、账号未绑定）',
+            '是否提供 PDF 版对接资料，以及获取方式',
+          ],
+          content: null,
+          unknowns: [
+            '客户所购版本是否为支持 OIDC 单点登录的企业版，系统设置里是否已启用这种登录方式',
+            'OIDC 对接所需的回调地址、参数和具体配置步骤',
+            '帮助中心“OIDC 单点登录”文章为何返回 404（已下线、迁移还是权限受限）',
+            '是否会、以及如何向客户提供 PDF 版对接资料',
+            '是否有现成的 OIDC 对接文档可作替代',
+          ],
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
       },
     },
     {
@@ -6806,6 +6970,23 @@ const content: DemoContent = {
           '客户内网隔离装企业版扩展包，架构不匹配问题已解决、扩展包可正常使用，工单已关闭。',
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, did as the ticket came in, before the article
+      // offlineDelivery was written: replayed with the story as it stood then and that article left out (Ollama deepseek-v4.1-flash,
+      // 2026-12-09, skill v1). The gap it noted was filled by that article later.
+      customerReply: {
+        at: 0.01,
+        text: '',
+        answerable: false,
+        gap: '企业版私有部署在离线（隔离网）环境下如何安装扩展包，需要准备和提供哪些信息？',
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '资料里没有离线环境安装扩展包的说明，请确认企业版离线交付时扩展包的安装方式与所需材料后回复客户。',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+        resolved: { at: 46, article: 'offlineDelivery' },
       },
     },
     {
@@ -7912,6 +8093,26 @@ const content: DemoContent = {
         title: '公司名称变更，需要重开上月发票',
         text: '我们已完成公司名称变更，但上月发票还是旧抬头。请告知需要哪些材料，以及如何重开发票。',
       },
+      // Its title and opening as real runs of the shipped translation skill translated them, for a colleague reading
+      // in these languages (Ollama deepseek-v4.1-flash, 2026-12-09).
+      translatedInto: {
+        'ja-JP': {
+          title: {
+            language: 'en',
+            requested: null,
+            title: null,
+            text: '先月の請求書を、弊社の社名変更後に再発行してください',
+            model: 'ollama/deepseek-v4.1-flash',
+          },
+          opening: {
+            language: 'en',
+            requested: null,
+            title: null,
+            text: '弊社の会社名が変更になりましたが、先月の請求書にはまだ旧請求名が使われています。再発行にはどのような書類が必要ですか？',
+            model: 'ollama/deepseek-v4.1-flash',
+          },
+        },
+      },
       title: 'Reissue last month’s invoice after our company name change',
       description:
         'Our company name has changed, but last month’s invoice still uses the old billing name. What documents do you need to reissue it?',
@@ -7930,6 +8131,15 @@ const content: DemoContent = {
           kind: 'customer',
           text: 'The new company name is already registered. Can you update last month’s invoice directly?',
           translation: '新的公司名称已登记完成，可以直接更新上月发票吗？',
+          translatedInto: {
+            'ja-JP': {
+              language: 'en',
+              requested: null,
+              title: null,
+              text: '新しい会社名はすでに登録されています。先月の請求書を直接更新していただけますか？',
+              model: 'ollama/deepseek-v4.1-flash',
+            },
+          },
         },
         {
           at: 1.5,
@@ -8319,7 +8529,7 @@ const content: DemoContent = {
       createdBy: 'agentA',
       createdHoursAgo: 120,
       steps: [
-        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'admin' },
+        { at: 0.5, by: 'supervisor', kind: 'assign', to: 'agentA' },
         {
           at: 1,
           kind: 'reply',
@@ -8640,6 +8850,21 @@ const content: DemoContent = {
         at: 2.75,
         summary:
           '客户升级栖木 ERP 后，工单接口全部返回 502，影响早班；现在需要按排查手册先向客户索取服务启动日志，同时 {{task:nightChangeJira}} 的排查仍待处理。下一步：回复客户请其提供服务启动日志，并跟进 {{task:nightChangeJira}}。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 2.21,
+        text: '',
+        answerable: false,
+        gap: null,
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '请研发按升级后的日志排查工单接口 502，并确认是否需要回滚及所需备份。',
+        },
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -9184,6 +9409,8 @@ const content: DemoContent = {
           kind: 'customer',
           text: '下个月起所有合同都要走这个流程，麻烦尽快告诉我们能不能做。',
         },
+        // Handed to the administrator once the agent had prepared the reply or said why a person should take it.
+        { at: 3.2, by: 'supervisor', kind: 'assign', to: 'admin' },
       ],
       // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
       // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
@@ -9289,6 +9516,49 @@ const content: DemoContent = {
           '客户要在合同审批通过后自动生成金蝶云星空应收单，问是否有现成方案；待 {{task:adminKingdee}}（评估对接方案）完成。下一步：回复客户，同时跟进 {{task:adminKingdee}}。',
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 3.01,
+        text: '',
+        answerable: false,
+        gap: '栖木 ERP 与金蝶云星空之间是否有现成的对接方案或扩展包，以及金蝶开放平台需要开通哪些接口权限',
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '请确认是否有栖木 ERP 对接金蝶云星空的现成方案及所需接口权限，再答复客户。',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+        // Where the gap belongs and what to write, as a real run of the shipped knowledge-gap-advice skill answered the
+        // supervisor over the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+        advice: {
+          at: 7.01,
+          placement: 'new',
+          target: null,
+          section: null,
+          title: '栖木 ERP 与金蝶云星空对接：现成方案与开放平台接口权限',
+          visibility: 'internal',
+          reason:
+            '现有唯一来源（外部数据库对接）讲的是接入 MySQL 等数据库，与金蝶云星空的 API 对接无关；知识库和其他工单均无现成方案记录，需求能否由现有集成支持也尚不明确，因此需要新建内部文章记录评估结论。',
+          outline: [
+            '栖木 ERP 是否有与金蝶云星空的现成扩展包或对接方案（公有云版本）',
+            '合同审批通过后自动生成金蝶云星空应收单需要哪些集成能力（触发时机、单据字段映射、失败重试）',
+            '金蝶云星空开放平台需要开通哪些接口权限，以及对应的账号与授权方式',
+            '栖木 ERP 的部署方式与版本对对接方式的影响',
+            '当前尚无现成方案时，对客户的答复口径与后续跟进（{{task:adminKingdee}} 评估结果）',
+          ],
+          content: null,
+          unknowns: [
+            '栖木 ERP 与金蝶云星空之间是否存在现成的扩展包或对接方案？',
+            '合同审批通过后自动生成金蝶云星空应收单需要调用哪些接口、开通哪些接口权限？',
+            '客户使用的栖木 ERP 部署方式与版本是什么？',
+            '{{task:adminKingdee}} 评估对接方案的结论是什么，需求能否由现有集成支持？',
+          ],
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
       },
     },
     {
@@ -10495,6 +10765,23 @@ const content: DemoContent = {
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
+      // What a real run of the shipped auto-reply skill, on trial, did as the ticket came in, before the article
+      // offlineDelivery was written: replayed with the story as it stood then and that article left out (Ollama deepseek-v4.1-flash,
+      // 2026-12-09, skill v1). The gap it noted was filled by that article later.
+      customerReply: {
+        at: 0.01,
+        text: '',
+        answerable: false,
+        gap: '私有部署版在内网无法访问外网时，升级所需的安装包和扩展包如何离线获取？',
+        citations: [],
+        handoff: {
+          reason: 'noKnowledge',
+          note: '确认企业版离线交付的具体流程后，向客户提供安装包和扩展包的离线获取方式',
+        },
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+        resolved: { at: 120, article: 'offlineDelivery' },
+      },
     },
     // A term signed but not begun: the ticket follows it, and the service row says it has not started. The customer
     // asks for on-site training beyond what was bought, which only an approval grants.
@@ -10785,6 +11072,18 @@ const content: DemoContent = {
         at: 3.3,
         summary:
           '客户想按角色让前台看不到、也导不出体检报告的诊断结论和医生建议，并问配置后是否要重新登录。下一步：回复按字段权限文章配置，并说明保存后立即生效、刷新即可。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 3.01,
+        text: '前台和医生用同一种单据没问题，字段权限按角色生效，给“前台”角色取消“诊断结论”“医生建议”的查看即可，医生的角色保持全部可见。取消查看后，这两个字段在导出时也会自动排除，不用另外设置。保存后立即生效，不需要重新登录，已经打开的页面刷新一次就行。',
+        answerable: true,
+        gap: null,
+        citations: ['fieldPermissionGuide'],
+        handoff: null,
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -11310,6 +11609,8 @@ const content: DemoContent = {
           text: '接进来以后，原来的表结构会被改动吗？',
         },
         { at: 3, kind: 'customer', text: '需要给数据库账号开哪些权限？' },
+        // Handed to the administrator once the agent had prepared the reply or said why a person should take it.
+        { at: 3.2, by: 'supervisor', kind: 'assign', to: 'admin' },
       ],
       // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
       // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
@@ -11418,6 +11719,18 @@ const content: DemoContent = {
         at: 3.3,
         summary:
           '客户想接入其自有 MySQL 并查看编辑素材元数据，已说明版本8.0、有公网地址，并问表结构是否被改、账号要哪些权限。下一步：回复接入步骤并说明权限与表结构影响。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped auto-reply skill, on trial, prepared after the customer's latest message, replayed
+      // in an installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-09, skill v1).
+      customerReply: {
+        at: 3.01,
+        text: '接入后不会改动原表结构：系统只读取表结构，不建表、不改表、不加字段；在栖木 ERP 里的新增、修改、删除会直接写入原表。\n\n数据库账号建议单独建，只授权要接入的库：只查看给 SELECT；需要在系统里新增、修改、删除，再加 INSERT、UPDATE、DELETE。不需要 CREATE、ALTER、DROP 等建表改表权限。',
+        answerable: true,
+        gap: null,
+        citations: ['externalDbGuide'],
+        handoff: null,
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -14895,6 +15208,17 @@ MySQL 的授权示例：\`GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO 'p
     botName: 'Perchwood Support',
     teamName: 'Perchwood Demo Workspace',
   },
+  // New tickets, SLA breaches and tickets nobody took within an hour go to the team's Slack channel.
+  channelPushes: [
+    { event: 'ticketCreated', enabled: true, hoursAgo: 600 },
+    { event: 'ticketSlaBreached', enabled: true, hoursAgo: 600 },
+    {
+      event: 'ticketUnassigned',
+      delayMinutes: 60,
+      enabled: true,
+      hoursAgo: 300,
+    },
+  ],
   discord: { botName: 'Perchwood Demo Support' },
   teams: { botName: 'Perchwood Support' },
   wechat: { botName: '栖木技术支持' },

@@ -220,6 +220,14 @@ for (const configured of [false, true]) {
             runId: null,
           }),
         );
+        // The title by itself in the team's language too, as the heading reads it.
+        expect(translations.body.data).toContainEqual(
+          expect.objectContaining({
+            sourceKey: 'title',
+            targetLanguage: 'zh-CN',
+            text: story.translation!.title,
+          }),
+        );
         const customerSteps = story.steps.filter(
           (step) => step.kind === 'customer',
         );
@@ -244,7 +252,36 @@ for (const configured of [false, true]) {
             }),
           );
         }
-        expect(translations.body.data).toHaveLength(messages.length + 1);
+        // Into each other language too: the title by itself, the opening, and every message, a mail's first one
+        // being the opening again.
+        const other = Object.entries(story.translatedInto ?? {});
+        expect(other.length).toBeGreaterThan(0);
+        for (const [language, pieces] of other) {
+          const into = translations.body.data.filter(
+            (row: { targetLanguage: string }) =>
+              row.targetLanguage === language,
+          );
+          expect(into).toContainEqual(
+            expect.objectContaining({
+              sourceKey: 'title',
+              text: pieces.title.text,
+            }),
+          );
+          expect(into).toContainEqual(
+            expect.objectContaining({
+              sourceKey: 'ticket',
+              text: pieces.opening.text,
+            }),
+          );
+          for (const step of customerSteps)
+            expect(into.map((row: { text: string }) => row.text)).toContain(
+              step.kind === 'customer' && step.translatedInto![language].text,
+            );
+          expect(into).toHaveLength(messages.length + 2);
+        }
+        expect(translations.body.data).toHaveLength(
+          messages.length + 2 + other.length * (messages.length + 2),
+        );
         for (const step of story.steps.filter((s) => s.kind === 'reply')) {
           expect(step.original).toBeTruthy();
           expect(entries).toContainEqual(
@@ -330,9 +367,31 @@ for (const configured of [false, true]) {
           .status,
       ).toBe(202);
       await demo.idle();
+      // Every piece the story translated, into each language it was translated into: the opening (and a mail's first
+      // message, which repeats it), the title by itself, and each customer message.
+      const pieces = (ticket: (typeof stories)[number]) => {
+        const steps = ticket.steps.filter((step) => step.kind === 'customer');
+        const mail = ticket.source === 'email' ? 1 : 0;
+        return (
+          (ticket.translation ? (ticket.translation.title ? 2 : 1) + mail : 0) +
+          steps.filter((step) => step.kind === 'customer' && step.translation)
+            .length +
+          Object.keys(ticket.translatedInto ?? {}).reduce(
+            (sum, language) =>
+              sum +
+              2 +
+              mail +
+              steps.filter(
+                (step) =>
+                  step.kind === 'customer' && step.translatedInto?.[language],
+              ).length,
+            0,
+          )
+        );
+      };
       expect(
         await query.selectFrom('supportTranslations').select('id').execute(),
-      ).toHaveLength(25);
+      ).toHaveLength(stories.reduce((sum, one) => sum + pieces(one), 0));
       const ticket = await query
         .selectFrom('tickets')
         .select('id')

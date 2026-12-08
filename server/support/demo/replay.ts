@@ -42,6 +42,10 @@ export function storyBefore(
           ? ticket.noSimilar
           : undefined,
       brief: undefined,
+      customerReply:
+        ticket.customerReply && before(created, ticket.customerReply.at)
+          ? ticket.customerReply
+          : undefined,
     });
   }
   const kept = new Set(tickets.map((ticket) => ticket.key));
@@ -145,6 +149,46 @@ export function storyWithoutBrief(
 }
 
 /**
+ * The whole story with nothing the customer agent prepared on one ticket, for a run to prepare it again after its
+ * customer's latest message, which is the newest thing the conversation holds on a ticket nobody has taken up.
+ */
+export function storyWithoutCustomerReply(
+  content: DemoContent,
+  key: string,
+): DemoContent {
+  if (!content.tickets.some((ticket) => ticket.key === key))
+    throw new Error(`No demo ticket is called ${key}.`);
+  return {
+    ...content,
+    tickets: content.tickets.map((ticket) =>
+      ticket.key === key ? { ...ticket, customerReply: undefined } : ticket,
+    ),
+  };
+}
+
+/**
+ * A story with articles left out, as before they were written: a gap the ticket found is filled by them later.
+ */
+export function storyWithoutArticles(
+  story: { readonly content: DemoContent; readonly hoursAgo: number },
+  keys: readonly string[],
+): { readonly content: DemoContent; readonly hoursAgo: number } {
+  const without = new Set(keys.map((key) => key.trim()).filter(Boolean));
+  for (const key of without)
+    if (!story.content.articles.some((article) => article.key === key))
+      throw new Error(`No demo article is called ${key}.`);
+  return {
+    ...story,
+    content: {
+      ...story.content,
+      articles: story.content.articles.filter(
+        (article) => !without.has(article.key),
+      ),
+    },
+  };
+}
+
+/**
  * A ticket as its customer sent it: no step after the first message, normal and untagged, with nothing the agents
  * recorded on it, so the triage that runs as it comes in sets its priority and tags itself.
  */
@@ -158,5 +202,7 @@ function asSent(ticket: DemoTicket): DemoTicket {
     investigation: undefined,
     noSimilar: undefined,
     brief: undefined,
+    customerReply: undefined,
+    translatedInto: undefined,
   };
 }

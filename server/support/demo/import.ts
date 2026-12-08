@@ -21,7 +21,11 @@ import {
   APPROVAL_LIFECYCLE,
   SubmitRefused,
 } from '../../lifecycles/approvals.js';
-import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
+import {
+  DEMO_SLACK_BOT_ID,
+  DEMO_SLACK_CHANNEL_ID,
+} from '../../providers/support-slack/demo-gateway.js';
+import { RULES_TABLE } from '../channel-notifications.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import { DEMO_TEAMS_BOT_ID } from '../../providers/support-teams/demo-gateway.js';
 import { DEMO_WECHAT_KF_ID } from '../../providers/support-wechat/demo-gateway.js';
@@ -54,6 +58,8 @@ import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
 import {
   IN_GROUP,
+  noteGap,
+  writeCustomerReplyOutcome,
   writeMaybeSame,
   writeSimilarOutcome,
 } from '../agent-runs.js';
@@ -81,6 +87,8 @@ import type {
   DemoContent,
   DemoGrouping,
   DemoBrief,
+  DemoCustomerReply,
+  DemoTranslatedPiece,
   DemoNoSimilar,
   DemoInvestigation,
   DemoStep,
@@ -103,8 +111,14 @@ import { storeDemoAttachments } from './files.js';
 import { similarSubject } from '../../providers/support-agents/grouping.js';
 import {
   OPENING,
+  TITLE,
   writeTranslation,
 } from '../../providers/support-agents/translate.js';
+import {
+  type DraftSource,
+  withHelpLinks,
+} from '../../providers/support-agents/draft.js';
+import type { GapAdvice } from '../../providers/support-agents/gap-advice.js';
 import { DEMO_LOGOS } from './logos.js';
 import {
   addedByMail,
@@ -116,6 +130,7 @@ import {
   recordSent,
 } from './mail.js';
 import { importFormRequests, openDemoWebForm } from './web-form.js';
+import { type DemoEvalSet, importDemoEvaluations } from './evals.js';
 import { importAgentBackground, turnDemoAgentsOn } from './agent-background.js';
 import { WEBHOOK_EVENTS } from '../webhook-events.js';
 import {
@@ -328,6 +343,11 @@ export interface DemoImportContext {
    */
   readonly briefSkillVersion?: () => Promise<string | null>;
   /**
+   * Every eval set as an evaluation started now would record it, for the earlier evaluations the Evaluations page
+   * shows (`evals.ts`); absent, the demo writes none.
+   */
+  readonly evalSets?: () => Promise<readonly DemoEvalSet[]>;
+  /**
    * Makes the demo's GitHub connection when the installation has none, through the connections service, outside the
    * import's transactions; its id, or nothing when one is there or none can be made. Absent, the demo's GitHub tasks
    * stand without a connection.
@@ -396,6 +416,8 @@ export interface DemoImportContext {
   readonly now: Date;
   /** The application's public base path, which the pages a recorded note links to are under. */
   readonly basePath?: string;
+  /** The help center's address, which a recorded reply links the articles it cites from; none without one. */
+  readonly helpAddress?: string | null;
   /** Reports how far the import has got, 0 to 100, and keeps its heartbeat. */
   readonly progress: (percent: number) => Promise<void>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
@@ -525,6 +547,37 @@ export async function importDemo(
       );
   }
   const slackApp = await supportChannelApp(database.connection(), 'slack');
+  // The ticket push posts to the demo's Slack channel, only through the connection the demo made: one of the
+  // installation's own is never given rules. Removal deletes them with that connection.
+  if (slackApp?.botUserId === DEMO_SLACK_BOT_ID && content.channelPushes)
+    await database.transaction(async (connection) => {
+      for (const push of content.channelPushes!) {
+        const at = hoursAgo(context, push.hoursAgo);
+        await connection.query
+          .insertInto(RULES_TABLE)
+          .values({
+            id: randomUUID(),
+            event: push.event,
+            connectionId: slackApp.id,
+            channelId: DEMO_SLACK_CHANNEL_ID,
+            delayMinutes: push.delayMinutes ?? null,
+            enabled: push.enabled,
+            createdAt: at,
+            updatedAt: at,
+          })
+          .execute();
+      }
+    });
+  const evalSets = (await context.evalSets?.()) ?? [];
+  if (evalSets.length)
+    await database.transaction((connection) =>
+      importDemoEvaluations(
+        connection,
+        evalSets,
+        staff.get('supervisor')!.userId,
+        context.now,
+      ),
+    );
   // Teams, WeCom and WhatsApp the same way, each only where the installation has no connection of its own.
   const madeChats = new Set<DemoChatPlatform>();
   for (const platform of ['teams', 'wechat', 'whatsapp'] as const) {
@@ -812,7 +865,10 @@ export async function importDemo(
       });
     });
   }
-  await importArticles(context, staff.get('supervisor')!.userId);
+  const articles = await importArticles(
+    context,
+    staff.get('supervisor')!.userId,
+  );
   await importSources(context, staff.get('supervisor')!.userId);
   // Last of all, after whatever the tasks and approvals wrote on the timeline: an investigation's note reads as out
   // of date once a conversation entry, such as an approval submitted, comes after it, and a summary reads up to the
@@ -822,7 +878,7 @@ export async function importDemo(
   for (const ticket of content.tickets) {
     const ticketId = tickets.get(ticket.key);
     if (!ticketId) continue;
-    const { investigation, brief, noSimilar } = ticket;
+    const { investigation, brief, noSimilar, customerReply } = ticket;
     // Here, with every ticket written, so the tickets it was compared with have their ids.
     if (noSimilar)
       await database.transaction(async (connection) => {
@@ -861,6 +917,33 @@ export async function importDemo(
           skillVersion: briefVersion ?? brief.skillVersion,
         }),
       );
+    if (customerReply)
+      await database.transaction((connection) =>
+        recordCustomerReply(
+          connection,
+          context,
+          ticketId,
+          {
+            ...customerReply,
+            ...(customerReply.advice
+              ? {
+                  advice: {
+                    ...customerReply.advice,
+                    reason: fillRefs(customerReply.advice.reason, refs, null),
+                    outline: customerReply.advice.outline.map((item) =>
+                      fillRefs(item, refs, null),
+                    ),
+                    unknowns: customerReply.advice.unknowns.map((item) =>
+                      fillRefs(item, refs, null),
+                    ),
+                  },
+                }
+              : {}),
+          },
+          articles,
+          staff.get('supervisor')!.userId,
+        ),
+      );
   }
   // Last: on while the story was written, the agents would have set to work on its tickets.
   if (
@@ -881,9 +964,10 @@ export async function importDemo(
 async function importArticles(
   context: DemoImportContext,
   supervisorId: string,
-): Promise<void> {
+): Promise<Map<string, Omit<DraftSource, 'excerpt'>>> {
   const { docs } = context.knowledge;
   const reader = { userId: supervisorId };
+  const imported = new Map<string, Omit<DraftSource, 'excerpt'>>();
   for (const space of [HELP_SPACE, INTERNAL_SPACE]) {
     const articles = context.content.articles.filter(
       (article) => article.space === space.scope,
@@ -923,8 +1007,16 @@ async function importArticles(
       await context.database.transaction((connection) =>
         track(connection, 'knowledgeDocs', [id]),
       );
+      const written = await docs.get(reader, id);
+      imported.set(article.key, {
+        docId: id,
+        title: article.title,
+        version: written.version,
+        scope: space.scope,
+      });
     }
   }
+  return imported;
 }
 
 /**
@@ -1781,6 +1873,8 @@ async function createDemoTicket(
       actorType: 'customer',
       actorId: refs.portalUsers.get(ticket.contact) ?? null,
       content: ticket.description,
+      // Its runs are the story's, recorded: the import asks the agents nothing.
+      askAgents: false,
       customerVisible: true,
     });
     firstEntryId = str(first.id);
@@ -1828,6 +1922,58 @@ async function createDemoTicket(
       result,
       at,
     );
+    // The title as a piece of its own too, which is where the ticket's heading reads its translation from.
+    if (ticket.translation.title)
+      await writeTranslation(
+        connection,
+        { id: null },
+        { ticketId: id, sourceKey: TITLE, title: null, text: ticket.title },
+        context.content.language,
+        { ...result, title: null, text: ticket.translation.title },
+        at,
+      );
+  }
+  // Into the other languages a colleague may read in: the title and the opening each as a piece of its own, as a
+  // translation asked for under each is kept, and the first message of a mail or a chat as the opening.
+  for (const [language, pieces] of Object.entries(
+    ticket.translatedInto ?? {},
+  )) {
+    const at = new Date(created.getTime() + 3000);
+    await writeTranslation(
+      connection,
+      { id: null },
+      { ticketId: id, sourceKey: TITLE, title: null, text: ticket.title },
+      language,
+      translated(pieces.title, ticket.language),
+      at,
+    );
+    await writeTranslation(
+      connection,
+      { id: null },
+      {
+        ticketId: id,
+        sourceKey: OPENING,
+        title: null,
+        text: ticket.description,
+      },
+      language,
+      translated(pieces.opening, ticket.language),
+      at,
+    );
+    if (firstEntryId)
+      await writeTranslation(
+        connection,
+        { id: null },
+        {
+          ticketId: id,
+          sourceKey: firstEntryId,
+          title: null,
+          text: ticket.description,
+        },
+        language,
+        translated(pieces.opening, ticket.language),
+        at,
+      );
   }
   if (firstEntryId && ticket.translation)
     await writeTranslation(
@@ -1914,6 +2060,16 @@ async function createDemoTicket(
         },
         at,
       );
+    if (entryId && step.kind === 'customer')
+      for (const [language, piece] of Object.entries(step.translatedInto ?? {}))
+        await writeTranslation(
+          connection,
+          { id: null },
+          { ticketId: id, sourceKey: entryId, title: null, text: step.text },
+          language,
+          translated(piece, ticket.language),
+          at,
+        );
     const attachments =
       entryId && step.kind === 'customer' && step.attachments?.length
         ? await storeDemoAttachments(connection, {
@@ -2284,6 +2440,204 @@ interface DemoRefs {
     string,
     { readonly id: string; readonly number: number; readonly title: string }
   >;
+}
+
+/**
+ * A recorded translation as the run's result is kept: the model it ran on is the story's to say. The language it found
+ * is written as the story tags the ticket (a run may answer `en` for `en-US`), so the customer's language read from the
+ * translations stays the one the story gives.
+ */
+function translated(piece: DemoTranslatedPiece, language?: string) {
+  return {
+    language: language ?? piece.language,
+    requested: piece.requested,
+    title: piece.title,
+    text: piece.text,
+  };
+}
+
+/**
+ * What the customer agent prepared on trial after the customer's latest message, as a finished reply run of its own:
+ * the run's result, a draft waiting in the reply box or a handover, and what the help center should have answered as a
+ * knowledge gap, all through the write a real run's result goes through (`writeCustomerReplyOutcome`). The articles it
+ * cites are this installation's, linked from the help center as a real run links them. On the word of whoever turned
+ * the agents on, as a real run is.
+ */
+async function recordCustomerReply(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  ticketId: string,
+  reply: DemoCustomerReply,
+  articles: ReadonlyMap<string, Omit<DraftSource, 'excerpt'>>,
+  supervisorId: string,
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .select(['createdAt', 'customerLanguage'])
+    .where('id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  const at = after(context, toDate(ticket.createdAt)!, reply.at);
+  // What it read: the conversation with the customer as it stood, and it answers their latest message.
+  const exchange = await connection.query
+    .selectFrom('ticketEntries')
+    .select(['id', 'type'])
+    .where('ticketId', '=', ticketId)
+    .where('type', 'in', ['customerMessage', 'reply'])
+    .where('at', '<=', at)
+    .orderBy('id')
+    .execute();
+  const messages = exchange.filter((entry) => entry.type === 'customerMessage');
+  const citations = reply.citations.flatMap((key) => {
+    const article = articles.get(key);
+    return article ? [article] : [];
+  });
+  const outcome = {
+    text: withHelpLinks(
+      reply.text,
+      citations,
+      context.helpAddress ?? null,
+      str(ticket.customerLanguage) || null,
+    ),
+    answerable: reply.answerable,
+    gap: reply.gap,
+    citations,
+    handoff: reply.handoff,
+    ...(reply.courtesy !== undefined ? { courtesy: reply.courtesy } : {}),
+    ...(reply.asks !== undefined ? { asks: reply.asks } : {}),
+  };
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'auto-reply',
+      skillVersion: reply.skillVersion,
+      settingVersion: setting.version,
+      backgroundIncluded: Boolean(setting.values.background),
+      helpCenterOpen: true,
+    },
+    steps: [],
+  };
+  traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
+  traceRead(
+    trace,
+    'read_timeline',
+    exchange.map((entry) => ({ type: 'entry' as const, id: str(entry.id) })),
+  );
+  const slash = reply.model.indexOf('/');
+  const runId = sortableId();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'reply',
+      ticketId,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: reply.model.slice(0, slash),
+      model: reply.model.slice(slash + 1),
+      skillVersion: reply.skillVersion,
+      attempts: 1,
+      nextAttemptAt: at,
+      // The ticket coming in asks for one as its first message does; a message after it asks again.
+      trigger: messages.length > 1 ? 'customerMessage' : 'ticketCreated',
+      sourceEntryId: messages.length ? str(messages.at(-1)!.id) : null,
+      result: JSON.stringify({
+        ...outcome,
+        mode: 'suggest',
+        ...(reply.held ? { held: reply.held } : {}),
+      }),
+      trace: JSON.stringify(trace),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  // A gap filled long ago was noted then; its owner, who took the ticket up after, is not told of the handover now.
+  if (reply.resolved) {
+    if (outcome.gap)
+      await noteGap(connection, { id: runId, ticketId }, outcome.gap, at);
+  } else
+    await writeCustomerReplyOutcome(
+      connection,
+      { id: runId, ticketId },
+      outcome,
+      at,
+    );
+  const gap = () =>
+    connection.query
+      .updateTable('supportKnowledgeGaps')
+      .where('ticketId', '=', ticketId)
+      .where('runId', '=', runId);
+  if (reply.advice) {
+    const advice = reply.advice;
+    const adviceAt = after(context, toDate(ticket.createdAt)!, advice.at);
+    const article = advice.target ? articles.get(advice.target) : undefined;
+    const result: GapAdvice = {
+      placement: advice.placement,
+      target: article
+        ? { docId: article.docId, title: article.title, scope: article.scope }
+        : null,
+      section: advice.section,
+      title: advice.title,
+      visibility: advice.visibility,
+      reason: advice.reason,
+      outline: advice.outline,
+      content: advice.content,
+      unknowns: advice.unknowns,
+    };
+    const adviceSlash = advice.model.indexOf('/');
+    const adviceRunId = sortableId();
+    // Asked for by the supervisor, who keeps the knowledge base, as the page's Generate asks: a run on their word.
+    await connection.query
+      .insertInto('supportAgentRuns')
+      .values({
+        id: adviceRunId,
+        capability: 'gapAdvice',
+        ticketId,
+        status: 'succeeded',
+        settingVersion: setting.version,
+        authorizedById: supervisorId,
+        modelService: advice.model.slice(0, adviceSlash),
+        model: advice.model.slice(adviceSlash + 1),
+        skillVersion: advice.skillVersion,
+        attempts: 1,
+        nextAttemptAt: adviceAt,
+        trigger: 'person',
+        result: JSON.stringify(result),
+        trace: JSON.stringify({
+          instruction: {
+            skill: 'knowledge-gap-advice',
+            skillVersion: advice.skillVersion,
+            settingVersion: setting.version,
+            backgroundIncluded: false,
+          },
+          steps: [],
+        } satisfies AgentTrace),
+        createdAt: adviceAt,
+        startedAt: adviceAt,
+        finishedAt: adviceAt,
+      })
+      .execute();
+    await gap()
+      .set({
+        advice: JSON.stringify(result),
+        adviceRunId,
+        advisedAt: adviceAt,
+      })
+      .execute();
+  }
+  if (reply.resolved)
+    await gap()
+      .set({
+        status: 'resolved',
+        resolvedById: supervisorId,
+        resolvedAt: after(
+          context,
+          toDate(ticket.createdAt)!,
+          reply.resolved.at,
+        ),
+      })
+      .execute();
 }
 
 async function demoRefs(
@@ -2700,6 +3054,7 @@ async function runStep(
           ? context.content.relayedCustomer.replace('{{text}}', step.text)
           : step.text,
         customerVisible: !relayed,
+        askAgents: false,
       });
       // A reply translated before it went: what the colleague wrote, in the team's language, for the team only.
       if (step.kind === 'reply' && step.original)
