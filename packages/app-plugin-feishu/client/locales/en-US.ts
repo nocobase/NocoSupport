@@ -25,6 +25,8 @@ const enUS = {
     events:
       'Under Events & Callbacks, receive events through a long connection and add im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 and im.chat.updated_v1; then publish a version.',
     save: 'Enter the App ID and App Secret here and save; saving checks them with Feishu.',
+    groups:
+      'Add the bot to each group it works in, in the group’s settings under Bots.',
   },
   form: {
     domain: 'Edition',
@@ -37,8 +39,6 @@ const enUS = {
     groups: 'Groups',
     groupsNone:
       'Not in any group yet. Add the bot in a group’s settings under Bots, then save or test the connection.',
-    groupsHint:
-      'Updated when the connection is saved or tested. Add the bot to a group in the group’s settings under Bots.',
   },
 };
 

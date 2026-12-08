@@ -15,7 +15,7 @@ const ruRU: WhatsappResource = {
       'Создайте бизнес-приложение в панели разработчика Meta и добавьте в него WhatsApp:',
     portal: 'Панель разработчика Meta',
     number:
-      'В разделе WhatsApp › API Setup скопируйте ID номера телефона и ID аккаунта WhatsApp Business.',
+      'В разделе WhatsApp › API Setup скопируйте ID номера телефона (а не сам номер) и ID аккаунта WhatsApp Business; без ID аккаунта шаблоны сообщений не копируются.',
     token:
       'Создайте системного пользователя с постоянным токеном доступа, которому разрешено управлять аккаунтом и отправлять с него сообщения.',
     secret:
@@ -25,15 +25,11 @@ const ruRU: WhatsappResource = {
   },
   form: {
     phoneNumberId: 'ID номера телефона',
-    phoneNumberIdHint: 'ID номера в Meta, а не сам номер телефона.',
     wabaId: 'ID аккаунта WhatsApp Business',
-    wabaIdHint:
-      'Аккаунт, из которого читаются шаблоны сообщений; без него шаблоны не копируются.',
     accessToken: 'Токен доступа',
     appSecret: 'Секрет приложения',
     verifyToken: 'Токен проверки',
     number: 'Номер',
-    numberHint: 'Как Meta назвала его при последней проверке.',
   },
 };
 

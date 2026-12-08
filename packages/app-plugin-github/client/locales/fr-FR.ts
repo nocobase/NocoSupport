@@ -38,8 +38,6 @@ const frFR: GithubResource = {
     repositories: 'Dépôts',
     repositoriesNone:
       'Le jeton n’atteint encore aucun dépôt. Choisissez des dépôts dans les paramètres du jeton, puis enregistrez ou testez la connexion.',
-    repositoriesHint:
-      'Les dépôts que le jeton atteint, 100 au plus, mis à jour à l’enregistrement ou au test de la connexion.',
   },
 };
 

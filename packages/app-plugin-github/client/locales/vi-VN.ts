@@ -37,8 +37,6 @@ const viVN: GithubResource = {
     repositories: 'Repository',
     repositoriesNone:
       'Token chưa truy cập được repository nào. Chọn repository trong cài đặt token, rồi lưu hoặc kiểm tra kết nối.',
-    repositoriesHint:
-      'Các repository mà token truy cập được, tối đa 100, cập nhật khi lưu hoặc kiểm tra kết nối.',
   },
 };
 

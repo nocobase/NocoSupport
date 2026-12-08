@@ -18,20 +18,15 @@ const koKR: JiraResource = {
     events:
       '이슈 생성, 업데이트, 삭제 이벤트를 선택합니다. 웹훅은 선택 사항이며, 없으면 몇 분마다 작업 항목을 다시 읽어 옵니다.',
     endpointLater: '저장 후 표시되는 주소',
-    save: '여기에 사이트, 계정 이메일, 토큰, 동일한 시크릿을 입력하고 저장합니다. 테스트는 Jira에 로그인해 봅니다.',
+    save: '여기에 Jira Cloud 사이트(예: acme.atlassian.net), 계정 이메일, 토큰, 동일한 시크릿을 입력하고 저장합니다. 테스트는 Jira에 로그인해 봅니다.',
   },
   form: {
     webhook:
       '설정하면 작업 항목의 변경이 몇 초 안에 반영되고, 설정하지 않으면 연결된 항목을 몇 분마다 다시 읽어 옵니다.',
     site: '사이트',
-    siteHint: 'Jira Cloud 사이트입니다(예: acme.atlassian.net).',
     email: '계정 이메일',
-    emailHint: 'API 토큰이 속한 계정의 이메일입니다.',
     token: 'API 토큰',
-    tokenHint: '암호화되어 저장되며 다시 표시되지 않습니다.',
     webhookSecret: '웹훅 시크릿',
-    webhookSecretHint:
-      'Jira가 각 전송에 서명할 때 쓰는 시크릿으로, 양쪽에 같은 값을 입력합니다. 여기서 생성한 뒤 Jira에 복사하세요.',
   },
 };
 

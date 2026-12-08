@@ -36,8 +36,6 @@ const koKR: GithubResource = {
     repositories: '접근 가능한 저장소',
     repositoriesNone:
       '토큰이 아직 어떤 저장소에도 접근할 수 없습니다. 토큰 설정에서 저장소를 선택한 뒤 연결을 저장하거나 테스트하세요.',
-    repositoriesHint:
-      '토큰이 접근할 수 있는 저장소(최대 100개)이며, 연결을 저장하거나 테스트할 때 업데이트됩니다.',
   },
 };
 

@@ -18,20 +18,15 @@ const idID: JiraResource = {
     events:
       'Centang event Issue created, updated, dan deleted. Webhook bersifat opsional: tanpanya, item kerja dibaca ulang setiap beberapa menit.',
     endpointLater: 'alamat yang ditampilkan setelah disimpan',
-    save: 'Masukkan situs, email akun, token, dan secret yang sama di sini lalu simpan; Uji masuk ke Jira.',
+    save: 'Masukkan situs Jira Cloud Anda (misalnya acme.atlassian.net), email akun, token, dan secret yang sama di sini lalu simpan; Uji masuk ke Jira.',
   },
   form: {
     webhook:
       'Dengan webhook, perubahan item kerja tiba dalam hitungan detik; tanpanya, yang tertaut dibaca ulang setiap beberapa menit.',
     site: 'Situs',
-    siteHint: 'Situs Jira Cloud Anda, misalnya acme.atlassian.net.',
     email: 'Email akun',
-    emailHint: 'Email akun pemilik API token.',
     token: 'API token',
-    tokenHint: 'Disimpan terenkripsi; tidak akan pernah ditampilkan lagi.',
     webhookSecret: 'Secret webhook',
-    webhookSecretHint:
-      'Secret yang digunakan Jira untuk menandatangani setiap pengiriman, sama di kedua tempat: buat di sini lalu salin ke Jira.',
   },
 };
 

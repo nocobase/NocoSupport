@@ -22,7 +22,8 @@ const frFR: WechatResource = {
     secret:
       'Ouvrez l’application sous Gestion des applications → Internes et copiez son Secret. Sa visibilité doit inclure les collègues qui reçoivent les clients.',
     callback:
-      'Dans Réception des messages → Réception par API de l’application, générez un Token et une EncodingAESKey, saisissez-les ici et définissez l’URL ci-dessous.',
+      'Dans Réception des messages → Réception par API de l’application, générez un Token et une EncodingAESKey et saisissez-les ici.',
+    url: 'Comme URL, donnez à WeCom l’adresse que votre application lui fournit : WeCom vérifie l’URL par une requête GET, à laquelle l’adresse du webhook ci-dessous ne répond pas.',
     ip: 'Ajoutez l’IP publique de ce serveur aux IP de confiance de l’application, sinon les appels échouent avec 60020.',
   },
   form: {
@@ -30,10 +31,6 @@ const frFR: WechatResource = {
     appSecret: 'Secret de l’application',
     callbackToken: 'Token de rappel',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'Comme dans la réception par API de l’application.',
-    callbackUrl: 'URL de rappel',
-    callbackUrlHint:
-      'Une fois enregistrée, WeCom envoie en POST à /api/connections/{ID de la connexion}/webhook. WeCom vérifie aussi l’adresse par une requête GET, à laquelle cette adresse ne répond pas : l’application qui connecte WeCom lui donne une adresse à elle qui y répond.',
   },
 };
 

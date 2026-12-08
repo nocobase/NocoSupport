@@ -24,10 +24,7 @@ const idID: LinearResource = {
     webhook:
       'Dengan webhook, perubahan issue tiba dalam hitungan detik; tanpanya, yang tertaut dibaca ulang setiap beberapa menit.',
     token: 'API key',
-    tokenHint: 'Disimpan terenkripsi; tidak akan pernah ditampilkan lagi.',
     webhookSecret: 'Signing secret webhook',
-    webhookSecretHint:
-      'Secret yang dibuat Linear untuk webhook dan digunakan untuk menandatangani setiap pengiriman.',
   },
 };
 

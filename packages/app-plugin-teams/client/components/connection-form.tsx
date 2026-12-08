@@ -7,13 +7,7 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import { AZURE_PORTAL, TEAMS_NS } from '../constants.js';
@@ -66,7 +60,6 @@ export function TeamsConnectionForm({
             onSettingsChange({ ...settings, [key]: event.target.value.trim() })
           }
         />
-        <FieldDescription>{t(`form.${key}Hint`)}</FieldDescription>
         <FieldError
           errors={[
             invalid
@@ -133,7 +126,6 @@ export function TeamsConnectionForm({
           {t('form.multiTenant')}
         </FieldLabel>
       </Field>
-      <FieldDescription>{t('form.multiTenantHint')}</FieldDescription>
     </FieldGroup>
   );
 }

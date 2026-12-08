@@ -18,20 +18,15 @@ const esES: JiraResource = {
     events:
       'Marca los eventos de Issue created, updated y deleted. El webhook es opcional: sin él, los elementos de trabajo se vuelven a leer cada pocos minutos.',
     endpointLater: 'la dirección que se muestra tras guardar',
-    save: 'Introduce aquí el sitio, el correo de la cuenta, el token y el mismo secreto y guarda; Probar inicia sesión en Jira.',
+    save: 'Introduce aquí tu sitio de Jira Cloud (por ejemplo acme.atlassian.net), el correo de la cuenta, el token y el mismo secreto y guarda; Probar inicia sesión en Jira.',
   },
   form: {
     webhook:
       'Con él, los cambios de los elementos de trabajo llegan en segundos; sin él, los vinculados se vuelven a leer cada pocos minutos.',
     site: 'Sitio',
-    siteHint: 'Tu sitio de Jira Cloud, por ejemplo acme.atlassian.net.',
     email: 'Correo de la cuenta',
-    emailHint: 'El correo de la cuenta a la que pertenece el token de API.',
     token: 'Token de API',
-    tokenHint: 'Se guarda cifrado; nunca se vuelve a mostrar.',
     webhookSecret: 'Secreto del webhook',
-    webhookSecretHint:
-      'El secreto con el que Jira firma cada entrega, igual en ambos lugares: genéralo aquí y cópialo en Jira.',
   },
 };
 

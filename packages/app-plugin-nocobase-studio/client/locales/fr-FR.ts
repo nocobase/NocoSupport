@@ -14,20 +14,15 @@ const frFR: StudioResource = {
     server:
       'Saisissez l’adresse du serveur Studio avec le chemin de son application, par exemple studio.example.com/main.',
     owner:
-      'Facultatif : indiquez l’utilisateur Studio responsable d’un nouveau ticket lorsque la personne concernée n’a pas de compte Studio avec la même adresse e-mail.',
+      'Facultatif : saisissez l’identifiant de l’utilisateur Studio responsable d’un nouveau ticket lorsque la personne concernée n’a pas de compte Studio avec la même adresse e-mail ; laissé vide, le ticket revient à la personne de la clé.',
     save: 'Enregistrez ; Tester demande au serveur à qui appartient la clé.',
   },
   form: {
     server: 'Adresse du serveur',
-    serverHint:
-      'L’origine et le chemin de l’application, sous lequel se trouvent les pages et l’API de Studio.',
     serverInvalid:
       'Saisissez l’adresse du serveur, par exemple studio.example.com/main.',
     token: 'Clé d’API',
-    tokenHint: 'Conservée chiffrée ; elle n’est jamais réaffichée.',
     defaultOwner: 'Responsable par défaut',
-    defaultOwnerHint:
-      'Un identifiant d’utilisateur Studio. Laissé vide, un nouveau ticket appartient à la personne dont l’adresse e-mail correspond, sinon à la personne de la clé.',
   },
 };
 

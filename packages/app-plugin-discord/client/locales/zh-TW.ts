@@ -35,7 +35,8 @@ const zhTW: DiscordResource = {
     roles:
       '選填：在 Discord 設定裡開啟開發者模式，右鍵點身分組複製 ID 填到下方，多個用逗號分隔；持有這些身分組的人算內部成員。',
     save: '把 Token 填到下方並儲存，儲存時會向 Discord 核對。',
-    invite: '用下方的邀請連結把機器人加到伺服器。',
+    invite:
+      '用下方的邀請連結把機器人加到伺服器，可加多個，所需權限會自動勾選。',
     notifications:
       '機器人早已在伺服器裡的話，要在發通知的頻道裡允許它「傳送訊息」和「嵌入連結」。',
   },
@@ -45,11 +46,7 @@ const zhTW: DiscordResource = {
     staffRolesInvalid: '身分組 ID 是 17 到 20 位數字',
     servers: '所在伺服器',
     serversNone: '還沒有加入任何伺服器，用下方的邀請連結新增機器人。',
-    serversHint:
-      '儲存或測試連線時更新。用邀請連結把機器人加入伺服器，新增時會自動勾選它需要的權限。',
     invite: '邀請連結',
-    inviteHint:
-      '用邀請連結把機器人加入伺服器，新增時會自動勾選它需要的權限。機器人可以加入多個伺服器。',
   },
 };
 

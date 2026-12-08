@@ -19,20 +19,15 @@ const frFR: JiraResource = {
     events:
       'Cochez les événements Issue created, updated et deleted. Le webhook est facultatif : sans lui, les éléments de travail sont relus toutes les quelques minutes.',
     endpointLater: 'l’adresse affichée après l’enregistrement',
-    save: 'Saisissez ici le site, l’e-mail du compte, le jeton et le même secret, puis enregistrez ; Tester se connecte à Jira.',
+    save: 'Saisissez ici votre site Jira Cloud (par exemple acme.atlassian.net), l’e-mail du compte, le jeton et le même secret, puis enregistrez ; Tester se connecte à Jira.',
   },
   form: {
     webhook:
       'Avec lui, les changements des éléments de travail arrivent en quelques secondes ; sans lui, ceux qui sont liés sont relus toutes les quelques minutes.',
     site: 'Site',
-    siteHint: 'Votre site Jira Cloud, par exemple acme.atlassian.net.',
     email: 'E-mail du compte',
-    emailHint: 'L’e-mail du compte auquel appartient le jeton d’API.',
     token: 'Jeton d’API',
-    tokenHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
     webhookSecret: 'Secret du webhook',
-    webhookSecretHint:
-      'Le secret avec lequel Jira signe chaque livraison, identique aux deux endroits : générez-le ici et copiez-le dans Jira.',
   },
 };
 

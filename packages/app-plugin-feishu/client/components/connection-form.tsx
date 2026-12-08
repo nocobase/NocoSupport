@@ -8,13 +8,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 import {
   Select,
@@ -32,6 +26,7 @@ const STEPS = [
   'credentials',
   'events',
   'save',
+  'groups',
 ] as const;
 const DOMAINS = ['feishu', 'lark'] as const;
 type Domain = (typeof DOMAINS)[number];
@@ -176,11 +171,12 @@ export function FeishuConnectionForm({
                 </li>
               ))}
             </ul>
-          ) : null}
-          {/* With no list, one line says both what to do and when it updates. */}
-          <FieldDescription>
-            {t(groups.length > 0 ? 'form.groupsHint' : 'form.groupsNone')}
-          </FieldDescription>
+          ) : (
+            // With no list, one line says both what to do and when it updates.
+            <p className='text-sm text-muted-foreground'>
+              {t('form.groupsNone')}
+            </p>
+          )}
         </Field>
       ) : null}
     </FieldGroup>

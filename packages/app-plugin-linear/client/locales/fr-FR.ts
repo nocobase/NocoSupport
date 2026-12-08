@@ -24,10 +24,7 @@ const frFR: LinearResource = {
     webhook:
       'Avec lui, les changements des issues arrivent en quelques secondes ; sans lui, celles qui sont liées sont relues toutes les quelques minutes.',
     token: 'Clé d’API',
-    tokenHint: 'Conservée chiffrée ; elle n’est plus jamais affichée.',
     webhookSecret: 'Secret de signature du webhook',
-    webhookSecretHint:
-      'Le secret que Linear a créé pour le webhook et avec lequel il signe chaque livraison.',
   },
 };
 

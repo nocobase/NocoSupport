@@ -16,7 +16,7 @@ const ptBR: WhatsappResource = {
       'Crie um app do tipo Business no painel de desenvolvedores da Meta e adicione o WhatsApp:',
     portal: 'Painel de desenvolvedores da Meta',
     number:
-      'Em WhatsApp › API Setup, copie o ID do número de telefone e o ID da conta do WhatsApp Business.',
+      'Em WhatsApp › API Setup, copie o ID do número de telefone (não o número em si) e o ID da conta do WhatsApp Business; sem o ID da conta, nenhum modelo de mensagem é copiado.',
     token:
       'Crie um usuário do sistema com um token de acesso permanente que possa gerenciar a conta e enviar mensagens.',
     secret:
@@ -26,15 +26,11 @@ const ptBR: WhatsappResource = {
   },
   form: {
     phoneNumberId: 'ID do número de telefone',
-    phoneNumberIdHint: 'O ID do número na Meta, não o número em si.',
     wabaId: 'ID da conta do WhatsApp Business',
-    wabaIdHint:
-      'A conta de onde os modelos de mensagem são lidos; sem ele nenhum modelo é copiado.',
     accessToken: 'Token de acesso',
     appSecret: 'Chave secreta do app',
     verifyToken: 'Token de verificação',
     number: 'Número',
-    numberHint: 'Como a Meta o nomeou no último teste.',
   },
 };
 

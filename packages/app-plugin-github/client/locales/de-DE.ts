@@ -37,8 +37,6 @@ const deDE: GithubResource = {
     repositories: 'Repositories',
     repositoriesNone:
       'Das Token erreicht noch kein Repository. Wählen Sie in den Token-Einstellungen Repositories aus und speichern oder testen Sie dann die Verbindung.',
-    repositoriesHint:
-      'Die Repositories, die das Token erreicht, höchstens 100; aktualisiert beim Speichern oder Testen der Verbindung.',
   },
 };
 

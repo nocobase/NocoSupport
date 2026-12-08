@@ -16,27 +16,22 @@ const deDE: TeamsResource = {
     create:
       'Erstellen Sie im Azure-Portal einen Azure Bot mit einem Mandanten:',
     portal: 'Azure-Portal',
-    ids: 'Kopieren Sie auf seiner Seite „Konfiguration“ die Microsoft App ID und die App Tenant ID.',
+    ids: 'Kopieren Sie auf seiner Seite „Konfiguration“ die Microsoft App ID und die App Tenant ID; Mitglieder dieses Mandanten, die keine Gäste sind, gelten als Ihre eigenen Leute.',
     secret:
       'Fügen Sie unter „Kennwort verwalten“ einen geheimen Clientschlüssel hinzu und kopieren Sie seinen Wert.',
     channel: 'Fügen Sie auf der Seite „Kanäle“ Microsoft Teams hinzu.',
     endpoint:
       'Setzen Sie nach dem Speichern den Messaging-Endpunkt auf die Adresse dieser Anwendung, gefolgt von {{endpoint}}.',
     endpointLater: 'die nach dem Speichern angezeigte Adresse',
-    save: 'Geben Sie sie hier ein und speichern Sie; „Testen“ meldet den Bot bei Microsoft an.',
+    save: 'Geben Sie sie hier ein und speichern Sie; „Testen“ meldet den Bot bei Microsoft an. Mehrinstanzenfähig nur für einen Bot ankreuzen, der vor August 2025 so erstellt wurde.',
   },
   form: {
     appId: 'Microsoft App ID',
-    appIdHint: 'Die App-Registrierung des Azure Bots.',
     tenantId: 'Mandanten-ID',
-    tenantIdHint:
-      'Ihr Microsoft-Entra-Mandant: wo sich der Bot anmeldet und dessen Mitglieder, die keine Gäste sind, als Ihre eigenen Leute gelten.',
     guidInvalid:
       'Dies ist eine GUID, etwa 00000000-0000-0000-0000-000000000000',
     appSecret: 'Geheimer Clientschlüssel',
     multiTenant: 'Dieser Bot wurde mehrinstanzenfähig erstellt',
-    multiTenantHint:
-      'Azure bietet dies für neue Bots nicht mehr an. Nur für einen vor August 2025 erstellten Bot einschalten.',
   },
 };
 

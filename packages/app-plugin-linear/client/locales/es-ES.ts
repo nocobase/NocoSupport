@@ -24,10 +24,7 @@ const esES: LinearResource = {
     webhook:
       'Con él, los cambios de las issues llegan en segundos; sin él, las vinculadas se vuelven a leer cada pocos minutos.',
     token: 'Clave de API',
-    tokenHint: 'Se guarda cifrada; nunca se vuelve a mostrar.',
     webhookSecret: 'Secreto de firma del webhook',
-    webhookSecretHint:
-      'El secreto que Linear generó para el webhook y con el que firma cada entrega.',
   },
 };
 

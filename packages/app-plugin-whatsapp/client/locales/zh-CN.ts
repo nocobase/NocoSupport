@@ -14,7 +14,7 @@ const zhCN: WhatsappResource = {
     create: '在 Meta 开发者后台创建 Business 类型的应用，并添加 WhatsApp：',
     portal: 'Meta 开发者后台',
     number:
-      '在 WhatsApp › API Setup 页复制电话号码 ID 和 WhatsApp Business 账户 ID。',
+      '在 WhatsApp › API Setup 页复制电话号码 ID（不是电话号码本身）和 WhatsApp Business 账户 ID；不填账户 ID 则不同步消息模板。',
     token: '创建一个系统用户，生成能管理该账户并发消息的永久访问令牌。',
     secret:
       '在“应用设置 › 基本”页复制应用密钥：它用来确认每次 Webhook 推送确实来自 Meta。',
@@ -23,14 +23,11 @@ const zhCN: WhatsappResource = {
   },
   form: {
     phoneNumberId: '电话号码 ID',
-    phoneNumberIdHint: 'Meta 里这个号码的 ID，不是电话号码本身。',
     wabaId: 'WhatsApp Business 账户 ID',
-    wabaIdHint: '消息模板从这个账户读取；不填则不同步模板。',
     accessToken: '访问令牌',
     appSecret: '应用密钥',
     verifyToken: '验证令牌',
     number: '号码',
-    numberHint: '上次测试时 Meta 给出的名称和号码。',
   },
 };
 

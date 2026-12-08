@@ -14,7 +14,7 @@ const zhTW: WhatsappResource = {
     create: '在 Meta 開發者後台建立 Business 類型的應用程式，並加入 WhatsApp：',
     portal: 'Meta 開發者後台',
     number:
-      '在 WhatsApp › API Setup 頁複製電話號碼 ID 與 WhatsApp Business 帳號 ID。',
+      '在 WhatsApp › API Setup 頁複製電話號碼 ID（不是電話號碼本身）與 WhatsApp Business 帳號 ID；不填帳號 ID 則不同步訊息範本。',
     token: '建立系統使用者，產生可管理該帳號並傳送訊息的永久存取權杖。',
     secret:
       '在「應用程式設定 › 基本資料」頁複製應用程式密鑰：它用來確認每次 Webhook 推送確實來自 Meta。',
@@ -23,14 +23,11 @@ const zhTW: WhatsappResource = {
   },
   form: {
     phoneNumberId: '電話號碼 ID',
-    phoneNumberIdHint: 'Meta 中這個號碼的 ID，不是電話號碼本身。',
     wabaId: 'WhatsApp Business 帳號 ID',
-    wabaIdHint: '訊息範本從這個帳號讀取；不填則不同步範本。',
     accessToken: '存取權杖',
     appSecret: '應用程式密鑰',
     verifyToken: '驗證權杖',
     number: '號碼',
-    numberHint: '上次測試時 Meta 提供的名稱與號碼。',
   },
 };
 

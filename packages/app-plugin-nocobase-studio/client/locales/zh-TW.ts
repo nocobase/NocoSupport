@@ -14,18 +14,14 @@ const zhTW: StudioResource = {
     server:
       '填寫 Studio 伺服器位址，包含應用路徑，例如 studio.example.com/main。',
     owner:
-      '可選：當 Issue 對應的人在 Studio 沒有相同電子郵件的帳號時，由哪位 Studio 使用者負責新 Issue。',
+      '可選：填寫一位 Studio 使用者的 ID，Issue 對應的人在 Studio 沒有相同電子郵件的帳號時，由該使用者負責新 Issue；留空則由金鑰所屬的人負責。',
     save: '儲存；「測試」會向伺服器確認金鑰屬於誰。',
   },
   form: {
     server: '伺服器位址',
-    serverHint: '來源位址加應用路徑，Studio 的頁面和 API 都在其下。',
     serverInvalid: '請填寫伺服器位址，例如 studio.example.com/main。',
     token: 'API 金鑰',
-    tokenHint: '加密保存，不會再次顯示。',
     defaultOwner: '預設負責人',
-    defaultOwnerHint:
-      'Studio 使用者 ID。留空時，新 Issue 由電子郵件相符的人負責，否則由金鑰所屬的人負責。',
   },
 };
 

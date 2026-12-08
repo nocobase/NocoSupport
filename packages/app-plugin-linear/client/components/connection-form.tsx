@@ -57,7 +57,6 @@ export function LinearConnectionForm({
         field='token'
         required
         label={t('form.token')}
-        description={t('form.tokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -72,7 +71,6 @@ export function LinearConnectionForm({
         <ConnectionSecretInput
           field='webhookSecret'
           label={t('form.webhookSecret')}
-          description={t('form.webhookSecretHint')}
           secrets={secrets}
           secretsSet={secretsSet}
           onSecretsChange={onSecretsChange}

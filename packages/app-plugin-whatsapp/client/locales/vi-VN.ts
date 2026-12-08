@@ -15,7 +15,7 @@ const viVN: WhatsappResource = {
       'Tạo một ứng dụng loại Business trong bảng điều khiển nhà phát triển Meta và thêm WhatsApp:',
     portal: 'Bảng điều khiển nhà phát triển Meta',
     number:
-      'Trong WhatsApp › API Setup, sao chép ID số điện thoại và ID tài khoản WhatsApp Business.',
+      'Trong WhatsApp › API Setup, sao chép ID số điện thoại (không phải chính số điện thoại) và ID tài khoản WhatsApp Business; không có ID tài khoản thì không sao chép mẫu tin nhắn nào.',
     token:
       'Tạo người dùng hệ thống với mã truy cập vĩnh viễn có quyền quản lý tài khoản và gửi tin nhắn.',
     secret:
@@ -25,15 +25,11 @@ const viVN: WhatsappResource = {
   },
   form: {
     phoneNumberId: 'ID số điện thoại',
-    phoneNumberIdHint: 'ID của số trong Meta, không phải chính số điện thoại.',
     wabaId: 'ID tài khoản WhatsApp Business',
-    wabaIdHint:
-      'Tài khoản dùng để đọc mẫu tin nhắn; không có thì không sao chép mẫu nào.',
     accessToken: 'Mã truy cập',
     appSecret: 'Khóa bí mật ứng dụng',
     verifyToken: 'Mã xác minh',
     number: 'Số',
-    numberHint: 'Như Meta đặt tên ở lần kiểm tra gần nhất.',
   },
 };
 

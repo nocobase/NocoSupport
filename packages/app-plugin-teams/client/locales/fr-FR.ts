@@ -15,27 +15,22 @@ const frFR: TeamsResource = {
   setup: {
     create: 'Créez un Azure Bot à locataire unique dans le portail Azure :',
     portal: 'Portail Azure',
-    ids: 'Sur sa page Configuration, copiez le Microsoft App ID et l’App Tenant ID.',
+    ids: 'Sur sa page Configuration, copiez le Microsoft App ID et l’App Tenant ID ; les membres non invités de ce locataire comptent comme vos propres collaborateurs.',
     secret:
       'Sous Gérer le mot de passe, ajoutez un secret client et copiez sa valeur.',
     channel: 'Sur la page Canaux, ajoutez Microsoft Teams.',
     endpoint:
       'Une fois enregistré, définissez le point de terminaison de messagerie sur l’adresse de cette application suivie de {{endpoint}}.',
     endpointLater: 'l’adresse affichée après l’enregistrement',
-    save: 'Saisissez-les ici et enregistrez ; Tester connecte le bot à Microsoft.',
+    save: 'Saisissez-les ici et enregistrez ; Tester connecte le bot à Microsoft. Cochez multilocataire uniquement pour un bot créé ainsi avant août 2025.',
   },
   form: {
     appId: 'Microsoft App ID',
-    appIdHint: 'L’inscription d’application de l’Azure Bot.',
     tenantId: 'ID de locataire',
-    tenantIdHint:
-      'Votre locataire Microsoft Entra : là où le bot se connecte, et dont les membres non invités comptent comme vos propres collaborateurs.',
     guidInvalid:
       'Il s’agit d’un GUID, comme 00000000-0000-0000-0000-000000000000',
     appSecret: 'Secret client',
     multiTenant: 'Ce bot a été créé en multilocataire',
-    multiTenantHint:
-      'Azure ne le propose plus pour les nouveaux bots. Activez-le uniquement pour un bot créé avant août 2025.',
   },
 };
 

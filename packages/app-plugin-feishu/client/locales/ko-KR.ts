@@ -23,6 +23,7 @@ const koKR: FeishuResource = {
     events:
       '이벤트 및 콜백에서 롱 커넥션으로 이벤트를 수신하도록 설정하고 im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1, im.chat.updated_v1을 추가한 뒤 버전을 게시합니다.',
     save: '여기에 App ID와 App Secret을 입력하고 저장하세요. 저장할 때 Feishu에서 자동으로 확인합니다.',
+    groups: '봇을 사용할 각 그룹의 설정에서 봇 메뉴로 봇을 추가하세요.',
   },
   form: {
     domain: '에디션',
@@ -35,8 +36,6 @@ const koKR: FeishuResource = {
     groups: '참여 중인 그룹',
     groupsNone:
       '아직 참여한 그룹이 없습니다. 그룹 설정의 봇에서 봇을 추가한 뒤 연결을 저장하거나 테스트하세요.',
-    groupsHint:
-      '연결을 저장하거나 테스트할 때 업데이트됩니다. 그룹 설정의 봇에서 봇을 그룹에 추가하세요.',
   },
 };
 

@@ -24,10 +24,7 @@ const deDE: LinearResource = {
     webhook:
       'Damit kommen Änderungen an Issues in Sekunden an; ohne ihn werden verknüpfte alle paar Minuten erneut gelesen.',
     token: 'API-Schlüssel',
-    tokenHint: 'Verschlüsselt gespeichert; er wird nie wieder angezeigt.',
     webhookSecret: 'Webhook-Signing-Secret',
-    webhookSecretHint:
-      'Das Secret, das Linear für den Webhook erzeugt hat und mit dem es jede Zustellung signiert.',
   },
 };
 

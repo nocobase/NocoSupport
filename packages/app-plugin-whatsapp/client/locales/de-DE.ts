@@ -15,7 +15,7 @@ const deDE: WhatsappResource = {
       'Erstellen Sie im Meta-Entwicklerdashboard eine Business-App und fügen Sie WhatsApp hinzu:',
     portal: 'Meta-Entwicklerdashboard',
     number:
-      'Kopieren Sie unter WhatsApp › API Setup die Telefonnummern-ID und die WhatsApp-Business-Konto-ID.',
+      'Kopieren Sie unter WhatsApp › API Setup die Telefonnummern-ID (nicht die Telefonnummer selbst) und die WhatsApp-Business-Konto-ID; ohne die Konto-ID werden keine Nachrichtenvorlagen kopiert.',
     token:
       'Legen Sie einen Systembenutzer mit einem dauerhaften Zugriffstoken an, der das Konto verwalten und Nachrichten senden darf.',
     secret:
@@ -25,16 +25,11 @@ const deDE: WhatsappResource = {
   },
   form: {
     phoneNumberId: 'Telefonnummern-ID',
-    phoneNumberIdHint:
-      'Die ID der Nummer bei Meta, nicht die Telefonnummer selbst.',
     wabaId: 'WhatsApp-Business-Konto-ID',
-    wabaIdHint:
-      'Das Konto, aus dem die Nachrichtenvorlagen gelesen werden; ohne sie werden keine Vorlagen kopiert.',
     accessToken: 'Zugriffstoken',
     appSecret: 'App-Geheimnis',
     verifyToken: 'Verifizierungstoken',
     number: 'Nummer',
-    numberHint: 'Wie Meta sie beim letzten Test benannt hat.',
   },
 };
 

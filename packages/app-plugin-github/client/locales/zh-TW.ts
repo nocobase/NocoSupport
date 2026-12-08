@@ -35,7 +35,6 @@ const zhTW: GithubResource = {
     repositories: '可存取的儲存庫',
     repositoriesNone:
       '權杖還不能存取任何儲存庫。在權杖設定裡選擇儲存庫，然後儲存或測試連線。',
-    repositoriesHint: '權杖能存取的儲存庫，最多 100 個，儲存或測試連線時更新。',
   },
 };
 

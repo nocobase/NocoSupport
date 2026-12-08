@@ -21,7 +21,8 @@ const viVN: WechatResource = {
     secret:
       'Mở ứng dụng trong Quản lý ứng dụng → Tự xây và sao chép Secret. Phạm vi hiển thị phải gồm các đồng nghiệp tiếp khách.',
     callback:
-      'Trong Nhận tin nhắn → Thiết lập nhận qua API của ứng dụng, tạo Token và EncodingAESKey, nhập vào đây và đặt URL bên dưới.',
+      'Trong Nhận tin nhắn → Thiết lập nhận qua API của ứng dụng, tạo Token và EncodingAESKey rồi nhập vào đây.',
+    url: 'Ở URL, hãy đặt địa chỉ mà ứng dụng của bạn cung cấp cho WeCom: WeCom kiểm tra URL bằng yêu cầu GET mà địa chỉ webhook bên dưới không trả lời.',
     ip: 'Thêm IP công khai của máy chủ này vào danh sách IP tin cậy của ứng dụng, nếu không lệnh gọi sẽ lỗi 60020.',
   },
   form: {
@@ -29,10 +30,6 @@ const viVN: WechatResource = {
     appSecret: 'Secret của ứng dụng',
     callbackToken: 'Token callback',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'Giống thiết lập nhận qua API của ứng dụng.',
-    callbackUrl: 'URL callback',
-    callbackUrlHint:
-      'Sau khi lưu, WeCom gửi POST đến /api/connections/{ID kết nối}/webhook. WeCom cũng kiểm tra địa chỉ bằng yêu cầu GET mà địa chỉ này không trả lời: ứng dụng kết nối WeCom cung cấp cho WeCom một địa chỉ riêng trả lời được.',
   },
 };
 

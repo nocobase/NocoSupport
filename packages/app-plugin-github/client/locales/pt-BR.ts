@@ -38,8 +38,6 @@ const ptBR: GithubResource = {
     repositories: 'Repositórios',
     repositoriesNone:
       'O token ainda não alcança nenhum repositório. Escolha repositórios nas configurações do token e salve ou teste a conexão.',
-    repositoriesHint:
-      'Os repositórios que o token alcança, no máximo 100; atualizados ao salvar ou testar a conexão.',
   },
 };
 

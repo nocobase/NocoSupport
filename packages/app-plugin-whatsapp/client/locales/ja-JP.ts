@@ -15,7 +15,7 @@ const jaJP: WhatsappResource = {
       'Meta の開発者ダッシュボードでビジネスアプリを作成し、WhatsApp を追加します：',
     portal: 'Meta 開発者ダッシュボード',
     number:
-      'WhatsApp › API Setup で電話番号 ID と WhatsApp ビジネスアカウント ID をコピーします。',
+      'WhatsApp › API Setup で電話番号 ID（電話番号そのものではありません）と WhatsApp ビジネスアカウント ID をコピーします。アカウント ID が未入力ならメッセージテンプレートは同期されません。',
     token:
       'アカウントを管理しメッセージを送れる永続アクセストークンを持つシステムユーザーを作成します。',
     secret:
@@ -25,16 +25,11 @@ const jaJP: WhatsappResource = {
   },
   form: {
     phoneNumberId: '電話番号 ID',
-    phoneNumberIdHint:
-      'Meta での番号の ID で、電話番号そのものではありません。',
     wabaId: 'WhatsApp ビジネスアカウント ID',
-    wabaIdHint:
-      'メッセージテンプレートを読み込むアカウント。未入力ならテンプレートは同期されません。',
     accessToken: 'アクセストークン',
     appSecret: 'アプリシークレット',
     verifyToken: '確認トークン',
     number: '番号',
-    numberHint: '前回のテストで Meta が示した名前と番号。',
   },
 };
 

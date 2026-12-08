@@ -14,20 +14,15 @@ const jaJP: StudioResource = {
     server:
       'Studio サーバーのアドレスをアプリケーションパス付きで入力します（例: studio.example.com/main）。',
     owner:
-      '任意: Issue の対象者が同じメールアドレスの Studio アカウントを持っていない場合に、新しい Issue を担当する Studio ユーザーを指定します。',
+      '任意: Issue の対象者が同じメールアドレスの Studio アカウントを持っていない場合に新しい Issue を担当する Studio ユーザーの ID を入力します。空の場合はキーの持ち主が担当します。',
     save: '保存します。「テスト」でキーが誰のものかをサーバーに確認します。',
   },
   form: {
     server: 'サーバーアドレス',
-    serverHint:
-      'オリジンとアプリケーションパス。Studio のページと API はこの下にあります。',
     serverInvalid:
       'サーバーのアドレスを入力してください（例: studio.example.com/main）。',
     token: 'API キー',
-    tokenHint: '暗号化して保存され、再表示されることはありません。',
     defaultOwner: 'デフォルトの担当者',
-    defaultOwnerHint:
-      'Studio のユーザー ID。空の場合、新しい Issue はメールアドレスが一致する人が担当し、いなければキーの持ち主が担当します。',
   },
 };
 

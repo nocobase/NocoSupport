@@ -20,7 +20,8 @@ const idID: WechatResource = {
     secret:
       'Buka aplikasi di Manajemen Aplikasi → Internal dan salin Secret-nya. Visibilitasnya harus mencakup rekan yang melayani pelanggan.',
     callback:
-      'Di Terima pesan → Pengaturan penerimaan API aplikasi, buat Token dan EncodingAESKey, masukkan di sini, dan atur URL di bawah.',
+      'Di Terima pesan → Pengaturan penerimaan API aplikasi, buat Token dan EncodingAESKey, lalu masukkan di sini.',
+    url: 'Untuk URL, berikan alamat yang disediakan aplikasi Anda untuk WeCom: WeCom memeriksa URL dengan permintaan GET yang tidak dijawab alamat webhook di bawah.',
     ip: 'Tambahkan IP publik server ini ke IP tepercaya aplikasi, atau panggilan gagal dengan 60020.',
   },
   form: {
@@ -28,10 +29,6 @@ const idID: WechatResource = {
     appSecret: 'Secret aplikasi',
     callbackToken: 'Token callback',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'Sama seperti pengaturan penerimaan API aplikasi.',
-    callbackUrl: 'URL callback',
-    callbackUrlHint:
-      'Setelah disimpan, WeCom mengirim POST ke /api/connections/{ID koneksi}/webhook. WeCom juga memeriksa alamat dengan permintaan GET yang tidak dijawab alamat ini: aplikasi yang menghubungkan WeCom memberi WeCom alamat sendiri yang menjawabnya.',
   },
 };
 

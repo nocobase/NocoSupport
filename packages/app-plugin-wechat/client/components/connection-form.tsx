@@ -8,18 +8,12 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import { ADMIN_CONSOLE, WECHAT_NS } from '../constants.js';
 
-const STEPS = ['api', 'corpId', 'secret', 'callback', 'ip'] as const;
+const STEPS = ['api', 'corpId', 'secret', 'callback', 'url', 'ip'] as const;
 
 /**
  * A WeCom connection's settings on the Connections page: the enterprise ID, the app's secret, the callback's token and
@@ -100,7 +94,6 @@ export function WechatConnectionForm({
           field='callbackToken'
           required
           label={t('form.callbackToken')}
-          description={t('form.callbackHint')}
           secrets={secrets}
           secretsSet={secretsSet}
           onSecretsChange={onSecretsChange}
@@ -110,16 +103,11 @@ export function WechatConnectionForm({
           field='encodingAesKey'
           required
           label={t('form.encodingAesKey')}
-          description={t('form.callbackHint')}
           secrets={secrets}
           secretsSet={secretsSet}
           onSecretsChange={onSecretsChange}
           disabled={disabled}
         />
-        {/* WeCom also checks its callback address with a GET, which this address does not answer. */}
-        <FieldDescription className='md:col-span-2'>
-          {t('form.callbackUrlHint')}
-        </FieldDescription>
       </ConnectionWebhookSection>
     </FieldGroup>
   );

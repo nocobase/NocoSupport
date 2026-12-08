@@ -8,13 +8,7 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import { ATLASSIAN_TOKENS_PAGE, JIRA_NS } from '../constants.js';
@@ -61,7 +55,6 @@ export function JiraConnectionForm({
             onSettingsChange({ ...settings, [key]: event.target.value.trim() })
           }
         />
-        <FieldDescription>{t(`form.${key}Hint`)}</FieldDescription>
         <FieldError
           errors={[serverError ? { message: serverError } : undefined]}
         />
@@ -102,7 +95,6 @@ export function JiraConnectionForm({
         field='token'
         required
         label={t('form.token')}
-        description={t('form.tokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -118,7 +110,6 @@ export function JiraConnectionForm({
           field='webhookSecret'
           generate
           label={t('form.webhookSecret')}
-          description={t('form.webhookSecretHint')}
           secrets={secrets}
           secretsSet={secretsSet}
           onSecretsChange={onSecretsChange}

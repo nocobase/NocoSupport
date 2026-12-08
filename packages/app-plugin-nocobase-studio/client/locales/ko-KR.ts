@@ -14,19 +14,14 @@ const koKR: StudioResource = {
     server:
       'Studio 서버 주소를 애플리케이션 경로와 함께 입력합니다(예: studio.example.com/main).',
     owner:
-      '선택 사항: 대상 사용자에게 같은 이메일의 Studio 계정이 없을 때 새 이슈를 소유할 Studio 사용자를 지정합니다.',
+      '선택 사항: 대상 사용자에게 같은 이메일의 Studio 계정이 없을 때 새 이슈를 소유할 Studio 사용자의 ID를 입력합니다. 비워 두면 키의 소유자가 소유합니다.',
     save: '저장합니다. 테스트는 서버에 키의 소유자를 확인합니다.',
   },
   form: {
     server: '서버 주소',
-    serverHint:
-      'Studio의 페이지와 API가 위치한 오리진과 애플리케이션 경로입니다.',
     serverInvalid: '서버 주소를 입력하세요(예: studio.example.com/main).',
     token: 'API 키',
-    tokenHint: '암호화되어 저장되며 다시 표시되지 않습니다.',
     defaultOwner: '기본 소유자',
-    defaultOwnerHint:
-      'Studio 사용자 ID입니다. 비워 두면 새 이슈는 이메일이 일치하는 사용자가 소유하며, 없으면 키의 소유자가 소유합니다.',
   },
 };
 

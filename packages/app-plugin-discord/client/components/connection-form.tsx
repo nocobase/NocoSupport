@@ -8,13 +8,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import {
@@ -220,9 +214,6 @@ export function DiscordConnectionForm({
               openable
             />
           ) : null}
-          <FieldDescription>
-            {t(servers ? 'form.serversHint' : 'form.inviteHint')}
-          </FieldDescription>
         </Field>
       ) : null}
     </FieldGroup>

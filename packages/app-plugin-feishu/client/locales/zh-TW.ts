@@ -22,6 +22,7 @@ const zhTW: FeishuResource = {
     events:
       '在「事件與回呼」裡選擇使用長連線接收事件，新增 im.message.receive_v1、im.chat.member.bot.added_v1、im.chat.member.bot.deleted_v1、im.chat.disbanded_v1 和 im.chat.updated_v1，然後發佈版本。',
     save: '把 App ID 和 App Secret 填到這裡並儲存，儲存時會自動向飛書核對。',
+    groups: '在飛書群組設定的「群機器人」裡把機器人加入要用的群組。',
   },
   form: {
     domain: '版本',
@@ -34,8 +35,6 @@ const zhTW: FeishuResource = {
     groups: '所在群組',
     groupsNone:
       '還沒有加入任何群組。在群組設定的「群機器人」裡新增機器人，儲存或測試連線後更新。',
-    groupsHint:
-      '儲存或測試連線時更新。在飛書群組設定的「群機器人」裡把機器人加入群組。',
   },
 };
 

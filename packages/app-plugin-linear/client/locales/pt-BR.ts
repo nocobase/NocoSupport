@@ -24,10 +24,7 @@ const ptBR: LinearResource = {
     webhook:
       'Com ele, as mudanças nas issues chegam em segundos; sem ele, as vinculadas são lidas de novo a cada poucos minutos.',
     token: 'Chave de API',
-    tokenHint: 'Guardada criptografada; nunca é exibida novamente.',
     webhookSecret: 'Segredo de assinatura do webhook',
-    webhookSecretHint:
-      'O segredo que o Linear gerou para o webhook e com que assina cada entrega.',
   },
 };
 

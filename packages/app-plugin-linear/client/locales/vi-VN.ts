@@ -24,10 +24,7 @@ const viVN: LinearResource = {
     webhook:
       'Khi có webhook, thay đổi của issue đến trong vài giây; nếu không, các issue đã liên kết được đọc lại sau mỗi vài phút.',
     token: 'API key',
-    tokenHint: 'Được lưu mã hóa; sẽ không bao giờ hiển thị lại.',
     webhookSecret: 'Signing secret của webhook',
-    webhookSecretHint:
-      'Secret mà Linear tạo cho webhook và dùng để ký mỗi lần gửi.',
   },
 };
 

@@ -37,8 +37,6 @@ const idID: GithubResource = {
     repositories: 'Repositori',
     repositoriesNone:
       'Token belum menjangkau repositori mana pun. Pilih repositori di pengaturan token, lalu simpan atau uji koneksi.',
-    repositoriesHint:
-      'Repositori yang dijangkau token, paling banyak 100; diperbarui saat koneksi disimpan atau diuji.',
   },
 };
 

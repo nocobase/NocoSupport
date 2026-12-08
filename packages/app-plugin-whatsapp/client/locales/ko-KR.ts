@@ -15,7 +15,7 @@ const koKR: WhatsappResource = {
       'Meta 개발자 대시보드에서 비즈니스 앱을 만들고 WhatsApp을 추가합니다:',
     portal: 'Meta 개발자 대시보드',
     number:
-      'WhatsApp › API Setup에서 전화번호 ID와 WhatsApp 비즈니스 계정 ID를 복사합니다.',
+      'WhatsApp › API Setup에서 전화번호 ID(전화번호 자체가 아님)와 WhatsApp 비즈니스 계정 ID를 복사합니다. 계정 ID를 비워 두면 메시지 템플릿이 복사되지 않습니다.',
     token:
       '계정을 관리하고 메시지를 보낼 수 있는 영구 액세스 토큰을 가진 시스템 사용자를 만듭니다.',
     secret:
@@ -25,15 +25,11 @@ const koKR: WhatsappResource = {
   },
   form: {
     phoneNumberId: '전화번호 ID',
-    phoneNumberIdHint: 'Meta에서의 번호 ID이며, 전화번호 자체가 아닙니다.',
     wabaId: 'WhatsApp 비즈니스 계정 ID',
-    wabaIdHint:
-      '메시지 템플릿을 읽어 오는 계정입니다. 비워 두면 템플릿이 복사되지 않습니다.',
     accessToken: '액세스 토큰',
     appSecret: '앱 시크릿',
     verifyToken: '확인 토큰',
     number: '번호',
-    numberHint: '마지막 테스트에서 Meta가 표시한 이름입니다.',
   },
 };
 

@@ -26,6 +26,8 @@ const deDE: FeishuResource = {
     events:
       'Empfange unter Ereignisse und Callbacks die Ereignisse über eine dauerhafte Verbindung und füge im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 und im.chat.updated_v1 hinzu; veröffentliche dann eine Version.',
     save: 'App ID und App Secret hier eintragen und speichern; beim Speichern werden sie bei Feishu geprüft.',
+    groups:
+      'Den Bot in den Einstellungen jeder Gruppe, in der er arbeiten soll, unter Bots hinzufügen.',
   },
   form: {
     domain: 'Edition',
@@ -38,8 +40,6 @@ const deDE: FeishuResource = {
     groups: 'Gruppen',
     groupsNone:
       'Noch in keiner Gruppe. Füge den Bot in den Gruppeneinstellungen unter Bots hinzu und speichere oder teste dann die Verbindung.',
-    groupsHint:
-      'Wird beim Speichern oder Testen der Verbindung aktualisiert. Füge den Bot in den Einstellungen einer Gruppe unter Bots hinzu.',
   },
 };
 

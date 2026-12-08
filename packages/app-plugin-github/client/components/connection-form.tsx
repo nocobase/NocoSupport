@@ -8,7 +8,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { BookIcon, ChevronRightIcon, LockIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import { Field, FieldDescription, FieldGroup, FieldLabel } from './ui/field.js';
+import { Field, FieldGroup, FieldLabel } from './ui/field.js';
 
 import { GITHUB_NS, GITHUB_TOKENS_PAGE } from '../constants.js';
 
@@ -183,16 +183,14 @@ export function GithubConnectionForm({
               </div>
             </details>
           ) : (
-            <FieldLabel>{t('form.repositories')}</FieldLabel>
+            <>
+              <FieldLabel>{t('form.repositories')}</FieldLabel>
+              {/* With no list, one line says both what to do and when it updates. */}
+              <p className='text-sm text-muted-foreground'>
+                {t('form.repositoriesNone')}
+              </p>
+            </>
           )}
-          {/* With no list, one line says both what to do and when it updates. */}
-          <FieldDescription>
-            {t(
-              repositories.length > 0
-                ? 'form.repositoriesHint'
-                : 'form.repositoriesNone',
-            )}
-          </FieldDescription>
         </Field>
       ) : null}
       {/* The webhook's address and the secrets it is signed with, as one section; only issues and pull requests need it. */}

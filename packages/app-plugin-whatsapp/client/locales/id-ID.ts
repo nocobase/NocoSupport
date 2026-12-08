@@ -16,7 +16,7 @@ const idID: WhatsappResource = {
       'Buat aplikasi jenis Business di dasbor pengembang Meta dan tambahkan WhatsApp:',
     portal: 'Dasbor pengembang Meta',
     number:
-      'Di WhatsApp › API Setup, salin ID nomor telepon dan ID akun WhatsApp Business.',
+      'Di WhatsApp › API Setup, salin ID nomor telepon (bukan nomor teleponnya sendiri) dan ID akun WhatsApp Business; tanpa ID akun, tidak ada templat pesan yang disalin.',
     token:
       'Buat pengguna sistem dengan token akses permanen yang boleh mengelola akun dan mengirim pesan.',
     secret:
@@ -26,15 +26,11 @@ const idID: WhatsappResource = {
   },
   form: {
     phoneNumberId: 'ID nomor telepon',
-    phoneNumberIdHint: 'ID nomor di Meta, bukan nomor teleponnya sendiri.',
     wabaId: 'ID akun WhatsApp Business',
-    wabaIdHint:
-      'Akun tempat templat pesan dibaca; tanpanya tidak ada templat yang disalin.',
     accessToken: 'Token akses',
     appSecret: 'Rahasia aplikasi',
     verifyToken: 'Token verifikasi',
     number: 'Nomor',
-    numberHint: 'Seperti yang dinamai Meta pada pengujian terakhir.',
   },
 };
 

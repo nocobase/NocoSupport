@@ -38,7 +38,8 @@ const viVN: DiscordResource = {
     roles:
       'Tùy chọn: bật Chế độ nhà phát triển trong cài đặt Discord, nhấp chuột phải vào vai trò để sao chép ID rồi nhập bên dưới, phân tách bằng dấu phẩy; người có một trong các vai trò này được tính là thành viên nội bộ.',
     save: 'Nhập token bên dưới và lưu; khi lưu, token sẽ được kiểm tra với Discord.',
-    invite: 'Thêm bot vào máy chủ bằng liên kết mời bên dưới.',
+    invite:
+      'Thêm bot vào một hoặc nhiều máy chủ bằng liên kết mời bên dưới; các quyền cần thiết đã được chọn sẵn.',
     notifications:
       'Nếu bot đã ở trong máy chủ, hãy cho bot Gửi tin nhắn và Nhúng liên kết trong các kênh nó đăng thông báo.',
   },
@@ -48,11 +49,7 @@ const viVN: DiscordResource = {
     staffRolesInvalid: 'ID vai trò gồm 17 đến 20 chữ số',
     servers: 'Máy chủ',
     serversNone: 'Chưa ở máy chủ nào. Thêm bot bằng liên kết mời bên dưới.',
-    serversHint:
-      'Cập nhật khi lưu hoặc kiểm tra kết nối. Thêm bot vào máy chủ bằng liên kết mời; các quyền cần thiết đã được chọn sẵn.',
     invite: 'Liên kết mời',
-    inviteHint:
-      'Thêm bot vào máy chủ bằng liên kết này; các quyền cần thiết đã được chọn sẵn. Bot có thể ở nhiều máy chủ.',
   },
 };
 

@@ -175,7 +175,7 @@ describe('GitHub connection form', () => {
     expect(
       await screen.findByText(/^The token reaches no repository/u),
     ).toBeInTheDocument();
-    // One line: the update hint is folded into it.
+    // That one line alone: no field carries an update hint.
     expect(
       screen.queryByText(/^The repositories the token reaches/u),
     ).toBeNull();

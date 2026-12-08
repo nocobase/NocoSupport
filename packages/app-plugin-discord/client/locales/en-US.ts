@@ -39,7 +39,8 @@ const enUS = {
     roles:
       "Optional: turn on Developer Mode in Discord's settings, right-click a role to copy its ID and enter it below, separated by commas; people with these roles count as internal members.",
     save: 'Enter the token below and save; saving checks it with Discord.',
-    invite: 'Add the bot to a server with the invite link below.',
+    invite:
+      'Add the bot to one or more servers with the invite link below; the permissions it needs come pre-selected.',
     notifications:
       'If the bot is already in the server, allow it to Send Messages and Embed Links in the channels it posts notifications in.',
   },
@@ -50,11 +51,7 @@ const enUS = {
     servers: 'Servers',
     serversNone:
       'Not in any server yet. Add the bot with the invite link below.',
-    serversHint:
-      'Updated when the connection is saved or tested. Add the bot to a server with the invite link; the permissions it needs come pre-selected.',
     invite: 'Invite link',
-    inviteHint:
-      'Add the bot to a server with this link; the permissions it needs come pre-selected. The bot can be in any number of servers.',
   },
 };
 

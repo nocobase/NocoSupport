@@ -19,7 +19,8 @@ const zhTW: WechatResource = {
     secret:
       '在「應用管理 → 自建」裡開啟這個應用，複製它的 Secret；它的可見範圍要包含負責接待的同事。',
     callback:
-      '在應用的「接收訊息 → 設定 API 接收」裡隨機產生 Token 和 EncodingAESKey，填到這裡，並設定下面的 URL。',
+      '在應用的「接收訊息 → 設定 API 接收」裡隨機產生 Token 和 EncodingAESKey，填到這裡。',
+    url: 'URL 填接入應用為企業微信提供的位址：企業微信會用 GET 請求校驗 URL，而下方的 Webhook 位址不回應該請求。',
     ip: '在應用的「企業可信 IP」裡填這台伺服器的公網 IP，否則調用會報 60020。',
   },
   form: {
@@ -27,10 +28,6 @@ const zhTW: WechatResource = {
     appSecret: '應用 Secret',
     callbackToken: '回調 Token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: '與應用「API 接收」設定裡的一致。',
-    callbackUrl: '回調 URL',
-    callbackUrlHint:
-      '儲存後，企業微信會把回調 POST 到 /api/connections/{連線 ID}/webhook。企業微信還會用 GET 請求校驗位址，這個位址不回應該請求：接入企業微信的應用需要給企業微信一個能回應校驗的自有位址。',
   },
 };
 

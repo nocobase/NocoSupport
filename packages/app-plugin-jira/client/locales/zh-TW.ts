@@ -17,20 +17,15 @@ const zhTW: JiraResource = {
     events:
       '勾選「問題」的建立、更新和刪除事件。Webhook 可選：沒有它時，工作項目每隔幾分鐘重新讀取一次。',
     endpointLater: '儲存後顯示的位址',
-    save: '在這裡填入網站、帳號電子郵件、權杖和同一個密鑰並儲存；「測試」會登入 Jira 檢查。',
+    save: '在這裡填入 Jira Cloud 網站（例如 acme.atlassian.net）、帳號電子郵件、權杖和同一個密鑰並儲存；「測試」會登入 Jira 檢查。',
   },
   form: {
     webhook:
       '設定後，工作項目的變化幾秒內就會同步過來；不設定時，已關聯的工作項目每隔幾分鐘定時重新讀取一次。',
     site: '網站',
-    siteHint: '你的 Jira Cloud 網站，例如 acme.atlassian.net。',
     email: '帳號電子郵件',
-    emailHint: 'API 權杖所屬帳號的電子郵件。',
     token: 'API 權杖',
-    tokenHint: '加密保存，不會再次顯示。',
     webhookSecret: 'Webhook 密鑰',
-    webhookSecretHint:
-      'Jira 簽署每次推送所用的密鑰，兩處填寫相同：在這裡點「產生」，再複製到 Jira。',
   },
 };
 

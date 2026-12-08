@@ -35,7 +35,8 @@ const zhCN: DiscordResource = {
     roles:
       '选填：在 Discord 设置里打开开发者模式，右键点身份组复制 ID 填到下方，多个用逗号分隔；持有这些身份组的人算内部成员。',
     save: '把 Token 填到下方并保存，保存时会向 Discord 核对。',
-    invite: '用下方的邀请链接把机器人加到服务器。',
+    invite:
+      '用下方的邀请链接把机器人加到服务器，可加多个，所需权限会自动勾选。',
     notifications:
       '机器人早已在服务器里的话，要在发通知的频道里允许它“发送消息”和“嵌入链接”。',
   },
@@ -45,11 +46,7 @@ const zhCN: DiscordResource = {
     staffRolesInvalid: '身份组 ID 是 17 到 20 位数字',
     servers: '所在服务器',
     serversNone: '还没有加入任何服务器，用下方的邀请链接添加机器人。',
-    serversHint:
-      '保存或测试连接时更新。用邀请链接把机器人加入服务器，添加时会自动勾选它需要的权限。',
     invite: '邀请链接',
-    inviteHint:
-      '用邀请链接把机器人加入服务器，添加时会自动勾选它需要的权限。机器人可以加入多个服务器。',
   },
 };
 

@@ -14,19 +14,14 @@ const idID: StudioResource = {
     server:
       'Masukkan alamat server Studio beserta jalur aplikasinya, misalnya studio.example.com/main.',
     owner:
-      'Opsional: tentukan pengguna Studio yang memiliki issue baru jika orang yang dituju tidak memiliki akun Studio dengan email yang sama.',
+      'Opsional: masukkan ID pengguna Studio yang memiliki issue baru jika orang yang dituju tidak memiliki akun Studio dengan email yang sama; jika kosong, issue dimiliki oleh pemilik kunci.',
     save: 'Simpan; Uji menanyakan ke server milik siapa kunci tersebut.',
   },
   form: {
     server: 'Alamat server',
-    serverHint:
-      'Origin dan jalur aplikasi, tempat halaman dan API Studio berada.',
     serverInvalid: 'Tulis alamat server, misalnya studio.example.com/main.',
     token: 'Kunci API',
-    tokenHint: 'Disimpan terenkripsi; tidak pernah ditampilkan lagi.',
     defaultOwner: 'Pemilik default',
-    defaultOwnerHint:
-      'ID pengguna Studio. Jika kosong, issue baru dimiliki oleh orang yang emailnya cocok, atau jika tidak ada, oleh pemilik kunci.',
   },
 };
 

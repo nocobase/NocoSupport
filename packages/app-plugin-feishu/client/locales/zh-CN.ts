@@ -22,6 +22,7 @@ const zhCN: FeishuResource = {
     events:
       '在“事件与回调”里选择使用长连接接收事件，添加 im.message.receive_v1、im.chat.member.bot.added_v1、im.chat.member.bot.deleted_v1、im.chat.disbanded_v1 和 im.chat.updated_v1，然后发布版本。',
     save: '把 App ID 和 App Secret 填到这里并保存，保存时会自动向飞书核对。',
+    groups: '在飞书群设置的“群机器人”里把机器人加入要用的群。',
   },
   form: {
     domain: '版本',
@@ -34,8 +35,6 @@ const zhCN: FeishuResource = {
     groups: '所在群',
     groupsNone:
       '还没有加入任何群。在飞书群设置的“群机器人”里添加机器人，保存或测试连接后更新。',
-    groupsHint:
-      '保存或测试连接时更新。在飞书群设置的“群机器人”里把机器人加入群。',
   },
 };
 

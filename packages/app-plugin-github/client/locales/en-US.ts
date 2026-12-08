@@ -37,8 +37,6 @@ const enUS = {
     repositories: 'Repositories',
     repositoriesNone:
       'The token reaches no repository yet. Choose repositories in the token’s settings, then save or test the connection.',
-    repositoriesHint:
-      'The repositories the token reaches, at most 100, updated when the connection is saved or tested.',
   },
 };
 

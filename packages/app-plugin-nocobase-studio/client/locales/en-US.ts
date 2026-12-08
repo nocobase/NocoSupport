@@ -14,20 +14,15 @@ const enUS = {
     server:
       'Enter the Studio server’s address with its application path, such as studio.example.com/main.',
     owner:
-      'Optionally, name the Studio user who owns a new issue when the person it is for has no Studio account with the same email.',
+      'Optionally, enter the id of the Studio user who owns a new issue when the person it is for has no Studio account with the same email; left empty, the key’s own person owns it.',
     save: 'Save; Test asks the server who the key is.',
   },
   form: {
     server: 'Server address',
-    serverHint:
-      'The origin and the application path, under which Studio’s pages and its API are.',
     serverInvalid:
       'Write the server’s address, such as studio.example.com/main.',
     token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
     defaultOwner: 'Default owner',
-    defaultOwnerHint:
-      'A Studio user id. Left empty, a new issue is owned by the person whose email matches, else by the key’s own person.',
   },
 };
 

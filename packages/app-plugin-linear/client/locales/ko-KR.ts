@@ -24,10 +24,7 @@ const koKR: LinearResource = {
     webhook:
       '설정하면 이슈의 변경이 몇 초 안에 반영되고, 설정하지 않으면 연결된 이슈를 몇 분마다 다시 읽어 옵니다.',
     token: 'API 키',
-    tokenHint: '암호화되어 저장되며 다시 표시되지 않습니다.',
     webhookSecret: '웹훅 서명 시크릿',
-    webhookSecretHint:
-      'Linear가 웹훅용으로 생성하고 각 전송에 서명하는 데 사용하는 시크릿입니다.',
   },
 };
 

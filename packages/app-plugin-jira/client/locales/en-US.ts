@@ -18,20 +18,15 @@ const enUS = {
     events:
       'Tick the Issue events created, updated and deleted. The webhook is optional: without it, work items are read again every few minutes.',
     endpointLater: 'the address shown after saving',
-    save: 'Enter the site, the account’s email, the token and the same secret here and save; Test signs in to Jira.',
+    save: 'Enter your Jira Cloud site (such as acme.atlassian.net), the account’s email, the token and the same secret here and save; Test signs in to Jira.',
   },
   form: {
     webhook:
       'With it, changes to work items arrive within seconds; without it, linked ones are read again every few minutes.',
     site: 'Site',
-    siteHint: 'Your Jira Cloud site, such as acme.atlassian.net.',
     email: 'Account email',
-    emailHint: 'The email of the account the API token belongs to.',
     token: 'API token',
-    tokenHint: 'Kept sealed; it is never shown again.',
     webhookSecret: 'Webhook secret',
-    webhookSecretHint:
-      'The secret Jira signs each delivery with, the same in both places: Generate one here and copy it to Jira.',
   },
 };
 

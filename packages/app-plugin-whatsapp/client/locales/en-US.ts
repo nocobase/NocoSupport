@@ -15,7 +15,7 @@ const enUS = {
       'Create a Business app in Meta’s developer dashboard and add WhatsApp to it:',
     portal: 'Meta developer dashboard',
     number:
-      'Under WhatsApp › API Setup, copy the phone number ID and the WhatsApp Business Account ID.',
+      'Under WhatsApp › API Setup, copy the phone number ID (not the phone number itself) and the WhatsApp Business Account ID; without the account ID, no message templates are copied.',
     token:
       'Create a system user with a permanent access token that may manage and message the account.',
     secret:
@@ -25,15 +25,11 @@ const enUS = {
   },
   form: {
     phoneNumberId: 'Phone number ID',
-    phoneNumberIdHint: 'The number’s ID in Meta, not the phone number itself.',
     wabaId: 'WhatsApp Business Account ID',
-    wabaIdHint:
-      'The account the message templates are read from; without it no templates are copied.',
     accessToken: 'Access token',
     appSecret: 'App secret',
     verifyToken: 'Verify token',
     number: 'Number',
-    numberHint: 'As Meta named it at the last test.',
   },
 };
 

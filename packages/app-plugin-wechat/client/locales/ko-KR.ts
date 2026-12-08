@@ -19,7 +19,8 @@ const koKR: WechatResource = {
     secret:
       '앱 관리 → 자체 개발에서 앱을 열고 Secret을 복사합니다. 앱의 공개 범위에 고객을 응대하는 동료가 포함되어야 합니다.',
     callback:
-      '앱의 메시지 수신 → API 수신 설정에서 Token과 EncodingAESKey를 생성해 여기에 입력하고, 아래 URL을 설정합니다.',
+      '앱의 메시지 수신 → API 수신 설정에서 Token과 EncodingAESKey를 생성해 여기에 입력합니다.',
+    url: 'URL에는 애플리케이션이 WeCom용으로 제공하는 주소를 설정하세요. WeCom은 GET 요청으로 URL을 확인하는데, 아래 웹훅 주소는 이에 응답하지 않습니다.',
     ip: '이 서버의 공인 IP를 앱의 신뢰 IP에 등록하세요. 등록하지 않으면 호출이 60020 오류로 실패합니다.',
   },
   form: {
@@ -27,10 +28,6 @@ const koKR: WechatResource = {
     appSecret: '앱 Secret',
     callbackToken: '콜백 Token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: '앱의 API 수신 설정과 동일한 값입니다.',
-    callbackUrl: '콜백 URL',
-    callbackUrlHint:
-      '저장하면 WeCom이 /api/connections/{연결 ID}/webhook으로 POST 요청을 보냅니다. WeCom은 GET 요청으로도 주소를 확인하지만 이 페이지의 주소는 이에 응답하지 않습니다. WeCom을 연결하는 애플리케이션은 이 확인에 응답하는 자체 주소를 WeCom에 제공합니다.',
   },
 };
 

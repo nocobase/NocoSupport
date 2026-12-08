@@ -20,7 +20,8 @@ const enUS = {
     secret:
       'Open the app under App Management → Self-built and copy its Secret. Its visibility must include the colleagues who receive customers.',
     callback:
-      'Under the app’s Receive messages → API receiving settings, generate a Token and an EncodingAESKey, enter them here, and set the URL below.',
+      'Under the app’s Receive messages → API receiving settings, generate a Token and an EncodingAESKey and enter them here.',
+    url: 'For the URL, give WeCom the address your application serves for it: WeCom checks the URL with a GET request, which the webhook address below does not answer.',
     ip: 'List this server’s public IP among the app’s trusted IPs, or calls fail with 60020.',
   },
   form: {
@@ -28,10 +29,6 @@ const enUS = {
     appSecret: 'App secret',
     callbackToken: 'Callback token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'As set in the app’s API receiving settings.',
-    callbackUrl: 'Callback URL',
-    callbackUrlHint:
-      'Once saved, WeCom posts to /api/connections/{connection ID}/webhook. WeCom also checks the address with a GET request, which this page’s address does not answer: an application that connects WeCom gives WeCom an address of its own that answers it.',
   },
 };
 

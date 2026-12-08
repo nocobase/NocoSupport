@@ -35,7 +35,6 @@ const zhCN: GithubResource = {
     repositories: '可访问的仓库',
     repositoriesNone:
       '令牌还不能访问任何仓库。在令牌设置里选择仓库，然后保存或测试连接。',
-    repositoriesHint: '令牌能访问的仓库，最多 100 个，保存或测试连接时更新。',
   },
 };
 

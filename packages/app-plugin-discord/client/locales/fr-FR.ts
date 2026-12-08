@@ -40,7 +40,8 @@ const frFR: DiscordResource = {
     roles:
       "Facultatif : activez le mode développeur dans les paramètres de Discord, faites un clic droit sur un rôle pour copier son ID et saisissez-le ci-dessous, séparés par des virgules ; une personne ayant l'un de ces rôles compte comme membre interne.",
     save: "Saisissez le jeton ci-dessous et enregistrez ; l'enregistrement le vérifie auprès de Discord.",
-    invite: "Ajoutez le bot à un serveur avec le lien d'invitation ci-dessous.",
+    invite:
+      "Ajoutez le bot à un ou plusieurs serveurs avec le lien d'invitation ci-dessous ; les autorisations nécessaires sont déjà cochées.",
     notifications:
       'Si le bot est déjà sur le serveur, autorisez-le à envoyer des messages et à intégrer des liens dans les salons où il publie les notifications.',
   },
@@ -51,11 +52,7 @@ const frFR: DiscordResource = {
     servers: 'Serveurs',
     serversNone:
       'Le bot n’est encore sur aucun serveur. Ajoutez-le avec le lien d’invitation ci-dessous.',
-    serversHint:
-      'Mis à jour à l’enregistrement ou au test de la connexion. Ajoutez le bot à un serveur avec le lien d’invitation ; les autorisations nécessaires sont déjà cochées.',
     invite: 'Lien d’invitation',
-    inviteHint:
-      'Ajoutez le bot à un serveur avec ce lien ; les autorisations nécessaires sont déjà cochées. Le bot peut rejoindre plusieurs serveurs.',
   },
 };
 

@@ -8,13 +8,7 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import { DEVELOPER_PORTAL, WHATSAPP_NS } from '../constants.js';
@@ -96,7 +90,6 @@ export function WhatsappConnectionForm({
                 })
               }
             />
-            <FieldDescription>{t(`form.${field}Hint`)}</FieldDescription>
             <FieldError errors={[error ? { message: error } : undefined]} />
           </Field>
         );
@@ -134,7 +127,6 @@ export function WhatsappConnectionForm({
           <p className='text-sm'>
             {[displayName, displayPhone].filter(Boolean).join(' · ')}
           </p>
-          <FieldDescription>{t('form.numberHint')}</FieldDescription>
         </Field>
       ) : null}
     </FieldGroup>

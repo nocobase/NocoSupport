@@ -24,10 +24,7 @@ const enUS = {
     webhook:
       'With it, changes to issues arrive within seconds; without it, linked ones are read again every few minutes.',
     token: 'API key',
-    tokenHint: 'Kept sealed; it is never shown again.',
     webhookSecret: 'Webhook signing secret',
-    webhookSecretHint:
-      'The secret Linear made for the webhook and signs each delivery with.',
   },
 };
 

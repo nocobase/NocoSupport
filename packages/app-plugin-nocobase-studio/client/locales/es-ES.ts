@@ -14,20 +14,15 @@ const esES: StudioResource = {
     server:
       'Introduzca la dirección del servidor de Studio con la ruta de su aplicación, por ejemplo studio.example.com/main.',
     owner:
-      'Opcionalmente, indique el usuario de Studio responsable de una nueva incidencia cuando la persona a la que corresponde no tenga una cuenta de Studio con el mismo correo electrónico.',
+      'Opcionalmente, introduzca el ID del usuario de Studio responsable de una nueva incidencia cuando la persona a la que corresponde no tenga una cuenta de Studio con el mismo correo electrónico; si se deja vacío, la persona de la propia clave es la responsable.',
     save: 'Guarde; Probar pregunta al servidor a quién pertenece la clave.',
   },
   form: {
     server: 'Dirección del servidor',
-    serverHint:
-      'El origen y la ruta de la aplicación, bajo la cual están las páginas y la API de Studio.',
     serverInvalid:
       'Escriba la dirección del servidor, por ejemplo studio.example.com/main.',
     token: 'Clave de API',
-    tokenHint: 'Se guarda cifrada; nunca se vuelve a mostrar.',
     defaultOwner: 'Responsable predeterminado',
-    defaultOwnerHint:
-      'Un ID de usuario de Studio. Si se deja vacío, una nueva incidencia pertenece a la persona cuyo correo coincide o, si no, a la persona de la propia clave.',
   },
 };
 

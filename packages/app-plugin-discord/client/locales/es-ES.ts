@@ -40,7 +40,8 @@ const esES: DiscordResource = {
     roles:
       'Opcional: activa el modo desarrollador en los ajustes de Discord, haz clic derecho en un rol para copiar su ID e introdúcelo abajo, separados por comas; quien tenga uno de estos roles cuenta como miembro interno.',
     save: 'Introduce el token abajo y guarda; al guardar se comprueba con Discord.',
-    invite: 'Añade el bot a un servidor con el enlace de invitación de abajo.',
+    invite:
+      'Añade el bot a uno o varios servidores con el enlace de invitación de abajo; los permisos que necesita vienen ya marcados.',
     notifications:
       'Si el bot ya está en el servidor, permítele Enviar mensajes e Insertar enlaces en los canales donde publica las notificaciones.',
   },
@@ -51,11 +52,7 @@ const esES: DiscordResource = {
     servers: 'Servidores',
     serversNone:
       'Aún no está en ningún servidor. Añade el bot con el enlace de invitación de abajo.',
-    serversHint:
-      'Se actualiza al guardar o probar la conexión. Añade el bot a un servidor con el enlace de invitación; los permisos que necesita vienen ya marcados.',
     invite: 'Enlace de invitación',
-    inviteHint:
-      'Añade el bot a un servidor con este enlace; los permisos que necesita vienen ya marcados. El bot puede estar en varios servidores.',
   },
 };
 

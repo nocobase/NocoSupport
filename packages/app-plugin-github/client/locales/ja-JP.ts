@@ -37,8 +37,6 @@ const jaJP: GithubResource = {
     repositories: 'アクセスできるリポジトリ',
     repositoriesNone:
       'トークンはまだどのリポジトリにもアクセスできません。トークン設定でリポジトリを選び、接続を保存またはテストしてください。',
-    repositoriesHint:
-      'トークンがアクセスできるリポジトリ（最大 100 件）。接続の保存時またはテスト時に更新されます。',
   },
 };
 

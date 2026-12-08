@@ -24,9 +24,7 @@ const zhCN: LinearResource = {
     webhook:
       '配置后，Issue 的变化几秒内就会同步过来；不配置时，已关联的 Issue 每隔几分钟定时重新读取一次。',
     token: 'API 密钥',
-    tokenHint: '加密保存，不会再次显示。',
     webhookSecret: 'Webhook 签名密钥',
-    webhookSecretHint: 'Linear 为该 Webhook 生成、用来签名每次推送的密钥。',
   },
 };
 

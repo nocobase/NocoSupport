@@ -27,6 +27,8 @@ const esES: FeishuResource = {
     events:
       'En Eventos y callbacks, recibe los eventos por conexión persistente y añade im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 e im.chat.updated_v1; después publica una versión.',
     save: 'Introduce aquí el App ID y el App Secret y guarda; al guardar se comprueban con Feishu.',
+    groups:
+      'Añade el bot a cada grupo donde vaya a trabajar, en la configuración del grupo, en Bots.',
   },
   form: {
     domain: 'Edición',
@@ -39,8 +41,6 @@ const esES: FeishuResource = {
     groups: 'Grupos',
     groupsNone:
       'Todavía no está en ningún grupo. Añade el bot en la configuración del grupo, en Bots, y guarda o prueba la conexión.',
-    groupsHint:
-      'Se actualiza al guardar o probar la conexión. Añade el bot a un grupo en su configuración, en Bots.',
   },
 };
 

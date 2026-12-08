@@ -38,8 +38,6 @@ const esES: GithubResource = {
     repositories: 'Repositorios',
     repositoriesNone:
       'El token aún no llega a ningún repositorio. Elige repositorios en la configuración del token y guarda o prueba la conexión.',
-    repositoriesHint:
-      'Los repositorios a los que llega el token, 100 como máximo; se actualizan al guardar o probar la conexión.',
   },
 };
 

@@ -24,9 +24,7 @@ const zhTW: LinearResource = {
     webhook:
       '設定後，Issue 的變化幾秒內就會同步過來；不設定時，已關聯的 Issue 每隔幾分鐘定時重新讀取一次。',
     token: 'API 金鑰',
-    tokenHint: '加密保存，不會再次顯示。',
     webhookSecret: 'Webhook 簽署密鑰',
-    webhookSecretHint: 'Linear 為該 Webhook 產生、用來簽署每次推送的密鑰。',
   },
 };
 

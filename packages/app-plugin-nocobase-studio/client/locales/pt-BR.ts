@@ -14,20 +14,15 @@ const ptBR: StudioResource = {
     server:
       'Informe o endereço do servidor do Studio com o caminho da aplicação, como studio.example.com/main.',
     owner:
-      'Opcionalmente, indique o usuário do Studio responsável por uma nova issue quando a pessoa a quem ela se destina não tiver uma conta no Studio com o mesmo e-mail.',
+      'Opcionalmente, informe o ID do usuário do Studio responsável por uma nova issue quando a pessoa a quem ela se destina não tiver uma conta no Studio com o mesmo e-mail; se ficar vazio, a pessoa da própria chave é a responsável.',
     save: 'Salve; Testar pergunta ao servidor de quem é a chave.',
   },
   form: {
     server: 'Endereço do servidor',
-    serverHint:
-      'A origem e o caminho da aplicação, sob o qual ficam as páginas e a API do Studio.',
     serverInvalid:
       'Informe o endereço do servidor, como studio.example.com/main.',
     token: 'Chave de API',
-    tokenHint: 'Guardada criptografada; nunca é exibida novamente.',
     defaultOwner: 'Responsável padrão',
-    defaultOwnerHint:
-      'Um ID de usuário do Studio. Se ficar vazio, uma nova issue pertence à pessoa cujo e-mail corresponde ou, caso contrário, à pessoa da própria chave.',
   },
 };
 

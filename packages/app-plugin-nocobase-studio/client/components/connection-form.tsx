@@ -7,13 +7,7 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from './ui/field.js';
+import { Field, FieldError, FieldGroup, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import { STUDIO_NS } from '../constants.js';
@@ -80,7 +74,6 @@ export function StudioConnectionForm({
             onSettingsChange({ ...settings, server: event.target.value.trim() })
           }
         />
-        <FieldDescription>{t('form.serverHint')}</FieldDescription>
         <FieldError
           errors={[
             invalid
@@ -95,7 +88,6 @@ export function StudioConnectionForm({
         field='token'
         required
         label={t('form.token')}
-        description={t('form.tokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -117,7 +109,6 @@ export function StudioConnectionForm({
             })
           }
         />
-        <FieldDescription>{t('form.defaultOwnerHint')}</FieldDescription>
         <FieldError
           errors={[ownerError ? { message: ownerError } : undefined]}
         />

@@ -25,6 +25,7 @@ const viVN: FeishuResource = {
     events:
       'Trong Sự kiện và callback, chọn nhận sự kiện qua kết nối dài và thêm im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1 và im.chat.updated_v1; sau đó phát hành một phiên bản.',
     save: 'Nhập App ID và App Secret vào đây rồi lưu; khi lưu, chúng sẽ được kiểm tra với Feishu.',
+    groups: 'Thêm bot vào từng nhóm cần dùng, trong phần Bot của cài đặt nhóm.',
   },
   form: {
     domain: 'Phiên bản',
@@ -37,8 +38,6 @@ const viVN: FeishuResource = {
     groups: 'Nhóm',
     groupsNone:
       'Chưa ở trong nhóm nào. Thêm bot trong phần Bot của cài đặt nhóm, rồi lưu hoặc kiểm tra kết nối.',
-    groupsHint:
-      'Cập nhật khi lưu hoặc kiểm tra kết nối. Thêm bot vào nhóm trong phần Bot của cài đặt nhóm.',
   },
 };
 

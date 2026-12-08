@@ -24,6 +24,8 @@ const idID: FeishuResource = {
     events:
       'Di Peristiwa & Callback, terima peristiwa melalui koneksi panjang dan tambahkan im.message.receive_v1, im.chat.member.bot.added_v1, im.chat.member.bot.deleted_v1, im.chat.disbanded_v1, dan im.chat.updated_v1; lalu terbitkan versi.',
     save: 'Masukkan App ID dan App Secret di sini lalu simpan; saat disimpan, keduanya diperiksa ke Feishu.',
+    groups:
+      'Tambahkan bot ke setiap grup tempat ia bekerja, di pengaturan grup, bagian Bot.',
   },
   form: {
     domain: 'Edisi',
@@ -36,8 +38,6 @@ const idID: FeishuResource = {
     groups: 'Grup',
     groupsNone:
       'Belum ada di grup mana pun. Tambahkan bot di pengaturan grup, bagian Bot, lalu simpan atau uji koneksi.',
-    groupsHint:
-      'Diperbarui saat koneksi disimpan atau diuji. Tambahkan bot ke grup di pengaturan grup, bagian Bot.',
   },
 };
 

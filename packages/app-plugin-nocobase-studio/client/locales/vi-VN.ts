@@ -14,19 +14,14 @@ const viVN: StudioResource = {
     server:
       'Nhập địa chỉ máy chủ Studio kèm đường dẫn ứng dụng, ví dụ studio.example.com/main.',
     owner:
-      'Tùy chọn: chỉ định người dùng Studio phụ trách issue mới khi người liên quan không có tài khoản Studio cùng email.',
+      'Tùy chọn: nhập ID của người dùng Studio phụ trách issue mới khi người liên quan không có tài khoản Studio cùng email; nếu để trống, chủ của khóa sẽ phụ trách.',
     save: 'Lưu; Kiểm tra sẽ hỏi máy chủ khóa này thuộc về ai.',
   },
   form: {
     server: 'Địa chỉ máy chủ',
-    serverHint:
-      'Nguồn gốc (origin) và đường dẫn ứng dụng, nơi chứa các trang và API của Studio.',
     serverInvalid: 'Hãy nhập địa chỉ máy chủ, ví dụ studio.example.com/main.',
     token: 'Khóa API',
-    tokenHint: 'Được lưu mã hóa; sẽ không bao giờ hiển thị lại.',
     defaultOwner: 'Người phụ trách mặc định',
-    defaultOwnerHint:
-      'ID người dùng Studio. Nếu để trống, issue mới thuộc về người có email trùng khớp, nếu không thì thuộc về chủ của khóa.',
   },
 };
 

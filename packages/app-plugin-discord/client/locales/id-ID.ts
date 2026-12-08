@@ -37,7 +37,8 @@ const idID: DiscordResource = {
     roles:
       'Opsional: aktifkan Mode Pengembang di pengaturan Discord, klik kanan peran untuk menyalin ID-nya lalu isi di bawah, dipisahkan koma; orang dengan salah satu peran ini dihitung sebagai anggota internal.',
     save: 'Masukkan token di bawah lalu simpan; saat disimpan, token diperiksa ke Discord.',
-    invite: 'Tambahkan bot ke server dengan tautan undangan di bawah.',
+    invite:
+      'Tambahkan bot ke satu atau beberapa server dengan tautan undangan di bawah; izin yang diperlukan sudah dipilih.',
     notifications:
       'Jika bot sudah ada di server, izinkan bot Mengirim Pesan dan Menyematkan Tautan di kanal tempat ia memposting notifikasi.',
   },
@@ -48,11 +49,7 @@ const idID: DiscordResource = {
     servers: 'Server',
     serversNone:
       'Belum ada di server mana pun. Tambahkan bot dengan tautan undangan di bawah.',
-    serversHint:
-      'Diperbarui saat koneksi disimpan atau diuji. Tambahkan bot ke server dengan tautan undangan; izin yang diperlukan sudah dipilih.',
     invite: 'Tautan undangan',
-    inviteHint:
-      'Tambahkan bot ke server dengan tautan ini; izin yang diperlukan sudah dipilih. Bot dapat bergabung ke banyak server.',
   },
 };
 

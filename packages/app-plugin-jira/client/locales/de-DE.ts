@@ -18,20 +18,15 @@ const deDE: JiraResource = {
     events:
       'Aktivieren Sie die Issue-Ereignisse created, updated und deleted. Der Webhook ist optional: Ohne ihn werden Arbeitselemente alle paar Minuten erneut gelesen.',
     endpointLater: 'die nach dem Speichern angezeigte Adresse',
-    save: 'Geben Sie hier die Site, die E-Mail des Kontos, das Token und dasselbe Secret ein und speichern Sie; Testen meldet sich bei Jira an.',
+    save: 'Geben Sie hier Ihre Jira-Cloud-Site (etwa acme.atlassian.net), die E-Mail des Kontos, das Token und dasselbe Secret ein und speichern Sie; Testen meldet sich bei Jira an.',
   },
   form: {
     webhook:
       'Damit kommen Änderungen an Arbeitselementen in Sekunden an; ohne ihn werden verknüpfte alle paar Minuten erneut gelesen.',
     site: 'Site',
-    siteHint: 'Ihre Jira-Cloud-Site, etwa acme.atlassian.net.',
     email: 'Konto-E-Mail',
-    emailHint: 'Die E-Mail des Kontos, zu dem das API-Token gehört.',
     token: 'API-Token',
-    tokenHint: 'Verschlüsselt gespeichert; es wird nie wieder angezeigt.',
     webhookSecret: 'Webhook-Secret',
-    webhookSecretHint:
-      'Das Secret, mit dem Jira jede Zustellung signiert, an beiden Stellen gleich: Hier generieren und in Jira kopieren.',
   },
 };
 

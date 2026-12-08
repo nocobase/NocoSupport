@@ -40,7 +40,7 @@ const deDE: DiscordResource = {
       'Optional: Schalten Sie in den Discord-Einstellungen den Entwicklermodus ein, kopieren Sie per Rechtsklick die ID einer Rolle und tragen Sie sie unten ein, mehrere durch Kommas getrennt; wer eine dieser Rollen hat, gilt als internes Mitglied.',
     save: 'Token unten eintragen und speichern; beim Speichern wird es bei Discord geprüft.',
     invite:
-      'Fügen Sie den Bot über den Einladungslink unten einem Server hinzu.',
+      'Fügen Sie den Bot über den Einladungslink unten einem oder mehreren Servern hinzu; die nötigen Berechtigungen sind bereits ausgewählt.',
     notifications:
       'Ist der Bot schon auf dem Server, erlauben Sie ihm in den Kanälen, in die er Benachrichtigungen postet, „Nachrichten senden“ und „Links einbetten“.',
   },
@@ -51,11 +51,7 @@ const deDE: DiscordResource = {
     servers: 'Server',
     serversNone:
       'Noch auf keinem Server. Fügen Sie den Bot über den Einladungslink unten hinzu.',
-    serversHint:
-      'Wird beim Speichern oder Testen der Verbindung aktualisiert. Fügen Sie den Bot über den Einladungslink einem Server hinzu; die nötigen Berechtigungen sind bereits ausgewählt.',
     invite: 'Einladungslink',
-    inviteHint:
-      'Fügen Sie den Bot über diesen Link einem Server hinzu; die nötigen Berechtigungen sind bereits ausgewählt. Der Bot kann beliebig vielen Servern angehören.',
   },
 };
 
