@@ -1,0 +1,76 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../public/assets/logo-dark.png">
+    <img src="../public/assets/logo.png" width="240" alt="NocoSupport">
+  </picture>
+</h1>
+
+<p align="center"><strong>每张工单，都有人回复、有人查清、有人跟到底。</strong></p>
+
+<p align="center">开源 B2B 客户支持系统 · 基于 NocoBase 构建</p>
+
+<p align="center">
+  <a href="../LICENSE.txt"><img src="https://img.shields.io/badge/license-NocoBase-blue" alt="NocoBase License"></a>
+  <a href="https://www.nocobase.com"><img src="https://img.shields.io/badge/built%20on-NocoBase-1f6feb" alt="Built on NocoBase"></a>
+</p>
+
+<p align="center">
+  <a href="../README.MD">English</a> · <strong>简体中文</strong>
+</p>
+
+NocoSupport 是基于 [NocoBase](https://www.nocobase.com) 构建的开源客户支持系统，面向客户是企业的公司。工单来自邮件、客户门户、网页表单、客户自己的系统，以及客户本来就在用的聊天软件。Agent 负责分拣、逐张调查、起草回复；发什么由你的团队决定，时限按每个客户买的服务来算。
+
+## 功能
+
+- **所有渠道，一条时间线。** 支持邮箱（Gmail、Microsoft 365 或任意 IMAP/SMTP 服务器）、客户门户、网页表单、供客户系统对接的 API，以及飞书、Slack、Discord、Microsoft Teams、微信和 WhatsApp 的群与会话。每个群或会话绑定到一家公司，每条消息都落在工单时间线上，回复从哪来就回哪去。
+- **进来就分拣。** 新工单自动打标签、定优先级、算 SLA，并按分配规则交给对的人。同一问题的工单会归到一起，一次解答就能覆盖所有相关客户。
+- **还没人打开，调查已经做完。** Agent 阅读工单、知识库、相似工单，以及你授权的 GitHub 仓库，留下一条注明来源的调查笔记。
+- **摘要和下一步。** 每张工单打开就能看到目前的情况和接下来该做的一件事，并随对话更新。
+- **从知识库起草回复。** 草稿注明引用的文章，有人点发送才会发出。知识库已经能回答的问题，可以开启自动回复。客户消息和回复双向翻译，每个客户都用他的语言收到回复。
+- **服务条款决定时限。** 服务目录里记录每项服务的工作时间，以及各优先级的首次响应、再次响应和解决时限。公司买的服务按生效期计算，每张工单的到期时间由此而来，临近超时会提前提醒。
+- **工单之外的协作。** 给同事的任务、审批，以及跟踪 GitHub、Linear、Jira、NocoBase Studio 上 issue 的关联：工单等待所需的事，完成后继续。新工单、超时工单和未分配工单会推送到团队的聊天频道。
+- **越用越全的知识。** 编写文章、导入产品文档，并为客户发布帮助中心。每周洞察汇总客户问了什么，知识缺口显示 Agent 答不上来的问题。
+- **可定制。** 每个 Agent 的方法都是一项可阅读、可修改的技能，并有评测展示它在真实案例上的表现。工作流、角色和权限都由你配置；源码开放，其余部分交给编程 Agent 修改即可。
+- **私有部署。** 数据留在你自己的服务器上，模型自选：DeepSeek、OpenAI、Claude、Gemini、通义千问等。界面支持 12 种语言。
+
+## 快速开始
+
+### 1. 安装
+
+**用编程 Agent 安装。** 最省事的方式。在要放 NocoSupport 的目录打开 Claude Code、Codex 或 Cursor，告诉它：
+
+```text
+Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+```
+
+**手动安装。** 需要 Node.js 24 或更高版本，以及 pnpm 11（`corepack enable`）。数据默认存在一个 SQLite 文件里，也支持 PostgreSQL 和 MySQL。
+
+```bash
+git clone https://github.com/nocobase/NocoSupport.git
+cd NocoSupport
+pnpm install
+pnpm nocobase config init --dialect sqlite
+pnpm dev
+```
+
+默认语言是英文。要使用简体中文，在第一次 `pnpm dev` 之前运行 `pnpm nocobase config set i18n.defaultLocale=zh-CN`。每个人也可以在账户菜单里切换自己的语言。
+
+### 2. 登录
+
+打开 `pnpm dev` 输出的 `Local:` 地址，通常是 `http://127.0.0.1:13000/main/`，用户名 `nocobase`，密码 `admin123`。在其他人能访问之前，请先修改密码。
+
+### 3. 导入演示数据
+
+打开**系统设置 → 演示数据**。演示数据是一家软件公司的支持团队：客户公司和联系人、服务、来自各渠道的工单、任务、审批和知识库文章，以及连接各聊天软件的演示连接（不会真正连到这些平台）。目前演示内容只有中文。正式使用时在同一页面移除即可。
+
+### 4. 配置 AI 模型
+
+在**系统设置 → AI → 模型**里添加模型服务及其密钥，例如 DeepSeek、OpenAI、Claude、Gemini 或通义千问。Agent 需要它，其他功能不需要。
+
+各渠道的接入方式：[邮件](support-mail.md)、[网页表单](support-web-form.md)、[API](support-api.md)、[飞书](support-feishu.md)、[Slack](support-slack.md)、[Discord](support-discord.md)、[Microsoft Teams](support-teams.md)、[微信](support-wechat.md)和 [WhatsApp](support-whatsapp.md)，以及[各聊天渠道同步哪些内容](support-chat-capabilities.md)。这些文档为英文。
+
+配置、部署和开发，见 [Developing NocoSupport](development.md)（英文）。
+
+## 许可证
+
+NocoSupport 基于 NocoBase 构建，以 [NocoBase License](../LICENSE.txt) 发布。
