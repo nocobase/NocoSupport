@@ -18,12 +18,12 @@
   <a href="../README.MD">English</a> · <strong>简体中文</strong>
 </p>
 
-NocoSupport 是基于 [NocoBase](https://www.nocobase.com) 构建的开源客户支持系统，面向客户是企业的公司。工单来自邮件、客户门户、网页表单、客户自己的系统，以及客户本来就在用的聊天软件。Agent 负责分拣、逐张调查、起草回复；发什么由你的团队决定，时限按每个客户买的服务来算。
+NocoSupport 是基于 [NocoBase](https://www.nocobase.com) 构建的开源客户支持系统，面向客户是企业的公司。工单来自邮件、客户工单门户、网页表单、客户自己的系统，以及客户本来就在用的聊天软件。Agent 负责分诊、调查、起草回复；发什么由你的团队决定，时限按每个客户买的服务来算。
 
 ## 功能
 
-- **所有渠道，一条时间线。** 支持邮箱（Gmail、Microsoft 365 或任意 IMAP/SMTP 服务器）、客户门户、网页表单、供客户系统对接的 API，以及飞书、Slack、Discord、Microsoft Teams、微信和 WhatsApp 的群与会话。每个群或会话绑定到一家公司，每条消息都落在工单时间线上，回复从哪来就回哪去。
-- **进来就分拣。** 新工单自动打标签、定优先级、算 SLA，并按分配规则交给对的人。同一问题的工单会归到一起，一次解答就能覆盖所有相关客户。
+- **所有渠道，一条时间线。** 支持邮箱（Gmail、Microsoft 365 或任意 IMAP/SMTP 服务器）、自带的客户工单门户、网页表单、供客户系统对接的 API，以及Slack、Discord、Microsoft Teams、WhatsApp、飞书和微信客服的群与会话。每个群或会话绑定到一家公司，每条消息都落在工单时间线上，回复从哪来就回哪去。
+- **进来就分诊。** 新工单自动打标签、定优先级、算 SLA，并按分配规则交给对的人。同一问题的工单会归到一起，一次解答就能覆盖所有相关客户。
 - **还没人打开，调查已经做完。** Agent 阅读工单、知识库、相似工单，以及你授权的 GitHub 仓库，留下一条注明来源的调查笔记。
 - **摘要和下一步。** 每张工单打开就能看到目前的情况和接下来该做的一件事，并随对话更新。
 - **从知识库起草回复。** 草稿注明引用的文章，有人点发送才会发出。知识库已经能回答的问题，可以开启自动回复。客户消息和回复双向翻译，每个客户都用他的语言收到回复。
@@ -66,8 +66,6 @@ pnpm dev
 ### 4. 配置 AI 模型
 
 在**系统设置 → AI → 模型**里添加模型服务及其密钥，例如 DeepSeek、OpenAI、Claude、Gemini 或通义千问。Agent 需要它，其他功能不需要。
-
-各渠道的接入方式：[邮件](support-mail.md)、[网页表单](support-web-form.md)、[API](support-api.md)、[飞书](support-feishu.md)、[Slack](support-slack.md)、[Discord](support-discord.md)、[Microsoft Teams](support-teams.md)、[微信](support-wechat.md)和 [WhatsApp](support-whatsapp.md)，以及[各聊天渠道同步哪些内容](support-chat-capabilities.md)。这些文档为英文。
 
 配置、部署和开发，见 [Developing NocoSupport](development.md)（英文）。
 

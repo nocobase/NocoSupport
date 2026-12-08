@@ -18,11 +18,11 @@
   <strong>English</strong> · <a href="docs/README.zh-CN.md">简体中文</a>
 </p>
 
-NocoSupport is an open-source customer support system for companies whose customers are businesses, built on [NocoBase](https://www.nocobase.com). Tickets come in from email, the customer portal, the web form, your customers' own systems and the chat apps they already use. Agents sort them, look into each one, and draft the replies. Your team decides what goes out, and each customer's service terms set the clock.
+NocoSupport is an open-source customer support system for companies whose customers are businesses, built on [NocoBase](https://www.nocobase.com). Tickets come in from email, the customer ticket portal, the web form, your customers' own systems and the chat apps they already use. Agents sort them, look into each one, and draft the replies. Your team decides what goes out, and each customer's service terms set the clock.
 
 ## Features
 
-- **Every channel on one timeline.** Support mailboxes (Gmail, Microsoft 365 or any IMAP/SMTP server), a customer portal, a web form, an API for your customers' own systems, and the groups and chats of Feishu / Lark, Slack, Discord, Microsoft Teams, WeChat and WhatsApp. Each group or chat is bound to a company; each message lands on the ticket's timeline, and replies go back the way they came.
+- **Every channel on one timeline.** Support mailboxes (Gmail, Microsoft 365 or any IMAP/SMTP server), a built-in customer ticket portal, a web form, an API for your customers' own systems, and the groups and chats of Slack, Discord, Microsoft Teams, WhatsApp, Feishu / Lark and WeChat Customer Service. Each group or chat is bound to a company; each message lands on the ticket's timeline, and replies go back the way they came.
 - **Triage on arrival.** A new ticket is tagged and prioritized, its SLA is set, and it goes to the right person by your assignment rules. Tickets about the same problem are grouped, so one answer reaches all of them.
 - **An investigation before anyone opens it.** An agent reads the ticket, your knowledge base, similar tickets and, where you allow it, your GitHub repositories, and leaves a note with what it found and its sources.
 - **Summary and next step.** Every ticket opens with what it is about so far and the one thing to do next, kept up to date as the conversation goes on.
@@ -66,8 +66,6 @@ Open **System settings → Demo data**. It brings a software vendor's support te
 ### 4. Set up an AI model
 
 Add a model service with its key in **System settings → AI → Models**, such as DeepSeek, OpenAI, Claude, Gemini or Qwen. The agents need it; everything else works without it.
-
-How each channel connects: [mail](docs/support-mail.md), [web form](docs/support-web-form.md), [API](docs/support-api.md), [Feishu / Lark](docs/support-feishu.md), [Slack](docs/support-slack.md), [Discord](docs/support-discord.md), [Microsoft Teams](docs/support-teams.md), [WeChat](docs/support-wechat.md) and [WhatsApp](docs/support-whatsapp.md), with [what each chat channel keeps in step](docs/support-chat-capabilities.md).
 
 For configuration, deployment and development, see [Developing NocoSupport](docs/development.md).
 

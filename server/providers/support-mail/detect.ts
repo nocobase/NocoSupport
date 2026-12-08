@@ -62,10 +62,27 @@ const tls = (
   sentCopyMode,
 });
 
-// Each entry follows the provider's own help pages; see docs/support-mail.md. Services that keep what is sent over
-// SMTP in their Sent folder say `server`; for the rest Mail saves the copy, since replies are matched through it.
-// Checked against each provider's help pages on 2026-11-07 (listed in docs/support-mail.md). NetEase enterprise mail
-// is left out: its servers differ by region and only third parties document its MX hosts.
+// Each entry follows the provider's own help pages. Services that keep what is sent over SMTP in their Sent folder say
+// `server`; for the rest Mail saves the copy, since replies are matched through it. Checked against these pages on
+// 2026-11-07. NetEase enterprise mail is left out: its servers differ by region and only third parties document its MX
+// hosts.
+// - Gmail: https://developers.google.com/workspace/gmail/imap/imap-smtp
+// - Google Workspace MX: https://knowledge.workspace.google.com/admin/domains/set-up-mx-records-for-google-workspace
+// - Microsoft basic authentication:
+//   https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online
+// - Microsoft MX: https://learn.microsoft.com/en-us/microsoft-365/enterprise/external-domain-name-system-records
+// - Yahoo: https://help.yahoo.com/kb/SLN4075.html
+// - iCloud: https://support.apple.com/en-us/102525, https://support.apple.com/en-us/102374
+// - Zoho: https://www.zoho.com/mail/help/imap-access.html, https://www.zoho.com/mail/help/zoho-smtp.html,
+//   https://www.zoho.com/mail/help/adminconsole/configure-email-delivery.html
+// - Fastmail: https://www.fastmail.help/hc/en-us/articles/1500000278342,
+//   https://www.fastmail.help/hc/en-us/articles/1500000280261
+// - QQ Mail: https://help.mail.qq.com/detail/0/1010
+// - Tencent Exmail: https://open.work.weixin.qq.com/help2/pc/19886, https://open.work.weixin.qq.com/help2/pc/15333
+// - NetEase: https://help.mail.163.com/faq.do?m=list&categoryID=90
+// - Feishu: https://www.feishu.cn/hc/zh-CN/articles/902478147400
+// - Lark: https://www.larksuite.com/hc/en-US/articles/378111206512
+// - Alibaba: https://help.aliyun.com/zh/document_detail/36576.html
 const ZOHO_MX =
   /(?:^|\.)(zoho\.(?:com|eu|in|com\.au|jp|com\.cn|sa)|zohocloud\.ca)$/;
 const SERVICES: readonly Service[] = [

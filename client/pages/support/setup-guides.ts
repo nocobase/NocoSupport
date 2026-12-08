@@ -3,7 +3,7 @@ import type { SetupCopy, SetupGroup, SetupStep } from './setup-guide.js';
 // The steps each channel and integration takes on the platform it connects to, in the order they are done there: the
 // words in the locale files (`setupGuide.<name>.<step>`), the console's address and the names to enter verbatim here. A
 // name given with a note key says what it is for, in `setupGuide.<name>.notes.<note>`.
-// Menu names follow each platform's console as it reads; docs/support-*.md say the same for administrators.
+// Menu names follow each platform's console as it reads.
 // A step with an address names the page in its words and puts `{link}` right after that name, where the link shows.
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -109,7 +109,7 @@ export function feishuGroupSteps(t: Translate): SetupGroup[] {
  * mentioning the bot; the channel and user reads name the channel and who wrote; the file scopes keep a customer's files on
  * the ticket and send a reply's files into the thread. The channel events keep the list in
  * step: the bot removed, or the channel archived or deleted, takes it off; a rename renames it (`SLACK_CHANNEL_EVENTS`
- * in `@nocobase/app-plugin-slack`, whose connection form shows its own copy). docs/support-slack.md lists the same.
+ * in `@nocobase/app-plugin-slack`, whose connection form shows its own copy).
  */
 export const SLACK_MANIFEST = JSON.stringify(
   {
